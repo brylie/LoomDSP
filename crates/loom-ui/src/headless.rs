@@ -46,6 +46,9 @@ pub struct Headless {
     redraws: usize,
     exited: bool,
     accessibility: Option<accesskit::TreeUpdate>,
+    /// Every update of what changed, oldest first, as a screen reader got
+    /// them.
+    changes: Vec<accesskit::TreeUpdate>,
 }
 
 impl Headless {
@@ -63,6 +66,7 @@ impl Headless {
             window_changes: 0,
             redraws: 0,
             accessibility: None,
+            changes: Vec::new(),
             exited: false,
         }
     }
@@ -141,6 +145,12 @@ impl Headless {
     pub fn accessibility(&self) -> Option<&accesskit::TreeUpdate> {
         self.accessibility.as_ref()
     }
+
+    /// Takes the updates of what changed that a screen reader got since
+    /// the last call, oldest first.
+    pub fn take_accessibility_changes(&mut self) -> Vec<accesskit::TreeUpdate> {
+        std::mem::take(&mut self.changes)
+    }
 }
 
 impl Default for Headless {
@@ -206,8 +216,9 @@ impl<M> Driver<M> for Headless {
     }
 
     /// Keeps the whole tree, as a screen reader would have it.
-    fn accessibility(&mut self, whole: accesskit::TreeUpdate, _changes: Option<accesskit::TreeUpdate>) {
+    fn accessibility(&mut self, whole: accesskit::TreeUpdate, changes: Option<accesskit::TreeUpdate>) {
         self.accessibility = Some(whole);
+        self.changes.extend(changes);
     }
 }
 

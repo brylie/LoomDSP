@@ -1351,3 +1351,85 @@ fn escape_cancels_a_held_space_before_it_is_taken_first() {
 }
 
 mod hooks;
+
+/// An app whose one panel shows a live reading, moved by each message.
+#[derive(Default)]
+struct Meter {
+    reading: u32,
+}
+
+impl App for Meter {
+    type Message = ();
+
+    fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
+        self.reading += 1;
+        Effects::none()
+    }
+
+    fn view(&self, view: &mut crate::view::View) {
+        use crate::access::Access;
+        use crate::element::Element;
+        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.reading, |reading| {
+            let text = format!("load {reading}%");
+            Element::text(text.clone(), crate::layout::tests::STYLE)
+                .key("load")
+                .access(Access::label(text).live())
+        });
+    }
+
+    fn window(&self) -> crate::app::WindowSpec {
+        crate::app::WindowSpec::default()
+    }
+}
+
+/// The values a screen reader got for the meter, oldest first.
+fn meter_values(harness: &mut Harness<Meter>) -> Vec<String> {
+    let load = harness.node_id(&UiId::panel("bar").with("load"));
+    harness
+        .driver_mut()
+        .take_accessibility_changes()
+        .iter()
+        .flat_map(|update| update.nodes.iter())
+        .filter(|(id, _)| *id == load)
+        .filter_map(|(_, node)| node.value().map(str::to_owned))
+        .collect()
+}
+
+/// A live reading reaches a screen reader at most every 250 ms, and the
+/// last one always goes: the runtime wakes when the cap ends. Its deadline
+/// is never in the past, so a cap that falls due while a layout is stale
+/// waits for that layout, which nudges the loop, and never spins it
+/// (section 7, rule 7).
+#[test]
+fn a_live_reading_is_capped_and_its_deadline_never_spins() {
+    let mut harness = Harness::new(
+        Meter::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = meter_values(&mut harness);
+    harness.send(());
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    assert_eq!(
+        meter_values(&mut harness),
+        ["load 1%"],
+        "after a quiet spell it goes at once"
+    );
+    harness.advance(Duration::from_millis(50));
+    let next = harness.send(());
+    // The panel is stale until it is laid out: no deadline in the past.
+    assert!(next.deadline.is_none_or(|at| at > harness.now()));
+    harness.lay_out(mono);
+    let next = harness.step(DriverEvent::Woken);
+    assert!(meter_values(&mut harness).is_empty(), "inside the cap it waits");
+    let due = next.deadline.expect("the runtime wakes when the cap ends");
+    assert!(due > harness.now() && due <= harness.now() + Duration::from_millis(250));
+    harness.advance(Duration::from_millis(300));
+    assert_eq!(meter_values(&mut harness), ["load 2%"], "the last reading goes");
+    assert!(harness.next().deadline.is_none(), "and nothing waits");
+}

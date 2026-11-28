@@ -2122,9 +2122,12 @@ impl<A: App> Runtime<A> {
             } else {
                 // The app's deadline, a slider's group of keys closing, or
                 // a custom element's deadline, whichever is soonest.
-                // The tree's live changes the cap holds back, too.
+                // The tree's live changes the cap holds back, too, while
+                // still ahead: one already due waits for the layout that
+                // lets the tree be sent, which nudges the loop itself, so a
+                // past deadline never spins the loop.
                 let app = self.deadline.as_ref().map(|deadline| deadline.at);
-                let live = self.access.live_due.filter(|_| self.access.active);
+                let live = self.access.live_due.filter(|due| self.access.active && *due > now);
                 [app, self.pointer.slide.deadline(), custom.deadline, live]
                     .into_iter()
                     .flatten()
