@@ -455,8 +455,8 @@ impl App {
     /// What a screen reader's SetValue on a row's Depth slider sets: the
     /// depth in percent, joining the screen reader's undo group, as a step
     /// does. `None` for any other part.
-    pub(crate) fn matrix_depth_item(&self, id: &UiId) -> Option<crate::a11y::items::Item> {
-        use crate::a11y::items::{Item, Kind, SetNumber};
+    pub(crate) fn matrix_depth_item(&self, id: &UiId) -> Option<crate::panel_actions::Item> {
+        use crate::panel_actions::{Item, SetNumber};
         let (assignment, _) = self
             .session
             .controller
@@ -466,7 +466,7 @@ impl App {
         Some(Item {
             set_number: Some(SetNumber::Depth(assignment)),
             groups: true,
-            ..Item::new(id.clone(), Kind::Slider)
+            ..Item::new(id.clone())
         })
     }
 

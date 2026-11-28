@@ -1,45 +1,17 @@
-//! The parts of a panel the toolkit draws, as a screen reader is told them:
-//! plain data built from the same model the panel's view draws from
-//! (`docs/design/ui-layer.md`, section 7, rule 1).
+//! What each part of a panel does when it is acted on, by its UI ID: plain
+//! data built from the same model the panel's view draws from. The
+//! inspector and the matrix build their parts this way, so a click the
+//! runtime reports, a screen reader's SetValue on a slider, and the
+//! Outline's way into the inspector all send the messages a pointer or the
+//! keys would (`docs/design/ui-layer.md`, section 7, rules 6 and 30).
 //!
-//! An [`Item`] says what one part is, what it says, and what each action a
-//! screen reader can ask for does, as the messages a pointer or the keys
-//! would send. The tree turns items into nodes, and the layer turns an
-//! action on a node back into those messages, so a panel has no
-//! accessibility code of its own beyond building its items. The inspector,
-//! the matrix, and the overlays over the canvas are built this way.
-//!
-//! An item's UI ID is the same one the view names the part's container
-//! with, so the window says where the part is (`places.rs`).
+//! A part says nothing of what it is or shows: the panel's elements give
+//! that to the runtime, which builds the accessibility tree. A part's UI
+//! ID is the one its element has.
 
 use crate::Message;
 use loom_core::ParamSpec;
 use loom_ui_core::UiId;
-
-/// What a part is, which decides its role.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Kind {
-    /// A named group of other parts: a panel, a parameter's row, a card.
-    Group,
-    /// Text the panel shows. Its words are its value; it has no label of
-    /// its own, since an adapter reads a label node's label in place of
-    /// its value (section 7, rule 17).
-    Text,
-    /// A button.
-    Button,
-    /// A check box, on or off.
-    Check,
-    /// A slider over a number.
-    Slider,
-    /// A set of options shown at once, one chosen.
-    Options,
-    /// One of those options.
-    Option,
-    /// A list that shows its chosen option and opens to choose another.
-    Choice,
-    /// A field to type text in.
-    Field,
-}
 
 /// What a screen reader's SetValue with a number sets.
 #[derive(Debug, Clone, PartialEq)]
@@ -194,38 +166,14 @@ impl SetText {
     }
 }
 
-/// One part of a panel, and what a screen reader can do with it.
+/// One part of a panel, and what each action on it sends.
 #[derive(Debug, Clone)]
-#[expect(
-    dead_code,
-    reason = "the app's tree read these fields, and the runtime builds the tree now; this file goes in P6 commit 3d"
-)]
 pub(crate) struct Item {
-    /// Its UI ID: the same one its container in the window has.
+    /// Its UI ID: the same one its element in the window has.
     pub id: UiId,
-    /// What it is.
-    pub kind: Kind,
-    /// Its name. A text part has none: its words are its value.
-    pub label: Option<String>,
-    /// What it says: a text's words, a field's text, a choice's option.
-    pub value: Option<String>,
-    /// More about it, as its hover text gives it. Read late, if at all, on
-    /// some platforms (section 7, rule 23), so nothing that must be heard
-    /// is only here.
-    pub description: Option<String>,
-    /// A slider's number.
-    pub number: Option<crate::param::SliderNumber>,
-    /// A check box's or an option's state.
-    pub on: Option<bool>,
-    /// A list box option's state: true for the one the keys are on.
-    pub selected: Option<bool>,
-    /// For a field whose keys move in a list: the option they are on, as its
-    /// active descendant. AccessKit's macOS adapter (0.27.2) does not read
-    /// it; other platforms do.
-    pub active: Option<UiId>,
     /// What ShowContextMenu sends: the part's menu, opened as a key would.
     pub menu: Option<Message>,
-    /// False while it can do nothing; its description then says why.
+    /// False while it can do nothing.
     pub enabled: bool,
     /// What a Click sends.
     pub click: Option<Message>,
@@ -247,18 +195,10 @@ pub(crate) struct Item {
 }
 
 impl Item {
-    /// A part of kind `kind` with nothing set yet.
-    pub(crate) fn new(id: UiId, kind: Kind) -> Self {
+    /// A part that does nothing yet.
+    pub(crate) fn new(id: UiId) -> Self {
         Self {
             id,
-            kind,
-            label: None,
-            value: None,
-            description: None,
-            number: None,
-            on: None,
-            selected: None,
-            active: None,
             menu: None,
             enabled: true,
             click: None,
@@ -271,30 +211,20 @@ impl Item {
         }
     }
 
-    /// Text the panel shows.
-    pub(crate) fn text(id: UiId, words: impl Into<String>) -> Self {
+    /// A group holding `children`.
+    pub(crate) fn group(id: UiId, children: Vec<Item>) -> Self {
         Self {
-            value: Some(words.into()),
-            ..Self::new(id, Kind::Text)
-        }
-    }
-
-    /// A named group holding `children`.
-    pub(crate) fn group(id: UiId, label: impl Into<String>, children: Vec<Item>) -> Self {
-        Self {
-            label: Some(label.into()),
             children,
-            ..Self::new(id, Kind::Group)
+            ..Self::new(id)
         }
     }
 
     /// A button that sends `click` when it is enabled.
-    pub(crate) fn button(id: UiId, label: impl Into<String>, click: Option<Message>) -> Self {
+    pub(crate) fn button(id: UiId, click: Option<Message>) -> Self {
         Self {
-            label: Some(label.into()),
             enabled: click.is_some(),
             click,
-            ..Self::new(id, Kind::Button)
+            ..Self::new(id)
         }
     }
 

@@ -10,9 +10,9 @@
 
 use super::super::{Inspector, ParamMode, ParamRow, access, ids};
 use crate::App;
-use crate::a11y::items;
 use crate::learn::Message as Learn;
 use crate::modulation::Message as Modulation;
+use crate::panel_actions as items;
 use loom_core::MidiMode;
 use loom_ui::{FieldEvent, SlidePhase};
 use loom_ui_core::UiId;

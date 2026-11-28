@@ -224,12 +224,15 @@ fn ctrl_tab_back_gives_the_focus_to_the_selected_radio() {
     let mut radio = None;
     for tile in tiles {
         ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![tile])));
-        let items = crate::inspector::access::items(&ui.app().inspector_model());
-        radio = items
+        // A selected radio of the inspector's, as the runtime's tree says.
+        let tree = ui.a11y_update();
+        radio = tree
+            .nodes
             .iter()
-            .flat_map(crate::a11y::items::Item::walk)
-            .find(|item| item.kind == crate::a11y::items::Kind::Option && item.on == Some(true))
-            .map(|item| item.id.clone());
+            .filter(|(_, node)| node.role() == accesskit::Role::RadioButton)
+            .filter(|(_, node)| node.toggled() == Some(accesskit::Toggled::True))
+            .filter_map(|(node, _)| ui.ui_id_of(*node))
+            .find(|id| id.is_under(&crate::inspector::panel::inspector_id()));
         if radio.is_some() {
             break;
         }

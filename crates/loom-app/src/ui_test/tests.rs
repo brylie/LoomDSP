@@ -2705,8 +2705,8 @@ fn a_button_only_row_keeps_existing_modulation_removable() {
         .expect("existing assignment's remove action stays visible");
     assert!(ui.runtime().bounds(&add).is_none(), "the row offers no add action");
     let accessible = crate::inspector::access::items(&ui.app().inspector_model());
-    assert!(crate::a11y::items::find(&accessible, &remove).is_some());
-    assert!(crate::a11y::items::find(&accessible, &add).is_none());
+    assert!(crate::panel_actions::find(&accessible, &remove).is_some());
+    assert!(crate::panel_actions::find(&accessible, &add).is_none());
     ui.move_to(at.center());
     ui.press();
     ui.release();

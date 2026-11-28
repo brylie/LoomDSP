@@ -67,7 +67,7 @@ fn text_is_typed_then_entered() {
 #[test]
 fn actions_follow_the_item() {
     let id = UiId::panel("inspector").with(4_u32);
-    let mut button = Item::button(id.clone().with("help"), "Help", Some(Message::ShowModuleHelp(4)));
+    let mut button = Item::button(id.clone().with("help"), Some(Message::ShowModuleHelp(4)));
     assert_eq!(messages(&button, Action::Click, None).len(), 1);
     assert!(messages(&button, Action::Increment, None).is_empty());
     button.enabled = false;
@@ -75,13 +75,13 @@ fn actions_follow_the_item() {
         messages(&button, Action::Click, None).is_empty(),
         "a disabled part does nothing"
     );
-    let off = Item::button(id.clone().with("off"), "Off", None);
+    let off = Item::button(id.clone().with("off"), None);
     assert!(!off.enabled, "a button with nothing to send is disabled");
 
     let slider = Item {
         step: (Some(Message::Undo), None),
         set_number: Some(SetNumber::Depth(loom_core::AssignmentId(1))),
-        ..Item::new(id.clone().with("depth"), Kind::Slider)
+        ..Item::new(id.clone().with("depth"))
     };
     assert_eq!(messages(&slider, Action::Increment, None).len(), 1);
     assert!(messages(&slider, Action::Decrement, None).is_empty(), "at its end");
@@ -91,14 +91,8 @@ fn actions_follow_the_item() {
     );
     assert!(messages(&slider, Action::SetValue, Some(&ActionData::Value("10".into()))).is_empty());
 
-    let panel = Item::group(
-        id.clone(),
-        "Filter",
-        vec![Item::group(id.clone().with("row"), "Row", vec![slider])],
-    );
+    let panel = Item::group(id.clone(), vec![Item::group(id.clone().with("row"), vec![slider])]);
     assert_eq!(panel.walk().len(), 3);
     assert!(find(std::slice::from_ref(&panel), &id.clone().with("depth")).is_some());
     assert!(find(std::slice::from_ref(&panel), &id.with("nothing")).is_none());
-    let text = Item::text(UiId::panel("x"), "Words");
-    assert_eq!((text.label, text.value.as_deref()), (None, Some("Words")));
 }

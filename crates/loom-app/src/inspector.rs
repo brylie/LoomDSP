@@ -1380,13 +1380,3 @@ fn spread_rows(hierarchy: &loom_patch::Hierarchy, instance: ModuleId) -> Vec<Spr
         })
         .collect()
 }
-
-/// A mode as the Mode list shows it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ModeChoice(loom_patch::Mode);
-
-impl std::fmt::Display for ModeChoice {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.0.label())
-    }
-}

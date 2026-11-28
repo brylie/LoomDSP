@@ -2326,8 +2326,8 @@ fn the_tree_follows_the_pointer_under_every_panel() {
 }
 
 /// The inspector's parts, after the window has drawn the app with
-/// `select` selected: the places the window gives, the tree, and the items.
-fn inspector_of(ui: &mut crate::ui_test::Ui, select: &[u32]) -> (Places, TreeUpdate, Vec<super::items::Item>) {
+/// `select` selected: the places the window gives, the tree, and what each part does.
+fn inspector_of(ui: &mut crate::ui_test::Ui, select: &[u32]) -> (Places, TreeUpdate, Vec<crate::panel_actions::Item>) {
     ui.send(Message::Canvas(CanvasEvent::Select(select.to_vec())));
     let _ = ui.redraw();
     // The runtime's nodes, where it draws the column (plan 3.2, row 4d),
@@ -2345,14 +2345,16 @@ fn inspector_of(ui: &mut crate::ui_test::Ui, select: &[u32]) -> (Places, TreeUpd
 /// quick turn are one undo step.
 #[test]
 fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
-    use super::items::Kind;
     let (app, module, _) = app_with_filter();
     let mut ui = crate::ui_test::Ui::with_app(app);
     let (_, update, items) = inspector_of(&mut ui, &[module]);
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
     let slider_id = crate::inspector::ids::part(&row, "value");
-    let slider = super::items::find(&items, &slider_id).expect("the cutoff row has a slider");
-    assert_eq!(slider.kind, Kind::Slider);
+    let slider = crate::panel_actions::find(&items, &slider_id).expect("the cutoff row has a slider");
+    assert!(
+        slider.set_number.is_some() && slider.groups,
+        "its SetValue joins the group"
+    );
     let found = node(&update, ui.node_of(&slider_id));
     assert_eq!(found.role(), Role::Slider);
     let spec = ui.app().control_target(module, 0, ControlPart::Main).unwrap().spec;
@@ -2483,35 +2485,39 @@ fn an_inspector_field_takes_text_and_focus() {
 /// and a Click on another option chooses it.
 #[test]
 fn an_inspector_option_click_chooses_it() {
-    use super::items::Kind;
     let app = app_with_every_widget();
     let modules: Vec<u32> = app.ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    // The first module whose inspector shows a choice as options.
+    // The first module whose inspector shows a choice as options: a radio
+    // group in the runtime's tree, its options inside it.
     let (module, options) = modules
         .into_iter()
         .find_map(|module| {
-            let (_, _, items) = inspector_of(&mut ui, &[module]);
-            let options = items
-                .first()?
-                .walk()
-                .into_iter()
-                .find(|item| item.kind == Kind::Options)?
-                .clone();
+            let (_, update, _) = inspector_of(&mut ui, &[module]);
+            let (_, group) = update.nodes.iter().find(|(id, node)| {
+                node.role() == Role::RadioGroup
+                    && ui
+                        .ui_id_of(*id)
+                        .is_some_and(|ui_id| ui_id.is_under(&crate::inspector::panel::inspector_id()))
+            })?;
+            let options: Vec<(NodeId, Option<accesskit::Toggled>)> = group
+                .children()
+                .iter()
+                .map(|child| (*child, node(&update, *child).toggled()))
+                .collect();
             Some((module, options))
         })
         .expect("a module shows a choice as options");
     let (_, update, _) = inspector_of(&mut ui, &[module]);
-    assert_eq!(node(&update, ui.node_of(&options.id)).role(), Role::RadioGroup);
-    let chosen = options.children.iter().filter(|o| o.on == Some(true)).count();
-    assert_eq!(chosen, 1);
-    let other = options
-        .children
+    let chosen = options
         .iter()
-        .find(|o| o.on == Some(false))
-        .expect("another option")
-        .clone();
-    let target = ui.node_of(&other.id);
+        .filter(|(_, on)| *on == Some(accesskit::Toggled::True))
+        .count();
+    assert_eq!(chosen, 1);
+    let (target, _) = *options
+        .iter()
+        .find(|(_, on)| *on == Some(accesskit::Toggled::False))
+        .expect("another option");
     assert_eq!(node(&update, target).role(), Role::RadioButton);
     let ui_now = ui.now();
     act_at(&mut ui, request(Action::Click, target, None), ui_now);
@@ -2556,7 +2562,7 @@ fn an_exposed_row_and_the_inner_row_differ_and_are_both_found() {
     let (places, _, items) = inspector_of(&mut ui, &[2]);
     let exposed = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Exposed, "cutoff");
     assert!(
-        super::items::find(&items, &exposed).is_some(),
+        crate::panel_actions::find(&items, &exposed).is_some(),
         "the tile shows its exposed Cutoff"
     );
     ui.lay_out_panels();
@@ -2573,7 +2579,7 @@ fn an_exposed_row_and_the_inner_row_differ_and_are_both_found() {
         .walk()
         .into_iter()
         .find_map(|item| match &item.set_number {
-            Some(super::items::SetNumber::Param { module, .. }) if item.id.is_under(&exposed) => Some(*module),
+            Some(crate::panel_actions::SetNumber::Param { module, .. }) if item.id.is_under(&exposed) => Some(*module),
             _ => None,
         })
         .expect("the exposed row edits an inner module");
@@ -2581,7 +2587,10 @@ fn an_exposed_row_and_the_inner_row_differ_and_are_both_found() {
     let (places, _, items) = inspector_of(&mut ui, &[inner]);
     let own = crate::inspector::ids::row(inner, crate::inspector::ids::Kind::Param, "cutoff");
     assert_ne!(own, exposed);
-    assert!(super::items::find(&items, &own).is_some(), "the inner module's own row");
+    assert!(
+        crate::panel_actions::find(&items, &own).is_some(),
+        "the inner module's own row"
+    );
     // A module's rows are the runtime's (plan 3.2, row 4d.2): its layout
     // answers, as the control channel's update reads it.
     ui.lay_out_panels();
@@ -2646,7 +2655,7 @@ fn a_drives_line_keeps_its_node_when_one_before_it_goes() {
     let lines = |ui: &mut crate::ui_test::Ui| -> Vec<UiId> {
         let (_, _, items) = inspector_of(ui, &[lfo.0]);
         let drives = crate::inspector::ids::part(&crate::inspector::ids::panel(lfo.0), "drives");
-        super::items::find(&items, &drives)
+        crate::panel_actions::find(&items, &drives)
             .expect("the Drives list")
             .children
             .iter()
@@ -3084,7 +3093,7 @@ fn an_inspector_depth_steps_onto_the_percent_grid() {
     let depth_id = crate::inspector::ids::part(&crate::inspector::ids::assignment(&row, id.0), "depth");
     let (_, _, items) = inspector_of(&mut ui, &[filter]);
     assert!(
-        super::items::find(&items, &depth_id).is_some(),
+        crate::panel_actions::find(&items, &depth_id).is_some(),
         "the card's depth is reported"
     );
     let slider = ui.node_of(&depth_id);
@@ -3606,8 +3615,8 @@ fn focus_on_a_knob_closes_a_text_field_as_a_press_does() {
 /// part but text has a name, and every part that acts sends something.
 #[test]
 fn every_inspector_state_is_reported_with_named_parts() {
-    use super::items::{Kind, messages};
     use crate::inspector::Inspector;
+    use crate::panel_actions::messages;
     // Every item of the panel shown now, after a redraw.
     let check = |ui: &mut crate::ui_test::Ui, name: &str, want: fn(&Inspector) -> bool| {
         let _ = ui.redraw();
@@ -3617,7 +3626,8 @@ fn every_inspector_state_is_reported_with_named_parts() {
         );
         // A variant the runtime draws gives its own nodes, whose names the
         // runtime checks as it lays them out (section 7, rule 2); its items
-        // still say what each part sends (`inspector/panel/routes.rs`).
+        // say what each part sends (`inspector/panel/routes.rs`).
+        let tree = ui.a11y_update();
         if ui.app().inspector_ours() {
             let shown = match ui.app().inspector_model() {
                 Inspector::Several(_) => Some(loom_ui_core::UiId::panel("inspector").with("several")),
@@ -3634,16 +3644,9 @@ fn every_inspector_state_is_reported_with_named_parts() {
             }
         }
         let items = crate::inspector::access::items(&ui.app().inspector_model());
-        assert!(!items.is_empty(), "{name}: the panel is reported");
+        assert!(!items.is_empty() || name == "several", "{name}: the panel acts");
         let mut acting = 0;
-        for item in items.iter().flat_map(super::items::Item::walk) {
-            if item.kind != Kind::Text {
-                assert!(
-                    item.label.as_deref().is_some_and(|label| !label.is_empty()),
-                    "{name}: {} has a name",
-                    item.id
-                );
-            }
+        for item in items.iter().flat_map(crate::panel_actions::Item::walk) {
             let sends = [Action::Click, Action::Increment, Action::Decrement]
                 .into_iter()
                 .any(|action| !messages(item, action, None).is_empty())
@@ -3652,6 +3655,18 @@ fn every_inspector_state_is_reported_with_named_parts() {
             if item.click.is_some() || item.set_number.is_some() || item.set_text.is_some() {
                 assert!(sends || !item.enabled, "{name}: {} sends something", item.id);
                 acting += 1;
+                // A part that acts is a named node of the runtime's tree.
+                let node_id = ui.node_of(&item.id);
+                let (_, shown) = tree
+                    .nodes
+                    .iter()
+                    .find(|(id, _)| *id == node_id)
+                    .unwrap_or_else(|| panic!("{name}: {} is in the tree", item.id));
+                assert!(
+                    shown.label().is_some_and(|label| !label.is_empty()),
+                    "{name}: {} has a name",
+                    item.id
+                );
             }
         }
         assert!(
@@ -3714,7 +3729,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
     for _ in 0..2 {
         let mode = crate::inspector::access::items(&ui.app().inspector_model())
             .iter()
-            .flat_map(super::items::Item::walk)
+            .flat_map(crate::panel_actions::Item::walk)
             .find(|item| item.id.to_string().ends_with("midi/settings/mode"))
             .cloned()
             .expect("the mapping's mode");
@@ -3726,7 +3741,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
     assert!(
         crate::inspector::access::items(&ui.app().inspector_model())
             .iter()
-            .flat_map(super::items::Item::walk)
+            .flat_map(crate::panel_actions::Item::walk)
             .any(|item| item.id.to_string().ends_with("midi/settings/encoding")),
         "the Relative mode shows its encoding"
     );
@@ -3798,7 +3813,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
     assert!(
         crate::inspector::access::items(&ui.app().inspector_model())
             .iter()
-            .flat_map(super::items::Item::walk)
+            .flat_map(crate::panel_actions::Item::walk)
             .any(|item| item.id.to_string().contains("/members/")),
         "the layer's members are reported"
     );

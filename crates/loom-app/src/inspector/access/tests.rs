@@ -1,13 +1,9 @@
 use super::*;
 
-/// What shows when no one module is selected: the number selected, or
-/// nothing at all.
+/// With several modules selected, or none, nothing in the inspector acts.
 #[test]
 fn several_and_none() {
-    let several = items(&Inspector::Several(3));
-    assert_eq!(several.len(), 1);
-    assert_eq!(several[0].kind, Kind::Text);
-    assert_eq!(several[0].value.as_deref(), Some("3 modules selected"));
+    assert!(items(&Inspector::Several(3)).is_empty());
     assert!(items(&Inspector::Empty).is_empty());
 }
 
@@ -24,7 +20,6 @@ fn the_patch_inspector() {
         .iter()
         .find(|item| item.id == ids::part(&ids::patch(), "authors"))
         .unwrap();
-    assert_eq!(authors.kind, Kind::Field);
     assert!(authors.set_text.is_none(), "read only until phase 3");
     assert!(authors.focus.is_some());
     let tags = all
@@ -37,12 +32,12 @@ fn the_patch_inspector() {
             .iter()
             .find(|item| item.id == ids::part(&ids::patch(), name))
             .unwrap();
-        assert_eq!(button.kind, Kind::Button);
         assert!(button.click.is_some());
     }
 }
 
-/// A sub-patch tile's port tile shows its name, direction, and what it is.
+/// A sub-patch tile's port tile only shows text: its panel holds nothing
+/// that acts.
 #[test]
 fn a_port_tile() {
     let rows = super::super::PortRows {
@@ -51,9 +46,8 @@ fn a_port_tile() {
         name: "pitch".into(),
     };
     let panel = items(&Inspector::Port(rows));
-    assert_eq!(panel[0].label.as_deref(), Some("pitch"));
-    assert_eq!(panel[0].children.len(), 2);
-    assert!(panel[0].children.iter().all(|item| item.kind == Kind::Text));
+    assert_eq!(panel[0].id, ids::panel(12));
+    assert!(panel[0].children.is_empty());
 }
 
 /// A filter's inspector, selected in a fresh app: the harness and the
@@ -76,35 +70,31 @@ fn row_item(mut rows: super::super::ModuleRows, at: usize, change: impl FnOnce(&
     change(&mut rows.params[at]);
     let ui = rows.params[at].ui.clone();
     let panel = items(&Inspector::Module(rows));
-    crate::a11y::items::find(&panel, &ui).expect("the row").clone()
+    crate::panel_actions::find(&panel, &ui).expect("the row").clone()
 }
 
 /// What must be heard goes in a name or a value, not a description
-/// (ui-layer.md, section 7, rule 26): a parameter not used in this mode
-/// says so in its row's name, and a typed value that is not one is a text
-/// part of its own after the field.
+/// (ui-layer.md, section 7, rule 26): a typed value that is not one is a
+/// text part of its own after the field, in the runtime's tree. A
+/// parameter not used in a mode says so in its row's name
+/// (`polysynth_tests.rs`).
 #[test]
-fn a_rows_note_and_a_fields_error_are_heard() {
-    let (_ui, rows) = filter_inspector();
-    let row = row_item(rows.clone(), 0, |p| p.unused = Some("Not used in AD".into()));
-    let name = row.label.as_deref().unwrap();
-    assert!(name.ends_with(", Not used in AD"), "{name}");
-    assert!(!row.description.as_deref().unwrap_or("").contains("Not used"));
-
-    let row = row_item(rows, 0, |p| {
-        p.field = Some(super::super::ValueField {
-            text: "abc".into(),
-            error: Some("Not a number".into()),
-        });
-    });
-    let at = row
-        .children
-        .iter()
-        .position(|item| item.kind == Kind::Field)
-        .expect("the field");
-    let error = &row.children[at + 1];
-    assert_eq!(error.kind, Kind::Text);
-    assert_eq!(error.value.as_deref(), Some("Not a number"));
+fn a_fields_error_is_heard() {
+    let (mut ui, rows) = filter_inspector();
+    let field = ids::part(&rows.params[0].ui, "field");
+    ui.focus(&field);
+    let _ = ui.typewrite("abc");
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's inspector");
+    };
+    let error = rows.params[0]
+        .field
+        .as_ref()
+        .and_then(|field| field.error.clone())
+        .expect("abc is no value");
+    let tree = ui.a11y_tree();
+    let said = tree.node_by_id(&ids::part(&rows.params[0].ui, "field_error"));
+    assert_eq!(said.value(), Some(error.as_str()));
 }
 
 /// The Range choice shows "Full" while no listed range holds the value,
@@ -122,9 +112,8 @@ fn a_range_steps_up_out_of_full() {
     let range = row
         .children
         .iter()
-        .find(|item| item.label.as_deref() == Some("Range"))
+        .find(|item| item.id == ids::part(&row.id, "range"))
         .expect("the Range choice");
-    assert_eq!(range.value.as_deref(), Some("Full"));
     assert!(matches!(
         range.step.0,
         Some(crate::Message::Inspector(Message::Range { index: i, range: 0, .. })) if i == index
@@ -145,7 +134,7 @@ fn part_step(item: &Item, up: bool) -> Option<crate::slots::SwapTarget> {
 /// The inspector's Part item for the selected slot `slot`.
 fn part_item(ui: &crate::ui_test::Ui, slot: u32) -> Item {
     let panel = items(&ui.app().inspector_model());
-    crate::a11y::items::find(&panel, &ids::part(&ids::panel(slot), "part"))
+    crate::panel_actions::find(&panel, &ids::part(&ids::panel(slot), "part"))
         .expect("the Part item")
         .clone()
 }
@@ -174,7 +163,8 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![9])));
     let filled = part_item(&ui, 9);
-    assert_eq!(filled.value.as_deref(), Some("Ladder"));
+    let part = ids::part(&ids::panel(9), "part");
+    assert_eq!(ui.a11y_tree().node_by_id(&part).value(), Some("Ladder"));
     let Inspector::Slot(rows) = ui.app().inspector_model() else {
         panic!("a slot's inspector");
     };
@@ -210,7 +200,7 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("remove part from Filter"));
     let empty = part_item(&ui, 9);
     assert_eq!(empty.id, filled.id, "the item keeps its UI ID");
-    assert_eq!(empty.value.as_deref(), Some("No part"));
+    assert_eq!(ui.a11y_tree().node_by_id(&part).value(), Some("No part"));
     assert_eq!(part_step(&empty, false), None, "nothing below No part");
     assert_eq!(part_step(&empty, true), Some(first_part), "up swaps the first part in");
 }

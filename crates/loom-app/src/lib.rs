@@ -65,6 +65,7 @@ mod monitor;
 mod offscreen;
 mod outline;
 mod overlays;
+mod panel_actions;
 mod panic;
 mod param;
 #[cfg(test)]

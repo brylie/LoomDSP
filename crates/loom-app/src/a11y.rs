@@ -28,7 +28,6 @@ use accesskit::ActionRequest;
 use loom_core::ModuleId;
 
 pub(crate) mod actions;
-pub(crate) mod items;
 pub(crate) mod tree;
 
 #[cfg(test)]
@@ -432,7 +431,7 @@ impl crate::App {
         // reads (section 7, rule 30).
         if target.is_under(&loom_ui_core::UiId::panel("inspector")) && self.inspector_ours() {
             let parts = crate::inspector::access::items(&self.inspector_model());
-            let item = items::find(&parts, target)?.clone();
+            let item = crate::panel_actions::find(&parts, target)?.clone();
             return Some(self.a11y_item_action(&item, request, target, at));
         }
         None
@@ -444,13 +443,13 @@ impl crate::App {
     /// (section 7, rule 6).
     fn a11y_item_action(
         &mut self,
-        item: &items::Item,
+        item: &crate::panel_actions::Item,
         request: &ActionRequest,
         target: &loom_ui_core::UiId,
         at: std::time::Instant,
     ) -> Vec<crate::Message> {
         use crate::edits::ReaderEvent;
-        let messages = items::messages(item, request.action, request.data.as_ref());
+        let messages = crate::panel_actions::messages(item, request.action, request.data.as_ref());
         let joins = item.groups && actions::joins_group(request.action);
         if messages.is_empty() {
             if !joins {
