@@ -160,23 +160,6 @@ fn the_clipboard_is_the_shells_own() {
     assert_eq!(text, ClipboardText::Text("osc".into()));
 }
 
-/// The pointer is hidden and shown again: hiding sets no
-/// cursor, a second hide does nothing, and the next cursor shows the
-/// pointer again; a cursor while shown only sets the cursor.
-#[test]
-fn the_pointer_hides_and_shows_again() {
-    let mut hidden = false;
-    let arrow = Pointer::Icon(Cursor::Default);
-    assert_eq!(pointer_calls(&mut hidden, arrow), (Some(CursorIcon::Default), None));
-    assert_eq!(pointer_calls(&mut hidden, Pointer::Hidden), (None, Some(false)));
-    assert_eq!(pointer_calls(&mut hidden, Pointer::Hidden), (None, None));
-    assert_eq!(
-        pointer_calls(&mut hidden, Pointer::Icon(Cursor::Pointer)),
-        (Some(CursorIcon::Pointer), Some(true))
-    );
-    assert!(!hidden);
-}
-
 /// Each of our shapes becomes its own winit cursor, and the resize shapes
 /// the two-way arrows the canvas asks for.
 #[test]
@@ -212,84 +195,24 @@ fn area(x: f32) -> Ime {
     }
 }
 
-/// The runtime's field comes first: while it has focus, its area is set
-/// and a report from the layers (Iced's field) is only remembered.
+/// The runtime's field sets its area, and a moved caret sets it again;
+/// when the field lets go, the input method turns off, so the window
+/// never keeps a field's area. Nothing is set again while nothing changed.
 #[test]
-fn the_runtimes_field_sets_the_input_method_first() {
-    let mut memory = ImeMemory::default();
-    assert_eq!(ime_to_apply(&mut memory, Some(area(5.0)), None), Some(area(5.0)));
-    assert_eq!(
-        ime_to_apply(&mut memory, Some(area(5.0)), Some(area(90.0))),
-        None,
-        "the layers' is ignored"
-    );
-    assert_eq!(memory.layers, Some(area(90.0)), "but remembered");
+fn the_input_method_follows_the_runtimes_field() {
+    let mut applied = None;
+    assert_eq!(to_apply(&mut applied, area(5.0)), Some(area(5.0)));
+    assert_eq!(to_apply(&mut applied, area(5.0)), None, "nothing changed");
+    assert_eq!(to_apply(&mut applied, area(12.0)), Some(area(12.0)));
+    assert_eq!(to_apply(&mut applied, Ime::Off), Some(Ime::Off));
+    assert_eq!(to_apply(&mut applied, Ime::Off), None);
 }
 
-/// When the runtime's field lets go, the layers' last report comes back;
-/// with none, the input method turns off, so the window never keeps a
-/// field's area. Nothing is set again while nothing changed.
+/// A shape already shown is not set again, and the first one always is.
 #[test]
-fn the_layers_state_comes_back_when_our_field_lets_go() {
-    let mut memory = ImeMemory::default();
-    ime_to_apply(&mut memory, Some(area(5.0)), None);
-    ime_to_apply(&mut memory, Some(area(5.0)), Some(area(90.0)));
-    assert_eq!(
-        ime_to_apply(&mut memory, None, None),
-        Some(area(90.0)),
-        "a report while ours had it comes back"
-    );
-    assert_eq!(ime_to_apply(&mut memory, None, None), None, "nothing changed");
-
-    let mut memory = ImeMemory::default();
-    ime_to_apply(&mut memory, Some(area(5.0)), None);
-    assert_eq!(ime_to_apply(&mut memory, None, None), Some(Ime::Off));
-    assert_eq!(ime_to_apply(&mut memory, None, None), None);
-}
-
-/// The caret moving in our field sets the new area; a report from the
-/// layers that changes nothing is not set again.
-#[test]
-fn a_moved_caret_sets_the_area_again() {
-    let mut memory = ImeMemory::default();
-    ime_to_apply(&mut memory, Some(area(5.0)), None);
-    assert_eq!(ime_to_apply(&mut memory, Some(area(12.0)), None), Some(area(12.0)));
-    let mut memory = ImeMemory::default();
-    ime_to_apply(&mut memory, None, Some(Ime::Off));
-    assert_eq!(ime_to_apply(&mut memory, None, Some(Ime::Off)), None);
-}
-
-/// The layers' field had the input method, then ours took the focus,
-/// which released theirs; the layers may never report Off for that. When
-/// ours lets go, the input method turns off rather than going back to the
-/// layers' old area, for a field that no longer has focus.
-#[test]
-fn our_field_taking_over_forgets_the_layers_area() {
-    let mut memory = ImeMemory::default();
-    assert_eq!(ime_to_apply(&mut memory, None, Some(area(90.0))), Some(area(90.0)));
-    assert_eq!(ime_to_apply(&mut memory, Some(area(5.0)), None), Some(area(5.0)));
-    assert_eq!(ime_to_apply(&mut memory, None, None), Some(Ime::Off));
-}
-
-/// The runtime's shape wins over the layers' while it asks for one; when
-/// it stops, the layers' last report holds, or the plain arrow with none.
-/// A shape already shown is not set again.
-#[test]
-fn the_runtime_cursor_wins_over_the_layers() {
-    let mut memory = CursorMemory::default();
-    let grab = Pointer::Icon(Cursor::Grab);
-    let text = Pointer::Icon(Cursor::Text);
-    assert_eq!(cursor_to_apply(&mut memory, Some(Cursor::Grab), Some(text)), Some(grab));
-    assert_eq!(cursor_to_apply(&mut memory, Some(Cursor::Grab), None), None);
-    assert_eq!(cursor_to_apply(&mut memory, None, None), Some(text));
-    let mut memory = CursorMemory::default();
-    assert_eq!(cursor_to_apply(&mut memory, Some(Cursor::Grab), None), Some(grab));
-    assert_eq!(
-        cursor_to_apply(&mut memory, None, None),
-        Some(Pointer::Icon(Cursor::Default))
-    );
-    assert_eq!(
-        cursor_to_apply(&mut memory, None, Some(Pointer::Hidden)),
-        Some(Pointer::Hidden)
-    );
+fn a_shape_is_set_only_when_it_changes() {
+    let mut applied = None;
+    assert_eq!(to_apply(&mut applied, Cursor::Default), Some(Cursor::Default));
+    assert_eq!(to_apply(&mut applied, Cursor::Grab), Some(Cursor::Grab));
+    assert_eq!(to_apply(&mut applied, Cursor::Grab), None);
 }

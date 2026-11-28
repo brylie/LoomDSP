@@ -97,24 +97,11 @@ pub struct Parts<'a, A: App> {
     pub panels: Panels<'a, A>,
 }
 
-pub use crate::event::Ime;
-
-/// The pointer, as the layers want it shown.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Pointer {
-    /// Shown, with this shape.
-    Icon(Cursor),
-    /// Hidden, as while typing in some fields.
-    Hidden,
-}
+use crate::event::Ime;
 
 /// What the layers ask of the window. `None` keeps what it was.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Report {
-    /// The pointer.
-    pub cursor: Option<Pointer>,
-    /// The input method.
-    pub ime: Option<Ime>,
     /// When they want a frame.
     pub redraw: Redraw,
     /// Input the layers hold for the runtime, in order: a control
@@ -156,100 +143,21 @@ impl From<loom_ui_core::Event> for ScriptedInput {
     }
 }
 
-/// What the shell remembers of the input method between reports: what
-/// the layers last asked for, since they report only a change, and what
-/// the window was last set to.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct ImeMemory {
-    /// The layers' last report, or `None` if they never sent one.
-    layers: Option<Ime>,
-    /// What the window was last set to.
-    applied: Option<Ime>,
-    /// The runtime's own field had the input method at the last report.
-    ours: bool,
-}
-
-/// The input method to set on the window now, or `None` when it is set
-/// already (ui-layer.md, section 8, rule 4). The runtime's own field comes
-/// first: while `runtime` is `Some` it wins over the layers. Otherwise the
-/// layers' last report holds, and with none, the input method is off, so
-/// the window never keeps a field's area after the field lets go.
-/// `reported` is what the layers reported this time, if anything.
-///
-/// When the runtime's field takes the input method over, the layers' last
-/// report is forgotten as Off: taking the focus released the layers' own
-/// field (section 6, rule 1), and they may never report that, since they
-/// report only a change. So the shell never brings back an area for a
-/// field that no longer has focus.
-fn ime_to_apply(memory: &mut ImeMemory, runtime: Option<Ime>, reported: Option<Ime>) -> Option<Ime> {
-    if reported.is_some() {
-        memory.layers = reported;
-    }
-    let ours = runtime.is_some();
-    if ours && !memory.ours {
-        memory.layers = Some(Ime::Off);
-    }
-    memory.ours = ours;
-    let want = runtime.or(memory.layers).unwrap_or(Ime::Off);
-    if memory.applied == Some(want) {
+/// `want` when the window does not show it yet, or `None` when it does;
+/// `applied` is what the window was last set to. The pointer's shape and
+/// the input method are the runtime's alone (ui-layer.md, section 8,
+/// rule 4): with no shape the plain arrow, and with no field the input
+/// method off, so neither outlasts the part that asked for it.
+fn to_apply<T: Copy + PartialEq>(applied: &mut Option<T>, want: T) -> Option<T> {
+    if *applied == Some(want) {
         return None;
     }
-    memory.applied = Some(want);
+    *applied = Some(want);
     Some(want)
-}
-
-/// What the shell remembers of the pointer's shape between reports: the
-/// layers' last report, since they report only a change, and what the
-/// window was last set to.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-struct CursorMemory {
-    /// The layers' last report, or `None` if they never sent one.
-    layers: Option<Pointer>,
-    /// What the window was last set to.
-    applied: Option<Pointer>,
-}
-
-/// The pointer to show now, or `None` when it shows already. The runtime's
-/// shape comes first: while `runtime` is `Some` it wins over the layers,
-/// so a custom element's drag keeps its shape over any other part.
-/// Otherwise the layers' last report holds, and with none, the plain
-/// arrow, so a shape a custom element asked for never outlasts it.
-/// `reported` is what the layers reported this time, if anything.
-fn cursor_to_apply(memory: &mut CursorMemory, runtime: Option<Cursor>, reported: Option<Pointer>) -> Option<Pointer> {
-    if reported.is_some() {
-        memory.layers = reported;
-    }
-    let want = runtime
-        .map(Pointer::Icon)
-        .or(memory.layers)
-        .unwrap_or(Pointer::Icon(Cursor::Default));
-    if memory.applied == Some(want) {
-        return None;
-    }
-    memory.applied = Some(want);
-    Some(want)
-}
-
-/// What the window needs to do to show `pointer`, when it was `hidden`
-/// before: the cursor to set, and whether to show or hide the pointer.
-/// A hidden pointer is shown again only when it leaves `Hidden`, since
-/// setting a cursor does not show it.
-fn pointer_calls(hidden: &mut bool, pointer: Pointer) -> (Option<CursorIcon>, Option<bool>) {
-    match pointer {
-        Pointer::Icon(cursor) => {
-            let show = std::mem::replace(hidden, false).then_some(true);
-            (Some(icon(cursor)), show)
-        }
-        Pointer::Hidden if *hidden => (None, None),
-        Pointer::Hidden => {
-            *hidden = true;
-            (None, Some(false))
-        }
-    }
 }
 
 /// What winit calls `cursor`. This is the only place our shapes meet
-/// winit's, so no winit type is in what the layers report.
+/// winit's.
 fn icon(cursor: Cursor) -> CursorIcon {
     match cursor {
         Cursor::Default => CursorIcon::Default,
@@ -405,9 +313,8 @@ where
         options,
         live: None,
         held: Held::default(),
-        hidden: false,
-        cursor: CursorMemory::default(),
-        ime: ImeMemory::default(),
+        cursor: None,
+        ime: None,
         shown: false,
         pacing: Pacing::default(),
         scripted: std::collections::VecDeque::new(),
@@ -466,12 +373,10 @@ struct Handler<A: App, L, S> {
     live: Option<Live<A>>,
     /// The pointer and modifiers, between events.
     held: Held,
-    /// The pointer is hidden.
-    hidden: bool,
-    /// The pointer's shape, between reports.
-    cursor: CursorMemory,
-    /// The input method, between reports.
-    ime: ImeMemory,
+    /// The pointer's shape the window was last set to.
+    cursor: Option<Cursor>,
+    /// The input method the window was last set to.
+    ime: Option<Ime>,
     /// A frame has been shown in the window, so a capture has one to show.
     shown: bool,
     /// The redraw rule.
@@ -663,16 +568,11 @@ where
                 panels,
             })
         };
-        if let Some(pointer) = cursor_to_apply(&mut self.cursor, live.runtime.cursor(), report.cursor) {
-            let (icon, visible) = pointer_calls(&mut self.hidden, pointer);
-            if let Some(icon) = icon {
-                live.window.set_cursor(icon);
-            }
-            if let Some(visible) = visible {
-                live.window.set_cursor_visible(visible);
-            }
+        let cursor = live.runtime.cursor().unwrap_or(Cursor::Default);
+        if let Some(cursor) = to_apply(&mut self.cursor, cursor) {
+            live.window.set_cursor(icon(cursor));
         }
-        match ime_to_apply(&mut self.ime, live.runtime.ime(), report.ime) {
+        match to_apply(&mut self.ime, live.runtime.ime().unwrap_or(Ime::Off)) {
             Some(Ime::Off) => live.window.set_ime_allowed(false),
             Some(Ime::On { area }) => {
                 live.window.set_ime_allowed(true);

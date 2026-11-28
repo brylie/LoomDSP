@@ -96,7 +96,6 @@ impl Layers<App> for AppLayers {
                 Redraw::No
             },
             input,
-            ..Report::default()
         }
     }
 

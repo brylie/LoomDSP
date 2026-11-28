@@ -123,9 +123,8 @@ impl WindowState {
 }
 
 /// The input method, as the window should have it: off, or on with the
-/// caret's area, so the system's candidate window opens beside it. The
-/// layers report one for their own fields, and [`Runtime::ime`](crate::Runtime::ime)
-/// one for the runtime's.
+/// caret's area, so the system's candidate window opens beside it.
+/// [`Runtime::ime`](crate::Runtime::ime) gives it for the focused field.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Ime {
     /// No text field takes text: the input method is off.
