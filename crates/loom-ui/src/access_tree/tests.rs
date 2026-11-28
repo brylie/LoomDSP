@@ -4,6 +4,7 @@
 
 use super::*;
 use accesskit::{Node, NodeId, Role};
+use std::time::Instant;
 
 /// A table and the node list being made, for one tree.
 struct Made {
@@ -251,4 +252,78 @@ fn a_node_gone_gets_a_new_id_when_it_comes_back() {
     let _ = made.build(Layer::Canvas, None);
     let (again, _) = made.root("menu", Layer::Overlays);
     assert_ne!(again, menu, "a new element, a new ID");
+}
+
+/// The parts of a window whose one panel holds a live meter reading
+/// `value`, numbered from `ids`.
+fn meter_parts(ids: &mut IdTable, value: &str) -> (Parts, NodeId) {
+    let top = NodeId(ids.number(&"bar".parse().expect("a UI ID")));
+    let meter = NodeId(ids.number(&"bar/load".parse().expect("a UI ID")));
+    let mut group = Node::new(Role::Group);
+    group.set_children(vec![meter]);
+    let mut reading = Node::new(Role::Label);
+    reading.set_value(value);
+    reading.set_bounds(accesskit::Rect::new(0.0, 0.0, 40.0, 10.0));
+    let mut nodes = AccessNodes::default();
+    nodes.nodes.push((top, group));
+    nodes.nodes.push((meter, reading));
+    nodes
+        .roots
+        .push(("bar".parse().expect("a UI ID"), Layer::Panels, vec![top]));
+    nodes.live.insert(meter);
+    let parts = Parts {
+        nodes,
+        title: "Window".into(),
+        input: Layer::Canvas,
+        owner: None,
+        app_focus: None,
+        field_focused: false,
+    };
+    (parts, meter)
+}
+
+/// True when `changes` holds a node `id` reading `value`.
+fn sends(changes: Option<&TreeUpdate>, id: NodeId, value: &str) -> bool {
+    changes.is_some_and(|update| {
+        update
+            .nodes
+            .iter()
+            .any(|(node, built)| *node == id && built.value() == Some(value))
+    })
+}
+
+/// A live node is sent at most every 250 ms: after a quiet spell its
+/// change goes at once, one sooner waits until the quarter second ends,
+/// when the runtime is due to send it, and nothing waits once it is sent
+/// (section 7, rule 7).
+#[test]
+fn a_live_node_is_sent_at_most_every_quarter_second() {
+    let start = Instant::now();
+    let at = |ms: u64| start + std::time::Duration::from_millis(ms);
+    let mut tree = AccessTree::default();
+    tree.activate();
+    let mut ids = IdTable::new();
+    let mut send = |tree: &mut AccessTree, value: &str, ms: u64| {
+        let (parts, meter) = meter_parts(&mut ids, value);
+        *tree.ids.get_mut() = std::mem::take(&mut ids);
+        let (_, changes) = tree.send(parts, at(ms));
+        ids = std::mem::take(tree.ids.get_mut());
+        (changes, meter)
+    };
+    let (changes, meter) = send(&mut tree, "load 0%", 0);
+    assert!(sends(changes.as_ref(), meter, "load 0%"), "a new node goes at once");
+    let (changes, _) = send(&mut tree, "load 1%", 10);
+    assert!(sends(changes.as_ref(), meter, "load 1%"), "and starts no wait");
+    let (changes, _) = send(&mut tree, "load 2%", 100);
+    assert!(
+        !sends(changes.as_ref(), meter, "load 2%"),
+        "the next inside the cap waits"
+    );
+    assert_eq!(tree.live_due, Some(at(260)), "and is due when the cap ends");
+    let (changes, _) = send(&mut tree, "load 2%", 260);
+    assert!(sends(changes.as_ref(), meter, "load 2%"), "then it goes");
+    assert_eq!(tree.live_due, None);
+    let (changes, _) = send(&mut tree, "load 2%", 600);
+    assert!(changes.is_none(), "nothing more once it stops");
+    assert_eq!(tree.live_due, None, "and nothing waits");
 }

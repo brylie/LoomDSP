@@ -591,3 +591,32 @@ fn the_x_is_reached_from_a_selected_tile_by_escape_then_shift_tab() {
     ui.tap(Key::Tab, Modifiers::SHIFT);
     assert_eq!(ui.runtime().focused(), Some(&x));
 }
+
+/// While audio plays, the load and the dropouts are live values, which a
+/// screen reader hears at most every 250 ms; the other readings are plain
+/// text (ui-layer.md, section 7, rule 7). A fake host plays, so no real
+/// device is named.
+#[test]
+fn the_load_and_the_dropouts_are_live_values() {
+    use crate::devices::fake::{self, Fake};
+    let dir = crate::recovery::tests::TempDir::new("stats-live");
+    let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
+    let args = crate::Args {
+        no_audio: false,
+        no_recovery: true,
+        devices: crate::devices::Options {
+            preferences: Some(dir.join(crate::preferences::FILE_NAME)),
+            ..crate::devices::Options::default()
+        },
+        ..crate::tests::app_args()
+    };
+    let app = crate::App::boot_with(args, std::rc::Rc::new(fake::Shared(fake.clone())));
+    assert!(app.session.engine.stream.is_playing(), "the fake device plays");
+    let mut ui = Ui::with_app(app);
+    let _ = ui.a11y_tree();
+    let live = ui.runtime().access_nodes().live;
+    assert!(live.contains(&ui.node_of(&stats_id().with("load"))));
+    assert!(live.contains(&ui.node_of(&stats_id().with("dropouts"))));
+    assert!(!live.contains(&ui.node_of(&stats_id().with("audio"))));
+    assert!(!live.contains(&ui.node_of(&stats_id().with("patch"))));
+}

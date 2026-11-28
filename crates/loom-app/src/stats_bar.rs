@@ -136,7 +136,10 @@ fn stats(bar: &Bar) -> Element {
 fn item(item: &Item) -> Element {
     let access = match item.kind {
         Kind::Alert => Access::new(Role::Status, "").value(Value::Text(item.text.clone())),
-        Kind::Text | Kind::Live => Access::label(item.text.clone()),
+        Kind::Text => Access::label(item.text.clone()),
+        // The load and the dropouts move while audio plays: a screen reader
+        // hears them at most every 250 ms (ui-layer.md, section 7, rule 7).
+        Kind::Live => Access::label(item.text.clone()).live(),
     };
     let text = Element::text(item.text.clone(), style::BODY_TEXT);
     let text = match item.tone {

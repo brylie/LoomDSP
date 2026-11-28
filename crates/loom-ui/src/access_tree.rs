@@ -16,12 +16,14 @@
 //! the input, with any overlay whose UI ID is under its own inside it.
 //! Another overlay, drawn but not the owner's, is left out (rule 27).
 
+use crate::custom::LIVE_INTERVAL;
 use crate::focus::AccessNodes;
 use crate::view::Layer;
 use accesskit::{Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
 use loom_ui_core::{IdTable, UiId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Instant;
 
 /// How many trees this process built, for a measure of what the tree
 /// costs (`loom-app`'s `--measure-tree`). Process-wide, as a measuring
@@ -45,6 +47,10 @@ pub(crate) struct AccessTree {
     pub(crate) dirty: bool,
     /// What the screen reader was last sent.
     sent: Sent,
+    /// When a change of a live value was last sent.
+    live_at: Option<Instant>,
+    /// When the live changes held back by the cap are next sent.
+    pub(crate) live_due: Option<Instant>,
 }
 
 impl AccessTree {
@@ -54,6 +60,8 @@ impl AccessTree {
         self.active = true;
         self.dirty = true;
         self.sent = Sent::default();
+        self.live_at = None;
+        self.live_due = None;
     }
 
     /// The screen reader left: nothing is built until one comes back.
@@ -61,13 +69,43 @@ impl AccessTree {
         self.active = false;
         self.dirty = false;
         self.sent = Sent::default();
+        self.live_at = None;
+        self.live_due = None;
     }
 
-    /// The whole tree from `parts`, and what changed since the last send,
-    /// which it then counts as sent. `None` for the changes when nothing
-    /// did.
-    pub(crate) fn send(&mut self, parts: Parts) -> (TreeUpdate, Option<TreeUpdate>) {
-        let (whole, held) = self.whole(parts);
+    /// The whole tree from `parts`, and what changed since the last send
+    /// at `now`, which it then counts as sent. `None` for the changes when
+    /// nothing did.
+    ///
+    /// A node that shows a live value is sent at most every
+    /// [`LIVE_INTERVAL`]: a change sooner than that after the last live
+    /// change sent waits, and [`AccessTree::live_due`] says when the
+    /// runtime sends it, so the last value always goes (section 7,
+    /// rule 7). The cap is one for the whole window, shared by every live
+    /// node. A live node the screen reader did not have yet goes at once
+    /// and starts no wait. Live nodes held for another reason, off screen
+    /// or below the input layer, wait for nothing.
+    pub(crate) fn send(&mut self, parts: Parts, now: Instant) -> (TreeUpdate, Option<TreeUpdate>) {
+        let live = parts.nodes.live.clone();
+        let (whole, mut held) = self.whole(parts);
+        let moved: Vec<NodeId> = whole
+            .nodes
+            .iter()
+            .filter(|(id, node)| live.contains(id) && !held.contains_key(id) && self.sent.changed(*id, node))
+            .map(|(id, _)| *id)
+            .collect();
+        self.live_due = None;
+        if !moved.is_empty() {
+            match self.live_at.map(|at| at + LIVE_INTERVAL).filter(|due| now < *due) {
+                Some(due) => {
+                    for id in moved {
+                        held.insert(id, Hold::Kept);
+                    }
+                    self.live_due = Some(due);
+                }
+                None => self.live_at = Some(now),
+            }
+        }
         let changes = self.sent.changes(&whole, &held);
         (whole, changes)
     }
@@ -276,6 +314,12 @@ struct Sent {
 }
 
 impl Sent {
+    /// True when the screen reader has a node `id` that is not `node`. A
+    /// node it never had is new, not changed.
+    fn changed(&self, id: NodeId, node: &Node) -> bool {
+        self.nodes.get(&id).is_some_and(|known| known != node)
+    }
+
     /// The part of `whole` that differs from what was last sent, or `None`
     /// when nothing does. A node in `held` that the screen reader had keeps
     /// what it was last sent: a frozen one is sent hidden once, a kept one

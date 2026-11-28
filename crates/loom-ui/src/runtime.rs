@@ -526,9 +526,13 @@ impl<A: App> Runtime<A> {
     /// changed, and the panels are laid out as the view now stands. A tree
     /// a layout still owes waits for it: the layout wakes the loop
     /// ([`Runtime::lay_out`]).
-    fn send_tree(&mut self, driver: &mut impl Driver<A::Message>) {
+    fn send_tree(&mut self, now: Instant, driver: &mut impl Driver<A::Message>) {
         if !self.access.active || self.exited {
             return;
+        }
+        // Live changes the cap held back are due: build again to send them.
+        if self.access.live_due.is_some_and(|due| due <= now) {
+            self.access.dirty = true;
         }
         let input = (self.app.input().layer, self.app.access_owner());
         if input != self.access_input {
@@ -539,15 +543,9 @@ impl<A: App> Runtime<A> {
             return;
         }
         self.access.dirty = false;
-        let (whole, changes) = self.build_tree();
-        driver.accessibility(whole, changes);
-    }
-
-    /// Builds the whole tree from what is laid out now, and what changed
-    /// since the last send, which it counts as sent.
-    fn build_tree(&mut self) -> (accesskit::TreeUpdate, Option<accesskit::TreeUpdate>) {
         let parts = self.tree_parts();
-        self.access.send(parts)
+        let (whole, changes) = self.access.send(parts, now);
+        driver.accessibility(whole, changes);
     }
 
     /// What a build of the tree reads now.
@@ -2110,7 +2108,7 @@ impl<A: App> Runtime<A> {
         if reported || focus_moved {
             self.access.dirty = true;
         }
-        self.send_tree(driver);
+        self.send_tree(now, driver);
         Next {
             draw,
             again: !self.exited
@@ -2124,8 +2122,10 @@ impl<A: App> Runtime<A> {
             } else {
                 // The app's deadline, a slider's group of keys closing, or
                 // a custom element's deadline, whichever is soonest.
+                // The tree's live changes the cap holds back, too.
                 let app = self.deadline.as_ref().map(|deadline| deadline.at);
-                [app, self.pointer.slide.deadline(), custom.deadline]
+                let live = self.access.live_due.filter(|_| self.access.active);
+                [app, self.pointer.slide.deadline(), custom.deadline, live]
                     .into_iter()
                     .flatten()
                     .min()
