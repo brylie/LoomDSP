@@ -15,7 +15,7 @@
 //!
 //! | Effect | Carried out by |
 //! |---|---|
-//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`], [`Effect::Focus`], [`Effect::ScrollIntoView`] | The runtime, the same under every driver. A focus on an ID no laid-out stop holds clears the focus and waits one layout for it, and is dropped if the ID never comes (section 6); a scroll on an ID the window does not hold is dropped |
+//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`], [`Effect::Focus`], [`Effect::ScrollIntoView`] | The runtime, the same under every driver. A focus on a part of a custom element goes through the element, and is dropped with the focus unchanged when the element does not find it or the part is no stop, as a turned-off one is (section 6, rule 2; section 9, rule 6). A focus on an ID a panel holds but no stop has yet keeps the focus and waits for the next layout; on an ID the window does not hold, it clears the focus and waits one layout. Either is dropped if no stop has the ID then. A scroll on an ID the window does not hold is dropped |
 //! | The rest | The driver: a window shell, or the headless driver |
 
 use crate::waker::Waker;

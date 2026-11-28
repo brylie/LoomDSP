@@ -641,9 +641,14 @@ impl<A: App> Runtime<A> {
     /// Carries out a focus effect. One of the runtime's own stops takes the
     /// focus. A step goes through the runtime's order while one of its
     /// elements has focus, and past either end leaves the focus with
-    /// nothing. An ID the window does not hold clears the focus and waits
-    /// for a layout that has it; one that never comes is dropped (section 6,
-    /// rule 2). Returns true when the runtime's focus changed.
+    /// nothing. A part of a custom element is the element's to focus, and
+    /// the effect is dropped with the focus unchanged when the element does
+    /// not find it or the part is no stop, as a turned-off one is (section
+    /// 9, rule 6; section 6, rule 2). An ID one of the runtime's panels
+    /// holds but no stop has yet keeps the focus and waits for the next
+    /// layout; an ID the window does not hold clears the focus and waits
+    /// one layout. Either is dropped if no stop has the ID then. Returns
+    /// true when the runtime's focus changed.
     fn focus_effect(&mut self, target: &FocusTarget) -> bool {
         // Each focus effect decides afresh whether a field that waits for
         // its layout selects all: the caller marks it again for one that
