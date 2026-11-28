@@ -228,12 +228,14 @@ impl Pointer {
                 return Vec::new();
             }
             let mut input = take_over(&mut inner);
-            for button in std::mem::take(&mut inner.deferred) {
-                input.push(Event::Pointer(PointerEvent::Released(button)).into());
-            }
+            // The loss goes in before any release kept after it, so a
+            // release cannot click the press the loss cancelled.
             let lost = Event::Pointer(PointerEvent::Lost);
             if std::mem::take(&mut inner.lost_deferred) && !input.iter().any(|step| step.event == lost) {
                 input.push(lost.into());
+            }
+            for button in std::mem::take(&mut inner.deferred) {
+                input.push(Event::Pointer(PointerEvent::Released(button)).into());
             }
             return input;
         }

@@ -785,6 +785,19 @@ impl CanvasModel<'_> {
             Event::Pointer(PointerEvent::Lost) => {
                 self.release_pointer_hold(state, out);
                 self.end_gestures(state, out);
+                match state.interaction {
+                    // A pan ends where it got to, and the app learns that
+                    // view, but a right-click opens no menu.
+                    Interaction::Panning { start, .. } => {
+                        state.interaction = Interaction::Idle;
+                        if state.camera != start {
+                            self.emit(out, CanvasEvent::Camera(state.camera));
+                        }
+                    }
+                    // A selection rectangle is dropped and selects nothing.
+                    Interaction::Selecting { .. } => state.interaction = Interaction::Idle,
+                    _ => {}
+                }
                 state.hover = None;
                 out.redraw();
             }

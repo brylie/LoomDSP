@@ -3663,3 +3663,26 @@ fn a_real_pointer_lost_during_a_script_is_lost_after_it() {
         "and only once"
     );
 }
+
+/// A release kept after a held-back loss goes in after the loss, so it
+/// cannot click the press the loss cancelled: a cancelled touch, then a
+/// second contact that lets go over the same part.
+#[test]
+fn a_release_after_a_held_back_loss_goes_in_after_it() {
+    use loom_ui_core::{Event, PointerButton, PointerEvent};
+    let pointer = crate::pointer::Pointer::new(true);
+    let lost = Event::Pointer(PointerEvent::Lost);
+    let released = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    let _ = pointer.gate(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)));
+    let _ = pointer.push(vec![crate::pointer::Step::Wheel { dx: 0.0, dy: 1.0 }]);
+    let _ = pointer.gate(&lost);
+    let _ = pointer.gate(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)));
+    let _ = pointer.gate(&released);
+    let _ = pointer.next_input(|_| Err("no targets".into()));
+    let after: Vec<_> = pointer
+        .next_input(|_| Err("no targets".into()))
+        .into_iter()
+        .map(|step| step.event)
+        .collect();
+    assert_eq!(after, [lost, released], "the loss first");
+}

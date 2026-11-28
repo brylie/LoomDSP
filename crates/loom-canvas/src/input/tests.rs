@@ -4847,6 +4847,48 @@ fn a_lost_pointer_releases_a_held_button() {
     assert!(matches!(state.interaction, Interaction::Idle));
 }
 
+/// A lost pointer ends a pan and a selection rectangle, so a later move
+/// neither pans nor extends the rectangle. The pan reports the view it
+/// got to and a right-click opens no menu; the rectangle selects nothing.
+#[test]
+fn a_lost_pointer_ends_a_pan_and_a_selection() {
+    let scene = Scene::new(vec![module(1, 0.0)], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let lost = Event::Pointer(PointerEvent::Lost);
+    let moved = Camera {
+        origin: Point::new(30.0, 0.0),
+        ..Camera::default()
+    };
+    let mut state = CanvasInput {
+        camera: moved,
+        interaction: Interaction::Panning {
+            last: Point::ORIGIN,
+            click: Some(Point::ORIGIN),
+            start: Camera::default(),
+        },
+        ..CanvasInput::default()
+    };
+    let events = drive(&canvas, &mut state, &lost, Point::new(500.0, 500.0));
+    assert_eq!(events, vec![CanvasEvent::Camera(moved)], "the view, and no menu");
+    assert!(matches!(state.interaction, Interaction::Idle));
+
+    let mut state = CanvasInput {
+        interaction: Interaction::Selecting {
+            start: Point::ORIGIN,
+            current: Point::new(400.0, 400.0),
+            base: BTreeSet::new(),
+        },
+        ..CanvasInput::default()
+    };
+    let events = drive(&canvas, &mut state, &lost, Point::new(400.0, 400.0));
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::Select(_))),
+        "{events:?}"
+    );
+    assert!(matches!(state.interaction, Interaction::Idle));
+}
+
 /// A placement at the size the canvas framed for keeps the framing the
 /// canvas's own, so a later resize still frames again.
 #[test]
