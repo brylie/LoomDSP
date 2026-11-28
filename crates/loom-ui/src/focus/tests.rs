@@ -23,6 +23,8 @@ type Panel = (UiId, Layer, Element);
 /// What the test app does.
 #[derive(Debug)]
 enum Message {
+    /// A focus step to the next stop, or the previous one when true.
+    Step(bool),
     /// Show these panels.
     Show(Vec<Panel>),
     /// Focus the element with this UI ID.
@@ -86,6 +88,7 @@ impl App for Panels {
                 Effects::none()
             }
             Message::Focus(id) => Effects::focus(id),
+            Message::Step(back) => Effects::focus_step(back),
             Message::ShowAndFocus(panels, id) => {
                 self.panels = panels;
                 Effects::focus(id)
@@ -466,6 +469,21 @@ fn a_focus_effect_on_a_stop_focuses_it() {
     assert!(harness.runtime().focus_ring().is_some());
     harness.send(Message::Describe);
     assert_eq!(harness.app().focused_in_update, Some(id("bar", "b")));
+}
+
+/// A focus step effect moves through the order, and one past either end
+/// leaves the focus with nothing (section 6, rule 2).
+#[test]
+fn a_focus_step_past_either_end_leaves_the_focus_with_nothing() {
+    let mut harness = showing(vec![panel("bar", row(&["a", "b"]))]);
+    harness.send(Message::Focus(id("bar", "a")));
+    harness.send(Message::Step(false));
+    assert_eq!(harness.runtime().focused(), Some(&id("bar", "b")));
+    harness.send(Message::Step(false));
+    assert_eq!(harness.runtime().focused(), None, "past the last stop");
+    harness.send(Message::Focus(id("bar", "a")));
+    harness.send(Message::Step(true));
+    assert_eq!(harness.runtime().focused(), None, "before the first stop");
 }
 
 /// The context: an update reads a focus an earlier message's effect set in

@@ -187,32 +187,3 @@ fn a_capture_waits_for_the_first_frame() {
     assert_eq!(due_captures(true, &mut captures), [1, 2]);
     assert!(captures.is_empty());
 }
-
-/// An area for the input method, for the tests below.
-fn area(x: f32) -> Ime {
-    Ime::On {
-        area: loom_ui_core::Rect::new(loom_ui_core::Point::new(x, 0.0), loom_ui_core::Size::new(10.0, 18.0)),
-    }
-}
-
-/// The runtime's field sets its area, and a moved caret sets it again;
-/// when the field lets go, the input method turns off, so the window
-/// never keeps a field's area. Nothing is set again while nothing changed.
-#[test]
-fn the_input_method_follows_the_runtimes_field() {
-    let mut applied = None;
-    assert_eq!(to_apply(&mut applied, area(5.0)), Some(area(5.0)));
-    assert_eq!(to_apply(&mut applied, area(5.0)), None, "nothing changed");
-    assert_eq!(to_apply(&mut applied, area(12.0)), Some(area(12.0)));
-    assert_eq!(to_apply(&mut applied, Ime::Off), Some(Ime::Off));
-    assert_eq!(to_apply(&mut applied, Ime::Off), None);
-}
-
-/// A shape already shown is not set again, and the first one always is.
-#[test]
-fn a_shape_is_set_only_when_it_changes() {
-    let mut applied = None;
-    assert_eq!(to_apply(&mut applied, Cursor::Default), Some(Cursor::Default));
-    assert_eq!(to_apply(&mut applied, Cursor::Grab), Some(Cursor::Grab));
-    assert_eq!(to_apply(&mut applied, Cursor::Grab), None);
-}

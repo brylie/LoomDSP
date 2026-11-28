@@ -32,6 +32,7 @@ mod access;
 mod events;
 mod gpu;
 mod pacing;
+mod steps;
 
 pub use gpu::GpuError;
 pub use pacing::Redraw;
@@ -46,16 +47,17 @@ use crate::waker::Waker;
 use events::Held;
 use gpu::Gpu;
 use loom_ui_core::{Cursor, Size};
-use pacing::{Drawn, FrameKind, Pacing, Wait};
+use pacing::{Drawn, FrameKind, Pacing};
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
+use steps::{Steps, with_parts};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::event::{StartCause, WindowEvent as WinitEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
+use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
 use winit::window::{CursorIcon, Window, WindowId};
 
@@ -141,19 +143,6 @@ impl From<loom_ui_core::Event> for ScriptedInput {
     fn from(event: loom_ui_core::Event) -> Self {
         Self { event, at: None }
     }
-}
-
-/// `want` when the window does not show it yet, or `None` when it does;
-/// `applied` is what the window was last set to. The pointer's shape and
-/// the input method are the runtime's alone (ui-layer.md, section 8,
-/// rule 4): with no shape the plain arrow, and with no field the input
-/// method off, so neither outlasts the part that asked for it.
-fn to_apply<T: Copy + PartialEq>(applied: &mut Option<T>, want: T) -> Option<T> {
-    if *applied == Some(want) {
-        return None;
-    }
-    *applied = Some(want);
-    Some(want)
 }
 
 /// What winit calls `cursor`. This is the only place our shapes meet
@@ -313,11 +302,9 @@ where
         options,
         live: None,
         held: Held::default(),
-        cursor: None,
-        ime: None,
         shown: false,
         pacing: Pacing::default(),
-        scripted: std::collections::VecDeque::new(),
+        steps: Steps::default(),
         error: None,
     };
     event_loop
@@ -373,16 +360,12 @@ struct Handler<A: App, L, S> {
     live: Option<Live<A>>,
     /// The pointer and modifiers, between events.
     held: Held,
-    /// The pointer's shape the window was last set to.
-    cursor: Option<Cursor>,
-    /// The input method the window was last set to.
-    ime: Option<Ime>,
+    /// What the window was last set to, and the layers' input still to run.
+    steps: Steps,
     /// A frame has been shown in the window, so a capture has one to show.
     shown: bool,
     /// The redraw rule.
     pacing: Pacing,
-    /// Input the layers reported for the runtime, not yet given to it.
-    scripted: std::collections::VecDeque<ScriptedInput>,
     /// What stopped the loop, if anything failed.
     error: Option<Error>,
 }
@@ -400,14 +383,7 @@ where
         let Some(app) = self.start.take() else {
             return Ok(());
         };
-        let spec = app.window();
-        let mut attributes = Window::default_attributes()
-            .with_title(spec.title.clone())
-            .with_inner_size(LogicalSize::new(self.options.size.width, self.options.size.height))
-            .with_visible(false);
-        if let Some(min) = spec.min_size {
-            attributes = attributes.with_min_inner_size(LogicalSize::new(min.width, min.height));
-        }
+        let attributes = steps::attributes(&app.window(), self.options.size);
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
@@ -448,9 +424,6 @@ where
             runtime,
         });
         {
-            let waker = live.runtime.waker();
-            let state = live.runtime.window();
-            let (app, panels) = live.runtime.parts();
             let opened = Opened {
                 window: &live.window,
                 adapter: &live.gpu.adapter,
@@ -458,15 +431,7 @@ where
                 queue: &live.gpu.device.queue,
                 format: live.gpu.device.format,
             };
-            self.layers.open(
-                Parts {
-                    app,
-                    waker: &waker,
-                    window: state,
-                    panels,
-                },
-                &opened,
-            );
+            with_parts(&mut live.runtime, |parts| self.layers.open(parts, &opened));
             let waker = live.runtime.waker();
             for message in std::mem::take(&mut self.options.first) {
                 waker.send(message);
@@ -502,19 +467,7 @@ where
         let Some(live) = self.live.as_mut() else {
             return Gate::Pass;
         };
-        let waker = live.runtime.waker();
-        let window = live.runtime.window();
-        let (app, panels) = live.runtime.parts();
-        self.layers.pointer_gate(
-            Parts {
-                app,
-                waker: &waker,
-                window,
-                panels,
-            },
-            event,
-            pointer,
-        )
+        steps::gate(&mut live.runtime, &mut self.layers, event, pointer)
     }
 
     /// Captures what was asked, applies the layers' report, and ends the
@@ -525,11 +478,10 @@ where
             // Then the layers' input, one turn each, as the window's own
             // would come, with what each turn reports applied after it.
             let quit = self.driver.exit || self.live.as_ref().is_none_or(|live| live.runtime.exited());
-            let Some(ScriptedInput { event, at }) = self.scripted.pop_front().filter(|_| !quit) else {
+            let Some(event) = self.steps.next_scripted(quit, self.held.pointer) else {
                 break;
             };
-            let pointer = at.or(self.held.pointer);
-            self.run(|runtime, driver| runtime.handle(DriverEvent::Input { event, pointer }, Instant::now(), driver));
+            self.run(|runtime, driver| runtime.handle(event, Instant::now(), driver));
         }
     }
 
@@ -557,22 +509,12 @@ where
             });
             waker.send(reply.give(image.ok_or(NoGpu)));
         }
-        let report = {
-            let waker = live.runtime.waker();
-            let window = live.runtime.window();
-            let (app, panels) = live.runtime.parts();
-            self.layers.report(Parts {
-                app,
-                waker: &waker,
-                window,
-                panels,
-            })
-        };
-        let cursor = live.runtime.cursor().unwrap_or(Cursor::Default);
-        if let Some(cursor) = to_apply(&mut self.cursor, cursor) {
+        let (layers, pacing) = (&mut self.layers, &mut self.pacing);
+        let calls = self.steps.report(&mut live.runtime, layers, pacing, self.driver.exit);
+        if let Some(cursor) = calls.cursor {
             live.window.set_cursor(icon(cursor));
         }
-        match to_apply(&mut self.ime, live.runtime.ime().unwrap_or(Ime::Off)) {
+        match calls.ime {
             Some(Ime::Off) => live.window.set_ime_allowed(false),
             Some(Ime::On { area }) => {
                 live.window.set_ime_allowed(true);
@@ -583,11 +525,10 @@ where
             }
             None => {}
         }
-        if self.pacing.layers(report.redraw) {
+        if calls.redraw {
             live.window.request_redraw();
         }
-        self.scripted.extend(report.input);
-        if self.driver.exit || live.runtime.exited() {
+        if calls.exit {
             event_loop.exit();
         }
     }
@@ -598,12 +539,7 @@ where
         let Some(live) = self.live.as_mut() else {
             return;
         };
-        let event = match kind {
-            FrameKind::Asked => None,
-            FrameKind::Animation => Some(DriverEvent::Frame),
-            FrameKind::System => Some(DriverEvent::RedrawRequested),
-        };
-        if let Some(event) = event {
+        if let Some(event) = steps::frame_event(kind) {
             // This frame is the one the turn says to draw, so the turn asks
             // for no other, and an animation's next frame is asked for
             // after this one.
@@ -709,20 +645,7 @@ where
         if let Some((adapter, _)) = self.driver.access.as_mut() {
             adapter.process_event(&live.window, &event);
         }
-        {
-            let waker = live.runtime.waker();
-            let window = live.runtime.window();
-            let (app, panels) = live.runtime.parts();
-            self.layers.window_event(
-                Parts {
-                    app,
-                    waker: &waker,
-                    window,
-                    panels,
-                },
-                &event,
-            );
-        }
+        with_parts(&mut live.runtime, |parts| self.layers.window_event(parts, &event));
         match &event {
             WinitEvent::RedrawRequested => {
                 let kind = self.pacing.frame_begins();
@@ -754,41 +677,13 @@ where
             // applies now.
             self.after(event_loop);
         }
-        'events: for converted in converted {
-            let ask = |shell: &mut Self| match &converted {
-                DriverEvent::Input {
-                    event: event @ loom_ui_core::Event::Pointer(_),
-                    pointer,
-                } => shell.gate(event, *pointer),
-                _ => Gate::Pass,
-            };
-            // The input the layers hold goes first, one turn each; then
-            // the gate is asked again, so what the layers do for the real
-            // event itself comes after that input, not before it.
-            let mut gate = ask(self);
-            loop {
-                match gate {
-                    Gate::Pass => break,
-                    Gate::Hold => continue 'events,
-                    Gate::After(first) => {
-                        for ScriptedInput { event, at } in first {
-                            let pointer = at.or(self.held.pointer);
-                            self.turn(event_loop, DriverEvent::Input { event, pointer });
-                        }
-                        gate = ask(self);
-                    }
-                }
-            }
-            self.turn(event_loop, converted);
-        }
+        steps::gated_turns(converted, self.held.pointer, self, Self::gate, |shell, event| {
+            shell.turn(event_loop, event)
+        });
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(match self.pacing.wait() {
-            Wait::Sleep => ControlFlow::Wait,
-            Wait::Until(at) => ControlFlow::WaitUntil(at),
-            Wait::Poll => ControlFlow::Poll,
-        });
+        event_loop.set_control_flow(steps::control_flow(self.pacing.wait()));
     }
 }
 

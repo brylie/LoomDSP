@@ -51,3 +51,14 @@ fn scripted_steps_go_in_one_a_report_after_each_frame() {
     layers.drawn(false);
     assert!(report(&mut layers).input.is_empty(), "and nothing is left");
 }
+
+/// With nothing scripted, a real pointer event passes the gate, so the
+/// runtime routes it as always.
+#[test]
+fn a_real_pointer_event_passes_with_nothing_scripted() {
+    let mut ui = Ui::open("subtractive.ron");
+    let mut layers = AppLayers::new();
+    let event = loom_ui_core::Event::Pointer(loom_ui_core::PointerEvent::Moved);
+    let gate = ui.with_parts(|parts| layers.pointer_gate(parts, &event, None));
+    assert_eq!(gate, loom_ui::shell::Gate::Pass);
+}
