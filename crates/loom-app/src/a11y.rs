@@ -128,6 +128,15 @@ pub(crate) enum Event {
     /// What one of the runtime's text fields reports changed: its text,
     /// caret, selection, or scroll (ui-layer.md, section 7, rule 7).
     FieldChanged,
+    /// A screen reader's request on one of the canvas's nodes, which the
+    /// canvas hands on whole (section 9, rule 3): the part's UI ID and the
+    /// request.
+    Canvas {
+        /// The part's UI ID.
+        id: loom_ui_core::UiId,
+        /// What the screen reader asks.
+        request: loom_ui::AccessRequest,
+    },
 }
 
 /// What the app keeps for the accessibility tree between events. It
@@ -135,13 +144,17 @@ pub(crate) enum Event {
 #[derive(Debug)]
 pub(crate) struct Access {
     /// The node ID of every element in the tree.
-    ids: IdTable,
+    pub(crate) ids: IdTable,
     /// The nodes of `loom-ui`'s own elements (the stats bar), as the
     /// runtime last laid them out, spliced into the tree (ui-layer.md,
     /// section 7, until phase 4).
     pub(crate) ours: loom_ui::AccessNodes,
     /// True once a screen reader asked for the tree.
     active: bool,
+    /// True while the canvas builds its nodes: a screen reader listens, or
+    /// a test reads the tree. Otherwise the canvas gives none, and costs
+    /// nothing.
+    nodes_wanted: bool,
     /// What the screen reader was last sent.
     sent: tree::Sent,
     /// True while a rebuild waits for the window to say where the canvas
@@ -229,6 +242,7 @@ impl Default for Access {
             ids: IdTable::new(),
             ours: loom_ui::AccessNodes::default(),
             active: false,
+            nodes_wanted: false,
             sent: tree::Sent::default(),
             locating: false,
             waiting_window: false,
@@ -251,7 +265,8 @@ impl Access {
     /// resting on the old module 4 must not read the new one in its place
     /// (ui-layer.md, section 4, rule 4).
     pub(crate) fn patch_replaced(&mut self) {
-        self.ids.forget(&tree::canvas_id());
+        // The canvas stays, with its node's ID; its tiles are new.
+        self.ids.forget_inside(&tree::canvas_id());
         self.ids.forget(&crate::outline::tree_id());
         // The old patch's module IDs mean nothing in the new one.
         self.focus = None;
@@ -296,6 +311,18 @@ impl Access {
     /// True while a screen reader listens.
     pub(crate) fn is_active(&self) -> bool {
         self.active
+    }
+
+    /// True while the canvas builds its nodes.
+    pub(crate) fn nodes_wanted(&self) -> bool {
+        self.nodes_wanted || self.active
+    }
+
+    /// Asks the canvas for its nodes with no screen reader listening, as
+    /// a test that reads the tree does.
+    #[cfg(any(test, feature = "test-ui"))]
+    pub(crate) fn want_nodes(&mut self) {
+        self.nodes_wanted = true;
     }
 
     /// The layer as `--measure-tree` runs it: building the tree as if a
@@ -417,11 +444,7 @@ impl crate::App {
         self.a11y.typed = places.typed.clone();
         let snapshot = self.ui_snapshot();
         let frames = self.a11y_frames();
-        let mut ids = self.a11y_widget_ids(&snapshot);
-        ids.map = self
-            .map_view()
-            .zip(places.canvas)
-            .and_then(|(map, view)| map.bounds(&self.session.scene, view.camera, view.bounds));
+        let ids = self.a11y_canvas_ids(&snapshot, places.canvas);
         let whole = tree::tree(
             &snapshot,
             &frames,
@@ -471,13 +494,9 @@ impl crate::App {
                 }
                 _ => false,
             };
-            if off_screen {
-                tree::Hold::Skip
-            } else if flush {
-                tree::Hold::Send
-            } else {
-                tree::Hold::Wait
-            }
+            // On screen, it goes now: the runtime already built it at most
+            // every 250 ms (`Custom::live_version`, section 7, rule 7).
+            if off_screen { tree::Hold::Skip } else { tree::Hold::Send }
         };
         let (changes, held) = self.a11y.sent.changes(&whole, hold);
         if held {
@@ -487,26 +506,37 @@ impl crate::App {
     }
 
     /// Where the accessibility tree says the element named `id` is, in the
-    /// window, in logical pixels. `None` when the tree has no such node, or
-    /// the node has no bounds. The control channel's `locate` reads it, so
-    /// a script and a screen reader find one element in one place.
-    ///
-    /// The tree is built at scale 1 with a table of its own, so asking
-    /// changes nothing a screen reader was told.
+    /// window, in logical pixels. `None` when the canvas gives no such
+    /// node. The control channel's `locate` reads it, so a script and a
+    /// screen reader find one element in one place. It builds the canvas's
+    /// nodes as the canvas does (`canvas/access.rs`), with no screen reader
+    /// needed and nothing sent.
     pub(crate) fn a11y_bounds(&self, id: &loom_ui_core::UiId, places: &Places) -> Option<loom_ui_core::Rect> {
+        let view = places.canvas?;
         let snapshot = self.ui_snapshot();
-        let frames = self.a11y_frames();
-        let ids = self.a11y_widget_ids(&snapshot);
-        let mut table = IdTable::new();
-        // The runtime's own parts are found in its layout, not here.
-        let ours = loom_ui::AccessNodes::default();
-        let whole = tree::tree(&snapshot, &frames, &ids, places, &ours, 1.0, &mut table);
-        let node = accesskit::NodeId(table.number(id));
-        let bounds = whole.nodes.iter().find(|(found, _)| *found == node)?.1.bounds()?;
-        Some(loom_ui_core::Rect::new(
-            loom_ui_core::Point::new(bounds.x0 as f32, bounds.y0 as f32),
-            loom_ui_core::Size::new((bounds.x1 - bounds.x0) as f32, (bounds.y1 - bounds.y0) as f32),
-        ))
+        let ids = self.a11y_canvas_ids(&snapshot, Some(view));
+        let mut nodes = loom_ui::CustomNodes::default();
+        crate::canvas::canvas_nodes(&snapshot, &view, places.typed.as_ref(), &ids, &mut nodes);
+        let inside = crate::canvas::canvas_id().keys().len();
+        id.is_under(&crate::canvas::canvas_id())
+            .then(|| nodes.bounds_of(&id.keys()[inside..]))
+            .flatten()
+    }
+
+    /// The UI IDs of the canvas's widgets and ports, as
+    /// [`App::a11y_widget_ids`] gives them, with the patch map's place
+    /// when `view` shows it.
+    pub(crate) fn a11y_canvas_ids(
+        &self,
+        snapshot: &crate::snapshot::UiSnapshot,
+        view: Option<loom_canvas::CanvasView>,
+    ) -> tree::WidgetIds {
+        let mut ids = self.a11y_widget_ids(snapshot);
+        ids.map = self
+            .map_view()
+            .zip(view)
+            .and_then(|(map, view)| map.bounds(&self.session.scene, view.camera, view.bounds));
+        ids
     }
 
     /// The UI IDs of every tile's panel widgets, from the names that find
@@ -656,11 +686,7 @@ impl crate::App {
         self.a11y.typed = places.typed.clone();
         let snapshot = self.ui_snapshot();
         let frames = self.a11y_frames();
-        let mut ids = self.a11y_widget_ids(&snapshot);
-        ids.map = self
-            .map_view()
-            .zip(places.canvas)
-            .and_then(|(map, view)| map.bounds(&self.session.scene, view.camera, view.bounds));
+        let ids = self.a11y_canvas_ids(&snapshot, places.canvas);
         tree::tree(
             &snapshot,
             &frames,
@@ -985,9 +1011,6 @@ impl crate::App {
         }
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_widget_ids(&snapshot);
-        if self.typed_field_action(&ids, request) {
-            return Vec::new();
-        }
         if let Some(id) = self.a11y.ids.id(request.target_node.0).cloned() {
             if matches!(request.action, accesskit::Action::Focus | accesskit::Action::Click)
                 && self.right_tab == crate::matrix::Tab::Outline
@@ -1006,27 +1029,6 @@ impl crate::App {
             {
                 return vec![message];
             }
-        }
-        // ShowContextMenu on a tile opens its menu at the tile's top-left
-        // corner, as the menu key does (section 6, rule 8).
-        if request.action == accesskit::Action::ShowContextMenu {
-            let Some(module) = self.a11y.ids.id(request.target_node.0).and_then(tree::tile_of) else {
-                return Vec::new();
-            };
-            let Some((tile, view)) = snapshot.tiles.iter().find(|t| t.id == module).zip(self.a11y.canvas) else {
-                return Vec::new();
-            };
-            let corner = view
-                .camera
-                .to_screen(loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y));
-            let event = loom_canvas::CanvasEvent::TileMenu {
-                module,
-                at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
-                area: view.bounds,
-                by_key: true,
-            };
-            self.reader_event(ReaderEvent::Close);
-            return vec![crate::Message::Canvas(event)];
         }
         // Focus on one of the runtime's stops (a toolbar button, a
         // breadcrumb entry, a ×, a developer switch) moves the runtime's
@@ -1063,7 +1065,12 @@ impl crate::App {
             // The canvas selects the control's tile as a press on it does.
             // It changes nothing in the patch, and Focus on a tile does
             // nothing (ui-layer.md, section 7, rules 9 and 20).
-            if let Some(control) = actions::focus_target(&snapshot, &ids, &self.a11y.ids, request) {
+            if let Some(control) = self
+                .a11y
+                .ids
+                .id(request.target_node.0)
+                .and_then(|id| actions::focus_target(&snapshot, &ids, id))
+            {
                 self.a11y.focus_request = (self.a11y.focus_request.0 + 1, Some(control));
                 self.effect(loom_ui::Effects::redraw());
                 // The keys go with the focus, by the path a press on the
@@ -1080,63 +1087,134 @@ impl crate::App {
             return Vec::new();
         }
         // A button, a tab, or a switch outside the canvas sends the message
-        // its press sends. Anything else is on the canvas.
-        let messages = match self.a11y_frame_message(request) {
-            Some(message) => vec![message],
-            None => actions::messages(&snapshot, &ids, &self.a11y.ids, request),
+        // its press sends. A part of the canvas never comes here: the
+        // canvas hands its requests on as `Event::Canvas`.
+        let Some(message) = self.a11y_frame_message(request) else {
+            return Vec::new();
         };
+        let _ = at;
+        self.reader_event(ReaderEvent::Close);
+        vec![message]
+    }
+
+    /// The messages for a screen reader's `request` on the canvas's part
+    /// `id`, which arrived at `at`, as the canvas hands it on (section 9,
+    /// rule 3). The same messages a pointer or a key sends (section 7,
+    /// rule 6): a SetValue, Increment, or Decrement joins the screen
+    /// reader's undo group, and any other action that changes something
+    /// ends the group first and is a step of its own.
+    fn a11y_canvas_action(
+        &mut self,
+        id: &loom_ui_core::UiId,
+        request: &loom_ui::AccessRequest,
+        at: std::time::Instant,
+    ) -> Vec<crate::Message> {
+        use crate::edits::ReaderEvent;
+        use loom_ui::access::Action as Asked;
+        // A held arrow key owns the edit in progress (`a11y_action`).
+        if self.session.edits.arrow_group() == crate::edits::ArrowGroup::Held {
+            return Vec::new();
+        }
+        if !self.pointer_reaches_window() {
+            return Vec::new();
+        }
+        let snapshot = self.ui_snapshot();
+        let ids = self.a11y_widget_ids(&snapshot);
+        if self.typed_field_action(&ids, id, request) {
+            return Vec::new();
+        }
+        let action = match request.action {
+            Asked::Click => accesskit::Action::Click,
+            Asked::Increment => accesskit::Action::Increment,
+            Asked::Decrement => accesskit::Action::Decrement,
+            Asked::SetValue => accesskit::Action::SetValue,
+            Asked::ShowContextMenu => accesskit::Action::ShowContextMenu,
+            // The canvas's parts offer none of the rest.
+            _ => return Vec::new(),
+        };
+        // ShowContextMenu on a tile opens its menu at the tile's top-left
+        // corner, as the menu key does (section 6, rule 8).
+        if action == accesskit::Action::ShowContextMenu {
+            let Some(module) = tree::tile_of(id) else {
+                return Vec::new();
+            };
+            let Some((tile, view)) = snapshot.tiles.iter().find(|t| t.id == module).zip(self.a11y.canvas) else {
+                return Vec::new();
+            };
+            let corner = view
+                .camera
+                .to_screen(loom_ui_core::Point::new(tile.bounds.x, tile.bounds.y));
+            let event = loom_canvas::CanvasEvent::TileMenu {
+                module,
+                at: loom_ui_core::Point::new(view.bounds.x + corner.x, view.bounds.y + corner.y),
+                area: view.bounds,
+                by_key: true,
+            };
+            self.reader_event(ReaderEvent::Close);
+            return vec![crate::Message::Canvas(event)];
+        }
+        let number = match &request.value {
+            Some(loom_ui::AccessValue::Number(number)) => Some(*number),
+            _ => None,
+        };
+        let asked = actions::CanvasRequest { id, action, number };
+        let messages = actions::messages(&snapshot, &ids, asked);
         if messages.is_empty() {
             // A Click that changes nothing, such as one on the option
             // already chosen, still ends an open group, as a pointer
             // press does. A node that is gone ends nothing.
-            if !actions::joins_group(request.action) && actions::names_a_part(&ids, &self.a11y.ids, request) {
+            if !actions::joins_group(action) && actions::names_a_part(&ids, id) {
                 self.reader_event(ReaderEvent::Close);
             }
             return Vec::new();
         }
-        self.reader_event(if actions::joins_group(request.action) {
-            ReaderEvent::Action {
-                node: request.target_node.0,
-                at,
-            }
+        // The group is kept by the node's ID, as before.
+        let node = self.a11y.ids.number(id);
+        self.reader_event(if actions::joins_group(action) {
+            ReaderEvent::Action { node, at }
         } else {
             ReaderEvent::Close
         });
         messages
     }
 
-    /// Applies text-range actions to the open value editor.
-    fn typed_field_action(&mut self, ids: &tree::WidgetIds, request: &ActionRequest) -> bool {
-        use accesskit::{Action, ActionData};
+    /// Applies a screen reader's text action to the canvas's open value
+    /// field, when `id` names it. True when it named the field, whether or
+    /// not the action could be used.
+    fn typed_field_action(
+        &mut self,
+        ids: &tree::WidgetIds,
+        id: &loom_ui_core::UiId,
+        request: &loom_ui::AccessRequest,
+    ) -> bool {
+        use loom_ui::AccessValue;
+        use loom_ui::access::Action;
         let Some(typed) = &self.a11y.typed else { return false };
         let Some(control) = ids.get(typed.module, typed.widget) else {
             return false;
         };
-        let field = control.clone().with("field");
-        if self.a11y.ids.id(request.target_node.0) != Some(&field) {
+        if *id != control.clone().with("field") {
             return false;
         }
-        let byte = |position: accesskit::TextPosition| {
-            (self.a11y.ids.id(position.node.0) == Some(&field.clone().with("text")))
-                .then(|| {
-                    typed
-                        .text
-                        .char_indices()
-                        .map(|(index, _)| index)
-                        .chain(std::iter::once(typed.text.len()))
-                        .nth(position.character_index)
-                })
-                .flatten()
+        // A place in characters, as the screen reader gives it, as a byte
+        // offset in the text, as the canvas's editor keeps it.
+        let byte = |at: usize| {
+            typed
+                .text
+                .char_indices()
+                .map(|(index, _)| index)
+                .chain(std::iter::once(typed.text.len()))
+                .nth(at)
         };
-        let edit = match (request.action, &request.data) {
-            (Action::SetTextSelection, Some(ActionData::SetTextSelection(selection))) => {
-                let (Some(anchor), Some(caret)) = (byte(selection.anchor), byte(selection.focus)) else {
+        let edit = match (request.action, &request.value) {
+            (Action::SetTextSelection, Some(AccessValue::Selection { anchor, caret })) => {
+                let (Some(anchor), Some(caret)) = (byte(*anchor), byte(*caret)) else {
                     return true;
                 };
                 loom_canvas::TypedEdit::Select { anchor, caret }
             }
-            (Action::ReplaceSelectedText, Some(ActionData::Value(text))) => {
-                loom_canvas::TypedEdit::Replace(text.to_string())
+            (Action::ReplaceSelectedText, Some(AccessValue::Text(text))) => {
+                loom_canvas::TypedEdit::Replace(text.clone())
             }
             _ => return true,
         };
@@ -1166,6 +1244,21 @@ impl crate::App {
         }
         self.post(crate::Message::A11y(Event::Applied));
         true
+    }
+
+    /// Carries out a screen reader's request on the canvas's part `id`,
+    /// which the canvas handed on at `at`, as [`App::a11y_act`] does for
+    /// the rest.
+    fn a11y_canvas_act(&mut self, id: &loom_ui_core::UiId, request: &loom_ui::AccessRequest, at: std::time::Instant) {
+        let messages = self.a11y_canvas_action(id, request, at);
+        if messages.is_empty() {
+            self.a11y_rebuild();
+            return;
+        }
+        for message in messages {
+            self.post(message);
+        }
+        self.post(crate::Message::A11y(Event::Applied));
     }
 
     /// Handles the accessibility layer's events. Actions go through the same
@@ -1212,6 +1305,10 @@ impl crate::App {
             }
             Event::Action(request) => {
                 self.a11y_act(&request, self.clock.now());
+            }
+            Event::Canvas { id, request } => {
+                let now = self.clock.now();
+                self.a11y_canvas_act(&id, &request, now);
             }
             Event::Applied => {
                 // The step's release, at once: the group now waits for the

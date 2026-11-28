@@ -453,11 +453,12 @@ pub fn update_live_values(values: &mut PanelValues, controller: &Controller, hie
                 Some(second) => second.live = live,
                 None => next.live = live,
             }
+            // The live dot moves while audio plays: a live value.
             if &next != value {
                 if let Some(slot) = hierarchy.slot_of_part(a.target) {
-                    values.set(slot.0, index, next.clone());
+                    values.set_live(slot.0, index, next.clone());
                 }
-                values.set(a.target.0, index, next);
+                values.set_live(a.target.0, index, next);
             }
         }
     }
@@ -543,6 +544,9 @@ pub fn update_panel_values_dragging(
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
+            // A display's reading is a live value; a control's value and
+            // a shape are not.
+            let mut display = false;
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
                 WidgetValue {
                     shape: (0..=SHAPE_SEGMENTS)
@@ -620,6 +624,7 @@ pub fn update_panel_values_dragging(
                         }
                     }
                     _ => {
+                        display = true;
                         let (stored, peak, right) = shown.get(&(id.0, index)).copied().unwrap_or_default();
                         // A display value arrives as stored. A meter draws its
                         // place in the range (panel-widgets.md), and its text
@@ -648,10 +653,15 @@ pub fn update_panel_values_dragging(
                 }
             };
             // A slot tile draws its part's panel under its own id.
+            let set = if display {
+                PanelValues::set_live
+            } else {
+                PanelValues::set
+            };
             if let Some(slot) = hierarchy.slot_of_part(id) {
-                values.set(slot.0, index, value.clone());
+                set(values, slot.0, index, value.clone());
             }
-            values.set(id.0, index, value);
+            set(values, id.0, index, value);
         }
     }
     crate::surface::surface_values(values, controller, hierarchy, &reaches, dragged.as_ref());

@@ -439,6 +439,13 @@ impl Ui {
     /// app's table of node IDs, as the window's rebuild reads them through
     /// its context: for a test that builds the tree itself.
     pub fn read_runtime_nodes(&mut self) {
+        // The canvas gives its nodes only while they are wanted, as while a
+        // screen reader listens: the first read asks. A turn then builds
+        // them from the app as it is now, as one after any change does in
+        // the window, so a test that changed the app directly reads what a
+        // screen reader would be told.
+        self.app_mut().a11y.want_nodes();
+        let _ = self.redraw();
         self.lay_out_panels();
         let mut ids = self.app_mut().a11y_lend_ids();
         let ours = self.runtime().access_nodes(&mut ids);

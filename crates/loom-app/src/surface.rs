@@ -490,11 +490,12 @@ pub fn surface_live_values(
             && let Some(value) = values.get(instance.0, index)
             && value.live != live
         {
+            // The live dot moves while audio plays: a live value.
             let next = WidgetValue { live, ..value.clone() };
             if let Some(slot) = hierarchy.slot_of_part(instance) {
-                values.set(slot.0, index, next.clone());
+                values.set_live(slot.0, index, next.clone());
             }
-            values.set(instance.0, index, next);
+            values.set_live(instance.0, index, next);
         }
         at = (instance, name);
     }

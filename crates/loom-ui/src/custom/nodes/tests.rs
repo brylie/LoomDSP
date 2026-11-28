@@ -39,6 +39,8 @@ enum Message {
     Changed,
     /// The grid's text field heard a selection request, with its value.
     Selected(Option<AccessValue>),
+    /// The level the grid's meter shows moves to this, a live value.
+    Level(f64),
 }
 
 /// The grid's state: which part has its focus.
@@ -137,10 +139,24 @@ impl Custom<Grids> for GridState {
         if app.broken {
             nodes.add(["broken"], Access::new(Role::Button, "Broken"), bounds);
         }
+        // A meter that shows the app's level, a live value.
+        if let Some(level) = app.level {
+            let meter = Access::new(Role::Meter, "Level").value(Value::Number {
+                value: level,
+                min: 0.0,
+                max: 1.0,
+                step: None,
+            });
+            nodes.add(["meter"], meter, bounds);
+        }
     }
 
     fn access_version(&self, app: &Grids) -> u64 {
         app.version
+    }
+
+    fn live_version(&self, app: &Grids) -> u64 {
+        app.live
     }
 
     fn access_action(
@@ -186,6 +202,9 @@ struct Grids {
     stale: bool,
     /// True when the grid has no Access of its own and is no focus stop.
     plain: bool,
+    /// The level the meter shows, when it shows one, and its live version.
+    level: Option<f64>,
+    live: u64,
     /// The app's one node table, which maps a screen reader's node back.
     ids: RefCell<IdTable>,
     log: Vec<Message>,
@@ -208,6 +227,16 @@ impl App for Grids {
                 Effects::none()
             }
             Message::FocusPart(part) => Effects::focus(grid().with(*part)),
+            Message::Level(level) => {
+                // The meter's first showing is a new part, a change of
+                // structure; after that only its value moves.
+                if self.level.is_none() {
+                    self.version += 1;
+                }
+                self.level = Some(*level);
+                self.live += 1;
+                Effects::none()
+            }
             Message::Overlay(open) => {
                 self.overlay = *open;
                 Effects::none()
@@ -298,6 +327,8 @@ fn grids() -> Grids {
         broken: false,
         stale: false,
         plain: false,
+        level: None,
+        live: 0,
         ids: RefCell::new(IdTable::default()),
         log: Vec::new(),
     }
@@ -658,6 +689,62 @@ fn a_selection_in_a_text_field_part_reaches_the_element() {
     );
 }
 
+/// The level the meter's node shows now, as the runtime holds it.
+fn level_shown(harness: &Harness<Grids>) -> Option<f64> {
+    let nodes = tree(harness);
+    let meter = number(harness, &grid().with("meter"));
+    nodes
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == meter)
+        .and_then(|(_, node)| node.numeric_value())
+}
+
+/// A live value builds the nodes at most every 250 ms: a change inside
+/// that waits, the runtime wakes itself when it is due, and the last value
+/// is built then. A change of structure builds at once even inside the
+/// cap, and with nothing waiting nothing wakes (ui-layer.md, section 7,
+/// rule 7).
+#[test]
+fn live_values_build_at_most_every_quarter_second() {
+    use crate::custom::LIVE_INTERVAL;
+    use std::time::Duration;
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Level(0.1));
+    assert_eq!(
+        level_shown(&harness),
+        Some(0.1),
+        "the meter's first showing builds at once"
+    );
+    let builds = self::builds(&harness);
+
+    harness.advance(Duration::from_millis(50));
+    send(&mut harness, Message::Level(0.2));
+    send(&mut harness, Message::Level(0.3));
+    assert_eq!(self::builds(&harness), builds, "inside the cap, the change waits");
+    assert_eq!(level_shown(&harness), Some(0.1));
+    let due = harness.next().deadline.expect("the runtime wakes for it");
+    assert!(due <= harness.now() + LIVE_INTERVAL, "{due:?}");
+
+    // A change of structure does not wait.
+    send(&mut harness, Message::Cells(vec!["a", "b", "c"]));
+    assert_eq!(self::builds(&harness), builds + 1, "structure builds at once");
+    assert_eq!(level_shown(&harness), Some(0.3), "with the live values as they are");
+
+    // A live change after that waits again, and its deadline builds it.
+    harness.advance(Duration::from_millis(50));
+    send(&mut harness, Message::Level(0.4));
+    assert_eq!(level_shown(&harness), Some(0.3));
+    harness.advance(LIVE_INTERVAL);
+    assert_eq!(level_shown(&harness), Some(0.4), "the last value is built when due");
+
+    // At rest nothing waits and nothing wakes.
+    let builds = self::builds(&harness);
+    harness.advance(Duration::from_secs(2));
+    assert_eq!(self::builds(&harness), builds);
+    assert_eq!(harness.next().deadline, None, "no wake at rest");
+}
+
 /// A screen reader's Click on a part reaches the element, and its message
 /// runs in that turn; on the element's own node it comes with no path.
 #[test]
@@ -676,12 +763,13 @@ fn an_action_on_a_part_reaches_the_element() {
     assert_eq!(clicked, [Message::Clicked("b".into()), Message::Clicked(String::new())]);
 }
 
-/// A request on a path under the element that it gave no node for is not
-/// the element's: while the element takes input, it goes on to the app, which may build nodes of its own
-/// there, as the patch canvas builds its tiles' nodes in the app until the
-/// canvas gives its own (ui-layer.md, section 9).
+/// A request on a path under the element that it gave no node for names
+/// nothing a screen reader was told of: it is used up, with or without a
+/// layer over the element, and neither the element nor the app hears it,
+/// while a Click on a part it gave a node for still reaches the element
+/// (ui-layer.md, section 9, rule 3).
 #[test]
-fn an_action_on_a_part_with_no_node_goes_on_to_the_app() {
+fn an_action_on_a_part_with_no_node_is_used_up() {
     let mut harness = harness(grids());
     let _ = tree(&harness);
     act(&mut harness, &grid().with("not-a-cell"), accesskit::Action::Click);
@@ -689,10 +777,17 @@ fn an_action_on_a_part_with_no_node_goes_on_to_the_app() {
         !harness.app().log.iter().any(|m| matches!(m, Message::Clicked(_))),
         "the element hears nothing"
     );
-    assert!(harness.app().log.contains(&Message::Reader(accesskit::Action::Click)));
+    assert!(
+        !harness.app().log.contains(&Message::Reader(accesskit::Action::Click)),
+        "nor does the app"
+    );
+    act(&mut harness, &grid().with("a"), accesskit::Action::Click);
+    assert!(
+        harness.app().log.contains(&Message::Clicked("a".into())),
+        "a real part still acts"
+    );
 
-    // Under a layer that has the input, the same request is used up: the
-    // app hears nothing of it either, as for the element's own nodes.
+    // Under a layer that has the input, the same request is used up too.
     send(&mut harness, Message::Overlay(true));
     let heard = harness.app().log.len();
     act(&mut harness, &grid().with("not-a-cell"), accesskit::Action::Click);

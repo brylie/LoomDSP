@@ -1057,7 +1057,7 @@ impl Window {
     }
 }
 
-mod order;
+pub(crate) mod order;
 pub(crate) mod scroll;
 /// What of a multi-line field the containers around it bring into view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

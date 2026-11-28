@@ -544,13 +544,13 @@ impl Window {
     }
 }
 
-/// One part's node, as [`Window::part_nodes`] makes it.
-struct Part {
-    id: NodeId,
-    node: Node,
-    children: Vec<NodeId>,
+/// One part's node, as [`part_nodes`] makes it.
+pub(crate) struct Part {
+    pub(crate) id: NodeId,
+    pub(crate) node: Node,
+    pub(crate) children: Vec<NodeId>,
     /// True when no other part holds it, so it goes under the element.
-    top: bool,
+    pub(crate) top: bool,
 }
 
 impl Window {
@@ -558,7 +558,8 @@ impl Window {
     /// last built: each numbered from `ids` by the element's UI ID and its
     /// path, inside the earlier part whose path its own is under, with its
     /// bounds cut by the element's clip and the panel's (`panel_clip`), in
-    /// physical pixels at `scale`.
+    /// physical pixels at `scale`. A relation names only a node this tree
+    /// holds (section 7, rule 13).
     fn part_nodes(
         &self,
         owner: &UiId,
@@ -568,85 +569,8 @@ impl Window {
         ids: &mut IdTable,
         scale: f32,
     ) -> Vec<Part> {
-        let mut built: Vec<Part> = Vec::with_capacity(parts.len());
-        let mut runs: Vec<Part> = Vec::new();
-        for (at, part) in parts.iter().enumerate() {
-            let access = part.access();
-            let mut node = access.node(part.is_focusable());
-            if let Some(active) = access.active().filter(|id| self.emits(id)) {
-                node.set_active_descendant(NodeId(ids.number(active)));
-            }
-            let controlled: Vec<NodeId> = access
-                .controls()
-                .iter()
-                .filter(|id| self.emits(id))
-                .map(|id| NodeId(ids.number(id)))
-                .collect();
-            if !controlled.is_empty() {
-                node.set_controls(controlled);
-            }
-            let mut bounds = crate::layout::cut(part.bounds(), panel_clip);
-            if let Some(clip) = clip {
-                bounds = crate::layout::cut(bounds, clip);
-            }
-            let scale = f64::from(scale);
-            node.set_bounds(accesskit::Rect {
-                x0: f64::from(bounds.x) * scale,
-                y0: f64::from(bounds.y) * scale,
-                x1: f64::from(bounds.x + bounds.width) * scale,
-                y1: f64::from(bounds.y + bounds.height) * scale,
-            });
-            let id = part.path().iter().cloned().fold(owner.clone(), UiId::with);
-            let node_id = NodeId(ids.number(&id));
-            let mut children = Vec::new();
-            // A text field gives its text as runs, with the selection in
-            // them (section 7, rule 10).
-            if let Some(text) = part.text() {
-                let made = text_runs(&id, text, node.bounds(), ids);
-                // A place in the whole text, as a run and a character in it.
-                // The end of a run is the start of the next, which names the
-                // later run, except at the end of the text.
-                let position = |at: usize| {
-                    let run = (at / crate::field::RUN_CHARACTERS).min(made.len() - 1);
-                    accesskit::TextPosition {
-                        node: made[run].0,
-                        character_index: at - run * crate::field::RUN_CHARACTERS,
-                    }
-                };
-                node.set_value(text.text.clone());
-                node.set_text_selection(accesskit::TextSelection {
-                    anchor: position(text.anchor),
-                    focus: position(text.caret),
-                });
-                for (run_id, run) in made {
-                    children.push(run_id);
-                    runs.push(Part {
-                        id: run_id,
-                        node: run,
-                        children: Vec::new(),
-                        top: false,
-                    });
-                }
-            }
-            // The nearest earlier part it is under holds it.
-            let holder = (0..at).rev().find(|&before| {
-                let path = parts[before].path();
-                path.len() < part.path().len() && part.path().starts_with(path)
-            });
-            if let Some(holder) = holder {
-                built[holder].children.push(node_id);
-            }
-            built.push(Part {
-                id: node_id,
-                node,
-                children,
-                top: holder.is_none(),
-            });
-        }
-        // The runs go after every part, so a part's place in `built` stays
-        // its place in `parts`, which finding a holder reads.
-        built.append(&mut runs);
-        built
+        let clips: Vec<Rect> = std::iter::once(panel_clip).chain(clip).collect();
+        part_nodes(owner, parts, &clips, &|id| self.emits(id), ids, scale)
     }
 
     /// True when the tree sent now holds a node for `id`: an element with
@@ -719,6 +643,100 @@ impl Window {
             stop_with_node(owner).then_some(owner)
         }
     }
+}
+
+/// The nodes of the parts `parts` of the custom element `owner`: each
+/// numbered from `ids` by the element's UI ID and its path, inside the
+/// earlier part whose path its own is under, with its bounds cut by each of
+/// `clips`, in physical pixels at `scale`. A relation is kept only to a UI
+/// ID `held` says the tree holds.
+pub(crate) fn part_nodes(
+    owner: &UiId,
+    parts: &[crate::custom::CustomNode],
+    clips: &[Rect],
+    held: &dyn Fn(&UiId) -> bool,
+    ids: &mut IdTable,
+    scale: f32,
+) -> Vec<Part> {
+    let mut built: Vec<Part> = Vec::with_capacity(parts.len());
+    let mut runs: Vec<Part> = Vec::new();
+    for (at, part) in parts.iter().enumerate() {
+        let access = part.access();
+        let mut node = access.node(part.is_focusable());
+        if let Some(active) = access.active().filter(|id| held(id)) {
+            node.set_active_descendant(NodeId(ids.number(active)));
+        }
+        let controlled: Vec<NodeId> = access
+            .controls()
+            .iter()
+            .filter(|id| held(id))
+            .map(|id| NodeId(ids.number(id)))
+            .collect();
+        if !controlled.is_empty() {
+            node.set_controls(controlled);
+        }
+        let mut bounds = part.bounds();
+        for clip in clips {
+            bounds = crate::layout::cut(bounds, *clip);
+        }
+        let scale = f64::from(scale);
+        node.set_bounds(accesskit::Rect {
+            x0: f64::from(bounds.x) * scale,
+            y0: f64::from(bounds.y) * scale,
+            x1: f64::from(bounds.x + bounds.width) * scale,
+            y1: f64::from(bounds.y + bounds.height) * scale,
+        });
+        let id = part.path().iter().cloned().fold(owner.clone(), UiId::with);
+        let node_id = NodeId(ids.number(&id));
+        let mut children = Vec::new();
+        // A text field gives its text as runs, with the selection in
+        // them (section 7, rule 10).
+        if let Some(text) = part.text() {
+            let made = text_runs(&id, text, node.bounds(), ids);
+            // A place in the whole text, as a run and a character in it.
+            // The end of a run is the start of the next, which names the
+            // later run, except at the end of the text.
+            let position = |at: usize| {
+                let run = (at / crate::field::RUN_CHARACTERS).min(made.len() - 1);
+                accesskit::TextPosition {
+                    node: made[run].0,
+                    character_index: at - run * crate::field::RUN_CHARACTERS,
+                }
+            };
+            node.set_value(text.text.clone());
+            node.set_text_selection(accesskit::TextSelection {
+                anchor: position(text.anchor),
+                focus: position(text.caret),
+            });
+            for (run_id, run) in made {
+                children.push(run_id);
+                runs.push(Part {
+                    id: run_id,
+                    node: run,
+                    children: Vec::new(),
+                    top: false,
+                });
+            }
+        }
+        // The nearest earlier part it is under holds it.
+        let holder = (0..at).rev().find(|&before| {
+            let path = parts[before].path();
+            path.len() < part.path().len() && part.path().starts_with(path)
+        });
+        if let Some(holder) = holder {
+            built[holder].children.push(node_id);
+        }
+        built.push(Part {
+            id: node_id,
+            node,
+            children,
+            top: holder.is_none(),
+        });
+    }
+    // The runs go after every part, so a part's place in `built` stays
+    // its place in `parts`, which finding a holder reads.
+    built.append(&mut runs);
+    built
 }
 
 /// The text runs of a custom element's text field part `id` holding

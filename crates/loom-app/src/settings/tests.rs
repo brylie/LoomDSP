@@ -1915,7 +1915,7 @@ fn external_clock_disables_local_edits_and_reports_signal_loss() {
     let tempo_row = rows.params.iter().find(|row| row.index == tempo).unwrap();
     assert!(matches!(tempo_row.mode, crate::inspector::ParamMode::MidiClock));
     assert!(tempo_row.field.is_none());
-    let update = app.a11y_tree(&crate::places::Places::default());
+    let update = app.canvas_test_update();
     let (_, tempo_node) = update
         .nodes
         .iter()

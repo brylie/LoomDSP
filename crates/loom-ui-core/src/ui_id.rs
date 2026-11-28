@@ -331,6 +331,23 @@ impl IdTable {
         });
     }
 
+    /// Drops every ID inside `outer`, seen or not, and keeps `outer`'s own:
+    /// for an element that stays while what it holds is replaced whole, as
+    /// the patch canvas stays when New or Open replaces its tiles. Its node
+    /// keeps its ID, so a screen reader resting on it stays, and the new
+    /// parts are new elements, even where their keys repeat (section 4,
+    /// rule 4).
+    pub fn forget_inside(&mut self, outer: &UiId) {
+        let by_number = &mut self.by_number;
+        self.by_id.retain(|id, entry| {
+            let keep = id == outer || !id.is_under(outer);
+            if !keep {
+                by_number.remove(&entry.number);
+            }
+            keep
+        });
+    }
+
     /// How many IDs have a number.
     pub fn len(&self) -> usize {
         self.by_id.len()

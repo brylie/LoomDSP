@@ -40,8 +40,10 @@
 
 use crate::{App, Message};
 use loom_canvas::{CanvasInput, CanvasModel, CanvasRenderer, FrameCache, Reaction};
-use loom_ui::{Custom, CustomEvent, CustomGpu, CustomKind, Gpu, Layer, Moment, Out, Pass, Used};
-use loom_ui_core::{Cursor, Event, Point, PointerEvent, UiId};
+use loom_ui::{
+    AccessRequest, Custom, CustomEvent, CustomGpu, CustomKind, CustomNodes, Gpu, Layer, Moment, Out, Pass, Used,
+};
+use loom_ui_core::{Cursor, Event, IdKey, Point, PointerEvent, Rect, UiId};
 use std::time::Instant;
 
 /// The shortcut keys the canvas hears on its next sync, numbered so the
@@ -297,6 +299,85 @@ impl Custom<App> for CanvasElement {
         self.input.animating(&app.canvas_model())
     }
 
+    /// The tiles, their widgets and ports, the typed value field, and the
+    /// patch map, as a screen reader is given them (`access.rs`). Built
+    /// only while nodes are wanted: a screen reader listens, or a test
+    /// reads the tree, so the canvas costs nothing otherwise.
+    fn access(&self, app: &App, bounds: Rect, nodes: &mut CustomNodes) {
+        if !app.a11y.nodes_wanted() {
+            return;
+        }
+        let view = self.input.view(bounds);
+        let typed = self.input.typed_field(&app.canvas_model(), bounds);
+        let snapshot = app.ui_snapshot();
+        let ids = app.a11y_canvas_ids(&snapshot, Some(view));
+        access::canvas_nodes(&snapshot, &view, typed.as_ref(), &ids, nodes);
+    }
+
+    /// What the canvas's nodes read beyond live values, as one number:
+    /// whether nodes are wanted, the generations of the scene and the patch
+    /// map, where the canvas looks, its open value field, and whether a
+    /// panel covers it. A change builds the nodes at once. A debug build
+    /// checks that nodes built with the same numbers are the same
+    /// (`loom-ui`'s `build_custom_nodes`).
+    fn access_version(&self, app: &App) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hash = std::collections::hash_map::DefaultHasher::new();
+        let wanted = app.a11y.nodes_wanted();
+        wanted.hash(&mut hash);
+        if wanted {
+            app.session.scene.generation().hash(&mut hash);
+            // Controls' values and text: a knob a screen reader turns is
+            // sent at once.
+            app.session.values.steady_generation().hash(&mut hash);
+            app.session.patch_map.generation.hash(&mut hash);
+            app.map_view().is_some().hash(&mut hash);
+            app.pointer_reaches_window().hash(&mut hash);
+            let camera = self.input.view(Rect::default()).camera;
+            (
+                camera.origin.x.to_bits(),
+                camera.origin.y.to_bits(),
+                camera.zoom.to_bits(),
+            )
+                .hash(&mut hash);
+            if let Some(typed) = self.input.typed_field(&app.canvas_model(), Rect::default()) {
+                (typed.module, typed.widget, &typed.text, typed.caret, typed.anchor).hash(&mut hash);
+            }
+        }
+        hash.finish()
+    }
+
+    /// The live values the canvas's nodes show, as one number: the live
+    /// generation of the panel values (a meter's reading, a light, a
+    /// readout) and the scope traces' generation. These move many times a
+    /// second while audio plays, so the runtime builds the nodes for them
+    /// at most every 250 ms (section 7, rule 7).
+    fn live_version(&self, app: &App) -> u64 {
+        if !app.a11y.nodes_wanted() {
+            return 0;
+        }
+        app.session.values.live_generation() ^ app.session.traces.generation().rotate_left(32)
+    }
+
+    /// A screen reader's request on one of the canvas's nodes: the app
+    /// carries it out as the same messages a pointer or a key sends
+    /// (section 7, rule 6), so it goes to the app whole, with the part's
+    /// UI ID. Focus never comes here; it reaches the app as before.
+    fn access_action(
+        &mut self,
+        _app: &App,
+        rest: &[IdKey],
+        request: &AccessRequest,
+        out: &mut Out<'_, Message>,
+    ) -> bool {
+        let id = rest.iter().cloned().fold(canvas_id(), UiId::with);
+        out.send(Message::A11y(crate::a11y::Event::Canvas {
+            id,
+            request: request.clone(),
+        }));
+        true
+    }
+
     fn gpu(&self) -> Option<&dyn CustomGpu<App>> {
         Some(self)
     }
@@ -411,11 +492,20 @@ pub(crate) fn live_typed<M>(app: &App, cx: &loom_ui::Context<'_, M>) -> Option<l
 impl App {
     /// Adds the canvas's panel: one custom element, with no key of its own,
     /// so it takes the panel's UI ID, which is the same at every level.
+    ///
+    /// Its node is the "Patch canvas" group (`access.rs`), which names the
+    /// level shown inside a sub-patch.
     pub(crate) fn canvas_panel(&self, view: &mut loom_ui::View) {
-        view.panel_with(canvas_id(), Layer::Panels, &(), |_| {
+        let level = self
+            .crumbs()
+            .into_iter()
+            .find(|crumb| crumb.current)
+            .map(|crumb| crumb.text);
+        view.panel_with(canvas_id(), Layer::Panels, &level, |level| {
             loom_ui::Element::custom(CANVAS)
                 .width(loom_ui::Length::FILL)
                 .height(loom_ui::Length::FILL)
+                .access(canvas_access(level.as_deref()))
         });
     }
 
@@ -482,6 +572,10 @@ impl App {
         model
     }
 }
+
+pub(crate) mod access;
+
+pub(crate) use access::{canvas_access, canvas_nodes};
 
 #[cfg(test)]
 mod tests;

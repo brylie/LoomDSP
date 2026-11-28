@@ -172,6 +172,13 @@ pub enum ModulationMark {
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
     generation: u64,
+    /// Moves when a value set with [`PanelValues::set`] changes: a
+    /// control's value, its text, or anything else that is no live value.
+    steady: u64,
+    /// Moves when a value set with [`PanelValues::set_live`] changes: a
+    /// display's reading or a control's live dot, which move while audio
+    /// plays.
+    live: u64,
 }
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -179,18 +186,35 @@ static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
 impl PanelValues {
     /// No values: every widget draws at 0.
     pub fn new() -> Self {
+        let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         Self {
             values: HashMap::new(),
-            generation: NEXT_GENERATION.fetch_add(1, Ordering::Relaxed),
+            generation,
+            steady: generation,
+            live: generation,
         }
     }
 
     /// Sets a widget's value. The generation changes only if the value did,
-    /// so setting the same value does not redraw.
+    /// so setting the same value does not redraw. The steady generation
+    /// moves with it.
     pub fn set(&mut self, module: u32, widget: usize, value: WidgetValue) {
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.steady = self.generation;
+        }
+    }
+
+    /// Sets a widget's value as a live one, as [`PanelValues::set`] does,
+    /// for a display's reading or a control's live dot: the live
+    /// generation moves with it, and the steady one does not, so what
+    /// follows only steady values does not rebuild while audio plays.
+    pub fn set_live(&mut self, module: u32, widget: usize, value: WidgetValue) {
+        if self.values.get(&(module, widget)) != Some(&value) {
+            self.values.insert((module, widget), value);
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
         }
     }
 
@@ -234,6 +258,16 @@ impl PanelValues {
     /// Changes whenever a value changes. Unique across all value sets.
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// Changes whenever a value set with [`PanelValues::set`] changes.
+    pub fn steady_generation(&self) -> u64 {
+        self.steady
+    }
+
+    /// Changes whenever a value set with [`PanelValues::set_live`] changes.
+    pub fn live_generation(&self) -> u64 {
+        self.live
     }
 }
 

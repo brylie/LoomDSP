@@ -108,6 +108,9 @@ fn an_invalid_xy_window_is_visible_and_described() {
         let tile = snapshot.tiles.iter().find(|tile| tile.id == xy).unwrap();
         assert_eq!(tile.widgets[0].trace.unwrap().invalid, invalid);
         let ids = ui.app().a11y_widget_ids(&snapshot);
+        // A trace is a live value: the tree has it within a quarter second.
+        let _ = ui.a11y_tree();
+        let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
         let tree = ui.a11y_tree();
         assert_eq!(
             tree.node_by_id(ids.get(xy, 0).unwrap())

@@ -56,6 +56,10 @@ fn description(
         .get(module, widget)
         .expect("the scope has a UI ID")
         .clone();
+    // A trace is a live value: the tree has it within a quarter second
+    // (ui-layer.md, section 7, rule 7).
+    let _ = ui.a11y_tree();
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     ui.a11y_tree().node_by_id(&id).description().map(str::to_string)
 }
 

@@ -1907,7 +1907,7 @@ impl<A: App> Runtime<A> {
         redraw |= self.customs.take_redraw();
         // A custom element whose nodes changed builds them again, before
         // the app is asked for its tree (section 9, rule 3).
-        reported |= self.panels().build_custom_nodes();
+        reported |= self.panels().build_custom_nodes(Some(now));
         // An overlay an update opened closes a select's list under it, and
         // a list that opened, closed, or moved its highlight changes what
         // the tree reports: its expanded state and active descendant.

@@ -43,6 +43,41 @@ impl CustomNodes {
         });
         self.nodes.last_mut().expect("a node was just added")
     }
+
+    /// The parts as AccessKit nodes under the element `owner`, numbered
+    /// from `ids` as the runtime numbers them, with bounds in physical
+    /// pixels at `scale` and cut by no clip, and every relation kept: for
+    /// an app's test that checks what its element gives, with no runtime.
+    /// Each comes with its children set; the parts no other part holds
+    /// come first in the second list, in order.
+    pub fn kit_nodes(
+        &self,
+        owner: &UiId,
+        ids: &mut loom_ui_core::IdTable,
+        scale: f32,
+    ) -> (Vec<(accesskit::NodeId, accesskit::Node)>, Vec<accesskit::NodeId>) {
+        let parts = crate::window::order::part_nodes(owner, &self.nodes, &[], &|_| true, ids, scale);
+        let tops = parts.iter().filter(|part| part.top).map(|part| part.id).collect();
+        let nodes = parts
+            .into_iter()
+            .map(|part| {
+                let mut node = part.node;
+                if !part.children.is_empty() {
+                    node.set_children(part.children);
+                }
+                (part.id, node)
+            })
+            .collect();
+        (nodes, tops)
+    }
+
+    /// Where the part at `path` is, as it was added, in window logical
+    /// pixels and not cut by any clip: for an app that finds a part by its
+    /// UI ID without a tree, as a control channel's `locate` does. `None`
+    /// when no part has that path.
+    pub fn bounds_of(&self, path: &[IdKey]) -> Option<Rect> {
+        self.nodes.iter().find(|node| node.path == path).map(|node| node.bounds)
+    }
 }
 
 /// One part's node, as an element gave it.
@@ -231,7 +266,16 @@ impl<A: App> Panels<'_, A> {
     /// Builds the nodes of each custom element that needs it, and drops
     /// those of elements that are gone. Returns true when what the tree
     /// holds changed, so the app hears of it ([`App::access_changed`]).
-    pub(crate) fn build_custom_nodes(&mut self) -> bool {
+    ///
+    /// An element builds at once when its access version or its bounds
+    /// moved, or an event said its nodes changed. When only its live
+    /// version moved, it builds when [`LIVE_INTERVAL`](super::LIVE_INTERVAL)
+    /// has passed since its last build for live values, at `now`, the
+    /// turn's moment; sooner, the change waits, and the element's schedule
+    /// wakes the loop when it is due, so the last value is always built. A
+    /// build after a layout, with no moment, never builds for live values
+    /// alone (section 7, rule 7).
+    pub(crate) fn build_custom_nodes(&mut self, now: Option<std::time::Instant>) -> bool {
         let force = std::mem::take(&mut self.customs.nodes_changed);
         let before = self.window.custom_nodes.len();
         let customs = &*self.customs;
@@ -243,7 +287,25 @@ impl<A: App> Panels<'_, A> {
                 continue;
             };
             let version = state.access_version(self.app);
-            if !force && hosted.built == Some((version, hosted.bounds)) {
+            let live = state.live_version(self.app);
+            let structure = force || hosted.built != Some((version, hosted.bounds));
+            let live_moved = hosted.live.map(|(built, _)| built) != Some(live);
+            if !structure && live_moved {
+                // Only live values moved: build if the cap allows it now,
+                // else wait for it (`Customs::schedule`).
+                let last = hosted.live.and_then(|(_, at)| at);
+                match now {
+                    Some(now) if last.is_none_or(|at| now >= at + super::LIVE_INTERVAL) => {}
+                    Some(_) => {
+                        let at = last.expect("a moment to wait from") + super::LIVE_INTERVAL;
+                        hosted.live_due = Some(at);
+                        continue;
+                    }
+                    // A layout's build waits for the next turn.
+                    None => continue,
+                }
+            }
+            if !structure && !live_moved {
                 // A debug build checks the element told the truth: nodes
                 // that follow the app's model, with a version that does
                 // not, would give a screen reader stale names and values.
@@ -262,6 +324,11 @@ impl<A: App> Panels<'_, A> {
                 continue;
             }
             hosted.built = Some((version, hosted.bounds));
+            // A build after a layout keeps the moment of the last live
+            // build, so the cap still counts from it.
+            let at = now.or_else(|| hosted.live.and_then(|(_, at)| at));
+            hosted.live = Some((live, at));
+            hosted.live_due = None;
             self.counts.custom_node_builds += 1;
             let mut nodes = CustomNodes::default();
             state.access(self.app, hosted.bounds, &mut nodes);
@@ -296,7 +363,7 @@ impl<A: App> Panels<'_, A> {
     /// Builds the custom elements' nodes after a layout, outside a turn: a
     /// change is told to the app on the next turn, which the waker wakes.
     pub(crate) fn build_custom_nodes_later(&mut self) {
-        if self.build_custom_nodes() {
+        if self.build_custom_nodes(None) {
             self.customs.nodes_reported = true;
         }
     }
@@ -305,20 +372,18 @@ impl<A: App> Panels<'_, A> {
     /// custom element it belongs to. `None` when `id` is no custom
     /// element's node, or the element does not carry it out, so the
     /// request goes on to the app. `Some(false)` when the element does not
-    /// take input now, or the node does not offer the action or is off:
-    /// the request is used up and changes nothing (section 5, rule 3;
-    /// section 7, rule 22).
+    /// take input now, the element gave no node at that path, or the node
+    /// does not offer the action or is off: the request is used up and
+    /// changes nothing (section 5, rule 3; section 7, rule 22).
     pub(crate) fn custom_action(&mut self, id: &UiId, request: &AccessRequest) -> Option<bool> {
         let (owner, rest) = self.customs.node_owner(id)?;
         let input = crate::runtime::in_input_layer(self.window, self.app, &owner);
         let access = if rest.is_empty() {
             self.window.access_of(&owner)
         } else {
-            // A path under the element that it gave no node for is not its
-            // node: the request goes on to the app, which may build nodes
-            // of its own there (`App::accessibility_event`), but only while
-            // the element takes input, as for its own nodes: under a layer
-            // that has the input, it is used up.
+            // A path under the element that it gave no node for names
+            // nothing a screen reader was told of, as a stale request does:
+            // it is used up and changes nothing (section 9, rule 3).
             let node = self
                 .window
                 .custom_nodes
@@ -327,7 +392,6 @@ impl<A: App> Panels<'_, A> {
                 .map(CustomNode::access);
             match node {
                 Some(access) => Some(access),
-                None if input => return None,
                 None => return Some(false),
             }
         };

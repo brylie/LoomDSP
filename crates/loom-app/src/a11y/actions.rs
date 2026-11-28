@@ -7,9 +7,21 @@
 use super::tree::{Piece, WidgetIds, tile_of};
 use crate::Message;
 use crate::snapshot::UiSnapshot;
-use accesskit::{Action, ActionData, ActionRequest};
+use accesskit::Action;
 use loom_canvas::{CanvasEvent, ControlPart, WidgetViewKind, arrow_step};
-use loom_ui_core::IdTable;
+use loom_ui_core::UiId;
+
+/// A screen reader's request on a part of the canvas, as the canvas hands
+/// it on: the part's UI ID, the action, and the number a SetValue sends.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CanvasRequest<'a> {
+    /// The part's UI ID.
+    pub id: &'a UiId,
+    /// What the screen reader asks.
+    pub action: Action,
+    /// The number a SetValue sends, if any.
+    pub number: Option<f64>,
+}
 
 /// The canvas events for a screen reader's request, in order. Empty when
 /// the request names nothing on screen, or asks for something the target
@@ -18,17 +30,10 @@ use loom_ui_core::IdTable;
 /// Click on a tile selects its module, as a pointer click on the tile does.
 /// Focus gives no events here: the app asks the canvas for it, and the
 /// canvas selects the control's tile (ui-layer.md, section 7, rule 20).
-pub(super) fn canvas_events(
-    snapshot: &UiSnapshot,
-    ids: &WidgetIds,
-    table: &IdTable,
-    request: &ActionRequest,
-) -> Vec<CanvasEvent> {
+pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: CanvasRequest<'_>) -> Vec<CanvasEvent> {
     // The tree may be a step behind the patch: check the widget is still
     // shown before acting on it.
-    let Some(id) = table.id(request.target_node.0) else {
-        return Vec::new();
-    };
+    let id = request.id;
     if let Some(module) = tile_of(id) {
         let shown = snapshot.tiles.iter().any(|t| t.id == module);
         return match request.action {
@@ -69,8 +74,8 @@ pub(super) fn canvas_events(
     };
     // The number a screen reader sent, as a position on the control. NaN
     // has no place on a control, and clamping would pass it on.
-    let sent = |spec: Option<&loom_core::ParamSpec>| match request.data {
-        Some(ActionData::NumericValue(v)) if !v.is_nan() => Some(match spec {
+    let sent = |spec: Option<&loom_core::ParamSpec>| match request.number {
+        Some(v) if !v.is_nan() => Some(match spec {
             Some(spec) => spec.normalize(v as f32),
             None => (v as f32).clamp(0.0, 1.0),
         }),
@@ -149,13 +154,7 @@ pub(super) fn canvas_events(
 /// index. `None` for a tile, for a widget that only shows a value, for one
 /// that is hidden, and for a node that is gone. Focus on one value of an XY
 /// pad or a range, or on one option, focuses the control that holds it.
-pub(crate) fn focus_target(
-    snapshot: &UiSnapshot,
-    ids: &WidgetIds,
-    table: &IdTable,
-    request: &ActionRequest,
-) -> Option<(u32, usize)> {
-    let id = table.id(request.target_node.0)?;
+pub(crate) fn focus_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -> Option<(u32, usize)> {
     let (module, index, _) = ids.find_piece(id)?;
     let shown = snapshot
         .tiles
@@ -176,12 +175,10 @@ pub(super) fn stop_at(sent: f32, own: f32, other: f32, high: bool) -> f32 {
     if below { sent.min(other) } else { sent.max(other) }
 }
 
-/// True when the request names a tile, a widget, or a piece of one that
-/// the window shows now.
-pub(crate) fn names_a_part(ids: &WidgetIds, table: &IdTable, request: &ActionRequest) -> bool {
-    table
-        .id(request.target_node.0)
-        .is_some_and(|id| tile_of(id).is_some() || ids.find_piece(id).is_some())
+/// True when `id` names a tile, a widget, or a piece of one that the
+/// window shows now.
+pub(crate) fn names_a_part(ids: &WidgetIds, id: &UiId) -> bool {
+    tile_of(id).is_some() || ids.find_piece(id).is_some()
 }
 
 /// True for an action that steps or sets a number: SetValue, Increment,
@@ -197,13 +194,8 @@ pub(crate) fn joins_group(action: Action) -> bool {
 /// An action that joins the undo group gives only its change: the app
 /// opens and ends the group around it. Any other change is followed by a
 /// release, so it is one undo step, as the control channel's `set` is.
-pub(crate) fn messages(
-    snapshot: &UiSnapshot,
-    ids: &WidgetIds,
-    table: &IdTable,
-    request: &ActionRequest,
-) -> Vec<Message> {
-    let events = canvas_events(snapshot, ids, table, request);
+pub(crate) fn messages(snapshot: &UiSnapshot, ids: &WidgetIds, request: CanvasRequest<'_>) -> Vec<Message> {
+    let events = canvas_events(snapshot, ids, request);
     let turned = !joins_group(request.action) && events.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. }));
     events
         .into_iter()

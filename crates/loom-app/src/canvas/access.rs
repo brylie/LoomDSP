@@ -1,0 +1,431 @@
+//! The canvas's nodes for a screen reader, given as a custom element's
+//! nodes (ui-layer.md, section 9, rule 3; plan for leaving Iced, P6).
+//!
+//! The canvas's own node is a group named "Patch canvas" (Brylie's
+//! decision, 2026-11-28; the WAI-ARIA pattern for a labelled set of
+//! controls). Inside it, one group per tile, and inside each tile its
+//! widgets, the pieces of a widget that holds several values or options,
+//! its ports, and the typed value field while one is open; last, the
+//! patch map's image. Each node's UI ID is the one the tree always used
+//! (`canvas/4/param/cutoff`), so the control channel and the screen reader
+//! keep their names.
+//!
+//! Everything is built from the same plain data the window draws
+//! (`UiSnapshot`, the scene, the panel values), so the tree cannot say what
+//! the screen does not show (section 7, rule 1). Bounds are in window
+//! logical pixels; the runtime turns them into physical ones and cuts them
+//! by the canvas's clip.
+
+use super::canvas_id;
+use crate::a11y::items;
+use crate::a11y::tree::{Detail, Piece, WidgetIds, piece_id, pieces, tile_id};
+use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
+use loom_canvas::{CanvasTyped, CanvasView, ControlPart, WidgetViewKind, arrow_share, option_bounds, part_bounds};
+use loom_core::ParamSpec;
+use loom_ui::CustomNodes;
+use loom_ui::access::{Access, Action, Role, States, Value};
+use loom_ui_core::{Point, Rect, Size, UiId};
+
+/// The canvas's own node: a group named "Patch canvas". Inside a
+/// sub-patch, its description names the level shown, as the breadcrumb's
+/// current entry does.
+pub(crate) fn canvas_access(level: Option<&str>) -> Access {
+    let access = Access::new(Role::Group, "Patch canvas");
+    match level {
+        Some(level) => access.description(level),
+        None => access,
+    }
+}
+
+/// Adds every node inside the canvas to `nodes`: the tiles of the level
+/// shown in `snapshot`, with what is inside them, then the patch map.
+/// `view` places the canvas in the window; `typed` is its open value
+/// field, if one is open. `ids` names each widget and port
+/// (`App::a11y_canvas_ids`).
+pub(crate) fn canvas_nodes(
+    snapshot: &UiSnapshot,
+    view: &CanvasView,
+    typed: Option<&CanvasTyped>,
+    ids: &WidgetIds,
+    nodes: &mut CustomNodes,
+) {
+    let window = |world: WorldRect| {
+        view.rect_to_window(Rect::new(
+            Point::new(world.x, world.y),
+            Size::new(world.width, world.height),
+        ))
+    };
+    for tile in &snapshot.tiles {
+        let tile_rect = window(tile.bounds);
+        let mut node = Access::new(Role::Group, tile.title.clone())
+            // Click selects the tile's module, so the inspector follows.
+            .action(Action::Click)
+            // ShowContextMenu opens the tile's menu, as a right-click does.
+            // AccessKit's macOS adapter (0.27.2) does not pass it on.
+            .action(Action::ShowContextMenu);
+        let neighbours = ids.neighbours.get(&tile.id).filter(|text| !text.is_empty());
+        if let Some(description) = neighbours.or(tile.description.as_ref()) {
+            node = node.description(description.clone());
+        }
+        // Focus on a tile changes nothing (section 7, rule 9), but the
+        // tile offers it, so a screen reader can put its cursor there.
+        add(nodes, &tile_id(tile.id), node, tile_rect).focusable();
+        for (index, widget) in tile.widgets.iter().enumerate() {
+            // A note's text is the tile's description, read once there.
+            if widget.hidden || widget.kind == "note" {
+                continue;
+            }
+            let Some(widget_id) = ids.get(tile.id, index) else {
+                continue;
+            };
+            let detail = ids.detail(tile.id, index);
+            let bounds = widget
+                .bounds
+                .map_or(Rect::new(tile_rect.position(), Size::ZERO), window);
+            // The typed value field takes the control's place while open
+            // (section 7, rule 10), unless a panel covers the canvas.
+            if let Some(typed) =
+                typed.filter(|typed| !ids.is_covered() && (typed.module, typed.widget) == (tile.id, index))
+            {
+                let name = detail.map_or(widget.label.as_str(), |detail| &detail.name);
+                let field = Access::new(Role::TextInput, format!("{name} value"))
+                    .value(Value::Text(typed.text.clone()))
+                    .action(Action::SetTextSelection)
+                    .action(Action::ReplaceSelectedText);
+                add(nodes, &widget_id.clone().with("field"), field, typed.bounds).text_field(
+                    typed.text.clone(),
+                    typed.anchor,
+                    typed.caret,
+                );
+                continue;
+            }
+            // A control with nothing behind it is shown disabled, says why,
+            // and offers no actions (sub-patches.md, Empty slots).
+            if let Some(reason) = &widget.inert {
+                add(nodes, widget_id, inert(widget, detail, reason), bounds);
+                continue;
+            }
+            // A control can take keyboard focus, and so can each of its
+            // pieces, which focus the control.
+            let control = !ids.is_live(widget_id);
+            let built = add(nodes, widget_id, widget_access(widget, detail), bounds);
+            if control {
+                built.focusable();
+            }
+            let Some(detail) = detail else { continue };
+            for piece in pieces(&detail.kind) {
+                let piece_rect = widget
+                    .bounds
+                    .and_then(|rect| piece_bounds(widget, detail, piece, rect))
+                    .map_or(bounds, window);
+                let built = add(
+                    nodes,
+                    &piece_id(widget_id, &detail.kind, piece),
+                    piece_access(widget, detail, piece),
+                    piece_rect,
+                );
+                if control {
+                    built.focusable();
+                }
+            }
+        }
+        for (&(_, output, _), port) in ids.ports.range((tile.id, false, 0)..=(tile.id, true, usize::MAX)) {
+            let mut access = Access::new(Role::Button, port.label.clone()).description(port.description.clone());
+            if output {
+                for to in &port.controls {
+                    if let Some(peer) = ids.ports.get(&(to.module, to.output, to.index)) {
+                        access = access.controlling(peer.id.clone());
+                    }
+                }
+            }
+            let radius = loom_canvas::PORT_HIT_RADIUS;
+            let world = WorldRect {
+                x: port.centre.x - radius,
+                y: port.centre.y - radius,
+                width: 2.0 * radius,
+                height: 2.0 * radius,
+            };
+            add(nodes, &port.id, access, window(world)).focusable();
+        }
+    }
+    if let Some(map) = ids.map {
+        let image = Access::new(Role::Image, "Patch map")
+            .description("Overview of this level. Open Outline for a text description.");
+        add(nodes, &canvas_id().with("patch-map"), image, map);
+    }
+}
+
+/// Adds the node of the part with UI ID `id`, under the canvas's, and
+/// gives it for more settings.
+fn add<'a>(nodes: &'a mut CustomNodes, id: &UiId, access: Access, bounds: Rect) -> &'a mut loom_ui::CustomNode {
+    let inside = canvas_id().keys().len();
+    nodes.add(id.keys()[inside..].iter().cloned(), access, bounds)
+}
+
+/// The number, range, and step of a slider on the parameter `spec`, at
+/// `position` of its travel. The value is the parameter's own number, in
+/// its own range (ui-layer.md, section 7, rule 14). A step is given only
+/// where equal steps of the control are equal steps of the value. With no
+/// parameter to ask, the control's travel, from 0 to 1.
+fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) -> Value {
+    match spec {
+        Some(spec) => {
+            let number = items::Number::parameter(spec, position, arrow_share(kind));
+            Value::Number {
+                value: number.value,
+                min: number.min,
+                max: number.max,
+                step: number.step,
+            }
+        }
+        None => Value::Number {
+            value: crate::param::decimal(position),
+            min: 0.0,
+            max: 1.0,
+            step: None,
+        },
+    }
+}
+
+/// A slider that a screen reader can step and set.
+fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) -> Access {
+    Access::new(Role::Slider, name)
+        .value(slider_value(kind, spec, position))
+        .action(Action::Increment)
+        .action(Action::Decrement)
+        .action(Action::SetValue)
+}
+
+/// The node of a control with nothing behind it: the role its kind gives a
+/// live control, so the role does not change under the focus when the
+/// slot fills, turned off, with the reason as its description.
+fn inert(widget: &Widget, detail: Option<&Detail>, reason: &str) -> Access {
+    let role = detail.map_or(Role::Slider, |d| control_role(&d.kind));
+    let off = States {
+        disabled: true,
+        ..States::default()
+    };
+    let access = Access::new(role, widget.label.clone()).states(off);
+    match role {
+        Role::Slider => {
+            // With no parameter to ask, the control's travel, so the node
+            // still has the number a slider must have (rule 2).
+            let value = match detail {
+                Some(detail) => slider_value(&detail.kind, detail.main.as_ref(), widget.position),
+                None => Value::Number {
+                    value: crate::param::decimal(widget.position),
+                    min: 0.0,
+                    max: 1.0,
+                    step: None,
+                },
+            };
+            let description = if widget.text.is_empty() {
+                reason.to_string()
+            } else {
+                format!("{reason}. {}", widget.text)
+            };
+            access.value(value).description(description)
+        }
+        // A switch says whether it is on, as a live one does.
+        Role::Switch => access.value(Value::On(widget.position >= 0.5)).description(reason),
+        _ if !widget.text.is_empty() => access.value(Value::Text(widget.text.clone())).description(reason),
+        _ => access.description(reason),
+    }
+}
+
+/// The role a control of `kind` has: what [`widget_access`] gives it, and
+/// what an inert control of that kind keeps while it is turned off. A kind
+/// that is not a control is an image.
+pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
+    match kind {
+        WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => Role::Slider,
+        WidgetViewKind::Toggle => Role::Switch,
+        WidgetViewKind::Button => Role::Button,
+        WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Role::RadioGroup,
+        WidgetViewKind::Select { .. } => Role::ComboBox,
+        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Role::Group,
+        _ => Role::Image,
+    }
+}
+
+/// What a scope's trace shows, in words: its lowest and highest points,
+/// from -1 at the bottom of the frame to 1 at the top.
+fn trace_words(widget: &Widget) -> Option<String> {
+    let trace = widget.trace.filter(|trace| trace.points > 0)?;
+    Some(format!("Lowest {:.2}, highest {:.2}", trace.low, trace.high))
+}
+
+/// The node for one panel widget: its role, name, value, and actions, by
+/// the kind of widget drawn (ui-layer.md, section 7, the role table).
+///
+/// The name goes in the label. A control's value is a number, and the
+/// text the screen shows for it, with its unit, goes in the description
+/// (rules 3 and 4). Without a `detail` the widget is a label that says
+/// its caption and its text.
+fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
+    let Some(detail) = detail else {
+        let text = if widget.text.is_empty() {
+            widget.label.clone()
+        } else {
+            format!("{}: {}", widget.label, widget.text)
+        };
+        return Access::label(text);
+    };
+    let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
+    let role = control_role(&detail.kind);
+    let access = match &detail.kind {
+        WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
+            slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
+        }
+        WidgetViewKind::Toggle => Access::new(role, detail.name.clone())
+            .value(Value::On(widget.position >= 0.5))
+            .action(Action::Click),
+        WidgetViewKind::Button => Access::new(role, detail.name.clone()).action(Action::Click),
+        // One radio button per option, inside.
+        WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Access::new(role, detail.name.clone()),
+        // It says its chosen option and steps one option at a time. A
+        // tile's select does not open for a screen reader (rule 15).
+        WidgetViewKind::Select { .. } => {
+            description = None;
+            Access::new(role, detail.name.clone())
+                .value(Value::Text(widget.text.clone()))
+                .action(Action::Increment)
+                .action(Action::Decrement)
+        }
+        // One slider per value, inside.
+        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => Access::new(role, detail.name.clone()),
+        WidgetViewKind::Meter { .. } => {
+            // The number its text says, never the stored level: the tree
+            // does not work the mapping out a second time. Text with no
+            // single number in it is said as words only (rule 21).
+            if widget.clip {
+                description =
+                    Some(description.map_or_else(|| "clipped".to_string(), |level| format!("{level}, clipped")));
+            }
+            let access = Access::new(Role::Meter, detail.name.clone());
+            match detail.reading.filter(|reading| reading.value.is_finite()) {
+                Some(reading) => access.value(Value::Number {
+                    value: f64::from(reading.value),
+                    min: f64::from(reading.min),
+                    max: f64::from(reading.max),
+                    step: None,
+                }),
+                None => access,
+            }
+        }
+        // A readout's text is its value, and it has no label of its own: an
+        // adapter gives a label node's label in place of its value
+        // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
+        // value says both, as "Cents: 12.5 cents" (rule 17).
+        WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
+        WidgetViewKind::Scope | WidgetViewKind::XyScope => {
+            if widget.trace.is_some_and(|trace| trace.invalid) {
+                let mark = loom_canvas::Trace::INVALID_LABEL;
+                description = Some(description.map_or_else(|| mark.to_string(), |axes| format!("{axes}. {mark}")));
+            } else if detail.kind == WidgetViewKind::Scope {
+                description = trace_words(widget);
+            }
+            Access::new(Role::Image, detail.name.clone())
+        }
+        // A light, and the other drawings: named, with what the screen
+        // says of them in words.
+        _ => Access::new(Role::Image, detail.name.clone()),
+    };
+    match description {
+        Some(description) => access.description(description),
+        None => access,
+    }
+}
+
+/// The node of one piece inside a widget: a slider for one value of an XY
+/// pad or a range, or a radio button for one option.
+fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
+    match piece {
+        Piece::Option(index) => {
+            let options = match &detail.kind {
+                WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. } => options.as_slice(),
+                _ => &[],
+            };
+            let chosen = widget.position.round() as usize == index;
+            Access::new(Role::RadioButton, options.get(index).cloned().unwrap_or_default())
+                .value(Value::On(chosen))
+                .action(Action::Click)
+        }
+        Piece::Main | Piece::Whole => {
+            // Named by its parameter, or by the widget when it has none.
+            let name = detail
+                .main
+                .as_ref()
+                .map_or(detail.name.clone(), |spec| spec.label.to_string());
+            let access = slider(name, &detail.kind, detail.main.as_ref(), widget.position);
+            match &detail.main {
+                Some(spec) => access.description(crate::param::format(spec, spec.denormalize(widget.position))),
+                None => access,
+            }
+        }
+        Piece::Second => {
+            let second = widget.second.as_ref();
+            let position = second.map_or(0.0, |second| second.position);
+            let name = detail
+                .second
+                .as_ref()
+                .map_or(detail.name.clone(), |spec| spec.label.to_string());
+            let access = slider(name, &detail.kind, detail.second.as_ref(), position);
+            match second {
+                Some(second) => access.description(second.text.clone()),
+                None => access,
+            }
+        }
+    }
+}
+
+/// Where one piece of a widget is drawn, in the world.
+fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect) -> Option<WorldRect> {
+    let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
+    let found = match piece {
+        Piece::Whole => None,
+        Piece::Option(index) => option_bounds(&detail.kind, core, index),
+        Piece::Main => part_bounds(&detail.kind, core, widget.position, ControlPart::Main),
+        Piece::Second => {
+            let position = widget.second.as_ref().map_or(0.0, |second| second.position);
+            part_bounds(&detail.kind, core, position, ControlPart::Second)
+        }
+    }?;
+    Some(WorldRect {
+        x: found.x,
+        y: found.y,
+        width: found.width,
+        height: found.height,
+    })
+}
+
+#[cfg(test)]
+impl crate::App {
+    /// The canvas's nodes as its element gives them for `snapshot` and
+    /// `ids`, under the canvas's group, as a tree update: the builder alone,
+    /// with no runtime, numbered from the app's table, at scale 1, in an 800
+    /// by 600 canvas at the window's top-left with the camera at rest. For
+    /// a test of what the canvas says, not of where the runtime puts it.
+    pub(crate) fn canvas_test_update_with(&mut self, snapshot: &UiSnapshot, ids: &WidgetIds) -> accesskit::TreeUpdate {
+        let view = CanvasView {
+            bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            camera: loom_canvas::Camera::default(),
+        };
+        let mut parts = CustomNodes::default();
+        canvas_nodes(snapshot, &view, None, ids, &mut parts);
+        let (nodes, _) = parts.kit_nodes(&canvas_id(), &mut self.a11y.ids, 1.0);
+        accesskit::TreeUpdate {
+            nodes,
+            tree: None,
+            tree_id: accesskit::TreeId::ROOT,
+            focus: accesskit::NodeId(self.a11y.ids.number(&canvas_id())),
+        }
+    }
+
+    /// [`App::canvas_test_update_with`] for the app as it is now.
+    pub(crate) fn canvas_test_update(&mut self) -> accesskit::TreeUpdate {
+        let snapshot = self.ui_snapshot();
+        let ids = self.a11y_widget_ids(&snapshot);
+        self.canvas_test_update_with(&snapshot, &ids)
+    }
+}

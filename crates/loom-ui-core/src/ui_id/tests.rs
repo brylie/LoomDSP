@@ -181,6 +181,29 @@ fn forget_drops_a_part_and_what_is_inside_it() {
     assert_ne!(table.number(&row), old_row, "the same keys now name a new element");
 }
 
+/// Forgetting what is inside a part drops everything inside it, even if
+/// just seen, and keeps the part's own ID and the rest.
+#[test]
+fn forget_inside_keeps_the_part_and_drops_what_it_holds() {
+    let mut table = IdTable::new();
+    let canvas = UiId::panel("canvas");
+    let tile = canvas.clone().with(4u32);
+    let knob = tile.clone().with("param").with("cutoff");
+    let own = table.number(&canvas);
+    let old_tile = table.number(&tile);
+    let old_knob = table.number(&knob);
+    let toolbar = table.number(&save());
+
+    table.forget_inside(&canvas);
+
+    assert_eq!(table.len(), 2);
+    assert_eq!(table.number(&canvas), own, "the part keeps its ID");
+    assert_eq!(table.id(old_tile), None);
+    assert_eq!(table.id(old_knob), None);
+    assert_eq!(table.number(&save()), toolbar);
+    assert_ne!(table.number(&tile), old_tile, "the same keys now name a new element");
+}
+
 /// The text form joins the keys with `/`, numbers as digits.
 #[test]
 fn an_id_is_written_as_a_slash_path() {
