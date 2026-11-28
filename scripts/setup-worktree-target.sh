@@ -145,11 +145,15 @@ fi
         # files beside each binary, and every incremental rebuild leaves a
         # new set without removing the old one, about 110 MB per rebuild of
         # loom-app's tests. "packed" gathers it into a .dSYM at each link,
-        # and no object files are left. With Cargo.toml's line tables, a
-        # rebuild takes as long as before. It is set here, not in
-        # Cargo.toml, because there it would also change Linux builds.
+        # and no object files are left. The .dSYM costs about 3 s more per
+        # link of a large test binary with line tables, and far more with
+        # full debug info, so both lines go together, also on branches older
+        # than Cargo.toml's line tables. CARGO_PROFILE_DEV_DEBUG=true still
+        # gives full debug info. Not in Cargo.toml, where it would also
+        # change Linux builds.
         echo
         echo '[profile.dev]'
+        echo 'debug = "line-tables-only"'
         echo 'split-debuginfo = "packed"'
     fi
 } > "$config"

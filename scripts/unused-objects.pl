@@ -24,7 +24,8 @@
 # - it holds no `.rlib` and no executable (an unfinished or odd unit),
 # - `ar` or `nm` fails or is missing,
 # - an executable has no debug map (Linux and Windows builds, or a build
-#   without debug info): then there is no way to tell what it uses.
+#   without debug info), or a map that names no object in this folder:
+#   then there is no way to tell what it uses.
 #
 # Sizes count each file once, however many names it has. A file that is
 # also linked from `incremental/` frees nothing until rustc drops that
@@ -75,14 +76,18 @@ for my $name (@names) {
         $owners++;
     } elsif ($name !~ /\.(o|d|rmeta|rlib|json|rs|txt)$/ && -x $path) {
         my $symbols = lines_of('nm', '-ap', $path) or keep_all();
-        my $map = 0;
+        my $here = 0;
         for (@$symbols) {
             next unless /\sOSO\s+(.*)$/;
-            $map++;
             my $object = $1;
-            $used{substr($object, length($out) + 1)} = 1 if index($object, "$out/") == 0;
+            next unless index($object, "$out/") == 0;
+            $used{substr($object, length($out) + 1)} = 1;
+            $here++;
         }
-        keep_all() unless $map;
+        # A map that names no object here means the binary reads its debug
+        # info from somewhere this cannot see: from inside rlibs only, or
+        # from a folder spelled another way (a moved target, a symlink).
+        keep_all() unless $here;
         $owners++;
     }
 }

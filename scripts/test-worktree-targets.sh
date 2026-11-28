@@ -51,6 +51,7 @@ rm -r "$worktree/scripts"
 LOOM_UNAME=Darwin "$scripts_dir/setup-worktree-target.sh" "$targets" "$worktree" >/dev/null
 grep -Fxq '[profile.dev]' "$config"
 grep -Fxq 'split-debuginfo = "packed"' "$config"
+grep -Fxq 'debug = "line-tables-only"' "$config"
 for uname in Linux MINGW64_NT-10.0; do
     LOOM_UNAME=$uname "$scripts_dir/setup-worktree-target.sh" "$targets" "$worktree" >/dev/null
     if grep -q 'split-debuginfo' "$config"; then

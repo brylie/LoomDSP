@@ -130,6 +130,15 @@ mkdir -p "$broken_out"
 printf 'broken binary\n' > "$broken_out/broken-4444444444444444"
 chmod +x "$broken_out/broken-4444444444444444"
 put "$broken_out/broken-4444444444444444.a.rcgu.o"
+# A binary whose map names objects only under another spelling of the
+# folder (a moved target): none of its objects can be told apart.
+elsewhere_out="$debug/build/elsewhere/6666666666666666/out"
+put "$elsewhere_out/../fingerprint/bin-elsewhere"
+mkdir -p "$elsewhere_out"
+printf '0000000000000000 - 00 0001   OSO /moved/target/elsewhere-6666666666666666.a.rcgu.o\n' \
+    > "$elsewhere_out/elsewhere-6666666666666666"
+chmod +x "$elsewhere_out/elsewhere-6666666666666666"
+put "$elsewhere_out/elsewhere-6666666666666666.a.rcgu.o"
 lonely_out="$debug/build/lonely/5555555555555555/out"
 put "$lonely_out/../fingerprint/lib-lonely"
 put "$lonely_out/lonely-5555555555555555.a.rcgu.o"
@@ -151,7 +160,7 @@ put "$unknown_unit/fingerprint/lib"
 # changes the file and leaves its folder's own time old.
 find "$targets" -exec touch -t 202001010000 {} +
 for fresh in "$fresh_unit" "$fresh_session" "$debug/build/app" "$debug/build/lib" \
-    "$debug/build/nomap" "$debug/build/broken" "$debug/build/lonely"; do
+    "$debug/build/nomap" "$debug/build/broken" "$debug/build/lonely" "$debug/build/elsewhere"; do
     find "$fresh" -exec touch {} +
 done
 # The objects a binary or rlib uses keep their old time; age is not the rule.
@@ -187,7 +196,8 @@ $lib_out/lib-2222222222222222.member.rcgu.o
 $lib_out/liblib-2222222222222222.rlib
 $nomap_out/nomap-3333333333333333.a.rcgu.o
 $broken_out/broken-4444444444444444.a.rcgu.o
-$lonely_out/lonely-5555555555555555.a.rcgu.o"
+$lonely_out/lonely-5555555555555555.a.rcgu.o
+$elsewhere_out/elsewhere-6666666666666666.a.rcgu.o"
 kept="$fresh_unit
 $touched_unit
 $fresh_session

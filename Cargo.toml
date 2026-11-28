@@ -168,9 +168,10 @@ undocumented_unsafe_blocks = "warn"
 # debugger shows less; for a debugging session, build with
 # `CARGO_PROFILE_DEV_DEBUG=true`. On macOS, full debug info made each
 # rebuild of loom-app's tests leave about 110 MB of object files behind;
-# line tables make them about 7 times smaller, and the macOS setting in
-# scripts/setup-worktree-target.sh (`split-debuginfo = "packed"`) stops
-# them entirely (CONTRIBUTING.md, "A live target also grows over time").
+# line tables make them about 7 times smaller, and the macOS setting that
+# scripts/setup-worktree-target.sh writes (`split-debuginfo = "packed"`)
+# stops them, for a few seconds more per link (CONTRIBUTING.md, "A live
+# target also grows over time").
 # Debug assertions are a separate setting and stay on. Release and bench
 # builds keep their own setting below.
 [profile.dev]

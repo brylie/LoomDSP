@@ -134,14 +134,14 @@ cargo_locks() {
         -print
 }
 
-# True when nothing in the target, the target folder included, changed in
-# the last $idle_days days, so no build used it in that time. Like the
-# sweep, it reads the age of every file, never of the folder alone. A
+# True when no file in the target changed in
+# the last $idle_days days, so no build used it in that time. It reads the
+# age of files only: the sweep's own removals change folder times. A
 # target that holds only its marker has nothing to clean.
 idle() {
     [ -n "$idle_days" ] &&
         [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name .loomdsp-worktree-target -print | head -n 1)" ] &&
-        [ -z "$(find "$1" -mtime "-$idle_days" -print 2>/dev/null | head -n 1)" ]
+        [ -z "$(find "$1" -type f -mtime "-$idle_days" -print 2>/dev/null | head -n 1)" ]
 }
 
 # Empty one idle live target under Cargo's locks, as `cargo clean` would,
