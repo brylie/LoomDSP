@@ -427,6 +427,14 @@ impl Ui {
         A11yTree::new(update, |node| app.a11y_ui_id(node))
     }
 
+    /// The accessibility tree as AccessKit's update, as a screen reader is
+    /// sent it now: for a test that reads nodes by their node IDs.
+    pub fn a11y_update(&mut self) -> accesskit::TreeUpdate {
+        self.read_runtime_nodes();
+        let places = self.places();
+        self.app_mut().a11y_tree(&places)
+    }
+
     /// Reads the runtime's own nodes (the stats bar) into the app, with the
     /// app's table of node IDs, as the window's rebuild reads them through
     /// its context: for a test that builds the tree itself.

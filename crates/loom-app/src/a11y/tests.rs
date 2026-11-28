@@ -8,7 +8,7 @@ use loom_ui_core::{Key, Modifiers, Point, Rect, Size, UiId};
 use crate::places::Places;
 use crate::{App, Message};
 use accesskit::{Action, ActionData, Node, NodeId, Role, TreeId};
-use loom_canvas::{Camera, CanvasEvent, CanvasView, ControlPart};
+use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::ModuleNames as _;
 
 /// A screen reader's action at `at`, and the turn after it, where its
@@ -41,6 +41,39 @@ fn app_with_filter() -> (App, u32, usize) {
         .position(|w| w.label.eq_ignore_ascii_case("cutoff"))
         .expect("the filter tile has a Cutoff control");
     (app, id.0, knob)
+}
+
+/// [`app_with_filter`] in the `Ui` harness, laid out, with the canvas's
+/// nodes built.
+fn ui_with_filter() -> (crate::ui_test::Ui, u32, usize) {
+    let (app, module, knob) = app_with_filter();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = ui.a11y_update();
+    (ui, module, knob)
+}
+
+/// The tree as the harness's runtime builds it now.
+fn tree(ui: &mut crate::ui_test::Ui) -> TreeUpdate {
+    ui.a11y_update()
+}
+
+/// A screen reader's `request`, as the adapter hands it to the window:
+/// through the runtime, which gives a request on a canvas part to the
+/// canvas, then the turns its messages run in, and the next frame.
+fn reader(ui: &mut crate::ui_test::Ui, request: ActionRequest) -> Vec<Message> {
+    let mut log = ui.accessibility(loom_ui::AccessEvent::Action(request));
+    log.extend(ui.redraw());
+    log
+}
+
+/// A screen reader's `request` that arrives at `at` on the harness's
+/// clock, through the runtime as [`reader`] sends one. True when it sent a
+/// message beyond the canvas's hand-on itself.
+fn act_at(ui: &mut crate::ui_test::Ui, request: ActionRequest, at: std::time::Instant) -> bool {
+    ui.app().clock.advance_to(at);
+    reader(ui, request)
+        .iter()
+        .any(|message| !matches!(message, Message::A11y(_) | Message::Tick))
 }
 
 /// A screen reader's request for `action` on `node`.
@@ -88,7 +121,27 @@ fn position(app: &App, module: u32, widget: usize) -> f32 {
 fn events(app: &App, request: &ActionRequest) -> Vec<CanvasEvent> {
     let snapshot = app.ui_snapshot();
     let ids = app.a11y_widget_ids(&snapshot);
-    actions::canvas_events(&snapshot, &ids, &app.a11y.ids, request)
+    events_with(app, &snapshot, &ids, request)
+}
+
+/// The canvas events `request` becomes with `ids`.
+fn events_with(
+    app: &App,
+    snapshot: &crate::snapshot::UiSnapshot,
+    ids: &WidgetIds,
+    request: &ActionRequest,
+) -> Vec<CanvasEvent> {
+    actions::canvas_events(snapshot, ids, &app.a11y.ids, request)
+}
+
+/// The messages `request` becomes with `ids`.
+fn messages_with(
+    app: &App,
+    snapshot: &crate::snapshot::UiSnapshot,
+    ids: &WidgetIds,
+    request: &ActionRequest,
+) -> Vec<Message> {
+    actions::messages(snapshot, ids, &app.a11y.ids, request)
 }
 
 /// A control's UI ID is the canvas, its module, its kind, and the name of
@@ -227,27 +280,27 @@ fn widgets_bound_to_the_same_name_get_different_ids() {
 /// description (ui-layer.md, section 7, rules 3 and 4).
 #[test]
 fn tree_shows_tiles_and_controls() {
-    let (mut app, module, knob) = app_with_filter();
-    let snapshot = app.ui_snapshot();
-    let update = app.a11y_tree(&Places::default());
+    let (mut ui, module, knob) = ui_with_filter();
+    let snapshot = ui.app().ui_snapshot();
+    let update = tree(&mut ui);
     let tile = snapshot.tiles.iter().find(|t| t.id == module).unwrap();
     let shown = &tile.widgets[knob];
 
-    let root = node_of(&mut app, &window_id());
-    let tile_node = node_of(&mut app, &tile_id(module));
+    let root = node_of(ui.app_mut(), &window_id());
+    let tile_node = node_of(ui.app_mut(), &tile_id(module));
     assert_eq!(update.tree.as_ref().unwrap().root, root);
     assert_eq!(update.focus, root);
     assert_eq!(node(&update, root).role(), Role::Window);
     assert!(node(&update, root).children().contains(&tile_node));
     assert_eq!(node(&update, tile_node).label(), Some(tile.title.as_str()));
 
-    let cutoff_node = widget_node(&mut app, module, knob);
+    let cutoff_node = widget_node(ui.app_mut(), module, knob);
     assert!(node(&update, tile_node).children().contains(&cutoff_node));
     let cutoff = node(&update, cutoff_node);
     assert_eq!(cutoff.role(), Role::Slider);
     assert_eq!(cutoff.label(), Some(shown.label.as_str()));
     // The value is the parameter's own number, in its own range.
-    let spec = app.control_target(module, knob, ControlPart::Main).unwrap().spec;
+    let spec = ui.app().control_target(module, knob, ControlPart::Main).unwrap().spec;
     assert_eq!(
         cutoff.numeric_value(),
         Some(f64::from(spec.denormalize(shown.position)))
@@ -260,8 +313,8 @@ fn tree_shows_tiles_and_controls() {
     assert!(cutoff.supports_action(Action::Increment));
     assert!(cutoff.supports_action(Action::Decrement));
     assert!(cutoff.supports_action(Action::SetValue));
-    // With no canvas located, nothing has bounds rather than wrong ones.
-    assert!(cutoff.bounds().is_none());
+    // The canvas is laid out, so the knob has bounds.
+    assert!(cutoff.bounds().is_some());
 }
 
 /// Every node in the tree has a different node ID, and every child a node
@@ -329,8 +382,8 @@ fn piece_node(app: &mut App, module: u32, widget: usize, piece: tree::Piece) -> 
 /// (ui-layer.md, section 7, rule 2).
 #[test]
 fn every_widget_kind_has_its_role_a_name_and_a_value() {
-    let mut app = app_with_every_widget();
-    let update = app.a11y_tree(&Places::default());
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    let update = tree(&mut ui);
     let roles = [
         ("knob", Role::Slider),
         ("fader", Role::Slider),
@@ -347,8 +400,8 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
         ("scope", Role::Image),
     ];
     for (kind, role) in roles {
-        let (module, index) = first_of(&app, kind);
-        let found = node(&update, widget_node(&mut app, module, index));
+        let (module, index) = first_of(ui.app(), kind);
+        let found = node(&update, widget_node(ui.app_mut(), module, index));
         assert_eq!(found.role(), role, "{kind}");
         // A label's text is its value, name and all, and it has no label.
         if kind != "readout" {
@@ -407,7 +460,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert!(found.description().is_some_and(|text| text.contains("below")));
             }
             "readout" => {
-                let snapshot = app.ui_snapshot();
+                let snapshot = ui.app().ui_snapshot();
                 let shown = &snapshot.tiles.iter().find(|t| t.id == module).unwrap().widgets[index];
                 let said = found.value().expect("a readout says its reading");
                 assert!(said.ends_with(shown.text.as_str()), "{said}");
@@ -529,26 +582,27 @@ fn a_scope_says_its_trace_in_words() {
 /// an arrow key moves it by a different amount at each place.
 #[test]
 fn a_step_is_declared_only_where_it_is_one_number() {
-    let (mut app, module, knob) = app_with_filter();
-    let update = app.a11y_tree(&Places::default());
-    let spec = |app: &App, widget| app.control_target(module, widget, ControlPart::Main).unwrap().spec;
-    assert_eq!(spec(&app, knob).options.mapping, loom_core::ParamMapping::Logarithmic);
+    let (mut ui, module, knob) = ui_with_filter();
+    let update = tree(&mut ui);
+    let spec =
+        |ui: &crate::ui_test::Ui, widget| ui.app().control_target(module, widget, ControlPart::Main).unwrap().spec;
+    assert_eq!(spec(&ui, knob).options.mapping, loom_core::ParamMapping::Logarithmic);
     assert_eq!(
-        node(&update, widget_node(&mut app, module, knob)).numeric_value_step(),
+        node(&update, widget_node(ui.app_mut(), module, knob)).numeric_value_step(),
         None
     );
-    let snapshot = app.ui_snapshot();
+    let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == module).unwrap();
     let linear = (0..tile.widgets.len())
         .find(|i| {
             tile.widgets[*i].kind == "knob"
-                && app.control_target(module, *i, ControlPart::Main).is_some_and(|t| {
+                && ui.app().control_target(module, *i, ControlPart::Main).is_some_and(|t| {
                     t.spec.options.mapping == loom_core::ParamMapping::Linear && !t.spec.options.integer
                 })
         })
         .expect("the filter has a linear knob");
-    let s = spec(&app, linear);
-    let step = node(&update, widget_node(&mut app, module, linear))
+    let s = spec(&ui, linear);
+    let step = node(&update, widget_node(ui.app_mut(), module, linear))
         .numeric_value_step()
         .unwrap();
     assert!((step - f64::from(0.01 * (s.max - s.min))).abs() < 1e-6);
@@ -624,20 +678,16 @@ fn a_widget_with_no_name_is_left_out() {
 /// are twice the logical layout (ui-layer.md, section 7, rule 8).
 #[test]
 fn bounds_are_in_physical_pixels() {
-    let (mut app, module, knob) = app_with_filter();
-    let view = CanvasView {
-        bounds: Rect::new(Point::new(100.0, 40.0), Size::new(800.0, 600.0)),
-        camera: Camera::default(),
-    };
-    let snapshot = app.ui_snapshot();
+    let (mut ui, module, knob) = ui_with_filter();
+    let view = ui.canvas();
+    let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == module).unwrap();
     let world = tile.widgets[knob].bounds.expect("the knob is drawn");
     let top_left = view.to_window(Point::new(world.x, world.y));
     let bottom_right = view.to_window(Point::new(world.x + world.width, world.y + world.height));
 
-    app.window_scale = 1.0;
-    let once = app.a11y_tree(&Places::of_canvas(Some(view)));
-    let cutoff = widget_node(&mut app, module, knob);
+    let once = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     let logical = node(&once, cutoff).bounds().unwrap();
     assert!((logical.x0 - f64::from(top_left.x)).abs() < 1e-3);
     assert!((logical.y0 - f64::from(top_left.y)).abs() < 1e-3);
@@ -645,14 +695,17 @@ fn bounds_are_in_physical_pixels() {
     assert!((logical.y1 - f64::from(bottom_right.y)).abs() < 1e-3);
     assert!(logical.x1 > logical.x0 && logical.y1 > logical.y0);
 
-    let _ = app.send_scaled(Message::WindowRescaled, 2.0);
-    let twice = app.a11y_tree(&Places::of_canvas(Some(view)));
+    // The window moves to a display at twice the scale: the canvas keeps
+    // its place in logical pixels, and the tree says twice as many.
+    let _ = ui.window_event(loom_ui::WindowEvent::ScaleChanged(2.0));
+    assert_eq!(ui.canvas().bounds, view.bounds, "the canvas stays where it is");
+    let twice = tree(&mut ui);
     let physical = node(&twice, cutoff).bounds().unwrap();
     assert!((physical.x0 - logical.x0 * 2.0).abs() < 1e-3);
     assert!((physical.y0 - logical.y0 * 2.0).abs() < 1e-3);
     assert!((physical.x1 - logical.x1 * 2.0).abs() < 1e-3);
     assert!((physical.y1 - logical.y1 * 2.0).abs() < 1e-3);
-    let tile_node = node_of(&mut app, &tile_id(module));
+    let tile_node = node_of(ui.app_mut(), &tile_id(module));
     assert!(node(&twice, tile_node).bounds().is_some(), "the tile has bounds too");
 }
 
@@ -737,20 +790,20 @@ fn replacing_the_patch_through_the_app_drops_tile_ids() {
 /// take it back at once.
 #[test]
 fn increment_turns_the_knob_and_can_be_undone() {
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let cutoff = widget_node(&mut app, module, knob);
-    let before = position(&app, module, knob);
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
+    let before = position(ui.app(), module, knob);
 
-    let _ = app.send(Message::A11y(Event::Action(request(Action::Increment, cutoff, None))));
+    let _ = reader(&mut ui, request(Action::Increment, cutoff, None));
 
-    let after = position(&app, module, knob);
+    let after = position(ui.app(), module, knob);
     assert!((after - (before + 0.01).min(1.0)).abs() < 1e-4, "{before} -> {after}");
     // The turn is in an open group, and Undo closes the group and takes it.
-    assert_eq!(app.undo_hint().unwrap(), "Undo: the screen reader edit");
+    assert_eq!(ui.app().undo_hint().unwrap(), "Undo: the screen reader edit");
 
-    let _ = app.send(Message::A11y(Event::Action(request(Action::Decrement, cutoff, None))));
-    assert!((position(&app, module, knob) - before).abs() < 1e-4);
+    let _ = reader(&mut ui, request(Action::Decrement, cutoff, None));
+    assert!((position(ui.app(), module, knob) - before).abs() < 1e-4);
 }
 
 /// A SetValue gives only its change, since the app groups it with the
@@ -763,17 +816,17 @@ fn a_set_is_a_change_and_a_click_is_a_change_and_a_release() {
     let cutoff = widget_node(&mut app, module, knob);
     let snapshot = app.ui_snapshot();
     let ids = app.a11y_widget_ids(&snapshot);
-    let messages = actions::messages(
+    let messages = messages_with(
+        &app,
         &snapshot,
         &ids,
-        &app.a11y.ids,
         &request(Action::SetValue, cutoff, Some(ActionData::NumericValue(500.0))),
     );
     assert!(matches!(
         messages.as_slice(),
         [Message::Canvas(CanvasEvent::SetControl { .. })]
     ));
-    let none = actions::messages(&snapshot, &ids, &app.a11y.ids, &request(Action::Click, cutoff, None));
+    let none = messages_with(&app, &snapshot, &ids, &request(Action::Click, cutoff, None));
     assert!(none.is_empty(), "a knob cannot be clicked");
 
     let mut app = app_with_every_widget();
@@ -782,7 +835,7 @@ fn a_set_is_a_change_and_a_click_is_a_change_and_a_release() {
     let target = widget_node(&mut app, module, toggle);
     let snapshot = app.ui_snapshot();
     let ids = app.a11y_widget_ids(&snapshot);
-    let messages = actions::messages(&snapshot, &ids, &app.a11y.ids, &request(Action::Click, target, None));
+    let messages = messages_with(&app, &snapshot, &ids, &request(Action::Click, target, None));
     assert!(matches!(
         messages.as_slice(),
         [Message::Canvas(CanvasEvent::SetControl { .. }), Message::SliderReleased]
@@ -794,25 +847,25 @@ fn a_set_is_a_change_and_a_click_is_a_change_and_a_release() {
 /// (ui-layer.md, section 7, rule 6).
 #[test]
 fn quick_sets_on_one_control_are_one_undo_step() {
-    use std::time::{Duration, Instant};
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let cutoff = widget_node(&mut app, module, knob);
-    let before = position(&app, module, knob);
-    let steps = app.session.edits.history.len();
-    let t = Instant::now();
+    use std::time::Duration;
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
+    let before = position(ui.app(), module, knob);
+    let steps = ui.app().session.edits.history.len();
+    let t = ui.now();
     for (i, hz) in [200.0, 400.0, 800.0].into_iter().enumerate() {
         let set = request(Action::SetValue, cutoff, Some(ActionData::NumericValue(hz)));
-        act(&mut app, &set, t + Duration::from_millis(300 * i as u64));
-        assert!(app.undo_hint().is_ok(), "Undo is enabled while the group is open");
+        act_at(&mut ui, set, t + Duration::from_millis(300 * i as u64));
+        assert!(ui.app().undo_hint().is_ok(), "Undo is enabled while the group is open");
     }
-    assert_eq!(app.session.edits.history.len(), steps, "the group is still open");
-    assert_eq!(app.undo_hint().unwrap(), "Undo: the screen reader edit");
+    assert_eq!(ui.app().session.edits.history.len(), steps, "the group is still open");
+    assert_eq!(ui.app().undo_hint().unwrap(), "Undo: the screen reader edit");
 
     // Undo closes the group first, then takes it back as one step.
-    let _ = app.send(Message::Undo);
-    assert!((position(&app, module, knob) - before).abs() < 1e-6);
-    assert_eq!(app.session.edits.reader_group(), crate::edits::ReaderGroup::Closed);
+    ui.send(Message::Undo);
+    assert!((position(ui.app(), module, knob) - before).abs() < 1e-6);
+    assert_eq!(ui.app().session.edits.reader_group(), crate::edits::ReaderGroup::Closed);
 }
 
 /// The group ends at its deadline, on an action on another control, on a
@@ -820,52 +873,56 @@ fn quick_sets_on_one_control_are_one_undo_step() {
 #[test]
 fn a_screen_reader_group_ends_as_the_rule_says() {
     use crate::edits::ReaderGroup;
-    use std::time::{Duration, Instant};
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let cutoff = widget_node(&mut app, module, knob);
+    use std::time::Duration;
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     let other_knob = {
-        let snapshot = app.ui_snapshot();
+        let snapshot = ui.app().ui_snapshot();
         let tile = snapshot.tiles.iter().find(|t| t.id == module).unwrap();
         (0..tile.widgets.len())
             .find(|i| *i != knob && tile.widgets[*i].kind == "knob")
             .expect("the filter has a second knob")
     };
-    let other = widget_node(&mut app, module, other_knob);
-    let t = Instant::now();
+    let other = widget_node(ui.app_mut(), module, other_knob);
+    let t = ui.now();
     let ms = Duration::from_millis;
     let up = |node| request(Action::Increment, node, None);
-    let steps = |app: &App| app.session.edits.history.len();
-    let start = steps(&app);
+    let steps = |ui: &crate::ui_test::Ui| ui.app().session.edits.history.len();
+    let start = steps(&ui);
 
     // The deadline: the canvas wakes once and reports it.
-    act(&mut app, &up(cutoff), t);
-    let _ = app.send(Message::Canvas(CanvasEvent::EditGroupDue { at: t + ms(499) }));
-    assert_ne!(app.session.edits.reader_group(), ReaderGroup::Closed, "not yet due");
-    let _ = app.send(Message::Canvas(CanvasEvent::EditGroupDue { at: t + ms(500) }));
-    assert_eq!(app.session.edits.reader_group(), ReaderGroup::Closed);
-    assert_eq!(steps(&app), start + 1);
+    act_at(&mut ui, up(cutoff), t);
+    ui.send(Message::Canvas(CanvasEvent::EditGroupDue { at: t + ms(499) }));
+    assert_ne!(
+        ui.app().session.edits.reader_group(),
+        ReaderGroup::Closed,
+        "not yet due"
+    );
+    ui.send(Message::Canvas(CanvasEvent::EditGroupDue { at: t + ms(500) }));
+    assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
+    assert_eq!(steps(&ui), start + 1);
 
     // Another control: the first group ends, and a new one opens.
-    act(&mut app, &up(cutoff), t + ms(1000));
-    act(&mut app, &up(other), t + ms(1100));
-    assert_eq!(steps(&app), start + 2);
-    assert_ne!(app.session.edits.reader_group(), ReaderGroup::Closed);
+    act_at(&mut ui, up(cutoff), t + ms(1000));
+    act_at(&mut ui, up(other), t + ms(1100));
+    assert_eq!(steps(&ui), start + 2);
+    assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
 
     // A late action on the same control is a new group too.
-    act(&mut app, &up(other), t + ms(1700));
-    assert_eq!(steps(&app), start + 3);
+    act_at(&mut ui, up(other), t + ms(1700));
+    assert_eq!(steps(&ui), start + 3);
 
     // A key press or a pointer press on the canvas ends it.
-    let _ = app.send(Message::Canvas(CanvasEvent::EditGroupEnd));
-    assert_eq!(app.session.edits.reader_group(), ReaderGroup::Closed);
-    assert_eq!(steps(&app), start + 4);
+    ui.send(Message::Canvas(CanvasEvent::EditGroupEnd));
+    assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
+    assert_eq!(steps(&ui), start + 4);
 
     // An arrow key press does too, before its own group opens.
-    act(&mut app, &up(cutoff), t + ms(3000));
-    let _ = app.send(Message::Canvas(CanvasEvent::ArrowPressed { at: t + ms(3100) }));
-    assert_eq!(app.session.edits.reader_group(), ReaderGroup::Closed);
-    assert_eq!(steps(&app), start + 5);
+    act_at(&mut ui, up(cutoff), t + ms(3000));
+    ui.send(Message::Canvas(CanvasEvent::ArrowPressed { at: t + ms(3100) }));
+    assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
+    assert_eq!(steps(&ui), start + 5);
 }
 
 /// While a screen reader's group is open, the canvas is shown a released
@@ -873,15 +930,14 @@ fn a_screen_reader_group_ends_as_the_rule_says() {
 /// group open it is shown none, so nothing wakes at rest.
 #[test]
 fn the_canvas_wakes_once_for_an_open_group() {
-    use std::time::Instant;
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    assert_eq!(app.session.edits.reader_group().due(), None);
-    let cutoff = widget_node(&mut app, module, knob);
-    let t = Instant::now();
-    act(&mut app, &request(Action::Increment, cutoff, None), t);
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    assert_eq!(ui.app().session.edits.reader_group().due(), None);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
+    let t = ui.now();
+    act_at(&mut ui, request(Action::Increment, cutoff, None), t);
     assert_eq!(
-        app.session.edits.reader_group().due(),
+        ui.app().session.edits.reader_group().due(),
         Some(t + crate::edits::ARROW_GROUP)
     );
 }
@@ -1076,34 +1132,34 @@ fn focus_does_not_change_the_selection() {
 /// pointer selection, so the inspector follows. It is not an edit.
 #[test]
 fn click_on_a_tile_selects_it() {
-    let (mut app, module, knob) = app_with_filter();
-    let other = app.session.controller.add_module("loom.filter.svf").unwrap().0;
-    app.commit();
-    let update = app.a11y_tree(&Places::default());
-    let tile = node_of(&mut app, &tile_id(module));
+    let (mut ui, module, knob) = ui_with_filter();
+    let other = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap().0;
+    ui.app_mut().commit();
+    let update = tree(&mut ui);
+    let tile = node_of(ui.app_mut(), &tile_id(module));
     assert!(node(&update, tile).supports_action(Action::Click));
     assert!(node(&update, tile).supports_action(Action::Focus));
-    assert_ne!(app.ui_snapshot().selection, vec![module]);
+    assert_ne!(ui.app().ui_snapshot().selection, vec![module]);
 
     assert_eq!(
-        events(&app, &request(Action::Click, tile, None)),
+        events(ui.app(), &request(Action::Click, tile, None)),
         vec![CanvasEvent::Select(vec![module])]
     );
-    let _ = app.send(Message::A11y(Event::Action(request(Action::Click, tile, None))));
-    assert_eq!(app.ui_snapshot().selection, vec![module]);
+    let _ = reader(&mut ui, request(Action::Click, tile, None));
+    assert_eq!(ui.app().ui_snapshot().selection, vec![module]);
 
-    let second = node_of(&mut app, &tile_id(other));
-    let _ = app.send(Message::A11y(Event::Action(request(Action::Click, second, None))));
+    let second = node_of(ui.app_mut(), &tile_id(other));
+    let _ = reader(&mut ui, request(Action::Click, second, None));
     assert_eq!(
-        app.ui_snapshot().selection,
+        ui.app().ui_snapshot().selection,
         vec![other],
         "the selection moves, as a click moves it"
     );
-    assert!(app.ui_snapshot().undo.is_none(), "selecting is not an undo step");
+    assert!(ui.app().ui_snapshot().undo.is_none(), "selecting is not an undo step");
 
     // A tile has no value to step, and a control's ID is not a tile's.
-    assert!(events(&app, &request(Action::Increment, tile, None)).is_empty());
-    let cutoff = widget_node(&mut app, module, knob);
+    assert!(events(ui.app(), &request(Action::Increment, tile, None)).is_empty());
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     assert_ne!(cutoff, tile);
     assert_eq!(tree::tile_of(&tile_id(module)), Some(module));
     assert_eq!(tree::tile_of(&tile_id(module).with("param").with("cutoff")), None);
@@ -1120,7 +1176,7 @@ fn click_on_a_removed_tile_does_nothing() {
     let mut snapshot = app.ui_snapshot();
     let ids = app.a11y_widget_ids(&snapshot);
     snapshot.tiles.retain(|t| t.id != module);
-    let events = actions::canvas_events(&snapshot, &ids, &app.a11y.ids, &request(Action::Click, tile, None));
+    let events = events_with(&app, &snapshot, &ids, &request(Action::Click, tile, None));
     assert!(events.is_empty());
 }
 
@@ -1146,12 +1202,7 @@ fn hidden_widgets_ignore_actions() {
     let ids = app.a11y_widget_ids(&snapshot);
     let tile = snapshot.tiles.iter_mut().find(|t| t.id == module).unwrap();
     tile.widgets[knob].hidden = true;
-    let events = actions::canvas_events(
-        &snapshot,
-        &ids,
-        &app.a11y.ids,
-        &request(Action::Increment, cutoff, None),
-    );
+    let events = events_with(&app, &snapshot, &ids, &request(Action::Increment, cutoff, None));
     assert!(events.is_empty());
 }
 
@@ -1197,6 +1248,15 @@ fn listen(app: &mut App) {
     app.a11y_event(Event::Located(Places::default()));
 }
 
+/// What the window sends a screen reader as it draws now, after the
+/// turns a change asks for: the updates of changed nodes, oldest first.
+/// The whole trees sent with them stay in the harness for the test.
+fn sent(ui: &mut crate::ui_test::Ui) -> Vec<TreeUpdate> {
+    let _ = ui.redraw();
+    let _ = ui.redraw();
+    ui.take_sent_changes()
+}
+
 /// The node IDs in an update, sorted.
 fn sent_ids(update: &TreeUpdate) -> Vec<NodeId> {
     let mut ids: Vec<NodeId> = update.nodes.iter().map(|(id, _)| *id).collect();
@@ -1209,33 +1269,40 @@ fn sent_ids(update: &TreeUpdate) -> Vec<NodeId> {
 /// node alone (ui-layer.md, section 7, rule 7).
 #[test]
 fn only_changed_nodes_are_sent() {
-    let (mut app, module, knob) = app_with_filter();
-    app.a11y_event(Event::Activated);
-    let (whole, first) = app.a11y_changes(&Places::default());
-    let first = first.expect("the first update is sent");
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = ui.deliver(Message::A11y(Event::Activated));
+    let first = sent(&mut ui);
+    let whole = ui.take_sent_trees().pop().expect("the whole tree goes with it");
+    let first = first.first().expect("the first update is sent").clone();
     assert!(first.tree.is_some(), "it names the root");
     assert_eq!(sent_ids(&first), sent_ids(&whole));
 
-    let (_, again) = app.a11y_changes(&Places::default());
-    assert!(again.is_none(), "nothing changed, so nothing is sent");
+    assert!(sent(&mut ui).is_empty(), "nothing changed, so nothing is sent");
 
-    let cutoff = widget_node(&mut app, module, knob);
-    let _ = app.send(Message::Canvas(CanvasEvent::SetControl {
+    let cutoff = widget_node(ui.app_mut(), module, knob);
+    ui.send(Message::Canvas(CanvasEvent::SetControl {
         module,
         widget: knob,
         position: 0.25,
         part: ControlPart::Main,
     }));
-    let _ = app.send(Message::SliderReleased);
-    let (_, changes) = app.a11y_changes(&Places::default());
-    let changes = changes.expect("the knob changed");
-    assert!(changes.tree.is_none(), "the root is named once");
-    let changed = sent_ids(&changes);
+    ui.send(Message::SliderReleased);
+    let changes = sent(&mut ui);
+    assert!(!changes.is_empty(), "the knob changed");
+    assert!(
+        changes.iter().all(|update| update.tree.is_none()),
+        "the root is named once"
+    );
+    let changed: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
     assert!(changed.contains(&cutoff));
-    // The knob, and at most what shows the same value beside it. The
-    // toolbar's Undo and Redo, which now have a step to name, are
-    // `loom-ui`'s nodes (`toolbar/tests.rs`).
-    assert!(changed.len() <= 4, "{changed:?}");
+    // On the canvas, the knob, and at most what shows the same value beside
+    // it. The toolbar's Undo and Redo, which now have a step to name, are
+    // sent too (`toolbar/tests.rs`).
+    let on_canvas: Vec<&NodeId> = changed
+        .iter()
+        .filter(|node| ui.app().a11y.ids.id(node.0).is_some_and(|id| id.is_under(&canvas_id())))
+        .collect();
+    assert!(on_canvas.len() <= 4, "{on_canvas:?}");
     assert!(changed.len() < whole.nodes.len());
 }
 
@@ -1296,6 +1363,16 @@ fn move_live_values(app: &mut App) {
     let _ = app.send(Message::Lights(watch.read()));
 }
 
+/// [`move_live_values`] in the `Ui` harness: the engine runs, and the
+/// lights it lit reach the app as the window's watcher brings them.
+fn move_live_values_in(ui: &mut crate::ui_test::Ui) {
+    let tiles: Vec<u32> = ui.app().ui_snapshot().tiles.iter().map(|t| t.id).collect();
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(tiles)));
+    let watch = ui.app().watched_lights().expect("the patch shows lights");
+    ui.app_mut().process(4_800);
+    ui.send(Message::Lights(watch.read()));
+}
+
 /// The nodes of widgets that only show a value, among `ids`.
 fn live_among(app: &App, ids: &[NodeId]) -> Vec<NodeId> {
     let snapshot = app.ui_snapshot();
@@ -1312,50 +1389,57 @@ fn live_among(app: &App, ids: &[NodeId]) -> Vec<NodeId> {
 /// (ui-layer.md, section 7, rule 7).
 #[test]
 fn live_values_wait_for_the_timer() {
-    let mut app = app_with_every_widget();
-    listen(&mut app);
-    assert!(!app.a11y.live_waits(), "at rest no timer runs");
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    // The window is open, so the app's timers run, the live timer too.
+    ui.send(Message::StartWatching);
+    let _ = ui.deliver(Message::A11y(Event::Activated));
+    let _ = sent(&mut ui);
+    assert_eq!(sent(&mut ui), Vec::new(), "at rest nothing is sent");
 
-    // The engine runs: meters and lights move.
-    move_live_values(&mut app);
-    assert!(app.a11y.live_waits(), "live values wait for the timer");
+    // The engine runs: meters and lights move. They wait for the cap.
+    move_live_values_in(&mut ui);
+    let soon: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
+    assert_eq!(live_among(ui.app(), &soon), Vec::new(), "live nodes wait");
 
-    // A rebuild for another reason holds the live nodes back.
-    app.a11y.locating = false;
-    let (_, changes) = app.a11y_changes(&Places::default());
-    let sent = changes.map(|update| sent_ids(&update)).unwrap_or_default();
-    assert_eq!(live_among(&app, &sent), Vec::new(), "live nodes wait");
-    assert!(app.a11y.live_waits());
+    // A quarter second later the moved values go, once.
+    let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+    let later: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
+    assert!(!live_among(ui.app(), &later).is_empty(), "the moved values are sent");
 
-    // The timer fires: the live values are sent, and the timer stops.
-    app.a11y_event(Event::LiveTick);
-    assert!(app.a11y.locating, "the timer asks for a rebuild");
-    app.a11y.locating = false;
-    let (_, changes) = app.a11y_changes(&Places::default());
-    let sent = sent_ids(&changes.expect("the lights moved"));
-    assert!(!live_among(&app, &sent).is_empty(), "the moved values are sent");
-    assert!(!app.a11y.live_waits(), "nothing waits, so the timer stops");
-
-    // The values have stopped, and the last ones were sent.
-    let (_, none) = app.a11y_changes(&Places::default());
-    assert!(none.is_none());
+    // The engine has stopped. What the meters show still falls for a while
+    // (their peak holds and readings follow the clock), each step at most
+    // every 250 ms, and then nothing more is sent and nothing waits.
+    let mut quiet = false;
+    for _ in 0..40 {
+        let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+        if sent(&mut ui).is_empty() {
+            quiet = true;
+            break;
+        }
+    }
+    assert!(quiet, "the meters settle");
+    assert!(!ui.app().a11y.live_waits(), "nothing waits once they settle");
+    let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+    assert_eq!(sent(&mut ui), Vec::new(), "nothing more once they stop");
 }
 
 /// A new scale factor sends every node that has bounds again, and the
 /// same one asks for nothing (ui-layer.md, section 7, rule 8).
 #[test]
 fn a_new_scale_factor_resends_bounds() {
-    let (mut app, module, knob) = app_with_filter();
-    let view = CanvasView {
-        bounds: Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0)),
-        camera: Camera::default(),
-    };
-    let scope = app.session.controller.add_module("loom.display.scope").unwrap().0;
-    app.commit();
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![scope])));
-    let _ = app.send(Message::Canvas(CanvasEvent::Camera(view.camera)));
-    let size = |app: &crate::App| {
-        app.session
+    let (mut ui, module, knob) = ui_with_filter();
+    let scope = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.display.scope")
+        .unwrap()
+        .0;
+    ui.app_mut().commit();
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![scope])));
+    let size = |ui: &crate::ui_test::Ui| {
+        ui.app()
+            .session
             .engine
             .monitor
             .watched()
@@ -1366,21 +1450,21 @@ fn a_new_scale_factor_resends_bounds() {
             .drawn
             .unwrap()
     };
-    let before = size(&app);
-    app.a11y_event(Event::Activated);
-    let _ = app.a11y_changes(&Places::of_canvas(Some(view)));
-    app.a11y.locating = false;
+    let before = size(&ui);
+    let _ = ui.deliver(Message::A11y(Event::Activated));
+    let _ = sent(&mut ui);
 
-    let _ = app.send_scaled(Message::WindowRescaled, 1.0);
-    assert!(!app.a11y.locating, "the same scale factor asks for nothing");
-    let _ = app.send_scaled(Message::WindowRescaled, 2.0);
-    assert!(app.a11y.locating, "a new one asks for a rebuild");
-    let after = size(&app);
+    let _ = ui.window_event(loom_ui::WindowEvent::ScaleChanged(1.0));
+    assert_eq!(sent(&mut ui), Vec::new(), "the same scale factor sends nothing");
+    let _ = ui.window_event(loom_ui::WindowEvent::ScaleChanged(2.0));
+    let after = size(&ui);
     assert_eq!((after.width, after.height), (before.width * 2, before.height * 2));
-    let (_, changes) = app.a11y_changes(&Places::of_canvas(Some(view)));
-    let changed = sent_ids(&changes.expect("bounds changed"));
-    assert!(changed.contains(&node_of(&mut app, &tile_id(module))));
-    assert!(changed.contains(&widget_node(&mut app, module, knob)));
+    let changed: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
+    assert!(
+        changed.contains(&node_of(ui.app_mut(), &tile_id(module))),
+        "bounds changed"
+    );
+    assert!(changed.contains(&widget_node(ui.app_mut(), module, knob)));
 }
 
 /// When the screen reader leaves, nothing is built, and one that comes
@@ -1442,19 +1526,19 @@ fn focus_is_reported_on_the_focused_control() {
 /// value does not.
 #[test]
 fn controls_offer_focus_and_displays_do_not() {
-    let mut app = app_with_every_widget();
-    let update = app.a11y_tree(&Places::default());
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    let update = tree(&mut ui);
     for kind in ["knob", "toggle", "button", "select", "radio", "xy_pad"] {
-        let (module, index) = first_of(&app, kind);
-        let found = node(&update, widget_node(&mut app, module, index));
+        let (module, index) = first_of(ui.app(), kind);
+        let found = node(&update, widget_node(ui.app_mut(), module, index));
         assert!(found.supports_action(Action::Focus), "{kind}");
         for piece in found.children() {
             assert!(node(&update, *piece).supports_action(Action::Focus), "{kind} piece");
         }
     }
     for kind in ["meter", "light", "readout", "scope"] {
-        let (module, index) = first_of(&app, kind);
-        let found = node(&update, widget_node(&mut app, module, index));
+        let (module, index) = first_of(ui.app(), kind);
+        let found = node(&update, widget_node(ui.app_mut(), module, index));
         assert!(!found.supports_action(Action::Focus), "{kind}");
     }
 }
@@ -1497,29 +1581,23 @@ fn the_focus_action_asks_the_canvas_for_focus() {
 /// in the new one.
 #[test]
 fn focus_ends_the_group_and_a_new_patch_forgets_it() {
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let cutoff = widget_node(&mut app, module, knob);
-    let steps = app.session.edits.history.len();
-    act(
-        &mut app,
-        &request(Action::Increment, cutoff, None),
-        std::time::Instant::now(),
-    );
-    let _ = app.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
-    assert_eq!(app.session.edits.reader_group(), crate::edits::ReaderGroup::Closed);
-    assert_eq!(app.session.edits.history.len(), steps + 1);
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
+    let steps = ui.app().session.edits.history.len();
+    let now = ui.now();
+    act_at(&mut ui, request(Action::Increment, cutoff, None), now);
+    ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
+    assert_eq!(ui.app().session.edits.reader_group(), crate::edits::ReaderGroup::Closed);
+    assert_eq!(ui.app().session.edits.history.len(), steps + 1);
 
-    act(
-        &mut app,
-        &request(Action::Focus, cutoff, None),
-        std::time::Instant::now(),
-    );
-    assert!(app.a11y.focus_request().1.is_some());
-    app.a11y.patch_replaced();
-    assert_eq!(app.a11y.focus_request().1, None);
-    let update = app.a11y_tree(&Places::default());
-    assert_eq!(update.focus, node_of(&mut app, &window_id()));
+    let now = ui.now();
+    act_at(&mut ui, request(Action::Focus, cutoff, None), now);
+    assert!(ui.app().a11y.focus_request().1.is_some());
+    ui.app_mut().a11y.patch_replaced();
+    assert_eq!(ui.app().a11y.focus_request().1, None);
+    let update = tree(&mut ui);
+    assert_eq!(update.focus, node_of(ui.app_mut(), &window_id()));
 }
 
 /// While a panel owns the input, the tiles are hidden from a screen
@@ -1528,41 +1606,50 @@ fn focus_ends_the_group_and_a_new_patch_forgets_it() {
 /// with their current values (ui-layer.md, section 7, rule 7).
 #[test]
 fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
-    let (mut app, module, knob) = app_with_filter();
-    app.a11y_event(Event::Activated);
-    let (whole, _) = app.a11y_changes(&Places::default());
-    let tile = node_of(&mut app, &tile_id(module));
-    let cutoff = widget_node(&mut app, module, knob);
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = ui.deliver(Message::A11y(Event::Activated));
+    let _ = sent(&mut ui);
+    let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
+    let tile = node_of(ui.app_mut(), &tile_id(module));
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     assert!(!node(&whole, tile).is_hidden());
-    let _ = app.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
-    let _ = app.a11y_changes(&Places::default());
+    ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((module, knob)))));
+    let _ = sent(&mut ui);
 
-    app.overlays.open(crate::overlays::Overlay::RecentList(Vec::new()));
+    ui.app_mut()
+        .overlays
+        .open(crate::overlays::Overlay::RecentList(Vec::new()));
     // The patch changes behind the panel, as MIDI or a script can do.
-    app.set_param(module, 0, 0.5);
-    let _ = app.send(Message::Canvas(CanvasEvent::SetControl {
+    ui.app_mut().set_param(module, 0, 0.5);
+    ui.send(Message::Canvas(CanvasEvent::SetControl {
         module,
         widget: knob,
         position: 0.1,
         part: ControlPart::Main,
     }));
-    let _ = app.send(Message::SliderReleased);
-    let (whole, changes) = app.a11y_changes(&Places::default());
+    ui.send(Message::SliderReleased);
+    let changes = sent(&mut ui);
+    let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
     assert!(node(&whole, tile).is_hidden());
     assert_eq!(
         whole.focus,
-        node_of(&mut app, &crate::menus::recent_id()),
+        node_of(ui.app_mut(), &crate::menus::recent_id()),
         "no focus inside a hidden tile: it is on the open list"
     );
-    let sent = sent_ids(&changes.expect("the tile is sent, hidden"));
-    assert!(sent.contains(&tile));
-    assert!(!sent.contains(&cutoff), "the knob keeps the value last sent");
+    let sent_now: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
+    assert!(sent_now.contains(&tile), "the tile is sent, hidden");
+    assert!(!sent_now.contains(&cutoff), "the knob keeps the value last sent");
 
-    app.overlays = crate::overlays::Overlays::default();
-    let (whole, changes) = app.a11y_changes(&Places::default());
+    // Escape closes the list, as a screen reader user would.
+    ui.send(Message::Recent(crate::recent::Message::Close));
+    let changes = sent(&mut ui);
+    let whole = ui.take_sent_trees().pop().expect("the whole tree is sent");
     assert!(!node(&whole, tile).is_hidden());
-    let sent = sent_ids(&changes.expect("the tiles show again"));
-    assert!(sent.contains(&tile) && sent.contains(&cutoff));
+    let sent_now: Vec<NodeId> = changes.iter().flat_map(sent_ids).collect();
+    assert!(
+        sent_now.contains(&tile) && sent_now.contains(&cutoff),
+        "the tiles show again"
+    );
 }
 
 /// A live value off screen keeps the value last sent, and nothing waits
@@ -1570,44 +1657,56 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
 /// it comes on screen it is sent again.
 #[test]
 fn live_values_off_screen_are_not_sent() {
-    let mut app = app_with_every_widget();
-    let on_screen = CanvasView {
-        bounds: Rect::new(Point::new(0.0, 0.0), Size::new(4000.0, 4000.0)),
-        camera: Camera::default(),
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    // The window is open, so the app's timers run, the live timer too.
+    ui.send(Message::StartWatching);
+    let _ = ui.deliver(Message::A11y(Event::Activated));
+    let _ = sent(&mut ui);
+    // The window shrinks until the canvas is a sliver: the tiles' live
+    // values are off screen.
+    ui.resize(240.0, 120.0);
+    let _ = sent(&mut ui);
+    let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+    let _ = sent(&mut ui);
+    move_live_values_in(&mut ui);
+    let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+    let away: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
+    let tree = ui.a11y_update();
+    let shown = |node: &NodeId| {
+        let bounds = tree
+            .nodes
+            .iter()
+            .find(|(id, _)| id == node)
+            .and_then(|(_, n)| n.bounds());
+        bounds.is_some_and(|b| b.x1 > b.x0 && b.y1 > b.y0)
     };
-    // The canvas is a small corner far from every tile.
-    let away = CanvasView {
-        bounds: Rect::new(Point::new(-9000.0, -9000.0), Size::new(1.0, 1.0)),
-        camera: Camera::default(),
-    };
-    app.a11y_event(Event::Activated);
-    let _ = app.a11y_changes(&Places::of_canvas(Some(away)));
-    move_live_values(&mut app);
-    assert!(app.a11y.live_waits());
+    let off: Vec<NodeId> = live_among(ui.app(), &away)
+        .into_iter()
+        .filter(|node| !shown(node))
+        .collect();
+    assert_eq!(off, Vec::new(), "off screen, nothing is sent");
 
-    app.a11y.flush_live = true;
-    let (_, changes) = app.a11y_changes(&Places::of_canvas(Some(away)));
-    let sent = changes.map(|update| sent_ids(&update)).unwrap_or_default();
-    assert_eq!(live_among(&app, &sent), Vec::new(), "off screen, nothing is sent");
-    assert!(!app.a11y.live_waits(), "and the timer stops");
-
-    // On screen now: the bounds changed, so the live nodes wait, then go.
-    let _ = app.a11y_changes(&Places::of_canvas(Some(on_screen)));
-    assert!(app.a11y.live_waits());
-    app.a11y.flush_live = true;
-    let (_, changes) = app.a11y_changes(&Places::of_canvas(Some(on_screen)));
-    let sent = sent_ids(&changes.expect("on screen, the values are sent"));
-    assert!(!live_among(&app, &sent).is_empty());
+    // On screen again: the values go, within the cap.
+    ui.resize(1440.0, 900.0);
+    let mut back: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
+    for _ in 0..2 {
+        let _ = ui.wake_after(crate::a11y::LIVE_INTERVAL);
+        back.extend(sent(&mut ui).iter().flat_map(sent_ids));
+    }
+    assert!(
+        !live_among(ui.app(), &back).is_empty(),
+        "on screen, the values are sent"
+    );
 }
 
 /// A held clip is part of a meter's description until the player resets it.
 #[test]
 fn a_meter_says_clipped_until_reset() {
-    let mut app = app_with_every_widget();
-    let (module, widget) = first_of(&app, "meter");
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![module])));
-    let (probe, after) = app.peak_resets()[&(module, widget)];
-    app.take_peaks(vec![(
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    let (module, widget) = first_of(ui.app(), "meter");
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![module])));
+    let (probe, after) = ui.app_mut().peak_resets()[&(module, widget)];
+    ui.app_mut().take_peaks(vec![(
         (module, widget),
         crate::clip::PeakNews {
             peak: 1.2,
@@ -1616,11 +1715,11 @@ fn a_meter_says_clipped_until_reset() {
             ..Default::default()
         },
     )]);
-    let id = widget_node(&mut app, module, widget);
-    let update = app.a11y_tree(&Places::default());
+    let id = widget_node(ui.app_mut(), module, widget);
+    let update = tree(&mut ui);
     assert!(node(&update, id).description().unwrap().ends_with("clipped"));
-    app.reset_clip((module, widget), false);
-    let update = app.a11y_tree(&Places::default());
+    ui.app_mut().reset_clip((module, widget), false);
+    let update = tree(&mut ui);
     assert!(!node(&update, id).description().unwrap_or_default().contains("clipped"));
 }
 
@@ -1629,11 +1728,11 @@ fn a_meter_says_clipped_until_reset() {
 /// number the text was written from (ui-layer.md, section 7, rule 6).
 #[test]
 fn a_meter_reports_the_number_its_text_shows() {
-    let mut app = app_with_every_widget();
-    move_live_values(&mut app);
-    let snapshot = app.ui_snapshot();
-    let ids = app.a11y_widget_ids(&snapshot);
-    let update = app.a11y_tree(&Places::default());
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    move_live_values(ui.app_mut());
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    let update = tree(&mut ui);
     let mut numbered = 0;
     for tile in &snapshot.tiles {
         for (index, widget) in tile.widgets.iter().enumerate() {
@@ -1641,7 +1740,7 @@ fn a_meter_reports_the_number_its_text_shows() {
                 continue;
             }
             let reading = ids.detail(tile.id, index).unwrap().reading;
-            let found = node(&update, widget_node(&mut app, tile.id, index));
+            let found = node(&update, widget_node(ui.app_mut(), tile.id, index));
             assert_eq!(found.numeric_value(), reading.map(|reading| f64::from(reading.value)));
             assert_eq!(found.description(), Some(widget.text.as_str()));
             let Some(reading) = reading else { continue };
@@ -1674,7 +1773,7 @@ fn focus_on_a_control_selects_its_tile_and_arrow_keys_reach_it() {
     app.commit();
     let _ = app.send(Message::Canvas(CanvasEvent::Select(vec![other])));
     let mut ui = crate::ui_test::Ui::with_app(app);
-    let _ = ui.app_mut().a11y_tree(&Places::default());
+    let _ = ui.a11y_update();
     let cutoff = widget_node(ui.app_mut(), module, knob);
     let steps = ui.app().session.edits.history.len();
 
@@ -1689,7 +1788,7 @@ fn focus_on_a_control_selects_its_tile_and_arrow_keys_reach_it() {
         "selecting is not an undo step"
     );
     assert!(!ui.app().unsaved(), "nor an edit");
-    assert_eq!(ui.app_mut().a11y_tree(&Places::default()).focus, cutoff);
+    assert_eq!(ui.a11y_update().focus, cutoff);
 
     let before = ui
         .app()
@@ -1712,11 +1811,7 @@ fn focus_on_a_control_selects_its_tile_and_arrow_keys_reach_it() {
         .widgets[knob]
         .position;
     assert!(after > before, "the arrow key moved the focused control");
-    assert_eq!(
-        ui.app_mut().a11y_tree(&Places::default()).focus,
-        cutoff,
-        "and the focus stayed"
-    );
+    assert_eq!(ui.a11y_update().focus, cutoff, "and the focus stayed");
 }
 
 /// `--measure-tree` runs the layer as if a screen reader listened from the
@@ -1782,8 +1877,8 @@ fn a_poll_that_changes_nothing_builds_no_tree() {
 /// `label_is_exposed_in_value`), so the value would not be read.
 #[test]
 fn a_label_node_never_hides_its_value() {
-    let mut app = app_with_every_widget();
-    let update = app.a11y_tree(&Places::default());
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    let update = tree(&mut ui);
     let mut labels = 0;
     for (_, found) in &update.nodes {
         if found.role() == Role::Label {
@@ -1828,40 +1923,40 @@ fn a_range_handle_stops_on_its_own_side() {
 #[test]
 fn a_click_that_changes_nothing_ends_the_group() {
     use crate::edits::ReaderGroup;
-    let mut app = app_with_every_widget();
-    let _ = app.a11y_tree(&Places::default());
-    let (module, knob) = first_of(&app, "knob");
-    let (radio_module, radio) = first_of(&app, "radio");
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    let _ = tree(&mut ui);
+    let (module, knob) = first_of(ui.app(), "knob");
+    let (radio_module, radio) = first_of(ui.app(), "radio");
     let now = std::time::Instant::now();
-    let knob_node = widget_node(&mut app, module, knob);
-    let steps = app.session.edits.history.len();
+    let knob_node = widget_node(ui.app_mut(), module, knob);
+    let steps = ui.app().session.edits.history.len();
 
     // Whichever way the knob can still move.
     let step = [Action::Increment, Action::Decrement]
         .into_iter()
-        .find(|action| !events(&app, &request(*action, knob_node, None)).is_empty())
+        .find(|action| !events(ui.app(), &request(*action, knob_node, None)).is_empty())
         .expect("the knob can move one way");
-    act(&mut app, &request(step, knob_node, None), now);
-    assert_ne!(app.session.edits.reader_group(), ReaderGroup::Closed);
+    act_at(&mut ui, request(step, knob_node, None), now);
+    assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     // A node the window does not show leaves the group open.
     let gone = request(Action::Click, NodeId(u64::MAX), None);
-    assert!(!act(&mut app, &gone, now));
-    assert_ne!(app.session.edits.reader_group(), ReaderGroup::Closed);
+    assert!(!act_at(&mut ui, gone, now));
+    assert_ne!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
 
-    let chosen = position(&app, radio_module, radio).round() as usize;
-    let option = piece_node(&mut app, radio_module, radio, tree::Piece::Option(chosen));
-    assert!(!act(&mut app, &request(Action::Click, option, None), now));
-    assert_eq!(app.session.edits.reader_group(), ReaderGroup::Closed);
+    let chosen = position(ui.app(), radio_module, radio).round() as usize;
+    let option = piece_node(ui.app_mut(), radio_module, radio, tree::Piece::Option(chosen));
+    assert!(!act_at(&mut ui, request(Action::Click, option, None), now));
+    assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     assert_eq!(
-        app.session.edits.history.len(),
+        ui.app().session.edits.history.len(),
         steps + 1,
         "the knob's step is recorded"
     );
 
     // The next edit on the knob is a step of its own, though it is in time.
-    act(&mut app, &request(step, knob_node, None), now);
-    app.reader_event(crate::edits::ReaderEvent::Close);
-    assert_eq!(app.session.edits.history.len(), steps + 2);
+    act_at(&mut ui, request(step, knob_node, None), now);
+    ui.app_mut().reader_event(crate::edits::ReaderEvent::Close);
+    assert_eq!(ui.app().session.edits.history.len(), steps + 2);
 }
 
 /// While an arrow key is held, its group owns the edit in progress, so a
@@ -1869,27 +1964,27 @@ fn a_click_that_changes_nothing_ends_the_group() {
 #[test]
 fn an_action_waits_while_an_arrow_key_is_held() {
     use crate::edits::{ArrowEvent, ArrowGroup, ReaderGroup};
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let cutoff = widget_node(&mut app, module, knob);
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     let now = std::time::Instant::now();
-    app.arrow_event(ArrowEvent::Step(now));
-    assert_eq!(app.session.edits.arrow_group(), ArrowGroup::Held);
-    let before = position(&app, module, knob);
+    ui.app_mut().arrow_event(ArrowEvent::Step(now));
+    assert_eq!(ui.app().session.edits.arrow_group(), ArrowGroup::Held);
+    let before = position(ui.app(), module, knob);
 
-    assert!(!act(&mut app, &request(Action::Increment, cutoff, None), now));
-    assert_eq!(position(&app, module, knob), before);
-    assert_eq!(app.session.edits.reader_group(), ReaderGroup::Closed);
+    assert!(!act_at(&mut ui, request(Action::Increment, cutoff, None), now));
+    assert_eq!(position(ui.app(), module, knob), before);
+    assert_eq!(ui.app().session.edits.reader_group(), ReaderGroup::Closed);
     assert_eq!(
-        app.session.edits.arrow_group(),
+        ui.app().session.edits.arrow_group(),
         ArrowGroup::Held,
         "the key still owns the edit"
     );
 
     // The key comes up: the action works again.
-    app.arrow_event(ArrowEvent::Released(now));
-    assert!(act(&mut app, &request(Action::Increment, cutoff, None), now));
-    assert!(position(&app, module, knob) > before);
+    ui.app_mut().arrow_event(ArrowEvent::Released(now));
+    assert!(act_at(&mut ui, request(Action::Increment, cutoff, None), now));
+    assert!(position(ui.app(), module, knob) > before);
 }
 
 /// With a text field in focus and a screen reader listening, one message
@@ -1931,23 +2026,22 @@ fn a_focused_field_does_not_rebuild_the_tree_in_a_loop() {
 /// control the tree still claimed was focused.
 #[test]
 fn a_click_on_another_tile_drops_focus_from_the_first() {
-    let (mut app, module, knob) = app_with_filter();
-    let other = app.session.controller.add_module("loom.filter.svf").unwrap().0;
-    app.commit();
-    let mut ui = crate::ui_test::Ui::with_app(app);
+    let (mut ui, module, knob) = ui_with_filter();
+    let other = ui.app_mut().session.controller.add_module("loom.filter.svf").unwrap().0;
+    ui.app_mut().commit();
     let _ = ui.redraw();
-    let _ = ui.app_mut().a11y_tree(&Places::default());
+    let _ = tree(&mut ui);
     let cutoff = widget_node(ui.app_mut(), module, knob);
     let other_tile = node_of(ui.app_mut(), &tile_id(other));
     let window = node_of(ui.app_mut(), &window_id());
 
-    ui.send(Message::A11y(Event::Action(request(Action::Focus, cutoff, None))));
+    let _ = reader(&mut ui, request(Action::Focus, cutoff, None));
     let _ = ui.redraw();
-    assert_eq!(ui.app_mut().a11y_tree(&Places::default()).focus, cutoff);
+    assert_eq!(ui.a11y_update().focus, cutoff);
 
     // The canvas syncs after each update, in the same turn, so its answer
     // comes with the Click's messages, not on a later frame.
-    let mut drawn = ui.deliver(Message::A11y(Event::Action(request(Action::Click, other_tile, None))));
+    let mut drawn = reader(&mut ui, request(Action::Click, other_tile, None));
     drawn.extend(ui.redraw());
     assert!(
         drawn
@@ -1955,7 +2049,7 @@ fn a_click_on_another_tile_drops_focus_from_the_first() {
             .any(|message| matches!(message, Message::Canvas(CanvasEvent::FocusChanged(None))))
     );
     assert_eq!(ui.app().ui_snapshot().selection, vec![other]);
-    assert_eq!(ui.app_mut().a11y_tree(&Places::default()).focus, window);
+    assert_eq!(ui.a11y_update().focus, window);
 
     let before = position(ui.app(), module, knob);
     let _ = ui.key_down(Key::Up, false);
@@ -1972,34 +2066,68 @@ fn a_click_on_another_tile_drops_focus_from_the_first() {
 /// nothing.
 #[test]
 fn a_click_on_a_toolbar_button_presses_it() {
-    let (mut app, module, knob) = app_with_filter();
-    let _ = app.a11y_tree(&Places::default());
-    let undo = node_of(&mut app, &tree::toolbar_id().with("undo"));
+    let (mut ui, module, knob) = ui_with_filter();
+    let _ = tree(&mut ui);
+    let undo = node_of(ui.app_mut(), &tree::toolbar_id().with("undo"));
     assert!(
-        app.a11y_frame_message(&request(Action::Click, undo, None)).is_none(),
+        ui.app_mut()
+            .a11y_frame_message(&request(Action::Click, undo, None))
+            .is_none(),
         "nothing to undo yet"
     );
 
-    let before = app.ui_snapshot().tiles.iter().find(|t| t.id == module).unwrap().widgets[knob].position;
-    let cutoff = widget_node(&mut app, module, knob);
+    let before = ui
+        .app()
+        .ui_snapshot()
+        .tiles
+        .iter()
+        .find(|t| t.id == module)
+        .unwrap()
+        .widgets[knob]
+        .position;
+    let cutoff = widget_node(ui.app_mut(), module, knob);
     let now = std::time::Instant::now();
-    act(&mut app, &request(Action::Increment, cutoff, None), now);
-    let moved = app.ui_snapshot().tiles.iter().find(|t| t.id == module).unwrap().widgets[knob].position;
+    act_at(&mut ui, request(Action::Increment, cutoff, None), now);
+    let moved = ui
+        .app()
+        .ui_snapshot()
+        .tiles
+        .iter()
+        .find(|t| t.id == module)
+        .unwrap()
+        .widgets[knob]
+        .position;
     assert!(moved > before);
 
     assert!(matches!(
-        app.a11y_frame_message(&request(Action::Click, undo, None)),
+        ui.app_mut().a11y_frame_message(&request(Action::Click, undo, None)),
         Some(Message::Undo)
     ));
-    assert!(app.a11y_frame_message(&request(Action::Focus, undo, None)).is_none());
-    assert!(app.a11y_frame_message(&request(Action::Click, cutoff, None)).is_none());
-    act(&mut app, &request(Action::Click, undo, None), now);
-    let back = app.ui_snapshot().tiles.iter().find(|t| t.id == module).unwrap().widgets[knob].position;
+    assert!(
+        ui.app_mut()
+            .a11y_frame_message(&request(Action::Focus, undo, None))
+            .is_none()
+    );
+    assert!(
+        ui.app_mut()
+            .a11y_frame_message(&request(Action::Click, cutoff, None))
+            .is_none()
+    );
+    act_at(&mut ui, request(Action::Click, undo, None), now);
+    let back = ui
+        .app()
+        .ui_snapshot()
+        .tiles
+        .iter()
+        .find(|t| t.id == module)
+        .unwrap()
+        .widgets[knob]
+        .position;
     assert!((back - before).abs() < 1e-6, "Undo took the screen reader's edit back");
 
-    let learn = node_of(&mut app, &tree::toolbar_id().with("midi_learn"));
-    act(&mut app, &request(Action::Click, learn, None), now);
-    assert!(app.ui_snapshot().learning);
+    let learn = node_of(ui.app_mut(), &tree::toolbar_id().with("midi_learn"));
+    act_at(&mut ui, request(Action::Click, learn, None), now);
+    assert!(ui.app().ui_snapshot().learning);
     // The node says it is on: the toolbar's nodes come from `loom-ui`'s
     // layout, checked with the `Ui` harness (`toolbar/tests.rs`).
 }
@@ -2043,13 +2171,12 @@ fn frame_nodes_are_hidden_below_a_panel() {
     ui.redraw();
     assert!(!ui.app().no_overlay());
     ui.read_runtime_nodes();
-    let places = ui.places();
-    let update = ui.app_mut().a11y_tree(&places);
+    let update = ui.a11y_update();
     for id in [tree::toolbar_id(), tree::tabs_id(), tree::toolbar_id().with("undo")] {
         assert!(node(&update, node_of(ui.app_mut(), &id)).is_hidden(), "{id}");
     }
     let ui_now = ui.now();
-    assert!(!ui_act(&mut ui, &request(Action::Click, add, None), ui_now));
+    assert!(!act_at(&mut ui, request(Action::Click, add, None), ui_now));
 }
 
 /// The audio watcher's reading is a live value: it asks for no build, and
@@ -2185,10 +2312,9 @@ fn the_tree_follows_the_pointer_under_every_panel() {
         // What a screen reader is told, and what its actions would do. The
         // toolbar is `loom-ui`'s: its nodes come from the runtime's layout.
         ui.read_runtime_nodes();
-        let places = ui.places();
         let panic_id = tree::toolbar_id().with("panic");
         assert!(ui.runtime().bounds(&panic_id).is_some(), "Panic is drawn");
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         let panic_node = node_of(ui.app_mut(), &panic_id);
         let click = ui.app().a11y_frame_message(&request(Action::Click, panic_node, None));
         assert_eq!(
@@ -2204,7 +2330,7 @@ fn the_tree_follows_the_pointer_under_every_panel() {
         let knob_node = widget_node(ui.app_mut(), module, knob);
         let before = cutoff(&ui);
         let now = ui.now();
-        let sent = ui_act(&mut ui, &request(Action::Increment, knob_node, None), now);
+        let sent = act_at(&mut ui, request(Action::Increment, knob_node, None), now);
         assert_eq!(sent, open, "{owner:?}: Increment on a tile's knob");
         assert_eq!(
             (cutoff(&ui) - before).abs() > 1e-6,
@@ -2222,7 +2348,7 @@ fn the_tree_follows_the_pointer_under_every_panel() {
             "{owner:?}: the inspector"
         );
         let now = ui.now();
-        let clicked = ui_act(&mut ui, &request(Action::Click, shortcuts_node, None), now);
+        let clicked = act_at(&mut ui, request(Action::Click, shortcuts_node, None), now);
         assert_eq!(clicked, open, "{owner:?}: a Click in the inspector");
         if open {
             // The overlay it opened is closed again, so the knob below is
@@ -2278,11 +2404,10 @@ fn inspector_of(ui: &mut crate::ui_test::Ui, select: &[u32]) -> (Places, TreeUpd
     // The runtime's nodes, where it draws the column (plan 3.2, row 4d),
     // then the window's places.
     ui.read_runtime_nodes();
-    let places = ui.places();
-    let update = ui.app_mut().a11y_tree(&places);
+    let update = ui.a11y_update();
     // What the column shows, from the model both toolkits draw from.
     let items = crate::inspector::access::items(&ui.app().inspector_model());
-    (places, update, items)
+    (ui.places(), update, items)
 }
 
 /// A slider in the inspector reports the parameter's own value and range,
@@ -2423,8 +2548,7 @@ fn an_inspector_field_takes_text_and_focus() {
         "the app heard of it"
     );
     ui.read_runtime_nodes();
-    let places = ui.places();
-    assert_eq!(ui.app_mut().a11y_tree(&places).focus, field);
+    assert_eq!(ui.a11y_update().focus, field);
 }
 
 /// A row whose choices are shown at once is a set of options, one chosen,
@@ -2465,7 +2589,7 @@ fn an_inspector_option_click_chooses_it() {
     let target = node_of(ui.app_mut(), &other.id);
     assert_eq!(node(&update, target).role(), Role::RadioButton);
     let ui_now = ui.now();
-    ui_act(&mut ui, &request(Action::Click, target, None), ui_now);
+    act_at(&mut ui, request(Action::Click, target, None), ui_now);
     let (_, update, _) = inspector_of(&mut ui, &[module]);
     assert_eq!(node(&update, target).toggled(), Some(accesskit::Toggled::True));
 }
@@ -2557,13 +2681,12 @@ fn a_covered_field_is_not_focused() {
     let field = node_of(ui.app_mut(), &crate::inspector::ids::part(&row, "field"));
     let _ = ui.deliver(Message::A11y(Event::Action(request(Action::Focus, field, None))));
     ui.read_runtime_nodes();
-    let places = ui.places();
-    assert_eq!(ui.app_mut().a11y_tree(&places).focus, field, "focused while open");
+    assert_eq!(ui.a11y_update().focus, field, "focused while open");
 
     let _ = ui.app_mut().send(Message::ShowShortcuts);
     let _ = ui.redraw();
     ui.read_runtime_nodes();
-    let update = ui.app_mut().a11y_tree(&places);
+    let update = ui.a11y_update();
     assert!(node(&update, field).is_hidden());
     assert_ne!(update.focus, field, "not focused while covered");
 }
@@ -2626,8 +2749,7 @@ fn a_drives_line_keeps_its_node_when_one_before_it_goes() {
 /// until our own slider separated them, in plan 3.2, row 4d.2.
 #[test]
 fn the_inspector_slider_steps_as_the_tile_knob() {
-    let (app, module, knob) = app_with_filter();
-    let mut ui = crate::ui_test::Ui::with_app(app);
+    let (mut ui, module, knob) = ui_with_filter();
     let _ = inspector_of(&mut ui, &[module]);
     let index = ui
         .app()
@@ -2639,8 +2761,17 @@ fn the_inspector_slider_steps_as_the_tile_knob() {
         .parameter_index("cutoff")
         .unwrap();
     let spec = ui.app().control_target(module, knob, ControlPart::Main).unwrap().spec;
-    let position =
-        |app: &App| spec.normalize(app.session.controller.graph().node(ModuleId(module)).unwrap().params[index]);
+    let position = |ui: &crate::ui_test::Ui| {
+        spec.normalize(
+            ui.app()
+                .session
+                .controller
+                .graph()
+                .node(ModuleId(module))
+                .unwrap()
+                .params[index],
+        )
+    };
     let at = ui.now();
     let mut moved = Vec::new();
     for target in ["inspector", "tile"] {
@@ -2657,7 +2788,7 @@ fn the_inspector_slider_steps_as_the_tile_knob() {
         } else {
             widget_node(ui.app_mut(), module, knob)
         };
-        let before = position(ui.app());
+        let before = position(&ui);
         if target == "inspector" {
             // The runtime's slider carries out a screen reader's Increment.
             let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
@@ -2665,10 +2796,10 @@ fn the_inspector_slider_steps_as_the_tile_knob() {
             ui.a11y_action(&crate::inspector::ids::part(&row, "value"), Action::Increment);
             let _ = node_id;
         } else {
-            ui_act(&mut ui, &request(Action::Increment, node_id, None), at);
+            act_at(&mut ui, request(Action::Increment, node_id, None), at);
         }
         ui.app_mut().reader_event(crate::edits::ReaderEvent::Close);
-        moved.push(position(ui.app()) - before);
+        moved.push(position(&ui) - before);
     }
     assert!((moved[0] - 0.01).abs() < 1e-4, "the inspector slider: {moved:?}");
     assert!((moved[1] - 0.01).abs() < 1e-4, "the tile knob: {moved:?}");
@@ -3126,8 +3257,7 @@ fn every_small_overlay_part_is_named_and_placed() {
     use super::items::Kind;
     for (name, mut ui) in with_each_small_overlay() {
         ui.read_runtime_nodes();
-        let places = ui.places();
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         let frames = ui.app().a11y_frames();
         // The probe menu and Recent are the runtime's (row 3b): their nodes
         // come from their panels, placed by the runtime's layout.
@@ -3220,8 +3350,7 @@ fn a_menu_highlight_is_moved_by_keys_and_reported_as_focus() {
         // The probe menu is the runtime's (row 3b): its focus is in the
         // runtime's nodes.
         ui.read_runtime_nodes();
-        let places = ui.places();
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         ui.app().a11y.ids.id(update.focus.0).cloned()
     };
     assert_eq!(focus(&mut ui), Some(crate::menus::probe_id()), "on the menu");
@@ -3259,11 +3388,10 @@ fn a_menu_item_is_picked_by_a_screen_reader() {
         .into_iter()
         .find(|(name, _)| *name == "probe menu")
         .unwrap();
-    let places = ui.places();
-    let _ = ui.app_mut().a11y_tree(&places);
+    let _ = ui.a11y_update();
     let meter = node_of(ui.app_mut(), &crate::menus::probe_id().with("meter"));
     let modules = ui.app().session.controller.graph().nodes().count();
-    ui.send(Message::A11y(Event::Action(request(Action::Click, meter, None))));
+    let _ = reader(&mut ui, request(Action::Click, meter, None));
     assert!(ui.app().overlays.probe_menu().is_none());
     assert_eq!(ui.app().session.controller.graph().nodes().count(), modules + 1);
 }
@@ -3298,7 +3426,7 @@ fn the_question_reports_its_highlight_and_takes_a_screen_reader_answer() {
     let text = tree.node_by_id(&crate::overlays::access::question_id().with("text"));
     assert_eq!(text.value(), Some(model.text.as_str()));
     let cancel = node_of(ui.app_mut(), &crate::overlays::access::answer_id("cancel"));
-    ui.send(Message::A11y(Event::Action(request(Action::Click, cancel, None))));
+    let _ = reader(&mut ui, request(Action::Click, cancel, None));
     assert!(ui.app().overlays.question.is_none(), "Cancel answered it");
 }
 
@@ -3358,7 +3486,7 @@ fn a_covered_runtime_menu_is_not_reported_and_refuses_a_click() {
             );
             let node = node_of(ui.app_mut(), &model.items[0].id);
             let modules = ui.app().session.controller.graph().nodes().count();
-            ui.send(Message::A11y(Event::Action(request(Action::Click, node, None))));
+            let _ = reader(&mut ui, request(Action::Click, node, None));
             assert!(
                 ui.app().menu_model().is_some(),
                 "under {cover}, the {menu} refused the click and stays open"
@@ -3433,14 +3561,10 @@ fn show_context_menu_on_a_tile_opens_its_menu() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let _ = ui.redraw();
     let places = ui.places();
-    let (whole, _) = ui.app_mut().a11y_changes(&places);
+    let whole = ui.a11y_update();
     let tile = node_of(ui.app_mut(), &tile_id(4));
     assert!(node(&whole, tile).supports_action(Action::ShowContextMenu));
-    ui.send(Message::A11y(Event::Action(request(
-        Action::ShowContextMenu,
-        tile,
-        None,
-    ))));
+    let _ = reader(&mut ui, request(Action::ShowContextMenu, tile, None));
     let (module, at) = ui.app().overlays.tile_menu().expect("the tile's menu opened");
     assert_eq!(module, 4);
     let view = places.canvas.unwrap();
@@ -3464,11 +3588,7 @@ fn show_context_menu_on_a_tile_opens_its_menu() {
 
     ui.app_mut().overlays.close_tile_menu();
     ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());
-    ui.send(Message::A11y(Event::Action(request(
-        Action::ShowContextMenu,
-        tile,
-        None,
-    ))));
+    let _ = reader(&mut ui, request(Action::ShowContextMenu, tile, None));
     assert!(ui.app().overlays.tile_menu().is_none(), "nothing opens under a panel");
 }
 
@@ -3489,8 +3609,7 @@ fn a_menu_opened_by_key_starts_on_its_first_item() {
         // The tile menu is the runtime's (row 3d): its focus is in the
         // runtime's nodes.
         ui.read_runtime_nodes();
-        let places = ui.places();
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         let focus = ui.app().a11y.ids.id(update.focus.0).cloned();
         (
             ui.app().overlays.menu_highlight(),
@@ -3507,14 +3626,9 @@ fn a_menu_opened_by_key_starts_on_its_first_item() {
 
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let _ = ui.redraw();
-    let places = ui.places();
-    let _ = ui.app_mut().a11y_changes(&places);
+    let _ = ui.a11y_update();
     let tile = node_of(ui.app_mut(), &tile_id(4));
-    ui.send(Message::A11y(Event::Action(request(
-        Action::ShowContextMenu,
-        tile,
-        None,
-    ))));
+    let _ = reader(&mut ui, request(Action::ShowContextMenu, tile, None));
     assert_eq!(
         ui.app().overlays.menu_highlight(),
         Some(0),
@@ -3536,7 +3650,7 @@ fn focus_on_a_knob_takes_the_keys_from_the_matrix() {
     )));
     let _ = ui.redraw();
     assert!(ui.app().focus_in_matrix());
-    let _ = ui.app_mut().a11y_tree(&Places::default());
+    let _ = ui.a11y_update();
     let filter = 4;
     let knob = ui
         .app()
@@ -3554,7 +3668,7 @@ fn focus_on_a_knob_takes_the_keys_from_the_matrix() {
     let cutoff = |app: &App| app.session.controller.graph().node(ModuleId(filter)).unwrap().params[index];
     let before = cutoff(ui.app());
 
-    ui.send(Message::A11y(Event::Action(request(Action::Focus, target, None))));
+    let _ = reader(&mut ui, request(Action::Focus, target, None));
     let _ = ui.redraw();
     assert!(!ui.app().focus_in_matrix(), "the canvas has the keys now");
     let _ = ui.tap(Key::Up, Modifiers::NONE);
@@ -3589,9 +3703,9 @@ fn focus_on_a_knob_closes_a_text_field_as_a_press_does() {
     assert!(ui.app().focus.is_some());
     let cutoff = |app: &App| app.session.controller.graph().node(ModuleId(module)).unwrap().params[index];
 
-    let _ = ui.app_mut().a11y_tree(&Places::default());
+    let _ = ui.a11y_update();
     let target = widget_node(ui.app_mut(), module, knob);
-    ui.send(Message::A11y(Event::Action(request(Action::Focus, target, None))));
+    let _ = reader(&mut ui, request(Action::Focus, target, None));
     let _ = ui.redraw();
     assert!(!ui.app().focus.is_some(), "the field is closed");
     assert!(ui.app().session.value_draft.is_none(), "its draft is done with");
@@ -3839,8 +3953,7 @@ fn browser_option(ui: &mut crate::ui_test::Ui, row: usize) -> NodeId {
 /// The tree as the window sends it, with the runtime's own nodes read first.
 fn tree_with_ours(ui: &mut crate::ui_test::Ui) -> TreeUpdate {
     ui.read_runtime_nodes();
-    let places = ui.places();
-    ui.app_mut().a11y_tree(&places)
+    ui.a11y_update()
 }
 
 /// The module browser in the tree: a modal dialog whose search field has
@@ -3900,7 +4013,7 @@ fn a_click_on_a_browser_option_adds_its_module() {
     let _ = ui.places();
     let option = browser_option(&mut ui, 0);
     let ui_now = ui.now();
-    ui_act(&mut ui, &request(Action::Click, option, None), ui_now);
+    act_at(&mut ui, request(Action::Click, option, None), ui_now);
     assert!(ui.app().overlays.browser().is_none(), "the browser closed");
     assert_eq!(ui.app().ui_snapshot().tiles.len(), before + 1);
 }
@@ -3940,7 +4053,7 @@ fn show_context_menu_on_a_library_row_opens_its_menu() {
 
     let before = ui.app().ui_snapshot().tiles.len();
     let ui_now = ui.now();
-    ui_act(&mut ui, &request(Action::Click, item, None), ui_now);
+    act_at(&mut ui, request(Action::Click, item, None), ui_now);
     assert_eq!(ui.app().ui_snapshot().tiles.len(), before + 1, "inserted");
     assert!(ui.app().overlays.browser().is_none());
 }
@@ -3963,7 +4076,7 @@ fn help_over_the_browser_hides_it() {
     );
     let tiles = ui.app().ui_snapshot().tiles.len();
     let ui_now = ui.now();
-    ui_act(&mut ui, &request(Action::Click, option, None), ui_now);
+    act_at(&mut ui, request(Action::Click, option, None), ui_now);
     assert_eq!(ui.app().ui_snapshot().tiles.len(), tiles, "inert");
 }
 
@@ -4077,8 +4190,7 @@ fn every_view_names_its_acting_parts_and_keeps_them_in_the_window() {
         y1: a.y1.min(b.y1),
     };
     for (name, mut ui) in with_every_view() {
-        let places = ui.places();
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         let parent: std::collections::HashMap<NodeId, NodeId> = update
             .nodes
             .iter()
@@ -4144,12 +4256,9 @@ fn every_view_names_its_acting_parts_and_keeps_them_in_the_window() {
 #[test]
 fn every_view_sends_nothing_when_nothing_changed() {
     for (name, mut ui) in with_every_view() {
-        ui.app_mut().a11y_event(Event::Activated);
-        let places = ui.places();
-        let (_, first) = ui.app_mut().a11y_changes(&places);
-        assert!(first.is_some(), "{name}: the first build is sent");
-        let (_, again) = ui.app_mut().a11y_changes(&places);
-        assert!(again.is_none(), "{name}: nothing changed, so nothing is sent");
+        let _ = ui.deliver(Message::A11y(Event::Activated));
+        assert!(!sent(&mut ui).is_empty(), "{name}: the first build is sent");
+        assert_eq!(sent(&mut ui), Vec::new(), "{name}: nothing changed, so nothing is sent");
     }
 }
 
@@ -4193,7 +4302,7 @@ fn the_chooser_over_preferences_hides_it_until_it_closes() {
         "the first question has the focus"
     );
     let before = ui.app().rig.store.saved().show_activity;
-    ui.send(Message::A11y(Event::Action(request(Action::Click, activity, None))));
+    let _ = reader(&mut ui, request(Action::Click, activity, None));
     assert_eq!(ui.app().rig.store.saved().show_activity, before, "Preferences is inert");
 
     for part in [question_id("changes").with("give-up"), button_id("use")] {
@@ -4268,7 +4377,7 @@ fn an_overlay_edit_is_one_undo_step() {
     let _ = ui.places();
     let option = browser_option(&mut ui, 0);
     let ui_now = ui.now();
-    ui_act(&mut ui, &request(Action::Click, option, None), ui_now);
+    act_at(&mut ui, request(Action::Click, option, None), ui_now);
     assert_eq!(ui.app().ui_snapshot().tiles.len(), before + 1);
     assert_eq!(ui.app().session.edits.history.len(), steps + 1, "one step");
     let _ = ui.app_mut().send(Message::Undo);
@@ -4318,8 +4427,7 @@ fn a_posted_message_runs_before_the_window_answers() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.send(Message::A11y(Event::Activated));
     let _ = ui.redraw();
-    let places = ui.places();
-    let _ = ui.app_mut().a11y_tree(&places);
+    let _ = ui.a11y_update();
     let tab = node_of(ui.app_mut(), &tree::tab_id(crate::matrix::Tab::Outline));
     let log = ui.deliver(Message::A11y(Event::Action(request(Action::Click, tab, None))));
     let item = format!(
@@ -4347,7 +4455,7 @@ fn a_posted_message_runs_before_the_window_answers() {
 /// tile (sub-patches.md, Empty slots).
 #[test]
 fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
-    let mut app = crate::tests::app_with_text(
+    let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(
         r#"Patch(
     version: 1,
     subpatches: {
@@ -4375,12 +4483,12 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         PatchCable(from: (2, "out"), to: (3, "in")),
     ],
 )"#,
-    );
-    let snapshot = app.ui_snapshot();
+    ));
+    let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == 2).expect("the Voice tile");
     let reason = tile.widgets[0].inert.clone().expect("the control is inert");
-    let update = app.a11y_tree(&Places::default());
-    let found = node(&update, widget_node(&mut app, 2, 0));
+    let update = tree(&mut ui);
+    let found = node(&update, widget_node(ui.app_mut(), 2, 0));
     assert_eq!(found.role(), Role::Slider);
     assert_eq!(found.label(), Some("cutoff"));
     assert_eq!(found.description(), Some(reason.as_str()));
@@ -4395,9 +4503,9 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         assert!(!found.supports_action(action), "{action:?}");
     }
     // Focus the canvas left on it goes to the tile.
-    app.a11y.set_focus(Some((2, 0)));
-    let tile = node_of(&mut app, &tile_id(2));
-    assert_eq!(app.a11y_tree(&Places::default()).focus, tile);
+    ui.app_mut().a11y.set_focus(Some((2, 0)));
+    let tile = node_of(ui.app_mut(), &tile_id(2));
+    assert_eq!(tree(&mut ui).focus, tile);
 }
 
 /// An inert control keeps the role a live control of its kind has, so
@@ -4509,18 +4617,16 @@ fn a_change_during_a_rebuild_asks_for_one_more() {
 /// The canvas's open editor owns accessibility focus and reports its current draft and caret.
 #[test]
 fn typed_value_field_reports_its_draft_selection_and_returns_focus_to_the_knob() {
-    use crate::ui_test::{Ui, key_press};
+    use crate::ui_test::key_press;
     use loom_ui_core::{Key, Modifiers};
-    let (app, module, _) = app_with_filter();
-    let mut ui = Ui::with_app(app);
+    let (mut ui, module, _) = ui_with_filter();
     let point = ui.control(module, "cutoff");
     ui.move_to(point);
     ui.press();
     ui.release();
     let control = ui.a11y_tree().focused().node_id();
     ui.tap(Key::Enter, Modifiers::NONE);
-    let places = ui.places();
-    let tree = ui.app_mut().a11y_tree(&places);
+    let tree = ui.a11y_update();
     let field = node(&tree, tree.focus);
     assert_eq!(field.role(), Role::TextInput);
     assert_eq!(field.label(), Some("Cutoff value"));
@@ -4530,8 +4636,7 @@ fn typed_value_field_reports_its_draft_selection_and_returns_focus_to_the_knob()
     assert_eq!(selection.focus.character_index, shown.chars().count());
     assert_eq!(node(&tree, selection.focus.node).role(), Role::TextRun);
     ui.step(&[key_press(Key::Character('6'), Modifiers::NONE, Some("6"), false)]);
-    let places = ui.places();
-    let tree = ui.app_mut().a11y_tree(&places);
+    let tree = ui.a11y_update();
     let field = node(&tree, tree.focus);
     assert_eq!(field.value(), Some("6"));
     assert_eq!(field.text_selection().unwrap().focus.character_index, 1);
@@ -4563,8 +4668,7 @@ fn a_stale_located_answer_is_read_again_after_resize() {
             .map(|bounds| bounds.x0)
     };
     let before = x0(&ui.take_sent_trees()).or_else(|| {
-        let places = ui.places();
-        let tree = ui.app_mut().a11y_tree(&places);
+        let tree = ui.a11y_update();
         node(&tree, node_id).bounds().map(|b| b.x0)
     });
     ui.resize(1360.0, 810.0);
@@ -4576,8 +4680,7 @@ fn a_stale_located_answer_is_read_again_after_resize() {
     assert!(!trees.is_empty());
     let after = x0(&trees).expect("the patch map was sent again");
     assert_ne!(Some(after), before, "with its new place");
-    let places = ui.places();
-    let tree = ui.app_mut().a11y_tree(&places);
+    let tree = ui.a11y_update();
     assert_eq!(
         node(&tree, node_id).bounds().map(|b| b.x0),
         Some(after),
@@ -4589,8 +4692,7 @@ fn a_stale_located_answer_is_read_again_after_resize() {
 #[test]
 fn canvas_ports_and_tiles_report_the_outline_connections() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    let places = ui.places();
-    let tree_update = ui.app_mut().a11y_tree(&places);
+    let tree_update = ui.a11y_update();
     let filter = node_of(ui.app_mut(), &tile_id(4));
     let lowpass = node_of(ui.app_mut(), &tile_id(4).with("output").with("lowpass"));
     let multiply = node_of(ui.app_mut(), &tile_id(8).with("input").with("a"));
@@ -4620,11 +4722,10 @@ fn the_runtimes_nodes_keep_their_ids_through_two_builds() {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![module])));
     let _ = ui.redraw();
     ui.read_runtime_nodes();
-    let places = ui.places();
     let row = crate::inspector::ids::row(module, crate::inspector::ids::Kind::Param, "cutoff");
     let slider = crate::inspector::ids::part(&row, "value");
     for build in 0..2 {
-        let update = ui.app_mut().a11y_tree(&places);
+        let update = ui.a11y_update();
         assert!(
             update
                 .nodes

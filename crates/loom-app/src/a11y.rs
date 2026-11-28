@@ -1211,7 +1211,7 @@ impl crate::App {
                 }
             }
             Event::Action(request) => {
-                self.a11y_act(&request, std::time::Instant::now());
+                self.a11y_act(&request, self.clock.now());
             }
             Event::Applied => {
                 // The step's release, at once: the group now waits for the
