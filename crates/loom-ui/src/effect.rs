@@ -15,7 +15,7 @@
 //!
 //! | Effect | Carried out by |
 //! |---|---|
-//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`], [`Effect::Focus`], [`Effect::ScrollIntoView`] | The runtime, the same under every driver; a focus or a scroll on an ID the window does not hold is dropped |
+//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`], [`Effect::Focus`], [`Effect::ScrollIntoView`] | The runtime, the same under every driver. A focus on an ID no laid-out stop holds clears the focus and waits one layout for it, and is dropped if the ID never comes (section 6); a scroll on an ID the window does not hold is dropped |
 //! | The rest | The driver: a window shell, or the headless driver |
 
 use crate::waker::Waker;
