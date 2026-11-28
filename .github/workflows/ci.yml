@@ -422,6 +422,18 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: mise run portable
 
+  # The scripts that prune and sweep worktree targets delete build output,
+  # so their tests run here too, on Linux, with stand-ins for macOS tools.
+  worktree-targets:
+    name: Worktree target scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - run: mise run worktree-targets
+
   ui-no-toolkit:
     name: UI runtime without a toolkit
     runs-on: ubuntu-latest
@@ -463,7 +475,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, portable, ui-no-toolkit]
+    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, portable, worktree-targets, ui-no-toolkit]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs passed
