@@ -1,8 +1,8 @@
 //! The window's GPU device and surface, and drawing a frame into a view.
 //!
-//! The device and the surface are chosen as `iced_wgpu` chooses them today
+//! The device and the surface are chosen as the app chose them on Iced
 //! (research note `docs/research/2026-11-winit-shell-facts.md`, section
-//! 1), so a frame the app draws through the shell has today's pixels:
+//! 1), so a frame keeps the pixels it had there:
 //!
 //! - the adapter: high performance, unless `WGPU_POWER_PREF` says other;
 //! - the format: the first with no extra GPU feature that is not sRGB,

@@ -53,16 +53,11 @@ loom-ui = { workspace = true, features = ["shell"] }
 # harness's (`drawing.rs`, `offscreen.rs`).
 wgpu.workspace = true
 pollster.workspace = true
-iced_wgpu.workspace = true
-iced_renderer.workspace = true
-# The window on loom-ui's shell: Iced's event conversion and clipboard, and
-# the window type the layers are handed (docs/dev/leaving-iced-plan.md, 2.2b-ii).
-iced_winit.workspace = true
+# The window type loom-ui's shell hands the layers.
 winit.workspace = true
 png.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-iced = { workspace = true, features = ["smol", "markdown"] }
 clap.workspace = true
 rfd.workspace = true
 ron.workspace = true
@@ -70,8 +65,6 @@ ron.workspace = true
 pulldown-cmark.workspace = true
 etcetera.workspace = true
 jiff.workspace = true
-# Runs widget operations on the live window, for the control channel.
-iced_runtime.workspace = true
 # The spectrum display. On the telemetry thread only, never in the engine crates.
 rustfft.workspace = true
 # The accessibility tree for screen readers (ADR-0041). Built and tested on

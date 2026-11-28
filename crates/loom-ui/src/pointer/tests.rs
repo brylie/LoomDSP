@@ -1041,7 +1041,7 @@ fn no_ring_shows_below_the_input_layer() {
 }
 
 /// The ring of an element in an overlay is painted with the overlay's
-/// layer, above Iced, not with the panels below it.
+/// layer, not with the panels below it.
 #[test]
 fn an_overlays_focus_rings_in_the_overlays_layer() {
     let mut menu = harness(true);

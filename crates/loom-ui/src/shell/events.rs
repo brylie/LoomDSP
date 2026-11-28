@@ -87,8 +87,8 @@ pub(crate) fn driver_events(event: &winit::event::WindowEvent, scale: f32, held:
 
 /// A touch as the pointer: the first finger on the window moves it and
 /// holds the main button, as a browser's compatibility mouse events do for
-/// a touch (W3C Pointer Events, "Compatibility mapping with mouse events"), so a tap clicks what is under
-/// the finger, as it did on Iced's window. A finger that goes up releases
+/// a touch (W3C Pointer Events, "Compatibility mapping with mouse events"),
+/// so a tap clicks what is under the finger. A finger that goes up releases
 /// the button; one the system cancels ends as a lost pointer, which clicks
 /// nothing. Other fingers are left alone: no element reads more than one
 /// pointer yet (`loom-ui-core`'s input module).

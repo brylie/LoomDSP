@@ -18,10 +18,8 @@ members = [
 ]
 # Fuzz targets need nightly; they have their own workspace (#44).
 # `examples/accesskit-macos-repro` is a reproduction for AccessKit upstream.
-# `examples/text-font-probe` compares the text crate candidates' fonts
-# (plan step 2.4). Both stay out so their dependencies never reach the
-# workspace tree.
-exclude = ["fuzz", "examples/accesskit-macos-repro", "examples/text-font-probe"]
+# It stays out so its dependencies never reach the workspace tree.
+exclude = ["fuzz", "examples/accesskit-macos-repro"]
 
 [workspace.package]
 version = "0.1.0"
@@ -66,47 +64,39 @@ assert_no_alloc = "1.1"
 # Test folders that remove themselves on drop, even when a test panics.
 tempfile = "3"
 # UI (desktop app only; the engine crates never depend on these).
-# Iced and iced_wgpu are upgraded together (OQ-14).
-# Iced's defaults minus linux-theme-detection: the app uses its own fixed
-# theme, so it has no use for the system's. (zbus 5, which that feature also
-# brings, is in the build anyway through the Linux screen reader adapter.)
-# Recheck this list when Iced is upgraded.
-iced = { version = "0.14", default-features = false, features = [
-    "advanced",
-    "wgpu",
-    "crisp",
-    "web-colors",
-    "thread-pool",
+# The GPU for loom-ui's paint and the canvas, and the app's frames. Every
+# backend each desktop OS can use: Metal, DX12, Vulkan, and GL as the
+# fallback. `webgpu` is for the browser build of loom-ui (roadmap, web
+# target); on desktop it compiles nothing.
+wgpu = { version = "27", default-features = false, features = [
+    "std",
+    "wgsl",
+    "metal",
+    "dx12",
+    "vulkan",
+    "gles",
+    "webgpu",
+    "parking_lot",
+] }
+# The window for loom-ui's shell (docs/design/ui-layer.md, section 2). On
+# Linux, both window systems, with libwayland loaded when the app runs, not
+# linked when it builds, and window decorations drawn on the client side,
+# because many Wayland compositors (GNOME's among them) draw none.
+winit = { version = "0.30", default-features = false, features = [
+    "rwh_06",
     "x11",
     "wayland",
+    "wayland-dlopen",
+    "wayland-csd-adwaita",
 ] }
-iced_wgpu = "0.14"
-# The app's renderer type is Iced's fallback renderer: wgpu, or a renderer
-# that only measures, for the headless harness. Same version as Iced's.
-iced_renderer = { version = "0.14", default-features = false, features = ["wgpu-bare"] }
-# The window's event conversion and clipboard for loom-app on the shell
-# (docs/dev/leaving-iced-plan.md, step 2.2b-ii), until phase 3. Iced already
-# builds it; no features of our own.
-iced_winit = { version = "0.14", default-features = false }
-# The canvas renderer names wgpu types itself, with no Iced type. This must be
-# the wgpu version Iced builds with, so there is one copy, until phase 2
-# (docs/dev/leaving-iced-plan.md). No features of our own: Iced turns on what
-# the desktop needs.
-wgpu = { version = "27", default-features = false }
-# The window for loom-ui's shell (docs/dev/leaving-iced-plan.md, step 2.2).
-# The one copy Iced uses too, with the window systems it turns on.
-winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland"] }
 # Waits for the shell's one GPU adapter request, which wgpu makes async.
 pollster = "0.4"
-# Builds the app view headlessly in loom-app tests (#189). Same version as Iced.
-iced_runtime = "0.14"
 bytemuck = { version = "1", features = ["derive"] }
 # Text layout for our own UI layer (docs/design/ui-layer.md, section 8,
 # rule 8). Pinned: Parley breaks its API about every two months, so it is
 # upgraded on purpose, behind our own types.
 parley = "=0.12.0"
-# Help's notes (docs/design/help-pages.md): the version Iced's markdown
-# already brings, so the lock file holds one. MIT (ADR-0006).
+# Help's notes (docs/design/help-pages.md). MIT (ADR-0006).
 pulldown-cmark = { version = "0.12.2", default-features = false }
 # Parley's font discovery, named here only to turn on `fontconfig-dlopen`:
 # on Linux, fontconfig is loaded when the app runs, not linked when it
@@ -118,8 +108,7 @@ fontique = { version = "=0.12.0", features = ["fontconfig-dlopen"] }
 # grid for stacks. Only the parts we use; `slotmap` and `smallvec` are
 # already in the lock.
 taffy = { version = "0.15.1", default-features = false, features = ["std", "flexbox", "grid", "taffy_tree", "content_size"] }
-# Glyph rasterising and atlas packing for canvas text. Both already in the
-# lock through Iced; listed here so the canvas names its own versions.
+# Glyph rasterising and atlas packing for loom-ui's paint and canvas text.
 swash = "0.2.10"
 etagere = "0.2.15"
 # PNG files for `loom-app --screenshot`.

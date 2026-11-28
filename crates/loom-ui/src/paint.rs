@@ -24,8 +24,7 @@
 //! into a list and measure text.
 //!
 //! None of it knows what it paints. LoomDSP's canvas paints its text and
-//! floating parts through it, and panels will too (plan for leaving Iced,
-//! step 3.1).
+//! floating parts through it, and the runtime paints its panels.
 
 use loom_ui_core::{Color, Point, Rect, Size};
 

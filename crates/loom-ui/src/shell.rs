@@ -24,8 +24,8 @@
 //! - It runs background work on threads, captures frames offscreen, and
 //!   ends the loop when the app quits.
 //!
-//! Plan step 2.2 (`docs/dev/leaving-iced-plan.md`) says what each part is
-//! for. The shell is a driver, so it reads the clock and passes the moment
+//! The ui-layer spec (`docs/design/ui-layer.md`, section 2) says what each
+//! part is for. The shell is a driver, so it reads the clock and passes the moment
 //! in; the runtime never does.
 
 mod access;

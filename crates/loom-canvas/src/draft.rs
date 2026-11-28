@@ -3,7 +3,7 @@
 //! (`docs/design/panel-widgets.md`, Typing a value).
 //!
 //! Each field keeps the rest itself: the canvas its caret and selection, and
-//! the inspector the Iced text input that holds them. What they share is what
+//! the inspector the `loom-ui` field that holds them. What they share is what
 //! decides a commit:
 //!
 //! - **Unchanged text commits nothing.** The shown value text is rounded, so

@@ -5,8 +5,8 @@
 //! stand in for it further out, and hover on port labels. Keeping them in
 //! one place means a bar always sits exactly where its text would be.
 //!
-//! Positions are anchors, as Iced reads them: centred text is centred on
-//! its anchor, and right-aligned text ends at it.
+//! Positions are anchors, as the text painter reads them: centred text is
+//! centred on its anchor, and right-aligned text ends at it.
 
 use crate::controls::{fader_drawn, knob_centre, knob_drawn, light_centre, number_box, radio_centre, select_box};
 use crate::scene::{CLOCK_MARK_SPACE, GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};

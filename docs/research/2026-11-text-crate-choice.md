@@ -4,7 +4,7 @@
 - **Date:** 2026-11-11. `cosmic-text` 0.15.0 (in our lock, under Iced) and 0.19.0 (newest), `cryoglyph` 0.1.0, `glyphon` 0.9.0 to 0.12.0, `parley` 0.12.0 (newest) and 0.11.1, `fontique` 0.12.0, `harfrust` 0.12.0, `swash` 0.2.10, `accesskit` 0.25.2, `wgpu` 27.0.1, `winit` 0.30.13, `vello` 0.12.0. macOS 27.0.1 (26A434) on Apple silicon.
 - **Related decisions:** [ADR-0041](../adr/0041-own-ui-layer.md) (our own UI layer, and its decision part 3: text comes from existing crates), ADR-0006 (permissive dependencies), ADR-0018 (clean room).
 - **Related:** [UI layer spec](../design/ui-layer.md) section 8, rules 4 to 8; [plan](../dev/leaving-iced-plan.md) step 2.4; OQ-14 (Iced churn).
-- **Code:** `examples/text-font-probe/`, a probe outside the workspace that uses no LoomDSP code.
+- **Code:** `examples/text-font-probe/`, a probe outside the workspace that uses no LoomDSP code. It was removed with Iced (#683, phase 4, P5); git history keeps it.
 
 It is a dated snapshot. Do not update it to follow later releases; write a new snapshot instead.
 

@@ -1,7 +1,7 @@
 use super::*;
 
-/// The format is the first one that is not sRGB, as Iced chooses with its
-/// `web-colors` feature, so the colours stay what they are today.
+/// The format is the first one that is not sRGB, so colours written as raw
+/// components show as written.
 #[test]
 fn the_format_is_the_first_that_is_not_srgb() {
     use wgpu::TextureFormat as F;

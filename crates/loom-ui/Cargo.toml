@@ -37,10 +37,9 @@ swash.workspace = true
 etagere.workspace = true
 bytemuck.workspace = true
 winit = { workspace = true, optional = true }
-# wgpu's own defaults, which hold its backends: the app gets them through Iced,
-# and the shell and the paint renderer alone need them too. No crate beyond
-# what Iced brings.
-wgpu = { workspace = true, optional = true, features = ["default"] }
+# The backends are the workspace's, so the shell and the paint renderer
+# have them without the app.
+wgpu = { workspace = true, optional = true }
 pollster = { workspace = true, optional = true }
 # The platform's screen reader adapter in the shell's window: macOS, Windows,
 # and, with its default features, Linux through AT-SPI (section 7, rule 11).

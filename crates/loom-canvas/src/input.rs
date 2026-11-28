@@ -11,8 +11,8 @@
 //! `CanvasInput::next_deadline` says when the canvas next needs to wake
 //! with no input.
 //!
-//! The driver today is the Iced widget in `crate::widget`. It is the only
-//! code that turns Iced's events into ours.
+//! The driver is the app's `loom-ui` custom element (`loom-app/src/canvas.rs`),
+//! which hands it the element's events and moments.
 
 use crate::camera::Camera;
 use crate::controls::{

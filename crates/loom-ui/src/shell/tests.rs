@@ -160,7 +160,7 @@ fn the_clipboard_is_the_shells_own() {
     assert_eq!(text, ClipboardText::Text("osc".into()));
 }
 
-/// The pointer is hidden and shown as `iced_winit` does it: hiding sets no
+/// The pointer is hidden and shown again: hiding sets no
 /// cursor, a second hide does nothing, and the next cursor shows the
 /// pointer again; a cursor while shown only sets the cursor.
 #[test]
