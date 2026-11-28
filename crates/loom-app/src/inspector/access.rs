@@ -14,7 +14,8 @@ use super::{
     ParamMode, ParamRow, SourceRow, SubPatchRows, UnknownLink, choice_ui, encoding_name, encoding_of, ids, mode_name,
 };
 use crate::Message as AppMessage;
-use crate::a11y::items::{Item, Kind, Number, SetNumber, SetText};
+use crate::a11y::items::{Item, Kind, SetNumber, SetText};
+use crate::param::SliderNumber as Number;
 use loom_core::{MidiEncoding, MidiMappingOptions, MidiMode};
 use loom_ui_core::UiId;
 

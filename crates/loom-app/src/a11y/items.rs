@@ -41,37 +41,6 @@ pub(crate) enum Kind {
     Field,
 }
 
-/// A slider's number and range, in the units the user sees.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Number {
-    /// The value now.
-    pub value: f64,
-    /// The lowest value.
-    pub min: f64,
-    /// The highest value.
-    pub max: f64,
-    /// The amount one Increment moves, when it is one amount everywhere.
-    pub step: Option<f64>,
-}
-
-impl Number {
-    /// A parameter slider in native units, shared by the inspector and tile.
-    pub(crate) fn parameter(spec: &ParamSpec, position: f32, share: Option<f32>) -> Self {
-        let min = crate::param::decimal(spec.min);
-        let max = crate::param::decimal(spec.max);
-        let step = share
-            .filter(|_| spec.options.mapping == loom_core::ParamMapping::Linear)
-            .map(|share| crate::param::decimal(((max - min) * crate::param::decimal(share)) as f32))
-            .filter(|step| step.is_finite() && *step > 0.0);
-        Self {
-            value: crate::param::spoken_value(spec, spec.denormalize(position)).clamp(min, max),
-            min,
-            max,
-            step,
-        }
-    }
-}
-
 /// What a screen reader's SetValue with a number sets.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SetNumber {
@@ -245,7 +214,7 @@ pub(crate) struct Item {
     /// is only here.
     pub description: Option<String>,
     /// A slider's number.
-    pub number: Option<Number>,
+    pub number: Option<crate::param::SliderNumber>,
     /// A check box's or an option's state.
     pub on: Option<bool>,
     /// A list box option's state: true for the one the keys are on.
@@ -370,44 +339,3 @@ pub(crate) fn messages(item: &Item, action: accesskit::Action, data: Option<&acc
 
 #[cfg(test)]
 mod tests;
-
-/// Makes the UI IDs of a list's rows unique as they are built. A row's ID
-/// comes from what it shows, such as a file's path, and two rows could in
-/// rare cases show the same text: two file names that differ only in bytes
-/// that are not UTF-8 read back as the same lossy text. A second row with an
-/// ID already taken gets ` 2` added to its last key, a third ` 3`, in list
-/// order, so no two nodes share an ID.
-#[derive(Debug, Default)]
-pub(crate) struct UniqueIds {
-    /// The IDs given so far.
-    taken: std::collections::HashSet<UiId>,
-}
-
-impl UniqueIds {
-    /// `id`, or `id` with a number added to its last key when it is taken.
-    pub(crate) fn take(&mut self, id: UiId) -> UiId {
-        if self.taken.insert(id.clone()) {
-            return id;
-        }
-        let keys = id.keys();
-        let (last, outer) = keys.split_last().expect("an ID has a key");
-        let base = match last {
-            loom_ui_core::IdKey::Name(name) => name.to_string(),
-            loom_ui_core::IdKey::Number(number) => number.to_string(),
-        };
-        (2..)
-            .map(|n| {
-                let key = format!("{base} {n}");
-                match outer.split_first() {
-                    Some((first, rest)) => rest
-                        .iter()
-                        .cloned()
-                        .fold(UiId::panel(first.clone()), UiId::with)
-                        .with(key.as_str()),
-                    None => UiId::panel(key.as_str()),
-                }
-            })
-            .find(|candidate| self.taken.insert(candidate.clone()))
-            .expect("a free number")
-    }
-}

@@ -100,5 +100,36 @@ fn size_digits(value: f32) -> usize {
     }
 }
 
+/// A slider's number and range, in the units the user sees.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SliderNumber {
+    /// The value now.
+    pub value: f64,
+    /// The lowest value.
+    pub min: f64,
+    /// The highest value.
+    pub max: f64,
+    /// The amount one Increment moves, when it is one amount everywhere.
+    pub step: Option<f64>,
+}
+
+impl SliderNumber {
+    /// A parameter slider in native units, shared by the inspector and tile.
+    pub(crate) fn parameter(spec: &ParamSpec, position: f32, share: Option<f32>) -> Self {
+        let min = decimal(spec.min);
+        let max = decimal(spec.max);
+        let step = share
+            .filter(|_| spec.options.mapping == ParamMapping::Linear)
+            .map(|share| decimal(((max - min) * decimal(share)) as f32))
+            .filter(|step| step.is_finite() && *step > 0.0);
+        Self {
+            value: spoken_value(spec, spec.denormalize(position)).clamp(min, max),
+            min,
+            max,
+            step,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

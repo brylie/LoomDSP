@@ -399,7 +399,7 @@ fn value_control(
                 slider
             };
             // The number a screen reader hears, as the item list gives it.
-            let number = crate::a11y::items::Number::parameter(&p.spec, position, Some(step));
+            let number = crate::param::SliderNumber::parameter(&p.spec, position, Some(step));
             Element::slider(slider).key("value").access(
                 Access::new(Role::Slider, label)
                     .description(p.value.clone())

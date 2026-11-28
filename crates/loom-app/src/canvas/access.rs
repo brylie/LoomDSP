@@ -17,7 +17,6 @@
 //! by the canvas's clip.
 
 use super::canvas_id;
-use crate::a11y::items;
 use crate::a11y::tree::{Detail, Piece, WidgetIds, piece_id, pieces, tile_id};
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use loom_canvas::{CanvasTyped, CanvasView, ControlPart, WidgetViewKind, arrow_share, option_bounds, part_bounds};
@@ -170,7 +169,7 @@ fn add<'a>(nodes: &'a mut CustomNodes, id: &UiId, access: Access, bounds: Rect) 
 fn slider_value(kind: &WidgetViewKind, spec: Option<&ParamSpec>, position: f32) -> Value {
     match spec {
         Some(spec) => {
-            let number = items::Number::parameter(spec, position, arrow_share(kind));
+            let number = crate::param::SliderNumber::parameter(spec, position, arrow_share(kind));
             Value::Number {
                 value: number.value,
                 min: number.min,

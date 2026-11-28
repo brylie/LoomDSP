@@ -422,7 +422,7 @@ impl App {
             Err(error) => parts.push(note("midi-error", format!("Could not list the MIDI inputs: {error}"))),
             Ok(names) if names.is_empty() => parts.push(note("midi-none", "No MIDI inputs found.")),
             Ok(names) => {
-                let mut taken = crate::a11y::items::UniqueIds::default();
+                let mut taken = crate::ui_ids::UniqueIds::default();
                 for name in names {
                     let on = self.rig.midi.ports.iter().any(|port| port.name() == name);
                     let id = taken.take(super::panel::part_id("midi").with(name.as_str()));

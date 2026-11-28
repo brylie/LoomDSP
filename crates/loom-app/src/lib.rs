@@ -107,6 +107,7 @@ mod targets;
 mod test_panels;
 mod timers;
 mod toolbar;
+mod ui_ids;
 #[cfg(any(test, feature = "test-ui"))]
 #[allow(dead_code, reason = "the crate's unit tests use the rest of this harness")]
 pub mod ui_test;

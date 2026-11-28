@@ -698,7 +698,7 @@ fn search_roles(roles: &[&'static RoleDescriptor], query: &str) -> Vec<&'static 
 /// The rows the model shows for `results`, each with its UI ID, made
 /// unique, its text worked out once, and its description.
 fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[LibraryItem]) -> Vec<BrowserRow> {
-    let mut ids = crate::a11y::items::UniqueIds::default();
+    let mut ids = crate::ui_ids::UniqueIds::default();
     results
         .iter()
         .map(|&entry| {

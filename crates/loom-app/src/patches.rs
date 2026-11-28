@@ -698,7 +698,7 @@ fn patch_rows(rows: &[Row], shown: &[usize], folder: &Path) -> Vec<PatchRow> {
     let library = crate::patch_file::FolderLibrary {
         root: folder.to_path_buf(),
     };
-    let mut ids = crate::a11y::items::UniqueIds::default();
+    let mut ids = crate::ui_ids::UniqueIds::default();
     shown
         .iter()
         .map(|&i| {
