@@ -3,7 +3,10 @@
 #
 #   1. prune the marked targets of removed worktrees,
 #   2. sweep stale folders and unused object files out of live targets,
-#   3. empty the live targets no build used for --idle-days days.
+#   3. empty the live targets no build used for --idle-days days (8).
+#
+# Eight days: worktrees are kept for reuse long after their last build,
+# and a target rebuilds from the sccache cache in minutes.
 #
 # Usage: scripts/clean-targets.sh target-root [--days N] [--idle-days N] [--delete]
 #
@@ -26,7 +29,7 @@ usage() {
 root=$1
 shift
 days=14
-idle_days=30
+idle_days=8
 delete=0
 while [ "$#" -gt 0 ]; do
     case $1 in
