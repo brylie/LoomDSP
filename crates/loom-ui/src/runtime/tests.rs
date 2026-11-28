@@ -2,9 +2,8 @@
 //! the redraw rules of section 3. Each test names its rule.
 
 use super::*;
-use crate::effect::{Choice, Effects, FocusTarget, Selection};
+use crate::effect::{Choice, Effects};
 use crate::headless::{Harness, Headless};
-use crate::routing::{NoTarget, Routed};
 use crate::view::Layer;
 use loom_ui_core::{Code, Key, KeyEvent, Modifiers, Point, Size, UiId};
 use std::path::PathBuf;
@@ -162,55 +161,21 @@ impl App for TestApp {
     fn animating(&self) -> bool {
         self.animating
     }
-}
 
-/// A target that records what reaches it, turns a key press into
-/// `Msg::Add(1)`, and keeps the focus it is given.
-#[derive(Default)]
-struct Recorder {
-    events: Vec<Event>,
-    focus: Option<UiId>,
-    selections: Vec<Selection>,
-    scrolled: Vec<UiId>,
-    /// When true, the target asks for a draw after any turn that ran an
-    /// update, as the Iced bridge will in phase 2.
-    draws_after_updates: bool,
-}
-
-impl Target<Msg> for Recorder {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, out: &mut Vec<Msg>) -> Routed {
-        self.events.push(event.clone());
-        if matches!(event, Event::Key(KeyEvent::Pressed { .. })) {
-            out.push(Msg::Add(1));
+    /// A key press nothing took adds one, so a test can see a key reach the
+    /// app's shortcuts.
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Msg> {
+        match key {
+            KeyEvent::Pressed { .. } => vec![Msg::Add(1)],
+            _ => Vec::new(),
         }
-        Routed::Taken
-    }
-
-    fn focus(&mut self, target: &FocusTarget, select: Selection) {
-        if let FocusTarget::Element(id) = target {
-            self.focus = Some(id.clone());
-        }
-        self.selections.push(select);
-    }
-
-    fn scroll_into_view(&mut self, id: &UiId) {
-        self.scrolled.push(id.clone());
-    }
-
-    fn focused(&self) -> Option<UiId> {
-        self.focus.clone()
-    }
-
-    fn needs_redraw(&mut self, updates: usize) -> bool {
-        self.draws_after_updates && updates > 0
     }
 }
 
-/// A harness for the test app with a recording target.
-fn harness() -> Harness<TestApp, Recorder> {
+/// A harness for the test app.
+fn harness() -> Harness<TestApp> {
     Harness::new(
         TestApp::default(),
-        Recorder::default(),
         WindowState::new(Size::new(800.0, 600.0)),
         Instant::now(),
     )
@@ -236,7 +201,6 @@ fn key_press() -> DriverEvent {
 fn one_message_gives_one_update_and_effect_messages_wait() {
     let mut runtime = Runtime::new(
         TestApp::default(),
-        Recorder::default(),
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -281,7 +245,6 @@ fn a_message_from_another_thread_wakes_the_loop_and_runs_next_turn() {
     let counter = Arc::clone(&wakes);
     let mut runtime = Runtime::new(
         TestApp::default(),
-        NoTarget,
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(move || {
             counter.fetch_add(1, Ordering::SeqCst);
@@ -348,7 +311,7 @@ fn the_loop_sleeps_when_nothing_is_due_and_frames_draw_without_update() {
 
 /// Section 2, Behaviour 2: a close request and a dropped file become
 /// messages through the app, and size, scale, and focus change the
-/// runtime's window state. Losing focus also reaches the target.
+/// runtime's window state.
 #[test]
 fn window_events_become_messages_or_window_state() {
     let mut harness = harness();
@@ -365,7 +328,6 @@ fn window_events_become_messages_or_window_state() {
         (window.size, window.scale, window.focused),
         (Size::new(1024.0, 768.0), 2.0, false)
     );
-    assert_eq!(harness.runtime().target().events, [Event::WindowUnfocused]);
     assert_eq!(
         harness.app().seen.len(),
         2,
@@ -373,14 +335,14 @@ fn window_events_become_messages_or_window_state() {
     );
 }
 
-/// Section 2, Behaviour 2: an element event goes to the target, and the
-/// message it gives runs in the same turn.
+/// Section 2, Behaviour 2: a key nothing took reaches the app's shortcuts,
+/// and the message it gives runs in the same turn.
 #[test]
-fn an_element_event_reaches_the_target_and_its_message_runs() {
+fn a_key_nothing_took_reaches_the_app_and_its_message_runs() {
     let mut harness = harness();
     harness.step(key_press());
     assert_eq!(harness.app().count, 1);
-    assert_eq!(harness.runtime().target().events.len(), 1);
+    assert_eq!(harness.runtime().counts().turns, 2, "the first turn, then the key's");
 }
 
 /// Section 2, Behaviour 2: an input event's messages run in its own turn,
@@ -403,7 +365,7 @@ fn an_input_events_messages_run_after_what_waits_in_one_turn() {
 #[test]
 fn only_a_visible_change_or_a_request_draws() {
     let mut harness = harness();
-    let draws = |harness: &Harness<TestApp, Recorder>| harness.driver().redraws();
+    let draws = |harness: &Harness<TestApp>| harness.driver().redraws();
     let start = draws(&harness);
     assert_eq!(start, 1, "the first turn draws the first view");
 
@@ -442,37 +404,6 @@ fn panels_are_compared_each_turn_and_only_changes_count() {
     assert_eq!(harness.runtime().view().map(View::len), Some(2));
 }
 
-/// Phase 2's bridge: a target that asks for a draw after any update makes
-/// even a message that changes no model draw, and a turn with no update
-/// still draws nothing.
-#[test]
-fn a_target_can_ask_for_a_draw_after_updates() {
-    let mut harness = harness();
-    let start = harness.driver().redraws();
-    harness.send(Msg::Noop);
-    assert_eq!(harness.driver().redraws(), start);
-    // The bridge's answer, switched on.
-    let mut runtime = Runtime::new(
-        TestApp::default(),
-        Recorder {
-            draws_after_updates: true,
-            ..Recorder::default()
-        },
-        WindowState::new(Size::new(10.0, 10.0)),
-        Arc::new(|| {}),
-    );
-    let mut driver = Headless::new();
-    let now = Instant::now();
-    assert!(runtime.handle(DriverEvent::Woken, now, &mut driver).draw);
-    runtime.waker().send(Msg::Noop);
-    assert!(runtime.handle(DriverEvent::Woken, now, &mut driver).draw);
-    assert!(
-        !runtime.handle(DriverEvent::DeadlineReached, now, &mut driver).draw,
-        "no update ran, so no draw"
-    );
-    assert_eq!(runtime.counts().redraws, 2);
-}
-
 /// `AfterDraw`: the message waits until the next frame has been shown, and
 /// asking for it draws even when nothing else changed.
 #[test]
@@ -500,9 +431,11 @@ fn after_draw_waits_for_the_frame_to_be_shown() {
     );
 }
 
-/// The context: `update` reads the focus the target holds, including
-/// focus set by an earlier message's effect in the same batch, and the
-/// moment from the driver.
+/// The context: `update` reads the moment from the driver, and a focus
+/// effect on an ID the window does not hold is dropped, so the focus it
+/// reads stays empty (section 6, rule 2). Reading a focus an earlier
+/// message set in the same batch is `focus/tests.rs`'s
+/// `update_reads_a_focus_set_earlier_in_the_same_batch`.
 #[test]
 fn update_reads_focus_and_time_from_the_context() {
     let mut harness = harness();
@@ -511,8 +444,7 @@ fn update_reads_focus_and_time_from_the_context() {
     waker.send(Msg::FocusSearch);
     waker.send(Msg::ReadFocus);
     harness.step(DriverEvent::Woken);
-    assert_eq!(harness.app().focus_seen, [None, Some(search())]);
-    assert_eq!(harness.runtime().target().selections, [Selection::All]);
+    assert_eq!(harness.app().focus_seen, [None, None]);
     assert!(harness.app().times.iter().all(|at| *at == harness.now()));
 }
 
@@ -571,22 +503,14 @@ fn quit_ends_the_loop() {
     assert_eq!(harness.app().count, 0);
 }
 
-/// A scroll effect reaches the target that holds the element, and the
-/// target can be changed through the runtime, as a driver that draws it
-/// would.
+/// A scroll effect on an ID the window does not hold is dropped, with no
+/// panic and nothing drawn (section 6, rule 2).
 #[test]
-fn a_scroll_effect_reaches_the_target() {
-    let mut runtime = Runtime::new(
-        TestApp::default(),
-        Recorder::default(),
-        WindowState::new(Size::new(10.0, 10.0)),
-        Arc::new(|| {}),
-    );
-    runtime.waker().send(Msg::ShowSearch);
-    runtime.handle(DriverEvent::Woken, Instant::now(), &mut Headless::new());
-    assert_eq!(runtime.target().scrolled, [search()]);
-    runtime.target_mut().scrolled.clear();
-    assert!(runtime.target().scrolled.is_empty());
+fn a_scroll_effect_on_a_missing_id_is_dropped() {
+    let mut harness = harness();
+    let next = harness.send(Msg::ShowSearch);
+    assert!(!next.draw, "nothing moved");
+    assert_eq!(harness.app().seen, [Msg::ShowSearch]);
 }
 
 /// `Presented`: a frame shown before the turn that asks for the after-draw
@@ -621,60 +545,6 @@ fn next_says_when_to_draw() {
     );
 }
 
-/// `deliver` runs its one message alone: what a waker queued before it
-/// waits for the next turn, and so does a deadline that is due. The bridge
-/// to Iced hands over the window's word on focus this way.
-#[test]
-fn deliver_runs_one_message_alone() {
-    let start = Instant::now();
-    let mut runtime = Runtime::new(
-        TestApp::default(),
-        NoTarget,
-        WindowState::new(Size::new(10.0, 10.0)),
-        Arc::new(|| {}),
-    );
-    let mut driver = Headless::new();
-    runtime.waker().send(Msg::Add(1));
-    let next = runtime.deliver(Msg::Add(10), start, &mut driver);
-    assert_eq!(runtime.app().seen, [Msg::Add(10)], "only the delivered message");
-    assert!(next.again, "the queued one is due next");
-    runtime.handle(DriverEvent::Woken, start, &mut driver);
-    assert_eq!(runtime.app().seen, [Msg::Add(10), Msg::Add(1)]);
-    assert_eq!(runtime.counts().turns, 2);
-}
-
-/// `deliver` keeps the runtime's rules (section 2, rules 5 and 10): one
-/// update, that message's effects right after it, the turn drawing because
-/// a panel changed, and the messages its effects send left for the next
-/// turn.
-#[test]
-fn deliver_keeps_the_rules_of_a_turn() {
-    let start = Instant::now();
-    let mut runtime = Runtime::new(
-        TestApp::default(),
-        NoTarget,
-        WindowState::new(Size::new(10.0, 10.0)),
-        Arc::new(|| {}),
-    );
-    let mut driver = Headless::new();
-    runtime.handle(DriverEvent::Woken, start, &mut driver);
-
-    // Chain's two pieces of work run inline, and each sends a message.
-    let next = runtime.deliver(Msg::Chain, start, &mut driver);
-    assert_eq!(runtime.app().seen, [Msg::Chain], "one update");
-    assert_eq!(runtime.counts().updates, 1);
-    assert!(next.again, "what its effects sent waits for the next turn");
-    assert!(!next.draw, "nothing shown changed yet");
-
-    let next = runtime.handle(DriverEvent::Woken, start, &mut driver);
-    assert_eq!(runtime.app().seen, [Msg::Chain, Msg::Add(1), Msg::Add(2)]);
-    assert!(next.draw, "the count's panel changed");
-
-    let next = runtime.deliver(Msg::Add(5), start, &mut driver);
-    assert!(next.draw, "a delivered change draws too");
-    assert_eq!(runtime.app().count, 8);
-}
-
 /// Section 2, "Not effects" and the effects table: messages for the next
 /// turn run there, not in this one, in order, each its own update, after
 /// the effects of this turn are carried out (the redraw it asked for).
@@ -682,7 +552,6 @@ fn deliver_keeps_the_rules_of_a_turn() {
 fn next_turn_messages_run_next_turn_in_order() {
     let mut runtime = Runtime::new(
         TestApp::default(),
-        NoTarget,
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -706,7 +575,6 @@ fn next_turn_messages_run_next_turn_in_order() {
 fn nothing_from_another_thread_lands_in_a_next_turn_batch() {
     let mut runtime = Runtime::new(
         TestApp::default(),
-        NoTarget,
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -780,10 +648,9 @@ impl App for Composed {
 }
 
 /// A runtime for `Composed` in a 200 by 100 window, after its first turn.
-fn composed() -> Runtime<Composed, NoTarget> {
+fn composed() -> Runtime<Composed> {
     let mut runtime = Runtime::new(
         Composed::default(),
-        NoTarget,
         WindowState::new(Size::new(200.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -963,7 +830,6 @@ impl App for Ordered {
 fn a_new_order_of_panels_draws() {
     let mut runtime = Runtime::new(
         Ordered::default(),
-        NoTarget,
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -1027,7 +893,6 @@ impl App for Reader {
 fn a_screen_readers_action_is_a_message_and_the_tree_reaches_the_driver() {
     let mut runtime = Runtime::new(
         Reader::default(),
-        NoTarget,
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -1059,7 +924,6 @@ fn a_screen_readers_action_is_a_message_and_the_tree_reaches_the_driver() {
 fn an_app_with_no_tree_hears_no_screen_reader() {
     let mut runtime = Runtime::new(
         TestApp::default(),
-        Recorder::default(),
         WindowState::new(Size::new(100.0, 100.0)),
         Arc::new(|| {}),
     );
@@ -1087,6 +951,8 @@ enum ComboMsg {
     Clicked(UiId),
     /// From now on the app takes Escape first too, as a browser's closes it.
     TakeEscape,
+    /// A key press nothing took reached the app's shortcuts.
+    Unclaimed(Key),
 }
 
 /// A browser as the combobox pattern has it: a column that takes Up, Down,
@@ -1125,7 +991,7 @@ impl App for Combo {
                 self.takes_escape = true;
                 Effects::none()
             }
-            ComboMsg::Panel(..) | ComboMsg::Clicked(_) => Effects::none(),
+            ComboMsg::Panel(..) | ComboMsg::Clicked(_) | ComboMsg::Unclaimed(_) => Effects::none(),
         };
         self.heard.push(message);
         effects
@@ -1190,30 +1056,12 @@ impl App for Combo {
             _ => None,
         }
     }
-}
 
-/// A target that keeps every event it hears and sends nothing.
-#[derive(Default)]
-struct Keys {
-    events: Vec<Event>,
-}
-
-impl Target<ComboMsg> for Keys {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<ComboMsg>) -> Routed {
-        self.events.push(event.clone());
-        Routed::Taken
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<ComboMsg> {
+        match key {
+            KeyEvent::Pressed { key, .. } => vec![ComboMsg::Unclaimed(*key)],
+            _ => Vec::new(),
+        }
     }
 }
 
@@ -1235,10 +1083,9 @@ fn press(key: Key) -> DriverEvent {
 }
 
 /// The combobox app with the search field focused.
-fn combo() -> Harness<Combo, Keys> {
+fn combo() -> Harness<Combo> {
     let mut harness = Harness::new(
         Combo::default(),
-        Keys::default(),
         WindowState::new(Size::new(800.0, 600.0)),
         Instant::now(),
     );
@@ -1250,8 +1097,21 @@ fn combo() -> Harness<Combo, Keys> {
     harness
 }
 
+/// The key presses that reached the app's shortcuts.
+fn unclaimed(harness: &Harness<Combo>) -> Vec<Key> {
+    harness
+        .app()
+        .heard
+        .iter()
+        .filter_map(|message| match message {
+            ComboMsg::Unclaimed(key) => Some(*key),
+            _ => None,
+        })
+        .collect()
+}
+
 /// The keys the app heard that the element taking keys first took.
-fn taken(harness: &Harness<Combo, Keys>) -> Vec<Key> {
+fn taken(harness: &Harness<Combo>) -> Vec<Key> {
     harness
         .app()
         .heard
@@ -1265,7 +1125,7 @@ fn taken(harness: &Harness<Combo, Keys>) -> Vec<Key> {
 
 /// Section 6, rule 6, step 2b: Up, Down, and Enter over the focused
 /// search field go to the element around it that takes them first, named
-/// by its UI ID, and neither the field nor the target hears them; a key it
+/// by its UI ID, and neither the field nor the app's shortcuts hear them; a key it
 /// does not name, a letter, goes to the field as before.
 #[test]
 fn an_element_takes_its_keys_before_the_focused_field() {
@@ -1279,32 +1139,22 @@ fn an_element_takes_its_keys_before_the_focused_field() {
         _ => None,
     });
     assert_eq!(owner, Some(UiId::panel("browser").with("combo")));
-    assert!(
-        harness.runtime().target().events.is_empty(),
-        "the target heard none of them"
-    );
+    assert!(unclaimed(&harness).is_empty(), "the shortcuts heard none of them");
     harness.step(press(Key::Character('s')));
     harness.step(DriverEvent::Woken);
     assert_eq!(harness.app().search, "s", "a letter is the field's");
 }
 
 /// A key the element names but the app lets pass goes on as if nothing took
-/// it first: Escape, which the field does not take, reaches the target.
+/// it first: Escape, which the field does not take, reaches the app's
+/// shortcuts.
 /// Tab is never taken first, though the element named it.
 #[test]
 fn a_key_the_app_passes_goes_on() {
     let mut harness = combo();
     harness.step(press(Key::Escape));
     assert!(taken(&harness).is_empty());
-    assert!(
-        harness
-            .runtime()
-            .target()
-            .events
-            .iter()
-            .any(|event| matches!(event, Event::Key(KeyEvent::Pressed { key: Key::Escape, .. }))),
-        "Escape went on to the target"
-    );
+    assert_eq!(unclaimed(&harness), [Key::Escape], "Escape went on to the shortcuts");
     harness.step(press(Key::Tab));
     assert!(taken(&harness).is_empty(), "Tab is not taken first");
 }
@@ -1385,34 +1235,11 @@ impl App for Opener {
     }
 }
 
-/// A target that takes everything and sends nothing.
-#[derive(Default)]
-struct Silent;
-
-impl Target<OpenMsg> for Silent {
-    fn input(&mut self, _event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<OpenMsg>) -> Routed {
-        Routed::Taken
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// Opens the dialog right after `before`, and says whether the focus on
 /// its Close button shows a ring.
 fn opened_after(before: DriverEvent) -> bool {
     let mut harness = Harness::new(
         Opener::default(),
-        Silent,
         WindowState::new(Size::new(400.0, 300.0)),
         Instant::now(),
     );
@@ -1451,7 +1278,6 @@ fn a_quiet_focus_never_quiets_another() {
     use loom_ui_core::{PointerButton, PointerEvent};
     let mut harness = Harness::new(
         Opener::default(),
-        Silent,
         WindowState::new(Size::new(400.0, 300.0)),
         Instant::now(),
     );

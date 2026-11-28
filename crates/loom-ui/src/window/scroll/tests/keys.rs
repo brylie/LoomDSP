@@ -3,7 +3,7 @@
 //! element does not use moves the nearest container around it, or the one
 //! that takes its keys from it.
 
-use super::{Message, SCROLL, Shown, Toolkit, container, id, key, key_with, list_panel, offset, showing, step, stop};
+use super::{Message, SCROLL, Shown, container, id, key, key_with, list_panel, offset, showing, step, stop};
 use crate::access::{Access, Action, Problem, Role};
 use crate::element::{Element, Length};
 use crate::event::DriverEvent;
@@ -84,7 +84,7 @@ fn released(key: Key) -> DriverEvent {
 }
 
 /// The harness showing `build`, with `stop` focused.
-fn focused(build: super::Build, stop: &UiId) -> Harness<Shown, Toolkit> {
+fn focused(build: super::Build, stop: &UiId) -> Harness<Shown> {
     let mut harness = showing(build);
     harness.send(Message::Focus(stop.clone()));
     harness.lay_out(&mut Mono::default());
@@ -117,9 +117,9 @@ fn the_named_stops_keys_do_not_scroll_its_container() {
     }
     assert_eq!(offset(&harness, &id("rows")), 0.0);
     assert_eq!(
-        harness.runtime().target().keys,
+        *harness.app().unclaimed.borrow(),
         [Key::Down, Key::End, Key::Home],
-        "the keys went on"
+        "the keys went on to the shortcuts"
     );
     assert_eq!(
         harness.runtime().focused(),
@@ -237,7 +237,7 @@ fn a_container_scrolls_from_the_stop_it_names() {
     step(&mut harness, key(Key::End));
     assert!(offset(&harness, &id("rows")) > down, "End went to the end");
     assert!(
-        harness.runtime().target().keys.is_empty(),
+        harness.app().unclaimed.borrow().is_empty(),
         "the keys were the container's"
     );
     assert!(

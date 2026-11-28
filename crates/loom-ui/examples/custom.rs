@@ -17,7 +17,7 @@ use loom_ui::access::{Access, Role, Value};
 use loom_ui::headless::Harness;
 use loom_ui::paint::{CheckLook, Painter, PanelStyle, Quad, Segment, Shadow, TextRun};
 use loom_ui::{
-    App, Context, Custom, CustomEvent, CustomKind, DriverEvent, Effects, Element, Layer, Length, Moment, NoTarget, Out,
+    App, Context, Custom, CustomEvent, CustomKind, DriverEvent, Effects, Element, Layer, Length, Moment, Out,
     RingStyle, Used, View, WindowSpec, WindowState,
 };
 use loom_ui_core::{Color, IdTable, Rect, Size, TextMeasure, TextStyle, UiId};
@@ -198,14 +198,14 @@ fn style() -> PanelStyle {
 
 /// Runs frames 16 ms apart while the meter animates, printing the bar's
 /// width at each.
-fn run_frames(harness: &mut Harness<Meters, NoTarget>) {
+fn run_frames(harness: &mut Harness<Meters>) {
     let mut frames = 0;
     while harness.next().frames {
         harness.advance(Duration::from_millis(16));
         harness.step(DriverEvent::Frame);
         harness.lay_out(&mut Printer::default());
         let mut printer = Printer::default();
-        let (_, _, mut panels) = harness.parts();
+        let (_, mut panels) = harness.parts();
         panels.paint(Layer::Panels, &mut printer, &style());
         frames += 1;
         if frames % 10 == 1 || !harness.next().frames {
@@ -217,7 +217,7 @@ fn run_frames(harness: &mut Harness<Meters, NoTarget>) {
 
 fn main() {
     let window = WindowState::new(Size::new(240.0, 40.0));
-    let mut harness = Harness::new(Meters { level: FLOOR }, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Meters { level: FLOOR }, window, Instant::now());
     harness.lay_out(&mut Printer::default());
 
     println!("A peak of -6 dB:");

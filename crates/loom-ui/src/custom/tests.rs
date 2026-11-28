@@ -10,7 +10,6 @@ use crate::event::{DriverEvent, WindowEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::Layout;
 use crate::layout::tests::Mono;
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Point, Rect, Size, UiId};
 use std::cell::Cell;
@@ -119,7 +118,7 @@ impl App for Pads {
 
 /// A harness with the pad keyed `pad`, 100 wide, laid out in a 400 by 200
 /// window.
-fn harness() -> Harness<Pads, NoTarget> {
+fn harness() -> Harness<Pads> {
     let app = Pads {
         key: Some("pad"),
         width: 100.0,
@@ -129,14 +128,14 @@ fn harness() -> Harness<Pads, NoTarget> {
         read: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// Sends `message`, then lays the window out, as a driver does before it
 /// draws.
-fn send(harness: &mut Harness<Pads, NoTarget>, message: Message) {
+fn send(harness: &mut Harness<Pads>, message: Message) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
@@ -147,7 +146,7 @@ fn pad(key: &str) -> UiId {
 }
 
 /// The pad's state number under `key`, as the runtime keeps it.
-fn made(harness: &Harness<Pads, NoTarget>, key: &str) -> Option<u32> {
+fn made(harness: &Harness<Pads>, key: &str) -> Option<u32> {
     harness.runtime().custom::<PadState>(&pad(key)).map(|state| state.made)
 }
 
@@ -317,7 +316,7 @@ fn scrolled_pad() -> UiId {
 #[test]
 fn the_bounds_follow_a_reveal_in_the_same_layout() {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Scrolled, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Scrolled, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     let before = harness
         .runtime()
@@ -386,7 +385,7 @@ impl Custom<SmallRoot> for SmallRootPad {}
 #[test]
 fn what_shows_of_a_keyless_root_is_its_own_box() {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(SmallRoot, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(SmallRoot, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     let panel = UiId::panel("main");
     assert_eq!(

@@ -75,7 +75,7 @@ const MOST_TURNS: usize = 1000;
 /// The app's window, driven by events the way the shell drives it.
 pub struct Ui {
     /// The runtime the window runs, around the app.
-    runtime: Runtime<App, crate::layers::NoToolkit>,
+    runtime: Runtime<App>,
     /// Carries out the effects in memory.
     driver: UiDriver,
     /// How many wake-ups the runtime's waker gave since the last turn.
@@ -416,7 +416,7 @@ impl Ui {
         };
         let window = WindowState::new(WINDOW);
         let mut ui = Self {
-            runtime: Runtime::new(app, crate::layers::NoToolkit, window, wake),
+            runtime: Runtime::new(app, window, wake),
             driver: UiDriver::default(),
             wakes,
             quiet,
@@ -478,16 +478,12 @@ impl Ui {
 
     /// Calls `f` with the shell's parts for this window, as the shell hands
     /// them to the layers between turns.
-    pub(crate) fn with_parts<R>(
-        &mut self,
-        f: impl FnOnce(loom_ui::shell::Parts<'_, App, crate::layers::NoToolkit>) -> R,
-    ) -> R {
+    pub(crate) fn with_parts<R>(&mut self, f: impl FnOnce(loom_ui::shell::Parts<'_, App>) -> R) -> R {
         let waker = self.runtime.waker();
         let window = self.runtime.window();
-        let (app, target, panels) = self.runtime.parts();
+        let (app, panels) = self.runtime.parts();
         f(loom_ui::shell::Parts {
             app,
-            target,
             waker: &waker,
             window,
             panels,
@@ -519,7 +515,7 @@ impl Ui {
                 ..
             } = self;
             let offscreen = offscreen.get_or_insert_with(Offscreen::new).as_mut();
-            let (_, _, mut panels) = runtime.parts();
+            let (_, mut panels) = runtime.parts();
             match offscreen {
                 Some(offscreen) => offscreen.window(&mut panels, text, size, scale).and_then(|rgba| {
                     let (width, height) = crate::offscreen::physical(size, scale);
@@ -588,7 +584,7 @@ impl Ui {
     fn feed_one(&mut self) -> bool {
         let (input, jumps) = {
             self.lay_out_now();
-            let (app, _, panels) = self.runtime.parts();
+            let (app, panels) = self.runtime.parts();
             let input = app.next_scripted(&panels);
             let jumps: Vec<Message> = input
                 .iter()
@@ -635,7 +631,7 @@ impl Ui {
                 }
             }
             let jump = {
-                let (app, _, panels) = self.runtime.parts();
+                let (app, panels) = self.runtime.parts();
                 app.press_messages(&panels, &event, self.cursor)
             };
             self.waker().send_all(jump);
@@ -659,7 +655,7 @@ impl Ui {
         if self.runtime.waits_for_draw() {
             self.turn(DriverEvent::Presented);
         }
-        let (app, _, panels) = self.runtime.parts();
+        let (app, panels) = self.runtime.parts();
         if app.pointer.records() {
             let (canvas, typed) = crate::canvas::panel_pointer(app, &panels);
             app.pointer.record_seen(self.cursor, canvas, typed);
@@ -733,7 +729,7 @@ impl Ui {
         self.lay_out_panels();
         let style = crate::drawing::panel_style();
         let mut recorder = loom_ui::paint::testing::Recorder::default();
-        let (_, _, mut panels) = self.runtime.parts();
+        let (_, mut panels) = self.runtime.parts();
         panels.paint(layer, &mut recorder, &style);
         recorder.painted
     }
@@ -760,7 +756,7 @@ impl Ui {
     }
 
     /// The runtime, to read its own focus, hover, and layout.
-    pub(crate) fn runtime(&self) -> &Runtime<App, crate::layers::NoToolkit> {
+    pub(crate) fn runtime(&self) -> &Runtime<App> {
         &self.runtime
     }
 

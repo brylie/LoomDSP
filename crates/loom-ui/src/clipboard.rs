@@ -32,15 +32,6 @@ mod pipe;
 #[cfg(target_os = "linux")]
 mod wayland;
 
-/// How long [`Clipboard::read_now`] waits for the clipboard's thread before
-/// it answers [`ClipboardText::Refused`]. *Why:* it runs on the UI thread,
-/// for a toolkit whose reads are synchronous, and a clipboard another app
-/// holds on Windows, an X11 owner that does not answer, or a job ahead of it
-/// must not freeze the window. A quarter of a second is long enough for a
-/// clipboard that answers at all, and short enough to feel like a key press
-/// that did not work, which the status message then explains.
-pub const READ_NOW_LIMIT: Duration = Duration::from_millis(250);
-
 /// How long the clipboard's thread waits for one read from its backend
 /// before it answers [`ClipboardText::Refused`] and goes on to the next job.
 /// *Why:* an owner that does not answer must not hold every later read and
@@ -136,19 +127,6 @@ impl Clipboard {
         if let Err(mpsc::SendError(Job::Read(answer))) = self.jobs.send(Job::Read(Box::new(answer))) {
             answer(ClipboardText::Refused);
         }
-    }
-
-    /// Reads the clipboard and waits for the answer, at most
-    /// [`READ_NOW_LIMIT`], then answers `Refused`. Only for a toolkit whose
-    /// own clipboard calls are synchronous, as Iced's are while it still
-    /// draws (a bridge, gone in phase 4); a driver uses [`read`](Self::read).
-    /// An answer that comes later goes to a channel no one holds.
-    pub fn read_now(&self) -> ClipboardText {
-        let (sender, answer) = mpsc::channel();
-        self.read(move |text| {
-            let _ = sender.send(text);
-        });
-        answer.recv_timeout(READ_NOW_LIMIT).unwrap_or(ClipboardText::Refused)
     }
 }
 

@@ -108,8 +108,7 @@ impl<A: App> Panels<'_, A> {
     /// only a turn tells the driver or the app: an element asked for a
     /// frame, its nodes changed, a layout placed, moved, or resized it, or the
     /// elements' deadline or frames changed, as a state a layout made
-    /// does. Transitional, as [`Panels::send_custom_later`] is: from P4
-    /// every event reaches an element inside a turn.
+    /// does: a layout runs outside a turn.
     pub(crate) fn wake_if_rescheduled(&mut self) {
         let schedule: Schedule = self.customs.schedule(self.app);
         // An element a layout placed, moved, or resized hears it on the

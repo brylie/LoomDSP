@@ -1,16 +1,18 @@
 //! Tests for pointer routing in the runtime's layers (ui-layer.md,
-//! section 5, rule 10), with a fake target that answers as a test says.
+//! section 5, rule 10). The test apps record each key that reaches their
+//! shortcuts (`App::unclaimed_key`), so a test can tell a key a layer took
+//! from one that went on.
 
 use crate::access::{Access, Action, Role};
 use crate::app::{App, Context, InputState, WindowSpec};
-use crate::effect::{Effects, FocusTarget, Selection};
+use crate::effect::Effects;
 use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::{Routed, Target};
 use crate::view::{Layer, View};
 use loom_ui_core::{Code, Event, Point, PointerButton, PointerEvent, Size, UiId};
+use std::cell::RefCell;
 use std::time::Instant;
 
 /// What the test app hears.
@@ -18,7 +20,7 @@ use std::time::Instant;
 enum Message {
     /// A click on the element with this UI ID.
     Clicked(UiId),
-    /// A key reached the target.
+    /// A key nothing took reached the app's shortcuts.
     Key,
     /// Set the input layer.
     Input(Layer),
@@ -26,8 +28,8 @@ enum Message {
     Refocus(Vec<UiId>),
     /// The canvas takes the keyboard, or lets it go.
     Canvas(bool),
-    /// Tab left the first run of stops for the target's stops after it.
-    IntoTarget,
+    /// Tab left the first run of stops, for what the app puts after it.
+    LeftRun,
     /// A press outside this panel, which closes on one.
     Outside(UiId),
     /// A key press under the question.
@@ -56,8 +58,8 @@ struct Layers {
     input: Layer,
     /// The canvas has the keyboard.
     canvas: bool,
-    /// The bar's two buttons are two runs, `a` and then `b`, with the
-    /// target's own stops between them, and the order wraps.
+    /// The bar's two buttons are two runs, `a` and then `b`, with stops
+    /// of the app's own between them, and the order wraps.
     runs: bool,
     /// The bar's second button reports its hover and has a context menu.
     reports: bool,
@@ -70,6 +72,8 @@ struct Layers {
     /// keeps a disabled menu item (`Element::focusable_while_off`).
     off_item: bool,
     heard: Vec<Message>,
+    /// Every key event that reached the app's shortcuts.
+    unclaimed: RefCell<Vec<Event>>,
 }
 
 impl App for Layers {
@@ -182,6 +186,11 @@ impl App for Layers {
         Some(Message::QuestionKey)
     }
 
+    fn unclaimed_key(&self, key: &loom_ui_core::KeyEvent) -> Vec<Message> {
+        self.unclaimed.borrow_mut().push(Event::Key(key.clone()));
+        vec![Message::Key]
+    }
+
     fn tab_from(&self, from: &UiId, next: Option<&UiId>, back: bool) -> crate::app::TabStep<Message> {
         use crate::app::TabStep;
         let (a, b) = (UiId::panel("bar").with("a"), UiId::panel("bar").with("b"));
@@ -189,8 +198,8 @@ impl App for Layers {
             return next.map_or(TabStep::Leave, |next| TabStep::To(next.clone()));
         }
         match (from == &a, back, next) {
-            // Forward from the first run: the target's stops come next.
-            (true, false, _) => TabStep::Send(Message::IntoTarget),
+            // Forward from the first run: the app's own stops come next.
+            (true, false, _) => TabStep::Send(Message::LeftRun),
             // Back from the first: the order wraps to the last.
             (true, true, None) => TabStep::To(b),
             // Forward from the last: it wraps to the first.
@@ -221,46 +230,9 @@ fn button(key: &str, width: f32) -> Element {
         .access(Access::new(Role::Button, key).action(Action::Click))
 }
 
-/// A target that answers every pointer event with `answer`, except those
-/// at `x` of `taken_from` or more, which it takes, as a toolkit's widget at
-/// the right of the window would. It records what reached it.
-struct Fake {
-    answer: Routed,
-    taken_from: f32,
-    heard: Vec<Event>,
-    /// The target's own element with the keyboard, as a test sets it.
-    focus: Option<UiId>,
-}
-
-impl Target<Message> for Fake {
-    fn input(&mut self, event: &Event, pointer: Option<Point>, _now: Instant, out: &mut Vec<Message>) -> Routed {
-        self.heard.push(event.clone());
-        match event {
-            Event::Pointer(_) if pointer.is_some_and(|at| at.x >= self.taken_from) => Routed::Taken,
-            Event::Pointer(_) => self.answer,
-            _ => {
-                out.push(Message::Key);
-                Routed::Taken
-            }
-        }
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        self.focus.clone()
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
-/// A harness with the bar, the overlay when `overlay` is set, and a target
-/// that answers `answer`, laid out in a 400 by 200 window.
-fn harness(overlay: bool, answer: Routed) -> Harness<Layers, Fake> {
+/// A harness with the bar, and the overlay when `overlay` is set, laid out
+/// in a 400 by 200 window.
+fn harness(overlay: bool) -> Harness<Layers> {
     let app = Layers {
         overlay,
         input: Layer::Canvas,
@@ -271,15 +243,10 @@ fn harness(overlay: bool, answer: Routed) -> Harness<Layers, Fake> {
         padded: false,
         off_item: false,
         heard: Vec::new(),
-    };
-    let target = Fake {
-        answer,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
+        unclaimed: RefCell::default(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, target, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
@@ -293,27 +260,13 @@ fn at(x: f32, y: f32, event: PointerEvent) -> DriverEvent {
 }
 
 /// A left click at `(x, y)`: press, then release.
-fn click(harness: &mut Harness<Layers, Fake>, x: f32, y: f32) {
+fn click(harness: &mut Harness<Layers>, x: f32, y: f32) {
     harness.step(at(x, y, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(at(x, y, PointerEvent::Released(PointerButton::Left)));
 }
 
-/// A key press, which the fake target takes and turns into `Key`.
-fn key() -> DriverEvent {
-    DriverEvent::Input {
-        event: Event::Key(loom_ui_core::KeyEvent::Pressed {
-            key: loom_ui_core::Key::Character('k'),
-            modifiers: loom_ui_core::Modifiers::NONE,
-            repeat: false,
-            text: Some("k".into()),
-            code: Code::Other,
-        }),
-        pointer: None,
-    }
-}
-
 /// The clicks the app heard.
-fn clicks(harness: &Harness<Layers, Fake>) -> Vec<UiId> {
+fn clicks(harness: &Harness<Layers>) -> Vec<UiId> {
     harness
         .app()
         .heard
@@ -325,16 +278,14 @@ fn clicks(harness: &Harness<Layers, Fake>) -> Vec<UiId> {
         .collect()
 }
 
-/// The order: a layer above the target takes a point before the target,
-/// and the target before a layer below it. The overlay's button is over
-/// the bar's first, so a click there is the overlay's and the target never
-/// hears it.
+/// The order: a layer above takes a point before a layer below it. The
+/// overlay's button is over the bar's first, so a click there is the
+/// overlay's and the bar never hears it.
 #[test]
-fn layers_above_the_target_come_first() {
-    let mut harness = harness(true, Routed::Passed);
+fn layers_above_come_first() {
+    let mut harness = harness(true);
     click(&mut harness, 5.0, 5.0);
     assert_eq!(clicks(&harness), [UiId::panel("menu").with("item")]);
-    assert!(harness.runtime().target().heard.is_empty(), "the target heard nothing");
     assert_eq!(
         harness.runtime().focused(),
         None,
@@ -342,75 +293,13 @@ fn layers_above_the_target_come_first() {
     );
 }
 
-/// What the target answers decides the layers below it: Taken stops the
-/// event, Passed hands it on, and Later leaves it for the driver.
-#[test]
-fn the_target_answer_decides_the_layers_below() {
-    let mut taken = harness(false, Routed::Taken);
-    click(&mut taken, 5.0, 5.0);
-    assert!(clicks(&taken).is_empty(), "taken by the target");
-    assert_eq!(taken.runtime().target().heard.len(), 2);
-
-    let mut passed = harness(false, Routed::Passed);
-    click(&mut passed, 5.0, 5.0);
-    assert_eq!(clicks(&passed), [UiId::panel("bar").with("a")]);
-    assert_eq!(passed.runtime().focused(), None, "a button takes no focus from a press");
-
-    let mut later = harness(false, Routed::Later);
-    click(&mut later, 5.0, 5.0);
-    assert!(clicks(&later).is_empty(), "nothing until the driver hands it on");
-    assert_eq!(later.runtime().focused(), None);
-}
-
-/// A late answer goes through `pointer_below`, the same step the runtime
-/// runs for Passed: a press and a release there click, and the message
-/// runs on the next turn, once, before a key that comes after it.
-#[test]
-fn pointer_below_runs_the_same_step_for_a_late_answer() {
-    let mut harness = harness(false, Routed::Later);
-    for event in [
-        PointerEvent::Pressed(PointerButton::Left),
-        PointerEvent::Released(PointerButton::Left),
-    ] {
-        let (_, _, mut panels) = harness.parts();
-        let heard = panels.pointer_below(&Event::Pointer(event), Point::new(45.0, 5.0));
-        assert!(heard.taken);
-    }
-    assert!(harness.app().heard.is_empty(), "not in the turn that found it");
-    assert_eq!(
-        harness.runtime().focused(),
-        None,
-        "a button takes no focus from a press"
-    );
-    harness.step(key());
-    assert_eq!(
-        harness.app().heard,
-        [Message::Clicked(UiId::panel("bar").with("b")), Message::Key],
-        "the click once, then the key"
-    );
-}
-
-/// `over_target` agrees with the first step: true over the overlay's
-/// button, false over the bar below the target and over nothing.
-#[test]
-fn over_target_agrees_with_the_layers_above() {
-    let mut harness = harness(true, Routed::Passed);
-    let (_, _, panels) = harness.parts();
-    assert!(panels.over_target(&Event::Pointer(PointerEvent::Moved), Point::new(5.0, 5.0)));
-    assert!(
-        !panels.over_target(&Event::Pointer(PointerEvent::Moved), Point::new(45.0, 5.0)),
-        "the bar is below"
-    );
-    assert!(!panels.over_target(&Event::Pointer(PointerEvent::Moved), Point::new(300.0, 100.0)));
-}
-
 /// The press holds while the pointer leaves the element and comes back,
 /// so letting go on it still clicks, as on macOS and Windows (Brylie's
-/// decision, 2026-11-17), over nothing of ours or over a widget of the
-/// target's that takes the move. Leaving the window ends the press.
+/// decision, 2026-11-17), over nothing or over another element. Leaving
+/// the window ends the press.
 #[test]
 fn a_press_holds_while_the_pointer_leaves_and_comes_back() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(at(300.0, 100.0, PointerEvent::Moved));
     harness.step(at(45.0, 5.0, PointerEvent::Moved));
@@ -418,28 +307,20 @@ fn a_press_holds_while_the_pointer_leaves_and_comes_back() {
     harness.step(at(5.0, 5.0, PointerEvent::Released(PointerButton::Left)));
     assert_eq!(clicks(&harness), [UiId::panel("bar").with("a")]);
 
-    // Across a widget of the target's that takes the move, and back.
-    harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
-    harness.step(at(380.0, 100.0, PointerEvent::Moved));
-    assert_eq!(harness.runtime().hovered(), None, "the target holds the hover");
-    harness.step(at(5.0, 5.0, PointerEvent::Moved));
-    harness.step(at(5.0, 5.0, PointerEvent::Released(PointerButton::Left)));
-    assert_eq!(clicks(&harness).len(), 2, "still a click, once");
-
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(DriverEvent::Input {
         event: Event::Pointer(PointerEvent::LeftWindow),
         pointer: None,
     });
     harness.step(at(5.0, 5.0, PointerEvent::Released(PointerButton::Left)));
-    assert_eq!(clicks(&harness).len(), 2, "leaving the window ended the press");
+    assert_eq!(clicks(&harness).len(), 1, "leaving the window ended the press");
 }
 
 /// A release on another element than the press clicks nothing: letting go
 /// anywhere else cancels a button's press (Brylie's decision, 2026-11-17).
 #[test]
 fn a_release_elsewhere_clicks_nothing() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(at(45.0, 5.0, PointerEvent::Released(PointerButton::Left)));
     harness.step(at(300.0, 100.0, PointerEvent::Pressed(PointerButton::Left)));
@@ -453,7 +334,7 @@ fn a_release_elsewhere_clicks_nothing() {
 /// press never clicks. The next press and release click as usual.
 #[test]
 fn a_lost_pointer_cancels_a_held_press() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(at(5.0, 5.0, PointerEvent::Lost));
     harness.step(at(5.0, 5.0, PointerEvent::Released(PointerButton::Left)));
@@ -462,38 +343,12 @@ fn a_lost_pointer_cancels_a_held_press() {
     assert_eq!(clicks(&harness).len(), 1, "a new press clicks");
 }
 
-/// A release the target takes cancels the press too, as a release over
-/// nothing does: a press on our button, a release on the target's widget,
-/// then a press there and a release on our button click nothing. The same
-/// for a late answer the bridge hands back as taken (`pointer_taken`).
-#[test]
-fn a_release_the_target_takes_cancels_the_press() {
-    let mut passed = harness(false, Routed::Passed);
-    passed.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
-    passed.step(at(380.0, 100.0, PointerEvent::Released(PointerButton::Left)));
-    passed.step(at(380.0, 100.0, PointerEvent::Pressed(PointerButton::Left)));
-    passed.step(at(5.0, 5.0, PointerEvent::Released(PointerButton::Left)));
-    assert!(clicks(&passed).is_empty(), "{:?}", clicks(&passed));
-
-    let mut late = harness(false, Routed::Later);
-    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
-    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
-    let on_a = Point::new(5.0, 5.0);
-    let (_, _, mut panels) = late.parts();
-    assert!(panels.pointer_below(&press, on_a).taken);
-    let _ = panels.pointer_taken(&release);
-    let _ = panels.pointer_taken(&press);
-    assert!(panels.pointer_below(&release, on_a).taken);
-    late.step(key());
-    assert!(clicks(&late).is_empty(), "{:?}", clicks(&late));
-}
-
-/// One layer holds the hover. A move onto a button hovers it, a move the
-/// target takes clears it, a move over nothing of ours clears it, and the
-/// pointer leaving the window clears it. Hover runs no update.
+/// One layer holds the hover. A move onto a button hovers it, a move over
+/// nothing clears it, and the pointer leaving the window clears it. Hover
+/// runs no update.
 #[test]
 fn one_layer_holds_the_hover() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     let next = harness.step(at(5.0, 5.0, PointerEvent::Moved));
     assert_eq!(harness.runtime().hovered(), Some(&UiId::panel("bar").with("a")));
     assert!(next.draw, "the hover redraws");
@@ -507,19 +362,15 @@ fn one_layer_holds_the_hover() {
         pointer: None,
     });
     assert_eq!(harness.runtime().hovered(), None, "the pointer left");
-
-    let mut taken = self::harness(false, Routed::Taken);
-    taken.step(at(5.0, 5.0, PointerEvent::Moved));
-    assert_eq!(taken.runtime().hovered(), None, "the target took the move");
 }
 
 /// A layer below the input layer takes nothing and keeps no hover: with
 /// the input on the overlays, the bar's buttons are neither hovered nor
-/// clicked, and the event goes to the target. A hover there clears when
+/// clicked, and the event goes on. A hover there clears when
 /// the input layer rises above it.
 #[test]
 fn nothing_below_the_input_layer_takes_the_pointer() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Moved));
     assert!(harness.runtime().hovered().is_some());
     harness.send(Message::Input(Layer::Overlays));
@@ -529,7 +380,6 @@ fn nothing_below_the_input_layer_takes_the_pointer() {
     assert!(clicks(&harness).is_empty());
     assert_eq!(harness.runtime().hovered(), None);
     assert_eq!(harness.runtime().focused(), None);
-    assert_eq!(harness.runtime().target().heard.len(), 4, "the target heard every one");
 }
 
 /// Tab enters the runtime's first stop with nothing focused, but not while
@@ -546,7 +396,7 @@ fn tab_enters_from_nothing_only_while_the_panels_take_input() {
         }),
         pointer: None,
     };
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.send(Message::Input(Layer::Question));
     harness.step(tab.clone());
     assert_eq!(harness.runtime().focused(), None, "a question holds the window");
@@ -575,7 +425,7 @@ fn tab_skips_the_stops_below_the_input_layer() {
         }),
         pointer: None,
     };
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.send(Message::Input(Layer::Canvas));
     menu.step(tab.clone());
     assert_eq!(menu.runtime().focused(), Some(&UiId::panel("menu").with("item")));
@@ -589,7 +439,7 @@ fn tab_skips_the_stops_below_the_input_layer() {
         "the overlay's button, not the bar's next"
     );
 
-    let mut bar = harness(false, Routed::Passed);
+    let mut bar = harness(false);
     bar.send(Message::Input(Layer::Canvas));
     bar.step(tab.clone());
     assert_eq!(bar.runtime().focused(), Some(&UiId::panel("bar").with("a")));
@@ -601,43 +451,6 @@ fn tab_skips_the_stops_below_the_input_layer() {
         "left as it was"
     );
     assert_eq!(bar.app().heard.last(), Some(&Message::Key), "the key went on");
-}
-
-/// One element has focus across the window (section 6, rule 1): when the
-/// target's own field takes the keyboard, the runtime lets go of its
-/// focus, so the context names the field. The target's focus going to
-/// nothing changes nothing of the runtime's.
-#[test]
-fn the_targets_field_taking_the_keyboard_ends_our_focus() {
-    let tab = DriverEvent::Input {
-        event: Event::Key(loom_ui_core::KeyEvent::Pressed {
-            key: loom_ui_core::Key::Tab,
-            modifiers: loom_ui_core::Modifiers::NONE,
-            repeat: false,
-            text: None,
-            code: Code::Other,
-        }),
-        pointer: None,
-    };
-    let a = UiId::panel("bar").with("a");
-    let mut harness = harness(false, Routed::Passed);
-    harness.step(tab.clone());
-    assert_eq!(harness.runtime().focused(), Some(&a));
-    let field = UiId::panel("toolkit").with("field");
-    harness.parts().1.focus = Some(field);
-    harness.step(DriverEvent::Woken);
-    assert_eq!(harness.runtime().focused(), None, "the field has the keyboard now");
-    assert_eq!(harness.runtime().focus_ring(), None);
-
-    harness.parts().1.focus = None;
-    harness.step(tab);
-    assert_eq!(harness.runtime().focused(), Some(&a));
-    harness.step(DriverEvent::Woken);
-    assert_eq!(
-        harness.runtime().focused(),
-        Some(&a),
-        "no new focus of the target's, so ours stays"
-    );
 }
 
 /// A key event for the focused element: `key` down, or up when `up`.
@@ -662,19 +475,19 @@ fn release_key(key: loom_ui_core::Key) -> DriverEvent {
     }
 }
 
-/// True when the target heard `key` go down.
-fn target_heard_press(harness: &Harness<Layers, Fake>, key: loom_ui_core::Key) -> bool {
+/// True when `key` going down reached the app's shortcuts: nothing took it.
+fn went_on(harness: &Harness<Layers>, key: loom_ui_core::Key) -> bool {
     harness
-        .runtime()
-        .target()
-        .heard
+        .app()
+        .unclaimed
+        .borrow()
         .iter()
         .any(|event| matches!(event, Event::Key(loom_ui_core::KeyEvent::Pressed { key: got, .. }) if *got == key))
 }
 
 /// The bar's first button, focused from the keyboard.
-fn focused_on_a() -> Harness<Layers, Fake> {
-    let mut harness = harness(false, Routed::Passed);
+fn focused_on_a() -> Harness<Layers> {
+    let mut harness = harness(false);
     harness.send(Message::Input(Layer::Canvas));
     harness.step(press_key(loom_ui_core::Key::Tab, false));
     assert_eq!(harness.runtime().focused(), Some(&UiId::panel("bar").with("a")));
@@ -694,10 +507,7 @@ fn enter_clicks_a_focused_button_on_key_down() {
     harness.step(release_key(Key::Enter));
     harness.step(DriverEvent::Woken);
     assert_eq!(clicks(&harness).len(), 1, "a repeat clicks nothing");
-    assert!(
-        !target_heard_press(&harness, Key::Enter),
-        "the target never heard Enter go down"
-    );
+    assert!(!went_on(&harness, Key::Enter), "the target never heard Enter go down");
 }
 
 /// Space clicks when it comes up on the element it went down on, once.
@@ -721,14 +531,8 @@ fn space_clicks_on_release_and_can_be_cancelled() {
     harness.step(release_key(Key::Space));
     harness.step(DriverEvent::Woken);
     assert_eq!(clicks(&harness).len(), 1, "Escape cancelled it");
-    assert!(
-        !target_heard_press(&harness, Key::Space),
-        "the target heard no Space go down"
-    );
-    assert!(
-        !target_heard_press(&harness, Key::Escape),
-        "nor the Escape that cancelled it"
-    );
+    assert!(!went_on(&harness, Key::Space), "the target heard no Space go down");
+    assert!(!went_on(&harness, Key::Escape), "nor the Escape that cancelled it");
 
     // A focus move while held: the release on the next button clicks nothing.
     harness.step(press_key(Key::Space, false));
@@ -823,16 +627,13 @@ fn the_pointer_leaving_keeps_a_held_space() {
 fn escape_with_space_held_on_a_menu_item_cancels_and_goes_on() {
     use loom_ui_core::Key;
     let item = UiId::panel("menu").with("item");
-    let mut harness = harness(true, Routed::Passed);
+    let mut harness = harness(true);
     harness.send(Message::Input(Layer::Overlays));
     harness.send(Message::Refocus(vec![item.clone()]));
     assert_eq!(harness.runtime().focused(), Some(&item));
     harness.step(press_key(Key::Space, false));
     harness.step(press_key(Key::Escape, false));
-    assert!(
-        target_heard_press(&harness, Key::Escape),
-        "Escape went on, to close the menu"
-    );
+    assert!(went_on(&harness, Key::Escape), "Escape went on, to close the menu");
     harness.step(release_key(Key::Space));
     harness.step(DriverEvent::Woken);
     assert!(clicks(&harness).is_empty(), "Escape cancelled the Space");
@@ -847,7 +648,7 @@ fn escape_with_a_stale_space_goes_on() {
     harness.step(press_key(Key::Space, false));
     harness.send(Message::Input(Layer::Overlays));
     harness.step(press_key(Key::Escape, false));
-    assert!(target_heard_press(&harness, Key::Escape), "the target heard Escape");
+    assert!(went_on(&harness, Key::Escape), "the target heard Escape");
     harness.step(release_key(Key::Space));
     harness.step(DriverEvent::Woken);
     assert!(clicks(&harness).is_empty());
@@ -865,7 +666,7 @@ fn keys_go_to_the_canvas_while_it_has_the_keyboard() {
     harness.step(release_key(Key::Space));
     harness.step(DriverEvent::Woken);
     assert!(clicks(&harness).is_empty(), "{:?}", clicks(&harness));
-    assert!(target_heard_press(&harness, Key::Enter) && target_heard_press(&harness, Key::Space));
+    assert!(went_on(&harness, Key::Enter) && went_on(&harness, Key::Space));
 }
 
 /// A repeat of Enter or Space is taken and clicks nothing, and draws no
@@ -878,25 +679,22 @@ fn an_ignored_repeat_draws_no_frame() {
     harness.step(DriverEvent::Woken);
     let next = harness.step(press_key(Key::Enter, true));
     assert!(!next.draw, "a repeat changed nothing that shows");
-    assert!(
-        !target_heard_press(&harness, Key::Enter),
-        "and is still kept from the target"
-    );
+    assert!(!went_on(&harness, Key::Enter), "and is still kept from the target");
 }
 
 /// Steps `event` and says whether any turn of it drew a frame: a click
 /// queues the app's message for a turn of its own, so the last turn's
 /// `Next` is not the one to read.
-fn drew(harness: &mut Harness<Layers, Fake>, event: DriverEvent) -> bool {
+fn drew(harness: &mut Harness<Layers>, event: DriverEvent) -> bool {
     let before = harness.driver().redraws();
     harness.step(event);
     harness.driver().redraws() > before
 }
 
 /// What shows as pressed now, and the panels laid out so far.
-fn pressed_and_layouts(harness: &mut Harness<Layers, Fake>) -> (Option<UiId>, u64) {
+fn pressed_and_layouts(harness: &mut Harness<Layers>) -> (Option<UiId>, u64) {
     let laid_out = harness.runtime().counts().panels_laid_out;
-    let (_, _, panels) = harness.parts();
+    let (_, panels) = harness.parts();
     (panels.shown_pressed(), laid_out)
 }
 
@@ -905,7 +703,7 @@ fn pressed_and_layouts(harness: &mut Harness<Layers, Fake>) -> (Option<UiId>, u6
 /// the look is chosen when painting (visual-system.md, Role tokens).
 #[test]
 fn a_change_of_the_press_draws_without_a_rebuild() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     let a = UiId::panel("bar").with("a");
     harness.step(at(5.0, 5.0, PointerEvent::Moved));
     let (_, before) = pressed_and_layouts(&mut harness);
@@ -931,7 +729,7 @@ fn a_change_of_the_press_draws_without_a_rebuild() {
 /// so the pressed look does not stay.
 #[test]
 fn a_cancelled_press_draws() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     let drawn = drew(
         &mut harness,
@@ -948,7 +746,7 @@ fn a_cancelled_press_draws() {
 /// up, and both ask for a frame; a repeat asks for none.
 #[test]
 fn a_held_space_shows_pressed() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     let a = UiId::panel("bar").with("a");
     harness.step(press_key(loom_ui_core::Key::Tab, false));
     assert_eq!(harness.runtime().focused(), Some(&a));
@@ -997,14 +795,9 @@ fn the_app_decides_tab_at_the_end_of_a_run() {
         padded: false,
         off_item: false,
         heard: Vec::new(),
+        unclaimed: RefCell::default(),
     };
-    let target = Fake {
-        answer: Routed::Passed,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
-    };
-    let mut harness = Harness::new(app, target, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
+    let mut harness = Harness::new(app, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
     harness.lay_out(&mut Mono::default());
     let (a, b) = (UiId::panel("bar").with("a"), UiId::panel("bar").with("b"));
     let tab = || press_key(loom_ui_core::Key::Tab, false);
@@ -1016,14 +809,8 @@ fn the_app_decides_tab_at_the_end_of_a_run() {
     );
     harness.step(tab());
     assert_eq!(harness.runtime().focused(), None, "out of the first run");
-    assert!(
-        harness.app().heard.contains(&Message::IntoTarget),
-        "the app's message ran"
-    );
-    assert!(
-        !target_heard_press(&harness, loom_ui_core::Key::Tab),
-        "the key went no further"
-    );
+    assert!(harness.app().heard.contains(&Message::LeftRun), "the app's message ran");
+    assert!(!went_on(&harness, loom_ui_core::Key::Tab), "the key went no further");
     harness.step(press_shifted(loom_ui_core::Key::Tab));
     assert_eq!(
         harness.runtime().focused(),
@@ -1049,7 +836,7 @@ fn the_app_decides_tab_at_the_end_of_a_run() {
 /// the button no longer looks pressed, and Space coming up clicks nothing.
 #[test]
 fn a_held_space_stops_looking_pressed_when_a_layer_rises() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     let a = UiId::panel("bar").with("a");
     harness.step(press_key(loom_ui_core::Key::Tab, false));
     harness.step(press_key(loom_ui_core::Key::Space, false));
@@ -1075,7 +862,7 @@ fn a_held_space_stops_looking_pressed_when_a_layer_rises() {
 /// the pressed look while it is held.
 #[test]
 fn a_press_on_a_button_leaves_the_focus_where_it_was() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     let (a, b) = (UiId::panel("bar").with("a"), UiId::panel("bar").with("b"));
     harness.step(press_key(loom_ui_core::Key::Tab, false));
     assert_eq!(harness.runtime().focused(), Some(&a));
@@ -1088,41 +875,40 @@ fn a_press_on_a_button_leaves_the_focus_where_it_was() {
     assert_eq!(harness.runtime().focused(), Some(&a), "and a still has it");
 }
 
-/// A late answer goes through `pointer_below`, outside a turn, so it
-/// reports a change of what shows as pressed itself: a left press on a
-/// button already hovered, which moves neither the hover nor the focus,
-/// still asks for a frame, and so does its release. A move that changes
-/// nothing asks for none.
+/// A left press on a button already hovered, which moves neither the
+/// hover nor the focus, asks for a frame for its pressed look, and so does
+/// its release. A move that changes nothing asks for none.
 #[test]
-fn pointer_below_reports_a_change_of_the_press() {
-    let mut harness = harness(false, Routed::Later);
-    let at = Point::new(45.0, 5.0);
-    let mut below = |event: PointerEvent| {
-        let (_, _, mut panels) = harness.parts();
-        panels.pointer_below(&Event::Pointer(event), at)
+fn a_press_on_a_hovered_button_asks_for_a_frame() {
+    let mut harness = harness(false);
+    // Whether the event's turns drew: a click's message runs in a turn of
+    // its own after the release's.
+    let mut step = |event: PointerEvent| {
+        let before = harness.driver().redraws();
+        harness.step(at(45.0, 5.0, event));
+        harness.driver().redraws() > before
     };
-    assert!(below(PointerEvent::Moved).redraw, "the hover moved");
-    assert!(!below(PointerEvent::Moved).redraw, "nothing changed");
-    assert!(below(PointerEvent::Pressed(PointerButton::Left)).redraw, "pressed");
-    assert!(below(PointerEvent::Released(PointerButton::Left)).redraw, "released");
+    assert!(step(PointerEvent::Moved), "the hover moved");
+    assert!(!step(PointerEvent::Moved), "nothing changed");
+    assert!(step(PointerEvent::Pressed(PointerButton::Left)), "pressed");
+    assert!(step(PointerEvent::Released(PointerButton::Left)), "released");
 }
 
-/// Above the target, as below it: a press on a menu item already hovered,
-/// which moves neither the hover nor the focus, asks for a frame for its
-/// pressed look, and so does its release.
+/// In the first step, as in the last: a press on a menu item already
+/// hovered asks for a frame for its pressed look, and so does its release.
 #[test]
-fn pointer_above_target_reports_a_change_of_the_press() {
-    let mut harness = harness(true, Routed::Later);
+fn a_press_on_a_hovered_menu_item_asks_for_a_frame() {
+    let mut harness = harness(true);
     harness.send(Message::Input(Layer::Overlays));
-    let at = Point::new(5.0, 5.0);
-    let mut above = |event: PointerEvent| {
-        let (_, _, mut panels) = harness.parts();
-        panels.pointer_above_target(&Event::Pointer(event), at)
+    let mut step = |event: PointerEvent| {
+        let before = harness.driver().redraws();
+        harness.step(at(5.0, 5.0, event));
+        harness.driver().redraws() > before
     };
-    assert!(above(PointerEvent::Moved).redraw, "the hover moved");
-    assert!(!above(PointerEvent::Moved).redraw, "nothing changed");
-    assert!(above(PointerEvent::Pressed(PointerButton::Left)).redraw, "pressed");
-    assert!(above(PointerEvent::Released(PointerButton::Left)).redraw, "released");
+    assert!(step(PointerEvent::Moved), "the hover moved");
+    assert!(!step(PointerEvent::Moved), "nothing changed");
+    assert!(step(PointerEvent::Pressed(PointerButton::Left)), "pressed");
+    assert!(step(PointerEvent::Released(PointerButton::Left)), "released");
 }
 
 /// A new left press on no element at all ends a click pressed before it,
@@ -1130,7 +916,7 @@ fn pointer_above_target_reports_a_change_of_the_press() {
 /// clicks nothing.
 #[test]
 fn a_press_on_nothing_ends_an_earlier_click() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     // Below the bar, on nothing, with no release between.
     harness.step(at(5.0, 150.0, PointerEvent::Pressed(PointerButton::Left)));
@@ -1139,20 +925,23 @@ fn a_press_on_nothing_ends_an_earlier_click() {
     assert!(clicks(&harness).is_empty(), "no click from the stale press");
 }
 
-/// When the other toolkit takes a pointer press, it cancels a held Space,
-/// so the button no longer looks pressed, and that asks for a frame, though
-/// the hover, over the other toolkit, did not change.
+/// A pointer press over nothing cancels a held Space, so the button no
+/// longer looks pressed, and that asks for a frame, though the hover did
+/// not change (section 3, rule 4).
 #[test]
-fn a_press_the_other_toolkit_takes_reports_the_lost_press() {
-    let mut harness = harness(false, Routed::Later);
+fn a_press_over_nothing_cancels_a_held_space() {
+    let mut harness = harness(false);
     harness.step(press_key(loom_ui_core::Key::Tab, false));
     harness.step(press_key(loom_ui_core::Key::Space, false));
-    let (_, _, mut panels) = harness.parts();
-    assert!(panels.shown_pressed().is_some(), "Space shows the button pressed");
-    assert!(panels.pointer.hovered.is_none(), "the pointer is not over it");
-    let heard = panels.pointer_taken(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)));
+    {
+        let (_, panels) = harness.parts();
+        assert!(panels.shown_pressed().is_some(), "Space shows the button pressed");
+        assert!(panels.pointer.hovered.is_none(), "the pointer is not over it");
+    }
+    let next = harness.step(at(300.0, 100.0, PointerEvent::Pressed(PointerButton::Left)));
+    let (_, panels) = harness.parts();
     assert!(panels.shown_pressed().is_none(), "the press cancelled the Space");
-    assert!(heard.redraw, "the pressed look went");
+    assert!(next.draw, "the pressed look went");
 }
 
 /// The ring colour the ring tests paint with, unlike anything else.
@@ -1182,10 +971,10 @@ fn ring_style() -> crate::paint::PanelStyle {
 }
 
 /// The rings painted in `layer`: each quad outlined in [`RING`].
-fn rings(harness: &mut Harness<Layers, Fake>, layer: Layer) -> Vec<crate::paint::Quad> {
+fn rings(harness: &mut Harness<Layers>, layer: Layer) -> Vec<crate::paint::Quad> {
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(layer, &mut recorder, &ring_style());
     recorder
         .painted
@@ -1217,7 +1006,7 @@ fn tab_key() -> DriverEvent {
 /// painted nothing, so keyboard focus could not be seen.
 #[test]
 fn keyboard_focus_paints_a_ring_in_its_layer() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     assert!(rings(&mut harness, Layer::Panels).is_empty(), "no focus, no ring");
     harness.step(tab_key());
     let a = UiId::panel("bar").with("a");
@@ -1240,7 +1029,7 @@ fn keyboard_focus_paints_a_ring_in_its_layer() {
 /// ring comes back when the layer drops.
 #[test]
 fn no_ring_shows_below_the_input_layer() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(tab_key());
     harness.send(Message::Input(Layer::Overlays));
     assert_eq!(harness.runtime().focused(), Some(&UiId::panel("bar").with("a")), "kept");
@@ -1255,7 +1044,7 @@ fn no_ring_shows_below_the_input_layer() {
 /// layer, above Iced, not with the panels below it.
 #[test]
 fn an_overlays_focus_rings_in_the_overlays_layer() {
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     // Tab from nothing enters while the panels take input; then the
     // overlay takes it, and its focused item keeps its ring.
     menu.step(tab_key());
@@ -1271,7 +1060,7 @@ fn an_overlays_focus_rings_in_the_overlays_layer() {
 /// the layer shows it again, with a frame too.
 #[test]
 fn a_ring_shown_or_hidden_asks_for_a_frame() {
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.step(tab_key());
     assert!(harness.runtime().focus_ring().is_some());
     let before = harness.driver().redraws();
@@ -1289,7 +1078,7 @@ fn a_ring_shown_or_hidden_asks_for_a_frame() {
 fn enter_and_space_click_a_focused_menu_item() {
     use loom_ui_core::Key;
     let item = UiId::panel("menu").with("item");
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.step(tab_key());
     assert_eq!(menu.runtime().focused(), Some(&item));
     menu.step(press_key(Key::Enter, false));
@@ -1308,38 +1097,24 @@ fn enter_and_space_click_a_focused_menu_item() {
 #[test]
 fn a_press_outside_a_closing_menu_is_taken_and_told() {
     let menu = UiId::panel("menu");
-    let outside = |of: &Harness<Layers, Fake>| {
+    let outside = |of: &Harness<Layers>| {
         of.app()
             .heard
             .iter()
             .filter(|heard| matches!(heard, Message::Outside(_)))
             .count()
     };
-    let mut menu_open = harness(true, Routed::Passed);
+    let mut menu_open = harness(true);
     menu_open.send(Message::Input(Layer::Overlays));
     for button in [PointerButton::Left, PointerButton::Right] {
-        let heard = menu_open.runtime().target().heard.len();
         menu_open.step(at(200.0, 100.0, PointerEvent::Pressed(button)));
-        assert_eq!(
-            menu_open.runtime().target().heard.len(),
-            heard,
-            "{button:?}: the target heard nothing"
-        );
     }
     assert_eq!(outside(&menu_open), 2, "both presses were told");
     assert!(menu_open.app().heard.contains(&Message::Outside(menu.clone())));
-    {
-        let (_, _, panels) = menu_open.parts();
-        let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
-        assert!(
-            panels.over_target(&press, Point::new(200.0, 100.0)),
-            "a driver keeps it from the toolkit"
-        );
-    }
     menu_open.step(at(5.0, 5.0, PointerEvent::Pressed(PointerButton::Left)));
     assert_eq!(outside(&menu_open), 2, "a press on the menu is its own");
 
-    let mut below = harness(true, Routed::Passed);
+    let mut below = harness(true);
     below.send(Message::Input(Layer::Canvas));
     below.step(at(200.0, 100.0, PointerEvent::Pressed(PointerButton::Left)));
     assert_eq!(outside(&below), 0, "only while its layer takes input");
@@ -1347,16 +1122,16 @@ fn a_press_outside_a_closing_menu_is_taken_and_told() {
 
 /// Section 6, rule 6, step 2 (plan 3.2, row 3a): while the Question layer
 /// takes input, a key press nothing of the runtime's takes goes to
-/// `App::question_key` and never to the target, so a toolkit's field or
-/// shortcut under the question hears nothing; its release still goes on.
+/// `App::question_key` and goes no further, so a field or shortcut under
+/// the question hears nothing; its release still goes on.
 #[test]
-fn a_question_keeps_every_key_from_the_target() {
+fn a_question_keeps_every_key_from_what_is_under_it() {
     use loom_ui_core::Key;
-    let mut harness = harness(false, Routed::Passed);
+    let mut harness = harness(false);
     harness.send(Message::Input(Layer::Question));
     for key in [Key::Backspace, Key::Delete, Key::Character('d'), Key::Enter] {
         harness.step(press_key(key, false));
-        assert!(!target_heard_press(&harness, key), "{key:?} went no further");
+        assert!(!went_on(&harness, key), "{key:?} went no further");
     }
     let asked = harness
         .app()
@@ -1365,9 +1140,9 @@ fn a_question_keeps_every_key_from_the_target() {
         .filter(|heard| matches!(heard, Message::QuestionKey))
         .count();
     assert_eq!(asked, 4, "each press was the app's question key");
-    let heard = harness.runtime().target().heard.len();
+    let heard = harness.app().unclaimed.borrow().len();
     harness.step(release_key(Key::Enter));
-    assert_eq!(harness.runtime().target().heard.len(), heard + 1, "the release goes on");
+    assert_eq!(harness.app().unclaimed.borrow().len(), heard + 1, "the release goes on");
 }
 
 /// Section 6, rule 4 (plan 3.2, row 3a): an overlay saves the focus it
@@ -1378,7 +1153,7 @@ fn a_question_keeps_every_key_from_the_target() {
 #[test]
 fn an_overlay_gives_back_the_focus_it_opened_over() {
     let (a, item) = (UiId::panel("bar").with("a"), UiId::panel("menu").with("item"));
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.step(tab_key());
     menu.step(tab_key());
     assert_eq!(
@@ -1401,7 +1176,7 @@ fn an_overlay_gives_back_the_focus_it_opened_over() {
     assert_eq!(menu.runtime().focused(), Some(&a), "the menu gave the bar its button");
     assert!(menu.runtime().focus_ring().is_some(), "with its ring");
 
-    let mut nothing = harness(true, Routed::Passed);
+    let mut nothing = harness(true);
     nothing.send(Message::Input(Layer::Overlays));
     nothing.send(Message::Input(Layer::Canvas));
     assert_eq!(nothing.runtime().focused(), None, "nothing to give back");
@@ -1413,13 +1188,13 @@ fn an_overlay_gives_back_the_focus_it_opened_over() {
 #[test]
 fn hovering_a_menu_item_focuses_it_without_a_ring() {
     let item = UiId::panel("menu").with("item");
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.send(Message::Input(Layer::Overlays));
     menu.step(at(5.0, 5.0, PointerEvent::Moved));
     assert_eq!(menu.runtime().focused(), Some(&item));
     assert_eq!(menu.runtime().focus_ring(), None, "no ring from the pointer");
 
-    let mut bar = harness(false, Routed::Passed);
+    let mut bar = harness(false);
     bar.send(Message::Input(Layer::Canvas));
     bar.step(at(5.0, 5.0, PointerEvent::Moved));
     assert_eq!(bar.runtime().focused(), None, "a button takes no focus from hover");
@@ -1437,7 +1212,7 @@ fn closing_an_overlay_keeps_a_focus_its_update_moved() {
         UiId::panel("bar").with("b"),
         UiId::panel("menu").with("item"),
     );
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.step(tab_key());
     menu.step(tab_key());
     assert_eq!(menu.runtime().focused(), Some(&a));
@@ -1453,7 +1228,7 @@ fn closing_an_overlay_keeps_a_focus_its_update_moved() {
 #[test]
 fn hovering_a_turned_off_menu_item_focuses_it_and_a_click_picks_nothing() {
     let item = UiId::panel("menu").with("item");
-    let mut menu = harness(true, Routed::Passed);
+    let mut menu = harness(true);
     menu.send(Message::OffItem);
     menu.send(Message::Input(Layer::Overlays));
     menu.lay_out(&mut Mono::default());
@@ -1471,6 +1246,8 @@ fn hovering_a_turned_off_menu_item_focuses_it_and_a_click_picks_nothing() {
 /// Sine", with links on "Saw" and "Sine".
 struct Paragraph {
     heard: Vec<Message>,
+    /// Every key event that reached the app's shortcuts.
+    unclaimed: RefCell<Vec<Event>>,
 }
 
 impl App for Paragraph {
@@ -1509,6 +1286,11 @@ impl App for Paragraph {
         }
     }
 
+    fn unclaimed_key(&self, key: &loom_ui_core::KeyEvent) -> Vec<Message> {
+        self.unclaimed.borrow_mut().push(Event::Key(key.clone()));
+        vec![Message::Key]
+    }
+
     fn clicked(&self, id: &UiId) -> Option<Message> {
         Some(Message::Clicked(id.clone()))
     }
@@ -1522,21 +1304,22 @@ fn link(words: &str, key: &str) -> crate::element::Inline {
 }
 
 /// The paragraph app, laid out in a 400 by 200 window.
-fn paragraph() -> Harness<Paragraph, Fake> {
-    let target = Fake {
-        answer: Routed::Passed,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
-    };
+fn paragraph() -> Harness<Paragraph> {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Paragraph { heard: Vec::new() }, target, window, Instant::now());
+    let mut harness = Harness::new(
+        Paragraph {
+            heard: Vec::new(),
+            unclaimed: RefCell::default(),
+        },
+        window,
+        Instant::now(),
+    );
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// The clicks the paragraph app heard.
-fn link_clicks(harness: &Harness<Paragraph, Fake>) -> Vec<UiId> {
+fn link_clicks(harness: &Harness<Paragraph>) -> Vec<UiId> {
     harness
         .app()
         .heard
@@ -1550,7 +1333,7 @@ fn link_clicks(harness: &Harness<Paragraph, Fake>) -> Vec<UiId> {
 
 /// Each link is a focus stop, in the order of the text, and Enter follows
 /// the focused one, as WAI-ARIA's link pattern says. Space does not: it is
-/// not the link's, so it goes on to the target, as a page's Space scrolls.
+/// not the link's, so it goes on to the app, as a page's Space scrolls.
 #[test]
 fn enter_follows_a_focused_link_and_space_does_not() {
     use loom_ui_core::Key;
@@ -1564,7 +1347,7 @@ fn enter_follows_a_focused_link_and_space_does_not() {
     harness.step(release_key(Key::Space));
     assert!(link_clicks(&harness).is_empty(), "Space follows no link");
     assert!(
-        harness.runtime().target().heard.iter().any(|event| matches!(
+        harness.app().unclaimed.borrow().iter().any(|event| matches!(
             event,
             Event::Key(loom_ui_core::KeyEvent::Pressed { key: Key::Space, .. })
         )),
@@ -1587,7 +1370,7 @@ fn a_press_on_a_link_follows_it_without_focus() {
 }
 
 /// A left click on the paragraph app at `(x, y)`.
-fn click_paragraph(harness: &mut Harness<Paragraph, Fake>, x: f32, y: f32) {
+fn click_paragraph(harness: &mut Harness<Paragraph>, x: f32, y: f32) {
     harness.step(at(x, y, PointerEvent::Pressed(PointerButton::Left)));
     harness.step(at(x, y, PointerEvent::Released(PointerButton::Left)));
 }
@@ -1599,7 +1382,7 @@ fn a_focused_link_rings_its_words() {
     harness.step(tab_key());
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &ring_style());
     let painted: Vec<crate::paint::Quad> = recorder
         .painted
@@ -1623,7 +1406,7 @@ fn a_focused_link_rings_its_words() {
 fn a_paragraph_paints_its_links_once() {
     let mut harness = paragraph();
     let mut recorder = crate::paint::testing::Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &ring_style());
     assert_eq!(recorder.texts(), ["See Saw or Sine"]);
     let spans = recorder
@@ -1640,7 +1423,7 @@ fn a_paragraph_paints_its_links_once() {
 
 /// The bar with its second button reporting hover and holding a context
 /// menu, and nothing over it.
-fn reporting() -> Harness<Layers, Fake> {
+fn reporting() -> Harness<Layers> {
     let app = Layers {
         overlay: false,
         input: Layer::Panels,
@@ -1651,21 +1434,16 @@ fn reporting() -> Harness<Layers, Fake> {
         padded: false,
         off_item: false,
         heard: Vec::new(),
-    };
-    let target = Fake {
-        answer: Routed::Passed,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
+        unclaimed: RefCell::default(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, target, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// What the app heard of hovers and context menus, in order.
-fn reports(harness: &Harness<Layers, Fake>) -> Vec<Message> {
+fn reports(harness: &Harness<Layers>) -> Vec<Message> {
     harness
         .app()
         .heard
@@ -1708,7 +1486,7 @@ fn a_reporting_element_tells_the_app_its_hover_once_per_entry() {
 #[test]
 fn a_reported_hover_ends_once_each_way() {
     let b = UiId::panel("bar").with("b");
-    let heard = |harness: &Harness<Layers, Fake>| reports(harness);
+    let heard = |harness: &Harness<Layers>| reports(harness);
     let start_and_end = [Message::Hovered(b.clone()), Message::Unhovered(b.clone())];
 
     // Off every element, into the room below the bar.
@@ -1739,12 +1517,11 @@ fn a_reported_hover_ends_once_each_way() {
     assert_eq!(heard(&gone), start_and_end, "out of the layout");
 }
 
-/// Outside a turn, a hover that ends, because the other toolkit took the
-/// pointer or the pointer moved off every element, is heard ending before
-/// the pointer comes back onto the same element: the app hears the hover
-/// start, end, and start again, never start twice.
+/// A hover that ends because the pointer moved off every element is heard
+/// ending before the pointer comes back onto the same element: the app
+/// hears the hover start, end, and start again, never start twice.
 #[test]
-fn a_hover_cleared_outside_a_turn_ends_before_it_starts_again() {
+fn a_hover_cleared_by_a_move_off_ends_before_it_starts_again() {
     let b = UiId::panel("bar").with("b");
     let back_and_forth = [
         Message::Hovered(b.clone()),
@@ -1752,27 +1529,12 @@ fn a_hover_cleared_outside_a_turn_ends_before_it_starts_again() {
         Message::Hovered(b.clone()),
     ];
     let on_b = Point::new(60.0, 8.0);
-    let moved = Event::Pointer(PointerEvent::Moved);
 
-    // The other toolkit takes a move, then the pointer comes back.
-    let mut taken = reporting();
-    taken.step(at(on_b.x, on_b.y, PointerEvent::Moved));
-    {
-        let (_, _, mut panels) = taken.parts();
-        let _ = panels.pointer_taken(&moved);
-        let _ = panels.pointer_below(&moved, on_b);
-    }
-    taken.step(DriverEvent::Woken);
-    assert_eq!(reports(&taken), back_and_forth, "taken by the other toolkit");
-
-    // A late move off every element, then back.
+    // A move off every element, then back.
     let mut off = reporting();
     off.step(at(on_b.x, on_b.y, PointerEvent::Moved));
-    {
-        let (_, _, mut panels) = off.parts();
-        let _ = panels.pointer_below(&moved, Point::new(60.0, 150.0));
-        let _ = panels.pointer_below(&moved, on_b);
-    }
+    off.step(at(60.0, 150.0, PointerEvent::Moved));
+    off.step(at(on_b.x, on_b.y, PointerEvent::Moved));
     off.step(DriverEvent::Woken);
     assert_eq!(reports(&off), back_and_forth, "off every element");
 }
@@ -1859,16 +1621,11 @@ fn a_press_inside_the_lower_of_two_menus_closes_only_the_upper() {
         padded: false,
         off_item: false,
         heard: Vec::new(),
+        unclaimed: RefCell::default(),
     };
-    let target = Fake {
-        answer: Routed::Passed,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
-    };
-    let mut harness = Harness::new(app, target, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
+    let mut harness = Harness::new(app, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
     harness.lay_out(&mut Mono::default());
-    let told = |harness: &Harness<Layers, Fake>| -> Vec<UiId> {
+    let told = |harness: &Harness<Layers>| -> Vec<UiId> {
         harness
             .app()
             .heard
@@ -1905,14 +1662,9 @@ fn a_press_on_no_stop_over_an_overlay_keeps_the_focus() {
         padded: true,
         off_item: false,
         heard: Vec::new(),
+        unclaimed: RefCell::default(),
     };
-    let target = Fake {
-        answer: Routed::Passed,
-        taken_from: 350.0,
-        heard: Vec::new(),
-        focus: None,
-    };
-    let mut harness = Harness::new(app, target, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
+    let mut harness = Harness::new(app, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
     harness.lay_out(&mut Mono::default());
     harness.send(Message::Input(Layer::Overlays));
     let item = UiId::panel("dialog").with("ok");

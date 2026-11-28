@@ -120,7 +120,7 @@ fn run(app: &mut App, line: &str) -> Answer {
 fn a_command_answers_after_two_frames_shown() {
     use loom_ui::DriverEvent;
     let window = loom_ui::WindowState::new(crate::WINDOW);
-    let mut runtime = loom_ui::Runtime::new(crate::tests::app(), crate::layers::NoToolkit, window, Arc::new(|| {}));
+    let mut runtime = loom_ui::Runtime::new(crate::tests::app(), window, Arc::new(|| {}));
     let mut driver = loom_ui::headless::Headless::new();
     let now = Instant::now();
     let (sender, answers) = std::sync::mpsc::channel();

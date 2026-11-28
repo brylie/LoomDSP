@@ -10,7 +10,6 @@ use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Cursor, Event, Point, PointerButton, PointerEvent, ScrollDelta, Size, UiId};
 use std::time::Instant;
@@ -223,7 +222,7 @@ impl App for Drags {
 
 /// A harness with the pad at (0, 0), 200 by 100, and the label under it,
 /// in a 400 by 200 window.
-fn harness() -> Harness<Drags, NoTarget> {
+fn harness() -> Harness<Drags> {
     let app = Drags {
         overlay: false,
         pad: true,
@@ -231,14 +230,14 @@ fn harness() -> Harness<Drags, NoTarget> {
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// A pointer event at `(x, y)`, then a layout, as a driver does before it
 /// draws.
-fn step(harness: &mut Harness<Drags, NoTarget>, x: f32, y: f32, event: PointerEvent) {
+fn step(harness: &mut Harness<Drags>, x: f32, y: f32, event: PointerEvent) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: Some(Point::new(x, y)),
@@ -247,13 +246,13 @@ fn step(harness: &mut Harness<Drags, NoTarget>, x: f32, y: f32, event: PointerEv
 }
 
 /// A window event, then a layout.
-fn window(harness: &mut Harness<Drags, NoTarget>, event: WindowEvent) {
+fn window(harness: &mut Harness<Drags>, event: WindowEvent) {
     harness.step(DriverEvent::Window(event));
     harness.lay_out(&mut Mono::default());
 }
 
 /// Sends `message`, then lays out.
-fn send(harness: &mut Harness<Drags, NoTarget>, message: Message) {
+fn send(harness: &mut Harness<Drags>, message: Message) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
@@ -265,7 +264,7 @@ fn pad() -> UiId {
 
 /// A pointer event with no position, as a driver sends once the pointer
 /// is outside the window.
-fn unplaced(harness: &mut Harness<Drags, NoTarget>, event: PointerEvent) {
+fn unplaced(harness: &mut Harness<Drags>, event: PointerEvent) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: None,
@@ -273,7 +272,7 @@ fn unplaced(harness: &mut Harness<Drags, NoTarget>, event: PointerEvent) {
 }
 
 /// What the pad heard.
-fn heard(harness: &Harness<Drags, NoTarget>) -> Vec<CustomEvent> {
+fn heard(harness: &Harness<Drags>) -> Vec<CustomEvent> {
     let id = UiId::panel("main").with("pad");
     harness
         .runtime()
@@ -283,7 +282,7 @@ fn heard(harness: &Harness<Drags, NoTarget>) -> Vec<CustomEvent> {
 }
 
 /// The app's messages, without the pointer leaving.
-fn log(harness: &Harness<Drags, NoTarget>) -> Vec<Message> {
+fn log(harness: &Harness<Drags>) -> Vec<Message> {
     harness
         .app()
         .log
@@ -294,7 +293,7 @@ fn log(harness: &Harness<Drags, NoTarget>) -> Vec<Message> {
 }
 
 /// A left press on the pad.
-fn press_pad(harness: &mut Harness<Drags, NoTarget>) {
+fn press_pad(harness: &mut Harness<Drags>) {
     step(harness, 50.0, 50.0, PointerEvent::Pressed(PointerButton::Left));
 }
 
@@ -498,45 +497,6 @@ fn the_wheel_goes_to_the_pad_under_the_pointer() {
     assert_eq!(heard(&harness).len(), before);
 }
 
-/// A driver whose toolkit answers late offers events itself, outside a
-/// turn: the drag still holds the pointer, the toolkit is kept from it,
-/// and what the pad sends runs on the next turn, since there is no turn
-/// to run it in.
-#[test]
-fn a_driver_outside_a_turn_reaches_the_pad() {
-    let mut harness = harness();
-    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
-    let point = Point::new(50.0, 50.0);
-    let (_, _, mut panels) = harness.parts();
-    let heard = panels.pointer_below(&press, point);
-    assert!(heard.taken);
-    let moved = Event::Pointer(PointerEvent::Moved);
-    assert!(panels.over_target(&moved, Point::new(300.0, 50.0)));
-    assert!(harness.app().log.is_empty());
-    harness.step(DriverEvent::Woken);
-    assert_eq!(log(&harness), [Message::Began]);
-}
-
-/// While a drag holds the pointer, a driver that routes before the turn
-/// still gives the wheel to its toolkit: the wheel is not captured, so a
-/// scroll during a drag scrolls what is under the pointer.
-#[test]
-fn a_capture_leaves_the_wheel_to_the_target() {
-    let mut harness = harness();
-    let (_, _, mut panels) = harness.parts();
-    let _ = panels.pointer_below(
-        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
-        Point::new(50.0, 50.0),
-    );
-    let away = Point::new(300.0, 50.0);
-    assert!(
-        panels.over_target(&Event::Pointer(PointerEvent::Moved), away),
-        "a move is kept"
-    );
-    let wheel = Event::Pointer(PointerEvent::Scrolled(ScrollDelta::Lines { x: 0.0, y: 1.0 }));
-    assert!(!panels.over_target(&wheel, away), "the wheel goes to the target");
-}
-
 /// A left press on a custom element that takes it without a capture
 /// ends a click pressed before it: letting go back on the first element
 /// then clicks nothing, as a press and release must be on one element.
@@ -572,22 +532,19 @@ fn a_lost_pointer_cancels_the_drag_in_its_turn() {
     assert_eq!(log(&harness), [Message::Began, Message::Undone]);
 }
 
-/// A lost pointer that ends a drag outside a turn asks for a frame when
-/// the hover the capture held back moves: here onto the label the drag
-/// ended over, so its look shows at once.
+/// A lost pointer that ends a drag asks for a frame when the hover the
+/// capture held back moves: here onto the label the drag ended over, so
+/// its look shows at once.
 #[test]
 fn a_lost_pointer_redraws_the_hover_it_settles() {
     let mut harness = harness();
-    let label = Point::new(50.0, 125.0);
-    let (_, _, mut panels) = harness.parts();
-    let _ = panels.pointer_below(
-        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
-        Point::new(50.0, 50.0),
-    );
-    let _ = panels.pointer_below(&Event::Pointer(PointerEvent::Moved), label);
-    let heard = panels.pointer_below(&Event::Pointer(PointerEvent::Lost), label);
-    assert!(heard.taken);
-    assert!(heard.redraw, "the hover moved to the label");
+    press_pad(&mut harness);
+    step(&mut harness, 50.0, 125.0, PointerEvent::Moved);
+    let next = harness.step(DriverEvent::Input {
+        event: Event::Pointer(PointerEvent::Lost),
+        pointer: Some(Point::new(50.0, 125.0)),
+    });
+    assert!(next.draw, "the hover moved to the label");
     assert_eq!(harness.runtime().hovered(), Some(&UiId::panel("main").with("label")));
 }
 
@@ -601,19 +558,6 @@ fn a_lost_pointer_with_no_capture_does_nothing() {
     unplaced(&mut harness, PointerEvent::Lost);
     assert_eq!(heard(&harness), before);
     assert!(harness.app().log.is_empty());
-}
-
-/// Out of a turn, a press and the cancel after it reach the next turn in
-/// the order they happened, and the cancel is not dropped.
-#[test]
-fn out_of_a_turn_the_cancel_keeps_its_order() {
-    let mut harness = harness();
-    let point = Point::new(50.0, 50.0);
-    let (_, _, mut panels) = harness.parts();
-    let _ = panels.pointer_below(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), point);
-    let _ = panels.pointer_below(&Event::Pointer(PointerEvent::Lost), point);
-    harness.step(DriverEvent::Woken);
-    assert_eq!(log(&harness), [Message::Began, Message::Undone]);
 }
 
 /// An element with no state, as a release build leaves for a kind the app
@@ -653,7 +597,7 @@ fn making_the_state_sends_no_message() {
 }
 
 /// How many times the pad heard the pointer leave.
-fn lefts(harness: &Harness<Drags, NoTarget>) -> usize {
+fn lefts(harness: &Harness<Drags>) -> usize {
     heard(harness)
         .iter()
         .filter(|event| **event == CustomEvent::PointerLeft)

@@ -2,7 +2,7 @@
 //!
 //! `update` applies one message and returns [`Effects`], a list of
 //! [`Effect`] values. An effect is not a future and runs nothing by
-//! itself. The runtime, the routing target, or the driver carries it out
+//! itself. The runtime or the driver carries it out
 //! after `update` returns, so a test can read every effect, answer it, or
 //! refuse it (docs/design/ui-layer.md, section 2, rules 2 and 3).
 //!
@@ -15,8 +15,7 @@
 //!
 //! | Effect | Carried out by |
 //! |---|---|
-//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`] | The runtime, the same under every driver |
-//! | [`Effect::Focus`], [`Effect::ScrollIntoView`] | The routing target that holds the element |
+//! | [`Effect::NextTurn`], [`Effect::Redraw`], [`Effect::AfterDraw`], [`Effect::ReleasePointer`], [`Effect::Quit`], [`Effect::Focus`], [`Effect::ScrollIntoView`] | The runtime, the same under every driver; a focus or a scroll on an ID the window does not hold is dropped |
 //! | The rest | The driver: a window shell, or the headless driver |
 
 use crate::waker::Waker;
@@ -452,8 +451,8 @@ impl<M> Effects<M> {
     /// script moves the focus (ui-layer.md, section 6, rule 3). For an
     /// overlay that a click or a key may open: from the keyboard, the user
     /// must see where the focus went; from the pointer, a ring would show
-    /// for no keyboard use. Only one of the runtime's own elements takes
-    /// it; any other ID is the target's, as with [`Effects::focus`].
+    /// for no keyboard use. An ID the window does not hold is dropped, as
+    /// with [`Effects::focus`].
     pub fn focus_as_input(id: UiId) -> Self {
         Self::one(Effect::FocusAsInput(id))
     }

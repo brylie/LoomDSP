@@ -26,22 +26,21 @@
 use accesskit::{NodeId, TreeId, TreeInfo, TreeUpdate};
 use loom_ui::AccessEvent;
 use loom_ui::access::{Access, Action, Role, Value};
-use loom_ui::effect::{FocusTarget, Image, NoGpu, Selection};
+use loom_ui::effect::{Image, NoGpu};
 use loom_ui::paint::{
     ListPainter, PaintList, PaintRenderer, PanelStyle, Quad, Target as PaintTarget, TextPainter, Typesetter,
 };
 use loom_ui::shell::{self, Frame, Layers, NoServices, Options, Parts};
 use loom_ui::{
     AccessRequest, AccessValue, App, Context, Custom, CustomEvent, CustomGpu, CustomKind, CustomNodes, Effects,
-    Element, Gpu, GpuFrame, Layer, Length, Moment, Out, Pass, Routed, Target, Used, View, WindowEvent, WindowSpec,
+    Element, Gpu, GpuFrame, Layer, Length, Moment, Out, Pass, Used, View, WindowEvent, WindowSpec,
 };
 use loom_ui_core::{
-    Color, Cursor, Event, IdKey, IdTable, Key, KeyEvent, Point, PointerButton, PointerEvent, Rect, Size, TextStyle,
-    UiId, Weight,
+    Color, Cursor, IdKey, IdTable, Key, KeyEvent, Point, PointerButton, PointerEvent, Rect, Size, TextStyle, UiId,
+    Weight,
 };
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::time::Instant;
 
 /// The pad's kind.
 const PAD: CustomKind = CustomKind::new("xy");
@@ -193,6 +192,13 @@ impl App for XyApp {
 
     fn window_event(&self, event: &WindowEvent) -> Option<Message> {
         matches!(event, WindowEvent::CloseRequested).then_some(Message::Quit)
+    }
+
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Message> {
+        match key {
+            KeyEvent::Pressed { key: Key::Escape, .. } => vec![Message::Quit],
+            _ => Vec::new(),
+        }
     }
 
     fn access_changed(&self) -> Option<Message> {
@@ -469,29 +475,6 @@ fn make(gpu: &Gpu<'_>) -> PadGpu {
     }
 }
 
-/// The routing target: Escape quits; everything else goes on.
-struct Keys;
-
-impl Target<Message> for Keys {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, out: &mut Vec<Message>) -> Routed {
-        match event {
-            Event::Key(KeyEvent::Pressed { key: Key::Escape, .. }) => {
-                out.push(Message::Quit);
-                Routed::Taken
-            }
-            _ => Routed::Passed,
-        }
-    }
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// The layers: a clear, then the panels with the pad cut into them.
 #[derive(Default)]
 struct Window {
@@ -499,8 +482,8 @@ struct Window {
     renderer: Option<(wgpu::TextureFormat, PaintRenderer)>,
 }
 
-impl Layers<XyApp, Keys> for Window {
-    fn draw(&mut self, mut parts: Parts<'_, XyApp, Keys>, frame: &Frame<'_>) {
+impl Layers<XyApp> for Window {
+    fn draw(&mut self, mut parts: Parts<'_, XyApp>, frame: &Frame<'_>) {
         if self.renderer.as_ref().is_none_or(|(format, _)| *format != frame.format) {
             self.renderer = Some((frame.format, PaintRenderer::new(frame.device, frame.format)));
         }
@@ -619,7 +602,7 @@ fn main() {
         size: Size::new(280.0, 320.0),
         first,
     };
-    if let Err(error) = shell::run(app, Keys, Window::default(), NoServices, options) {
+    if let Err(error) = shell::run(app, Window::default(), NoServices, options) {
         eprintln!("xy_pad: {error}");
         std::process::exit(1);
     }

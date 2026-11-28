@@ -11,7 +11,6 @@ use crate::element::{Element, Length};
 use crate::event::WindowState;
 use crate::headless::Harness;
 use crate::paint::{ListPainter, PaintList, PaintRenderer, Target, Typesetter};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Color, Point, Rect, Size, UiId};
 use std::cell::RefCell;
@@ -229,17 +228,17 @@ fn target(height: u32) -> Target {
 }
 
 /// The pad app, laid out.
-fn harness(text: &RefCell<Typesetter>, app: Pads) -> Harness<Pads, NoTarget> {
+fn harness(text: &RefCell<Typesetter>, app: Pads) -> Harness<Pads> {
     let window = WindowState::new(Size::new(WIDTH as f32, HEIGHT as f32));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut *text.borrow_mut());
     harness
 }
 
 /// Paints the Panels layer into a list, and gives it with its plan.
-fn paint(harness: &mut Harness<Pads, NoTarget>, text: &RefCell<Typesetter>, height: u32) -> (PaintList, FramePlan) {
+fn paint(harness: &mut Harness<Pads>, text: &RefCell<Typesetter>, height: u32) -> (PaintList, FramePlan) {
     let mut list = PaintList::new(Rect::new(Point::ORIGIN, Size::new(WIDTH as f32, height as f32)));
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(
         Layer::Panels,
         &mut ListPainter::new(text, &mut list),
@@ -271,7 +270,7 @@ const FIRST: On = On {
 
 /// Draws one frame of the pad app over black, as a host does, and reads
 /// the pixels back, row by row.
-fn draw(harness: &mut Harness<Pads, NoTarget>, device: &wgpu::Device, queue: &wgpu::Queue, on: On) -> Vec<u8> {
+fn draw(harness: &mut Harness<Pads>, device: &wgpu::Device, queue: &wgpu::Queue, on: On) -> Vec<u8> {
     let On {
         generation,
         format,
@@ -291,7 +290,7 @@ fn draw(harness: &mut Harness<Pads, NoTarget>, device: &wgpu::Device, queue: &wg
     };
     let mut renderer = PaintRenderer::new(device, format);
     renderer.prepare(device, queue, &list, target(height));
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.prepare_gpu(&plan, &frame);
     let size = wgpu::Extent3d {
         width: WIDTH,
@@ -453,7 +452,7 @@ fn a_new_device_or_format_is_told_once_and_keeps_input_state() {
         },
     );
     let pad = UiId::panel("main").with("pad");
-    let lost = |harness: &Harness<Pads, NoTarget>| {
+    let lost = |harness: &Harness<Pads>| {
         let state = harness.runtime().custom::<PadState>(&pad).expect("the pad");
         (state.lost, state.dragged)
     };

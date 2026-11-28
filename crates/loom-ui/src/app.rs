@@ -79,9 +79,9 @@ pub trait App: 'static {
     /// The message for a key press that nothing of the runtime's took while
     /// the Question layer takes input (section 6, rule 6, step 2): the
     /// question's keys, or a key that is always heard, such as Panic. The
-    /// runtime keeps every such press from the target, whatever this
+    /// runtime keeps every such press from going further, whatever this
     /// answers, so no key reaches a field, the canvas, or a shortcut under
-    /// an open question, whichever toolkit drew it. Its release goes on as
+    /// an open question. Its release goes on as
     /// usual. It reads state and changes none.
     fn question_key(&self, key: &loom_ui_core::KeyEvent) -> Option<Self::Message> {
         let _ = key;
@@ -92,7 +92,7 @@ pub trait App: 'static {
     /// input, such as Panic (section 6, rule 6, step 1). The runtime asks
     /// first, for every press, before any element, the Question layer and
     /// a field that is composing text included. A press it answers goes no
-    /// further, and the routing target never hears it. A keyboard a plugin
+    /// further. A keyboard a plugin
     /// host forwards to the window enters here too, as every key does.
     /// `None`, the default, lets the key go on. It reads state and changes
     /// none.
@@ -102,8 +102,7 @@ pub trait App: 'static {
     }
 
     /// The messages for a key that nothing took: no element, panel, field,
-    /// or the window's home element, and the routing target passed it
-    /// (section 6, rule 6, step 6). The app's shortcuts are here: Save,
+    /// or the window's home element (section 6, rule 6, step 6). The app's shortcuts are here: Save,
     /// Undo, and the rest. It hears presses and releases. Each message is
     /// its own update, in order, in this key's own turn, and reads focus
     /// from that turn's context. Empty, the default, when the app has no
@@ -219,10 +218,10 @@ pub trait App: 'static {
     /// stop `from` (ui-layer.md, section 6, rule 3). `next` is the stop
     /// after it in the runtime's reading order, among the layers that take
     /// input now, or `None` past either end. The app answers where its
-    /// stops are not one run: when the target's own stops sit between two
-    /// of the runtime's, or the order wraps. It reads state and changes
-    /// none. The default goes to `next`, and past either end leaves the
-    /// runtime's stops for the target, as with one run.
+    /// stops are not one run: when a custom element's own order sits
+    /// between two of the runtime's stops, or the order wraps. It reads
+    /// state and changes none. The default goes to `next`, and past either
+    /// end leaves the runtime's stops, as with one run.
     fn tab_from(&self, from: &UiId, next: Option<&UiId>, back: bool) -> TabStep<Self::Message> {
         let _ = (from, back);
         next.map_or(TabStep::Leave, |next| TabStep::To(next.clone()))
@@ -232,7 +231,7 @@ pub trait App: 'static {
     /// element `id` that takes it first ([`Element::takes_first`](crate::Element::takes_first)),
     /// before the focused element hears it (ui-layer.md, section 6,
     /// rule 6, step 2b). `Some` takes the key: the message runs this turn,
-    /// and neither the focused element nor the target hears the press.
+    /// and the focused element does not hear the press.
     /// `None` passes it on, as if no element took it first. It reads state
     /// and changes none.
     fn panel_key(&self, id: &UiId, key: &loom_ui_core::KeyEvent) -> Option<Self::Message> {
@@ -296,9 +295,7 @@ pub trait App: 'static {
     /// The window's home element: the custom element that hears the keys
     /// while nothing has focus, at section 6, rule 6, step 5, after the
     /// open overlay's keys (section 9, rule 2). The patch canvas is
-    /// LoomDSP's. `None`, the default, when the window has none. Until P4
-    /// it hears a key the routing target passed on; from P4 it takes the
-    /// target's place.
+    /// LoomDSP's. `None`, the default, when the window has none.
     fn home(&self) -> Option<UiId> {
         None
     }
@@ -356,13 +353,13 @@ impl Default for InputState {
 pub enum TabStep<M> {
     /// To this focus stop of the runtime's.
     To(UiId),
-    /// Out of the runtime's stops: its focus clears and the key goes on to
-    /// the target, which takes it as from nothing.
+    /// Out of the runtime's stops: its focus clears and the key goes on,
+    /// as a key with nothing focused.
     Leave,
     /// Out of the runtime's stops, with this message for the next turn,
-    /// which moves the focus into the target (a focus request to the
-    /// canvas, or a focus effect on one of the target's fields). The key
-    /// goes no further, so the target does not step a second time.
+    /// which moves the focus somewhere of the app's choosing (a focus
+    /// request to the canvas, for one). The key goes no further, so
+    /// nothing steps a second time.
     Send(M),
 }
 
@@ -400,8 +397,8 @@ pub struct Context<'a, M> {
 
 impl<'a, M> Context<'a, M> {
     /// A context for a driver or a test that calls `update` itself, outside
-    /// a [`Runtime`](crate::Runtime): the bridge to a toolkit that owns the
-    /// event loop, or a test that steps one app with no window. A
+    /// a [`Runtime`](crate::Runtime), such as a test that steps one app
+    /// with no window. A
     /// [`Runtime`](crate::Runtime) makes its own for every update.
     pub fn new(now: Instant, waker: &'a Waker<M>, focused: Option<UiId>, window: WindowState) -> Self {
         Self {
@@ -426,7 +423,7 @@ impl<'a, M> Context<'a, M> {
 
     /// True when one of the runtime's panels is where the UI ID `id` would
     /// be: its key, or one inside it, whether or not the element is laid
-    /// out yet. Tells a part of the runtime's own from a toolkit's.
+    /// out yet.
     pub fn holds(&self, id: &UiId) -> bool {
         self.panels.is_some_and(|panels| panels.panel_of(id).is_some())
     }
@@ -434,8 +431,7 @@ impl<'a, M> Context<'a, M> {
     /// True when the element with focus is one of the runtime's text
     /// fields. A key the field left, such as an app shortcut, must not act
     /// on what is behind the field while it does (section 6, rule 6, step
-    /// 6). False outside a runtime, where a toolkit's focus is asked of its
-    /// window instead.
+    /// 6). False outside a runtime.
     pub fn field_has_focus(&self) -> bool {
         self.panels
             .zip(self.focused.as_ref())

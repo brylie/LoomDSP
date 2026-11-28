@@ -13,39 +13,6 @@ use loom_ui::paint::Typesetter;
 use loom_ui::shell::{Frame, Gate, Layers, Parts, Redraw, Report};
 use std::cell::RefCell;
 
-/// The routing target with no toolkit behind it: the window's every part
-/// is the runtime's (ui-layer.md, section 2, the end of the bridge). Every
-/// event passes on to the runtime's own layers, and a focus or scroll the
-/// runtime hands it names no element the window has, so it is dropped, as
-/// a focus effect on a missing element is (section 6, rule 2). P5 removes
-/// the target from `loom-ui` altogether.
-#[derive(Debug, Default, Clone, Copy)]
-pub(crate) struct NoToolkit;
-
-impl loom_ui::Target<crate::Message> for NoToolkit {
-    fn input(
-        &mut self,
-        _event: &loom_ui_core::Event,
-        _pointer: Option<loom_ui_core::Point>,
-        _now: std::time::Instant,
-        _out: &mut Vec<crate::Message>,
-    ) -> loom_ui::Routed {
-        loom_ui::Routed::Passed
-    }
-
-    fn focus(&mut self, _target: &loom_ui::effect::FocusTarget, _select: loom_ui::effect::Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &loom_ui_core::UiId) {}
-
-    fn focused(&self) -> Option<loom_ui_core::UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// The app's layers in the shell's window.
 pub(crate) struct AppLayers {
     /// The renderers, made at the first frame for its format, and again if
@@ -81,10 +48,10 @@ impl AppLayers {
     }
 }
 
-impl Layers<App, NoToolkit> for AppLayers {
+impl Layers<App> for AppLayers {
     /// Draws a whole frame, for the window or for a capture: a capture is
     /// the frame the window shows, drawn again into its own texture.
-    fn draw(&mut self, mut parts: Parts<'_, App, NoToolkit>, frame: &Frame<'_>) {
+    fn draw(&mut self, mut parts: Parts<'_, App>, frame: &Frame<'_>) {
         if self
             .painter
             .as_ref()
@@ -110,7 +77,7 @@ impl Layers<App, NoToolkit> for AppLayers {
     /// the last one's frame, as a pointer and a keyboard give theirs
     /// (`pointer.rs`). A scripted press outside the cable jump list closes
     /// it first, as a real one does.
-    fn report(&mut self, parts: Parts<'_, App, NoToolkit>) -> Report {
+    fn report(&mut self, parts: Parts<'_, App>) -> Report {
         let input = if self.stepped {
             Vec::new()
         } else {
@@ -139,7 +106,7 @@ impl Layers<App, NoToolkit> for AppLayers {
     /// after the input the script held, which the shell runs first.
     fn pointer_gate(
         &mut self,
-        parts: Parts<'_, App, NoToolkit>,
+        parts: Parts<'_, App>,
         event: &loom_ui_core::Event,
         pointer: Option<loom_ui_core::Point>,
     ) -> Gate {

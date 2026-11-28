@@ -3,7 +3,7 @@
 //! visual line, and its node.
 
 use super::super::{Edge, FieldAction, FieldEvent, FieldState, Lines, multi_line};
-use super::{Bench, Keys, PLATFORMS, SHIFT, STYLE, held, key_in, press, shortcut, word};
+use super::{Bench, PLATFORMS, SHIFT, STYLE, held, key_in, press, shortcut, word};
 use crate::access::{Access, Role};
 use crate::app::{App, Context, WindowSpec};
 use crate::effect::Effects;
@@ -466,17 +466,17 @@ impl App for Notes {
 
 /// The notes app with `text`, its area focused and laid out, or `None`
 /// with no font.
-fn notes(text: &str) -> Option<(Harness<Notes, Keys>, Typesetter)> {
+fn notes(text: &str) -> Option<(Harness<Notes>, Typesetter)> {
     notes_in(text, false)
 }
 
 /// The notes app with `text`, in a scroll container if `scrolled`.
-fn notes_in(text: &str, scrolled: bool) -> Option<(Harness<Notes, Keys>, Typesetter)> {
+fn notes_in(text: &str, scrolled: bool) -> Option<(Harness<Notes>, Typesetter)> {
     notes_with(text, scrolled, None)
 }
 
 /// The same, with `next` after the area.
-fn notes_with(text: &str, scrolled: bool, next: Option<After>) -> Option<(Harness<Notes, Keys>, Typesetter)> {
+fn notes_with(text: &str, scrolled: bool, next: Option<After>) -> Option<(Harness<Notes>, Typesetter)> {
     let mut typesetter = Typesetter::new();
     if typesetter.measure("x", STYLE, None).width <= 0.0 {
         eprintln!("skipped: no system font");
@@ -489,7 +489,7 @@ fn notes_with(text: &str, scrolled: bool, next: Option<After>) -> Option<(Harnes
         ..Notes::default()
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, Keys::default(), window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut typesetter);
     harness.send(Note::Focus);
@@ -567,7 +567,7 @@ fn its_node_is_multi_line_and_runs_link_only_along_a_line() {
 }
 
 /// How far the notes app's scroll container is scrolled, as its node says.
-fn scrolled_by(harness: &mut Harness<Notes, Keys>, text: &mut Typesetter) -> f64 {
+fn scrolled_by(harness: &mut Harness<Notes>, text: &mut Typesetter) -> f64 {
     harness.lay_out(text);
     harness.send(Note::Describe);
     let nodes = &harness.app().nodes.as_ref().expect("nodes").nodes;
@@ -609,7 +609,7 @@ fn on_a_mac_home_and_end_scroll_the_container_and_leave_the_caret() {
 
 /// The caret's place in the window, from the runtime's input method area,
 /// and the bounds of the notes app's scroll container.
-fn caret_and_pane(harness: &Harness<Notes, Keys>) -> (loom_ui_core::Rect, loom_ui_core::Rect) {
+fn caret_and_pane(harness: &Harness<Notes>) -> (loom_ui_core::Rect, loom_ui_core::Rect) {
     let Some(crate::Ime::On { area }) = harness.runtime().ime() else {
         panic!("the area has focus, so its caret has a place");
     };
@@ -621,7 +621,7 @@ fn caret_and_pane(harness: &Harness<Notes, Keys>) -> (loom_ui_core::Rect, loom_u
 }
 
 /// The caret lies within the container, top to bottom, after a layout.
-fn assert_caret_shows(harness: &Harness<Notes, Keys>) {
+fn assert_caret_shows(harness: &Harness<Notes>) {
     let (caret, pane) = caret_and_pane(harness);
     assert!(
         caret.y >= pane.y && caret.y + caret.height <= pane.y + pane.height,
@@ -849,7 +849,7 @@ fn a_text_area_is_painted_wrapped_at_its_width() {
     };
     harness.lay_out(&mut text);
     let mut recorder = Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &super::PANEL);
     let run = recorder
         .painted

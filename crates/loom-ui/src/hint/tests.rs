@@ -8,7 +8,6 @@ use crate::effect::Effects;
 use crate::event::{DriverEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, PointerButton, PointerEvent};
 use std::time::Instant;
@@ -220,7 +219,7 @@ impl App for Hints {
 }
 
 /// The app in a 300 by 200 window, laid out.
-fn harness() -> Harness<Hints, NoTarget> {
+fn harness() -> Harness<Hints> {
     let window = WindowState::new(Size::new(300.0, 200.0));
     let app = Hints {
         heard: Vec::new(),
@@ -229,13 +228,13 @@ fn harness() -> Harness<Hints, NoTarget> {
         removed: false,
         question: false,
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// Runs `event`, then lays out, as a driver does before it draws.
-fn step(harness: &mut Harness<Hints, NoTarget>, event: DriverEvent) {
+fn step(harness: &mut Harness<Hints>, event: DriverEvent) {
     harness.step(event);
     harness.lay_out(&mut Mono::default());
 }
@@ -268,7 +267,7 @@ fn key(key: Key, up: bool) -> DriverEvent {
 }
 
 /// The element whose hover text shows.
-fn showing(harness: &Harness<Hints, NoTarget>) -> Option<String> {
+fn showing(harness: &Harness<Hints>) -> Option<String> {
     harness.runtime().hover_text().map(|(id, _)| id.to_string())
 }
 
@@ -304,7 +303,7 @@ fn hover_text_follows_the_pointer_and_the_focus() {
     step(&mut harness, at(20.0, ROW, PointerEvent::Moved));
     assert_eq!(showing(&harness).as_deref(), Some("bar/a"), "the pointer moved last");
 
-    let (_, _, panels) = harness.parts();
+    let (_, panels) = harness.parts();
     let access = panels.window.access_of(&UiId::panel("bar").with("a")).expect("a node");
     assert!(access.has_description(), "its hover text is its description");
 }
@@ -347,10 +346,10 @@ fn the_pointer_keeps_hover_text_open() {
     step(&mut harness, at(on_it.x, on_it.y, PointerEvent::Moved));
     assert_eq!(showing(&harness).as_deref(), Some("bar/a"), "on its text, it stays");
     assert_eq!(harness.runtime().hovered(), Some(&UiId::panel("bar").with("a")));
-    let (_, _, panels) = harness.parts();
+    let (_, panels) = harness.parts();
     let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
     assert!(
-        !panels.over_target(&press, on_it),
+        !panels.keeps_hint(&press, on_it),
         "a press there is not the hover text's"
     );
     step(&mut harness, at(150.0, 50.0, PointerEvent::Moved));
@@ -450,8 +449,8 @@ fn a_hint_below_the_input_layer_keeps_no_move() {
     let (_, rect) = harness.runtime().hover_text().expect("a's text");
     let on_it = Point::new(rect.x + 2.0, rect.y + rect.height / 2.0);
     harness.send(Message::Input(Layer::Question));
-    let (_, _, panels) = harness.parts();
-    assert!(!panels.over_target(&Event::Pointer(PointerEvent::Moved), on_it));
+    let (_, panels) = harness.parts();
+    assert!(!panels.keeps_hint(&Event::Pointer(PointerEvent::Moved), on_it));
 }
 
 /// A layout that moves the hovered element away from a pointer that did
@@ -477,7 +476,7 @@ fn a_questions_hover_text_is_painted_above_the_question() {
     harness.lay_out(&mut Mono::default());
     step(&mut harness, at(20.0, 88.0, PointerEvent::Moved));
     assert_eq!(showing(&harness).as_deref(), Some("ask/ok"));
-    let (_, _, panels) = harness.parts();
+    let (_, panels) = harness.parts();
     assert_eq!(panels.window.hint().map(|hint| hint.layer), Some(Layer::Question));
 }
 

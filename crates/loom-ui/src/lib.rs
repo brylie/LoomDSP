@@ -51,8 +51,8 @@
 //! - **One message gives one `update`.** Effects run after it returns. A
 //!   message an effect produces waits for the next turn.
 //! - **Nothing redraws while nothing visible changes.** The runtime asks
-//!   for a redraw only when a panel's model changed, a routing target asks
-//!   for one, or an effect does.
+//!   for a redraw only when a panel's model changed or an effect asks for
+//!   one.
 //! - **The loop sleeps** when nothing is queued, nothing animates, and no
 //!   deadline is near.
 
@@ -74,7 +74,6 @@ mod hit;
 mod layout;
 pub mod paint;
 mod pointer;
-mod routing;
 mod runtime;
 mod select;
 #[cfg(feature = "shell")]
@@ -103,7 +102,6 @@ pub use hint::HintStyle;
 pub use hit::Hit;
 pub use layout::Layout;
 pub use pointer::Heard;
-pub use routing::{NO_ELEMENTS, NoTarget, Routed, Target};
 pub use runtime::{Counts, Next, Runtime};
 pub use select::{Select, SelectStyle};
 pub use slider::{Drag, Fill, SlidePhase, Slider};

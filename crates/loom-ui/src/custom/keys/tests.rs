@@ -10,7 +10,6 @@ use crate::element::{Element, Length};
 use crate::event::{AccessEvent, DriverEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use accesskit::{ActionRequest, NodeId};
 use loom_ui_core::{Code, Event, IdKey, Key, KeyEvent, Modifiers, Size, UiId};
@@ -209,13 +208,13 @@ fn id(key: &str) -> UiId {
 }
 
 /// A harness laid out in a 400 by 300 window, with nothing focused.
-fn harness() -> Harness<Rolls, NoTarget> {
+fn harness() -> Harness<Rolls> {
     harness_with(false)
 }
 
 /// The harness, with the roll reading Tab from nothing first when
 /// `home_first`.
-fn harness_with(home_first: bool) -> Harness<Rolls, NoTarget> {
+fn harness_with(home_first: bool) -> Harness<Rolls> {
     let app = Rolls {
         overlay: false,
         home_first,
@@ -223,13 +222,13 @@ fn harness_with(home_first: bool) -> Harness<Rolls, NoTarget> {
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// Presses `key` with `modifiers`, then lays out.
-fn press(harness: &mut Harness<Rolls, NoTarget>, key: Key, modifiers: Modifiers) {
+fn press(harness: &mut Harness<Rolls>, key: Key, modifiers: Modifiers) {
     let text = match &key {
         Key::Character(c) => Some(c.to_string()),
         _ => None,
@@ -248,7 +247,7 @@ fn press(harness: &mut Harness<Rolls, NoTarget>, key: Key, modifiers: Modifiers)
 }
 
 /// Tab, or Shift+Tab when `back`.
-fn tab(harness: &mut Harness<Rolls, NoTarget>, back: bool) {
+fn tab(harness: &mut Harness<Rolls>, back: bool) {
     let modifiers = Modifiers {
         shift: back,
         ..Modifiers::NONE
@@ -257,18 +256,18 @@ fn tab(harness: &mut Harness<Rolls, NoTarget>, back: bool) {
 }
 
 /// The letter `c`.
-fn letter(harness: &mut Harness<Rolls, NoTarget>, c: char) {
+fn letter(harness: &mut Harness<Rolls>, c: char) {
     press(harness, Key::Character(c), Modifiers::NONE);
 }
 
 /// Sends `message`, then lays out.
-fn send(harness: &mut Harness<Rolls, NoTarget>, message: Message) {
+fn send(harness: &mut Harness<Rolls>, message: Message) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
 
 /// What the roll heard.
-fn heard(harness: &Harness<Rolls, NoTarget>) -> Vec<CustomEvent> {
+fn heard(harness: &Harness<Rolls>) -> Vec<CustomEvent> {
     harness
         .runtime()
         .custom::<RollState>(&roll())
@@ -277,7 +276,7 @@ fn heard(harness: &Harness<Rolls, NoTarget>) -> Vec<CustomEvent> {
 }
 
 /// The last focus the app heard of.
-fn told(harness: &Harness<Rolls, NoTarget>) -> Option<Option<UiId>> {
+fn told(harness: &Harness<Rolls>) -> Option<Option<UiId>> {
     harness.app().log.iter().rev().find_map(|message| match message {
         Message::Focus(id) => Some(id.clone()),
         _ => None,
@@ -285,7 +284,7 @@ fn told(harness: &Harness<Rolls, NoTarget>) -> Option<Option<UiId>> {
 }
 
 /// How many keys the roll used that sent a message.
-fn used(harness: &Harness<Rolls, NoTarget>) -> usize {
+fn used(harness: &Harness<Rolls>) -> usize {
     harness
         .app()
         .log
@@ -411,7 +410,7 @@ fn the_home_element_hears_keys_while_nothing_has_focus() {
 /// roll never hears it (section 6, rule 2).
 #[test]
 fn with_home_first_tab_from_nothing_reaches_the_home_element_first() {
-    let tabs = |harness: &Harness<Rolls, NoTarget>| {
+    let tabs = |harness: &Harness<Rolls>| {
         heard(harness)
             .iter()
             .filter(|event| matches!(event, CustomEvent::Key(KeyEvent::Pressed { key: Key::Tab, .. })))
@@ -443,9 +442,9 @@ fn a_declined_tab_reaches_the_home_element_once() {
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
-    let tabs = |harness: &Harness<Rolls, NoTarget>| {
+    let tabs = |harness: &Harness<Rolls>| {
         heard(harness)
             .iter()
             .filter(|event| matches!(event, CustomEvent::Key(KeyEvent::Pressed { key: Key::Tab, .. })))

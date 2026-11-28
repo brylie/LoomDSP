@@ -2,8 +2,8 @@
 //! with no display.
 
 use super::{
-    BACKEND_READ_LIMIT, Backend, Clipboard, Desktop, MAX_STUCK_READS, Native, READ_NOW_LIMIT, READS_BEFORE_RETRY,
-    Reader, System, WAYLAND_READ_LIMIT, answer, text_of,
+    BACKEND_READ_LIMIT, Backend, Clipboard, Desktop, MAX_STUCK_READS, Native, READS_BEFORE_RETRY, Reader, System,
+    WAYLAND_READ_LIMIT, answer, text_of,
 };
 use crate::effect::ClipboardText;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -66,15 +66,14 @@ fn a_refused_read_is_not_empty() {
     assert_eq!(read(&clipboard), ClipboardText::Refused);
 }
 
-/// Clones share one thread and one clipboard, and a synchronous read, for
-/// a toolkit bridge, waits for the same thread.
+/// Clones share one thread and one clipboard.
 #[test]
 fn clones_share_the_clipboard() {
     let fake = Fake::default();
     let clipboard = Clipboard::new(move || fake.clone());
     let other = clipboard.clone();
     other.write("filter".to_owned());
-    assert_eq!(clipboard.read_now(), ClipboardText::Text("filter".to_owned()));
+    assert_eq!(read(&clipboard), ClipboardText::Text("filter".to_owned()));
 }
 
 /// The text a read finds: `from_text` makes an empty or missing text
@@ -94,68 +93,7 @@ fn clipboard_text_from_and_to_text() {
 fn the_system_clipboard_holds_text() {
     let clipboard = Clipboard::system();
     clipboard.write("loom clipboard test".to_owned());
-    assert_eq!(
-        clipboard.read_now(),
-        ClipboardText::Text("loom clipboard test".to_owned())
-    );
-}
-
-/// A backend whose first read blocks until the test lets it go, as a
-/// clipboard another app holds would.
-struct Stuck {
-    release: mpsc::Receiver<()>,
-    first: bool,
-}
-
-impl Backend for Stuck {
-    fn get(&mut self) -> ClipboardText {
-        if std::mem::take(&mut self.first) {
-            let _ = self.release.recv();
-        }
-        ClipboardText::Text("late".to_owned())
-    }
-
-    fn set(&mut self, _text: String) {}
-}
-
-/// A synchronous read never freezes the window: with the clipboard stuck it
-/// answers `Refused` within its limit, and once the clipboard answers again
-/// the next read works. The late answer goes nowhere.
-#[test]
-fn a_stuck_clipboard_does_not_freeze_a_synchronous_read() {
-    let (release, released) = mpsc::channel();
-    let mut stuck = Some(Stuck {
-        release: released,
-        first: true,
-    });
-    let clipboard = Clipboard::new(move || {
-        stuck.take().unwrap_or_else(|| Stuck {
-            release: mpsc::channel().1,
-            first: false,
-        })
-    });
-    let started = std::time::Instant::now();
-    assert_eq!(clipboard.read_now(), ClipboardText::Refused);
-    let waited = started.elapsed();
-    assert!(waited >= READ_NOW_LIMIT, "it waited its limit: {waited:?}");
-    assert!(waited < READ_NOW_LIMIT * 8, "and not much more: {waited:?}");
-    release.send(()).unwrap();
-    assert_eq!(read(&clipboard), ClipboardText::Text("late".to_owned()));
-}
-
-/// What `arboard` gives becomes a `ClipboardText`: text is text, no text is
-/// empty, and any other failure, such as a clipboard another app holds, is
-/// refused, so the app says it could not read.
-#[test]
-fn arboards_answers_map_to_clipboard_text() {
-    assert_eq!(answer(Ok("osc".into())), ClipboardText::Text("osc".into()));
-    assert_eq!(answer(Ok(String::new())), ClipboardText::Empty);
-    assert_eq!(answer(Err(arboard::Error::ContentNotAvailable)), ClipboardText::Empty);
-    assert_eq!(answer(Err(arboard::Error::ClipboardOccupied)), ClipboardText::Refused);
-    assert_eq!(
-        answer(Err(arboard::Error::ClipboardNotSupported)),
-        ClipboardText::Refused
-    );
+    assert_eq!(read(&clipboard), ClipboardText::Text("loom clipboard test".to_owned()));
 }
 
 /// A backend that fails hard on its first read, as a panic in the system's
@@ -338,7 +276,7 @@ fn reads_against_a_stuck_clipboard_hold_one_helper() {
     let waited = started.elapsed();
     assert!(waited < BACKEND_READ_LIMIT, "at once, with no wait: {waited:?}");
     clipboard.write("later".to_owned());
-    assert_eq!(clipboard.read_now(), ClipboardText::Refused, "still held");
+    assert_eq!(read(&clipboard), ClipboardText::Refused, "still held");
     assert_eq!(shared.log(), ["read 0", "write 1"], "one read reached a backend");
     assert_eq!(shared.opened.load(Ordering::SeqCst), 2, "a reader and a writer");
     assert_eq!(*shared.text.lock().unwrap(), Some("later".to_owned()));

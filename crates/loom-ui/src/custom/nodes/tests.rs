@@ -11,7 +11,6 @@ use crate::event::{AccessEvent, DriverEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use accesskit::{ActionRequest, NodeId};
 use loom_ui_core::{Event, IdKey, IdTable, Point, PointerButton, PointerEvent, Rect, Size, UiId};
@@ -271,29 +270,29 @@ fn grids() -> Grids {
 
 /// A harness with the grid at (0, 0), 200 by 100, in a 400 by 300 window
 /// at scale 2, laid out.
-fn harness(app: Grids) -> Harness<Grids, NoTarget> {
+fn harness(app: Grids) -> Harness<Grids> {
     let mut window = WindowState::new(Size::new(400.0, 300.0));
     window.scale = 2.0;
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness.step(DriverEvent::Woken);
     harness
 }
 
 /// Sends `message`, then lays out.
-fn send(harness: &mut Harness<Grids, NoTarget>, message: Message) {
+fn send(harness: &mut Harness<Grids>, message: Message) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
 
 /// The tree's nodes, numbered from the app's table.
-fn tree(harness: &Harness<Grids, NoTarget>) -> AccessNodes {
+fn tree(harness: &Harness<Grids>) -> AccessNodes {
     let ids = &harness.app().ids;
     harness.runtime().access_nodes(&mut ids.borrow_mut())
 }
 
 /// The node number of `id` in the app's table.
-fn number(harness: &Harness<Grids, NoTarget>, id: &UiId) -> NodeId {
+fn number(harness: &Harness<Grids>, id: &UiId) -> NodeId {
     NodeId(harness.app().ids.borrow_mut().number(id))
 }
 
@@ -308,12 +307,12 @@ fn node(nodes: &AccessNodes, node: NodeId) -> &accesskit::Node {
 }
 
 /// How many times the runtime built the grid's nodes.
-fn builds(harness: &Harness<Grids, NoTarget>) -> u64 {
+fn builds(harness: &Harness<Grids>) -> u64 {
     harness.runtime().counts().custom_node_builds
 }
 
 /// A screen reader's `action` on the node of `id`.
-fn act(harness: &mut Harness<Grids, NoTarget>, id: &UiId, action: accesskit::Action) {
+fn act(harness: &mut Harness<Grids>, id: &UiId, action: accesskit::Action) {
     let target_node = number(harness, id);
     harness.step(DriverEvent::Accessibility(AccessEvent::Action(ActionRequest {
         action,
@@ -427,8 +426,7 @@ fn nodes_are_built_only_when_they_change() {
 fn a_change_is_told_to_the_app() {
     let mut harness = harness(grids());
     harness.step(DriverEvent::Woken);
-    let changed =
-        |harness: &Harness<Grids, NoTarget>| harness.app().log.iter().filter(|m| **m == Message::Changed).count();
+    let changed = |harness: &Harness<Grids>| harness.app().log.iter().filter(|m| **m == Message::Changed).count();
     let before = changed(&harness);
     send(&mut harness, Message::Nothing);
     assert_eq!(
@@ -454,15 +452,14 @@ fn a_deadline_the_change_notice_makes_due_ticks_in_its_turn() {
     let mut app = grids();
     app.due_when_changed = true;
     let mut harness = harness(app);
-    let ticks = |harness: &Harness<Grids, NoTarget>| {
+    let ticks = |harness: &Harness<Grids>| {
         harness
             .runtime()
             .custom::<GridState>(&grid())
             .map(|grid| grid.ticks)
             .expect("the grid's state")
     };
-    let notices =
-        |harness: &Harness<Grids, NoTarget>| harness.app().log.iter().filter(|m| **m == Message::Changed).count();
+    let notices = |harness: &Harness<Grids>| harness.app().log.iter().filter(|m| **m == Message::Changed).count();
     let (ticked, told) = (ticks(&harness), notices(&harness));
     // One turn, by hand, at a later moment: the cells change, the nodes are
     // built again, the notice runs, and its deadline ticks, all in it.
@@ -601,7 +598,7 @@ fn a_broken_node_is_reported() {
     let mut app = grids();
     app.broken = true;
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.runtime_mut().allow_mistakes();
     harness.lay_out(&mut Mono::default());
     assert_eq!(
@@ -631,7 +628,7 @@ fn parts_need_an_access_of_their_own() {
     let mut app = grids();
     app.plain = true;
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.runtime_mut().allow_mistakes();
     harness.lay_out(&mut Mono::default());
     assert_eq!(
@@ -642,7 +639,7 @@ fn parts_need_an_access_of_their_own() {
     app.plain = true;
     app.cells = Vec::new();
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     assert!(harness.runtime().custom_access_problems().is_empty());
 }

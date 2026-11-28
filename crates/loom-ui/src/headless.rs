@@ -15,7 +15,6 @@ use crate::app::{App, WindowSpec};
 use crate::driver::Driver;
 use crate::effect::{Choice, ClipboardText, FileRequest, Image, Job, NoGpu, Question, Reply, names};
 use crate::event::{DriverEvent, WindowState};
-use crate::routing::Target;
 use crate::runtime::{Next, Runtime};
 use crate::waker::Waker;
 use loom_ui_core::{Point, TextMeasure, UiId};
@@ -213,19 +212,19 @@ impl<M> Driver<M> for Headless {
 }
 
 /// A runtime driven by [`Headless`], with a clock the test moves.
-pub struct Harness<A: App, T> {
-    runtime: Runtime<A, T>,
+pub struct Harness<A: App> {
+    runtime: Runtime<A>,
     driver: Headless,
     now: Instant,
     next: Next,
 }
 
-impl<A: App, T: Target<A::Message>> Harness<A, T> {
-    /// Starts `app` routing to `target`, in a window that starts as
+impl<A: App> Harness<A> {
+    /// Starts `app` in a window that starts as
     /// `window`, with the clock at `start`. Runs the first turn, which
     /// reads the app's view, window spec, and deadline.
-    pub fn new(app: A, target: T, window: WindowState, start: Instant) -> Self {
-        let runtime = Runtime::new(app, target, window, Arc::new(|| {}));
+    pub fn new(app: A, window: WindowState, start: Instant) -> Self {
+        let runtime = Runtime::new(app, window, Arc::new(|| {}));
         let mut harness = Self {
             runtime,
             driver: Headless::new(),
@@ -315,10 +314,10 @@ impl<A: App, T: Target<A::Message>> Harness<A, T> {
         self.runtime.lay_out(text);
     }
 
-    /// The app, the target, and the panels, as a driver that draws holds
-    /// them ([`Runtime::parts`]): a layout through these settles the focus
-    /// as [`Harness::lay_out`] does, and owes the target any release.
-    pub fn parts(&mut self) -> (&A, &mut T, crate::Panels<'_, A>) {
+    /// The app and the panels, as a driver that draws holds them
+    /// ([`Runtime::parts`]): a layout through these settles the focus as
+    /// [`Harness::lay_out`] does.
+    pub fn parts(&mut self) -> (&A, crate::Panels<'_, A>) {
         self.runtime.parts()
     }
 
@@ -335,13 +334,13 @@ impl<A: App, T: Target<A::Message>> Harness<A, T> {
     }
 
     /// The runtime.
-    pub fn runtime(&self) -> &Runtime<A, T> {
+    pub fn runtime(&self) -> &Runtime<A> {
         &self.runtime
     }
 
     /// The runtime, to change for a test.
     #[cfg(test)]
-    pub(crate) fn runtime_mut(&mut self) -> &mut Runtime<A, T> {
+    pub(crate) fn runtime_mut(&mut self) -> &mut Runtime<A> {
         &mut self.runtime
     }
 

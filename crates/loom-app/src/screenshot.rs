@@ -402,7 +402,7 @@ pub fn run_window(args: &crate::Args, path: &Path) -> Result<(), String> {
 pub(crate) fn window_pixels(app: crate::App, offscreen: &mut Offscreen, logical: Size, scale: f32) -> Option<Vec<u8>> {
     let text = std::cell::RefCell::new(loom_ui::paint::Typesetter::new());
     let mut runtime = window_runtime(app, logical, scale, &text);
-    let (_, _, mut panels) = runtime.parts();
+    let (_, mut panels) = runtime.parts();
     offscreen.window(&mut panels, &text, logical, scale)
 }
 
@@ -414,7 +414,7 @@ fn window_runtime(
     logical: Size,
     scale: f32,
     text: &std::cell::RefCell<loom_ui::paint::Typesetter>,
-) -> loom_ui::Runtime<crate::App, crate::layers::NoToolkit> {
+) -> loom_ui::Runtime<crate::App> {
     let mut window = loom_ui::WindowState::new(logical);
     window.scale = scale;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -423,7 +423,7 @@ fn window_runtime(
     let wake = std::sync::Arc::new(move || {
         woken.fetch_add(1, Ordering::SeqCst);
     });
-    let mut runtime = loom_ui::Runtime::new(app, crate::layers::NoToolkit, window, wake);
+    let mut runtime = loom_ui::Runtime::new(app, window, wake);
     let mut driver = loom_ui::headless::Headless::new();
     let now = std::time::Instant::now();
     // As the `Ui` harness settles a window: the first turn builds the view,

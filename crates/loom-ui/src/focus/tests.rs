@@ -6,13 +6,12 @@
 use super::FocusStep;
 use crate::access::{Access, Action, Role, States, Value};
 use crate::app::{App, Context, InputState, WindowSpec};
-use crate::effect::{Effects, FocusTarget, Selection};
+use crate::effect::Effects;
 use crate::element::{Element, Length};
 use crate::event::{AccessEvent, DriverEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::{NoTarget, Routed, Target};
 use crate::view::{Layer, View};
 use accesskit::{ActionRequest, NodeId, Role as KitRole};
 use loom_ui_core::{Code, Event, IdTable, Key, KeyEvent, Modifiers, Point, Rect, Size, UiId};
@@ -214,9 +213,9 @@ fn id(panel: &str, key: &str) -> UiId {
 }
 
 /// A harness showing `panels` in a 400 by 200 window, laid out.
-fn showing(panels: Vec<Panel>) -> Harness<Panels, NoTarget> {
+fn showing(panels: Vec<Panel>) -> Harness<Panels> {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Panels::default(), window, Instant::now());
     harness.send(Message::Show(panels));
     harness.lay_out(&mut Mono::default());
     harness
@@ -387,20 +386,6 @@ fn tab_past_the_last_stop_clears_the_ring_and_redraws() {
     assert_eq!(harness.runtime().focus_ring(), None);
 }
 
-/// A press on one of the runtime's stops takes the focus from the target,
-/// so only one element has it (rule 1).
-#[test]
-fn a_press_takes_the_focus_from_the_target() {
-    let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), Toolkit::default(), window, Instant::now());
-    harness.send(Message::Show(vec![panel("bar", row(&["a"]))]));
-    harness.lay_out(&mut Mono::default());
-    harness.send(Message::Focus(UiId::panel("inspector").with("name")));
-    assert!(harness.runtime().target().focused.is_some());
-    assert_eq!(harness.focus_at(Point::new(2.0, 2.0)), Some(id("bar", "a")));
-    assert_eq!(harness.runtime().target().focused, None, "the target let go");
-}
-
 /// A focus effect on an element of the runtime's that is no stop, such as
 /// a label, leaves the focus where it was after the layout.
 #[test]
@@ -483,115 +468,36 @@ fn a_focus_effect_on_a_stop_focuses_it() {
     assert_eq!(harness.app().focused_in_update, Some(id("bar", "b")));
 }
 
-/// A target that keeps the focus a toolkit's element has, and records each
-/// focus effect it is given.
-#[derive(Default)]
-struct Toolkit {
-    focused: Option<UiId>,
-    told: Vec<FocusTarget>,
-    /// The focus it had when each input event reached it.
-    heard_with: Vec<Option<UiId>>,
+/// The context: an update reads a focus an earlier message's effect set in
+/// the same batch, one turn (section 2, the context).
+#[test]
+fn update_reads_a_focus_set_earlier_in_the_same_batch() {
+    let mut harness = showing(vec![panel("bar", row(&["a", "b"]))]);
+    let waker = harness.runtime().waker();
+    waker.send(Message::Focus(id("bar", "b")));
+    waker.send(Message::Describe);
+    harness.step(DriverEvent::Woken);
+    assert_eq!(harness.app().focused_in_update, Some(id("bar", "b")));
 }
 
-impl Target<Message> for Toolkit {
-    fn input(&mut self, _event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<Message>) -> Routed {
-        self.heard_with.push(self.focused.clone());
-        Routed::Passed
-    }
-
-    fn focus(&mut self, target: &FocusTarget, _select: Selection) {
-        self.focused = match target {
-            FocusTarget::Element(id) => Some(id.clone()),
-            _ => None,
-        };
-        self.told.push(target.clone());
-    }
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        self.focused.clone()
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
-/// A focus effect on an element of a panel opened in the same turn cannot
-/// be told from a toolkit's yet, so the target hears it, as before. The
-/// next layout finds it is a stop here, and takes the focus from the
-/// target (rule 1). A focus effect that no stop has is the target's alone.
+/// A focus effect on an element of a panel opened in the same turn waits:
+/// the next layout finds it is a stop, and takes the focus. A focus effect
+/// that no stop has clears the focus, and no later layout takes it (rule 2).
 #[test]
 fn a_focus_effect_waits_for_its_panel_to_be_laid_out() {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), Toolkit::default(), window, Instant::now());
+    let mut harness = Harness::new(Panels::default(), window, Instant::now());
     harness.send(Message::ShowAndFocus(vec![panel("bar", row(&["a"]))], id("bar", "a")));
     assert_eq!(harness.runtime().focused(), None, "not laid out yet");
     harness.lay_out(&mut Mono::default());
     assert_eq!(harness.runtime().focused(), Some(&id("bar", "a")));
     assert!(harness.runtime().focus_ring().is_some());
-    assert_eq!(harness.runtime().target().focused, None, "the target let it go");
 
     let field = UiId::panel("inspector").with("name");
-    harness.send(Message::Focus(field.clone()));
-    harness.lay_out(&mut Mono::default());
-    assert_eq!(harness.runtime().focused(), None);
-    assert_eq!(harness.runtime().target().focused, Some(field));
-}
-
-/// A focus effect on a toolkit's element that no panel here ever lays out
-/// stays the toolkit's: after the next layout the target still has it, and
-/// nothing told it to let go.
-#[test]
-fn a_toolkit_focus_is_left_alone_after_the_layout() {
-    let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), Toolkit::default(), window, Instant::now());
-    harness.send(Message::Show(vec![panel("bar", row(&["a"]))]));
-    harness.lay_out(&mut Mono::default());
-    let field = UiId::panel("inspector").with("name");
-    harness.send(Message::Focus(field.clone()));
+    harness.send(Message::Focus(field));
     harness.lay_out(&mut Mono::default());
     harness.lay_out(&mut Mono::default());
-    let target = harness.runtime().target();
-    assert_eq!(target.focused, Some(field.clone()));
-    assert_eq!(
-        target.told,
-        [FocusTarget::Element(field)],
-        "told once, and never Nothing"
-    );
-    assert_eq!(harness.runtime().focused(), None);
-}
-
-/// Rule 4: an overlay saves the focus the turn it opens in starts with,
-/// after the runtime heard that the target took the focus since the last
-/// turn. So it saves nothing of the runtime's, and closing it takes no
-/// focus from the target.
-#[test]
-fn an_overlay_never_saves_a_focus_the_target_took() {
-    let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), Toolkit::default(), window, Instant::now());
-    harness.send(Message::Show(vec![
-        panel("bar", row(&["a"])),
-        (UiId::panel("menu"), Layer::Overlays, row(&["item"])),
-    ]));
-    harness.lay_out(&mut Mono::default());
-    harness.send(Message::Focus(id("bar", "a")));
-    assert_eq!(harness.runtime().focused(), Some(&id("bar", "a")));
-    // Between turns, the toolkit's own field takes the focus, as a press
-    // on it does.
-    let field = UiId::panel("inspector").with("name");
-    harness.runtime_mut().target_mut().focused = Some(field.clone());
-    // An overlay that leaves the focus where it is opens, then closes.
-    harness.send(Message::Input(Layer::Overlays));
-    harness.send(Message::Input(Layer::Canvas));
-    harness.lay_out(&mut Mono::default());
-    assert_ne!(
-        harness.runtime().focused(),
-        Some(&id("bar", "a")),
-        "the focus the target took is not given back"
-    );
-    assert_eq!(harness.runtime().target().focused, Some(field), "the toolkit keeps it");
+    assert_eq!(harness.runtime().focused(), None, "dropped");
 }
 
 /// Rule 2, as Brylie decided 2026-11-16: Tab passes over a turned-off
@@ -804,7 +710,7 @@ fn the_nodes_come_from_the_elements() {
         scale: 2.0,
         ..WindowState::new(Size::new(400.0, 200.0))
     };
-    let mut harness = Harness::new(Panels::default(), NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Panels::default(), window, Instant::now());
     harness.send(Message::Show(vec![
         panel("toolbar", toolbar),
         panel("tools", Element::row([volume])),
@@ -908,27 +814,25 @@ fn a_press_outside_a_clip_focuses_nothing() {
 
 /// A layout through the driver's parts settles the focus as the runtime's
 /// own does: a focus whose element went falls back, and a focus that waited
-/// for its layout is taken. The target cannot be reached through the parts,
-/// so it lets go of its focus at the start of the next turn, before that
-/// turn's key reaches it (section 6, rule 1).
+/// for its layout is taken, before the next turn's key.
 #[test]
 fn a_layout_through_the_parts_settles_the_focus_before_the_next_key() {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Panels::default(), Toolkit::default(), window, Instant::now());
+    let mut harness = Harness::new(Panels::default(), window, Instant::now());
     harness.send(Message::Show(vec![panel("bar", row(&["a", "b"]))]));
-    harness.parts().2.lay_out(&mut Mono::default());
+    harness.parts().1.lay_out(&mut Mono::default());
     harness.focus_at(Point::new(10.0, 2.0));
     harness.send(Message::Show(vec![panel("bar", row(&["a"]))]));
-    harness.parts().2.lay_out(&mut Mono::default());
+    harness.parts().1.lay_out(&mut Mono::default());
     assert_eq!(harness.runtime().focused(), Some(&id("bar", "a")), "it fell back");
 
     harness.send(Message::Focus(UiId::panel("inspector").with("name")));
-    assert!(harness.runtime().target().focused.is_some(), "the toolkit's field");
+    assert_eq!(harness.runtime().focused(), None, "an ID no panel holds");
     harness.send(Message::ShowAndFocus(
         vec![panel("bar", row(&["a", "c"]))],
         id("bar", "c"),
     ));
-    harness.parts().2.lay_out(&mut Mono::default());
+    harness.parts().1.lay_out(&mut Mono::default());
     assert_eq!(harness.runtime().focused(), Some(&id("bar", "c")), "taken");
     harness.step(DriverEvent::Input {
         event: Event::Key(KeyEvent::Pressed {
@@ -940,9 +844,11 @@ fn a_layout_through_the_parts_settles_the_focus_before_the_next_key() {
         }),
         pointer: None,
     });
-    let target = harness.runtime().target();
-    assert_eq!(target.heard_with, [None], "let go before the key reached it");
-    assert_eq!(target.told.last(), Some(&FocusTarget::Nothing));
+    assert_eq!(
+        harness.runtime().focused(),
+        Some(&id("bar", "c")),
+        "the key found it there"
+    );
 }
 
 /// Section 7, as decided for PR 2: a focus the layout settles reaches the
@@ -975,7 +881,7 @@ fn every_focus_move_is_reported_once() {
         reports: true,
         ..Panels::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.send(Message::Show(vec![panel("bar", row(&["a", "b"]))]));
     harness.lay_out(&mut Mono::default());
     harness.focus_at(Point::new(2.0, 2.0));
@@ -989,7 +895,7 @@ fn every_focus_move_is_reported_once() {
     harness.send(Message::Focus(id("bar", "a")));
     assert_eq!(harness.app().moves.last(), Some(&Some(id("bar", "a"))), "an effect");
     harness.send(Message::Show(vec![panel("bar", row(&["b"]))]));
-    harness.parts().2.lay_out(&mut Mono::default());
+    harness.parts().1.lay_out(&mut Mono::default());
     harness.step(DriverEvent::Woken);
     assert_eq!(harness.app().moves.last(), Some(&Some(id("bar", "b"))), "a settle");
     assert_eq!(harness.app().moves.len(), 4, "each once");
@@ -1007,7 +913,7 @@ fn a_report_answered_with_a_focus_effect_settles() {
         redirect: Some((id("bar", "a"), id("bar", "b"))),
         ..Panels::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.send(Message::Show(vec![panel("bar", row(&["a", "b"]))]));
     harness.lay_out(&mut Mono::default());
     harness.focus_at(Point::new(2.0, 2.0));
@@ -1023,7 +929,7 @@ enum Heard {
     Focus(UiId),
     /// The runtime reported its focus here.
     Moved(Option<UiId>),
-    /// A key reached the target.
+    /// A key press reached the app's shortcuts.
     Key,
 }
 
@@ -1065,29 +971,12 @@ impl App for Copy {
     fn focus_moved(&self, focus: Option<&UiId>) -> Option<Heard> {
         Some(Heard::Moved(focus.cloned()))
     }
-}
 
-/// A target that turns every key into `Heard::Key`.
-struct Keys;
-
-impl Target<Heard> for Keys {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, out: &mut Vec<Heard>) -> Routed {
-        if matches!(event, Event::Key(_)) {
-            out.push(Heard::Key);
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Heard> {
+        match key {
+            KeyEvent::Pressed { .. } => vec![Heard::Key],
+            _ => Vec::new(),
         }
-        Routed::Passed
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
     }
 }
 
@@ -1103,7 +992,6 @@ fn a_report_waiting_in_the_queue_runs_before_the_next_key() {
             copy: None,
             heard: Vec::new(),
         },
-        Keys,
         WindowState::new(Size::new(400.0, 200.0)),
         std::sync::Arc::new(|| {}),
     );
@@ -1306,7 +1194,6 @@ fn a_report_runs_between_two_messages_of_one_turn() {
             copy: None,
             heard: Vec::new(),
         },
-        Keys,
         WindowState::new(Size::new(400.0, 200.0)),
         std::sync::Arc::new(|| {}),
     );
@@ -1336,7 +1223,7 @@ fn an_older_focus_report_never_follows_a_newer_one() {
         reports: true,
         ..Panels::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.send(Message::Show(vec![
         panel("bar", row(&["a", "b"])),
         (UiId::panel("menu"), Layer::Overlays, row(&["item"])),
@@ -1365,77 +1252,6 @@ fn an_older_focus_report_never_follows_a_newer_one() {
     );
 }
 
-/// `Runtime::deliver` runs its message alone: a focus report the last
-/// turn left waits for the next turn, as queued messages do, and the app
-/// hears it then.
-#[test]
-fn deliver_leaves_a_waiting_focus_report_for_the_next_turn() {
-    let window = WindowState::new(Size::new(400.0, 200.0));
-    let app = Panels {
-        reports: true,
-        ..Panels::default()
-    };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
-    harness.send(Message::Show(vec![
-        panel("bar", row(&["a", "b"])),
-        (UiId::panel("menu"), Layer::Overlays, row(&["item"])),
-    ]));
-    harness.lay_out(&mut Mono::default());
-    harness.send(Message::Focus(id("bar", "a")));
-    harness.send(Message::Input(Layer::Overlays));
-    harness.send(Message::Focus(id("menu", "item")));
-    let mut driver = crate::headless::Headless::new();
-    harness.runtime().waker().send(Message::Input(Layer::Canvas));
-    let _ = harness
-        .runtime_mut()
-        .handle(DriverEvent::Woken, Instant::now(), &mut driver);
-    let heard = harness.app().moves.len();
-    let next = harness
-        .runtime_mut()
-        .deliver(Message::Mark, Instant::now(), &mut driver);
-    assert_eq!(harness.app().moves.len(), heard, "deliver ran its message alone");
-    assert!(next.again, "the report waits for the next turn");
-    harness.step(DriverEvent::Woken);
-    assert_eq!(harness.app().moves[heard..], [Some(id("bar", "a"))], "heard then");
-}
-
-/// A message `Runtime::deliver` runs that moves the focus reports the
-/// newer move in its turn, so the report the last turn left is dropped,
-/// never heard after it.
-#[test]
-fn deliver_drops_a_waiting_report_its_turn_overtook() {
-    let window = WindowState::new(Size::new(400.0, 200.0));
-    let app = Panels {
-        reports: true,
-        ..Panels::default()
-    };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
-    harness.send(Message::Show(vec![
-        panel("bar", row(&["a", "b"])),
-        (UiId::panel("menu"), Layer::Overlays, row(&["item"])),
-    ]));
-    harness.lay_out(&mut Mono::default());
-    harness.send(Message::Focus(id("bar", "a")));
-    harness.send(Message::Input(Layer::Overlays));
-    harness.send(Message::Focus(id("menu", "item")));
-    let mut driver = crate::headless::Headless::new();
-    harness.runtime().waker().send(Message::Input(Layer::Canvas));
-    let _ = harness
-        .runtime_mut()
-        .handle(DriverEvent::Woken, Instant::now(), &mut driver);
-    let heard = harness.app().moves.len();
-    let _ = harness
-        .runtime_mut()
-        .deliver(Message::Focus(id("bar", "b")), Instant::now(), &mut driver);
-    harness.step(DriverEvent::Woken);
-    assert_eq!(harness.runtime().focused(), Some(&id("bar", "b")));
-    assert_eq!(
-        harness.app().moves[heard..],
-        [Some(id("bar", "b"))],
-        "the newer move alone"
-    );
-}
-
 /// A message that waited in the queue while a turn moved the focus runs
 /// after the app hears of the move, never with the app's copy of the
 /// focus behind the runtime's. Found in plan 3.2, row 4d: a file dialog's
@@ -1448,7 +1264,7 @@ fn a_focus_report_runs_before_a_message_that_waited() {
         reports: true,
         ..Panels::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.send(Message::Show(vec![panel("bar", row(&["a", "b"]))]));
     harness.lay_out(&mut Mono::default());
     harness.send(Message::FocusAndMark(id("bar", "a")));
@@ -1488,7 +1304,7 @@ fn unfocus_lets_go_and_the_app_hears_of_it() {
         reports: true,
         ..Panels::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.send(Message::Show(vec![panel("bar", row(&["a", "b"]))]));
     harness.lay_out(&mut Mono::default());
     harness.send(Message::Focus(id("bar", "a")));

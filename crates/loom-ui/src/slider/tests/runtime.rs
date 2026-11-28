@@ -13,9 +13,7 @@ use crate::event::{AccessEvent, DriverEvent};
 use crate::headless::Harness;
 use crate::slider::Slider;
 use crate::view::Layer;
-use crate::window::scroll::tests::{
-    Message, Shown, Toolkit, id, key, list_panel, pointer, shifted, showing, step, stop,
-};
+use crate::window::scroll::tests::{Message, Shown, id, key, list_panel, pointer, shifted, showing, step, stop};
 use accesskit::ActionRequest;
 use loom_ui_core::{Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, UiId};
 use std::time::Duration;
@@ -92,7 +90,7 @@ fn modifiers(modifiers: Modifiers) -> DriverEvent {
 /// Asserts the app heard `expected` from the slider, positions to a
 /// millionth.
 #[track_caller]
-fn assert_slid(harness: &Harness<Shown, Toolkit>, expected: &[(f32, crate::SlidePhase)]) {
+fn assert_slid(harness: &Harness<Shown>, expected: &[(f32, crate::SlidePhase)]) {
     let got: Vec<(f32, crate::SlidePhase)> = harness
         .app()
         .slid
@@ -111,7 +109,7 @@ fn assert_slid(harness: &Harness<Shown, Toolkit>, expected: &[(f32, crate::Slide
 }
 
 /// Tab to the slider, past the stop before it.
-fn tab_in(harness: &mut Harness<Shown, Toolkit>) {
+fn tab_in(harness: &mut Harness<Shown>) {
     step(harness, key(Key::Tab));
     step(harness, key(Key::Tab));
     assert_eq!(harness.runtime().focused(), Some(&level()));
@@ -152,20 +150,20 @@ fn shift_home_end_and_page_keys() {
         &[(0.5, Start), (0.501, Move), (1.0, Move), (0.9, Move), (0.0, Move)],
     );
     assert!(
-        !harness.runtime().target().keys.contains(&Key::End),
+        !harness.app().unclaimed.borrow().contains(&Key::End),
         "the slider took its keys"
     );
 }
 
 /// A key the slider does not take, such as Space, goes on, here to the
-/// toolkit, as there is no container around it.
+/// app's shortcuts, as there is no container around it.
 #[test]
 fn space_is_not_the_sliders() {
     let mut harness = showing(one);
     tab_in(&mut harness);
     step(&mut harness, key(Key::Space));
     assert!(harness.app().slid.is_empty());
-    assert!(harness.runtime().target().keys.contains(&Key::Space));
+    assert!(harness.app().unclaimed.borrow().contains(&Key::Space));
 }
 
 /// Focus leaving the slider ends its group of keys at once.

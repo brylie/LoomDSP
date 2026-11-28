@@ -14,8 +14,7 @@
 
 use loom_ui::effect::{Choice, FileRequest, Image, Job, NoGpu, Question, Reply};
 use loom_ui::{
-    App, Context, Deadline, Driver, DriverEvent, Effects, Layer, NoTarget, Runtime, View, Waker, WindowSpec,
-    WindowState,
+    App, Context, Deadline, Driver, DriverEvent, Effects, Layer, Runtime, View, Waker, WindowSpec, WindowState,
 };
 use loom_ui_core::{Size, UiId};
 use std::path::PathBuf;
@@ -144,7 +143,6 @@ fn main() {
     };
     let mut runtime = Runtime::new(
         app,
-        NoTarget,
         WindowState::new(Size::new(80.0, 24.0)),
         Arc::new(move || main_thread.unpark()),
     );

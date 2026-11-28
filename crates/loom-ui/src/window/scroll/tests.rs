@@ -10,19 +10,19 @@
 
 use crate::access::{Access, Action, Role, Value};
 use crate::app::{App, Context, WindowSpec};
-use crate::effect::{Effects, FocusTarget, Selection};
+use crate::effect::Effects;
 use crate::element::{Element, Length, ScrollStyle};
 use crate::event::{AccessEvent, DriverEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::{Routed, Target};
 use crate::view::{Layer, View};
 use accesskit::{ActionData, ActionRequest, NodeId};
 use loom_ui_core::{
     Code, Color, Event, IdTable, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size,
     UiId,
 };
+use std::cell::RefCell;
 use std::time::Instant;
 
 /// The scroll style the tests use: the app's tokens, with a 4 px ring and
@@ -94,6 +94,8 @@ pub(crate) struct Shown {
     pub(crate) notices: usize,
     /// Every root told its anchor stopped showing, in order.
     pub(crate) hidden: Vec<UiId>,
+    /// Every key pressed that reached the app's shortcuts: nothing took it.
+    pub(crate) unclaimed: RefCell<Vec<Key>>,
 }
 
 impl App for Shown {
@@ -135,6 +137,13 @@ impl App for Shown {
             title: "Scroll".into(),
             min_size: None,
         }
+    }
+
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Message> {
+        if let KeyEvent::Pressed { key, .. } = key {
+            self.unclaimed.borrow_mut().push(*key);
+        }
+        Vec::new()
     }
 
     fn clicked(&self, id: &UiId) -> Option<Message> {
@@ -181,51 +190,8 @@ impl App for Shown {
     }
 }
 
-/// A target that stands for the toolkit: it passes every event on, and
-/// records what it was asked to scroll.
-#[derive(Default)]
-pub(crate) struct Toolkit {
-    /// Every element it was asked to bring into view.
-    pub(crate) scrolled: Vec<UiId>,
-    /// Every key pressed that reached it.
-    pub(crate) keys: Vec<Key>,
-    /// An element of its own with the keys, as an Iced field would hold
-    /// them; none unless a test gives it one.
-    pub(crate) holds: Option<UiId>,
-    /// How many times the runtime told it to let go of its focus.
-    pub(crate) released: usize,
-}
-
-impl Target<Message> for Toolkit {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<Message>) -> Routed {
-        if let Event::Key(KeyEvent::Pressed { key, .. }) = event {
-            self.keys.push(*key);
-        }
-        Routed::Passed
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, id: &UiId) {
-        self.scrolled.push(id.clone());
-    }
-
-    fn focused(&self) -> Option<UiId> {
-        self.holds.clone()
-    }
-
-    fn release_focus(&mut self) {
-        self.released += 1;
-        self.holds = None;
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// A harness showing what `build` makes in a 400 by 200 window, laid out.
-pub(crate) fn showing(build: Build) -> Harness<Shown, Toolkit> {
+pub(crate) fn showing(build: Build) -> Harness<Shown> {
     let app = Shown {
         build,
         version: 0,
@@ -239,15 +205,16 @@ pub(crate) fn showing(build: Build) -> Harness<Shown, Toolkit> {
         count_notices: false,
         notices: 0,
         hidden: Vec::new(),
+        unclaimed: RefCell::default(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, Toolkit::default(), window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
 
 /// Runs `event` and lays the window out, as a driver does before it draws.
-pub(crate) fn step(harness: &mut Harness<Shown, Toolkit>, event: DriverEvent) {
+pub(crate) fn step(harness: &mut Harness<Shown>, event: DriverEvent) {
     harness.step(event);
     harness.lay_out(&mut Mono::default());
 }
@@ -291,7 +258,7 @@ pub(crate) fn pointer(event: PointerEvent, point: Point) -> DriverEvent {
 }
 
 /// A left press and release at `point`: a click.
-pub(crate) fn click(harness: &mut Harness<Shown, Toolkit>, point: Point) {
+pub(crate) fn click(harness: &mut Harness<Shown>, point: Point) {
     step(harness, pointer(PointerEvent::Pressed(PointerButton::Left), point));
     step(harness, pointer(PointerEvent::Released(PointerButton::Left), point));
 }
@@ -388,19 +355,19 @@ fn with_slider(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 }
 
 /// How far the container with UI ID `id` is scrolled.
-fn offset(harness: &Harness<Shown, Toolkit>, id: &UiId) -> f32 {
+fn offset(harness: &Harness<Shown>, id: &UiId) -> f32 {
     harness.runtime().scroll_offset(id).expect("a scroll container").0
 }
 
 /// The viewport of the list container: its bounds less the 10 px gutter.
-fn viewport(harness: &Harness<Shown, Toolkit>) -> Rect {
+fn viewport(harness: &Harness<Shown>) -> Rect {
     let bounds = harness.runtime().bounds(&list()).expect("the list");
     Rect::new(bounds.position(), Size::new(bounds.width - 10.0, bounds.height))
 }
 
 /// The focused element's ring, as far as it reaches (4 px), is wholly
 /// inside the list's viewport, so no part of it is cut.
-fn assert_ring_shows(harness: &Harness<Shown, Toolkit>) {
+fn assert_ring_shows(harness: &Harness<Shown>) {
     let (focus, bounds) = harness.runtime().focus_ring().expect("a ring");
     let ring = Rect::new(
         Point::new(bounds.x - 4.0, bounds.y - 4.0),
@@ -635,23 +602,21 @@ fn focus_already_in_view_scrolls_nothing() {
 }
 
 /// `Effects::scroll_into_view` on the runtime's element scrolls its
-/// container, as a focus move does; on a toolkit's part, it reaches the
-/// target as before. A focus effect brings its element into view too.
+/// container, as a focus move does; on an ID the window does not hold, it
+/// is dropped (section 6, rule 2). A focus effect brings its element into
+/// view too.
 #[test]
-fn scroll_into_view_is_ours_for_our_elements_and_the_targets_otherwise() {
+fn scroll_into_view_scrolls_our_elements_and_drops_the_rest() {
     let mut harness = showing(ten_stops);
     step(&mut harness, DriverEvent::Woken);
     harness.send(Message::Reveal(id("rows").with("s9")));
     harness.lay_out(&mut Mono::default());
     assert_eq!(offset(&harness, &list()), 68.0);
-    assert!(
-        harness.runtime().target().scrolled.is_empty(),
-        "the target heard nothing"
-    );
 
-    let theirs = UiId::panel("inspector").with("cutoff");
-    harness.send(Message::Reveal(theirs.clone()));
-    assert_eq!(harness.runtime().target().scrolled, [theirs]);
+    let missing = UiId::panel("inspector").with("cutoff");
+    harness.send(Message::Reveal(missing));
+    harness.lay_out(&mut Mono::default());
+    assert_eq!(offset(&harness, &list()), 68.0, "dropped: nothing moved");
 
     harness.send(Message::Focus(id("rows").with("s0")));
     harness.lay_out(&mut Mono::default());
@@ -797,29 +762,12 @@ fn a_parts_bounds_are_cut_by_the_container() {
     assert_eq!(shown.y0, 68.0 - 48.0);
 }
 
-/// While the thumb is held, a toolkit that routes before the turn is kept
-/// from every pointer event, wherever the pointer goes, so it hovers
-/// nothing under the drag; after the release it hears them again.
-#[test]
-fn a_held_thumb_keeps_the_pointer_from_the_toolkit() {
-    let mut harness = showing(ten_rows);
-    let far = Point::new(200.0, 150.0);
-    let moved = Event::Pointer(PointerEvent::Moved);
-    step(
-        &mut harness,
-        pointer(PointerEvent::Pressed(PointerButton::Left), Point::new(395.0, 10.0)),
-    );
-    assert!(harness.parts().2.over_target(&moved, far), "held");
-    step(&mut harness, pointer(PointerEvent::Released(PointerButton::Left), far));
-    assert!(!harness.parts().2.over_target(&moved, far), "let go");
-}
-
 /// The ring colour the painted-ring test looks for, unlike anything else.
 const RING: Color = Color::rgb(0.0, 1.0, 0.0);
 
 /// The focus ring as painted in the panels layer, 2 px wide and 2 px out,
 /// and the layer it was painted in, cut to that rectangle.
-fn painted_ring(harness: &mut Harness<Shown, Toolkit>) -> (Rect, Rect) {
+fn painted_ring(harness: &mut Harness<Shown>) -> (Rect, Rect) {
     let style = crate::paint::PanelStyle {
         text: Color::WHITE,
         caret: Color::WHITE,
@@ -841,7 +789,7 @@ fn painted_ring(harness: &mut Harness<Shown, Toolkit>) -> (Rect, Rect) {
     };
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &style);
     let painted = recorder.painted;
     let at = painted
@@ -994,8 +942,8 @@ fn a_root_under_an_element_near_the_corner_stays_inside_the_window() {
 #[test]
 fn a_part_shows_what_its_scroll_container_leaves_in_view() {
     let mut harness = showing(ten_stops);
-    let shown = |harness: &Harness<Shown, Toolkit>, key: &str| harness.runtime().shown_bounds(&id("rows").with(key));
-    let laid = |harness: &Harness<Shown, Toolkit>, key: &str| harness.runtime().bounds(&id("rows").with(key));
+    let shown = |harness: &Harness<Shown>, key: &str| harness.runtime().shown_bounds(&id("rows").with(key));
+    let laid = |harness: &Harness<Shown>, key: &str| harness.runtime().bounds(&id("rows").with(key));
     assert_eq!(shown(&harness, "s0"), laid(&harness, "s0"), "wholly in view");
     assert_eq!(shown(&harness, "s9"), None, "scrolled out of view");
     assert!(laid(&harness, "s9").is_some(), "though it is laid out");

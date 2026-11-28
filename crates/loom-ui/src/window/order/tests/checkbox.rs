@@ -9,7 +9,7 @@ use crate::event::{AccessEvent, DriverEvent};
 use crate::headless::Harness;
 use crate::layout::tests::STYLE;
 use crate::view::Layer;
-use crate::window::scroll::tests::{Message, Shown, Toolkit, click, id, key, list_panel, showing, step};
+use crate::window::scroll::tests::{Message, Shown, click, id, key, list_panel, showing, step};
 use accesskit::{ActionRequest, Toggled};
 use loom_ui_core::{Code, Event, Key, KeyEvent, Point, UiId};
 
@@ -39,7 +39,7 @@ fn space_up() -> DriverEvent {
 }
 
 /// Tab past the field to the check box.
-fn tab_in(harness: &mut Harness<Shown, Toolkit>) {
+fn tab_in(harness: &mut Harness<Shown>) {
     step(harness, key(Key::Tab));
     step(harness, key(Key::Tab));
     assert_eq!(harness.runtime().focused(), Some(&follow()));

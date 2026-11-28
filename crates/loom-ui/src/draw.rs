@@ -50,8 +50,8 @@ use crate::waker::Waker;
 use crate::window::Window;
 use loom_ui_core::{Color, Point, Rect, Size, TextMeasure, UiId, Vector};
 
-/// The window's panels, lent to a driver's drawing code with the app and
-/// the target ([`Runtime::parts`](crate::Runtime::parts)): it lays them out
+/// The window's panels, lent to a driver's drawing code with the app
+/// ([`Runtime::parts`](crate::Runtime::parts)): it lays them out
 /// and paints them, with the typesetter it draws text with.
 pub struct Panels<'a, A: App> {
     pub(crate) window: &'a mut Window,
@@ -115,8 +115,7 @@ impl<A: App> Panels<'_, A> {
 
     /// Lays out what changed since the last call, and settles the focus
     /// on what is laid out, as [`Runtime::lay_out`](crate::Runtime::lay_out)
-    /// does. When that gives one of the runtime's elements the focus, the
-    /// routing target lets go of its own before the runtime routes again.
+    /// does.
     pub fn lay_out(&mut self, text: &mut dyn TextMeasure) {
         let laid = self.window.lay_out(self.size, text);
         self.counts.panels_laid_out += laid.panels;

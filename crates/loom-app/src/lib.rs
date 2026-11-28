@@ -294,7 +294,6 @@ pub fn run() -> Result<(), loom_ui::shell::Error> {
     app.remember_opened_at_start(&args);
     let result = loom_ui::shell::run(
         app,
-        crate::layers::NoToolkit,
         layers::AppLayers::new(),
         services::AppServices,
         loom_ui::shell::Options {

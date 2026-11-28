@@ -12,9 +12,7 @@
 use loom_ui::access::{Access, Role};
 use loom_ui::headless::Harness;
 use loom_ui::paint::Typesetter;
-use loom_ui::{
-    App, Context, DriverEvent, Effects, Element, FieldEvent, Layer, Length, NoTarget, View, WindowSpec, WindowState,
-};
+use loom_ui::{App, Context, DriverEvent, Effects, Element, FieldEvent, Layer, Length, View, WindowSpec, WindowState};
 use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, Size, TextStyle, UiId, Weight};
 use std::time::Instant;
 
@@ -122,7 +120,7 @@ fn shortcut() -> Modifiers {
 fn main() {
     let mut text = Typesetter::new();
     let window = WindowState::new(Size::new(320.0, 80.0));
-    let mut harness = Harness::new(Example::default(), NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Example::default(), window, Instant::now());
     harness.lay_out(&mut text);
     harness.send(Message::Focus);
     harness.lay_out(&mut text);

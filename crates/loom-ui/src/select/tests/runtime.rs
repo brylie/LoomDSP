@@ -19,7 +19,7 @@ use crate::layout::tests::STYLE;
 use crate::select::{Select, list_id};
 use crate::view::Layer;
 use crate::window::scroll::tests::{
-    Message, Shown, Toolkit, click, id, key, key_with, list_panel, pointer, shifted, showing, step, stop,
+    Message, Shown, click, id, key, key_with, list_panel, pointer, shifted, showing, step, stop,
 };
 use accesskit::ActionRequest;
 use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, UiId};
@@ -127,7 +127,7 @@ fn scrolled(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 }
 
 /// A harness showing `build` at `version`.
-fn at(build: crate::window::scroll::tests::Build, version: u32) -> Harness<Shown, Toolkit> {
+fn at(build: crate::window::scroll::tests::Build, version: u32) -> Harness<Shown> {
     let mut harness = showing(build);
     harness.send(Message::Show(version));
     step(&mut harness, DriverEvent::Woken);
@@ -135,14 +135,14 @@ fn at(build: crate::window::scroll::tests::Build, version: u32) -> Harness<Shown
 }
 
 /// Tab past the stop to the select.
-fn tab_in(harness: &mut Harness<Shown, Toolkit>) {
+fn tab_in(harness: &mut Harness<Shown>) {
     step(harness, key(Key::Tab));
     step(harness, key(Key::Tab));
     assert_eq!(harness.runtime().focused(), Some(&rate()));
 }
 
 /// The open list's highlighted option, or `None` when it is closed.
-fn highlight(harness: &Harness<Shown, Toolkit>) -> Option<usize> {
+fn highlight(harness: &Harness<Shown>) -> Option<usize> {
     let open = harness.runtime().select_highlight();
     // An open list is laid out, under or above its select.
     assert_eq!(
@@ -154,7 +154,7 @@ fn highlight(harness: &Harness<Shown, Toolkit>) -> Option<usize> {
 }
 
 /// The options chosen so far, by index.
-fn chosen(harness: &Harness<Shown, Toolkit>) -> Vec<usize> {
+fn chosen(harness: &Harness<Shown>) -> Vec<usize> {
     harness.app().chosen_options.iter().map(|(_, at)| *at).collect()
 }
 
@@ -255,7 +255,7 @@ fn a_select_in_a_cell_opens_on_enter_and_f2_only() {
 }
 
 /// A harness with the select focused and option `chosen` chosen.
-fn at_chosen(chosen: u32) -> Harness<Shown, Toolkit> {
+fn at_chosen(chosen: u32) -> Harness<Shown> {
     let mut harness = at(panel, chosen);
     tab_in(&mut harness);
     harness
@@ -460,7 +460,7 @@ fn the_nodes_and_a_screen_readers_actions() {
             data: None,
         }))
     };
-    let find = |harness: &mut Harness<Shown, Toolkit>, label: &str| {
+    let find = |harness: &mut Harness<Shown>, label: &str| {
         harness.send(Message::Describe);
         let nodes = harness.app().nodes.clone().expect("the nodes");
         nodes
@@ -608,36 +608,6 @@ fn a_press_on_another_bar_closes_the_list_and_drags_nothing() {
         "no drag"
     );
     assert!(chosen(&harness).is_empty());
-}
-
-/// Expand while the target holds the keys, as an Iced field would, tells
-/// the target to let go before the select takes the focus, so the two
-/// never both hold the keys.
-#[test]
-fn expand_releases_the_targets_focus() {
-    let mut harness = at(panel, 0);
-    harness.parts().1.holds = Some(UiId::panel("iced").with("field"));
-    harness.send(Message::Describe);
-    let nodes = harness.app().nodes.clone().expect("the nodes");
-    let (select, _) = nodes
-        .nodes
-        .iter()
-        .find(|(_, node)| node.label() == Some("Sample rate") && node.role() == accesskit::Role::ComboBox)
-        .cloned()
-        .expect("the select's node");
-    step(
-        &mut harness,
-        DriverEvent::Accessibility(AccessEvent::Action(ActionRequest {
-            action: accesskit::Action::Expand,
-            target_tree: accesskit::TreeId::ROOT,
-            target_node: select,
-            data: None,
-        })),
-    );
-    assert_eq!(harness.runtime().target().released, 1);
-    assert_eq!(harness.runtime().target().holds, None);
-    assert_eq!(harness.runtime().focused(), Some(&rate()));
-    assert_eq!(highlight(&harness), Some(0));
 }
 
 /// Opening the list and moving its highlight each tell the app that what

@@ -7,10 +7,6 @@
 //! Tab moves inside it until it lets Tab go. While nothing has focus, the
 //! element the app names as the window's home hears the key at step 5. A
 //! key the element used goes no further.
-//!
-//! Until P4, home hears a key only after the routing target passed it on,
-//! since Iced still draws most of the window. From P4 there is no target,
-//! and home takes its place at step 5.
 
 use super::{CustomEvent, Used};
 use crate::app::App;
@@ -57,11 +53,9 @@ impl<A: App> Panels<'_, A> {
     }
 
     /// Step 5: gives the key to the window's home element ([`App::home`])
-    /// while nothing has focus in either toolkit: `target_focus` says
-    /// whether the target's own element has it. Returns true when it used
-    /// the key.
-    pub(crate) fn key_to_home(&mut self, event: &Event, target_focus: bool) -> bool {
-        if self.focus.id().is_some() || target_focus {
+    /// while nothing has focus. Returns true when it used the key.
+    pub(crate) fn key_to_home(&mut self, event: &Event) -> bool {
+        if self.focus.id().is_some() {
             return false;
         }
         let Some(home) = self.app.home().filter(|id| self.customs.is_custom(id)) else {
@@ -88,8 +82,8 @@ impl<A: App> Panels<'_, A> {
     /// focus goes to the element. `None` when `id` names no such part, so
     /// the effect goes on as any other. `Some(false)` when the element has
     /// no such part, has no state, or is no focus stop yet: the effect is
-    /// dropped, the focus stays, and nothing waits for a later layout or
-    /// goes to the target (section 9, rule 6).
+    /// dropped, the focus stays, and nothing waits for a later layout
+    /// (section 9, rule 6).
     pub(crate) fn focus_inner(&mut self, id: &UiId) -> Option<bool> {
         let owner = self.customs.owner_of(id)?.clone();
         if !self.window.is_stop(&owner) {

@@ -9,7 +9,6 @@ use crate::event::WindowState;
 use crate::headless::Harness;
 use crate::layout::tests::STYLE;
 use crate::paint::{ListPainter, PaintList, Quad, TextPainter, Typesetter};
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Color, Rect, Size, UiId};
 use std::cell::RefCell;
@@ -132,10 +131,10 @@ fn pad() -> UiId {
 fn plan(above: bool) -> (PaintList, Vec<FrameStep>) {
     let text = RefCell::new(Typesetter::new());
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(Pads { above }, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Pads { above }, window, Instant::now());
     harness.lay_out(&mut *text.borrow_mut());
     let mut list = PaintList::new(Rect::new(loom_ui_core::Point::ORIGIN, Size::new(400.0, 300.0)));
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     for layer in [Layer::Panels, Layer::Overlays] {
         panels.paint(
             layer,

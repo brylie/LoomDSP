@@ -1,7 +1,6 @@
 use super::*;
 use crate::app::Context;
 use crate::effect::{Effects, FileAction};
-use crate::routing::NoTarget;
 use crate::view::View;
 use loom_ui_core::Size;
 
@@ -61,10 +60,9 @@ impl App for Probe {
 }
 
 /// A harness for the probe app.
-fn harness() -> Harness<Probe, NoTarget> {
+fn harness() -> Harness<Probe> {
     Harness::new(
         Probe::default(),
-        NoTarget,
         WindowState::new(Size::new(10.0, 10.0)),
         Instant::now(),
     )
@@ -129,12 +127,7 @@ fn answers_given_first_are_used_in_order() {
 #[test]
 fn the_clock_moves_only_when_the_test_moves_it() {
     let start = Instant::now();
-    let mut harness = Harness::new(
-        Probe::default(),
-        NoTarget,
-        WindowState::new(Size::new(10.0, 10.0)),
-        start,
-    );
+    let mut harness = Harness::new(Probe::default(), WindowState::new(Size::new(10.0, 10.0)), start);
     assert_eq!(harness.now(), start);
     assert!(harness.advance(Duration::from_secs(2)).sleeps());
     assert_eq!(harness.now(), start + Duration::from_secs(2));
@@ -171,6 +164,6 @@ impl App for Stuck {
 #[should_panic(expected = "the deadline never moves on")]
 fn a_deadline_that_never_moves_on_panics() {
     let start = Instant::now();
-    let mut harness = Harness::new(Stuck(start), NoTarget, WindowState::new(Size::new(10.0, 10.0)), start);
+    let mut harness = Harness::new(Stuck(start), WindowState::new(Size::new(10.0, 10.0)), start);
     harness.advance(Duration::from_millis(1));
 }

@@ -14,18 +14,16 @@ use super::{CARET_MARGIN, FieldEvent, FieldState, Lines, TYPING_PAUSE};
 use crate::access::{Access, Role, States};
 use crate::app::{App, Context, WindowSpec};
 use crate::effect::Effects;
-use crate::effect::{FocusTarget, Selection as FocusSelection};
 use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::paint::testing::{Painted, Recorder};
 use crate::paint::{PanelStyle, Typesetter, editing_contexts};
-use crate::routing::{Routed, Target};
 use crate::view::{Layer, View};
 use accesskit::Role as KitRole;
 use loom_ui_core::{
-    Code, Color, Event, IdTable, ImeEvent, Key, KeyEvent, Modifiers, Platform, Point, Size, TextStyle, UiId, Weight,
+    Code, Color, Event, IdTable, ImeEvent, Key, KeyEvent, Modifiers, Platform, Size, TextStyle, UiId, Weight,
 };
 use parley::{FontContext, LayoutContext};
 use std::time::{Duration, Instant};
@@ -536,6 +534,8 @@ struct Form {
     /// The next notice that the field's reported text changed selects all
     /// of it, from the notice's own update.
     select_on_notice: bool,
+    /// Every key pressed that reached the app's shortcuts: nothing took it.
+    unclaimed: std::cell::RefCell<Vec<Key>>,
 }
 
 impl App for Form {
@@ -629,6 +629,13 @@ impl App for Form {
         assert_eq!(*id, name());
         Some(Message::Field(event.clone()))
     }
+
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Message> {
+        if let KeyEvent::Pressed { key, .. } = key {
+            self.unclaimed.borrow_mut().push(*key);
+        }
+        Vec::new()
+    }
 }
 
 /// The form's panel: the field showing `text`, turned off if `off`, then
@@ -652,50 +659,6 @@ fn form_panel((text, off, removed): &(String, bool, bool)) -> Element {
     Element::row([field, button])
 }
 
-/// A routing target that counts the keys it hears, and the keys the
-/// runtime kept from it.
-#[derive(Default)]
-struct Keys {
-    heard: Vec<Key>,
-    kept: Vec<Key>,
-    /// Input method events it heard, and that were kept from it.
-    ime_heard: usize,
-    ime_kept: usize,
-}
-
-impl<M> Target<M> for Keys {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<M>) -> Routed {
-        if let Event::Key(KeyEvent::Pressed { key, .. }) = event {
-            self.heard.push(*key);
-        }
-        if let Event::Ime(_) = event {
-            self.ime_heard += 1;
-        }
-        Routed::Passed
-    }
-
-    fn kept(&mut self, event: &Event) {
-        if let Event::Key(KeyEvent::Pressed { key, .. }) = event {
-            self.kept.push(*key);
-        }
-        if let Event::Ime(_) = event {
-            self.ime_kept += 1;
-        }
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: FocusSelection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// The field's UI ID.
 fn name() -> UiId {
     UiId::panel("form").with("name")
@@ -704,7 +667,7 @@ fn name() -> UiId {
 /// A harness showing a form with `text`, taking its edits if `keeps`, with
 /// the field focused and laid out by the system's fonts. `None` with no
 /// font.
-fn form(text: &str, keeps: bool) -> Option<(Harness<Form, Keys>, Typesetter)> {
+fn form(text: &str, keeps: bool) -> Option<(Harness<Form>, Typesetter)> {
     let mut typesetter = Typesetter::new();
     if typesetter.measure("x", STYLE, None).width <= 0.0 {
         eprintln!("skipped: no system font");
@@ -716,7 +679,7 @@ fn form(text: &str, keeps: bool) -> Option<(Harness<Form, Keys>, Typesetter)> {
         ..Form::default()
     };
     let window = WindowState::new(Size::new(400.0, 100.0));
-    let mut harness = Harness::new(app, Keys::default(), window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut typesetter);
     harness.send(Message::Focus(name()));
@@ -734,7 +697,7 @@ fn key_in(key: Key, modifiers: Modifiers, text: Option<&str>) -> DriverEvent {
 }
 
 /// Typing `text` into the focused element, one key each.
-fn type_in(harness: &mut Harness<Form, Keys>, text: &str) {
+fn type_in(harness: &mut Harness<Form>, text: &str) {
     for letter in text.chars() {
         let typed = letter.to_string();
         harness.step(key_in(Key::Character(letter), Modifiers::NONE, Some(&typed)));
@@ -774,17 +737,16 @@ fn an_edit_the_app_does_not_take_goes_back() {
         return;
     };
     type_in(&mut harness, "x");
-    let field = |harness: &Harness<Form, Keys>| harness.runtime().field_text(&name()).unwrap_or_default().to_owned();
+    let field = |harness: &Harness<Form>| harness.runtime().field_text(&name()).unwrap_or_default().to_owned();
     assert_eq!(field(&harness), "keepx");
     harness.lay_out(&mut text);
     assert_eq!(field(&harness), "keep");
 }
 
-/// A key the field takes never reaches the routing target, so undo in a
+/// A key the field takes never reaches the app's shortcuts, so undo in a
 /// field never undoes the patch, and Backspace or Delete with the shortcut
-/// key never deletes a module. The target hears that the runtime kept it
-/// (`Target::kept`), so a toolkit that saw the key first drops it too.
-/// Escape and Save do reach it, and are not kept; paste is the field's.
+/// key never deletes a module. Escape and Save do reach them; paste is the
+/// field's.
 #[test]
 fn keys_the_field_takes_stop_there() {
     let Some((mut harness, _text)) = form("", true) else {
@@ -798,27 +760,12 @@ fn keys_the_field_takes_stop_there() {
         harness.step(key_in(key, shortcut(platform, false), None));
         harness.step(key_in(key, shortcut(platform, true), None));
     }
-    assert!(harness.runtime().target().heard.is_empty());
-    assert_eq!(
-        harness.runtime().target().kept,
-        [
-            Key::Character('a'),
-            Key::Character('b'),
-            Key::Character('z'),
-            Key::Left,
-            Key::Backspace,
-            Key::Backspace,
-            Key::Delete,
-            Key::Delete,
-        ]
-    );
+    assert!(harness.app().unclaimed.borrow().is_empty());
     harness.step(key_in(Key::Escape, Modifiers::NONE, None));
     harness.step(key_in(Key::Character('s'), shortcut(platform, false), None));
-    assert_eq!(harness.runtime().target().heard, [Key::Escape, Key::Character('s')]);
-    assert_eq!(harness.runtime().target().kept.len(), 8, "a key passed on is not kept");
+    assert_eq!(*harness.app().unclaimed.borrow(), [Key::Escape, Key::Character('s')]);
     harness.step(key_in(Key::Character('v'), shortcut(platform, false), None));
-    assert_eq!(harness.runtime().target().heard.len(), 2, "paste stays in the field");
-    assert_eq!(harness.runtime().target().kept.last(), Some(&Key::Character('v')));
+    assert_eq!(harness.app().unclaimed.borrow().len(), 2, "paste stays in the field");
 }
 
 /// Copy writes the clipboard through the driver. With nothing selected it
@@ -868,9 +815,9 @@ fn a_field_paints_selection_text_and_caret_in_order() {
     let Some((mut harness, mut text)) = form("abc", true) else {
         return;
     };
-    let paint = |harness: &mut Harness<Form, Keys>| {
+    let paint = |harness: &mut Harness<Form>| {
         let mut recorder = Recorder::default();
-        let (_, _, mut panels) = harness.parts();
+        let (_, mut panels) = harness.parts();
         panels.paint(Layer::Panels, &mut recorder, &PANEL);
         recorder.painted
     };
@@ -911,7 +858,7 @@ fn the_caret_is_snapped_to_physical_pixels() {
     harness.step(DriverEvent::Window(WindowEvent::ScaleChanged(1.5)));
     harness.lay_out(&mut text);
     let mut recorder = Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &PANEL);
     let caret = recorder
         .painted
@@ -1093,9 +1040,9 @@ fn a_delete_that_deletes_nothing_opens_no_run() {
 }
 
 /// A field in a layer below the one taking input edits nothing. Under an
-/// overlay, its keys go on to the target; under an open question, the
-/// runtime keeps every press from the target (section 6, rule 6, step 2),
-/// so the target hears none.
+/// overlay, its keys go on to the app's shortcuts; under an open question,
+/// the runtime keeps every press from them (section 6, rule 6, step 2), so
+/// they hear none.
 #[test]
 fn a_covered_field_takes_no_keys() {
     for (layer, heard) in [
@@ -1111,7 +1058,7 @@ fn a_covered_field_takes_no_keys() {
         harness.step(key_in(Key::Backspace, Modifiers::NONE, None));
         harness.lay_out(&mut text);
         assert_eq!(harness.app().text, "ab", "{layer:?}");
-        assert_eq!(harness.runtime().target().heard, heard, "{layer:?}");
+        assert_eq!(*harness.app().unclaimed.borrow(), heard, "{layer:?}");
     }
 }
 
@@ -1323,7 +1270,7 @@ fn a_screen_readers_actions_edit_and_select() {
 
 /// The form's nodes, made after a layout: the field's node ID and node,
 /// and its runs' IDs.
-fn describe(harness: &mut Harness<Form, Keys>, text: &mut Typesetter) -> (accesskit::NodeId, accesskit::Node) {
+fn describe(harness: &mut Harness<Form>, text: &mut Typesetter) -> (accesskit::NodeId, accesskit::Node) {
     harness.lay_out(text);
     harness.send(Message::Describe);
     let nodes = harness.app().nodes.as_ref().expect("nodes");
@@ -2122,7 +2069,6 @@ fn the_node_carries_the_preedit_and_edited_does_not() {
         &harness.app().log[start..]
     );
     assert_eq!(harness.app().text, "ab");
-    assert_eq!(harness.runtime().target().ime_kept, 1, "the field took it");
 }
 
 /// Focus leaving in mid-composition keeps the preedit as text: the app
@@ -2146,7 +2092,8 @@ fn focus_leaving_keeps_the_composition_as_text() {
 }
 
 /// Tab, Ctrl+Tab, Escape, and undo in mid-composition reach neither the
-/// target nor the app, and move no focus: the keys are the input method's.
+/// app's shortcuts nor the app, and move no focus: the keys are the input
+/// method's.
 #[test]
 fn keys_in_mid_composition_reach_nothing() {
     let Some((mut harness, _text)) = form("ab", true) else {
@@ -2165,31 +2112,29 @@ fn keys_in_mid_composition_reach_nothing() {
         harness.step(key_in(key, modifiers, None));
     }
     assert!(
-        harness.runtime().target().heard.is_empty(),
+        harness.app().unclaimed.borrow().is_empty(),
         "{:?}",
-        harness.runtime().target().heard
+        harness.app().unclaimed.borrow()
     );
     assert_eq!(harness.runtime().focused(), Some(&name()));
     assert_eq!(harness.app().text, "ab");
 }
 
-/// An input method event with no field focused goes to the target, and so
-/// does one for a field under a raised layer: that field is not changed.
+/// An input method event with no field focused changes no field, and nor
+/// does one for a field under a raised layer.
 #[test]
-fn an_input_method_event_with_no_field_goes_to_the_target() {
+fn an_input_method_event_with_no_field_changes_nothing() {
     let Some((mut harness, mut text)) = form("ab", true) else {
         return;
     };
     harness.send(Message::Cover(Layer::Question));
     harness.lay_out(&mut text);
     harness.step(ime_in(ImeEvent::Commit("x".to_owned())));
-    assert_eq!(harness.runtime().target().ime_heard, 1);
     assert_eq!(harness.app().text, "ab");
     harness.send(Message::Cover(Layer::Canvas));
     harness.send(Message::Focus(UiId::panel("form").with("ok")));
     harness.lay_out(&mut text);
     harness.step(ime_in(ImeEvent::Commit("y".to_owned())));
-    assert_eq!(harness.runtime().target().ime_heard, 2);
     assert_eq!(harness.app().text, "ab");
 }
 
@@ -2222,7 +2167,7 @@ fn a_paste_after_focus_moved_is_dropped() {
         return;
     };
     // The answer comes later, from outside: built here as a driver would.
-    let paste = |harness: &Harness<Form, Keys>| harness.runtime().test_paste(name());
+    let paste = |harness: &Harness<Form>| harness.runtime().test_paste(name());
     let later = paste(&harness);
     harness.send(Message::Focus(UiId::panel("form").with("ok")));
     harness.lay_out(&mut text);
@@ -2279,7 +2224,7 @@ fn a_preedit_is_underlined() {
     harness.step(ime_in(preedit("に")));
     harness.lay_out(&mut text);
     let mut recorder = Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &PANEL);
     let painted = recorder.painted;
     let at = painted

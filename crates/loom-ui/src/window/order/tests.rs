@@ -11,7 +11,7 @@ use crate::headless::Harness;
 use crate::layout::tests::STYLE;
 use crate::view::Layer;
 use crate::window::scroll::tests::{
-    Message, Shown, Toolkit, click, container, id, key, list_panel, shifted, showing, step, stop,
+    Message, Shown, click, container, id, key, list_panel, shifted, showing, step, stop,
 };
 use accesskit::{ActionRequest, Toggled};
 use loom_ui_core::{Key, Point, Rect, Size, UiId};
@@ -71,7 +71,7 @@ fn centre(rect: Rect) -> Point {
 }
 
 /// Tab twice: past the stop before, into the group.
-fn into_group(harness: &mut Harness<Shown, Toolkit>) {
+fn into_group(harness: &mut Harness<Shown>) {
     step(harness, key(Key::Tab));
     step(harness, key(Key::Tab));
 }
@@ -236,7 +236,7 @@ fn an_arrow_in_a_tall_group_brings_the_radio_into_view() {
     let mut harness = showing(tall);
     step(&mut harness, key(Key::Tab));
     let rows = id("rows");
-    let view = |harness: &Harness<Shown, Toolkit>| {
+    let view = |harness: &Harness<Shown>| {
         let bounds = harness.runtime().bounds(&rows).expect("the container");
         Rect::new(bounds.position(), Size::new(bounds.width - 10.0, bounds.height))
     };

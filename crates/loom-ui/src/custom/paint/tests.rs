@@ -11,7 +11,6 @@ use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
 use crate::paint::testing::{Painted, Recorder};
 use crate::paint::{PanelStyle, Quad, TextPainter};
-use crate::routing::NoTarget;
 use crate::still::Still;
 use crate::view::{Layer, View};
 use loom_ui_core::{Color, Rect, Size, UiId};
@@ -88,17 +87,17 @@ fn style() -> PanelStyle {
 }
 
 /// What painting the Panels layer of `harness` records.
-fn paint(harness: &mut Harness<Meters, NoTarget>) -> Recorder {
+fn paint(harness: &mut Harness<Meters>) -> Recorder {
     let mut recorder = Recorder::default();
-    let (_, _, mut panels) = harness.parts();
+    let (_, mut panels) = harness.parts();
     panels.paint(Layer::Panels, &mut recorder, &style());
     recorder
 }
 
 /// A harness for a meter at `level`, laid out in a 400 by 200 window.
-fn harness(level: f32) -> Harness<Meters, NoTarget> {
+fn harness(level: f32) -> Harness<Meters> {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(Meters { level }, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(Meters { level }, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }

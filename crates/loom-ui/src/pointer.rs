@@ -1,13 +1,9 @@
 //! Pointer events in the runtime's own layers (ui-layer.md, section 5,
 //! rule 10).
 //!
-//! While a toolkit still draws part of the window, the runtime's layers sit
-//! on both sides of it: Overlays and Question above the routing target, and
-//! Canvas and Panels below it. A pointer event is offered from the top
-//! down: the layers above, then the target, then the layers below. Each
-//! step here is one function, so the runtime's own routing and a driver
-//! that hears the target's answer late ([`Routed::Later`]) run the same
-//! code.
+//! A pointer event is offered to the runtime's layers from the top down, in
+//! two steps: Overlays and Question first, then Canvas and Panels. A layer
+//! that takes it ends the routing.
 //!
 //! What a layer that takes an event does with it is widget state: the
 //! element under the pointer is hovered, a press focuses the stop there
@@ -31,8 +27,6 @@
 //! A left press on a slider drags it until the release, wherever the
 //! pointer goes, as a bar's thumb does; the drag reaches the app through
 //! [`App::slid`] ([`crate::slider`]).
-//!
-//! [`Routed::Later`]: crate::Routed::Later
 
 use crate::app::{App, InputState};
 use crate::draw::Panels;
@@ -50,7 +44,7 @@ const WHEEL_LINES: f32 = 3.0;
 #[derive(Debug, Default)]
 pub(crate) struct Pointer {
     /// The element under the pointer, and its layer: the one hover text
-    /// reads. At most one layer in one toolkit holds the hover.
+    /// reads. At most one layer holds the hover.
     pub(crate) hovered: Option<(Layer, UiId)>,
     /// Counts hover changes, including ones between frames.
     pub(crate) hover_moves: u64,
@@ -96,9 +90,8 @@ impl Pointer {
         true
     }
 
-    /// Forgets the hover and the press: the pointer left the window.
-    /// Another toolkit taking a move ends only the hover, so a press held
-    /// across it still clicks. A held Space stays, since it is the
+    /// Forgets the hover and the press: the pointer left the window. A
+    /// held Space stays, since it is the
     /// keyboard's and no focus moved. Returns true when the hover changed.
     pub(crate) fn clear(&mut self) -> bool {
         self.pressed = None;
@@ -126,18 +119,16 @@ impl Pointer {
 pub struct Heard {
     /// A layer took it, so nothing below it hears it.
     pub taken: bool,
-    /// The hover or the focus moved, so the window needs drawing. A driver
-    /// that heard this outside a turn asks for a frame: that frame's turn
-    /// also carries out what the move owes the target and the app.
+    /// The hover or the focus moved, so the window needs drawing.
     pub redraw: bool,
 }
 
-/// Which side of the routing target a step offers an event to.
+/// Which of the two routing steps offers an event to a layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Side {
-    /// Overlays and Question: before the target.
+    /// Overlays and Question: the first step.
     Above,
-    /// Canvas and Panels: after the target, the last step.
+    /// Canvas and Panels: the last step.
     Below,
 }
 
@@ -153,31 +144,8 @@ impl Side {
 }
 
 impl<A: App> Panels<'_, A> {
-    /// True when one of the runtime's layers above the target takes a
-    /// pointer at `point`: a driver whose toolkit routes before the turn
-    /// asks this first, and keeps the event from the toolkit when it is
-    /// true (a move reaches it as the pointer leaving). A held press on a
-    /// scroll container's bar keeps every pointer event until its release,
-    /// and a select's open list every press (section 5, rule 18). A custom
-    /// element's capture keeps every pointer event but the wheel, which is
-    /// not captured (section 9, rule 1, "Host: pointer routing with
-    /// capture").
-    pub fn over_target(&self, event: &Event, point: Point) -> bool {
-        let input = self.app.input().layer;
-        let wheel = matches!(event, Event::Pointer(PointerEvent::Scrolled(_)));
-        self.pointer.thumb.is_some()
-            || (self.customs.captured().is_some() && !wheel)
-            || (self.window.select.is_some() && matches!(event, Event::Pointer(PointerEvent::Pressed(_))))
-            || self.keeps_hint(event, point)
-            || !self.pressed_outside(input, event, point).is_empty()
-            || self
-                .window
-                .hit_in(point, |layer| Side::of(layer) == Side::Above && layer >= input)
-                .is_some()
-    }
-
     /// The panels a press at `point` is outside of, when `event` is a press
-    /// of any button and the input layer, above the target, has panels that
+    /// of any button and the input layer, in the first step, has panels that
     /// close on one (section 5, rule 14): each such panel drawn over the
     /// topmost one the press is inside, or every one when it is inside
     /// none. A press on a browser closes the row menu over it and keeps the
@@ -204,7 +172,7 @@ impl<A: App> Panels<'_, A> {
     /// now below the input layer (a question opened before the next draw)
     /// keeps nothing either, since the update that raised the layer ended
     /// that hover (`Pointer::below`).
-    fn keeps_hint(&self, event: &Event, point: Point) -> bool {
+    pub(crate) fn keeps_hint(&self, event: &Event, point: Point) -> bool {
         matches!(event, Event::Pointer(PointerEvent::Moved))
             && self.window.hint().is_some_and(|hint| {
                 self.pointer.hovered.as_ref().is_some_and(|(_, id)| *id == hint.source)
@@ -215,24 +183,8 @@ impl<A: App> Panels<'_, A> {
             })
     }
 
-    /// Offers a pointer event at `point` to the runtime's layers below the
-    /// target, for a driver to call when its target answered
-    /// [`Routed::Later`](crate::Routed::Later) and then left this event
-    /// unused. A click's message is sent for the next turn.
-    ///
-    /// It runs outside a turn, so it reports a change of what shows as
-    /// pressed itself, in [`Heard::redraw`]: the turn's own comparison
-    /// never sees it.
-    pub fn pointer_below(&mut self, event: &Event, point: Point) -> Heard {
-        let heard = self.pointer_below_in_turn(event, point);
-        // Outside a turn, the app hears a moved focus on the next one.
-        self.report_focus();
-        self.report_custom_left();
-        self.send_custom_later();
-        heard
-    }
-
-    /// [`Panels::pointer_below`] inside a turn, where what custom elements
+    /// Offers a pointer event at `point` to the runtime's layers in the last
+    /// step, Canvas and Panels, inside a turn, where what custom elements
     /// send runs in the turn itself.
     pub(crate) fn pointer_below_in_turn(&mut self, event: &Event, point: Point) -> Heard {
         let input = self.app.input();
@@ -243,33 +195,6 @@ impl<A: App> Panels<'_, A> {
         // before what a custom element sent (`Runtime::turn`).
         self.nudge_for_select();
         heard
-    }
-
-    /// Another toolkit took `event`, a pointer event none of the runtime's
-    /// layers heard. The hover clears, so one layer in one toolkit holds
-    /// it. A press stays through a move: dragging across the other toolkit
-    /// and coming back still clicks. A left release there cancels it, and
-    /// so does a new left press, which can only follow a release the
-    /// runtime missed (section 3, rule 4).
-    pub fn pointer_taken(&mut self, event: &Event) -> Heard {
-        let pressed = self.shown_pressed();
-        if matches!(
-            event,
-            Event::Pointer(PointerEvent::Pressed(PointerButton::Left) | PointerEvent::Released(PointerButton::Left))
-        ) {
-            self.pointer.pressed = None;
-        }
-        if matches!(event, Event::Pointer(PointerEvent::Pressed(_))) {
-            self.pointer.space = None;
-        }
-        let hover = self.pointer.set_hover(None);
-        // A hover the app was told of ends now, outside a turn, so the
-        // pointer coming back onto that element is heard as a new hover.
-        self.report_unhover();
-        Heard {
-            taken: false,
-            redraw: hover || self.shown_pressed() != pressed,
-        }
     }
 
     /// The element that shows as pressed (visual-system.md, Role tokens):
@@ -321,24 +246,6 @@ impl<A: App> Panels<'_, A> {
                     | crate::access::Role::MenuItem
             )
         })
-    }
-
-    /// Offers a pointer event to the runtime's layers above the target, as
-    /// the runtime's own routing does first, for a driver that delivers an
-    /// event itself outside a turn, such as a script's: a press outside a
-    /// closing menu is taken and told, and one on a dialog's scrim is held.
-    pub fn pointer_above_target(&mut self, event: &Event, point: Point) -> Heard {
-        let input = self.app.input();
-        // A press or release that changes only the pressed look, on an
-        // element already hovered, still asks for a frame, as below.
-        let pressed = self.shown_pressed();
-        let mut heard = self.pointer_above(input, event, point);
-        heard.redraw |= self.shown_pressed() != pressed;
-        self.report_focus();
-        self.nudge_for_select();
-        self.report_custom_left();
-        self.send_custom_later();
-        heard
     }
 
     /// Sends the app's message for each of `reports` from a slider, for
@@ -404,14 +311,15 @@ impl<A: App> Panels<'_, A> {
         true
     }
 
-    /// Offers a pointer event to the runtime's layers above the target.
+    /// Offers a pointer event to the runtime's layers in the first step,
+    /// Overlays and Question.
     pub(crate) fn pointer_above(&mut self, input: InputState, event: &Event, point: Point) -> Heard {
         self.offer(input, event, point, Side::Above)
     }
 
     /// Offers `event` to the layers on `side` that take input now, and
     /// carries out what the one that takes it does. When none takes it in
-    /// the last step, below the target, a move clears the hover and a
+    /// the last step, a move clears the hover and a
     /// release ends the press, as nothing of the runtime's is under the
     /// pointer. The step above leaves them for the steps after it. A move
     /// off the pressed element keeps the press, so coming back and letting
@@ -620,7 +528,6 @@ impl<A: App> Panels<'_, A> {
                     self.focus.wanted = None;
                     self.focus.set(Some(id.clone()));
                     self.focus.ring = false;
-                    self.focus.release_owed = true;
                     redraw = true;
                 }
             }
@@ -781,8 +688,7 @@ impl<A: App> Panels<'_, A> {
             })
     }
 
-    /// Focuses the stop a press at `point` reaches, with no ring, and owes
-    /// the target its release when a stop takes it, as
+    /// Focuses the stop a press at `point` reaches, with no ring, as
     /// [`Runtime::focus_at`](crate::Runtime::focus_at) does.
     pub(crate) fn focus_at(&mut self, point: Point) {
         self.focus_in(point, false, |_| true);
@@ -790,8 +696,8 @@ impl<A: App> Panels<'_, A> {
 
     /// [`Panels::focus_at`] among the panels of the layers `keep` allows,
     /// so a press focuses in the same panels it hits. A button or a switch
-    /// takes no focus from a press: the focus stays where it was, in
-    /// either toolkit, as a push button on macOS leaves it (ui-layer.md,
+    /// takes no focus from a press: the focus stays where it was, as a
+    /// push button on macOS leaves it (ui-layer.md,
     /// section 6, rule 3; Brylie's decision, 2026-11-19). Tab and a screen
     /// reader's Focus still reach it. A field, or a press on no stop,
     /// moves the focus as before.
@@ -833,9 +739,6 @@ impl<A: App> Panels<'_, A> {
         self.focus.wanted = None;
         self.focus.set(to);
         self.focus.ring = false;
-        if self.focus.id().is_some() {
-            self.focus.release_owed = true;
-        }
     }
 }
 

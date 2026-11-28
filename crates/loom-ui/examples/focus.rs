@@ -11,7 +11,7 @@
 
 use loom_ui::access::{Access, Action, Role, Value};
 use loom_ui::headless::Harness;
-use loom_ui::{App, Context, DriverEvent, Effects, Element, Layer, Length, NoTarget, View, WindowSpec, WindowState};
+use loom_ui::{App, Context, DriverEvent, Effects, Element, Layer, Length, View, WindowSpec, WindowState};
 use loom_ui_core::{Code, Event, IdTable, Key, KeyEvent, Modifiers, Point, Size, TextMeasure, TextStyle, UiId, Weight};
 use std::time::Instant;
 
@@ -160,7 +160,7 @@ fn main() {
         volume: 70,
         ..Example::default()
     };
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Monospace);
 
     println!("Focus order:");

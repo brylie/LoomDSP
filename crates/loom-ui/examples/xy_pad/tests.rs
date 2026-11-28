@@ -4,7 +4,9 @@
 use super::*;
 use loom_ui::headless::Harness;
 use loom_ui::{DriverEvent, WindowEvent, WindowState};
+use loom_ui_core::Event;
 use loom_ui_core::{Code, Modifiers, TextMeasure};
+use std::time::Instant;
 
 /// Measures every character 7 pixels wide, so the tests need no fonts.
 struct Monospace;
@@ -16,7 +18,7 @@ impl TextMeasure for Monospace {
 }
 
 /// The pad app with its dot in the middle, laid out in its window.
-fn harness() -> Harness<XyApp, Keys> {
+fn harness() -> Harness<XyApp> {
     let app = XyApp {
         x: 0.5,
         y: 0.5,
@@ -24,7 +26,7 @@ fn harness() -> Harness<XyApp, Keys> {
         capture_to: None,
     };
     let window = WindowState::new(Size::new(280.0, 320.0));
-    let mut harness = Harness::new(app, Keys, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Monospace);
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut Monospace);
@@ -37,12 +39,12 @@ fn pad() -> UiId {
 }
 
 /// Where the pad is.
-fn bounds(harness: &Harness<XyApp, Keys>) -> Rect {
+fn bounds(harness: &Harness<XyApp>) -> Rect {
     harness.runtime().custom_bounds(&pad()).expect("the pad is laid out")
 }
 
 /// A pointer event at `at`, or outside the window with `None`.
-fn pointer(harness: &mut Harness<XyApp, Keys>, event: PointerEvent, at: Option<Point>) {
+fn pointer(harness: &mut Harness<XyApp>, event: PointerEvent, at: Option<Point>) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: at,
@@ -51,12 +53,12 @@ fn pointer(harness: &mut Harness<XyApp, Keys>, event: PointerEvent, at: Option<P
 }
 
 /// A key press.
-fn key(harness: &mut Harness<XyApp, Keys>, key: Key) {
+fn key(harness: &mut Harness<XyApp>, key: Key) {
     key_with(harness, key, Modifiers::NONE);
 }
 
 /// A key press with `modifiers` held.
-fn key_with(harness: &mut Harness<XyApp, Keys>, key: Key, modifiers: Modifiers) {
+fn key_with(harness: &mut Harness<XyApp>, key: Key, modifiers: Modifiers) {
     harness.step(DriverEvent::Input {
         event: Event::Key(KeyEvent::Pressed {
             key,
@@ -71,7 +73,7 @@ fn key_with(harness: &mut Harness<XyApp, Keys>, key: Key, modifiers: Modifiers) 
 }
 
 /// The dot, in hundredths.
-fn dot(harness: &Harness<XyApp, Keys>) -> (i32, i32) {
+fn dot(harness: &Harness<XyApp>) -> (i32, i32) {
     (rounded(harness.app().x), rounded(harness.app().y))
 }
 

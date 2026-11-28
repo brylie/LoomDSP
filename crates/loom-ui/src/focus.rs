@@ -3,8 +3,6 @@
 //!
 //! The runtime keeps which of its elements has focus, and whether the
 //! keyboard put it there, which is when a ring shows (section 6, rule 3).
-//! Elements a toolkit still draws keep their own focus in the routing
-//! target; crossing from one toolkit's order to the other's is routing.
 
 use crate::view::Layer;
 use crate::window::Window;
@@ -17,7 +15,7 @@ pub enum FocusStep {
     /// On this focus stop.
     To(UiId),
     /// Past the first or the last stop, or there are none: focus leaves
-    /// the runtime's elements, for a router to hand it on.
+    /// the order.
     PastEnd,
 }
 
@@ -84,11 +82,6 @@ pub(crate) struct Focus {
     /// The latest input that pressed something was a key, not the pointer:
     /// what [`Effects::focus_as_input`](crate::Effects::focus_as_input) reads.
     pub(crate) by_key: bool,
-    /// A layout gave one of the runtime's elements the focus, so the
-    /// routing target must let go of its own (section 6, rule 1). A layout
-    /// through the driver's parts cannot reach the target, which the driver
-    /// holds then, so the runtime carries it out before it routes again.
-    pub(crate) release_owed: bool,
     /// The focus the app was last told of ([`App::focus_moved`](crate::App::focus_moved)).
     pub(crate) reported: Option<UiId>,
     /// How many times the focused element changed: a held Space clicks
@@ -113,7 +106,7 @@ impl Focus {
     }
 
     /// After a layout: takes a focus that a focus effect asked for before
-    /// its element was laid out, and owes the target its release, or moves
+    /// its element was laid out, or moves
     /// a focus whose element is gone to the first stop of the panel that
     /// held it, or to none when that panel is gone too or has no stop
     /// (section 6, rule 4). A focus it takes is brought into view, as any
@@ -127,7 +120,6 @@ impl Focus {
         if let Some(wanted) = self.wanted.take()
             && window.stops().contains(&wanted)
         {
-            self.release_owed = true;
             window.reveal = Some(wanted.clone());
             self.ring = quiet.as_ref() != Some(&wanted);
             let select_all = select.as_ref() == Some(&wanted);

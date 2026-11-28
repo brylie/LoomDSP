@@ -10,7 +10,6 @@ use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::Mono;
-use crate::routing::NoTarget;
 use crate::view::{Layer, View};
 use loom_ui_core::{Event, Point, PointerButton, PointerEvent, Size, UiId};
 use std::time::{Duration, Instant};
@@ -116,7 +115,7 @@ fn wave() -> UiId {
 }
 
 /// A harness with a wave 200 wide, laid out once, and when it started.
-fn harness() -> (Harness<Waves, NoTarget>, Instant) {
+fn harness() -> (Harness<Waves>, Instant) {
     let start = Instant::now();
     let app = Waves {
         width: 200.0,
@@ -124,13 +123,13 @@ fn harness() -> (Harness<Waves, NoTarget>, Instant) {
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(app, NoTarget, window, start);
+    let mut harness = Harness::new(app, window, start);
     harness.lay_out(&mut Mono::default());
     (harness, start)
 }
 
 /// What the wave heard.
-fn heard(harness: &Harness<Waves, NoTarget>) -> Vec<CustomEvent> {
+fn heard(harness: &Harness<Waves>) -> Vec<CustomEvent> {
     harness
         .runtime()
         .custom::<WaveState>(&wave())

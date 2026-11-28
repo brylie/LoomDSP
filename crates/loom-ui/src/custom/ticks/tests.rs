@@ -9,7 +9,6 @@ use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowState};
 use crate::headless::{Harness, Headless};
 use crate::layout::tests::Mono;
-use crate::routing::NoTarget;
 use crate::runtime::Runtime;
 use crate::view::{Layer, View};
 use loom_ui_core::{Event, Point, PointerButton, PointerEvent, Size, UiId};
@@ -170,16 +169,16 @@ fn meters(start_frames: u32) -> Meters {
 
 /// A harness with the meter at (0, 0), 200 by 100, in a 400 by 200 window,
 /// after the turn that gives the schedule of the state the layout made.
-fn harness(app: Meters) -> Harness<Meters, NoTarget> {
+fn harness(app: Meters) -> Harness<Meters> {
     let window = WindowState::new(Size::new(400.0, 200.0));
-    let mut harness = Harness::new(app, NoTarget, window, Instant::now());
+    let mut harness = Harness::new(app, window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness.step(DriverEvent::Woken);
     harness
 }
 
 /// A pointer event at `(x, y)`, then a layout.
-fn step(harness: &mut Harness<Meters, NoTarget>, x: f32, y: f32, event: PointerEvent) {
+fn step(harness: &mut Harness<Meters>, x: f32, y: f32, event: PointerEvent) {
     harness.step(DriverEvent::Input {
         event: Event::Pointer(event),
         pointer: Some(Point::new(x, y)),
@@ -193,7 +192,7 @@ fn meter() -> UiId {
 }
 
 /// What the meter heard, ticks only.
-fn ticks(harness: &Harness<Meters, NoTarget>) -> Vec<CustomEvent> {
+fn ticks(harness: &Harness<Meters>) -> Vec<CustomEvent> {
     let state = harness
         .runtime()
         .custom::<MeterState>(&meter())
@@ -280,22 +279,6 @@ fn a_deadline_an_update_made_due_ticks_in_the_same_turn() {
     assert_eq!(harness.driver().redraws() - drawn, 0, "nothing visible changed");
 }
 
-/// A turn for one message alone leaves a due deadline for the next turn,
-/// as it leaves the app's.
-#[test]
-fn a_delivered_message_leaves_a_due_deadline() {
-    let mut harness = harness(meters(0));
-    let start = harness.now();
-    step(&mut harness, 50.0, 50.0, PointerEvent::Pressed(PointerButton::Left));
-    let later = start + WAIT * 2;
-    let mut driver = Headless::new();
-    let runtime = harness.runtime_mut();
-    runtime.deliver(Message::Overlay(false), later, &mut driver);
-    assert!(ticks(&harness).is_empty());
-    harness.runtime_mut().handle(DriverEvent::Woken, later, &mut driver);
-    assert_eq!(ticks(&harness), [CustomEvent::Deadline]);
-}
-
 /// A tick is not input: an element under an open overlay still ticks.
 #[test]
 fn an_element_under_an_overlay_still_ticks() {
@@ -317,7 +300,6 @@ fn a_state_made_at_layout_wakes_the_loop() {
     let window = WindowState::new(Size::new(400.0, 200.0));
     let mut runtime = Runtime::new(
         meters(3),
-        NoTarget,
         window,
         Arc::new(move || {
             counter.fetch_add(1, Ordering::SeqCst);

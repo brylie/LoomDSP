@@ -7,9 +7,12 @@
 //! runtime and painted with `loom_ui::paint`: a rounded box with a border,
 //! and text set with Parley.
 //!
-//! - A click anywhere starts the count again: a pointer event, through the
-//!   routing target, into `update`.
-//! - Escape, or the window's close button, quits: the app answers with
+//! - A click on the card starts the count again: the card is a button, so
+//!   the runtime turns a press and a release on it into a click, and the
+//!   app's `clicked` gives the message. Tab focuses it, and Space or Enter
+//!   clicks it too.
+//! - Escape, or the window's close button, quits: a key nothing took
+//!   reaches the app's `unclaimed_key`, the app answers with
 //!   `Effects::quit`, and the shell ends the loop.
 //! - `--capture out.png` saves the first frame shown, through the
 //!   runtime's capture effect and the shell's offscreen draw, then quits.
@@ -20,11 +23,12 @@
 //! `cargo run -p loom-ui --example window`, or
 //! `cargo run -p loom-ui --example window -- --capture out.png`.
 
-use loom_ui::effect::{FocusTarget, Image, NoGpu, Selection};
+use loom_ui::access::{Access, Action, Role};
+use loom_ui::effect::{Image, NoGpu};
 use loom_ui::paint::{ListPainter, PaintList, PaintRenderer, PanelStyle, Target as PaintTarget, Typesetter};
 use loom_ui::shell::{self, Frame, Layers, NoServices, Options, Parts};
-use loom_ui::{App, Context, Deadline, Effects, Element, Layer, Length, Routed, Target, View, WindowEvent, WindowSpec};
-use loom_ui_core::{Color, Event, Key, KeyEvent, Point, PointerEvent, Rect, Size, TextStyle, UiId, Weight};
+use loom_ui::{App, Context, Deadline, Effects, Element, Layer, Length, View, WindowEvent, WindowSpec};
+use loom_ui_core::{Color, Key, KeyEvent, Point, Rect, Size, TextStyle, UiId, Weight};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::thread;
@@ -134,32 +138,16 @@ impl App for Countdown {
     fn window_event(&self, event: &WindowEvent) -> Option<Message> {
         matches!(event, WindowEvent::CloseRequested).then_some(Message::Quit)
     }
-}
 
-/// The routing target: a click starts again, Escape quits. It has no
-/// focus of its own.
-struct Clicks;
+    fn clicked(&self, id: &UiId) -> Option<Message> {
+        (*id == card_id()).then_some(Message::Start)
+    }
 
-impl Target<Message> for Clicks {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, out: &mut Vec<Message>) -> Routed {
-        match event {
-            Event::Pointer(PointerEvent::Pressed(_)) => out.push(Message::Start),
-            Event::Key(KeyEvent::Pressed { key: Key::Escape, .. }) => out.push(Message::Quit),
-            _ => return Routed::Passed,
+    fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Message> {
+        match key {
+            KeyEvent::Pressed { key: Key::Escape, .. } => vec![Message::Quit],
+            _ => Vec::new(),
         }
-        Routed::Taken
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
     }
 }
 
@@ -175,6 +163,14 @@ const STATUS: TextStyle = TextStyle {
     weight: Weight::Regular,
 };
 
+/// The card's key in its panel.
+const CARD: &str = "card";
+
+/// The card's UI ID: the key under the panel's.
+fn card_id() -> UiId {
+    UiId::panel("card").with(CARD)
+}
+
 /// The card: the count left and the status, in a rounded box with a
 /// border, centred in the window.
 fn card((left, status): &(u32, String)) -> Element {
@@ -186,7 +182,10 @@ fn card((left, status): &(u32, String)) -> Element {
     .padding(16.0)
     .background(Color::rgb(0.16, 0.17, 0.21))
     .border(1.0, Color::rgb(0.35, 0.38, 0.45))
-    .radius(10.0);
+    .radius(10.0)
+    .key(CARD)
+    .focusable()
+    .access(Access::new(Role::Button, "Start again").action(Action::Click));
     Element::column([card])
         .width(Length::FILL)
         .height(Length::FILL)
@@ -203,8 +202,8 @@ struct Card {
     renderer: Option<(wgpu::TextureFormat, PaintRenderer)>,
 }
 
-impl Layers<Countdown, Clicks> for Card {
-    fn draw(&mut self, mut parts: Parts<'_, Countdown, Clicks>, frame: &Frame<'_>) {
+impl Layers<Countdown> for Card {
+    fn draw(&mut self, mut parts: Parts<'_, Countdown>, frame: &Frame<'_>) {
         if self.renderer.as_ref().is_none_or(|(format, _)| *format != frame.format) {
             self.renderer = Some((frame.format, PaintRenderer::new(frame.device, frame.format)));
         }
@@ -309,7 +308,7 @@ fn main() {
         size: Size::new(480.0, 240.0),
         first: vec![Message::Start],
     };
-    if let Err(error) = shell::run(app, Clicks, Card::default(), NoServices, options) {
+    if let Err(error) = shell::run(app, Card::default(), NoServices, options) {
         eprintln!("window: {error}");
         std::process::exit(1);
     }

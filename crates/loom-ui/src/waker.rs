@@ -46,7 +46,7 @@ impl<M> Waker<M> {
 
     /// Wakes the loop with no message, so it runs a turn: for widget state
     /// that changed outside a turn and needs the view built again, such as
-    /// a select's list opened by a press a toolkit handed back late.
+    /// a select's list a layout closed.
     pub(crate) fn nudge(&self) {
         (self.wake)();
     }

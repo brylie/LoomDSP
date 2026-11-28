@@ -8,7 +8,7 @@
 //! A panel added with [`View::panel_with`] also says how its model becomes
 //! elements. The runtime builds them only when the model changed, and lays
 //! them out (`window.rs`). A panel added with [`View::panel`] has none: it
-//! is drawn by other code, such as Iced's views during the move.
+//! is drawn by other code, such as the app's own layers.
 //!
 //! What is not here yet, and arrives in phase 3: focus and the
 //! accessibility tree. `View` then gains the app's message type.

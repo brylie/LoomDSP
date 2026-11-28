@@ -1,19 +1,18 @@
 //! Tests for the two key hooks on the `App` trait: a key that is always
 //! heard, asked first (section 6, rule 6, step 1), and a key that nothing
-//! took, last (step 6), with the home element's key kept from the target
+//! took, last (step 6), with the home element's key going no further
 //! (step 5).
 
 use crate::access::{Access, Action, Role};
 use crate::app::{App, Context, InputState, WindowSpec};
 use crate::custom::{Custom, CustomEvent, CustomKind, Moment, Out, Used};
-use crate::effect::{Effects, FocusTarget, Selection};
+use crate::effect::Effects;
 use crate::element::{Element, Length};
 use crate::event::{DriverEvent, WindowState};
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
-use crate::routing::{Routed, Target};
 use crate::view::{Layer, View};
-use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, Point, Size, UiId};
+use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, Size, UiId};
 use std::time::Instant;
 
 /// The home element's kind.
@@ -137,46 +136,15 @@ impl App for Keys {
     }
 }
 
-/// A target that passes every event on and records what it heard and
-/// what the runtime kept from it.
-#[derive(Default)]
-struct Recorder {
-    heard: Vec<Event>,
-    kept: Vec<Event>,
-}
-
-impl Target<Msg> for Recorder {
-    fn input(&mut self, event: &Event, _pointer: Option<Point>, _now: Instant, _out: &mut Vec<Msg>) -> Routed {
-        self.heard.push(event.clone());
-        Routed::Passed
-    }
-
-    fn kept(&mut self, event: &Event) {
-        self.kept.push(event.clone());
-    }
-
-    fn focus(&mut self, _target: &FocusTarget, _select: Selection) {}
-
-    fn scroll_into_view(&mut self, _id: &UiId) {}
-
-    fn focused(&self) -> Option<UiId> {
-        None
-    }
-
-    fn needs_redraw(&mut self, _updates: usize) -> bool {
-        false
-    }
-}
-
 /// The field's UI ID.
 fn name() -> UiId {
     UiId::panel("main").with("name")
 }
 
 /// A harness laid out in a 400 by 300 window, with nothing focused.
-fn harness() -> Harness<Keys, Recorder> {
+fn harness() -> Harness<Keys> {
     let window = WindowState::new(Size::new(400.0, 300.0));
-    let mut harness = Harness::new(Keys::default(), Recorder::default(), window, Instant::now());
+    let mut harness = Harness::new(Keys::default(), window, Instant::now());
     harness.lay_out(&mut Mono::default());
     harness
 }
@@ -197,19 +165,19 @@ fn pressed(key: Key, modifiers: Modifiers) -> Event {
 }
 
 /// Sends `event` as one turn, then lays out.
-fn input(harness: &mut Harness<Keys, Recorder>, event: Event) {
+fn input(harness: &mut Harness<Keys>, event: Event) {
     harness.step(DriverEvent::Input { event, pointer: None });
     harness.lay_out(&mut Mono::default());
 }
 
 /// Sends `message`, then lays out.
-fn send(harness: &mut Harness<Keys, Recorder>, message: Msg) {
+fn send(harness: &mut Harness<Keys>, message: Msg) {
     harness.send(message);
     harness.lay_out(&mut Mono::default());
 }
 
 /// Every message the app heard that a key made.
-fn keys_heard(harness: &Harness<Keys, Recorder>) -> Vec<Msg> {
+fn keys_heard(harness: &Harness<Keys>) -> Vec<Msg> {
     harness
         .app()
         .log
@@ -225,16 +193,13 @@ fn panic_key() -> Event {
 }
 
 /// Step 1 comes before the focused field, which would take the key, and
-/// the routing target never hears it.
+/// the key goes no further.
 #[test]
 fn an_always_heard_key_comes_before_a_focused_field() {
     let mut harness = harness();
     send(&mut harness, Msg::FocusName);
     input(&mut harness, panic_key());
-    assert_eq!(keys_heard(&harness), [Msg::Panic]);
-    let target = harness.runtime().target();
-    assert_eq!(target.kept, [panic_key()]);
-    assert!(target.heard.is_empty(), "{:?}", target.heard);
+    assert_eq!(keys_heard(&harness), [Msg::Panic], "no shortcut heard it");
 }
 
 /// Step 1 comes before the question, which has every other key (step 2).
@@ -267,15 +232,13 @@ fn a_key_nothing_took_reaches_the_app_in_its_turn() {
     );
 }
 
-/// A key the home element took is kept from the target and is no app
-/// shortcut; one it left goes on to step 6.
+/// A key the home element took goes no further and is no app shortcut;
+/// one it left goes on to step 6.
 #[test]
 fn a_key_the_home_element_takes_is_kept_and_goes_no_further() {
     let mut harness = harness();
-    let left = pressed(Key::Left, Modifiers::NONE);
-    input(&mut harness, left.clone());
+    input(&mut harness, pressed(Key::Left, Modifiers::NONE));
     assert_eq!(keys_heard(&harness), [Msg::Home]);
-    assert_eq!(harness.runtime().target().kept, [left]);
     input(&mut harness, pressed(Key::Right, Modifiers::NONE));
     assert_eq!(keys_heard(&harness)[1..], [Msg::Unclaimed("Right".into(), true)]);
 }

@@ -6,16 +6,15 @@
 //!
 //! 1. The messages waiting from wakers and from earlier effects, and the
 //!    app's deadline if it has come, make the turn's batch.
-//! 2. The event is routed: an element event to the target, a window event
-//!    to the runtime's window state and to [`App::window_event`].
+//! 2. The event is routed: an element event to the runtime's layers, a
+//!    window event to the runtime's window state and to [`App::window_event`].
 //! 3. Each message in the batch gets one `update`, and that update's
 //!    effects run right after it returns (rule 5). A message an effect
 //!    produces waits for the next turn.
 //! 4. After a turn that ran an update, the runtime builds the view and
 //!    compares each panel's model with the last, reads the window spec, and
 //!    asks the app for its next deadline.
-//! 5. It says to draw when a panel changed, the target asks for it, an
-//!    effect asked for it, or the event was a redraw request or a frame.
+//! 5. It says to draw when a panel changed, an effect asked for it, or the event was a redraw request or a frame.
 //!    Otherwise nothing is drawn (section 3, rule 6).
 //! 6. It returns [`Next`]: whether to draw, and then whether to run again
 //!    at once, send frames, wake at a time, or sleep.
@@ -40,7 +39,6 @@ use crate::field::{FieldAction, FieldEvent};
 use crate::focus::{Focus, FocusStep};
 use crate::hit::Hit;
 use crate::pointer::Pointer;
-use crate::routing::{Routed, Target};
 use crate::view::{Layer, View};
 use crate::waker::{Wake, Waker};
 use crate::window::Window;
@@ -51,18 +49,6 @@ use loom_ui_core::{
 use std::collections::VecDeque;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
-
-/// When a turn ticks custom elements whose deadline came: a turn of
-/// [`Runtime::handle`] also after its updates, so a deadline an update made
-/// due ticks before the turn draws; a turn of [`Runtime::deliver`] runs its
-/// one message alone, and leaves a due deadline for the next turn.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Ticks {
-    /// At the turn's start, and again after its updates.
-    AfterUpdates,
-    /// At the turn's start only.
-    AtStartOnly,
-}
 
 /// What the driver should do after a turn.
 ///
@@ -131,10 +117,9 @@ pub struct Counts {
     pub elements_painted: u64,
 }
 
-/// The runtime for one app and its routing target.
-pub struct Runtime<A: App, T> {
+/// The runtime for one app.
+pub struct Runtime<A: App> {
     app: A,
-    target: T,
     waker: Waker<A::Message>,
     queue: Receiver<A::Message>,
     pending: VecDeque<A::Message>,
@@ -177,9 +162,6 @@ pub struct Runtime<A: App, T> {
     /// The text field that had focus when the runtime last looked, so it
     /// can tell the app when focus leaves it ([`FieldEvent::Left`]).
     field_focus: Option<UiId>,
-    /// The target's focus as last seen, to tell when one of its own
-    /// elements takes the keyboard ([`Runtime::follow_target`]).
-    target_seen: Option<UiId>,
     /// Where a driver answers a field's paste ([`crate::Paste`]), and
     /// those answers.
     paste_answers: (Sender<PasteAnswer>, Receiver<PasteAnswer>),
@@ -191,15 +173,14 @@ pub struct Runtime<A: App, T> {
     customs: crate::custom::Customs<A>,
 }
 
-impl<A: App, T: Target<A::Message>> Runtime<A, T> {
-    /// A runtime for `app`, routing to `target`, in a window that starts as
+impl<A: App> Runtime<A> {
+    /// A runtime for `app`, in a window that starts as
     /// `window`. `wake` is the driver's wake function, called whenever a
     /// waker sends a message.
-    pub fn new(app: A, target: T, window: WindowState, wake: Wake) -> Self {
+    pub fn new(app: A, window: WindowState, wake: Wake) -> Self {
         let (sender, queue) = mpsc::channel();
         Self {
             app,
-            target,
             waker: Waker::new(sender, wake.clone()),
             queue,
             pending: VecDeque::new(),
@@ -221,7 +202,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             saved_focus: Vec::new(),
             pointer: Pointer::default(),
             field_focus: None,
-            target_seen: None,
             paste_answers: mpsc::channel(),
             pasted: VecDeque::new(),
             wake,
@@ -301,9 +281,8 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     /// cursor"): the shape of the custom element that holds the capture,
     /// wherever the pointer is; else that of the custom element under the
     /// pointer; else the text beam over one of the runtime's fields.
-    /// `None` when it asks for none, as over a toolkit's part or a plain
-    /// part of a panel: a driver then shows what the toolkit asked for, or
-    /// the plain arrow. A driver reads it after each turn and frame.
+    /// `None` when it asks for none, as over a plain part of a panel: a
+    /// driver then shows what its layers asked for, or the plain arrow. A driver reads it after each turn and frame.
     pub fn cursor(&self) -> Option<Cursor> {
         let ask = |id: &UiId| {
             let moment = crate::Moment {
@@ -337,22 +316,11 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         &mut self.customs
     }
 
-    /// The routing target, to read.
-    pub fn target(&self) -> &T {
-        &self.target
-    }
-
-    /// The routing target, to change. A driver may need this to draw it.
-    pub fn target_mut(&mut self) -> &mut T {
-        &mut self.target
-    }
-
-    /// The app to read, the target to use, and the panels to lay out and
-    /// paint, at once: a driver that draws the window needs all three.
-    pub fn parts(&mut self) -> (&A, &mut T, Panels<'_, A>) {
+    /// The app to read and the panels to lay out and paint, at once: a
+    /// driver that draws the window needs both.
+    pub fn parts(&mut self) -> (&A, Panels<'_, A>) {
         (
             &self.app,
-            &mut self.target,
             Panels {
                 window: &mut self.panels,
                 counts: &mut self.counts,
@@ -369,7 +337,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
 
     /// The panels alone, to lay out and paint.
     fn panels(&mut self) -> Panels<'_, A> {
-        let (_, _, panels) = self.parts();
+        let (_, panels) = self.parts();
         panels
     }
 
@@ -427,13 +395,11 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         if self.panels.select_reported {
             self.waker().nudge();
         }
-        self.release_if_owed();
         // An element the app was told is hovered may have left the layout.
         self.panels().report_unhover();
     }
 
-    /// The runtime's own element with keyboard focus, if any. Elements a
-    /// toolkit still draws keep theirs in the routing target.
+    /// The element with keyboard focus, if any.
     pub fn focused(&self) -> Option<&UiId> {
         self.focus.id()
     }
@@ -447,8 +413,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     }
 
     /// Every focus stop of the runtime's elements, in focus order, as last
-    /// laid out (section 6, rule 2). A router reads it to tell the
-    /// runtime's elements from a toolkit's.
+    /// laid out (section 6, rule 2).
     pub fn focus_stops(&self) -> &[UiId] {
         self.panels.stops()
     }
@@ -489,12 +454,10 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         self.step_among(stops, self.focus.id(), back)
     }
 
-    /// Focuses what a press at `point` reaches, for a router to call when
-    /// the runtime's layer takes the press: the focus stop under it, or
-    /// around what is under it. Focus from a press shows no ring (section
-    /// 6, rule 3), and the routing target lets go of its focus, so one
-    /// element has it (rule 1). `None` when no stop is there: the runtime's
-    /// focus clears, and the target's is not touched.
+    /// Focuses what a press at `point` reaches, as a press does: the focus
+    /// stop under it, or around what is under it. Focus from a press shows
+    /// no ring (section 6, rule 3). `None` when no stop is there: the focus
+    /// clears.
     ///
     /// # Panics
     ///
@@ -504,7 +467,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         let mut panels = self.panels();
         panels.focus_at(point);
         panels.report_focus();
-        self.release_if_owed();
         self.focus.id().cloned()
     }
 
@@ -589,49 +551,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         shown_ring(&self.panels, &self.app, &self.focus)
     }
 
-    /// Tells the routing target to let go of its focus, because one of the
-    /// runtime's elements takes it: one element has focus across the window
-    /// (section 6, rule 1). Every path that gives the runtime's elements the
-    /// focus goes through here: a press, a focus effect, and a focus that
-    /// waited for its layout. A target with no focus is told nothing.
-    fn release_target(&mut self) {
-        if self.target.focused().is_some() {
-            self.target.release_focus();
-        }
-    }
-
-    /// Carries out a release a layout owes the target ([`Focus::settle`]).
-    /// A layout through the driver's own parts cannot reach the target, so
-    /// it is carried out here: at the end of [`Runtime::lay_out`], and at
-    /// the start of each turn, before the turn routes anything.
-    fn release_if_owed(&mut self) {
-        if std::mem::take(&mut self.focus.release_owed) {
-            self.release_target();
-        }
-    }
-
-    /// Lets go of the runtime's focus when one of the target's own elements
-    /// took the keyboard since the last turn, as a click on a toolkit's
-    /// field or the toolkit's own Tab does: one element has focus across
-    /// the window (section 6, rule 1). The target's focus only changing to
-    /// nothing leaves the runtime's as it is. Returns true when the focus
-    /// changed.
-    fn follow_target(&mut self) -> bool {
-        let now = self.target.focused();
-        if now == self.target_seen {
-            return false;
-        }
-        self.target_seen = now;
-        if self.target_seen.is_none() || self.focus.id().is_none() {
-            return false;
-        }
-        self.drop_caret_reveal_if_focus_leaves(None);
-        self.focus.wanted = None;
-        self.focus.set(None);
-        self.focus.ring = false;
-        true
-    }
-
     /// Saves and gives back the runtime's focus around an overlay (section
     /// 6, rule 4), from `before`, the input layer and the focus the turn
     /// started with. When the input layer rose above the element that had
@@ -680,7 +599,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         if !on_closing || !self.panels.stops().contains(&id) && self.panels.panel_of(&id).is_none() {
             return false;
         }
-        self.release_target();
         let changed = self.focus.id() != Some(&id);
         self.drop_caret_reveal_if_focus_leaves(Some(&id));
         self.focus.wanted = None;
@@ -721,11 +639,12 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     }
 
     /// Carries out a focus effect. One of the runtime's own stops takes the
-    /// focus from the target (section 6, rule 1). A step goes through the
-    /// runtime's order while one of its elements has focus, and past either
-    /// end leaves it for the target. Everything else is the target's, as
-    /// before. Returns true when the runtime's focus changed.
-    fn focus_effect(&mut self, target: &FocusTarget, select: Selection) -> bool {
+    /// focus. A step goes through the runtime's order while one of its
+    /// elements has focus, and past either end leaves the focus with
+    /// nothing. An ID the window does not hold clears the focus and waits
+    /// for a layout that has it; one that never comes is dropped (section 6,
+    /// rule 2). Returns true when the runtime's focus changed.
+    fn focus_effect(&mut self, target: &FocusTarget) -> bool {
         // Each focus effect decides afresh whether a field that waits for
         // its layout selects all: the caller marks it again for one that
         // asks.
@@ -747,22 +666,15 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                 return false;
             }
             let owner = self.customs.owner_of(id).cloned();
-            self.release_target();
             self.focus_to(owner);
             return true;
         }
         match target {
-            FocusTarget::Element(id) if self.panels.stops().contains(id) => {
-                self.release_target();
-                self.focus_to(Some(id.clone()))
-            }
+            FocusTarget::Element(id) if self.panels.stops().contains(id) => self.focus_to(Some(id.clone())),
             FocusTarget::Next | FocusTarget::Previous if self.focus.id().is_some() => {
                 match self.focus_step(self.focus.id(), *target == FocusTarget::Previous) {
                     FocusStep::To(stop) => self.focus_to(Some(stop)),
-                    FocusStep::PastEnd => {
-                        self.target.focus(target, select);
-                        self.focus_to(None)
-                    }
+                    FocusStep::PastEnd => self.focus_to(None),
                 }
             }
             FocusTarget::Element(id) if self.panels.panel_of(id).is_some() => {
@@ -773,26 +685,22 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                 false
             }
             FocusTarget::Element(id) => {
-                // The target's, as before. It still waits, in case a panel
-                // opened in this turn has it.
+                // Not in the window yet: it waits, in case a panel opened
+                // in this turn has it.
                 let changed = self.focus_to(None);
-                self.target.focus(target, select);
                 self.focus.wanted = Some(id.clone());
                 changed
             }
-            FocusTarget::Next | FocusTarget::Previous | FocusTarget::Nothing => {
-                self.target.focus(target, select);
-                self.focus_to(None)
-            }
+            FocusTarget::Next | FocusTarget::Previous | FocusTarget::Nothing => self.focus_to(None),
         }
     }
 
     /// Tab and Shift+Tab while one of the runtime's elements has focus:
     /// one step through its order, where the app's [`App::tab_from`]
-    /// sends it: the next stop, out to the target with the key going on,
+    /// sends it: the next stop, out of the order with the key going on,
     /// as past either end by default, or out with a message for the next
     /// turn and the key taken (section 6, rule 3). With nothing
-    /// focused in either toolkit and the canvas not focused, Tab enters
+    /// focused and the canvas not focused, Tab enters
     /// the first stop and Shift+Tab the last, unless the input layer is
     /// above the panels (section 6, rule 2). Tab with Ctrl held is the
     /// app's region shortcut, never a step (rule 7). Returns whether the
@@ -837,25 +745,21 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             // (section 6, rule 2). Shift+Tab from nothing still enters the
             // runtime's last stop.
             let home_first = input.home_first && !modifiers.shift;
-            let target_focus = self.target.focused().is_some();
             if home_first {
-                if self.panels().key_to_home(event, target_focus) {
-                    self.target.kept(event);
+                if self.panels().key_to_home(event) {
                     return (true, false);
                 }
                 // It declined: this press is not offered to it again.
                 self.home_asked = true;
             }
-            let enters = input.layer <= Layer::Panels
-                && (home_first || !input.canvas_focused)
-                && self.target.focused().is_none();
+            let enters = input.layer <= Layer::Panels && (home_first || !input.canvas_focused);
             return match self.tab_step(input.layer, modifiers.shift) {
                 FocusStep::To(stop) if enters => (true, self.focus_to(Some(stop))),
                 _ => (false, false),
             };
         }
         // A focus in a layer that takes no input now is left where it is
-        // when Tab finds no stop above it: the key goes on to the target.
+        // when Tab finds no stop above it: the key goes on.
         let below = self
             .focus
             .id()
@@ -883,9 +787,8 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     /// message, in this turn's batch. Returns whether the field used the
     /// key, so it goes no further, and whether it needs a redraw.
     ///
-    /// A key the field used does not reach the routing target. When the
-    /// runtime has a panel step (rule 6, step 4), it goes between the field
-    /// and the target, and hears every key, with word of what the field
+    /// A key the field used goes no further. When the runtime has a panel
+    /// step (rule 6, step 4), it goes after the field, and hears every key, with word of what the field
     /// used, so a panel that moves by Up and Down still hears them.
     fn field_key(
         &mut self,
@@ -1135,7 +1038,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     /// cancels it, and so does the element no longer being clickable when
     /// Space comes up. Repeats click nothing. The click reaches the app
     /// through `App::clicked` on the next turn, as a pointer's does.
-    /// Returns whether the key was taken, so the target never hears it, and
+    /// Returns whether the key was taken, so nothing after hears it, and
     /// whether anything that shows changed, so a repeat draws no frame.
     fn activate(&mut self, event: &Event) -> (bool, bool) {
         let Event::Key(key) = event else {
@@ -1443,7 +1346,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                 // keyboard focus is elsewhere: Expand focuses it first, as
                 // its Focus action would, since the list stays open only
                 // while the select has the focus.
-                self.release_target();
                 self.focus_to(Some(target.clone()));
                 let at = select.start().unwrap_or(0);
                 self.panels().open_select(&target, select, at);
@@ -1800,46 +1702,16 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         // in this turn, after the batch (section 9, rule 4).
         self.pointer.now = Some(now);
         self.panels().tick_deadlines(now);
-        self.turn(event, batch, Ticks::AfterUpdates, now, driver)
-    }
-
-    /// Runs one turn for `message` alone, at `now`. Messages already in the
-    /// queue, and a deadline that is due, wait for the next turn. For a
-    /// driver that must hand a message over at an exact point, as the
-    /// bridge to Iced did with the window's word on focus; nothing calls it
-    /// since phase 4, P4, and P5 removes it with the routing target.
-    pub fn deliver(&mut self, message: A::Message, now: Instant, driver: &mut impl Driver<A::Message>) -> Next {
-        if self.exited {
-            return Next {
-                draw: false,
-                again: false,
-                frames: false,
-                deadline: None,
-            };
-        }
-        // A focus report the last turn left waits too, for the next turn,
-        // unless this one reports a newer move, in an update or at its end,
-        // which overtakes it.
-        let waiting = self.pending_focus.take();
-        let reported = self.focus.reported.clone();
-        let mut next = self.turn(DriverEvent::Woken, vec![message], Ticks::AtStartOnly, now, driver);
-        let overtaken = self.pending_focus.is_some() || self.focus.reported != reported;
-        if !overtaken && waiting.is_some() {
-            self.pending_focus = waiting;
-            next.again |= !self.exited;
-        }
-        next
+        self.turn(event, batch, now, driver)
     }
 
     /// One turn: routes `event`, runs `batch` and the messages routing
-    /// adds, one update each, then works out what is next. With
-    /// [`Ticks::AfterUpdates`], a custom element's deadline that the
-    /// updates made due ticks in this turn too.
+    /// adds, one update each, then works out what is next. A custom
+    /// element's deadline that the updates made due ticks in this turn too.
     fn turn(
         &mut self,
         event: DriverEvent,
         mut batch: Vec<A::Message>,
-        ticks: Ticks,
         now: Instant,
         driver: &mut impl Driver<A::Message>,
     ) -> Next {
@@ -1850,10 +1722,8 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         // A group of keys on a slider closes 500 ms after its last key.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
         self.panels().report_slid(closed);
-        self.release_if_owed();
-        // The target's own element may have taken the keyboard since the
-        // last turn; then a layout between turns, or that, may have moved
-        // focus off a field, or changed what a field reports.
+        // A layout between turns may have moved focus off a field, or
+        // changed what a field reports.
         // What shows as pressed is painted from the runtime's own state,
         // so a change of it needs a frame, though no panel is built again
         // (visual-system.md, Role tokens): an input event, or an update
@@ -1864,10 +1734,8 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         let ringed = self.focus_ring().map(|(id, _)| id);
         // The input layer and the focus as the turn starts: an overlay that
         // opens in it moves the focus into itself in the same turn, so what
-        // to give back when it closes is read now, once the runtime has
-        // heard that the target took the focus since the last turn, so an
-        // overlay never saves a focus the target already took.
-        let mut redraw = self.follow_target();
+        // to give back when it closes is read now.
+        let mut redraw = false;
         let before = (self.app.input().layer, self.focus.id().cloned(), self.focus.ring);
         self.field_left(&mut batch, now);
         // A scroll since the last turn, by the pointer between turns or by
@@ -1943,31 +1811,25 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                     taken = used;
                     redraw |= changed;
                 }
-                if taken {
-                    self.target.kept(&event);
-                } else {
+                if !taken {
                     let (used, changed) = self.field_key(&event, now, driver, &mut batch);
                     redraw |= changed;
                     reported |= changed;
                     if used {
-                        // A key a field took is the field's alone, so a
-                        // toolkit that heard it first drops it too.
-                        self.target.kept(&event);
+                        // A key a field took is the field's alone.
                     } else if self.bubble_scroll_key(&event) {
                         // A scroll key the focused element left moved a
                         // container around it, and goes no further.
                         redraw = true;
-                        self.target.kept(&event);
                     } else if let Event::Key(key @ KeyEvent::Pressed { .. }) = &event
                         && self.app.input().layer == Layer::Question
                     {
                         // An open question has every key (section 6, rule
                         // 6, step 2): the app's question keys, or Panic,
-                        // and none goes on to the target.
+                        // and none goes further.
                         batch.extend(self.app.question_key(key));
-                        self.target.kept(&event);
                     } else {
-                        redraw |= self.route(&event, pointer, now, &mut batch);
+                        redraw |= self.route(&event, pointer, &mut batch);
                     }
                 }
                 // A focus the event moved is the first thing the app hears
@@ -1977,7 +1839,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                     batch.insert(0, report);
                 }
             }
-            DriverEvent::Window(event) => self.window_event(event, now, &mut batch),
+            DriverEvent::Window(event) => self.window_event(event, &mut batch),
             DriverEvent::Accessibility(event) => match self.field_action(&event, now, &mut batch) {
                 Some(changed) => {
                     redraw |= changed;
@@ -2014,8 +1876,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             batch.insert(0, older);
         }
 
-        // Tab, or a press the target handed back, may have moved focus off
-        // a field: the app hears of it in this turn.
+        // Tab, or a press, may have moved focus off a field: the app hears of it in this turn.
         self.field_left(&mut batch, now);
         // Focus leaving a slider closes its group of keys.
         let closed = self.pointer.slide.close_keys_if(now, self.focus.id());
@@ -2035,7 +1896,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         // still ends the field's undo.
         let mut updates = 0;
         redraw |= self.run_batch(batch, now, driver, &mut updates);
-        redraw |= self.settle_customs(now, driver, &mut updates, ticks);
+        redraw |= self.settle_customs(now, driver, &mut updates);
         // An element that asked for a frame gets one, once, whatever else
         // the turn did.
         redraw |= self.customs.take_redraw();
@@ -2057,7 +1918,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             updates += 1;
             redraw |= self.update(notice, now, driver);
             // A deadline the notice made due ticks in this turn too.
-            redraw |= self.settle_customs(now, driver, &mut updates, ticks);
+            redraw |= self.settle_customs(now, driver, &mut updates);
         }
         self.counts.updates += updates as u64;
 
@@ -2073,7 +1934,6 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             redraw |= self.pointer.below(self.app.input().layer);
         }
 
-        redraw |= self.target.needs_redraw(updates);
         redraw |= self.panels().shown_pressed() != pressed;
         redraw |= self.keep_focus_across_overlays(before);
         redraw |= self.focus_ring().map(|(id, _)| id) != ringed;
@@ -2133,24 +1993,18 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     /// Runs what custom elements sent in this turn, after the updates and
     /// before the rebuild (section 9, rule 1): from the event, from a
     /// cancel an update caused, by an effect or by raising the input layer
-    /// above a held capture, as an overlay that opens mid-drag does, and,
-    /// with [`Ticks::AfterUpdates`], from a deadline an update made due,
+    /// above a held capture, as an overlay that opens mid-drag does, and
+    /// from a deadline an update made due,
     /// which ticks here, so the turn draws once (section 9, rule 4). This
     /// ends: after one cancel no capture is left to cancel, a tick must
     /// move its deadline on, and an update cannot make an element send.
     /// Returns true when an update asked for a draw.
-    fn settle_customs(
-        &mut self,
-        now: Instant,
-        driver: &mut impl Driver<A::Message>,
-        updates: &mut usize,
-        ticks: Ticks,
-    ) -> bool {
+    fn settle_customs(&mut self, now: Instant, driver: &mut impl Driver<A::Message>, updates: &mut usize) -> bool {
         let mut redraw = false;
         loop {
             let layer = self.app.input().layer;
             self.panels().cancel_capture_below(layer);
-            if *updates > 0 && ticks == Ticks::AfterUpdates {
+            if *updates > 0 {
                 self.panels().tick_due(now);
             }
             let sent = self.customs.take_sent();
@@ -2193,10 +2047,10 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
     }
 
     /// Routes one input event that Tab did not take (section 5, rule 10).
-    /// A pointer event goes to the runtime's layers above the target, then
-    /// to the target, then to the layers below it; whatever else, to the
-    /// target. Returns true when the hover moved.
-    fn route(&mut self, event: &Event, pointer: Option<Point>, now: Instant, batch: &mut Vec<A::Message>) -> bool {
+    /// A pointer event goes to the runtime's layers from the top down; a
+    /// key nothing took goes to the window's home element, then to the
+    /// app's shortcuts. Returns true when the hover moved.
+    fn route(&mut self, event: &Event, pointer: Option<Point>, batch: &mut Vec<A::Message>) -> bool {
         // A press of the pointer cancels a held Space, wherever it is, even
         // with no position to route by (section 3, rule 4).
         if let Event::Pointer(PointerEvent::Pressed(_)) = event {
@@ -2218,7 +2072,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         // runtime's own elements with no click, as a release elsewhere
         // would (section 3, rule 4), stops a scroll thumb's drag, and ends
         // a slider's drag where it is, with its End, as a release does
-        // (section 5, rule 16). It reaches no element and no target.
+        // (section 5, rule 16). It reaches no element.
         if let Event::Pointer(PointerEvent::Lost) = event {
             let pressed = self.panels().shown_pressed();
             self.pointer.pressed = None;
@@ -2229,48 +2083,31 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             return self.panels().shown_pressed() != pressed || slid;
         }
         let point = match (event, pointer) {
-            (Event::Pointer(PointerEvent::LeftWindow), _) => {
-                let redraw = self.pointer.clear();
-                self.target.input(event, pointer, now, batch);
-                return redraw;
-            }
+            (Event::Pointer(PointerEvent::LeftWindow), _) => return self.pointer.clear(),
             (Event::Pointer(_), Some(point)) => point,
             _ => {
-                let routed = self.target.input(event, pointer, now, batch);
-                // Step 5: a key the target left goes to the window's home
-                // element while nothing has focus (section 9, rule 2).
+                // Step 5: a key goes to the window's home element while
+                // nothing has focus (section 9, rule 2).
                 if let Event::Key(key) = event
-                    && routed != Routed::Taken
+                    && !(!std::mem::take(&mut self.home_asked) && self.panels().key_to_home(event))
                 {
-                    let target_focus = self.target.focused().is_some();
-                    if !std::mem::take(&mut self.home_asked) && self.panels().key_to_home(event, target_focus) {
-                        // A key the home element took is its alone, so a
-                        // toolkit that heard it first drops it too.
-                        self.target.kept(event);
-                    } else if routed == Routed::Passed {
-                        // Step 6: a key nothing took reaches the app's
-                        // shortcuts, in this turn.
-                        batch.extend(self.app.unclaimed_key(key));
-                    }
+                    // Step 6: a key nothing took reaches the app's
+                    // shortcuts, in this turn.
+                    batch.extend(self.app.unclaimed_key(key));
                 }
                 return false;
             }
         };
-        let (app, target, mut panels) = self.parts();
+        let (app, mut panels) = self.parts();
         let input = app.input();
         let above = panels.pointer_above(input, event, point);
         let mut redraw = above.redraw;
         if !above.taken {
-            redraw |= match target.input(event, pointer, now, batch) {
-                Routed::Taken => panels.pointer_taken(event).redraw,
-                Routed::Passed => panels.pointer_below_in_turn(event, point).redraw,
-                Routed::Later => false,
-            };
+            redraw |= panels.pointer_below_in_turn(event, point).redraw;
         }
         // A custom element the pointer moved off hears it now, so what it
         // sends runs in this turn.
         self.panels().report_custom_left();
-        self.release_if_owed();
         redraw
     }
 
@@ -2343,16 +2180,15 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
         changed
     }
 
-    /// Applies a window event to the window state, tells the target when
-    /// the window loses focus, and adds the app's message for it.
-    fn window_event(&mut self, event: WindowEvent, now: Instant, batch: &mut Vec<A::Message>) {
+    /// Applies a window event to the window state, and adds the app's
+    /// message for it.
+    fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) {
         match &event {
             WindowEvent::Resized(size) => self.window.size = *size,
             WindowEvent::ScaleChanged(scale) => self.window.scale = *scale,
             WindowEvent::Focused(focused) => {
                 self.window.focused = *focused;
                 if !focused {
-                    self.target.input(&Event::WindowUnfocused, None, now, batch);
                     // A drag held when the window loses the keys is
                     // cancelled, as a plugin host's DAW may take them at
                     // any time (section 9, rule 1).
@@ -2385,7 +2221,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
 
     /// One update for `message`, with its effects carried out.
     fn update_one(&mut self, message: A::Message, now: Instant, driver: &mut impl Driver<A::Message>) -> bool {
-        let focused = self.panels().focused_part().or_else(|| self.target.focused());
+        let focused = self.panels().focused_part();
         let cx = Context {
             now,
             waker: &self.waker,
@@ -2400,7 +2236,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
             match effect {
                 Effect::FocusAsInput(id) => {
                     let quiet = !self.focus.by_key;
-                    redraw |= self.focus_effect(&FocusTarget::Element(id.clone()), Selection::Keep);
+                    redraw |= self.focus_effect(&FocusTarget::Element(id.clone()));
                     if quiet {
                         // A part inside a custom element puts the runtime's
                         // focus on the element that owns it.
@@ -2414,7 +2250,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                     self.field_left_after_focus(now);
                 }
                 Effect::Focus { target, select } => {
-                    redraw |= self.focus_effect(&target, select);
+                    redraw |= self.focus_effect(&target);
                     // A field not laid out yet selects all when the layout
                     // gives it the focus it waits for.
                     if select == Selection::All
@@ -2424,7 +2260,7 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                         self.focus.wanted_select = Some(id.clone());
                     }
                     // One of the runtime's fields that took the focus
-                    // selects all of its text when asked, as the target's do.
+                    // selects all of its text when asked.
                     if select == Selection::All
                         && let FocusTarget::Element(id) = &target
                         && self.focus.id() == Some(id)
@@ -2448,13 +2284,14 @@ impl<A: App, T: Target<A::Message>> Runtime<A, T> {
                     self.field_left_after_focus(now);
                 }
                 // The runtime's own element is its own to scroll, once its
-                // layout is current (section 5, rule 12); a toolkit's is
-                // the target's, as before.
-                Effect::ScrollIntoView(id) if self.panels.panel_of(&id).is_some() => {
-                    self.panels.reveal = Some(id);
-                    redraw |= self.panels().reveal();
+                // layout is current (section 5, rule 12). An ID the window
+                // does not hold is dropped (section 6, rule 2).
+                Effect::ScrollIntoView(id) => {
+                    if self.panels.panel_of(&id).is_some() {
+                        self.panels.reveal = Some(id);
+                        redraw |= self.panels().reveal();
+                    }
                 }
-                Effect::ScrollIntoView(id) => self.target.scroll_into_view(&id),
                 Effect::ClipboardWrite(text) => driver.clipboard_write(text),
                 Effect::ClipboardRead(reply) => driver.clipboard_read(reply, &self.waker),
                 Effect::FileDialog { request, reply } => driver.file_dialog(request, reply, &self.waker),
