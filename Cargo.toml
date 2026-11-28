@@ -161,10 +161,24 @@ multiple_crate_versions = "allow"
 # Every `unsafe` block needs a `// SAFETY:` comment (AGENTS.md rule 7).
 undocumented_unsafe_blocks = "warn"
 
-# Third-party crates build without debug info in dev and test builds. Our
-# own crates keep it, so a debugger still shows their variables, and a
-# backtrace still names every frame. Less debug info means less to write,
-# to link, and to keep on disk in every worktree's target folder.
+# Dev and test builds of our own crates keep file and line tables only, as
+# CI already did: a panic's backtrace still names each file and
+# line, though a frame shows a function without its module path (`run`,
+# not `loom_core::engine::run`). There are no variable or type descriptions, so a
+# debugger shows less; for a debugging session, build with
+# `CARGO_PROFILE_DEV_DEBUG=true`. On macOS, full debug info made each
+# rebuild of loom-app's tests leave about 110 MB of object files behind;
+# line tables make them about 7 times smaller, and the macOS setting in
+# scripts/setup-worktree-target.sh (`split-debuginfo = "packed"`) stops
+# them entirely (CONTRIBUTING.md, "A live target also grows over time").
+# Debug assertions are a separate setting and stay on. Release and bench
+# builds keep their own setting below.
+[profile.dev]
+debug = "line-tables-only"
+
+# Third-party crates build without debug info in dev and test builds. Less
+# debug info means less to write, to link, and to keep on disk in every
+# worktree's target folder.
 [profile.dev.package."*"]
 debug = false
 

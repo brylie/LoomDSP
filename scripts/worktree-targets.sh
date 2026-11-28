@@ -1,16 +1,18 @@
 #!/bin/sh
 # Inspect per-worktree Cargo targets, explicitly prune confirmed orphans, and
-# sweep stale build output out of live targets.
+# sweep stale build output out of live targets. With --idle-days, a live
+# target that no build touched for that many days is emptied whole.
 set -eu
 
 usage() {
-    echo "Usage: $0 target-root [--prune | --sweep [--days N] [--delete]]" >&2
+    echo "Usage: $0 target-root [--prune | --sweep [--days N] [--idle-days N] [--delete]]" >&2
     exit 2
 }
 
 [ "$#" -ge 1 ] || usage
 mode=list
 days=14
+idle_days=""
 delete=0
 root_arg=$1
 shift
@@ -23,20 +25,27 @@ while [ "$#" -gt 0 ]; do
             days=$2
             shift
             ;;
+        --idle-days)
+            [ "$#" -ge 2 ] || usage
+            idle_days=$2
+            shift
+            ;;
         --delete) delete=1 ;;
         *) usage ;;
     esac
     shift
 done
-if [ "$mode" != sweep ] && { [ "$delete" = 1 ] || [ "$days" != 14 ]; }; then
+if [ "$mode" != sweep ] && { [ "$delete" = 1 ] || [ "$days" != 14 ] || [ -n "$idle_days" ]; }; then
     usage
 fi
-case $days in
-    '' | *[!0-9]* | 0)
-        echo "Days must be a whole number above 0: $days" >&2
-        exit 2
-        ;;
-esac
+for count in "$days" ${idle_days:+"$idle_days"}; do
+    case $count in
+        '' | *[!0-9]* | 0)
+            echo "Days must be a whole number above 0: $count" >&2
+            exit 2
+            ;;
+    esac
+done
 set -- "$root_arg"
 if [ ! -d "$1" ]; then
     echo "Target root does not exist: $1" >&2
@@ -125,10 +134,46 @@ cargo_locks() {
         -print
 }
 
+# True when nothing in the target, the target folder included, changed in
+# the last $idle_days days, so no build used it in that time. Like the
+# sweep, it reads the age of every file, never of the folder alone. A
+# target that holds only its marker has nothing to clean.
+idle() {
+    [ -n "$idle_days" ] &&
+        [ -n "$(find "$1" -mindepth 1 -maxdepth 1 ! -name .loomdsp-worktree-target -print | head -n 1)" ] &&
+        [ -z "$(find "$1" -mtime "-$idle_days" -print 2>/dev/null | head -n 1)" ]
+}
+
+# Empty one idle live target under Cargo's locks, as `cargo clean` would,
+# but keep its ownership marker, so it stays this repository's and the
+# worktree builds into it again with no setup. The worktree itself is
+# never touched.
+clean_idle() {
+    entry=$1
+    status=0
+    if [ "$delete" = 1 ]; then
+        with_cargo_locks "$(cargo_locks "$entry")" \
+            find "$entry" -mindepth 1 -maxdepth 1 ! -name .loomdsp-worktree-target \
+            -exec rm -rf {} + || status=$?
+        verb=cleaned
+    else
+        with_cargo_locks "$(cargo_locks "$entry")" true || status=$?
+        verb='would clean'
+    fi
+    case $status in
+        0) printf '%s\t%s\t%s\n' "$verb" "$size" "$entry" ;;
+        75) printf 'busy\t%s\n' "$entry" ;;
+        *)
+            printf 'clean failed\t%s\n' "$entry"
+            return 1
+            ;;
+    esac
+}
+
 # Sweep one live target under Cargo's locks. A sweep never removes the
-# target itself, only stale folders inside it, and only those nothing
-# changed in for $days days, so a build that starts later loses nothing it
-# made recently.
+# target itself, only stale folders and unused object files inside it, and
+# only folders nothing changed in for $days days, so a build that starts
+# later loses nothing it made recently. An idle target is cleaned instead.
 sweep() {
     entry=$1
     if [ "$delete" = 1 ]; then
@@ -138,6 +183,10 @@ sweep() {
     fi
     # Recheck just before reading or removing anything, as prune does.
     owned_target "$entry" && is_live "$worktree" "$entry" || return 0
+    if idle "$entry"; then
+        clean_idle "$entry"
+        return
+    fi
     status=0
     if [ "$sweep_mode" = delete ]; then
         with_cargo_locks "$(cargo_locks "$entry")" \

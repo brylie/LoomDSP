@@ -60,27 +60,38 @@ scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked target
 
 The first command is a dry-run and changes nothing. The prune command checks the ownership marker and worktree status again before each deletion. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
 
-A live target also grows over time. Cargo never deletes the output of an old configuration: each toolchain update (`mise.toml` asks for the latest Rust), `Cargo.lock` change, feature set, or flag change leaves a full copy beside the new one. To find and remove that stale output:
+A live target also grows over time, for two reasons:
+
+- Cargo never deletes the output of an old configuration. Each toolchain update (`mise.toml` asks for the latest Rust), `Cargo.lock` change, feature set, or flag change leaves a full copy beside the new one.
+- On macOS, debug info is "unpacked" by default. It stays in object files (`*.rcgu.o`) beside each binary, and the binary only holds a map that names them. Each incremental rebuild gives every object a new name and never removes the old one. One `loom-app` test binary, rebuilt about 90 times, kept 23,000 objects (10 GB), of which it used 256. The setup command stops this for new builds: on macOS it writes `split-debuginfo = "packed"` into the local config, so each link gathers the debug info into a `.dSYM` and leaves no objects. With the line tables that `Cargo.toml` asks for, a rebuild takes as long as before, and a panic's backtrace still names the file and line. After you update this repository, run `scripts/setup-worktree-target.sh /path/to/target-root --all` once, so existing worktrees get the setting.
+
+To find and remove the stale output:
 
 ```sh
-scripts/worktree-targets.sh /path/to/target-root --sweep            # list stale folders in live targets, with sizes
-scripts/worktree-targets.sh /path/to/target-root --sweep --delete   # remove exactly those
-scripts/worktree-targets.sh /path/to/target-root --sweep --days 30  # count as stale only after 30 days (default 14)
+scripts/worktree-targets.sh /path/to/target-root --sweep                  # list what would go, with sizes
+scripts/worktree-targets.sh /path/to/target-root --sweep --delete         # remove exactly that
+scripts/worktree-targets.sh /path/to/target-root --sweep --days 30        # count a folder as stale only after 30 days (default 14)
+scripts/worktree-targets.sh /path/to/target-root --sweep --idle-days 30   # also empty targets no build used for 30 days
 ```
 
-In every profile folder of a live target (`debug`, `release`, `llvm-cov-target/debug`, `wasm32-unknown-unknown/debug`, and so on), the sweep looks at three kinds of folder and lists one when nothing inside it changed for the given number of days:
+In every profile folder of a live target (`debug`, `release`, `llvm-cov-target/debug`, `wasm32-unknown-unknown/debug`, and so on), the sweep lists four kinds of stale output:
 
-- `unit`: `build/<crate>/<hash>/`, one unit of the build folder layout of Cargo 1.100 and later.
-- `incremental`: `incremental/<crate>-<id>/`, rustc's incremental state.
-- `old-layout`: `deps/`, `.fingerprint/`, and `build/<crate>-<hash>/` from the layout before Cargo 1.100. These are listed only when the same profile folder already holds units of the new layout, since an older Cargo would still read them.
+- `unit`: `build/<crate>/<hash>/`, one unit of the build folder layout of Cargo 1.100 and later, when nothing inside it changed for the given number of days.
+- `incremental`: `incremental/<crate>-<id>/`, rustc's incremental state, on the same age rule.
+- `old-layout`: `deps/`, `.fingerprint/`, and `build/<crate>-<hash>/` from the layout before Cargo 1.100, on the same age rule. These are listed only when the same profile folder already holds units of the new layout, since an older Cargo would still read them.
+- `objects`: in each unit it keeps, the object files in `out/` that nothing there still uses, whatever their age. An object is still used when an `.rlib` in that folder holds it as a member (`ar t`), or a binary there names it in its debug map (`nm -ap`). The line shows the `out` folder; only those files go. Age cannot decide this: a hard link keeps the time of its first write, so the objects a binary uses are older than the binary. A folder with no `.rlib` or binary, a binary with no debug map (Linux and Windows builds), or a failed `nm` or `ar` leaves the folder alone (`scripts/unused-objects.pl`).
 
-It judges age by the files inside a folder, never by the folder alone, because Cargo rewrites files in a unit without touching its folder. Sizes are upper bounds: units of one build share object files through hard links. The sweep never touches orphan or unknown targets (prune those as above), symlinks, lock files, or the ownership marker.
+The age rule judges a folder by the files inside it, never by the folder alone, because Cargo rewrites files in a unit without touching its folder. Sizes are upper bounds: units of one build share files through hard links, and an object also linked from `incremental/` frees its space only when rustc drops that session. The sweep never touches orphan or unknown targets (prune those as above), symlinks, lock files, or the ownership marker.
+
+With `--idle-days N`, a live target in which no file changed for N days is emptied whole, as `cargo clean` would, instead of swept: the line says `would clean` or `cleaned`. Its ownership marker stays, so the worktree builds into it again with no setup, mostly from the sccache cache. The worktree itself is never touched. This is for worktrees that tools keep for reuse long after their last build. A target that holds only its marker is left alone.
 
 The sweep is safe to run while other worktrees build. Before it reads or removes anything in a target, it takes Cargo's own lock files there (`.cargo-lock`, `.cargo-build-lock`, `.cargo-artifact-lock`) with `flock`, without waiting, and holds them until it is done. If a build holds one, the target shows as `busy` and is skipped. A build that starts during the sweep waits for it, with Cargo's "Blocking waiting for file lock" message. The lock needs `perl`, which macOS and the common Linux systems ship.
 
 The age rule has one cost. A dependency that has not changed for the given number of days, but is still used, can be swept too, and the next build compiles it again, mostly from the sccache cache. A longer `--days` makes that rarer.
 
-To sweep every week without thinking about it, schedule the delete run. It is safe unattended, because it skips busy targets and removes only old folders. Run it from a checkout that stays on `main`, since the script must run inside the repository. On macOS, save this as `~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`, with your own paths, and load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`. Create the log folder first.
+`scripts/clean-targets.sh /path/to/target-root` runs all of it in one go: the prune of removed worktrees' targets, the sweep, and the clean of targets idle for 30 days (`--idle-days N` and `--days N` change them). Without `--delete` it only lists what it would remove. To run it every week, schedule the delete run. It is safe unattended, because it skips busy targets and never touches a worktree's own files.
+
+A scheduled job must run the scripts of the newest `main`, not those of the checkout it starts in, which may be weeks behind and lack a flag. The job below fetches `main` and runs the scripts from it, unpacked into a temporary folder, while it works in your checkout. If the fetch fails (no network), it uses the `main` it fetched last. On macOS, save this as `~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`, with your own paths, and load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`. Create the log folder first.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -93,8 +104,9 @@ To sweep every week without thinking about it, schedule the delete run. It is sa
     <array>
         <string>/bin/sh</string>
         <string>-c</string>
-        <string>date; exec sh scripts/worktree-targets.sh /path/to/target-root --sweep --delete</string>
+        <string>git fetch -q origin main || echo "fetch failed, using the last fetched main"; d=$(mktemp -d) &amp;&amp; git archive origin/main scripts | tar -x -C "$d" &amp;&amp; sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete; s=$?; rm -rf "$d"; exit $s</string>
     </array>
+    <!-- The scripts must run inside a checkout of the repository. -->
     <key>WorkingDirectory</key>
     <string>/path/to/LoomDSP</string>
     <!-- Sundays at 03:00. A Mac asleep then runs it when it wakes. -->
@@ -121,9 +133,9 @@ To sweep every week without thinking about it, schedule the delete run. It is sa
 </plist>
 ```
 
-`launchctl kickstart gui/$(id -u)/local.loomdsp.sweep-targets` runs it once now. On Linux, a weekly cron line does the same: `0 3 * * 0 cd /path/to/LoomDSP && nice -n 10 sh scripts/worktree-targets.sh /path/to/target-root --sweep --delete >> /path/to/logs/sweep-targets.log 2>&1`. If the drive is not mounted, the run stops with "Target root does not exist" and changes nothing.
+`launchctl kickstart gui/$(id -u)/local.loomdsp.sweep-targets` runs it once now; read the log after. To try it first without removing anything, leave out `--delete`. On Linux, a weekly cron line does the same: `0 3 * * 0 cd /path/to/LoomDSP && git fetch -q origin main; d=$(mktemp -d) && git archive origin/main scripts | tar -x -C "$d" && nice -n 10 sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete >> /path/to/logs/sweep-targets.log 2>&1; rm -rf "$d"`. If the drive is not mounted, the run stops with "Target root does not exist" and changes nothing.
 
-`mise run worktree-targets` tests the prune and the sweep on fake target folders (`scripts/test-worktree-targets.sh`, `scripts/test-sweep-targets.sh`).
+`mise run worktree-targets` tests the prune, the sweep, the idle clean, and the weekly job on fake target folders, with stand-ins for `nm` and `ar`, so it runs on every OS (`scripts/test-worktree-targets.sh`, `scripts/test-sweep-targets.sh`).
 
 Then build and run the checks:
 

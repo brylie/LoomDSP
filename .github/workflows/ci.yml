@@ -31,15 +31,6 @@ env:
   # in the clippy, docs, and wasm tasks, which set them as errors themselves.
   RUSTFLAGS: -D warnings
   RUSTDOCFLAGS: -D warnings
-  # Debug and test builds keep file and line tables only, so a panic's
-  # backtrace still names the line, but there is no full debug info for a
-  # debugger that nobody attaches in CI. Each test build links about 70 test
-  # binaries, and smaller ones compile, link, and cache faster. Debug
-  # assertions are a separate setting and stay on, so the no-allocation test
-  # still runs. Line coverage reads the coverage map that `-C
-  # instrument-coverage` writes, not the debug info. Benchmarks use the
-  # bench profile and are not affected.
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   fmt:

@@ -21,6 +21,15 @@
 # and treats one as stale when nothing inside it, the folder included, was
 # modified in the last DAYS days. Its age is never read from the folder
 # alone: Cargo rewrites files inside a unit without touching its folder.
+#
+# In each unit it keeps, it also finds
+#
+#   objects      the object files in build/<crate>/<hash>/out/ that no
+#                rlib or binary there still uses, whatever their age
+#
+# which macOS debug builds leave behind on every rebuild. The path printed
+# is the out folder; only those files go, never the folder. See
+# scripts/unused-objects.pl for how "still uses" is decided.
 set -eu
 
 if [ "$#" -ne 3 ] || { [ "$3" != list ] && [ "$3" != delete ]; }; then
@@ -30,6 +39,7 @@ fi
 target=$1
 days=$2
 mode=$3
+objects="$(cd "$(dirname "$0")" && pwd -P)/unused-objects.pl"
 case $days in
     '' | *[!0-9]* | 0)
         echo "Days must be a whole number above 0: $days" >&2
@@ -84,6 +94,9 @@ candidates() {
                 units=1
                 if stale "$unit"; then
                     printf 'unit\t%s\n' "$unit"
+                elif [ -d "$unit/out" ] && [ ! -L "$unit/out" ] &&
+                    [ "$(perl "$objects" size "$unit/out")" != 0 ]; then
+                    printf 'objects\t%s\n' "$unit/out"
                 fi
             done
             [ "$units" = 1 ] && new_layout=1
@@ -138,8 +151,16 @@ list=$(profiles | while IFS= read -r profile; do candidates "$profile"; done)
 printf '%s\n' "$list" |
     while IFS="$(printf '\t')" read -r kind path; do
         [ -n "$path" ] || continue
-        kib=$(size_kib "$path")
-        if [ "$mode" = delete ]; then
+        if [ "$kind" = objects ]; then
+            if [ "$mode" = delete ]; then
+                kib=$(perl "$objects" delete "$path")
+            else
+                kib=$(perl "$objects" size "$path")
+            fi
+        else
+            kib=$(size_kib "$path")
+        fi
+        if [ "$mode" = delete ] && [ "$kind" != objects ]; then
             rm -rf "$path"
             # A crate folder left with no units goes too.
             if [ "$kind" = unit ]; then

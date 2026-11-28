@@ -46,6 +46,18 @@ for uname in MINGW64_NT-10.0 MSYS_NT-10.0 CYGWIN_NT-10.0; do
     fi
 done
 rm -r "$worktree/scripts"
+# Only macOS packs debug info, since there the default leaves object files
+# behind on every rebuild; on Linux the setting would change the build.
+LOOM_UNAME=Darwin "$scripts_dir/setup-worktree-target.sh" "$targets" "$worktree" >/dev/null
+grep -Fxq '[profile.dev]' "$config"
+grep -Fxq 'split-debuginfo = "packed"' "$config"
+for uname in Linux MINGW64_NT-10.0; do
+    LOOM_UNAME=$uname "$scripts_dir/setup-worktree-target.sh" "$targets" "$worktree" >/dev/null
+    if grep -q 'split-debuginfo' "$config"; then
+        echo "setup packed debug info on $uname" >&2
+        exit 1
+    fi
+done
 
 # A symlink to the same managed directory must still be rejected by setup.
 mv "$target" "$scratch/real target"

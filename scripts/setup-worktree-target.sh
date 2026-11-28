@@ -115,8 +115,10 @@ jobs=${LOOM_BUILD_JOBS:-$(((cores + 1) / 2))}
 # so the wrapper works. LOOM_UNAME stands in for `uname -s` in the tests.
 wrapper=""
 sccache=""
+macos=0
 case ${LOOM_UNAME:-$(uname -s)} in
     MINGW* | MSYS* | CYGWIN*) windows=1 ;;
+    Darwin) windows=0 macos=1 ;;
     *) windows=0 ;;
 esac
 if [ "$windows" = 0 ] && [ -f "$root/scripts/rustc-wrapper.sh" ]; then
@@ -137,6 +139,18 @@ fi
         echo '[env]'
         echo '# The sccache mise installed. If mise upgrades it, run this script again.'
         printf 'LOOM_SCCACHE = "%s"\n' "$(printf '%s' "$sccache" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    fi
+    if [ "$macos" = 1 ]; then
+        # On macOS, debug info is "unpacked" by default: it stays in object
+        # files beside each binary, and every incremental rebuild leaves a
+        # new set without removing the old one, about 110 MB per rebuild of
+        # loom-app's tests. "packed" gathers it into a .dSYM at each link,
+        # and no object files are left. With Cargo.toml's line tables, a
+        # rebuild takes as long as before. It is set here, not in
+        # Cargo.toml, because there it would also change Linux builds.
+        echo
+        echo '[profile.dev]'
+        echo 'split-debuginfo = "packed"'
     fi
 } > "$config"
 
