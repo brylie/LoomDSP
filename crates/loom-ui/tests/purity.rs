@@ -11,14 +11,14 @@
 //!    turns on `wgpu` alone, for the paint renderer.
 //!    Only `layout.rs` names taffy, so no taffy type reaches the crate's
 //!    API (decision of 2026-11-14).
-//! 2. **No source file names a window toolkit** (`winit`, `wgpu`, or Iced),
+//! 2. **No source file names a window toolkit** (`winit` or `wgpu`),
 //!    test files included, except the window shell, `shell.rs` and the
 //!    files under `shell/`, and the GPU halves, which name `wgpu` only:
 //!    the paint renderer, `paint/gpu.rs` and the files under `paint/gpu/`,
 //!    and a custom element's, `custom/gpu.rs` and the files under
 //!    `custom/gpu/`. `accesskit_winit` counts as `winit`, so only
 //!    the shell names the screen reader adapter; the tree's types
-//!    (`accesskit`) may be named anywhere. Iced is named nowhere.
+//!    (`accesskit`) may be named anywhere.
 //! 3. **No source file reads the clock,** test files aside. Every call
 //!    takes the moment from its driver, so a test chooses the time. Tests
 //!    read it once to have a starting moment, and the shell and examples
@@ -60,14 +60,11 @@ const CLIPBOARD_DEPENDENCIES: [&str; 3] = ["arboard", "wl-clipboard-rs", "rustix
 const CLIPBOARD: [&str; 3] = ["arboard", "wl_clipboard_rs", "rustix"];
 
 /// A path into a window toolkit or the GPU.
-const TOOLKITS: [&str; 4] = ["winit", "wgpu", "iced::", "iced_"];
+const TOOLKITS: [&str; 2] = ["winit", "wgpu"];
 
-/// Iced, which no file names, the shell included.
-const ICED: [&str; 2] = ["iced::", "iced_"];
-
-/// A window toolkit or Iced: what the paint renderer must not name. It
-/// names `wgpu`, and nothing that makes a window.
-const WINDOW: [&str; 3] = ["winit", "iced::", "iced_"];
+/// A window toolkit: what the GPU halves must not name. They name `wgpu`,
+/// and nothing that makes a window.
+const WINDOW: [&str; 1] = ["winit"];
 
 /// The layout engine, which only `layout.rs` names.
 const TAFFY: [&str; 1] = ["taffy"];
@@ -245,15 +242,11 @@ fn only_the_clipboard_names_its_crates() {
 }
 
 /// No source file names a window toolkit, except the shell, which names
-/// winit and wgpu and never Iced, and the GPU halves, which name wgpu
-/// alone.
+/// winit and wgpu, and the GPU halves, which name wgpu alone.
 #[test]
 fn no_source_file_names_a_window_toolkit() {
     let (scanned, found) = scan(&TOOLKITS, |path| !is_shell(path) && !is_gpu_half(path));
     assert!(scanned >= 1, "the scan found the crate's files, not {scanned}");
-    assert_eq!(found, Vec::<String>::new());
-    let (shell, found) = scan(&ICED, is_shell);
-    assert!(shell >= 1, "the scan found the shell's files, not {shell}");
     assert_eq!(found, Vec::<String>::new());
     let (paint, found) = scan(&WINDOW, is_gpu_half);
     assert!(paint >= 1, "the scan found the GPU halves' files, not {paint}");
@@ -293,12 +286,12 @@ fn no_source_file_reads_the_clock() {
 fn the_checks_find_what_they_look_for() {
     let source = "\
 use winit::window::Window;
-use iced::Task;
+use wgpu::Device;
 let at = Instant::now();
 // A winit shell reads Instant::now for us.
 let due = now + delay;
 ";
-    assert_eq!(violations(source, &TOOLKITS), [(1, "winit"), (2, "iced::")]);
+    assert_eq!(violations(source, &TOOLKITS), [(1, "winit"), (2, "wgpu")]);
     assert_eq!(violations(source, &CLOCK), [(3, "Instant::now")]);
 
     let manifest = "

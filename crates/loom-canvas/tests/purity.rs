@@ -1,26 +1,16 @@
-//! What `loom-canvas` may not name, and where it may not read the clock
-//! (docs/design/ui-layer.md, section 9; docs/dev/leaving-iced-plan.md,
-//! P4). The workspace still holds Iced until P5, so the compiler cannot
-//! hold the first rule; this test does.
+//! Where `loom-canvas` may not read the clock, and what it takes of
+//! `loom-ui` (docs/design/ui-layer.md, section 9).
 //!
-//! 1. **Iced is named nowhere:** no file under `src/`, test files
-//!    included, has a path into Iced or one of its crates. The Iced widget
-//!    and its conversions went in phase 4, P4: the app hosts the canvas as
-//!    a `loom-ui` custom element.
-//! 2. **Canvas input never reads the clock:** `src/input.rs`, files under
+//! 1. **Canvas input never reads the clock:** `src/input.rs`, files under
 //!    `src/input/`, and `src/reaction.rs`, without their test files. The
 //!    time arrives in a `Moment`, so a test chooses it.
-//! 3. **The canvas takes `loom-ui` without its window shell:** only the
+//! 2. **The canvas takes `loom-ui` without its window shell:** only the
 //!    `gpu` feature, for the paint renderer. So no window toolkit reaches
 //!    the canvas through `loom-ui`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-/// A path into Iced or one of its crates: `iced::`, `iced_wgpu`,
-/// `iced_core`, `iced_convert::`, and the like.
-const ICED: [&str; 2] = ["iced::", "iced_"];
 
 /// The ways to read the clock.
 const CLOCK: [&str; 3] = ["Instant::now", "SystemTime", ".elapsed("];
@@ -44,7 +34,7 @@ fn is_input(path: &Path) -> bool {
 }
 
 /// The code on a line, without a trailing `//` comment, so prose may name
-/// Iced or the clock.
+/// the clock.
 fn code_of(line: &str) -> &str {
     line.split("//").next().unwrap_or(line)
 }
@@ -101,14 +91,6 @@ fn scan(names: &[&'static str], applies: impl Fn(&Path) -> bool) -> (usize, Vec<
     (scanned, found)
 }
 
-/// No file names Iced, test files included.
-#[test]
-fn iced_is_named_nowhere() {
-    let (scanned, found) = scan(&ICED, |_| true);
-    assert!(scanned > 20, "the scan found the crate's files, not {scanned}");
-    assert_eq!(found, Vec::<String>::new());
-}
-
 /// No canvas input file reads the clock.
 #[test]
 fn canvas_input_never_reads_the_clock() {
@@ -117,25 +99,16 @@ fn canvas_input_never_reads_the_clock() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// The scan sees each forbidden name in code, and leaves comments and
-/// harmless words alone.
+/// The scan sees each way to read the clock in code, and leaves comments
+/// and the moment a driver passes in alone.
 #[test]
 fn the_scan_finds_each_forbidden_name_in_code_only() {
-    let source = "\
-use iced::Point;
-use iced_core::mouse;
-pub mod iced_convert;
-// The Iced widget called iced::Shell and Instant::now for us.
-let noticed = sliced(now); // not iced::anything
-let due = moment.now + delay;
-";
-    assert_eq!(violations(source, &ICED), [(1, "iced::"), (2, "iced_"), (3, "iced_")]);
-
     let clock = "\
 let now = Instant::now();
 let wall = std::time::SystemTime::UNIX_EPOCH;
 let waited = at.elapsed();
 // Instant::now is read by the host.
+let due = moment.now + delay;
 ";
     assert_eq!(
         violations(clock, &CLOCK),
@@ -187,8 +160,8 @@ fn tree(args: &[&str]) -> String {
 }
 
 /// The canvas turns on `loom-ui`'s `gpu` feature and not its `shell`, and
-/// no path from the canvas to `winit` goes through `loom-ui`. Since the
-/// Iced widget went, `winit` does not reach the canvas at all.
+/// no path from the canvas to `winit` goes through `loom-ui`, so `winit`
+/// does not reach the canvas at all.
 #[test]
 fn loom_ui_comes_without_its_shell() {
     let features = tree(&["-e", "normal,features", "-i", "loom-ui"]);

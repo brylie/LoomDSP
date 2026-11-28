@@ -552,6 +552,8 @@ Gates: every parity gate; `--measure-idle` (counts may fall, since the bridge's 
 5. `deny.toml`: remove each ignored advisory that left with Iced, and reword the OQ-14 comment.
 6. Gates: `cargo deny check`; `cargo tree -d` against the baseline below, on macOS, Linux, and Windows; CI on all three.
 
+**Done.** One advisory left with Iced (RUSTSEC-2026-0441, `wasmtimer`). `ttf-parser` (RUSTSEC-2026-0192) stays: winit's Wayland decorations draw their title with `ab_glyph`, which uses it. The features Iced turned on are now named in the workspace `Cargo.toml`, the same on all three platforms. The shell's cursor and input-method reports from the layers, and `control::Found::text`, served only Iced and went too.
+
 ### P6. The runtime owns the whole accessibility tree
 
 1. The runtime builds the tree from panels and custom elements' nodes and keeps the only `IdTable` (spec section 7). The canvas gives its tiles' nodes itself, as a custom element's nodes (spec section 9, rule 3), and the app's tree code in `a11y/` goes with `a11y/items.rs`. P4 left them to the app: the canvas element gives no nodes yet, and a screen reader's request on a part it gave no node for goes on to the app (approved in review, 2026-11-28). The criterion for section 9, rule 3 moved here from P4.
@@ -579,6 +581,8 @@ Gates: every parity gate; `--measure-idle` (counts may fall, since the bridge's 
 `cargo tree -d -e normal --workspace`, macOS, at `6ffb482e` (main with #896; the same list as at `323ead6a`): bitflags 1.3.2 and 2.13.2; block2 0.5.1 and 0.6.2; core-foundation 0.9.4 and 0.10.1; core-graphics-types 0.1.3 and 0.2.0; font-types 0.10.1 and 0.12.6; harfrust 0.3.2 and 0.12.0; hashbrown 0.16.1 and 0.17.1; miniz_oxide 0.8.9 and 0.9.1; objc2 0.5.3 and 0.6.5; objc2-app-kit 0.2.2 and 0.3.2; objc2-foundation 0.2.2 and 0.3.2; read-fonts 0.35.0 and 0.41.0; rustc-hash 1.1.0 and 2.1.3; skrifa 0.37.0 and 0.44.0; syn 2.0.119 and 3.0.9.
 
 The older `harfrust` and `skrifa` should leave with Iced, and likely `read-fonts` and `font-types` (through `cosmic-text`). The `objc2` 0.5 family stays, with `winit` 0.30. P5 records the same list on Linux and Windows before it removes anything.
+
+After P5 (macOS): `font-types`, `harfrust`, `read-fonts`, `rustc-hash`, and `skrifa` left; the other ten pairs stay. Linux went from 21 duplicated crates to 13 (also `calloop`, `calloop-wayland-source`, and `smithay-client-toolkit`), and Windows from 18 to 13.
 
 ### Other phase 4 decisions
 

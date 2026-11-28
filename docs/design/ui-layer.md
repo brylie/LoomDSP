@@ -858,9 +858,9 @@ Phase 3:
 
 Phase 4 (Agreed, Brylie, 2026-11-25; criterion 2 changed 2026-11-26; plan steps P0 to P8):
 
-- [ ] No `Cargo.toml` names an `iced*` crate (`iced`, `iced_wgpu`, `iced_renderer`, `iced_winit`, `iced_runtime`), `Cargo.lock` holds none, and `crates/loom-app/src/iced_bridge/` is gone.
-- [ ] `deny.toml` bans the `iced*` crates, so `cargo deny check` fails if one comes back; the two Iced purity rules are gone, and `rfd`'s rule stays (section 1, rule 7).
-- [ ] `cargo deny check` passes, and `cargo tree -d` adds no entry to the [baseline in the plan](../dev/leaving-iced-plan.md#the-duplicate-baseline).
+- [x] No `Cargo.toml` names an `iced*` crate (`iced`, `iced_wgpu`, `iced_renderer`, `iced_winit`, `iced_runtime`), `Cargo.lock` holds none, and `crates/loom-app/src/iced_bridge/` is gone. The bridge went in P4; the crates in P5.
+- [x] `deny.toml` bans the `iced*` crates, so `cargo deny check` fails if one comes back; the two Iced purity rules are gone, and `rfd`'s rule stays (section 1, rule 7). `deny.toml` bans the twelve `iced*` crates the lock file held; `loom-ui`'s purity test lost its Iced names too (P5).
+- [x] `cargo deny check` passes, and `cargo tree -d` adds no entry to the [baseline in the plan](../dev/leaving-iced-plan.md#the-duplicate-baseline). On macOS it holds 10 of the baseline's 15 pairs and nothing new (P5); P8 checks again.
 - [ ] The runtime builds the whole accessibility tree and keeps the only `IdTable`.
 - [ ] The canvas is a custom element and passes section 9, rules 1, 2, and 4 to 7, each with a test (P4).
 - [ ] The canvas gives its own nodes and passes section 9, rule 3, with a test (moved to P6, 2026-11-28: P4 leaves the canvas's nodes to the app).

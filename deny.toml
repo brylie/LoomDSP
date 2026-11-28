@@ -7,16 +7,16 @@ all-features = false
 version = 2
 yanked = "deny"
 # "Unmaintained" notices for crates deep inside the UI stack, which we cannot
-# replace ourselves. None is a security vulnerability. Review when Iced or
-# wgpu is upgraded (OQ-14); remove an entry once upstream drops the crate.
+# replace ourselves. None is a security vulnerability. Review when wgpu,
+# winit, or accesskit_winit is upgraded; remove an entry once upstream
+# drops the crate.
 ignore = [
-    # pin-utils: pinning macros used by wasmtimer, Iced's timer on wasm32 only.
-    # Our desktop builds do not compile it, but cargo-deny checks every target.
-    { id = "RUSTSEC-2026-0441", reason = "via iced_futures/wasmtimer on wasm32 only; unmaintained, not vulnerable" },
     # paste: proc macro used by metal (wgpu's macOS backend).
     { id = "RUSTSEC-2024-0436", reason = "via wgpu-hal/metal; unmaintained, not vulnerable" },
-    # ttf-parser: font parsing used by cosmic-text (Iced's text system).
-    { id = "RUSTSEC-2026-0192", reason = "via iced_wgpu/cosmic-text; unmaintained, not vulnerable" },
+    # ttf-parser: font parsing used by ab_glyph, which sctk-adwaita draws the
+    # title in winit's Wayland window decorations with, on Linux only. The
+    # decorations need it (winit's `wayland-csd-adwaita`; GNOME draws none).
+    { id = "RUSTSEC-2026-0192", reason = "via winit/sctk-adwaita/ab_glyph on Linux; unmaintained, not vulnerable" },
     # zbus_names, zvariant, and zvariant_derive: zbus 5's D-Bus crates, merged
     # into zbus 6 by their authors. They come with accesskit_winit's Linux
     # screen reader adapter (accesskit_unix, AT-SPI), on Linux only. Decided
@@ -55,6 +55,23 @@ unused-allowed-license = "allow"
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
+# The app left Iced for its own UI layer, loom-ui (ADR-0041, OQ-14: Iced's
+# breaking releases were its stated policy). Banned so no crate brings it
+# back, directly or through another dependency.
+deny = [
+    { crate = "iced", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_core", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_debug", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_futures", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_graphics", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_program", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_renderer", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_runtime", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_tiny_skia", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_wgpu", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_widget", reason = "replaced by loom-ui (ADR-0041)" },
+    { crate = "iced_winit", reason = "replaced by loom-ui (ADR-0041)" },
+]
 
 [sources]
 unknown-registry = "deny"
