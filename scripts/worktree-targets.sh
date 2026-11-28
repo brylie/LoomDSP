@@ -217,12 +217,32 @@ sweep() {
     esac
 }
 
+# A target an earlier prune renamed and did not finish removing: a plain
+# folder named .deleting- and a target's 16-digit key. Only a prune makes
+# these, after its checks passed, so the next prune removes the rest.
+unfinished() {
+    name=${1##*/}
+    key=${name#.deleting-}
+    [ "$name" != "$key" ] && [ "${#key}" -eq 16 ] && [ -d "$1" ] && [ ! -L "$1" ] || return 1
+    case $key in
+        *[!0-9a-f]*) return 1 ;;
+    esac
+}
+
 # One failed sweep does not stop the others; the exit status reports it.
 find "$target_root" -mindepth 1 -maxdepth 1 -print | {
     failed=0
     while IFS= read -r entry; do
         size=$(du -sh "$entry" 2>/dev/null | awk '{ print $1 }')
-        if owned_target "$entry"; then
+        if unfinished "$entry"; then
+            printf 'unfinished\t%s\t%s\n' "$size" "$entry"
+            if [ "$mode" = prune ]; then
+                rm -rf "$entry"
+                printf 'finished\t%s\n' "$entry"
+            elif [ "$mode" = list ]; then
+                printf 'would finish\t%s\n' "$entry"
+            fi
+        elif owned_target "$entry"; then
             if is_live "$worktree" "$entry"; then
                 printf 'active\t%s\t%s\t%s\n' "$size" "$entry" "$worktree"
                 if [ "$mode" = sweep ]; then
@@ -234,7 +254,16 @@ find "$target_root" -mindepth 1 -maxdepth 1 -print | {
                     # Recheck immediately before deletion. Never follow a target
                     # directory symlink or remove a target still in use.
                     if owned_target "$entry" && ! is_live "$worktree" "$entry"; then
-                        rm -rf "$entry"
+                        # Rename first, so a prune cut off halfway leaves a
+                        # folder that says what it is, and the next prune
+                        # finishes it, instead of an unmarked half that
+                        # shows as unknown.
+                        doomed="$target_root/.deleting-${entry##*/}"
+                        if [ -d "$doomed" ] && [ ! -L "$doomed" ]; then
+                            rm -rf "$doomed"
+                        fi
+                        mv "$entry" "$doomed"
+                        rm -rf "$doomed"
                         printf 'pruned\t%s\n' "$entry"
                     fi
                 elif [ "$mode" = list ]; then

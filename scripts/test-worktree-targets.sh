@@ -111,9 +111,25 @@ grep -Fq "orphan	" "$scratch/dry-run.txt"
 grep -Fq "would prune	$target" "$scratch/dry-run.txt"
 [ -d "$target" ]
 
+# A prune cut off partway left a renamed half; the dry run names it, and
+# the next prune finishes it. A look-alike that is a symlink or has no
+# hex key is not touched.
+half="$targets/.deleting-0123456789abcdef"
+mkdir -p "$half/debug"
+printf 'half\n' > "$half/debug/left"
+mkdir "$targets/.deleting-not-a-key"
+ln -s "$scratch/unrelated" "$targets/.deleting-fedcba9876543210"
+"$scripts_dir/worktree-targets.sh" "$targets" > "$scratch/dry-run.txt"
+grep -Fq "would finish	$half" "$scratch/dry-run.txt"
+[ -d "$half" ]
 "$scripts_dir/worktree-targets.sh" "$targets" --prune > "$scratch/prune.txt"
 grep -Fq "pruned	$target" "$scratch/prune.txt"
+grep -Fq "finished	$half" "$scratch/prune.txt"
 [ ! -e "$target" ]
+[ ! -e "$half" ]
+[ ! -e "$targets/.deleting-$key" ]
+[ -d "$targets/.deleting-not-a-key" ]
+[ -L "$targets/.deleting-fedcba9876543210" ]
 [ -f "$targets/unmarked legacy/build" ]
 [ -f "$scratch/unrelated/build" ]
 [ -f "$targets/$foreign_key/.loomdsp-worktree-target" ]

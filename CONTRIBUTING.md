@@ -58,7 +58,7 @@ scripts/worktree-targets.sh /path/to/target-root          # list sizes and show 
 scripts/worktree-targets.sh /path/to/target-root --prune  # delete marked targets of removed worktrees
 ```
 
-The first command is a dry-run and changes nothing. The prune command checks the ownership marker and worktree status again before each deletion. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
+The first command is a dry-run and changes nothing. The prune command checks the ownership marker and worktree status again before each deletion. It renames a target to `.deleting-<key>` before it removes it, so a prune cut off partway leaves a folder that says what it is: the dry run lists it as `would finish`, and the next prune removes the rest. It never deletes active, unmarked, or unrelated directories. Targets created before the marker was added are adopted when setup runs again in their live worktree. Old targets whose worktree is already gone show as `unknown`; review those paths manually before removing them. Do not assume a hash-shaped folder belongs to this tool.
 
 A live target also grows over time, for two reasons:
 
@@ -91,7 +91,7 @@ The age rule has one cost. A dependency that has not changed for the given numbe
 
 `scripts/clean-targets.sh /path/to/target-root` runs all of it in one go: the prune of removed worktrees' targets, the sweep, and the clean of targets idle for 8 days (`--idle-days N` and `--days N` change them). Eight days, because tools keep worktrees for reuse long after their last build, and a cleaned target rebuilds mostly from the sccache cache. Without `--delete` it only lists what it would remove. To run it every week, schedule the delete run. It is safe unattended, because it skips busy targets and never touches a worktree's own files.
 
-A scheduled job must run the scripts of the newest `main`, not those of the checkout it starts in, which may be weeks behind and lack a flag. The job below fetches `main` and runs the scripts from it, unpacked into a temporary folder, while it works in your checkout. If the fetch fails (no network), it uses the `main` it fetched last. On macOS, save this as `~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`, with your own paths, and load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`. Create the log folder first.
+A scheduled job must run the scripts of the newest `main`, not those of the checkout it starts in, which may be weeks behind and lack a flag. The job below fetches `main` and runs the scripts from it, unpacked into a temporary folder, while it works in your checkout. If the fetch fails (no network), the job logs it and skips the run, so it never runs an old copy of the scripts. On macOS, save this as `~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`, with your own paths, and load it with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.loomdsp.sweep-targets.plist`. Create the log folder first.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -104,7 +104,7 @@ A scheduled job must run the scripts of the newest `main`, not those of the chec
     <array>
         <string>/bin/sh</string>
         <string>-c</string>
-        <string>git fetch -q origin main || echo "fetch failed, using the last fetched main"; d=$(mktemp -d) &amp;&amp; git archive origin/main scripts | tar -x -C "$d" &amp;&amp; sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete; s=$?; rm -rf "$d"; exit $s</string>
+        <string>date; git fetch -q origin main || { echo "fetch failed: skipped, run again when online"; exit 1; }; d=$(mktemp -d) &amp;&amp; git archive origin/main scripts | tar -x -C "$d" &amp;&amp; sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete; s=$?; rm -rf "$d"; exit $s</string>
     </array>
     <!-- The scripts must run inside a checkout of the repository. -->
     <key>WorkingDirectory</key>
@@ -133,7 +133,7 @@ A scheduled job must run the scripts of the newest `main`, not those of the chec
 </plist>
 ```
 
-`launchctl kickstart gui/$(id -u)/local.loomdsp.sweep-targets` runs it once now; read the log after. macOS privacy controls may keep a launchd job from reading an external drive, even though your terminal can. The log then says "Cannot read the target root", and the job ends with an error and changes nothing. A job runs as `/bin/sh`, so it needs that access itself: in System Settings, Privacy & Security, Full Disk Access. Full Disk Access for `/bin/sh` reaches every shell script that launchd starts, so weigh that before you grant it. Running the job from a program that already has access to the drive avoids the grant. To try it first without removing anything, leave out `--delete`. On Linux, a weekly cron line does the same: `0 3 * * 0 cd /path/to/LoomDSP && git fetch -q origin main; d=$(mktemp -d) && git archive origin/main scripts | tar -x -C "$d" && nice -n 10 sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete >> /path/to/logs/sweep-targets.log 2>&1; rm -rf "$d"`. If the drive is not mounted, the run stops with "Target root does not exist" and changes nothing.
+`launchctl kickstart gui/$(id -u)/local.loomdsp.sweep-targets` runs it once now; read the log after. macOS privacy controls may keep a launchd job from reading an external drive, even though your terminal can. The log then says "Cannot read the target root", and the job ends with an error and changes nothing. A job runs as `/bin/sh`, so it needs that access itself: in System Settings, Privacy & Security, Full Disk Access. Full Disk Access for `/bin/sh` reaches every shell script that launchd starts, so weigh that before you grant it. Running the job from a program that already has access to the drive avoids the grant. To try it first without removing anything, leave out `--delete`. On Linux, a weekly cron line does the same: `0 3 * * 0 cd /path/to/LoomDSP && git fetch -q origin main && d=$(mktemp -d) && git archive origin/main scripts | tar -x -C "$d" && nice -n 10 sh "$d/scripts/clean-targets.sh" /path/to/target-root --delete >> /path/to/logs/sweep-targets.log 2>&1; rm -rf "$d"`. If the drive is not mounted, the run stops with "Target root does not exist" and changes nothing.
 
 `mise run worktree-targets` tests the prune, the sweep, the idle clean, and the weekly job on fake target folders, with stand-ins for `nm` and `ar`, so it runs on every OS (`scripts/test-worktree-targets.sh`, `scripts/test-sweep-targets.sh`).
 
