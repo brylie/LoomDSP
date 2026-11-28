@@ -191,7 +191,9 @@ impl Pointer {
             }
             return Gate::Hold;
         }
-        let first = take_over(&mut inner);
+        // What the command held back goes in first, so a real release
+        // cannot pass a loss that waits for the next frame.
+        let first = held_input(&mut inner);
         if first.is_empty() {
             Gate::Pass
         } else {
@@ -227,17 +229,7 @@ impl Pointer {
             if inner.deferred.is_empty() && !inner.lost_deferred {
                 return Vec::new();
             }
-            let mut input = take_over(&mut inner);
-            // The loss goes in before any release kept after it, so a
-            // release cannot click the press the loss cancelled.
-            let lost = Event::Pointer(PointerEvent::Lost);
-            if std::mem::take(&mut inner.lost_deferred) && !input.iter().any(|step| step.event == lost) {
-                input.push(lost.into());
-            }
-            for button in std::mem::take(&mut inner.deferred) {
-                input.push(Event::Pointer(PointerEvent::Released(button)).into());
-            }
-            return input;
+            return held_input(&mut inner);
         }
         let mut input = Vec::new();
         while let Some(Queued { serial, step }) = inner.queue.pop_front() {
@@ -351,6 +343,22 @@ impl Pointer {
 /// what to give the runtime first. A held button is cancelled, never
 /// released, so it finishes no click and no drag (control-channel.md, "A
 /// real pointer takes over").
+/// What goes in once a command is done, before any later real event: the
+/// script lets go of what it holds, then a real loss held back while the
+/// command ran, then the real releases kept after it. The loss goes before
+/// the releases, so a release cannot click the press the loss cancelled.
+fn held_input(inner: &mut Inner) -> Vec<ScriptedInput> {
+    let mut input = take_over(inner);
+    let lost = Event::Pointer(PointerEvent::Lost);
+    if std::mem::take(&mut inner.lost_deferred) && !input.iter().any(|step| step.event == lost) {
+        input.push(lost.into());
+    }
+    for button in std::mem::take(&mut inner.deferred) {
+        input.push(Event::Pointer(PointerEvent::Released(button)).into());
+    }
+    input
+}
+
 fn take_over(inner: &mut Inner) -> Vec<ScriptedInput> {
     let Some(at) = inner.at.take() else {
         return Vec::new();

@@ -3686,3 +3686,29 @@ fn a_release_after_a_held_back_loss_goes_in_after_it() {
         .collect();
     assert_eq!(after, [lost, released], "the loss first");
 }
+
+/// A real release that comes after the script is done, but before the
+/// frame that would send a held-back loss, waits behind that loss: the
+/// gate sends the loss first, so the release cannot click the press the
+/// loss cancelled.
+#[test]
+fn a_release_before_the_next_frame_waits_behind_a_held_back_loss() {
+    use loom_ui::shell::Gate;
+    use loom_ui_core::{Event, PointerButton, PointerEvent};
+    let pointer = crate::pointer::Pointer::new(true);
+    let lost = Event::Pointer(PointerEvent::Lost);
+    let _ = pointer.gate(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)));
+    let _ = pointer.push(vec![crate::pointer::Step::Wheel { dx: 0.0, dy: 1.0 }]);
+    let _ = pointer.gate(&lost);
+    let _ = pointer.next_input(|_| Err("no targets".into()));
+    let gate = pointer.gate(&Event::Pointer(PointerEvent::Released(PointerButton::Left)));
+    let Gate::After(first) = gate else {
+        panic!("the release passed before the loss: {gate:?}");
+    };
+    let first: Vec<_> = first.into_iter().map(|step| step.event).collect();
+    assert_eq!(first, [lost], "the loss goes in first");
+    assert!(
+        pointer.next_input(|_| Err("no targets".into())).is_empty(),
+        "and only once"
+    );
+}
