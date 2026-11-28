@@ -119,4 +119,19 @@ grep -Fq "pruned	$target" "$scratch/prune.txt"
 [ -f "$targets/$foreign_key/.loomdsp-worktree-target" ]
 [ -L "$targets/symlink target" ]
 
+# A target root that exists but cannot be read is an error, not an empty
+# root, so a job without access to the drive does not end as a success.
+# Root reads any folder, so the check means nothing there.
+if [ "$(id -u)" != 0 ]; then
+    mkdir "$scratch/unreadable root"
+    chmod 000 "$scratch/unreadable root"
+    if "$scripts_dir/worktree-targets.sh" "$scratch/unreadable root" > "$scratch/unreadable.txt" 2>&1; then
+        chmod 700 "$scratch/unreadable root"
+        echo 'an unreadable target root passed' >&2
+        exit 1
+    fi
+    chmod 700 "$scratch/unreadable root"
+    grep -Fq 'Cannot read the target root' "$scratch/unreadable.txt"
+fi
+
 printf 'worktree target tests passed\n'

@@ -51,6 +51,13 @@ if [ ! -d "$1" ]; then
     echo "Target root does not exist: $1" >&2
     exit 1
 fi
+# A folder that exists but cannot be listed would look empty, and the run
+# would end with nothing done and no error. On macOS this is what a job
+# started by launchd meets when it has no access to an external drive.
+if ! find "$1" -mindepth 1 -maxdepth 1 -print >/dev/null; then
+    echo "Cannot read the target root: $1" >&2
+    exit 1
+fi
 scripts_dir=$(cd "$(dirname "$0")" && pwd -P)
 target_root=$(cd "$1" && pwd -P)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
