@@ -221,7 +221,7 @@ fn an_open_select_says_so() {
         .opened(option_id(2), list_id());
     assert!(access.offers(Action::Collapse) && !access.offers(Action::Expand));
     assert_eq!(access.active(), Some(&option_id(2)));
-    assert_eq!(access.controls(), Some(&list_id()));
+    assert_eq!(access.controls(), [list_id()]);
     assert_eq!(access.node(true).is_expanded(), Some(true));
 }
 

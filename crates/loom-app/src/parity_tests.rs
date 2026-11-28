@@ -15,8 +15,9 @@
 //! draws it (the control channel's `screenshot`), when a GPU adapter is
 //! found, and `NN-name.tree.txt`, the accessibility tree as text: one line
 //! per node, indented by depth, with its role, name, value, description,
-//! state, bounds, and UI ID, and never its node ID, which a change may
-//! renumber. The seven views the command line opens are recorded with
+//! states (hidden and modal included), place in its set, relations by UI
+//! ID, actions, bounds, and UI ID, and never its node ID, which a change
+//! may renumber. The seven views the command line opens are recorded with
 //! `--screenshot-window` instead (the P3 pull request lists them).
 //!
 //! The views use only messages, names, and core types, so a change to the
@@ -75,6 +76,24 @@ fn tree_text(ui: &mut Ui) -> String {
     text
 }
 
+/// The actions the record lists, for every node that offers them.
+const ACTIONS: &[accesskit::Action] = &[
+    accesskit::Action::Click,
+    accesskit::Action::Focus,
+    accesskit::Action::Increment,
+    accesskit::Action::Decrement,
+    accesskit::Action::SetValue,
+    accesskit::Action::SetTextSelection,
+    accesskit::Action::ReplaceSelectedText,
+    accesskit::Action::ShowContextMenu,
+    accesskit::Action::Expand,
+    accesskit::Action::Collapse,
+    accesskit::Action::ScrollUp,
+    accesskit::Action::ScrollDown,
+    accesskit::Action::SetScrollOffset,
+    accesskit::Action::ScrollIntoView,
+];
+
 /// One node and, below it, every node inside it.
 fn write_node(text: &mut String, node: A11yNode<'_>, depth: usize) {
     let _ = write!(text, "{:indent$}{:?}", "", node.role(), indent = depth * 2);
@@ -98,6 +117,9 @@ fn write_node(text: &mut String, node: A11yNode<'_>, depth: usize) {
         ("selected", node.is_selected()),
         ("disabled", node.is_disabled()),
         ("current", node.is_current()),
+        ("hidden", node.is_hidden()),
+        ("modal", node.is_modal()),
+        ("clips", node.clips_children()),
     ] {
         if on {
             let _ = write!(text, " {flag}");
@@ -105,6 +127,36 @@ fn write_node(text: &mut String, node: A11yNode<'_>, depth: usize) {
     }
     if let Some(expanded) = node.expanded() {
         let _ = write!(text, " expanded={expanded}");
+    }
+    if let Some(position) = node.position_in_set() {
+        let _ = write!(text, " position={position}");
+    }
+    if let Some(size) = node.size_of_set() {
+        let _ = write!(text, " size={size}");
+    }
+    if let Some(level) = node.level() {
+        let _ = write!(text, " level={level}");
+    }
+    if let Some(orientation) = node.orientation() {
+        let _ = write!(text, " orientation={orientation:?}");
+    }
+    if let Some(active) = node.active_descendant() {
+        let _ = write!(text, " active={active}");
+    }
+    let controls = node.controls();
+    if !controls.is_empty() {
+        let list: Vec<String> = controls.iter().map(ToString::to_string).collect();
+        let _ = write!(text, " controls=[{}]", list.join(","));
+    }
+    // Every action it offers, in AccessKit's order, so a change in what a
+    // screen reader can do shows as a change in the record.
+    let actions: Vec<String> = ACTIONS
+        .iter()
+        .filter(|action| node.offers(**action))
+        .map(|action| format!("{action:?}"))
+        .collect();
+    if !actions.is_empty() {
+        let _ = write!(text, " actions=[{}]", actions.join(","));
     }
     if let Some(bounds) = node.bounds() {
         let _ = write!(
@@ -117,7 +169,7 @@ fn write_node(text: &mut String, node: A11yNode<'_>, depth: usize) {
         let _ = write!(text, " id={id}");
     }
     text.push('\n');
-    for child in node.children() {
+    for child in node.all_children() {
         write_node(text, child, depth + 1);
     }
 }

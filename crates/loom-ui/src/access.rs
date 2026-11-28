@@ -173,11 +173,17 @@ pub enum Action {
     Expand,
     /// Close its list, as an open select's.
     Collapse,
+    /// Move a text field's caret or selection (rule 10).
+    SetTextSelection,
+    /// Replace a text field's selection with text (rule 10).
+    ReplaceSelectedText,
 }
 
 impl Action {
     /// Our action for AccessKit's `action`, or `None` for one that is not
-    /// an element's own to carry out, as Focus, a scroll, or a text edit.
+    /// an element's own to carry out, as Focus or a scroll. The text edits
+    /// are the runtime's on its own fields (`field_action`), which hears
+    /// them first, and a custom element's on a text field it gives.
     pub(crate) fn from_kit(action: KitAction) -> Option<Self> {
         Some(match action {
             KitAction::Click => Self::Click,
@@ -187,6 +193,8 @@ impl Action {
             KitAction::ShowContextMenu => Self::ShowContextMenu,
             KitAction::Expand => Self::Expand,
             KitAction::Collapse => Self::Collapse,
+            KitAction::SetTextSelection => Self::SetTextSelection,
+            KitAction::ReplaceSelectedText => Self::ReplaceSelectedText,
             _ => return None,
         })
     }
@@ -201,6 +209,8 @@ impl Action {
             Self::ShowContextMenu => KitAction::ShowContextMenu,
             Self::Expand => KitAction::Expand,
             Self::Collapse => KitAction::Collapse,
+            Self::SetTextSelection => KitAction::SetTextSelection,
+            Self::ReplaceSelectedText => KitAction::ReplaceSelectedText,
         }
     }
 }
@@ -235,7 +245,7 @@ pub struct Access {
     /// search field's highlighted row (rule 27).
     active: Option<UiId>,
     /// The element it controls, as an open select its list (rule 13).
-    controls: Option<UiId>,
+    controls: Vec<UiId>,
     /// Where it is in its set, from 0, as a list box option.
     position: Option<usize>,
     /// How many items it holds, as a list box.
@@ -300,7 +310,7 @@ impl Access {
             states: States::default(),
             actions: Vec::new(),
             active: None,
-            controls: None,
+            controls: Vec::new(),
             position: None,
             size: None,
             level: None,
@@ -350,13 +360,16 @@ impl Access {
         self
     }
 
-    /// Names the element it controls, by its UI ID, as a button that shows
-    /// a part of the canvas names that part (section 7, rule 13). The
-    /// runtime gives the node the other's node ID when the tree is sent,
-    /// and leaves it out while the tree holds no node for that UI ID.
+    /// Names an element it controls, by its UI ID, as a button that shows
+    /// a part of the canvas names that part (section 7, rule 13). Call it
+    /// once for each: an output port controls every input its cables feed.
+    /// The runtime gives the node each one's node ID when the tree is sent,
+    /// and leaves out any the tree holds no node for.
     #[must_use]
     pub fn controlling(mut self, id: UiId) -> Self {
-        self.controls = Some(id);
+        if !self.controls.contains(&id) {
+            self.controls.push(id);
+        }
         self
     }
 
@@ -396,13 +409,13 @@ impl Access {
             self.actions.push(Action::Collapse);
         }
         self.active = Some(row);
-        self.controls = Some(list);
+        self.controls = vec![list];
         self
     }
 
-    /// The element it controls, if any.
-    pub(crate) fn controls(&self) -> Option<&UiId> {
-        self.controls.as_ref()
+    /// The elements it controls, in the order they were named.
+    pub(crate) fn controls(&self) -> &[UiId] {
+        &self.controls
     }
 
     /// The element it names as its active descendant, if any.
@@ -453,6 +466,9 @@ impl Access {
     pub fn problem(&self, focusable: bool) -> Option<Problem> {
         let value_fits = match (self.role, &self.value) {
             (Role::Slider | Role::Meter, Some(Value::Number { .. })) => true,
+            // A meter whose text names no single number, such as a stereo
+            // meter's two levels, says the text only (rule 21).
+            (Role::Meter, None) => self.description.as_ref().is_some_and(|text| !text.trim().is_empty()),
             (Role::Slider | Role::Meter, _) => false,
             (Role::Switch | Role::CheckBox, Some(Value::On(_))) => true,
             (Role::Switch | Role::CheckBox, _) => false,

@@ -4,7 +4,7 @@
 
 use crate::access::{Access, Action, Problem, Role, Value};
 use crate::app::{App, Context, InputState, WindowSpec};
-use crate::custom::{AccessRequest, Custom, CustomEvent, CustomKind, CustomNodes, Moment, Out, Used};
+use crate::custom::{AccessRequest, AccessValue, Custom, CustomEvent, CustomKind, CustomNodes, Moment, Out, Used};
 use crate::effect::Effects;
 use crate::element::{Element, Length};
 use crate::event::{AccessEvent, DriverEvent, WindowState};
@@ -37,6 +37,8 @@ enum Message {
     Overlay(bool),
     /// What the tree reports changed.
     Changed,
+    /// The grid's text field heard a selection request, with its value.
+    Selected(Option<AccessValue>),
 }
 
 /// The grid's state: which part has its focus.
@@ -95,6 +97,31 @@ impl Custom<Grids> for GridState {
             if *cell == "a" {
                 access = access.controlling(UiId::panel("main").with("inspector"));
             }
+            // A cell named "port" controls cells a and b, as an output port
+            // controls each input its cables feed (section 7, rule 13).
+            if *cell == "port" {
+                access = access.controlling(grid().with("a")).controlling(grid().with("b"));
+            }
+            // A cell named "field" is a text field holding "añb", with "ñ"
+            // selected: bytes 1 to 3, characters 1 to 2.
+            if *cell == "field" {
+                let field = Access::new(Role::TextInput, "Field")
+                    .value(Value::Text("añb".into()))
+                    .action(Action::SetTextSelection)
+                    .action(Action::ReplaceSelectedText);
+                nodes.add([*cell], field, place).text_field("añb", 1, 3);
+                continue;
+            }
+            // A cell named "long" is a text field of 300 characters, longer
+            // than one run holds, with the caret at its end.
+            if *cell == "long" {
+                let text = LONG.repeat(300);
+                let field = Access::new(Role::TextInput, "Long")
+                    .value(Value::Text(text.clone()))
+                    .action(Action::SetTextSelection);
+                nodes.add([*cell], field, place).text_field(text.clone(), 0, text.len());
+                continue;
+            }
             nodes.add([*cell], access, place).focusable();
             // Cell a holds a knob, inside it on screen.
             if *cell == "a" {
@@ -123,6 +150,10 @@ impl Custom<Grids> for GridState {
         request: &AccessRequest,
         out: &mut Out<'_, Message>,
     ) -> bool {
+        if request.action == Action::SetTextSelection {
+            out.send(Message::Selected(request.value.clone()));
+            return true;
+        }
         if request.action != Action::Click {
             return false;
         }
@@ -245,6 +276,10 @@ impl App for Grids {
         (kind == GRID).then(|| Box::new(GridState::default()) as Box<dyn Custom<Self>>)
     }
 }
+
+/// The character the long text field repeats: two bytes, so a byte
+/// count and a character count differ.
+const LONG: &str = "é";
 
 /// The grid's UI ID.
 fn grid() -> UiId {
@@ -506,6 +541,120 @@ fn relations_reach_parts_and_back() {
     assert_eq!(
         node(&nodes, number(&harness, &a)).controls(),
         [number(&harness, &inspector)]
+    );
+}
+
+/// A part may control several nodes, each by its UI ID, and each becomes
+/// a node ID in the tree (section 7, rule 13).
+#[test]
+fn a_part_controls_every_node_it_names() {
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Cells(vec!["a", "b", "port"]));
+    let nodes = tree(&harness);
+    let (a, b) = (number(&harness, &grid().with("a")), number(&harness, &grid().with("b")));
+    assert_eq!(node(&nodes, number(&harness, &grid().with("port"))).controls(), [a, b]);
+}
+
+/// A part that is a text field gives its text as its value and as one
+/// run under it, with the selection in that run, counted in characters,
+/// not bytes (section 7, rule 10).
+#[test]
+fn a_text_field_part_gives_its_text_as_one_run() {
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Cells(vec!["field"]));
+    let nodes = tree(&harness);
+    let field_id = grid().with("field");
+    let run = number(&harness, &crate::field::run_id(&field_id, 0));
+    let field = node(&nodes, number(&harness, &field_id));
+    assert_eq!(field.value(), Some("añb"));
+    assert_eq!(field.children(), [run]);
+    let selection = field.text_selection().expect("a selection");
+    assert_eq!((selection.anchor.node, selection.anchor.character_index), (run, 1));
+    assert_eq!((selection.focus.node, selection.focus.character_index), (run, 2));
+    let run = node(&nodes, run);
+    assert_eq!(run.role(), accesskit::Role::TextRun);
+    assert_eq!(run.value(), Some("añb"));
+    assert_eq!(run.character_lengths(), [1, 2, 1]);
+    assert_eq!(run.bounds(), field.bounds());
+}
+
+/// A text field part longer than one run holds gives several, as a
+/// runtime field does: 255 characters each, linked along the line, with
+/// a place past the first run named in the run it falls in, and the end
+/// of the text at the end of the last run (section 7, rule 10).
+#[test]
+fn a_long_text_field_part_splits_into_runs() {
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Cells(vec!["long"]));
+    let nodes = tree(&harness);
+    let field_id = grid().with("long");
+    let first = number(&harness, &crate::field::run_id(&field_id, 0));
+    let second = number(&harness, &crate::field::run_id(&field_id, 1));
+    let field = node(&nodes, number(&harness, &field_id));
+    assert_eq!(field.children(), [first, second]);
+    let selection = field.text_selection().expect("a selection");
+    assert_eq!((selection.anchor.node, selection.anchor.character_index), (first, 0));
+    assert_eq!((selection.focus.node, selection.focus.character_index), (second, 45));
+    let (a, b) = (node(&nodes, first), node(&nodes, second));
+    assert_eq!(a.character_lengths().len(), 255);
+    assert_eq!(b.character_lengths().len(), 45);
+    assert!(a.character_lengths().iter().all(|length| *length == 2));
+    assert_eq!(a.next_on_line(), Some(second));
+    assert_eq!(b.previous_on_line(), Some(first));
+    assert_eq!(a.previous_on_line(), None);
+    assert_eq!(b.next_on_line(), None);
+}
+
+/// A screen reader's selection in a text field part's run reaches the
+/// element in characters of its whole text, from any of its runs; one that
+/// names another node carries no value, since it is stale or meant for
+/// something else.
+#[test]
+fn a_selection_in_a_text_field_part_reaches_the_element() {
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Cells(vec!["a", "field", "long"]));
+    let _ = tree(&harness);
+    let field = grid().with("field");
+    let run = number(&harness, &crate::field::run_id(&field, 0));
+    let elsewhere = number(&harness, &grid().with("a"));
+    let long = grid().with("long");
+    let late = number(&harness, &crate::field::run_id(&long, 1));
+    for (target, anchor, focus) in [(&field, run, run), (&field, run, elsewhere), (&long, late, late)] {
+        let target_node = number(&harness, target);
+        harness.step(DriverEvent::Accessibility(AccessEvent::Action(ActionRequest {
+            action: accesskit::Action::SetTextSelection,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node,
+            data: Some(accesskit::ActionData::SetTextSelection(accesskit::TextSelection {
+                anchor: accesskit::TextPosition {
+                    node: anchor,
+                    character_index: 0,
+                },
+                focus: accesskit::TextPosition {
+                    node: focus,
+                    character_index: 3,
+                },
+            })),
+        })));
+    }
+    let heard: Vec<_> = harness
+        .app()
+        .log
+        .iter()
+        .filter(|m| matches!(m, Message::Selected(_)))
+        .cloned()
+        .collect();
+    assert_eq!(
+        heard,
+        [
+            Message::Selected(Some(AccessValue::Selection { anchor: 0, caret: 3 })),
+            Message::Selected(None),
+            // Characters 0 and 3 of the second run are 255 and 258 of the text.
+            Message::Selected(Some(AccessValue::Selection {
+                anchor: 255,
+                caret: 258
+            })),
+        ]
     );
 }
 

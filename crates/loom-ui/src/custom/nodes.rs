@@ -39,6 +39,7 @@ impl CustomNodes {
             access,
             bounds,
             focusable: false,
+            text: None,
         });
         self.nodes.last_mut().expect("a node was just added")
     }
@@ -51,6 +52,19 @@ pub struct CustomNode {
     access: Access,
     bounds: Rect,
     focusable: bool,
+    text: Option<NodeText>,
+}
+
+/// The text of a part that is a text field, as a screen reader is told
+/// it (section 7, rule 10): the text, and its selection, in characters.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct NodeText {
+    /// What it holds.
+    pub(crate) text: String,
+    /// Where the selection starts, in characters.
+    pub(crate) anchor: usize,
+    /// Where the caret is, in characters.
+    pub(crate) caret: usize,
 }
 
 impl CustomNode {
@@ -59,6 +73,37 @@ impl CustomNode {
     pub fn focusable(&mut self) -> &mut Self {
         self.focusable = true;
         self
+    }
+
+    /// Says the part is a text field holding `text`, with its selection
+    /// from `anchor` to `caret`, both in bytes on character boundaries, as
+    /// the element's editor keeps them. Its node gets the text as its value
+    /// and its text runs, so a screen reader can move through it, with the
+    /// selection in them (section 7, rule 10). The runs are a runtime
+    /// field's: each at most 255 characters, keyed under the part's path
+    /// by `run` and their index, one line long and linked to their
+    /// neighbours. A character is one `char`, the unit the element's
+    /// editor moves over. A position that is no character boundary counts
+    /// from the boundary before it. The element offers the text actions it
+    /// takes on its [`Access`]; [`AccessValue::Selection`] then carries a
+    /// selection a screen reader sets, in characters of the whole text.
+    pub fn text_field(&mut self, text: impl Into<String>, anchor: usize, caret: usize) -> &mut Self {
+        let text = text.into();
+        let chars = |at: usize| {
+            let mut at = at.min(text.len());
+            while !text.is_char_boundary(at) {
+                at -= 1;
+            }
+            text[..at].chars().count()
+        };
+        let (anchor, caret) = (chars(anchor), chars(caret));
+        self.text = Some(NodeText { text, anchor, caret });
+        self
+    }
+
+    /// Its text, when it is a text field.
+    pub(crate) fn text(&self) -> Option<&NodeText> {
+        self.text.as_ref()
     }
 
     /// Its path under the element's UI ID.
@@ -103,16 +148,41 @@ pub enum AccessValue {
     Number(f64),
     /// Text.
     Text(String),
+    /// A text field's new selection, for [`Action::SetTextSelection`] on a
+    /// part given as a [text field](CustomNode::text_field): from `anchor`
+    /// to `caret`, in characters of its text.
+    Selection {
+        /// Where the selection starts.
+        anchor: usize,
+        /// Where the caret goes.
+        caret: usize,
+    },
 }
 
 impl AccessRequest {
-    /// The request for AccessKit's `request`, or `None` when it is not an
-    /// element's own to carry out.
-    pub(crate) fn from_kit(request: &accesskit::ActionRequest) -> Option<Self> {
+    /// The request for AccessKit's `request` on the part `part`, or `None`
+    /// when it is not an element's own to carry out. `id_of` gives a node's
+    /// UI ID, so a selection is read only in the runs of the part asked, as
+    /// characters of its whole text. A selection in any other node is stale
+    /// or foreign, and carries no value.
+    pub(crate) fn from_kit(
+        request: &accesskit::ActionRequest,
+        part: &UiId,
+        id_of: impl Fn(accesskit::NodeId) -> Option<UiId>,
+    ) -> Option<Self> {
         let action = Action::from_kit(request.action)?;
         let value = match &request.data {
             Some(accesskit::ActionData::NumericValue(number)) => Some(AccessValue::Number(*number)),
             Some(accesskit::ActionData::Value(text)) => Some(AccessValue::Text(text.to_string())),
+            Some(accesskit::ActionData::SetTextSelection(selection)) => {
+                let at = |position: accesskit::TextPosition| {
+                    let run = crate::field::run_index(part, &id_of(position.node)?)?;
+                    Some(run * crate::field::RUN_CHARACTERS + position.character_index)
+                };
+                at(selection.anchor)
+                    .zip(at(selection.focus))
+                    .map(|(anchor, caret)| AccessValue::Selection { anchor, caret })
+            }
             _ => None,
         };
         Some(Self { action, value })

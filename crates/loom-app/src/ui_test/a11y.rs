@@ -236,6 +236,22 @@ impl<'a> A11yNode<'a> {
         self.raw().is_disabled()
     }
 
+    /// True when it is sent hidden, as a node under a panel that owns the
+    /// input is (section 7, rule 24).
+    pub fn is_hidden(&self) -> bool {
+        self.raw().is_hidden()
+    }
+
+    /// True when it is marked modal, as an overlay's root is (rule 27).
+    pub fn is_modal(&self) -> bool {
+        self.raw().is_modal()
+    }
+
+    /// True when it cuts off what it holds, as a scroll container does.
+    pub fn clips_children(&self) -> bool {
+        self.raw().clips_children()
+    }
+
     /// Its checked state, for a radio option, a toggle, or a check box.
     pub fn toggled(&self) -> Option<accesskit::Toggled> {
         self.raw().toggled()
@@ -313,6 +329,20 @@ impl<'a> A11yNode<'a> {
                 id: *id,
             })
             .filter(|child| !child.raw().is_hidden())
+            .collect()
+    }
+
+    /// Every node directly inside this one as it is sent, hidden ones
+    /// included, for a record that must show what is hidden
+    /// (`parity_tests.rs`).
+    pub fn all_children(&self) -> Vec<A11yNode<'a>> {
+        self.raw()
+            .children()
+            .iter()
+            .map(|id| A11yNode {
+                tree: self.tree,
+                id: *id,
+            })
             .collect()
     }
 

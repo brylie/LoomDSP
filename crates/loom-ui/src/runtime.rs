@@ -922,8 +922,8 @@ impl<A: App> Runtime<A> {
         let AccessEvent::Action(request) = event else {
             return None;
         };
-        let request_of = crate::custom::AccessRequest::from_kit(request)?;
         let target = self.app.access_target(request.target_node)?;
+        let request_of = crate::custom::AccessRequest::from_kit(request, &target, |node| self.app.access_target(node))?;
         self.panels().custom_action(&target, &request_of)
     }
 

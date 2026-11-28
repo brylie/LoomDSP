@@ -371,8 +371,14 @@ impl Window {
                 if let Some(active) = access.active().filter(held) {
                     node.set_active_descendant(NodeId(ids.number(active)));
                 }
-                if let Some(list) = access.controls().filter(held) {
-                    node.set_controls(vec![NodeId(ids.number(list))]);
+                let controlled: Vec<NodeId> = access
+                    .controls()
+                    .iter()
+                    .filter(held)
+                    .map(|id| NodeId(ids.number(id)))
+                    .collect();
+                if !controlled.is_empty() {
+                    node.set_controls(controlled);
                 }
                 // What a scroll container cuts away is not where the part
                 // is for a screen reader either (section 7, rule 28).
@@ -563,14 +569,21 @@ impl Window {
         scale: f32,
     ) -> Vec<Part> {
         let mut built: Vec<Part> = Vec::with_capacity(parts.len());
+        let mut runs: Vec<Part> = Vec::new();
         for (at, part) in parts.iter().enumerate() {
             let access = part.access();
             let mut node = access.node(part.is_focusable());
             if let Some(active) = access.active().filter(|id| self.emits(id)) {
                 node.set_active_descendant(NodeId(ids.number(active)));
             }
-            if let Some(controlled) = access.controls().filter(|id| self.emits(id)) {
-                node.set_controls(vec![NodeId(ids.number(controlled))]);
+            let controlled: Vec<NodeId> = access
+                .controls()
+                .iter()
+                .filter(|id| self.emits(id))
+                .map(|id| NodeId(ids.number(id)))
+                .collect();
+            if !controlled.is_empty() {
+                node.set_controls(controlled);
             }
             let mut bounds = crate::layout::cut(part.bounds(), panel_clip);
             if let Some(clip) = clip {
@@ -585,6 +598,36 @@ impl Window {
             });
             let id = part.path().iter().cloned().fold(owner.clone(), UiId::with);
             let node_id = NodeId(ids.number(&id));
+            let mut children = Vec::new();
+            // A text field gives its text as runs, with the selection in
+            // them (section 7, rule 10).
+            if let Some(text) = part.text() {
+                let made = text_runs(&id, text, node.bounds(), ids);
+                // A place in the whole text, as a run and a character in it.
+                // The end of a run is the start of the next, which names the
+                // later run, except at the end of the text.
+                let position = |at: usize| {
+                    let run = (at / crate::field::RUN_CHARACTERS).min(made.len() - 1);
+                    accesskit::TextPosition {
+                        node: made[run].0,
+                        character_index: at - run * crate::field::RUN_CHARACTERS,
+                    }
+                };
+                node.set_value(text.text.clone());
+                node.set_text_selection(accesskit::TextSelection {
+                    anchor: position(text.anchor),
+                    focus: position(text.caret),
+                });
+                for (run_id, run) in made {
+                    children.push(run_id);
+                    runs.push(Part {
+                        id: run_id,
+                        node: run,
+                        children: Vec::new(),
+                        top: false,
+                    });
+                }
+            }
             // The nearest earlier part it is under holds it.
             let holder = (0..at).rev().find(|&before| {
                 let path = parts[before].path();
@@ -596,10 +639,13 @@ impl Window {
             built.push(Part {
                 id: node_id,
                 node,
-                children: Vec::new(),
+                children,
                 top: holder.is_none(),
             });
         }
+        // The runs go after every part, so a part's place in `built` stays
+        // its place in `parts`, which finding a holder reads.
+        built.append(&mut runs);
         built
     }
 
@@ -673,6 +719,55 @@ impl Window {
             stop_with_node(owner).then_some(owner)
         }
     }
+}
+
+/// The text runs of a custom element's text field part `id` holding
+/// `text`, numbered from `ids` as a runtime field's runs are (`run/0`,
+/// `run/1`, ...), each at most [`RUN_CHARACTERS`](crate::field::RUN_CHARACTERS)
+/// characters, on one line and linked to their neighbours there, with the
+/// field's `bounds`: the element gives no place for each character. An
+/// empty text still has one empty run, for the caret.
+fn text_runs(
+    id: &UiId,
+    text: &crate::custom::NodeText,
+    bounds: Option<accesskit::Rect>,
+    ids: &mut IdTable,
+) -> Vec<(NodeId, Node)> {
+    let characters: Vec<char> = text.text.chars().collect();
+    let mut chunks: Vec<&[char]> = characters.chunks(crate::field::RUN_CHARACTERS).collect();
+    if chunks.is_empty() {
+        chunks.push(&[]);
+    }
+    let numbers: Vec<NodeId> = (0..chunks.len())
+        .map(|at| NodeId(ids.number(&crate::field::run_id(id, at))))
+        .collect();
+    chunks
+        .iter()
+        .enumerate()
+        .map(|(at, chunk)| {
+            let mut run = Node::new(accesskit::Role::TextRun);
+            if let Some(bounds) = bounds {
+                run.set_bounds(bounds);
+            }
+            run.set_value(chunk.iter().collect::<String>());
+            // A `char` is at most 4 bytes, so its length fits AccessKit's
+            // one byte.
+            run.set_character_lengths(
+                chunk
+                    .iter()
+                    .map(|c| u8::try_from(c.len_utf8()).unwrap_or(u8::MAX))
+                    .collect::<Vec<_>>(),
+            );
+            run.set_text_direction(accesskit::TextDirection::LeftToRight);
+            if at > 0 {
+                run.set_previous_on_line(numbers[at - 1]);
+            }
+            if let Some(next) = numbers.get(at + 1) {
+                run.set_next_on_line(*next);
+            }
+            (numbers[at], run)
+        })
+        .collect()
 }
 
 /// True when two first stops are level: their spans from top to bottom

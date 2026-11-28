@@ -40,6 +40,20 @@ fn a_role_needs_its_kind_of_value() {
         assert_eq!(with(role, Some(Value::On(true))).problem(false), Some(Problem::NoValue));
         assert_eq!(with(role, Some(number(1.0))).problem(false), None, "{role:?}");
     }
+    // A meter whose text names no single number says its text only, as a
+    // stereo meter's two levels (rule 21); with no text it says nothing.
+    assert_eq!(
+        with(Role::Meter, None).description("-6.0 dB, -9.0 dB").problem(false),
+        None
+    );
+    assert_eq!(
+        with(Role::Meter, None).description(" ").problem(false),
+        Some(Problem::NoValue)
+    );
+    assert_eq!(
+        with(Role::Slider, None).description("800 Hz").problem(false),
+        Some(Problem::NoValue)
+    );
     for role in [Role::Switch, Role::CheckBox] {
         assert_eq!(with(role, None).problem(false), Some(Problem::NoValue), "{role:?}");
         assert_eq!(with(role, Some(number(1.0))).problem(false), Some(Problem::NoValue));
@@ -232,12 +246,33 @@ fn every_role_and_action_maps_to_its_own() {
         Action::Decrement,
         Action::SetValue,
         Action::ShowContextMenu,
+        Action::Expand,
+        Action::Collapse,
+        Action::SetTextSelection,
+        Action::ReplaceSelectedText,
     ];
     let kits: Vec<KitAction> = actions.iter().map(|action| action.kit()).collect();
     for (i, a) in kits.iter().enumerate() {
         assert!(!kits[i + 1..].contains(a), "{:?} shares {a:?}", actions[i]);
     }
     assert!(!kits.contains(&KitAction::Focus), "Focus is never set by hand");
+    for (action, kit) in actions.iter().zip(&kits) {
+        assert_eq!(Action::from_kit(*kit), Some(*action), "{action:?} reads back");
+    }
+}
+
+/// An element names each node it controls once, in the order named
+/// (section 7, rule 13).
+#[test]
+fn an_element_controls_each_node_once() {
+    let a: UiId = "grid/a".parse().unwrap();
+    let b: UiId = "grid/b".parse().unwrap();
+    let access = Access::new(Role::Button, "Out")
+        .action(Action::Click)
+        .controlling(a.clone())
+        .controlling(b.clone())
+        .controlling(a.clone());
+    assert_eq!(access.controls(), [a, b]);
 }
 
 /// Each problem says what is wrong in words.

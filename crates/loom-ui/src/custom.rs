@@ -39,6 +39,7 @@ pub use gpu::{CustomGpu, Gpu, GpuFrame, Pass};
 
 pub(crate) use paint::{Fresh, Kept, NoCustoms, PaintCustoms};
 
+pub(crate) use nodes::NodeText;
 pub use nodes::{AccessRequest, AccessValue, CustomNode, CustomNodes};
 
 /// Which kind of custom element a view placed, so the app knows which
