@@ -300,6 +300,8 @@ pub fn run() -> Result<(), loom_ui::shell::Error> {
             size: WINDOW,
             // The window is open: the watchers start on the first turn.
             first: vec![Message::StartWatching],
+            // `--measure-tree` builds the tree as if a screen reader listened.
+            reader: args.bench.measure_tree,
         },
     );
     // A control script that stopped early asks for its own status.
@@ -1621,7 +1623,11 @@ impl App {
             debug_assert_eq!(self.focus.as_ref(), cx.focused(), "the app's copy of focus drifted");
         }
         self.read_window(cx);
-        self.a11y_window_held();
+        // Where the canvas is and its open value field, for a screen
+        // reader's action that places something, as a tile's menu, and for
+        // where the tree says the canvas's focus is (`a11y.rs`).
+        self.a11y.canvas = crate::canvas::live_view(cx);
+        self.a11y.typed = crate::canvas::live_typed(self, cx);
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
         // live value just rebuilt, so it never reads a layout half made.
@@ -1630,21 +1636,10 @@ impl App {
         // answer would come from the runtime's layout waits.
         let waits = match &message {
             Message::Located { target, found, .. } => crate::control::waits_for_ours(self, target, found),
-            Message::A11y(crate::a11y::Event::Located(_) | crate::a11y::Event::LocateAfterLayout) => true,
             _ => false,
         };
         if waits && !cx.laid_out() {
-            let message = if matches!(message, Message::A11y(crate::a11y::Event::Located(_))) {
-                Message::A11y(crate::a11y::Event::LocateAfterLayout)
-            } else {
-                message
-            };
             return loom_ui::Effects::after_draw(message);
-        }
-        // The runtime's nodes as last laid out, for the tree a rebuild
-        // sends (`a11y/tree.rs`).
-        if matches!(message, Message::A11y(crate::a11y::Event::Located(_))) {
-            self.a11y_take_ours(|ids| cx.access_nodes(ids));
         }
         let mut message = message;
         // A pointer command aimed at one of the runtime's own elements is
@@ -1679,7 +1674,6 @@ impl App {
         if cx.window().scale != self.window_scale {
             self.window_scale = cx.window().scale;
             self.publish_watch();
-            self.a11y_rebuild();
         }
         if let Some(timer) = timers::Timer::of(&message) {
             self.timers.taken(timer, now);
@@ -1772,22 +1766,6 @@ impl App {
         if message.field_view().is_some_and(|view| view != self.overlays.owner()) {
             return;
         }
-        // What this message means for a screen reader's tree.
-        let touch = match (&message, cause) {
-            (Message::A11y(_) | Message::WindowRescaled, _) => a11y::Touch::Own,
-            // The audio watchers' readings: the load, the dropouts, and
-            // the bar's warnings. The load and the dropouts are live
-            // values, so these wait for the live timer, which then sends a
-            // new warning too, at most 250 ms late.
-            (Message::Audio(_) | Message::InputAudio(_), _) => a11y::Touch::Live,
-            // The timers that only look: they rebuild the tree only when
-            // they changed something it reports.
-            (Message::AudioPoll | Message::MidiPoll | Message::Autosave | Message::MidiGhosts, _) => {
-                a11y::Touch::Poll(self.a11y.is_active().then(|| self.a11y_poll_key()))
-            }
-            (_, cause) if cause.is_live() => a11y::Touch::Live,
-            _ => a11y::Touch::Changed,
-        };
         // A field can go with the view, so any input while one has focus asks
         // again. Live readings and frames do not change what the view holds.
         // The accessibility layer's own messages change no view either. If
@@ -1939,10 +1917,6 @@ impl App {
             && self.focused_field_now().is_none()
         {
             self.run_shortcut(shortcut);
-        }
-        // A screen reader's tree follows what this message changed.
-        if self.a11y.is_active() {
-            self.a11y_after(touch);
         }
         self.drain_idle_engine();
         // An idle engine drains commands here, so no watcher is needed.

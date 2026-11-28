@@ -14,7 +14,7 @@ use crate::headless::Harness;
 use crate::paint::{Typesetter, editing_contexts};
 use crate::view::{Layer, View};
 use accesskit::Role as KitRole;
-use loom_ui_core::{Event, IdTable, Key, Modifiers, Platform, Point, Size, UiId};
+use loom_ui_core::{Event, Key, Modifiers, Platform, Point, Size, UiId};
 use std::time::Instant;
 
 /// A multi-line field showing `text`, wrapping at `width`, with the caret at
@@ -348,7 +348,6 @@ struct Notes {
     off: bool,
     text: String,
     heard: Vec<FieldEvent>,
-    ids: IdTable,
     nodes: Option<AccessNodes>,
 }
 
@@ -398,7 +397,7 @@ impl App for Notes {
                 }
                 self.heard.push(event);
             }
-            Note::Describe => self.nodes = Some(cx.access_nodes(&mut self.ids)),
+            Note::Describe => self.nodes = Some(cx.access_nodes()),
             Note::TurnOff => self.off = true,
         }
         Effects::none()
@@ -453,10 +452,6 @@ impl App for Notes {
             title: "Notes".to_owned(),
             min_size: None,
         }
-    }
-
-    fn access_target(&self, node: accesskit::NodeId) -> Option<UiId> {
-        self.ids.id(node.0).cloned()
     }
 
     fn field_event(&self, _id: &UiId, event: &FieldEvent) -> Option<Note> {

@@ -176,9 +176,8 @@ fn a_focus_question_sees_the_field_until_it_goes() {
 #[test]
 fn a_screen_reader_sets_a_fields_value_through_its_node() {
     let mut ui = with_form();
-    ui.deliver(Message::A11y(crate::a11y::Event::Activated));
-    ui.redraw();
-    let node = ui.app_mut().a11y_node_of(&name());
+    ui.reader_starts();
+    let node = ui.node_of(&name());
     let heard_now = ui.accessibility_turn(loom_ui::AccessEvent::Action(accesskit::ActionRequest {
         action: accesskit::Action::SetValue,
         target_tree: accesskit::TreeId::ROOT,
@@ -188,29 +187,28 @@ fn a_screen_reader_sets_a_fields_value_through_its_node() {
     assert!(heard(&heard_now, &said("name edited Ada")), "{heard_now:?}");
 }
 
-/// A change to what a field reports rebuilds the tree only while a screen
-/// reader listens, so it costs nothing without one.
+/// A change to what a field reports reaches a screen reader only while
+/// one listens, so it costs nothing without one: the runtime sends the
+/// field's new text in the next update.
 #[test]
-fn a_field_change_rebuilds_the_tree_only_while_a_reader_listens() {
+fn a_field_change_reaches_the_tree_only_while_a_reader_listens() {
+    let reads = |updates: &[accesskit::TreeUpdate], text: &str| {
+        updates
+            .iter()
+            .any(|update| update.nodes.iter().any(|(_, node)| node.value() == Some(text)))
+    };
     let mut ui = with_form();
     ui.deliver(Message::MidiGhosts);
     ui.redraw();
-    let typed = ui.typewrite("a");
-    assert!(
-        !typed
-            .iter()
-            .any(|message| matches!(message, Message::A11y(crate::a11y::Event::FieldChanged))),
-        "no reader, no rebuild: {typed:?}"
-    );
-    ui.deliver(Message::A11y(crate::a11y::Event::Activated));
+    let _ = ui.typewrite("a");
     ui.redraw();
-    let typed = ui.typewrite("b");
-    assert!(
-        typed
-            .iter()
-            .any(|message| matches!(message, Message::A11y(crate::a11y::Event::FieldChanged))),
-        "a reader hears the change: {typed:?}"
-    );
+    assert!(ui.take_sent_changes().is_empty(), "no reader, nothing sent");
+    ui.reader_starts();
+    let _ = ui.take_sent_changes();
+    let _ = ui.typewrite("b");
+    ui.redraw();
+    let sent = ui.take_sent_changes();
+    assert!(reads(&sent, "ab"), "a reader hears the change: {sent:?}");
 }
 
 /// A runtime field's paste that could not read the clipboard is said in

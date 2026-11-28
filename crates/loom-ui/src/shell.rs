@@ -250,6 +250,9 @@ pub struct Options<M> {
     /// work before anything else happens, since there is no waker before
     /// the window exists.
     pub first: Vec<M>,
+    /// Build and send the accessibility tree from the start, as if a screen
+    /// reader listened: for measuring what the tree costs (`--measure-tree`).
+    pub reader: bool,
 }
 
 /// Why the shell stopped with an error.
@@ -436,6 +439,9 @@ where
             for message in std::mem::take(&mut self.options.first) {
                 waker.send(message);
             }
+        }
+        if self.options.reader {
+            self.turn(event_loop, DriverEvent::Accessibility(crate::AccessEvent::Activated));
         }
         self.turn(event_loop, DriverEvent::Woken);
         self.draw(event_loop, FrameKind::Asked);

@@ -40,6 +40,7 @@ impl CustomNodes {
             bounds,
             focusable: false,
             text: None,
+            stands_in_for: None,
         });
         self.nodes.last_mut().expect("a node was just added")
     }
@@ -88,6 +89,8 @@ pub struct CustomNode {
     bounds: Rect,
     focusable: bool,
     text: Option<NodeText>,
+    /// The part it takes the place of while it shows, by path.
+    stands_in_for: Option<Vec<IdKey>>,
 }
 
 /// The text of a part that is a text field, as a screen reader is told
@@ -134,6 +137,21 @@ impl CustomNode {
         let (anchor, caret) = (chars(anchor), chars(caret));
         self.text = Some(NodeText { text, anchor, caret });
         self
+    }
+
+    /// Says the part takes the place of the part at `path` while it shows,
+    /// as a value editor takes its control's: that part keeps its node ID
+    /// meanwhile, so the focus and a screen reader's place come back to the
+    /// same node when it shows again (section 4, rule 4; section 7,
+    /// rule 10).
+    pub fn stands_in_for(&mut self, path: impl IntoIterator<Item = impl Into<IdKey>>) -> &mut Self {
+        self.stands_in_for = Some(path.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The path of the part it takes the place of, if it stands in for one.
+    pub(crate) fn stand_in_for(&self) -> Option<&[IdKey]> {
+        self.stands_in_for.as_deref()
     }
 
     /// Its text, when it is a text field.

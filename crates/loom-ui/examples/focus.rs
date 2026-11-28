@@ -12,7 +12,7 @@
 use loom_ui::access::{Access, Action, Role, Value};
 use loom_ui::headless::Harness;
 use loom_ui::{App, Context, DriverEvent, Effects, Element, Layer, Length, View, WindowSpec, WindowState};
-use loom_ui_core::{Code, Event, IdTable, Key, KeyEvent, Modifiers, Point, Size, TextMeasure, TextStyle, UiId, Weight};
+use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, Point, Size, TextMeasure, TextStyle, UiId, Weight};
 use std::time::Instant;
 
 /// How text is set in this example.
@@ -99,7 +99,6 @@ enum Message {
 struct Example {
     volume: u8,
     muted: bool,
-    ids: IdTable,
     nodes: Vec<String>,
 }
 
@@ -109,7 +108,7 @@ impl App for Example {
     fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {
         match message {
             Message::Describe => {
-                let nodes = cx.access_nodes(&mut self.ids);
+                let nodes = cx.access_nodes();
                 self.nodes = nodes
                     .nodes
                     .iter()

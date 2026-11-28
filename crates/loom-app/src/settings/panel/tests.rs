@@ -416,27 +416,26 @@ fn the_tree_reports_the_overlay_that_owns_the_input() {
 }
 
 /// With audio playing and Preferences open, the audio check finds nothing
-/// new, so the poll key stays and the tree is not built again. A device
-/// change changes what the window shows, so the key changes.
+/// new, so a screen reader is sent nothing. A device change changes what
+/// the window shows, so it is sent.
 #[test]
-fn preferences_with_audio_playing_rebuilds_only_on_a_change() {
-    let (_dir, mut app, _) = app("poll", two_of_each());
-    app.preferences(Message::Open);
-    assert!(app.session.engine.stream.is_playing());
-    app.a11y_event(crate::a11y::Event::Activated);
-    let places = crate::places::Places::default();
-    let _ = app.a11y_changes(&places);
-    let key = app.a11y_poll_key();
-    app.poll_audio();
-    app.check_audio(std::time::Instant::now());
-    assert_eq!(app.a11y_poll_key(), key, "a poll that finds nothing new");
-    let (_, again) = app.a11y_changes(&places);
-    assert!(again.is_none(), "nothing changed, so nothing is sent");
-    let choose = app
+fn preferences_with_audio_playing_sends_only_a_change() {
+    let (_dir, mut ui, _) = open("poll", two_of_each());
+    assert!(ui.app().session.engine.stream.is_playing());
+    ui.reader_starts();
+    let _ = ui.take_sent_changes();
+    ui.app_mut().poll_audio();
+    ui.app_mut().check_audio(std::time::Instant::now());
+    let _ = ui.redraw();
+    let quiet = ui.take_sent_changes();
+    assert!(quiet.is_empty(), "nothing changed, so nothing is sent: {quiet:?}");
+    let choose = ui
+        .app_mut()
         .preferences_chose(&part_id("device"), 1)
         .expect("the device list chooses");
-    let _ = app.send(choose);
-    assert_ne!(app.a11y_poll_key(), key, "the window shows another device");
+    ui.send(choose);
+    let _ = ui.redraw();
+    assert!(!ui.take_sent_changes().is_empty(), "the window shows another device");
 }
 
 /// F1 over Preferences opens help; closing it gives the focus back to the

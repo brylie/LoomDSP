@@ -159,6 +159,12 @@ pub struct Runtime<A: App> {
     saved_focus: Vec<(Layer, UiId, bool)>,
     /// What is hovered and pressed among the runtime's own elements.
     pointer: Pointer,
+    /// The accessibility tree: the window's one table of node IDs, and
+    /// what the screen reader was last sent (section 7).
+    access: crate::access_tree::AccessTree,
+    /// The input layer and the owner of the input at the last send, so a
+    /// change of who takes the input sends the tree again.
+    access_input: (Layer, Option<UiId>),
     /// The text field that had focus when the runtime last looked, so it
     /// can tell the app when focus leaves it ([`FieldEvent::Left`]).
     field_focus: Option<UiId>,
@@ -201,6 +207,8 @@ impl<A: App> Runtime<A> {
             focus: Focus::default(),
             saved_focus: Vec::new(),
             pointer: Pointer::default(),
+            access: crate::access_tree::AccessTree::default(),
+            access_input: (Layer::Canvas, None),
             field_focus: None,
             paste_answers: mpsc::channel(),
             pasted: VecDeque::new(),
@@ -382,7 +390,18 @@ impl<A: App> Runtime<A> {
     /// changed size, and those whose shrink slot's child changed size. A
     /// driver calls it before it draws, and before it reads bounds or hits.
     pub fn lay_out(&mut self, text: &mut dyn TextMeasure) {
+        let laid = self.counts.panels_laid_out;
+        let built = self.counts.custom_node_builds;
         self.panels().lay_out(text);
+        // A panel laid out again, or a custom element's nodes built again,
+        // changes what the tree reports: the next turn sends it, and the
+        // loop wakes for it while a screen reader listens.
+        if self.counts.panels_laid_out != laid || self.counts.custom_node_builds != built {
+            self.access.dirty = true;
+        }
+        if self.access.active && self.access.dirty {
+            self.waker().nudge();
+        }
         // A select that left the layout, scrolled out of view, or changed
         // its options closes its list at once, and one that moved has its
         // list built again where it is now, so no stale list is drawn.
@@ -502,10 +521,37 @@ impl<A: App> Runtime<A> {
         self.panels.text_bounds(text)
     }
 
-    /// The nodes of the runtime's own elements, as last laid out, with IDs
-    /// from `ids`, as [`Context::access_nodes`](crate::Context::access_nodes)
-    /// gives them inside a turn.
-    pub fn access_nodes(&self, ids: &mut loom_ui_core::IdTable) -> crate::AccessNodes {
+    /// Builds the accessibility tree and hands the driver what changed,
+    /// when a screen reader listens, something the tree reports may have
+    /// changed, and the panels are laid out as the view now stands. A tree
+    /// a layout still owes waits for it: the layout wakes the loop
+    /// ([`Runtime::lay_out`]).
+    fn send_tree(&mut self, driver: &mut impl Driver<A::Message>) {
+        if !self.access.active || self.exited {
+            return;
+        }
+        let input = (self.app.input().layer, self.app.access_owner());
+        if input != self.access_input {
+            self.access_input = input;
+            self.access.dirty = true;
+        }
+        if !self.access.dirty || !self.panels.is_settled(self.window.size) {
+            return;
+        }
+        self.access.dirty = false;
+        let (whole, changes) = self.build_tree();
+        driver.accessibility(whole, changes);
+    }
+
+    /// Builds the whole tree from what is laid out now, and what changed
+    /// since the last send, which it counts as sent.
+    fn build_tree(&mut self) -> (accesskit::TreeUpdate, Option<accesskit::TreeUpdate>) {
+        let parts = self.tree_parts();
+        self.access.send(parts)
+    }
+
+    /// What a build of the tree reads now.
+    fn tree_parts(&mut self) -> crate::access_tree::Parts {
         let focused = self.focus.id().map(|id| {
             if self.customs.is_custom(id) {
                 self.customs.focused_part(&self.app, id)
@@ -513,7 +559,70 @@ impl<A: App> Runtime<A> {
                 id.clone()
             }
         });
-        self.panels.access_nodes(ids, self.window.scale, focused.as_ref())
+        let nodes = self
+            .panels
+            .access_nodes(&mut self.access.ids.borrow_mut(), self.window.scale, focused.as_ref());
+        let title = self.spec.as_ref().map_or_else(String::new, |spec| spec.title.clone());
+        crate::access_tree::Parts {
+            nodes,
+            title,
+            input: self.app.input().layer,
+            owner: self.app.access_owner(),
+            app_focus: self.app.access_focus(),
+            field_focused: self.focus.id().is_some_and(|id| self.panels.fields.has(id)),
+        }
+    }
+
+    /// The accessibility tree as a screen reader would be sent it now,
+    /// built from what is laid out, for a harness or a test that reads it.
+    /// It counts nothing as sent: what the driver is sent next is the same
+    /// as with no read.
+    pub fn accessibility_tree(&mut self) -> accesskit::TreeUpdate {
+        self.check_laid_out();
+        let parts = self.tree_parts();
+        self.access.whole(parts).0
+    }
+
+    /// The node ID the tree gives the element with UI ID `id`: for a test
+    /// or a harness that acts on a node as a screen reader would.
+    /// An element the table holds keeps its ID and is not marked as seen,
+    /// so asking never keeps a gone element in the table.
+    pub fn node_id(&self, id: &UiId) -> accesskit::NodeId {
+        let known = self.access.ids.borrow().lookup(id);
+        accesskit::NodeId(known.unwrap_or_else(|| self.access.ids.borrow_mut().number(id)))
+    }
+
+    /// The UI ID of the node `node` names, if the tree holds it.
+    pub fn node_ui_id(&self, node: accesskit::NodeId) -> Option<UiId> {
+        self.access.ids.borrow().id(node.0).cloned()
+    }
+
+    /// True while a screen reader listens.
+    pub fn reader_active(&self) -> bool {
+        self.access.active
+    }
+
+    /// Gives every element inside `outer` a new node ID, and keeps
+    /// `outer`'s: for what an app replaced whole, as New and Open replace
+    /// the canvas's tiles (section 4, rule 4).
+    pub(crate) fn renew_ids(&mut self, outer: &UiId) {
+        self.access.ids.borrow_mut().forget_inside(outer);
+        self.access.dirty = true;
+    }
+
+    /// The nodes of the runtime's own elements, as last laid out, with IDs
+    /// from `ids`, as [`Context::access_nodes`](crate::Context::access_nodes)
+    /// gives them inside a turn.
+    pub fn access_nodes(&self) -> crate::AccessNodes {
+        let focused = self.focus.id().map(|id| {
+            if self.customs.is_custom(id) {
+                self.customs.focused_part(&self.app, id)
+            } else {
+                id.clone()
+            }
+        });
+        self.panels
+            .access_nodes(&mut self.access.ids.borrow_mut(), self.window.scale, focused.as_ref())
     }
 
     /// The nodes of custom elements that break section 7, rule 2, as a
@@ -922,8 +1031,10 @@ impl<A: App> Runtime<A> {
         let AccessEvent::Action(request) = event else {
             return None;
         };
-        let target = self.app.access_target(request.target_node)?;
-        let request_of = crate::custom::AccessRequest::from_kit(request, &target, |node| self.app.access_target(node))?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
+        let request_of = crate::custom::AccessRequest::from_kit(request, &target, |node| {
+            self.access.ids.borrow().id(node.0).cloned()
+        })?;
         self.panels().custom_action(&target, &request_of)
     }
 
@@ -937,7 +1048,7 @@ impl<A: App> Runtime<A> {
         ) {
             return None;
         }
-        let target = self.app.access_target(request.target_node)?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         let field = self.panels.fields.owner_of(&target)?.clone();
         // A SetValue the app commits whole is the app's; the field's
         // selection and partial replacement stay the runtime's.
@@ -951,7 +1062,7 @@ impl<A: App> Runtime<A> {
             return Some(false);
         }
         let place = |node: accesskit::NodeId, index: usize| {
-            let id = self.app.access_target(node)?;
+            let id = self.access.ids.borrow().id(node.0).cloned()?;
             Some((crate::field::run_index(&field, &id)?, index))
         };
         let action = match (request.action, &request.data) {
@@ -1321,7 +1432,7 @@ impl<A: App> Runtime<A> {
         let AccessEvent::Action(request) = event else {
             return None;
         };
-        let target = self.app.access_target(request.target_node)?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         if let Some(index) = crate::select::option_index(&target) {
             if request.action != KitAction::Click {
                 return None;
@@ -1470,7 +1581,7 @@ impl<A: App> Runtime<A> {
             KitAction::Decrement => false,
             _ => return None,
         };
-        let target = self.app.access_target(request.target_node)?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         let (slider, _) = self.panels.slider_of(&target)?;
         let off = self
             .panels
@@ -1553,7 +1664,7 @@ impl<A: App> Runtime<A> {
         ) {
             return None;
         }
-        let target = self.app.access_target(request.target_node)?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         if request.action == KitAction::ScrollIntoView {
             if !self.panels.in_container(&target) {
                 return None;
@@ -1597,7 +1708,7 @@ impl<A: App> Runtime<A> {
         if request.action != KitAction::ShowContextMenu {
             return None;
         }
-        let target = self.app.access_target(request.target_node)?;
+        let target = self.access.ids.borrow().id(request.target_node.0).cloned()?;
         if !self.panels.has_context_menu(&target) {
             return None;
         }
@@ -1859,7 +1970,28 @@ impl<A: App> Runtime<A> {
                     Some(changed) => redraw |= changed,
                     None => match self.scroll_action(&event) {
                         Some(moved) => redraw |= moved,
-                        None => batch.extend(self.app.accessibility_event(&event)),
+                        None => {
+                            // A screen reader's start and departure are the
+                            // runtime's too: it builds the tree only while
+                            // one listens.
+                            match &event {
+                                AccessEvent::Activated => self.access.activate(),
+                                AccessEvent::Deactivated => self.access.deactivate(),
+                                _ => {}
+                            }
+                            // A request on a node the tree holds reaches the
+                            // app with its UI ID.
+                            let event = match event {
+                                AccessEvent::Action(request) => {
+                                    match self.access.ids.borrow().id(request.target_node.0).cloned() {
+                                        Some(target) => AccessEvent::Request { request, target },
+                                        None => AccessEvent::Action(request),
+                                    }
+                                }
+                                event => event,
+                            };
+                            batch.extend(self.app.accessibility_event(&event));
+                        }
                     },
                 },
             },
@@ -1960,6 +2092,7 @@ impl<A: App> Runtime<A> {
         // left; what it sends runs on the next turn.
         self.panels().report_custom_left();
         let report = self.panels().focus_report();
+        let focus_moved = report.is_some();
         self.drain_queue();
         let sent = self.customs.take_sent();
         self.pending.extend(sent);
@@ -1973,6 +2106,11 @@ impl<A: App> Runtime<A> {
         let custom = self.customs.schedule(&self.app);
         self.customs.plan(custom);
         let redraw_asked = self.customs.redraw_asked();
+        // What the tree reports may have changed: send what did.
+        if reported || focus_moved {
+            self.access.dirty = true;
+        }
+        self.send_tree(driver);
         Next {
             draw,
             again: !self.exited
@@ -2189,8 +2327,21 @@ impl<A: App> Runtime<A> {
     /// message for it.
     fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) {
         match &event {
-            WindowEvent::Resized(size) => self.window.size = *size,
-            WindowEvent::ScaleChanged(scale) => self.window.scale = *scale,
+            WindowEvent::Resized(size) => {
+                // A resize is a layout: bounds and what is cut away move.
+                if self.window.size != *size {
+                    self.access.dirty = true;
+                }
+                self.window.size = *size;
+            }
+            WindowEvent::ScaleChanged(scale) => {
+                // Every bound in the tree is in physical pixels (section 7,
+                // rule 8): a new scale sends them again.
+                if self.window.scale != *scale {
+                    self.access.dirty = true;
+                }
+                self.window.scale = *scale;
+            }
             WindowEvent::Focused(focused) => {
                 self.window.focused = *focused;
                 if !focused {
@@ -2234,6 +2385,7 @@ impl<A: App> Runtime<A> {
             window: self.window,
             panels: Some(&self.panels),
             customs: Some(&self.customs),
+            ids: Some(&self.access.ids),
         };
         let effects = self.app.update(message, &cx);
         let mut redraw = false;
@@ -2322,6 +2474,7 @@ impl<A: App> Runtime<A> {
                     self.panels().cancel_capture();
                 }
                 Effect::Accessibility { whole, changes } => driver.accessibility(whole, changes),
+                Effect::RenewIds(outer) => self.renew_ids(&outer),
                 Effect::Quit => {
                     self.exited = true;
                     driver.exit();

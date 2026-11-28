@@ -290,13 +290,11 @@ impl App for Grids {
         Some(Message::Changed)
     }
 
-    fn access_target(&self, node: NodeId) -> Option<UiId> {
-        self.ids.borrow().id(node.0).cloned()
-    }
-
     fn accessibility_event(&self, event: &AccessEvent) -> Option<Message> {
         match event {
-            AccessEvent::Action(request) => Some(Message::Reader(request.action)),
+            AccessEvent::Action(request) | AccessEvent::Request { request, .. } => {
+                Some(Message::Reader(request.action))
+            }
             _ => None,
         }
     }
@@ -351,15 +349,14 @@ fn send(harness: &mut Harness<Grids>, message: Message) {
     harness.lay_out(&mut Mono::default());
 }
 
-/// The tree's nodes, numbered from the app's table.
+/// The tree's nodes, numbered from the runtime's table.
 fn tree(harness: &Harness<Grids>) -> AccessNodes {
-    let ids = &harness.app().ids;
-    harness.runtime().access_nodes(&mut ids.borrow_mut())
+    harness.runtime().access_nodes()
 }
 
-/// The node number of `id` in the app's table.
+/// The node number of `id` in the runtime's table.
 fn number(harness: &Harness<Grids>, id: &UiId) -> NodeId {
-    NodeId(harness.app().ids.borrow_mut().number(id))
+    harness.runtime().node_id(id)
 }
 
 /// The node `node` in `nodes`.

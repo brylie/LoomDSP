@@ -256,6 +256,8 @@ pub struct Access {
     size: Option<usize>,
     /// How deep it sits in a tree, counted from 0 for a top row.
     level: Option<usize>,
+    /// It shows a live value, as a meter or a light (section 3, rule 7).
+    live: bool,
 }
 
 /// A way an [`Access`] breaks section 7, rule 2.
@@ -318,6 +320,7 @@ impl Access {
             position: None,
             size: None,
             level: None,
+            live: false,
         }
     }
 
@@ -401,6 +404,21 @@ impl Access {
     pub fn level(mut self, level: usize) -> Self {
         self.level = Some(level);
         self
+    }
+
+    /// Says it shows a live value that moves with no message, as a meter, a
+    /// light, or a load reading does (section 3, rule 7): while it is off
+    /// screen, or below the layer that takes the input, a screen reader
+    /// keeps the value it was last sent (section 7, rule 7).
+    #[must_use]
+    pub fn live(mut self) -> Self {
+        self.live = true;
+        self
+    }
+
+    /// True when it shows a live value ([`Access::live`]).
+    pub(crate) fn is_live(&self) -> bool {
+        self.live
     }
 
     /// The same node shown as an open select (section 7, rule 32): it is

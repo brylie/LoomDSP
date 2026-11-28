@@ -192,9 +192,8 @@ fn other_is_chosen_by_space_or_typing_and_enter_uses_it() {
 #[test]
 fn a_screen_reader_types_in_the_other_field() {
     let mut ui = chooser();
-    let _ = ui.deliver(Message::A11y(crate::a11y::Event::Activated));
-    let _ = ui.redraw();
-    let node = ui.app_mut().a11y_node_of(&other_text_id());
+    ui.reader_starts();
+    let node = ui.node_of(&other_text_id());
     let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(accesskit::ActionRequest {
         action: Action::SetValue,
         target_tree: accesskit::TreeId::ROOT,

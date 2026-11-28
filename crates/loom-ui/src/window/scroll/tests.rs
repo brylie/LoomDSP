@@ -17,10 +17,9 @@ use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
 use crate::view::{Layer, View};
-use accesskit::{ActionData, ActionRequest, NodeId};
+use accesskit::{ActionData, ActionRequest};
 use loom_ui_core::{
-    Code, Color, Event, IdTable, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size,
-    UiId,
+    Code, Color, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size, UiId,
 };
 use std::cell::RefCell;
 use std::time::Instant;
@@ -79,7 +78,6 @@ pub(crate) struct Shown {
     pub(crate) chosen: Option<UiId>,
     /// Every click, in order.
     pub(crate) clicks: Vec<UiId>,
-    ids: IdTable,
     /// The nodes from the last `Describe`.
     pub(crate) nodes: Option<AccessNodes>,
     /// Every report from a slider, in order.
@@ -110,7 +108,7 @@ impl App for Shown {
             }
             Message::Reveal(id) => return Effects::scroll_into_view(id),
             Message::Focus(id) => return Effects::focus(id),
-            Message::Describe => self.nodes = Some(cx.access_nodes(&mut self.ids)),
+            Message::Describe => self.nodes = Some(cx.access_nodes()),
             Message::Slid(id, position, phase) => self.slid.push((id, position, phase)),
             Message::Raise(layer) => self.layer = layer,
             Message::CountNotices => self.count_notices = true,
@@ -173,15 +171,11 @@ impl App for Shown {
         }
     }
 
-    fn access_target(&self, node: NodeId) -> Option<UiId> {
-        self.ids.id(node.0).cloned()
-    }
-
     fn accessibility_event(&self, event: &AccessEvent) -> Option<Message> {
-        let AccessEvent::Action(request) = event else {
+        let AccessEvent::Request { request, target } = event else {
             return None;
         };
-        let id = self.ids.id(request.target_node.0)?.clone();
+        let id = target.clone();
         match request.action {
             accesskit::Action::Click => Some(Message::Clicked(id)),
             accesskit::Action::Focus => Some(Message::Focus(id)),
@@ -197,7 +191,6 @@ pub(crate) fn showing(build: Build) -> Harness<Shown> {
         version: 0,
         chosen: None,
         clicks: Vec::new(),
-        ids: IdTable::default(),
         nodes: None,
         slid: Vec::new(),
         chosen_options: Vec::new(),
@@ -744,10 +737,9 @@ fn the_node_reports_the_offset_and_takes_the_scroll_actions() {
 fn a_parts_bounds_are_cut_by_the_container() {
     let mut harness = showing(ten_stops);
     step(&mut harness, wheel(-1.0, Point::new(50.0, 50.0)));
-    let mut ids = IdTable::default();
-    let nodes = harness.runtime().access_nodes(&mut ids);
-    let mut bounds = |key: &str| {
-        let number = NodeId(ids.number(&id("rows").with(key)));
+    let nodes = harness.runtime().access_nodes();
+    let bounds = |key: &str| {
+        let number = harness.runtime().node_id(&id("rows").with(key));
         nodes
             .nodes
             .iter()

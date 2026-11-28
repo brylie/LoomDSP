@@ -299,6 +299,12 @@ impl IdTable {
         number
     }
 
+    /// The number `id` has now, if it has one, giving none and marking
+    /// nothing: for a reader that must not make an entry.
+    pub fn lookup(&self, id: &UiId) -> Option<u64> {
+        self.by_id.get(id).map(|entry| entry.number)
+    }
+
     /// The ID that has `number`, if its element still exists.
     pub fn id(&self, number: u64) -> Option<&UiId> {
         self.by_number.get(&number)

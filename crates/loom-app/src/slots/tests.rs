@@ -900,10 +900,11 @@ fn swapping_a_part_makes_its_controls_new_elements() {
     let (mut app, slot, _) = with_slot();
     // The ID and node of the slot tile's control bound to `cutoff`, and the
     // slot tile's own node.
-    let look = |app: &mut App| {
+    let mut table = loom_ui_core::IdTable::new();
+    let mut look = |app: &mut App| {
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_widget_ids(&snapshot);
-        let update = app.canvas_test_update();
+        let update = app.canvas_test_update(&mut table);
         let tile = snapshot.tiles.iter().find(|t| t.id == slot).expect("the slot tile");
         let (tile_node, tile_built) = update
             .nodes
@@ -980,7 +981,7 @@ fn a_sub_patch_part_keys_the_slots_controls_under_its_key() {
         found,
         [&part_id(slot, SlotPart::SubPatch("comb")).with("exposed").with("cutoff")]
     );
-    let update = app.canvas_test_update();
+    let update = app.canvas_test_update(&mut loom_ui_core::IdTable::new());
     let cutoff = update
         .nodes
         .iter()

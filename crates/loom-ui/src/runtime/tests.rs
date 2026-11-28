@@ -917,11 +917,13 @@ fn a_screen_readers_action_is_a_message_and_the_tree_reaches_the_driver() {
     );
 }
 
-/// An app with no accessibility tree wants no message for a screen
-/// reader's event, so its turn runs no update (the default
-/// `App::accessibility_event`).
+/// A screen reader that starts listening is the runtime's to answer: the
+/// app's default `App::accessibility_event` wants no message, so no update
+/// runs, and the runtime sends the window's tree itself once the window is
+/// laid out, with the window as its root and its focus (section 7; plan for
+/// leaving Iced, P6).
 #[test]
-fn an_app_with_no_tree_hears_no_screen_reader() {
+fn the_runtime_answers_a_screen_reader_that_starts() {
     let mut runtime = Runtime::new(
         TestApp::default(),
         WindowState::new(Size::new(100.0, 100.0)),
@@ -930,8 +932,15 @@ fn an_app_with_no_tree_hears_no_screen_reader() {
     let mut driver = Headless::new();
     let event = DriverEvent::Accessibility(crate::AccessEvent::Activated);
     runtime.handle(event, Instant::now(), &mut driver);
+    assert_eq!(runtime.counts().updates, 0, "the app hears nothing");
+    runtime.lay_out(&mut crate::layout::tests::Mono::default());
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    let tree = driver.accessibility().expect("the runtime sent the tree");
+    let root = tree.tree.as_ref().expect("the whole tree names its root").root;
+    assert_eq!(tree.focus, root, "focus on the window while nothing has it");
+    let window = tree.nodes.iter().find(|(id, _)| *id == root).expect("the root's node");
+    assert_eq!(window.1.role(), accesskit::Role::Window);
     assert_eq!(runtime.counts().updates, 0);
-    assert!(driver.accessibility().is_none());
 }
 
 /// What the combobox test app hears.

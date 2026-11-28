@@ -95,15 +95,13 @@ fn cpu_percent_uses_the_report_interval() {
     );
 }
 
-/// `--measure-tree` adds the tree's build counts to a line, and without it
+/// `--measure-tree` adds the tree's build count to a line, and without it
 /// a line is unchanged, so scripts that read the report keep working.
 #[test]
 fn the_tree_counts_come_only_with_their_flag() {
     assert_eq!(tree_part(false), "");
     let part = tree_part(true);
-    for key in [" tree_builds=", " tree_avg_ms=", " tree_worst_ms="] {
-        assert!(part.contains(key), "{part}");
-    }
+    assert!(part.starts_with(" tree_builds="), "{part}");
     let options = Options {
         measure_idle: true,
         measure_tree: true,

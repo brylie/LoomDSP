@@ -385,7 +385,7 @@ fn ctrl_tab_restores_canvas_and_inspector_focus_in_both_directions() {
     ui.redraw();
     assert_eq!(focused(&mut ui), canvas);
     region(&mut ui, true);
-    assert!(focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
     region(&mut ui, true);
     assert_eq!(focused(&mut ui), inspector);
     region(&mut ui, false);
@@ -422,7 +422,7 @@ fn f6_moves_between_regions_as_ctrl_tab_does() {
     ui.redraw();
     assert_eq!(focused(&mut ui), canvas);
     f6(&mut ui, true);
-    assert!(focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
     f6(&mut ui, true);
     assert_eq!(focused(&mut ui), inspector);
 }
@@ -466,11 +466,11 @@ fn region_keys_wrap_around_and_restore_the_outline_row() {
     region(&mut ui, true);
     assert!(!focused(&mut ui).is_under(&tree_id()));
     region(&mut ui, true);
-    assert!(focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
     region(&mut ui, true);
     assert_eq!(focused(&mut ui), outline);
     region(&mut ui, false);
-    assert!(focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
     region(&mut ui, false);
     assert!(!focused(&mut ui).is_under(&tree_id()));
     region(&mut ui, false);
@@ -978,7 +978,7 @@ fn region_keys_remember_a_later_inspector_field() {
     ui.tap(Key::Tab, NONE);
     assert_eq!(focused(&mut ui), crate::patch_info::tags_part());
     region(&mut ui, false);
-    assert!(focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
     region(&mut ui, true);
     assert_eq!(focused(&mut ui), crate::patch_info::tags_part());
 }
@@ -1018,7 +1018,7 @@ fn toolbar_region_keys_move_the_runtime_focus() {
     assert_eq!(ui.runtime().focused(), Some(&stops[1]), "the button last focused");
     ui.tap(Key::Escape, NONE);
     assert!(!ui.app().toolbar_has_focus(), "Escape leaves the toolbar");
-    assert!(!focused(&mut ui).is_under(&crate::a11y::tree::toolbar_id()));
+    assert!(!focused(&mut ui).is_under(&crate::toolbar::toolbar_id()));
 }
 
 /// Ctrl+Shift+Tab from the toolbar into a module's Inspector, whose rows
@@ -1080,7 +1080,7 @@ fn a_reader_focus_on_the_toolbar_takes_it_from_the_outline() {
     let mut ui = Ui::open("subtractive.ron");
     ui.tap(Key::Character('o'), NONE);
     assert!(focused(&mut ui).is_under(&tree_id()), "an outline row");
-    let new = crate::a11y::tree::toolbar_id().with("new");
+    let new = crate::toolbar::toolbar_id().with("new");
     ui.a11y_action(&new, accesskit::Action::Focus);
     assert_eq!(focused(&mut ui), new);
     assert!(!ui.app().session.outline.active);

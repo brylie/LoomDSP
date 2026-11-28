@@ -1,16 +1,9 @@
-//! The overlay that owns the input, as a screen reader is told it: its
-//! [`Item`]s, built from the same models its view draws (ADR-0021), with
-//! the same UI IDs and messages (`docs/design/ui-layer.md`, section 7,
-//! rule 27).
-//!
-//! Only the overlay that owns the input is reported. What it covers, the
-//! window and any overlay under it, stays hidden (rule 24). Every overlay
-//! is reported: the question, help, the menus, the browsers, Preferences,
-//! and the licence chooser.
+//! The UI IDs of the overlays, as a screen reader is told them. Each
+//! overlay's panel gives its own nodes, and the runtime reports the one
+//! that owns the input; what it covers, the window and any overlay under
+//! it, stays hidden (`docs/design/ui-layer.md`, section 7, rules 24 and
+//! 27).
 
-use crate::App;
-use crate::a11y::items::Item;
-use crate::input_owner::InputOwner;
 use loom_ui_core::UiId;
 
 /// The UI ID of the open question.
@@ -27,34 +20,4 @@ pub(crate) fn answer_id(name: &str) -> UiId {
 /// The UI ID of the open help page.
 pub(crate) fn help_id() -> UiId {
     UiId::panel("help")
-}
-
-impl App {
-    /// The overlay that owns the input, as items, and where its keys act
-    /// while no text field has them. Empty while the canvas has the input,
-    /// or while an overlay not yet reported has it.
-    pub(crate) fn overlay_items(&self) -> (Vec<Item>, Option<UiId>) {
-        match self.input_owner() {
-            // The question is the runtime's (row 3b): its nodes come from
-            // its panel, and its focus is the runtime's on an answer.
-            InputOwner::Question => (Vec::new(), None),
-            // Help is the runtime's (row 6): its nodes come from its panel.
-            InputOwner::Help => (Vec::new(), None),
-            // The menus are the runtime's (rows 3b and 3d), the cable
-            // picker too: their nodes come from their panels.
-            InputOwner::TileMenu | InputOwner::ProbeMenu | InputOwner::RecentList => (Vec::new(), None),
-            // The module browser is the runtime's (row 5): its nodes come
-            // from its panels, and its focus is the runtime's search field.
-            InputOwner::Browser => (Vec::new(), None),
-            // Your patches is the runtime's (row 5b): its nodes come from
-            // its panels.
-            InputOwner::Patches => (Vec::new(), None),
-            // Preferences is the runtime's (row 8): its nodes come from its
-            // panel, and its focus is the runtime's.
-            InputOwner::Preferences => (Vec::new(), None),
-            // The licence chooser is the runtime's (row 3c).
-            InputOwner::Chooser => (Vec::new(), None),
-            InputOwner::Canvas => (Vec::new(), None),
-        }
-    }
 }

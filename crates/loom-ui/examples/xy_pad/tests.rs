@@ -22,7 +22,6 @@ fn harness() -> Harness<XyApp> {
     let app = XyApp {
         x: 0.5,
         y: 0.5,
-        ids: RefCell::new(IdTable::default()),
         capture_to: None,
     };
     let window = WindowState::new(Size::new(280.0, 320.0));
@@ -143,7 +142,7 @@ fn page_and_edge_keys_follow_the_slider_pattern() {
 #[test]
 fn a_screen_reader_moves_the_dot_through_its_sliders() {
     let mut harness = harness();
-    let nodes = harness.runtime().access_nodes(&mut harness.app().ids.borrow_mut());
+    let nodes = harness.runtime().access_nodes();
     let slider = |name: &str| {
         nodes
             .nodes
@@ -158,14 +157,14 @@ fn a_screen_reader_moves_the_dot_through_its_sliders() {
     harness.step(DriverEvent::Accessibility(AccessEvent::Action(
         accesskit::ActionRequest {
             action: accesskit::Action::Increment,
-            target_tree: TreeId::ROOT,
+            target_tree: accesskit::TreeId::ROOT,
             target_node: y,
             data: None,
         },
     )));
     harness.lay_out(&mut Monospace);
     assert_eq!(dot(&harness), (50, 55));
-    let nodes = harness.runtime().access_nodes(&mut harness.app().ids.borrow_mut());
+    let nodes = harness.runtime().access_nodes();
     let value = nodes
         .nodes
         .iter()
@@ -180,12 +179,12 @@ fn a_screen_reader_moves_the_dot_through_its_sliders() {
 #[test]
 fn a_move_within_a_hundredth_keeps_the_nodes() {
     let mut harness = harness();
-    let before = harness.runtime().access_nodes(&mut IdTable::default());
+    let before = harness.runtime().access_nodes();
     harness.send(Message::Set(0.501, 0.5));
     harness.lay_out(&mut Monospace);
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut Monospace);
-    let after = harness.runtime().access_nodes(&mut IdTable::default());
+    let after = harness.runtime().access_nodes();
     assert_eq!(dot(&harness), (50, 50));
     assert_eq!(format!("{:?}", before.nodes), format!("{:?}", after.nodes));
 }

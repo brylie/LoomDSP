@@ -173,15 +173,6 @@ impl App for Layers {
         Some(Message::Menu(id.clone(), by_key))
     }
 
-    fn access_target(&self, node: accesskit::NodeId) -> Option<UiId> {
-        // Node 2 stands for the bar's second button, node 3 for its first.
-        match node.0 {
-            2 => Some(UiId::panel("bar").with("b")),
-            3 => Some(UiId::panel("bar").with("a")),
-            _ => None,
-        }
-    }
-
     fn question_key(&self, _key: &loom_ui_core::KeyEvent) -> Option<Message> {
         Some(Message::QuestionKey)
     }
@@ -1575,17 +1566,19 @@ fn a_right_press_opens_the_context_menu() {
 #[test]
 fn show_context_menu_opens_it_as_a_key_does() {
     let mut harness = reporting();
-    let show = |node: u64| {
+    let show = |node: accesskit::NodeId| {
         DriverEvent::Accessibility(crate::AccessEvent::Action(accesskit::ActionRequest {
             action: accesskit::Action::ShowContextMenu,
             target_tree: accesskit::TreeId::ROOT,
-            target_node: accesskit::NodeId(node),
+            target_node: node,
             data: None,
         }))
     };
-    harness.step(show(3));
+    let a = harness.node_id(&UiId::panel("bar").with("a"));
+    let b = harness.node_id(&UiId::panel("bar").with("b"));
+    harness.step(show(a));
     assert!(reports(&harness).is_empty(), "the first button has no context menu");
-    harness.step(show(2));
+    harness.step(show(b));
     assert_eq!(reports(&harness), [Message::Menu(UiId::panel("bar").with("b"), true)]);
 }
 
@@ -1595,11 +1588,12 @@ fn show_context_menu_opens_it_as_a_key_does() {
 fn show_context_menu_under_a_raised_layer_opens_nothing() {
     let mut harness = reporting();
     harness.send(Message::Input(Layer::Overlays));
+    let b = harness.node_id(&UiId::panel("bar").with("b"));
     harness.step(DriverEvent::Accessibility(crate::AccessEvent::Action(
         accesskit::ActionRequest {
             action: accesskit::Action::ShowContextMenu,
             target_tree: accesskit::TreeId::ROOT,
-            target_node: accesskit::NodeId(2),
+            target_node: b,
             data: None,
         },
     )));

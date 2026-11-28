@@ -217,20 +217,15 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
     }
 }
 
-/// The end of a line with `--measure-tree`: how many times the
-/// accessibility tree was built since the start, and the average and the
-/// longest build. Empty without the flag.
+/// The end of a line with `--measure-tree`: how many times the runtime
+/// built the accessibility tree since the start. The runtime reads no
+/// clock, so a build is counted, not timed; the CPU share says what the
+/// builds cost. Empty without the flag.
 fn tree_part(tree: bool) -> String {
     if !tree {
         return String::new();
     }
-    let builds = crate::a11y::BuildTimes::process();
-    format!(
-        " tree_builds={} tree_avg_ms={:.3} tree_worst_ms={:.3}",
-        builds.count,
-        builds.average().as_secs_f64() * 1000.0,
-        builds.worst.as_secs_f64() * 1000.0
-    )
+    format!(" tree_builds={}", loom_ui::tree_builds())
 }
 
 /// What a report line describes: frames over a stretch of time, and the

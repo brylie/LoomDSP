@@ -17,7 +17,7 @@
 //! `winit` shell reads it from the monitor, and a driver that cannot keeps
 //! 16 ms. [`App::update`] hands it to [`Timers`] before anything reads it.
 
-use crate::{App, Message, a11y, devices, learn, recovery};
+use crate::{App, Message, devices, learn, recovery};
 use std::time::{Duration, Instant};
 
 /// Each check the app runs on a clock, and the message it sends.
@@ -41,13 +41,11 @@ pub(crate) enum Timer {
     MidiGhosts,
     /// While dropped files are being collected.
     DropsDone,
-    /// While live values wait to be sent to a screen reader.
-    LiveTick,
 }
 
 impl Timer {
     /// Every timer, in the order [`Timers`] keeps them.
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 8] = [
         Self::Frame,
         Self::LiveFrame,
         Self::Tick,
@@ -56,7 +54,6 @@ impl Timer {
         Self::AudioPoll,
         Self::MidiGhosts,
         Self::DropsDone,
-        Self::LiveTick,
     ];
 
     /// How long from one message to the next, on a display whose frame
@@ -70,7 +67,6 @@ impl Timer {
             Self::AudioPoll => Duration::from_millis(250),
             Self::MidiGhosts => learn::GHOST_CHECK,
             Self::DropsDone => Duration::from_millis(100),
-            Self::LiveTick => a11y::LIVE_INTERVAL,
         }
     }
 
@@ -86,7 +82,6 @@ impl Timer {
             Self::AudioPoll => Message::AudioPoll,
             Self::MidiGhosts => Message::MidiGhosts,
             Self::DropsDone => Message::DropsDone,
-            Self::LiveTick => Message::A11y(a11y::Event::LiveTick),
         }
     }
 
@@ -101,7 +96,6 @@ impl Timer {
             Message::AudioPoll => Self::AudioPoll,
             Message::MidiGhosts => Self::MidiGhosts,
             Message::DropsDone => Self::DropsDone,
-            Message::A11y(a11y::Event::LiveTick) => Self::LiveTick,
             _ => return None,
         })
     }
@@ -236,7 +230,6 @@ impl App {
             // idle app stays idle.
             (Timer::MidiGhosts, !self.session.learn.ghosts().shown().is_empty()),
             (Timer::DropsDone, !self.drops.is_empty()),
-            (Timer::LiveTick, self.a11y.live_waits()),
         ];
         for (timer, wanted) in wanted {
             self.timers.keep(timer, wanted, now);

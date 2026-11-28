@@ -7,7 +7,7 @@
 //! reason to run a turn. No element handles a resize or a dropped file
 //! itself, so those live here and not in `loom-ui-core`.
 
-use loom_ui_core::{Event, Point, Size};
+use loom_ui_core::{Event, Point, Size, UiId};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -57,8 +57,19 @@ pub enum AccessEvent {
     /// last whole tree, or nothing when there was none yet; the app sends a
     /// whole tree next.
     Activated,
-    /// A screen reader asked for an action on a node.
+    /// A screen reader asked for an action on a node: as the driver hands
+    /// it to the runtime, and as the runtime hands it on when the tree holds
+    /// no node with that ID.
     Action(accesskit::ActionRequest),
+    /// A screen reader asked for an action on a node of the tree, which the
+    /// runtime did not carry out itself: the request, and the node's UI ID
+    /// (section 7, rule 6).
+    Request {
+        /// The request as the screen reader made it.
+        request: accesskit::ActionRequest,
+        /// The UI ID of the node it names.
+        target: UiId,
+    },
     /// The screen reader left. Not every platform says so: macOS does not.
     Deactivated,
 }

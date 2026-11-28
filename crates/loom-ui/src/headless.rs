@@ -298,6 +298,19 @@ impl<A: App> Harness<A> {
         self.next
     }
 
+    /// The node ID the runtime's tree gives the element with UI ID `id`,
+    /// for a test that acts on it as a screen reader would.
+    pub fn node_id(&mut self, id: &UiId) -> accesskit::NodeId {
+        self.runtime.node_id(id)
+    }
+
+    /// The accessibility tree as the runtime builds it now, laid out with
+    /// `text` first, as a driver lays out before it reads.
+    pub fn accessibility_tree(&mut self, text: &mut dyn TextMeasure) -> accesskit::TreeUpdate {
+        self.lay_out(text);
+        self.runtime.accessibility_tree()
+    }
+
     /// The clock.
     pub fn now(&self) -> Instant {
         self.now

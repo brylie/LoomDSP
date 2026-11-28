@@ -307,6 +307,7 @@ fn main() {
     let options = Options {
         size: Size::new(480.0, 240.0),
         first: vec![Message::Start],
+        reader: false,
     };
     if let Err(error) = shell::run(app, Card::default(), NoServices, options) {
         eprintln!("window: {error}");

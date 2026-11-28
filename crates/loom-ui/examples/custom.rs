@@ -20,7 +20,7 @@ use loom_ui::{
     App, Context, Custom, CustomEvent, CustomKind, DriverEvent, Effects, Element, Layer, Length, Moment, Out,
     RingStyle, Used, View, WindowSpec, WindowState,
 };
-use loom_ui_core::{Color, IdTable, Rect, Size, TextMeasure, TextStyle, UiId};
+use loom_ui_core::{Color, Rect, Size, TextMeasure, TextStyle, UiId};
 use std::time::{Duration, Instant};
 
 /// The meter's kind.
@@ -228,8 +228,7 @@ fn main() {
     harness.lay_out(&mut Printer::default());
     run_frames(&mut harness);
 
-    let mut ids = IdTable::default();
-    let nodes = harness.runtime().access_nodes(&mut ids);
+    let nodes = harness.runtime().access_nodes();
     for (_, node) in &nodes.nodes {
         println!(
             "Node: {:?} \"{}\", {}",

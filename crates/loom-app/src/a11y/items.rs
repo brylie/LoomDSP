@@ -39,13 +39,6 @@ pub(crate) enum Kind {
     Choice,
     /// A field to type text in.
     Field,
-    /// A list of options to pick from, one selected, such as the module
-    /// browser's results. Its children are list box options, each told its
-    /// position and the list's size.
-    ListBox,
-    /// One option of a list box. `selected` says whether it is the one the
-    /// keys are on; Click picks it.
-    ListBoxOption,
 }
 
 /// A slider's number and range, in the units the user sees.
@@ -234,6 +227,10 @@ impl SetText {
 
 /// One part of a panel, and what a screen reader can do with it.
 #[derive(Debug, Clone)]
+#[expect(
+    dead_code,
+    reason = "the app's tree read these fields, and the runtime builds the tree now; this file goes in P6 commit 3d"
+)]
 pub(crate) struct Item {
     /// Its UI ID: the same one its container in the window has.
     pub id: UiId,

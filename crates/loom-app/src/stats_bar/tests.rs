@@ -84,10 +84,6 @@ fn the_bar_reports_its_items_and_the_status() {
     let status = tree.node_by_id(&stats_id().with("status"));
     assert_eq!(status.role(), KitRole::Status);
     assert!(status.value().is_some_and(|text| text.contains("gone")));
-
-    assert!(crate::a11y::tree::is_live_bar_item(&stats_id().with("load")));
-    assert!(crate::a11y::tree::is_live_bar_item(&stats_id().with("dropouts")));
-    assert!(!crate::a11y::tree::is_live_bar_item(&stats_id().with("midi")));
 }
 
 /// The × is a button named by its hover text, a focus stop. A click, Enter,
@@ -451,7 +447,7 @@ fn a_screen_readers_focus_moves_the_keyboard_to_the_x() {
         target_node: node,
         data: None,
     };
-    let _ = ui.deliver(Message::A11y(crate::a11y::Event::Action(request)));
+    let _ = ui.accessibility(loom_ui::AccessEvent::Action(request));
     ui.redraw();
     assert_eq!(
         ui.runtime().focused().cloned(),
@@ -512,45 +508,30 @@ fn focus_on_the_x_takes_the_keyboard_from_the_canvas() {
     assert!(ui.app().alerts.kept().is_empty(), "Enter on the × dismissed the error");
 }
 
-/// A change made while a tree rebuild is in flight reaches the screen
-/// reader: a rebuild asked for while one is on its way is run once that
-/// one is sent, so an autosave's warning that arrives then is in the tree
-/// the follow-up sends.
+/// A warning that arrives while a screen reader listens reaches it in
+/// the next update: the runtime builds again after the turn that changed
+/// the stats bar, and sends only what changed.
 #[test]
-fn a_warning_during_a_rebuild_reaches_the_next_tree() {
-    use crate::a11y::{Event, Touch};
+fn a_warning_reaches_a_listening_screen_reader() {
     let reads_warning = |tree: &accesskit::TreeUpdate| {
         tree.nodes
             .iter()
             .any(|(_, node)| node.value().is_some_and(|value| value.contains("Autosave failed")))
     };
     let mut ui = Ui::open("subtractive.ron");
-    let _ = ui.deliver(Message::A11y(Event::Activated));
-    ui.redraw();
-    let _ = ui.take_sent_trees();
-    let _ = ui.take_sent_changes();
-    // A rebuild goes out, and the warning comes while it is on its way.
-    ui.app_mut().a11y_after(Touch::Changed);
-    ui.app_mut().alerts.warn("Autosave failed");
-    ui.app_mut().a11y_after(Touch::Changed);
-    // The app answers the window's questions after an update, and in the
-    // window every question is asked in one. This test asked from outside,
-    // so one update carries the answers.
-    ui.send(Message::Tick);
-    for _ in 0..4 {
-        ui.redraw();
-    }
-    let sent = ui.take_sent_trees();
-    // Exactly one more, not "at least": a rebuild that kept asking for
-    // itself would also send two or more.
-    assert_eq!(sent.len(), 2, "the rebuild and exactly one more");
+    ui.reader_starts();
     assert!(
-        sent.last().is_some_and(reads_warning),
-        "the follow-up tree reads the warning"
+        ui.take_sent_changes().first().is_some_and(|first| first.tree.is_some()),
+        "the reader's first update is the whole tree"
     );
+    ui.app_mut().alerts.warn("Autosave failed");
+    ui.send(Message::Tick);
+    ui.redraw();
+    let changes = ui.take_sent_changes();
+    assert!(changes.iter().any(reads_warning), "the warning reached the adapter");
     assert!(
-        ui.take_sent_changes().iter().any(reads_warning),
-        "the warning reached the adapter"
+        changes.iter().all(|update| update.tree.is_none()),
+        "a change, not the whole tree again"
     );
 }
 
@@ -573,7 +554,7 @@ fn focus_on_the_x_cancels_a_canvas_focus_still_on_its_way() {
             target_node: node,
             data: None,
         };
-        let _ = ui.deliver(Message::A11y(crate::a11y::Event::Action(request)));
+        let _ = ui.accessibility(loom_ui::AccessEvent::Action(request));
     }
     ui.redraw();
     assert_eq!(ui.app().a11y.focus(), None, "the canvas did not take the keys back");

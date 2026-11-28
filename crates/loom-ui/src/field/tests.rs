@@ -22,9 +22,7 @@ use crate::paint::testing::{Painted, Recorder};
 use crate::paint::{PanelStyle, Typesetter, editing_contexts};
 use crate::view::{Layer, View};
 use accesskit::Role as KitRole;
-use loom_ui_core::{
-    Code, Color, Event, IdTable, ImeEvent, Key, KeyEvent, Modifiers, Platform, Size, TextStyle, UiId, Weight,
-};
+use loom_ui_core::{Code, Color, Event, ImeEvent, Key, KeyEvent, Modifiers, Platform, Size, TextStyle, UiId, Weight};
 use parley::{FontContext, LayoutContext};
 use std::time::{Duration, Instant};
 
@@ -517,7 +515,6 @@ struct Form {
     text: String,
     keeps: bool,
     heard: Vec<FieldEvent>,
-    ids: IdTable,
     nodes: Option<AccessNodes>,
     /// The lowest layer that takes input, when not every layer does.
     covered: Option<Layer>,
@@ -552,7 +549,7 @@ impl App for Form {
                 self.log.push(format!("{event:?}"));
                 self.heard.push(event);
             }
-            Message::Describe => self.nodes = Some(cx.access_nodes(&mut self.ids)),
+            Message::Describe => self.nodes = Some(cx.access_nodes()),
             Message::Cover(layer) => self.covered = Some(layer),
             Message::FocusTwice(first, second) => return Effects::focus(first).and(Effects::focus(second)),
             Message::Changed(text) => {
@@ -610,17 +607,15 @@ impl App for Form {
         next.map_or(crate::app::TabStep::Leave, |next| crate::app::TabStep::To(next.clone()))
     }
 
-    fn access_target(&self, node: accesskit::NodeId) -> Option<UiId> {
-        self.ids.id(node.0).cloned()
-    }
-
     fn access_changed(&self) -> Option<Message> {
         Some(Message::Changed(self.text.clone()))
     }
 
     fn accessibility_event(&self, event: &crate::event::AccessEvent) -> Option<Message> {
         match event {
-            crate::event::AccessEvent::Action(request) => Some(Message::Reader(request.action)),
+            crate::event::AccessEvent::Action(request) | crate::event::AccessEvent::Request { request, .. } => {
+                Some(Message::Reader(request.action))
+            }
             _ => None,
         }
     }

@@ -22,15 +22,6 @@ pub(crate) struct Places {
 }
 
 impl Places {
-    /// Places with only the canvas known, as tests of the canvas tree use.
-    #[cfg(test)]
-    pub(crate) fn of_canvas(canvas: Option<CanvasView>) -> Self {
-        Self {
-            canvas,
-            ..Self::default()
-        }
-    }
-
     /// The canvas and its open typed field, read from its element.
     pub(crate) fn live(canvas: Option<CanvasView>, typed: Option<CanvasTyped>) -> Self {
         Self {

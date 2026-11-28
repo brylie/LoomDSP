@@ -58,7 +58,6 @@ enum Message {
 #[derive(Default)]
 struct Panels {
     panels: Vec<Panel>,
-    ids: IdTable,
     nodes: Option<AccessNodes>,
     focused_in_update: Option<UiId>,
     /// The app asks to hear of focus moves (`App::focus_moved`).
@@ -94,7 +93,7 @@ impl App for Panels {
                 Effects::focus(id)
             }
             Message::Describe => {
-                self.nodes = Some(cx.access_nodes(&mut self.ids));
+                self.nodes = Some(cx.access_nodes());
                 Effects::none()
             }
             Message::ShowThenDescribe(panels) => {
@@ -161,11 +160,10 @@ impl App for Panels {
     }
 
     fn accessibility_event(&self, event: &AccessEvent) -> Option<Message> {
-        let AccessEvent::Action(request) = event else {
+        let AccessEvent::Request { request, target } = event else {
             return None;
         };
-        let id = self.ids.id(request.target_node.0)?;
-        (request.action == accesskit::Action::Focus).then(|| Message::Focus(id.clone()))
+        (request.action == accesskit::Action::Focus).then(|| Message::Focus(target.clone()))
     }
 }
 
@@ -768,9 +766,9 @@ fn the_nodes_come_from_the_elements() {
         "a parent comes before its children"
     );
     assert_eq!(
-        app.ids.id(volume_id.0),
-        Some(&id("tools", "volume")),
-        "IDs from the app's table"
+        harness.runtime().node_ui_id(*volume_id),
+        Some(id("tools", "volume")),
+        "IDs from the runtime's one table"
     );
 }
 
@@ -805,7 +803,7 @@ fn a_context_outside_a_runtime_has_no_nodes() {
     let (sender, _queue) = std::sync::mpsc::channel::<()>();
     let waker = crate::waker::Waker::new(sender, std::sync::Arc::new(|| {}));
     let cx = Context::new(Instant::now(), &waker, None, WindowState::new(Size::new(10.0, 10.0)));
-    let nodes = cx.access_nodes(&mut IdTable::new());
+    let nodes = cx.access_nodes();
     assert!(nodes.nodes.is_empty() && nodes.roots.is_empty() && nodes.focus.is_none());
 }
 
@@ -882,10 +880,13 @@ fn a_tree_built_after_the_draw_shows_the_settled_focus() {
     harness.send(Message::ShowThenDescribe(vec![panel("bar", row(&["a"]))]));
     harness.lay_out(&mut Mono::default());
     harness.step(DriverEvent::Presented);
-    let app = harness.app();
-    let nodes = app.nodes.as_ref().expect("described after the draw");
+    let nodes = harness.app().nodes.as_ref().expect("described after the draw");
     let focus = nodes.focus.expect("a node has the focus");
-    assert_eq!(app.ids.id(focus.0), Some(&id("bar", "a")), "the settled focus");
+    assert_eq!(
+        harness.runtime().node_ui_id(focus),
+        Some(id("bar", "a")),
+        "the settled focus"
+    );
 }
 
 /// Section 7, rule 7: every change of the runtime's focus reaches the app

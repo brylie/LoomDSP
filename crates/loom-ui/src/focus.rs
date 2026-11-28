@@ -51,6 +51,8 @@ pub struct AccessNodes {
     pub roots: Vec<(UiId, Layer, Vec<NodeId>)>,
     /// The node of the element with focus, when one of these has it.
     pub focus: Option<NodeId>,
+    /// The nodes that show a live value ([`Access::live`](crate::Access::live)).
+    pub live: std::collections::BTreeSet<NodeId>,
 }
 
 /// Which of the runtime's own elements has keyboard focus, and what a

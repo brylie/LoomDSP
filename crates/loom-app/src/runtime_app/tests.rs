@@ -11,8 +11,9 @@ fn the_app_describes_its_window() {
 }
 
 /// A screen reader's start, request, and departure reach the app as its
-/// own messages, each as the adapter gave it (ui-layer.md, section 7,
-/// rule 6).
+/// own messages, a request with the UI ID the runtime found for its node
+/// (ui-layer.md, section 7, rule 6). A request the runtime could not place
+/// names nothing the app has, so it is dropped.
 #[test]
 fn a_screen_readers_events_become_the_apps() {
     use crate::Message;
@@ -24,15 +25,17 @@ fn a_screen_readers_events_become_the_apps() {
         target_node: accesskit::NodeId(7),
         data: None,
     };
+    let target: loom_ui_core::UiId = "toolbar/play".parse().expect("a UI ID");
     let heard = |event: loom_ui::AccessEvent| loom_ui::App::accessibility_event(&app, &event);
     assert!(matches!(
         heard(loom_ui::AccessEvent::Activated),
         Some(Message::A11y(Event::Activated))
     ));
     assert!(matches!(
-        heard(loom_ui::AccessEvent::Action(request.clone())),
-        Some(Message::A11y(Event::Action(got))) if got == request
+        heard(loom_ui::AccessEvent::Request { request: request.clone(), target: target.clone() }),
+        Some(Message::A11y(Event::Action { request: got, target: to })) if got == request && to == target
     ));
+    assert!(heard(loom_ui::AccessEvent::Action(request)).is_none());
     assert!(matches!(
         heard(loom_ui::AccessEvent::Deactivated),
         Some(Message::A11y(Event::Deactivated))

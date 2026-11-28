@@ -23,7 +23,6 @@
 //!
 //! Run it with `cargo run -p loom-ui --example xy_pad`.
 
-use accesskit::{NodeId, TreeId, TreeInfo, TreeUpdate};
 use loom_ui::AccessEvent;
 use loom_ui::access::{Access, Action, Role, Value};
 use loom_ui::effect::{Image, NoGpu};
@@ -36,8 +35,7 @@ use loom_ui::{
     Element, Gpu, GpuFrame, Layer, Length, Moment, Out, Pass, Used, View, WindowEvent, WindowSpec,
 };
 use loom_ui_core::{
-    Color, Cursor, IdKey, IdTable, Key, KeyEvent, Point, PointerButton, PointerEvent, Rect, Size, TextStyle, UiId,
-    Weight,
+    Color, Cursor, IdKey, Key, KeyEvent, Point, PointerButton, PointerEvent, Rect, Size, TextStyle, UiId, Weight,
 };
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -83,62 +81,24 @@ enum Message {
     Shoot,
     /// The capture came back.
     Captured(Result<Image, NoGpu>),
-    /// Send the screen reader the tree as it is now.
-    Tree,
     /// A screen reader asked to focus the element with this UI ID.
     Focus(UiId),
     /// The user asked to quit.
     Quit,
 }
 
-/// The app: where the dot is, the screen reader's node table, and where
-/// to save the first frame.
+/// The app: where the dot is, and where to save the first frame. The
+/// runtime builds and sends the screen reader's tree.
 struct XyApp {
     x: f32,
     y: f32,
-    /// The app's one table of node IDs, which maps a screen reader's node
-    /// back to its UI ID.
-    ids: RefCell<IdTable>,
     capture_to: Option<PathBuf>,
-}
-
-impl XyApp {
-    /// The whole tree: a window holding the runtime's nodes, or, before
-    /// the first layout, a message to build it after the next draw.
-    fn tree(&mut self, cx: &Context<'_, Message>) -> Effects<Message> {
-        if !cx.laid_out() {
-            return Effects::after_draw(Message::Tree);
-        }
-        let mut ids = self.ids.borrow_mut();
-        let nodes = cx.access_nodes(&mut ids);
-        let root = NodeId(ids.number(&UiId::panel("window")));
-        let mut window = accesskit::Node::new(accesskit::Role::Window);
-        window.set_label("XY pad");
-        window.set_children(
-            nodes
-                .roots
-                .iter()
-                .flat_map(|(_, _, tops)| tops.iter().copied())
-                .collect::<Vec<_>>(),
-        );
-        let mut all = vec![(root, window)];
-        all.extend(nodes.nodes);
-        Effects::accessibility(
-            TreeUpdate {
-                nodes: all,
-                tree: Some(TreeInfo::new(root)),
-                tree_id: TreeId::ROOT,
-                focus: nodes.focus.unwrap_or(root),
-            },
-            None,
-        )
-    }
 }
 
 impl App for XyApp {
     type Message = Message;
 
-    fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {
+    fn update(&mut self, message: Message, _cx: &Context<'_, Message>) -> Effects<Message> {
         match message {
             Message::Set(x, y) => {
                 self.x = x.clamp(0.0, 1.0);
@@ -157,7 +117,6 @@ impl App for XyApp {
                 }
                 Effects::quit()
             }
-            Message::Tree => self.tree(cx),
             Message::Focus(id) => Effects::focus(id),
             Message::Quit => Effects::quit(),
         }
@@ -201,25 +160,11 @@ impl App for XyApp {
         }
     }
 
-    fn access_changed(&self) -> Option<Message> {
-        Some(Message::Tree)
-    }
-
-    fn focus_moved(&self, _id: Option<&UiId>) -> Option<Message> {
-        // The focus is in the tree, so a move sends it again.
-        Some(Message::Tree)
-    }
-
-    fn access_target(&self, node: NodeId) -> Option<UiId> {
-        self.ids.borrow().id(node.0).cloned()
-    }
-
     fn accessibility_event(&self, event: &AccessEvent) -> Option<Message> {
         // The sliders' own actions reach the pad; Focus comes here.
         match event {
-            AccessEvent::Activated => Some(Message::Tree),
-            AccessEvent::Action(request) if request.action == accesskit::Action::Focus => {
-                self.access_target(request.target_node).map(Message::Focus)
+            AccessEvent::Request { request, target } if request.action == accesskit::Action::Focus => {
+                Some(Message::Focus(target.clone()))
             }
             _ => None,
         }
@@ -595,12 +540,12 @@ fn main() {
     let app = XyApp {
         x: 0.5,
         y: 0.5,
-        ids: RefCell::new(IdTable::default()),
         capture_to,
     };
     let options = Options {
         size: Size::new(280.0, 320.0),
         first,
+        reader: false,
     };
     if let Err(error) = shell::run(app, Window::default(), NoServices, options) {
         eprintln!("xy_pad: {error}");

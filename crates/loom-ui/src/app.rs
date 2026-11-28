@@ -253,13 +253,28 @@ pub trait App: 'static {
         None
     }
 
-    /// The UI ID of the node `node` names, from the app's node table, so
-    /// the runtime can carry out a screen reader's text actions on its own
-    /// fields (ui-layer.md, section 7, rule 10). An app with no table, or
-    /// none of the runtime's fields, gives `None`, and every action goes
-    /// to [`App::accessibility_event`].
-    fn access_target(&self, node: accesskit::NodeId) -> Option<UiId> {
-        let _ = node;
+    /// The overlay root that owns the input, when one does: the one panel
+    /// of the layers above the base that a screen reader is given, with
+    /// any overlay whose UI ID is under its own inside it; every other
+    /// overlay drawn is left out of the tree, as a covered menu is
+    /// (ui-layer.md, section 7, rules 24 and 27). The app says it because
+    /// drawing order does not: a menu may be drawn after a help page that
+    /// opened over it. `None`, the default, reports every overlay drawn.
+    fn access_owner(&self) -> Option<UiId> {
+        None
+    }
+
+    /// The node the keys act on while no text field of the runtime's has
+    /// the focus, when the app knows better than the runtime's focus: a
+    /// part of a custom element that keeps its own focus, or a row a list
+    /// highlights while the focus stays on the list. The tree reports
+    /// focus there when the tree holds it. `None`, the default, leaves the
+    /// runtime's focus as the tree's.
+    ///
+    /// Interim (plan for leaving Iced, P6): commit 4 makes the canvas a
+    /// runtime focus stop, and this shrinks to what cannot be one, if
+    /// anything; it is not Agreed API.
+    fn access_focus(&self) -> Option<UiId> {
         None
     }
 
@@ -393,6 +408,9 @@ pub struct Context<'a, M> {
     pub(crate) panels: Option<&'a Window>,
     /// The custom elements' state, to read back by type.
     pub(crate) customs: Option<&'a dyn CustomLookup>,
+    /// The runtime's table of node IDs, which numbers the nodes it reads.
+    /// None outside a runtime.
+    pub(crate) ids: Option<&'a std::cell::RefCell<IdTable>>,
 }
 
 impl<'a, M> Context<'a, M> {
@@ -408,6 +426,7 @@ impl<'a, M> Context<'a, M> {
             window,
             panels: None,
             customs: None,
+            ids: None,
         }
     }
 
@@ -511,10 +530,13 @@ impl<'a, M> Context<'a, M> {
     /// still comes through `accessibility_event`. A custom element's parts
     /// are the nodes it last built, outside `update`. Empty outside a
     /// runtime.
-    pub fn access_nodes(&self, ids: &mut IdTable) -> AccessNodes {
-        self.panels.map_or_else(AccessNodes::default, |panels| {
-            panels.access_nodes(ids, self.window.scale, self.focused.as_ref())
-        })
+    pub fn access_nodes(&self) -> AccessNodes {
+        match (self.panels, self.ids) {
+            (Some(panels), Some(ids)) => {
+                panels.access_nodes(&mut ids.borrow_mut(), self.window.scale, self.focused.as_ref())
+            }
+            _ => AccessNodes::default(),
+        }
     }
 }
 

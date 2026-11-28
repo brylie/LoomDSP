@@ -212,11 +212,7 @@ impl App {
             dev_tools: args.dev || args.bench.reporter().is_some(),
             still: None,
             pending_shortcut: None,
-            a11y: if args.bench.measure_tree {
-                crate::a11y::Access::measured()
-            } else {
-                crate::a11y::Access::default()
-            },
+            a11y: crate::a11y::Access::default(),
             effects: loom_ui::Effects::none(),
             posted: Vec::new(),
             clock: crate::clock::Clock::default(),

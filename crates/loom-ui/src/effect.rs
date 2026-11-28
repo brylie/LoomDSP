@@ -54,6 +54,8 @@ pub mod names {
     pub const QUIT: &str = "quit";
     /// [`super::Effect::Accessibility`].
     pub const ACCESSIBILITY: &str = "accessibility tree";
+    /// [`super::Effect::RenewIds`].
+    pub const RENEW_IDS: &str = "renew node IDs";
 }
 
 /// What a clipboard read found (ui-layer.md, section 8, rule 2). A read
@@ -341,6 +343,10 @@ pub enum Effect<M> {
         /// What changed since the last tree sent, if anything was sent.
         changes: Option<accesskit::TreeUpdate>,
     },
+    /// Give every element inside this UI ID a new node ID, and keep its
+    /// own: what the app replaced whole, as New and Open replace the
+    /// canvas's tiles (section 4, rule 4).
+    RenewIds(UiId),
 }
 
 impl<M> Effect<M> {
@@ -361,6 +367,7 @@ impl<M> Effect<M> {
             Self::ReleasePointer => names::RELEASE_POINTER,
             Self::Quit => names::QUIT,
             Self::Accessibility { .. } => names::ACCESSIBILITY,
+            Self::RenewIds(_) => names::RENEW_IDS,
         }
     }
 }
@@ -391,6 +398,7 @@ impl<M> fmt::Debug for Effect<M> {
                 .field("nodes", &whole.nodes.len())
                 .field("changed", &changes.as_ref().map(|changes| changes.nodes.len()))
                 .finish(),
+            Self::RenewIds(outer) => f.debug_tuple("RenewIds").field(outer).finish(),
         }
     }
 }
@@ -560,6 +568,14 @@ impl<M> Effects<M> {
     /// End the loop.
     pub fn quit() -> Self {
         Self::one(Effect::Quit)
+    }
+
+    /// Gives every element inside `outer` a new node ID, and keeps
+    /// `outer`'s: for what the app replaced whole, so a screen reader resting
+    /// on an old element never reads a new one in its place (section 4,
+    /// rule 4).
+    pub fn renew_ids(outer: UiId) -> Self {
+        Self::one(Effect::RenewIds(outer))
     }
 
     /// Give the screen reader the accessibility tree: the `whole` tree, and

@@ -312,7 +312,7 @@ impl Window {
             if record.parent.is_some() {
                 continue;
             }
-            let tops = self.panel_nodes(key, ids, scale, &mut out.nodes);
+            let tops = self.panel_nodes(key, ids, scale, &mut out.nodes, &mut out.live);
             out.roots.push((key.clone(), record.layer, tops));
         }
         // Only a node that was made: a tree whose focus names no node is
@@ -325,8 +325,16 @@ impl Window {
     }
 
     /// Adds the nodes of the panel keyed `key`, and of the panels in its
-    /// slots, to `nodes`, and gives the ones no other of its nodes holds.
-    fn panel_nodes(&self, key: &UiId, ids: &mut IdTable, scale: f32, nodes: &mut Vec<(NodeId, Node)>) -> Vec<NodeId> {
+    /// slots, to `nodes`, those that show a live value to `live` too, and
+    /// gives the ones no other of its nodes holds.
+    fn panel_nodes(
+        &self,
+        key: &UiId,
+        ids: &mut IdTable,
+        scale: f32,
+        nodes: &mut Vec<(NodeId, Node)>,
+        live: &mut std::collections::BTreeSet<NodeId>,
+    ) -> Vec<NodeId> {
         let record = &self.records[key];
         let elements = record.layout.records();
         // Where this panel's nodes start, for its own node, which goes
@@ -408,6 +416,9 @@ impl Window {
                     y1: f64::from(origin.y + bounds.y + bounds.height) * scale,
                 });
                 let node_id = NodeId(ids.number(id));
+                if access.is_live() {
+                    live.insert(node_id);
+                }
                 add(node_id, &mut made);
                 node_of[index] = Some(made.len());
                 // A text field: its text as it is now, which may be ahead
@@ -524,12 +535,15 @@ impl Window {
                     }
                 }
                 for part in built {
+                    if part.live {
+                        live.insert(part.id);
+                    }
                     made.push((part.id, part.node, part.children));
                 }
             }
             if let Some(child) = &element.slot {
                 if self.records.get(child).is_some_and(|held| held.held_by(key, slot)) {
-                    for id in self.panel_nodes(child, ids, scale, &mut later) {
+                    for id in self.panel_nodes(child, ids, scale, &mut later, live) {
                         add(id, &mut made);
                     }
                 }
@@ -573,6 +587,8 @@ pub(crate) struct Part {
     pub(crate) children: Vec<NodeId>,
     /// True when no other part holds it, so it goes under the element.
     pub(crate) top: bool,
+    /// It shows a live value ([`Access::live`](crate::Access::live)).
+    pub(crate) live: bool,
 }
 
 impl Window {
@@ -710,6 +726,10 @@ pub(crate) fn part_nodes(
         });
         let id = part.path().iter().cloned().fold(owner.clone(), UiId::with);
         let node_id = NodeId(ids.number(&id));
+        // The part it stands in for keeps its ID meanwhile.
+        if let Some(path) = part.stand_in_for() {
+            ids.number(&path.iter().cloned().fold(owner.clone(), UiId::with));
+        }
         let mut children = Vec::new();
         // A text field gives its text as runs, with the selection in
         // them (section 7, rule 10).
@@ -737,6 +757,7 @@ pub(crate) fn part_nodes(
                     node: run,
                     children: Vec::new(),
                     top: false,
+                    live: false,
                 });
             }
         }
@@ -753,6 +774,7 @@ pub(crate) fn part_nodes(
             node,
             children,
             top: holder.is_none(),
+            live: access.is_live(),
         });
     }
     // The runs go after every part, so a part's place in `built` stays

@@ -105,14 +105,6 @@ impl App {
         unrun
     }
 
-    /// Applies the messages posted outside an update, as the next turn
-    /// would: for a test that calls a handler such as `a11y_act` directly.
-    pub(crate) fn run_posted(&mut self) {
-        for message in std::mem::take(&mut self.posted) {
-            self.send(message);
-        }
-    }
-
     /// The messages posted outside an update, for the `Ui` harness to
     /// deliver as the next turn would.
     pub(crate) fn take_posted(&mut self) -> Vec<Message> {

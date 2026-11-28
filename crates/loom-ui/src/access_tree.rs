@@ -1,0 +1,322 @@
+//! The whole accessibility tree, as the runtime builds and sends it
+//! (ui-layer.md, section 7; plan for leaving Iced, P6).
+//!
+//! The runtime keeps the window's one table of node IDs, builds the tree
+//! from every laid-out panel and every custom element's nodes, and hands
+//! the driver what changed since it last sent. It builds only while a
+//! screen reader listens, and only after something the tree reports may
+//! have changed: a panel laid out again, a custom element's nodes, a
+//! field, the focus, the scale, or who takes the input. A build that
+//! changes nothing sends nothing.
+//!
+//! The tree's root is the window, named by its title. Under it come the
+//! root panels in the order they are drawn, each as its nodes give it:
+//! every panel in the window's base layers, sent hidden while a layer
+//! above takes the input (section 7, rule 24), then the overlay that owns
+//! the input, with any overlay whose UI ID is under its own inside it.
+//! Another overlay, drawn but not the owner's, is left out (rule 27).
+
+use crate::focus::AccessNodes;
+use crate::view::Layer;
+use accesskit::{Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
+use loom_ui_core::{IdTable, UiId};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// How many trees this process built, for a measure of what the tree
+/// costs (`loom-app`'s `--measure-tree`). Process-wide, as a measuring
+/// thread reads it.
+static BUILDS: AtomicU64 = AtomicU64::new(0);
+
+/// How many accessibility trees the runtimes of this process built.
+pub fn tree_builds() -> u64 {
+    BUILDS.load(Ordering::Relaxed)
+}
+
+/// What the runtime keeps for the tree between builds.
+#[derive(Debug, Default)]
+pub(crate) struct AccessTree {
+    /// The node ID of every element the tree holds (section 4, rule 4): the
+    /// window's one table, lent to `update` through its context.
+    pub(crate) ids: std::cell::RefCell<IdTable>,
+    /// True while a screen reader listens.
+    pub(crate) active: bool,
+    /// Something the tree reports may have changed since the last send.
+    pub(crate) dirty: bool,
+    /// What the screen reader was last sent.
+    sent: Sent,
+}
+
+impl AccessTree {
+    /// A screen reader started listening: it has nothing yet, so the next
+    /// send is the whole tree.
+    pub(crate) fn activate(&mut self) {
+        self.active = true;
+        self.dirty = true;
+        self.sent = Sent::default();
+    }
+
+    /// The screen reader left: nothing is built until one comes back.
+    pub(crate) fn deactivate(&mut self) {
+        self.active = false;
+        self.dirty = false;
+        self.sent = Sent::default();
+    }
+
+    /// The whole tree from `parts`, and what changed since the last send,
+    /// which it then counts as sent. `None` for the changes when nothing
+    /// did.
+    pub(crate) fn send(&mut self, parts: Parts) -> (TreeUpdate, Option<TreeUpdate>) {
+        let (whole, held) = self.whole(parts);
+        let changes = self.sent.changes(&whole, &held);
+        (whole, changes)
+    }
+
+    /// The whole tree from `parts`, and the nodes whose changes are held,
+    /// counting nothing as sent.
+    pub(crate) fn whole(&mut self, parts: Parts) -> (TreeUpdate, Held) {
+        BUILDS.fetch_add(1, Ordering::Relaxed);
+        build(parts, &mut self.ids.borrow_mut())
+    }
+}
+
+/// What a build reads.
+pub(crate) struct Parts {
+    /// The laid-out panels' nodes, numbered from the table.
+    pub(crate) nodes: AccessNodes,
+    /// The window's title, the root's name.
+    pub(crate) title: String,
+    /// The lowest layer that takes input ([`crate::App::input`]).
+    pub(crate) input: Layer,
+    /// The overlay root that owns the input, when one does
+    /// ([`crate::App::access_owner`]).
+    pub(crate) owner: Option<UiId>,
+    /// The node the keys act on, ahead of the runtime's own focus unless a
+    /// text field has it ([`crate::App::access_focus`]).
+    pub(crate) app_focus: Option<UiId>,
+    /// The runtime's focus is on one of its text fields.
+    pub(crate) field_focused: bool,
+}
+
+/// The UI ID of the window, the tree's root.
+pub(crate) fn window_id() -> UiId {
+    UiId::panel("window")
+}
+
+/// How a node below the input layer is held (section 7, rules 7 and 24).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hold {
+    /// Sent hidden, but with what it was last sent: a tile, or a status
+    /// line's reading, right under a panel's top.
+    Frozen,
+    /// Not sent again while the screen reader has it: what is inside a
+    /// tile, under a hidden node.
+    Kept,
+}
+
+/// The nodes whose changes are held, and how.
+pub(crate) type Held = BTreeMap<NodeId, Hold>;
+
+/// Builds the whole tree, and gives the nodes whose changes are held:
+/// below the input layer, a panel's top nodes are sent hidden, the nodes
+/// right inside them are sent hidden with the value last sent, and what is
+/// deeper keeps the value last sent (section 7, rules 7 and 24).
+fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
+    let Parts {
+        nodes: access,
+        title,
+        input,
+        owner,
+        app_focus,
+        field_focused,
+    } = parts;
+    let mut nodes: BTreeMap<NodeId, Node> = BTreeMap::new();
+    let mut order: Vec<NodeId> = Vec::with_capacity(access.nodes.len());
+    for (id, node) in access.nodes {
+        order.push(id);
+        nodes.insert(id, node);
+    }
+    let within = |id: &UiId, root: &UiId| id == root || id.is_under(root);
+    let owned = |root: &UiId| owner.as_ref().is_none_or(|owner| within(root, owner));
+    // The overlays reported: the owner and what is under it, or every one
+    // while none owns the input.
+    let reported: Vec<&(UiId, Layer, Vec<NodeId>)> = access
+        .roots
+        .iter()
+        .filter(|(key, layer, _)| *layer < Layer::Overlays || owned(key))
+        .collect();
+    // An overlay root under another reported one goes inside the nearest,
+    // the one with the longest UI ID it is under (section 4, rule 6).
+    let mut tops: Vec<NodeId> = Vec::new();
+    let mut hidden = BTreeSet::new();
+    let mut held = Held::new();
+    for (key, layer, root_tops) in &reported {
+        let holder = reported
+            .iter()
+            .filter(|(other, other_layer, _)| other != key && *other_layer >= Layer::Overlays && key.is_under(other))
+            .max_by_key(|(other, _, _)| other.keys().len());
+        match holder.and_then(|(_, _, holder_tops)| holder_tops.first()) {
+            Some(holder_top) if *layer >= Layer::Overlays => {
+                if let Some(node) = nodes.get_mut(holder_top) {
+                    let mut children = node.children().to_vec();
+                    children.extend(root_tops.iter().copied());
+                    node.set_children(children);
+                }
+            }
+            _ => tops.extend(root_tops.iter().copied()),
+        }
+        // Below the layer that takes the input: there for no screen reader,
+        // and what is inside keeps its last value.
+        if *layer < input {
+            for top in root_tops {
+                hidden.insert(*top);
+                mark_inside(&nodes, *top, &mut hidden, &mut held, Hold::Frozen);
+            }
+        }
+    }
+    // A live value off screen keeps the value last sent, as one below the
+    // input layer does (rule 7): its bounds are cut to nothing.
+    for id in &access.live {
+        let off = nodes
+            .get(id)
+            .is_none_or(|node| node.bounds().is_none_or(|b| b.x1 <= b.x0 || b.y1 <= b.y0));
+        if off {
+            held.entry(*id).or_insert(Hold::Kept);
+        }
+    }
+    // A covered overlay's nodes are left out: drop every node no top
+    // reaches.
+    let mut reached = BTreeSet::new();
+    for top in &tops {
+        reach(&nodes, *top, &mut reached);
+    }
+    for id in &hidden {
+        if let Some(node) = nodes.get_mut(id) {
+            node.set_hidden();
+        }
+    }
+    let root = NodeId(ids.number(&window_id()));
+    let mut window = Node::new(Role::Window);
+    window.set_label(title);
+    window.set_children(tops);
+    let shown = |id: &NodeId| reached.contains(id) && !hidden.contains(id);
+    let named = |id: &UiId| ids.lookup(id).map(NodeId).filter(shown);
+    // Focus: within the overlay that owns the input, on its part with the
+    // runtime's focus, else the overlay itself (rule 27). Otherwise a text
+    // field with the focus; then the node the app says the keys act on;
+    // then the runtime's focus; else the window.
+    let runtime = access.focus.filter(shown);
+    let focus = match &owner {
+        Some(owner) => runtime
+            .filter(|node| ids.id(node.0).is_some_and(|id| within(id, owner)))
+            .or_else(|| named(owner)),
+        None if field_focused => runtime,
+        None => app_focus.as_ref().and_then(named).or(runtime),
+    }
+    .unwrap_or(root);
+    let mut list: Vec<(NodeId, Node)> = Vec::with_capacity(reached.len() + 1);
+    list.push((root, window));
+    for id in order {
+        if reached.contains(&id)
+            && let Some(node) = nodes.remove(&id)
+        {
+            list.push((id, node));
+        }
+    }
+    // The table keeps only what this tree holds, so an element gone gets
+    // a new ID if its UI ID comes back (section 4, rule 4).
+    for (id, _) in &list {
+        if let Some(ui) = ids.id(id.0).cloned() {
+            ids.number(&ui);
+        }
+    }
+    ids.retain_seen();
+    let mut info = TreeInfo::new(root);
+    info.toolkit_name = Some("LoomDSP".into());
+    let whole = TreeUpdate {
+        nodes: list,
+        tree: Some(info),
+        tree_id: TreeId::ROOT,
+        focus,
+    };
+    (whole, held)
+}
+
+/// Adds every node inside `id` to `hidden`, and to `held`: the first
+/// level as `hold`, what is deeper as kept.
+fn mark_inside(nodes: &BTreeMap<NodeId, Node>, id: NodeId, hidden: &mut BTreeSet<NodeId>, held: &mut Held, hold: Hold) {
+    let Some(node) = nodes.get(&id) else { return };
+    for child in node.children() {
+        hidden.insert(*child);
+        held.insert(*child, hold);
+        mark_inside(nodes, *child, hidden, held, Hold::Kept);
+    }
+}
+
+/// Adds `id` and every node inside it to `reached`.
+fn reach(nodes: &BTreeMap<NodeId, Node>, id: NodeId, reached: &mut BTreeSet<NodeId>) {
+    if !reached.insert(id) {
+        return;
+    }
+    if let Some(node) = nodes.get(&id) {
+        for child in node.children() {
+            reach(nodes, *child, reached);
+        }
+    }
+}
+
+/// What the screen reader was last sent, so the next update holds only the
+/// nodes that changed (section 7, rule 7).
+#[derive(Debug, Default)]
+struct Sent {
+    /// Every node as last sent, by node ID.
+    nodes: BTreeMap<NodeId, Node>,
+    /// The node that had focus.
+    focus: Option<NodeId>,
+}
+
+impl Sent {
+    /// The part of `whole` that differs from what was last sent, or `None`
+    /// when nothing does. A node in `held` that the screen reader had keeps
+    /// what it was last sent: a frozen one is sent hidden once, a kept one
+    /// not at all, so a covered meter's readings wait until it shows. The
+    /// first update holds every node and names the root.
+    fn changes(&mut self, whole: &TreeUpdate, held: &Held) -> Option<TreeUpdate> {
+        let first = self.nodes.is_empty();
+        let mut nodes = Vec::new();
+        for (id, node) in &whole.nodes {
+            let known = self.nodes.get(id);
+            let node = match (held.get(id), known) {
+                (Some(Hold::Kept), Some(_)) => continue,
+                (Some(Hold::Frozen), Some(known)) => {
+                    let mut frozen = known.clone();
+                    frozen.set_hidden();
+                    frozen
+                }
+                _ => node.clone(),
+            };
+            if known == Some(&node) {
+                continue;
+            }
+            self.nodes.insert(*id, node.clone());
+            nodes.push((*id, node));
+        }
+        // A node that is gone leaves with its parent's new list of children.
+        let shown: BTreeSet<NodeId> = whole.nodes.iter().map(|(id, _)| *id).collect();
+        self.nodes.retain(|id, _| shown.contains(id));
+        let moved = self.focus != Some(whole.focus);
+        self.focus = Some(whole.focus);
+        if nodes.is_empty() && !moved {
+            return None;
+        }
+        Some(TreeUpdate {
+            nodes,
+            tree: if first { whole.tree.clone() } else { None },
+            tree_id: whole.tree_id,
+            focus: whole.focus,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

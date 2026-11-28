@@ -415,41 +415,52 @@ impl<'a> A11yNode<'a> {
 }
 
 impl Ui {
-    /// The accessibility tree as a screen reader is sent it now, with the
-    /// canvas and the window's parts where this view placed them.
+    /// The accessibility tree as a screen reader would be sent it now, as
+    /// the runtime builds it.
     pub fn a11y_tree(&mut self) -> A11yTree {
-        // The runtime's nodes first: reading them may run a turn and lay
-        // out, which can move Iced's parts, so their places are read after.
-        self.read_runtime_nodes();
-        let places = self.places();
-        let update = self.app_mut().a11y_tree(&places);
-        let app = self.app();
-        A11yTree::new(update, |node| app.a11y_ui_id(node))
+        let update = self.a11y_update();
+        let runtime = &self.runtime;
+        A11yTree::new(update, |node| runtime.node_ui_id(node))
     }
 
-    /// The accessibility tree as AccessKit's update, as a screen reader is
-    /// sent it now: for a test that reads nodes by their node IDs.
+    /// The accessibility tree as AccessKit's update, as the runtime builds
+    /// it now: for a test that reads nodes by their node IDs. Reading it
+    /// sends nothing.
     pub fn a11y_update(&mut self) -> accesskit::TreeUpdate {
         self.read_runtime_nodes();
-        let places = self.places();
-        self.app_mut().a11y_tree(&places)
+        self.runtime.accessibility_tree()
     }
 
-    /// Reads the runtime's own nodes (the stats bar) into the app, with the
-    /// app's table of node IDs, as the window's rebuild reads them through
-    /// its context: for a test that builds the tree itself.
+    /// A screen reader starts listening, as the adapter tells the window:
+    /// the runtime builds and sends the tree from now on, and the app
+    /// hears it too. Then the window draws a frame.
+    pub fn reader_starts(&mut self) {
+        let _ = self.accessibility(loom_ui::AccessEvent::Activated);
+        let _ = self.redraw();
+    }
+
+    /// The node ID the runtime's tree gives the element with UI ID `id`, for
+    /// a test that acts on it as a screen reader would.
+    pub fn node_of(&mut self, id: &UiId) -> NodeId {
+        self.runtime.node_id(id)
+    }
+
+    /// The UI ID of the element the runtime's node `node` names, if its
+    /// table holds it.
+    pub fn ui_id_of(&self, node: NodeId) -> Option<UiId> {
+        self.runtime.node_ui_id(node)
+    }
+
+    /// Brings the tree up to date with the app as it is now: the canvas
+    /// gives its nodes only while they are wanted, as while a screen reader
+    /// listens, so the first read asks, and a turn builds them from the app
+    /// as it is now, as one after any change does in the window, so a test
+    /// that changed the app directly reads what a screen reader would be
+    /// told. Then the window is laid out.
     pub fn read_runtime_nodes(&mut self) {
-        // The canvas gives its nodes only while they are wanted, as while a
-        // screen reader listens: the first read asks. A turn then builds
-        // them from the app as it is now, as one after any change does in
-        // the window, so a test that changed the app directly reads what a
-        // screen reader would be told.
         self.app_mut().a11y.want_nodes();
         let _ = self.redraw();
         self.lay_out_panels();
-        let mut ids = self.app_mut().a11y_lend_ids();
-        let ours = self.runtime().access_nodes(&mut ids);
-        self.app_mut().a11y_return_ids(ids, ours);
     }
 
     /// Performs `action` on the node `target` names, as a screen reader's

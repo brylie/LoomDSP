@@ -50,7 +50,11 @@ fn open_shows_a_dialog_and_opens_on_its_answer() {
     assert!(app.session.document.file().is_none(), "nothing opens before the answer");
 
     let effects = update(&mut app, Message::Dialog(DialogAnswer::File(Some(path.clone()))));
-    assert!(effects.is_empty(), "{effects:?}");
+    // The new patch's tiles and Outline rows get new node IDs: no dialog.
+    assert!(
+        effects.iter().all(|effect| matches!(effect, Effect::RenewIds(_))),
+        "{effects:?}"
+    );
     assert_eq!(app.session.document.file(), Some(path.as_path()));
     assert!(app.waiting.is_none());
     let _ = fake::asked();

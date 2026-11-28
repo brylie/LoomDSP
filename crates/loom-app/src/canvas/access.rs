@@ -92,11 +92,9 @@ pub(crate) fn canvas_nodes(
                     .value(Value::Text(typed.text.clone()))
                     .action(Action::SetTextSelection)
                     .action(Action::ReplaceSelectedText);
-                add(nodes, &widget_id.clone().with("field"), field, typed.bounds).text_field(
-                    typed.text.clone(),
-                    typed.anchor,
-                    typed.caret,
-                );
+                add(nodes, &widget_id.clone().with("field"), field, typed.bounds)
+                    .text_field(typed.text.clone(), typed.anchor, typed.caret)
+                    .stands_in_for(widget_id.keys()[canvas_id().keys().len()..].iter().cloned());
                 continue;
             }
             // A control with nothing behind it is shown disabled, says why,
@@ -108,7 +106,9 @@ pub(crate) fn canvas_nodes(
             // A control can take keyboard focus, and so can each of its
             // pieces, which focus the control.
             let control = !ids.is_live(widget_id);
-            let built = add(nodes, widget_id, widget_access(widget, detail), bounds);
+            let access = widget_access(widget, detail);
+            let access = if control { access } else { access.live() };
+            let built = add(nodes, widget_id, access, bounds);
             if control {
                 built.focusable();
             }
@@ -403,29 +403,35 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 impl crate::App {
     /// The canvas's nodes as its element gives them for `snapshot` and
     /// `ids`, under the canvas's group, as a tree update: the builder alone,
-    /// with no runtime, numbered from the app's table, at scale 1, in an 800
+    /// with no runtime, numbered from `table`, at scale 1, in an 800
     /// by 600 canvas at the window's top-left with the camera at rest. For
     /// a test of what the canvas says, not of where the runtime puts it.
-    pub(crate) fn canvas_test_update_with(&mut self, snapshot: &UiSnapshot, ids: &WidgetIds) -> accesskit::TreeUpdate {
+    pub(crate) fn canvas_test_update_with(
+        &self,
+        snapshot: &UiSnapshot,
+        ids: &WidgetIds,
+        table: &mut loom_ui_core::IdTable,
+    ) -> accesskit::TreeUpdate {
         let view = CanvasView {
             bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
             camera: loom_canvas::Camera::default(),
         };
         let mut parts = CustomNodes::default();
         canvas_nodes(snapshot, &view, None, ids, &mut parts);
-        let (nodes, _) = parts.kit_nodes(&canvas_id(), &mut self.a11y.ids, 1.0);
+        let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,
             tree: None,
             tree_id: accesskit::TreeId::ROOT,
-            focus: accesskit::NodeId(self.a11y.ids.number(&canvas_id())),
+            focus: accesskit::NodeId(table.number(&canvas_id())),
         }
     }
 
-    /// [`App::canvas_test_update_with`] for the app as it is now.
-    pub(crate) fn canvas_test_update(&mut self) -> accesskit::TreeUpdate {
+    /// [`App::canvas_test_update_with`] for the app as it is now, numbered
+    /// from `table`.
+    pub(crate) fn canvas_test_update(&self, table: &mut loom_ui_core::IdTable) -> accesskit::TreeUpdate {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_widget_ids(&snapshot);
-        self.canvas_test_update_with(&snapshot, &ids)
+        self.canvas_test_update_with(&snapshot, &ids, table)
     }
 }
