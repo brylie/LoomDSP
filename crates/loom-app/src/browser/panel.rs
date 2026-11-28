@@ -95,6 +95,8 @@ pub(crate) struct Panel {
 pub(crate) struct MenuPanel {
     /// The row it hangs under.
     row: UiId,
+    /// The row's name, which names the menu.
+    name: String,
     /// Its one item is highlighted by the keys.
     highlighted: bool,
     /// The outline of the highlighted item, so the highlight never rests
@@ -206,16 +208,6 @@ impl App {
         Some(crate::Message::Browser(message))
     }
 
-    /// A library row's open menu, as the tree names it around its item: the
-    /// row's name, and the menu's UI ID. Only while the browser owns the
-    /// input.
-    pub(crate) fn browser_menu_group(&self) -> Option<(String, UiId)> {
-        self.browser_stops().first()?;
-        let model = self.overlays.browser()?.model();
-        let row = model.rows.get(model.menu?)?;
-        Some((row.name.clone(), menu_id(&row.id)))
-    }
-
     /// The browser's focus stops: its search field, while it is open and
     /// owns the input.
     pub(crate) fn browser_stops(&self) -> Vec<UiId> {
@@ -276,6 +268,7 @@ impl Browser {
         let row = self.model.rows.get(self.model.menu?)?;
         Some(MenuPanel {
             row: row.id.clone(),
+            name: row.name.clone(),
             highlighted: self.model.menu_highlight.is_some(),
             outline: crate::style::ACCENT,
             fill: crate::style::PANEL_FILL,
@@ -288,6 +281,14 @@ impl Browser {
 /// The browser: its search field, the list or the line in its place, and
 /// what the highlighted row is, in a floating box at its corner.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(Access::new(Role::Dialog, "Add module").states(loom_ui::access::States {
+        modal: true,
+        ..loom_ui::access::States::default()
+    }))
+}
+
+/// What the module browser holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let looks = panel.looks;
     let mut access = Access::new(Role::TextInput, "Search modules");
     if let Some(active) = &panel.active {
@@ -412,6 +413,11 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
 /// A library row's menu: Insert linked, under its row, closing on a press
 /// outside. Its item is no focus stop: the field keeps the focus.
 fn build_menu(menu: &MenuPanel) -> Element {
+    build_menu_contents(menu).panel_node(Access::new(Role::Menu, menu.name.clone()))
+}
+
+/// What a library row's menu holds, inside its node.
+fn build_menu_contents(menu: &MenuPanel) -> Element {
     let hovered = loom_ui::StateLook {
         background: Some(menu.hover),
         text: None,

@@ -807,12 +807,6 @@ impl crate::App {
             overlay,
             overlay_focus,
             ours_overlay: self.ours_overlay(),
-            ours_overlay_items: if self.overlays.question.is_some() {
-                None
-            } else {
-                self.runtime_menu().map(|menu| menu.items.len())
-            },
-            ours_menu: self.browser_menu_group(),
         }
     }
 

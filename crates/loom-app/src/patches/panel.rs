@@ -292,6 +292,16 @@ fn backdrop(scrim: &Color) -> Element {
 
 /// The box, centred over the backdrop.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(
+        Access::new(Role::Dialog, "Your patches").states(loom_ui::access::States {
+            modal: true,
+            ..loom_ui::access::States::default()
+        }),
+    )
+}
+
+/// What Your patches holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let looks = panel.looks;
     let title = Element::row([
         Element::text("Your patches", style::TITLE_TEXT).colour(looks.text),

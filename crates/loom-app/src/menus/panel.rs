@@ -62,6 +62,8 @@ struct Item {
 /// when this changes.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Panel {
+    /// The menu's name, its node's name.
+    label: String,
     /// Its items, in order.
     items: Vec<Item>,
     /// Where it goes: placed, or `None` for centred in the window, with
@@ -141,6 +143,7 @@ impl App {
                 })
                 .collect(),
             heading: placement.is_none().then(|| menu.label.clone()),
+            label: menu.label.clone(),
             scrolls,
             placement,
             width,
@@ -246,6 +249,18 @@ impl App {
 /// closing on a press outside. The cable picker's box is centred, with its
 /// heading over its rows in a scroll.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(
+        Access::new(Role::Menu, panel.label.clone())
+            .states(loom_ui::access::States {
+                modal: true,
+                ..loom_ui::access::States::default()
+            })
+            .size_of_set(panel.items.len()),
+    )
+}
+
+/// What a menu holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let items: Vec<&Item> = panel.items.iter().collect();
     debug_assert!(
         keys_grouped(&items),

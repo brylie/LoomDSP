@@ -11,7 +11,6 @@
 //! of plan step 1.4.
 
 use super::items;
-use crate::matrix::Tab;
 use crate::places::Places;
 use crate::snapshot::UiSnapshot;
 use accesskit::{Action, Node, NodeId, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
@@ -407,38 +406,17 @@ pub(crate) fn tree(
     // The runtime's overlay that owns the input (row 3b): an alert dialog
     // for the question, named by its title, or a menu, modal, around the
     // panel's nodes (section 7, rule 27).
+    // The overlay's own node is its panel's (`Element::panel_node`): a
+    // modal dialog, alert dialog, or menu, named (section 7, rule 27).
     let overlay_root = frames.ours_overlay.as_ref().map(|(_, _, id)| id.clone());
-    let groups_overlay = match &frames.ours_overlay {
-        Some((role, name, id)) => {
-            let covered = std::mem::replace(&mut frame.covered, false);
-            let dialog = frame.group(groups.overlay, *role, name, id);
-            frame.covered = covered;
-            if let Some((_, node)) = frame.nodes.last_mut().filter(|_| !dialog.is_empty()) {
-                node.set_modal();
-                if let Some(size) = frames.ours_overlay_items {
-                    node.set_size_of_set(size);
-                }
-            }
-            dialog
-        }
-        None => groups.overlay,
-    };
+    let groups_overlay = groups.overlay;
     // The open panel, drawn beside the canvas: each of its parts, and the
     // panel itself marked as cutting off what it scrolls out of view.
     let mut panel: Vec<NodeId> = frames.panel.iter().map(|item| frame.panel(item)).collect();
-    // The runtime's inspector, when it draws the column (plan 3.2, row 4d):
-    // its scroll container is the panel's node, as Iced's content was.
-    panel.extend(groups.inspector);
-    // The runtime's Outline tree and jump list (plan 3.2, row 4e), each in
-    // the group its pattern names, the rows flat under the tree (section
-    // 7, rule 12).
-    panel.extend(groups.outline);
-    panel.extend(groups.jump);
-    // The runtime's matrix (plan 3.2, row 4e, commit 3), its parts in one
-    // group, the card list a list inside it.
-    panel.extend(groups.matrix);
-    // The open tab's content, in its tab panel (the WAI-ARIA Tabs pattern).
-    let panel = frame.tab_panel(panel, snapshot.matrix.tab);
+    // The open tab's content, the runtime's inspector, Outline, jump list,
+    // or matrix, in its tab panel, which the open tab controls (the
+    // WAI-ARIA Tabs pattern; `chrome.rs`).
+    panel.extend(groups.content);
     // The overlay that owns the input is not below anything: it is reported
     // and acts, while what it covers is hidden.
     let covered = std::mem::replace(&mut frame.covered, false);
@@ -591,13 +569,6 @@ pub(crate) struct Frames {
     /// alert dialog for the question and a menu for the probe menu or
     /// Recent.
     pub ours_overlay: Option<(Role, String, UiId)>,
-    /// How many items the runtime menu in `ours_overlay` holds, for its
-    /// node's set size, so an item in a column still reads as one of all.
-    pub ours_overlay_items: Option<usize>,
-    /// A menu the runtime draws inside that overlay, as a panel of its
-    /// own: its name and UI ID, around its items. A library row's menu in
-    /// the module browser (row 5).
-    pub ours_menu: Option<(String, UiId)>,
 }
 
 /// The UI ID a fixed text names. The texts are this app's own constants,
@@ -611,7 +582,7 @@ pub(crate) use crate::toolbar::toolbar_id;
 
 /// The UI IDs of the right panel's tabs and of each tab, which the
 /// runtime draws (`tabs.rs`).
-pub(crate) use crate::tabs::{tab_id, tabs_id};
+pub(crate) use crate::tabs::tabs_id;
 
 /// True for a node of the stats bar that shows a live value: the load and
 /// the dropouts. It is sent at most every 250 ms, as a meter is.
@@ -777,19 +748,6 @@ impl Frame<'_> {
         id
     }
 
-    /// The open tab's content, the nodes `content`, in a tab panel named by
-    /// its tab, which the open tab says it controls (the WAI-ARIA Tabs
-    /// pattern). Nothing when there is no content.
-    fn tab_panel(&mut self, content: Vec<NodeId>, open: Tab) -> Vec<NodeId> {
-        let id = crate::tabs::tabs_id().with("content");
-        let panel = self.group(content, Role::TabPanel, crate::tabs::label(open), &id);
-        let tab = node_id(self.table, &tab_id(open));
-        if let Some((_, node)) = self.nodes.iter_mut().find(|(node, _)| *node == tab) {
-            node.set_controls(panel.clone());
-        }
-        panel
-    }
-
     /// The runtime's own nodes, from `loom-ui`'s layout, as the window's
     /// children: the toolbar's buttons in a group named "Toolbar", the
     /// breadcrumb's entries in one named "Patch levels", and the stats
@@ -845,13 +803,29 @@ impl Frame<'_> {
             .filter(|(root, _, _)| overlay_roots.contains(&root))
             .flat_map(|(_, _, tops)| tops.iter().copied())
             .collect();
-        // A menu drawn as a panel of its own is named around its items.
-        if let Some((label, menu)) = &frames.ours_menu {
-            let (items, rest): (Vec<NodeId>, Vec<NodeId>) = overlay
+        // An overlay panel whose UI ID is under another's is inside it on
+        // screen, as a library row's menu is inside the module browser
+        // (section 4, rule 6), so its node goes inside that one's: a modal
+        // dialog hides what is beside it from a screen reader.
+        let id_of = |table: &IdTable, node: NodeId| table.id(node.0).cloned();
+        let mut nested = Vec::new();
+        for &top in &overlay {
+            let Some(id) = id_of(self.table, top) else { continue };
+            let holder = overlay
                 .iter()
-                .partition(|top| self.table.id(top.0).is_some_and(|id| id.is_under(menu)));
-            overlay = rest;
-            overlay.extend(self.group(items, Role::Menu, label, menu));
+                .copied()
+                .find(|&other| other != top && id_of(self.table, other).is_some_and(|outer| id.is_under(&outer)));
+            if let Some(holder) = holder {
+                nested.push((holder, top));
+            }
+        }
+        for (holder, top) in nested {
+            overlay.retain(|node| *node != top);
+            if let Some((_, node)) = self.nodes.iter_mut().find(|(node, _)| *node == holder) {
+                let mut children = node.children().to_vec();
+                children.push(top);
+                node.set_children(children);
+            }
         }
         let under = |panel: &UiId| -> Vec<NodeId> {
             tops.iter()
@@ -859,96 +833,37 @@ impl Frame<'_> {
                 .filter(|top| self.table.id(top.0).is_some_and(|id| id.is_under(panel)))
                 .collect()
         };
-        let toolbar = under(&toolbar_id());
-        let breadcrumb = under(&crate::breadcrumb::breadcrumb_id());
-        let bar = under(&crate::stats_bar::stats_id());
-        let inspector = under(&crate::inspector::panel::inspector_id());
-        let tabs = under(&tabs_id());
-        let outline = under(&crate::outline::tree_id());
-        // The jump list's list box is the runtime's node.
-        let jump = under(&crate::outline::jump_id());
-        let matrix_id = crate::matrix::panel::matrix_id();
-        let matrix = under(&matrix_id);
-        // The canvas's group is its element's own node.
-        let canvas = under(&canvas_id());
+        // Each panel's nodes come in its own node (`Element::panel_node`):
+        // the toolbar, one stop with arrows inside (the WAI-ARIA toolbar
+        // pattern), the breadcrumb, the right panel's tab list, the open
+        // tab's panel, and the bar.
         Ours {
-            canvas,
-            matrix: self.group(matrix, Role::Group, "Modulation matrix", &matrix_id),
-            inspector,
-            // The right panel's tabs, one stop with arrows inside (the
-            // WAI-ARIA Tabs pattern).
-            tabs: self.group(tabs, Role::TabList, "Right panel", &tabs_id()),
-            outline: self.group(outline, Role::Tree, "Outline", &crate::outline::tree_id()),
-            jump,
-            // The toolbar is one stop with arrows inside, the WAI-ARIA
-            // toolbar pattern (Brylie's decision, 2026-11-19), so its node
-            // says so; the breadcrumb is a list of links, a group.
-            toolbar: self.group(toolbar, Role::Toolbar, "Toolbar", &toolbar_id()),
-            breadcrumb: self.group(
-                breadcrumb,
-                Role::Group,
-                "Patch levels",
-                &crate::breadcrumb::breadcrumb_id(),
-            ),
-            bar: self.group(bar, Role::Group, "Status bar", &crate::stats_bar::stats_id()),
+            canvas: under(&canvas_id()),
+            toolbar: under(&toolbar_id()),
+            breadcrumb: under(&crate::breadcrumb::breadcrumb_id()),
+            bar: under(&crate::stats_bar::stats_id()),
+            tabs: under(&tabs_id()),
+            content: under(&crate::tabs::content_id()),
             overlay,
         }
     }
-
-    /// A group of `role` named `label`, with UI ID `id`, around
-    /// `children`, which were pushed already, and their bounds; none when
-    /// there are no children. A toolbar lies across the window, so it says
-    /// it is horizontal, and a screen reader names Left and Right as its
-    /// keys.
-    fn group(&mut self, children: Vec<NodeId>, role: Role, label: &str, id: &UiId) -> Vec<NodeId> {
-        if children.is_empty() {
-            return Vec::new();
-        }
-        let bounds = self
-            .nodes
-            .iter()
-            .filter(|(node, _)| children.contains(node))
-            .filter_map(|(_, node)| node.bounds())
-            .reduce(|a, b| a.union(b));
-        let mut group = Node::new(role);
-        group.set_label(label);
-        group.set_children(children);
-        if role == Role::Toolbar {
-            group.set_orientation(accesskit::Orientation::Horizontal);
-        }
-        if let Some(bounds) = bounds {
-            group.set_bounds(bounds);
-        }
-        if self.covered {
-            group.set_hidden();
-        }
-        let id = node_id(self.table, id);
-        self.nodes.push((id, group));
-        vec![id]
-    }
 }
 
-/// The runtime's own nodes, in their groups: each list is empty or holds
-/// its group.
+/// The runtime's own nodes, each panel in its own node: each list is
+/// empty or holds that node.
 struct Ours {
     /// The canvas's group, with the tiles and the patch map inside.
     canvas: Vec<NodeId>,
-    /// The toolbar's group.
+    /// The toolbar.
     toolbar: Vec<NodeId>,
-    /// The breadcrumb's group, inside a sub-patch.
+    /// The breadcrumb, inside a sub-patch.
     breadcrumb: Vec<NodeId>,
-    /// The stats bar's group.
+    /// The stats bar.
     bar: Vec<NodeId>,
-    /// The runtime's inspector's top nodes, while it draws the column.
-    inspector: Vec<NodeId>,
     /// The right panel's tab list.
     tabs: Vec<NodeId>,
-    /// The Outline's tree, its rows flat under it.
-    outline: Vec<NodeId>,
-    /// The cable jump list's list box, while it is open.
-    jump: Vec<NodeId>,
-    /// The matrix's group, while its tab is open.
-    matrix: Vec<NodeId>,
+    /// The open tab's panel, with its content inside.
+    content: Vec<NodeId>,
     /// The top nodes of the runtime's overlay that owns the input.
     overlay: Vec<NodeId>,
 }

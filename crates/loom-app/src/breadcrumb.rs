@@ -133,6 +133,8 @@ fn breadcrumb(panel: &Panel) -> Element {
     ])
     .width(Length::FILL)
     .height(Length::FILL)
+    // A list of links, as the WAI-ARIA breadcrumb pattern has it: a group.
+    .panel_node(Access::new(Role::Group, "Patch levels"))
 }
 
 /// One entry: a plain button. The open level's is marked current, and

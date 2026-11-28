@@ -329,6 +329,9 @@ impl Window {
     fn panel_nodes(&self, key: &UiId, ids: &mut IdTable, scale: f32, nodes: &mut Vec<(NodeId, Node)>) -> Vec<NodeId> {
         let record = &self.records[key];
         let elements = record.layout.records();
+        // Where this panel's nodes start, for its own node, which goes
+        // before them, as a parent does.
+        let start = nodes.len();
         // Each element's node, as its place in `made`.
         let mut node_of: Vec<Option<usize>> = vec![None; elements.len()];
         let mut made: Vec<(NodeId, Node, Vec<NodeId>)> = Vec::new();
@@ -540,6 +543,25 @@ impl Window {
             nodes.push((id, node));
         }
         nodes.append(&mut later);
+        // A panel that says what it is holds its nodes in one of its own,
+        // with its UI ID and its bounds (`Element::panel_node`).
+        if let Some(access) = record.layout.panel_access() {
+            let mut node = access.node(false);
+            let size = record.layout.size();
+            let scale = f64::from(scale);
+            node.set_bounds(accesskit::Rect {
+                x0: f64::from(record.origin.x) * scale,
+                y0: f64::from(record.origin.y) * scale,
+                x1: f64::from(record.origin.x + size.width) * scale,
+                y1: f64::from(record.origin.y + size.height) * scale,
+            });
+            if !tops.is_empty() {
+                node.set_children(std::mem::take(&mut tops));
+            }
+            let id = NodeId(ids.number(key));
+            nodes.insert(start, (id, node));
+            tops.push(id);
+        }
         tops
     }
 }

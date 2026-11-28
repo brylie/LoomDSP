@@ -462,6 +462,8 @@ pub struct Element {
     /// A focus stop while turned off too ([`Element::focusable_while_off`]).
     pub(crate) focusable_while_off: bool,
     pub(crate) access: Option<Access>,
+    /// What the panel is to a screen reader, on its root ([`Element::panel_node`]).
+    pub(crate) panel_access: Option<Access>,
     pub(crate) hover: Option<String>,
     /// For a scroll container, the focus stop whose unused scroll keys move
     /// it ([`Element::keys_from`]).
@@ -506,6 +508,7 @@ impl Element {
             focusable: false,
             focusable_while_off: false,
             access: None,
+            panel_access: None,
             hover: None,
             keys_from: None,
             scrolls_from_keys: false,
@@ -1115,6 +1118,18 @@ impl Element {
     /// `access` breaks section 7, rule 2 ([`Access::problem`]).
     pub fn access(mut self, access: Access) -> Self {
         self.access = Some(access);
+        self
+    }
+
+    /// Says what the panel this element is the root of is, to a screen
+    /// reader: one node with the panel's own UI ID and bounds, around every
+    /// node of the panel and of the panels in its slots (section 7, the
+    /// role table's "Panel"). The toolbar is a toolbar named "Toolbar", a
+    /// dialog a modal dialog named by its title. The element itself stays
+    /// keyless, so it takes no pointer and no focus. Set it on the root
+    /// only; anywhere else it is not read.
+    pub fn panel_node(mut self, access: Access) -> Self {
+        self.panel_access = Some(access);
         self
     }
 

@@ -32,6 +32,7 @@ impl App {
             } else {
                 self.outline_slot()
             },
+            tab: crate::tabs::label(self.right_tab),
         };
         view.panel_with(window_id(), Layer::Panels, &shape, root);
         self.canvas_panel(view);
@@ -264,6 +265,8 @@ impl App {
 struct Shape {
     inside: bool,
     content: Option<UiId>,
+    /// The open tab's label, which names the tab panel around the content.
+    tab: &'static str,
 }
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
@@ -286,10 +289,19 @@ fn root(shape: &Shape) -> Element {
         .min_height(0.0);
     let rule = |width: Length, height: Length| Element::space(width, height).background(style::EDGE);
     let content = if let Some(panel) = shape.content.clone() {
-        Element::slot(panel)
+        // The open tab's content, in a tab panel named by its tab, which
+        // the open tab says it controls (the WAI-ARIA Tabs pattern). A slot
+        // says nothing itself, so the panel around it is a column of its
+        // own (`crate::tabs::content_id`).
+        Element::column([Element::slot(panel)
             .width(Length::FILL)
             .height(Length::FILL)
-            .min_height(0.0)
+            .min_height(0.0)])
+        .width(Length::FILL)
+        .height(Length::FILL)
+        .min_height(0.0)
+        .key("content")
+        .access(loom_ui::access::Access::new(loom_ui::access::Role::TabPanel, shape.tab))
     } else {
         Element::space(Length::FILL, Length::FILL)
     };

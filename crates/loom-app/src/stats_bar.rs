@@ -128,6 +128,7 @@ fn stats(bar: &Bar) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL)
         .height(Length::FILL)
+        .panel_node(Access::new(Role::Group, "Status bar"))
 }
 
 /// One fixed item: its text in its tone, with its hover text. A warning is

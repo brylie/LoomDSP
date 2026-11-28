@@ -294,6 +294,10 @@ fn toolbar(panel: &Panel) -> Element {
     ])
     .width(Length::FILL)
     .height(Length::FILL)
+    // One stop with arrows inside, the WAI-ARIA toolbar pattern (Brylie's
+    // decision, 2026-11-19): horizontal, so a screen reader names Left and
+    // Right as its keys.
+    .panel_node(Access::new(Role::Toolbar, "Toolbar"))
 }
 
 /// One button: its label in its role's looks, a focus stop while it is

@@ -195,6 +195,9 @@ fn tree(panel: &Tree) -> Element {
         .width(Length::FILL)
         .height(Length::FILL)
         .min_height(0.0)
+        // A tree named "Outline", its visible rows flat under it, each with
+        // its level, place, and set size (section 7, rule 12).
+        .panel_node(Access::new(Role::Tree, "Outline"))
 }
 
 /// One row: a tree item, its mark, and its name, wrapped to the column's

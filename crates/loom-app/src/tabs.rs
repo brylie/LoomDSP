@@ -170,7 +170,15 @@ impl App {
     }
 }
 
-/// The row of tabs, as tall as Iced's was (`style::RIGHT_TABS_HEIGHT`).
+/// The tab panel around the open tab's content, in the root panel
+/// (`chrome.rs`): the node the open tab controls.
+pub(crate) fn content_id() -> UiId {
+    crate::chrome::window_id().with("content")
+}
+
+/// The row of tabs, as tall as Iced's was (`style::RIGHT_TABS_HEIGHT`): a
+/// tab list named "Right panel", one stop with arrows inside (the WAI-ARIA
+/// Tabs pattern).
 fn build(panel: &Panel) -> Element {
     let tabs = TABS.iter().map(|(tab, label)| one(panel, *tab, label));
     Element::row(tabs)
@@ -179,6 +187,7 @@ fn build(panel: &Panel) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL)
         .height(Length::FILL)
+        .panel_node(Access::new(Role::TabList, "Right panel"))
 }
 
 /// One tab: the open one filled, bordered, and the one focus stop.
@@ -198,6 +207,8 @@ fn one(panel: &Panel, tab: Tab, label: &str) -> Element {
         selected: open,
         ..States::default()
     });
+    // The open tab controls its panel.
+    let access = if open { access.controlling(content_id()) } else { access };
     let element = Element::text(label, style::CONTROL_TEXT)
         .padding(Padding::symmetric(4.0, 12.0))
         .radius(style::TAB_RADIUS)

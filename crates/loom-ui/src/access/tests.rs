@@ -235,6 +235,8 @@ fn every_role_and_action_maps_to_its_own() {
         Role::Link,
         Role::Tree,
         Role::TreeItem,
+        Role::ScrollView,
+        Role::TabPanel,
     ];
     let kits: Vec<KitRole> = roles.iter().map(|role| role.kit()).collect();
     for (i, a) in kits.iter().enumerate() {

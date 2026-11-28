@@ -242,6 +242,16 @@ fn backdrop(scrim: &Color) -> Element {
 
 /// The box, centred over the backdrop.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(
+        Access::new(Role::Dialog, "Preferences").states(loom_ui::access::States {
+            modal: true,
+            ..loom_ui::access::States::default()
+        }),
+    )
+}
+
+/// What Preferences holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let looks = panel.looks;
     let model = &panel.model;
     let title = Element::row([

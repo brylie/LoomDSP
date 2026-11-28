@@ -77,6 +77,9 @@ pub enum Role {
     /// A scroll container (rule 28): its offset and its scroll actions come
     /// from the container, not from its [`Access`].
     ScrollView,
+    /// The panel a tab shows, named by its tab, which says it controls it
+    /// (the WAI-ARIA Tabs pattern).
+    TabPanel,
 }
 
 impl Role {
@@ -130,6 +133,7 @@ impl Role {
             Self::Tree => KitRole::Tree,
             Self::TreeItem => KitRole::TreeItem,
             Self::ScrollView => KitRole::ScrollView,
+            Self::TabPanel => KitRole::TabPanel,
         }
     }
 }

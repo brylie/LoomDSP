@@ -921,3 +921,68 @@ fn a_hidden_placed_root_lays_out_its_slots_too() {
     assert!(screen.window.is_settled(size), "settled after one layout");
     assert_eq!(screen.at("inner/item"), None, "and nothing of it placed");
 }
+
+/// A toolbar row that says it is a toolbar, around one button.
+fn named_toolbar(_: &()) -> Element {
+    let button = Element::text("Open", STYLE)
+        .key("open")
+        .focusable()
+        .access(crate::access::Access::new(crate::access::Role::Button, "Open").action(crate::access::Action::Click));
+    Element::row([button])
+        .width(crate::element::Length::FILL)
+        .height(crate::element::Length::FILL)
+        .panel_node(crate::access::Access::new(crate::access::Role::Toolbar, "Toolbar"))
+}
+
+/// A panel whose root says what the panel is gives one node with the
+/// panel's own UI ID and bounds, around every node of the panel, as the
+/// role table's "Panel" is. The root stays keyless: the pointer over
+/// empty toolbar finds no element (section 7).
+#[test]
+fn a_panel_node_holds_the_panels_nodes() {
+    let mut screen = Screen::new();
+    let mut view = View::new();
+    view.panel_with(panel("toolbar"), Layer::Panels, &(), named_toolbar);
+    screen.show_view(view);
+    screen.lay_out(Size::new(300.0, 200.0));
+    let mut ids = loom_ui_core::IdTable::new();
+    let nodes = screen.window.access_nodes(&mut ids, 2.0, None);
+    let toolbar = accesskit::NodeId(ids.number(&panel("toolbar")));
+    let open = accesskit::NodeId(ids.number(&"toolbar/open".parse().expect("a UI ID")));
+    let (_, roots) = nodes
+        .roots
+        .iter()
+        .map(|(key, _, tops)| (key, tops))
+        .next()
+        .expect("a root");
+    assert_eq!(roots.as_slice(), [toolbar], "the panel's node is its one top");
+    let at = nodes
+        .nodes
+        .iter()
+        .position(|(id, _)| *id == toolbar)
+        .expect("the panel's node");
+    let held = nodes
+        .nodes
+        .iter()
+        .position(|(id, _)| *id == open)
+        .expect("the button's node");
+    assert!(at < held, "the panel's node comes before what it holds");
+    let node = &nodes.nodes[at].1;
+    assert_eq!(node.role(), accesskit::Role::Toolbar);
+    assert_eq!(node.label(), Some("Toolbar"));
+    assert_eq!(node.children(), [open]);
+    assert_eq!(
+        node.bounds(),
+        Some(accesskit::Rect {
+            x0: 0.0,
+            y0: 0.0,
+            x1: 600.0,
+            y1: 400.0
+        }),
+        "the panel's bounds, in physical pixels"
+    );
+    assert!(
+        screen.window.hit(Point::new(290.0, 190.0)).is_none(),
+        "no element over empty toolbar"
+    );
+}

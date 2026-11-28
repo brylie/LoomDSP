@@ -116,7 +116,7 @@ fn a_screen_reader_meets_a_tab_list_and_the_open_panel() {
         assert_eq!(tab.role(), accesskit::Role::Tab);
         assert!(tab.offers(accesskit::Action::Click));
     }
-    let content = tabs_id().with("content");
+    let content = crate::tabs::content_id();
     let panel = tree.node_by_id(&content);
     assert_eq!(panel.role(), accesskit::Role::TabPanel);
     assert_eq!(panel.name(), Some("Matrix"));

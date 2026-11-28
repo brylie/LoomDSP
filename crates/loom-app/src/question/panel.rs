@@ -98,6 +98,16 @@ impl Question {
 
 /// The scrim, opaque, with the box centred in it.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(Access::new(Role::AlertDialog, panel.title.clone()).states(
+        loom_ui::access::States {
+            modal: true,
+            ..loom_ui::access::States::default()
+        },
+    ))
+}
+
+/// What the question holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let mut row = vec![Element::space(Length::FILL, Length::Shrink)];
     row.extend(
         panel

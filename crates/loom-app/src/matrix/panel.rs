@@ -557,6 +557,7 @@ fn build(panel: &Panel) -> Element {
         .padding(8.0)
         .width(Length::FILL)
         .height(Length::FILL)
+        .panel_node(Access::new(Role::Group, "Modulation matrix"))
 }
 
 /// Sort by and its select, and the reverse button while sorted.

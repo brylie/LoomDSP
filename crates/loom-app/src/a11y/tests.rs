@@ -4469,7 +4469,7 @@ fn a_posted_message_runs_before_the_window_answers() {
     ui.send(Message::A11y(Event::Activated));
     let _ = ui.redraw();
     let _ = ui.a11y_update();
-    let tab = node_of(ui.app_mut(), &tree::tab_id(crate::matrix::Tab::Outline));
+    let tab = node_of(ui.app_mut(), &crate::tabs::tab_id(crate::matrix::Tab::Outline));
     let log = ui.deliver(Message::A11y(Event::Action(request(Action::Click, tab, None))));
     let item = format!(
         "{:?}",

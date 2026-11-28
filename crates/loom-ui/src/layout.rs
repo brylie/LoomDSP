@@ -156,6 +156,8 @@ struct Root {
     max_height: Option<f32>,
     /// It hears a press outside it.
     closes_outside: bool,
+    /// What the panel is to a screen reader ([`Element::panel_node`]).
+    access: Option<Access>,
 }
 
 /// One element, as the layout keeps it.
@@ -497,6 +499,7 @@ impl Layout {
         self.duplicates = 0;
         let (width, height, max_height) = (root.width, root.height, root.max.1);
         let (placement, closes_outside) = (root.placement.clone(), root.closes_outside);
+        let panel_access = root.panel_access.clone();
         let scope = self.panel.clone();
         let node = self.add(root, None, &scope, Parent::Stack, false);
         self.root = Some(Root {
@@ -506,6 +509,7 @@ impl Layout {
             placement,
             max_height,
             closes_outside,
+            access: panel_access,
         });
         // A container that takes its keys from a stop needs that stop in the
         // panel, which may come after it in the tree.
@@ -527,6 +531,12 @@ impl Layout {
         let (by_id, records) = (&self.by_id, &self.records);
         self.offsets
             .retain(|id, _| by_id.get(id).is_some_and(|index| records[*index].scroll.is_some()));
+    }
+
+    /// What the panel is to a screen reader, when its root says
+    /// ([`Element::panel_node`]).
+    pub(crate) fn panel_access(&self) -> Option<&Access> {
+        self.root.as_ref().and_then(|root| root.access.as_ref())
     }
 
     /// Where the panel goes, when its root says (section 5, rule 13).

@@ -205,6 +205,16 @@ fn last_stop(model: &Model) -> UiId {
 /// it holds, up to [`style::CHOOSER_HEIGHT`] and the window's height, and
 /// the body scrolls inside it.
 fn build(panel: &Panel) -> Element {
+    build_contents(panel).panel_node(
+        Access::new(Role::Dialog, panel.model.title).states(loom_ui::access::States {
+            modal: true,
+            ..loom_ui::access::States::default()
+        }),
+    )
+}
+
+/// What the licence chooser holds, inside its node.
+fn build_contents(panel: &Panel) -> Element {
     let model = &panel.model;
     let looks = panel.looks;
     let mut body = vec![question(

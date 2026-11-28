@@ -57,7 +57,7 @@ fn the_tree_reports_its_rows_flat_with_their_shape() {
     assert!(children[0].is_selected() && children[0].is_focused());
     assert!(!children[1].is_selected());
     // The tree sits in the open tab's panel.
-    let panel = tree.node_by_id(&crate::tabs::tabs_id().with("content"));
+    let panel = tree.node_by_id(&crate::tabs::content_id());
     assert_eq!(panel.name(), Some("Outline"));
 }
 
