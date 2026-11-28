@@ -45,11 +45,12 @@ pub(super) fn with_modifiers(modifiers: Modifiers, steps: Vec<PointerStep>) -> V
         .collect()
 }
 
-/// What a widget operation found in the live window.
+/// What the live window holds for a `locate` or a pointer command: the
+/// canvas, the window's named parts, and the runtime's answer.
 #[derive(Debug, Clone, Default)]
 pub struct Found {
+    /// The patch canvas as it is drawn, for a module, a port, or a control.
     pub canvas: Option<CanvasView>,
-    pub text: Option<Rect>,
     /// The window's named parts, for a target given as UI ID text.
     pub(crate) places: Places,
     /// The target in `loom-ui`'s own layout: by its UI ID, what of it
@@ -199,13 +200,14 @@ fn locate_id(app: &App, id: &UiId, found: &Found) -> Result<Option<Rect>, String
     Ok(None)
 }
 
-/// True when `locate` cannot answer `target` from Iced's search and the
-/// canvas alone, and the answer could come from the runtime's own layout:
-/// a UI ID inside one of its panels, or plain text it may show. Such a
-/// `locate` waits for a current layout; any other, a missing module or a
-/// part of Iced's scrolled out of view, answers at once with its error.
+/// True when `locate` cannot answer `target` from the canvas and the
+/// window's named parts alone, and the answer could come from the
+/// runtime's own layout: a UI ID inside one of its panels, or plain text
+/// it may show. Such a `locate` waits for a current layout; any other, a
+/// missing module or a part scrolled out of view, answers at once with
+/// its error.
 pub(crate) fn waits_for_ours(app: &App, target: &str, found: &Found) -> bool {
-    locate(app, target, found).is_err() && may_be_ours(target) && found.text.is_none()
+    locate(app, target, found).is_err() && may_be_ours(target)
 }
 
 /// True when `target` may name a part only the runtime's layout places, so
@@ -242,14 +244,12 @@ pub fn locate(app: &App, target: &str, found: &Found) -> Result<Rect, String> {
             None if found.places.scrolled_out => Err(format!("`{id}` is scrolled out of view")),
             None => found
                 .ours
-                .or(found.text)
                 .ok_or_else(|| format!("nothing in the window has the UI ID `{target}`")),
         };
     }
     let Some((module, name)) = split_target(target) else {
         return found
-            .text
-            .or(found.ours)
+            .ours
             .ok_or_else(|| format!("no module, port, control, or text `{target}` in the window"));
     };
     let view = found.canvas.as_ref().ok_or("the window has no patch canvas")?;

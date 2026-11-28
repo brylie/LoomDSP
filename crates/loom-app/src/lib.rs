@@ -511,8 +511,8 @@ enum Message {
     /// has left (`canvas.rs`).
     PressedElsewhere,
     /// A shortcut key nothing took while the focus was outside the canvas:
-    /// the canvas hears it on its next sync, as it heard every key on
-    /// Iced, so Cmd+V pastes and Cmd+0 and Cmd+A work there (`canvas.rs`).
+    /// the canvas hears it on its next sync, so Cmd+V pastes and Cmd+0 and
+    /// Cmd+A work there (`canvas.rs`).
     CanvasKey(loom_ui_core::KeyEvent),
     /// Tab reached patch info's fields from one of the runtime's stops: the
     /// last field takes focus, or the first when not `backwards`
@@ -1625,8 +1625,8 @@ impl App {
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
         // live value just rebuilt, so it never reads a layout half made.
-        // A `locate` that Iced or the canvas answers needs nothing of ours,
-        // so it is answered at once, from a fresh search; only one whose
+        // A `locate` that the canvas or the window's named parts answer
+        // needs nothing of ours, so it is answered at once; only one whose
         // answer would come from the runtime's layout waits.
         let waits = match &message {
             Message::Located { target, found, .. } => crate::control::waits_for_ours(self, target, found),

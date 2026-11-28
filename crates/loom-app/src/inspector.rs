@@ -665,8 +665,8 @@ impl App {
                 self.mode_message(crate::modes::Message::SetSpread { tile, name, amount });
             }
             Message::DepthSlid { id, depth } => {
-                // On the percent grid, as the card says the depth and as
-                // Iced's slider stepped it, by drag and by key alike.
+                // On the percent grid, as the card says the depth, by drag
+                // and by key alike.
                 let depth = (depth * 100.0).round() / 100.0;
                 self.modulation_message(crate::modulation::Message::Depth { id, depth });
             }

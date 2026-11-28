@@ -1,8 +1,8 @@
 //! The desktop's services for the app on the shell: the system's dialogs
 //! (plan step 2.2b-ii). The clipboard is the shell's own (plan step 3.3.4).
 //!
-//! A dialog is modal and blocks the loop until it closes, as it did under
-//! Iced, outside `update`; its answer comes on the next turn.
+//! A dialog is modal and blocks the loop until it closes, outside
+//! `update`; its answer comes on the next turn.
 
 use crate::Message;
 use loom_ui::Waker;

@@ -141,9 +141,9 @@ fn each_field_gives_its_own_messages_and_enter_only_where_mapped() {
 }
 
 /// While a runtime field has focus, the app's copy of the focus names it,
-/// and a focus question is answered with it, not with Iced's empty answer:
+/// and a focus question is answered with it, not with an empty answer:
 /// so Cmd+D, which the field leaves, asks first and leaves the patch alone.
-/// Once the field's panel is gone, the question goes to Iced again, and
+/// Once the field's panel is gone, the answer is empty again, and
 /// Cmd+D duplicates the selected tile, so nothing still takes the field
 /// for focused.
 #[test]
@@ -166,7 +166,7 @@ fn a_focus_question_sees_the_field_until_it_goes() {
     ui.deliver(Message::MidiPoll);
     ui.redraw();
     assert_eq!(ui.runtime().focused(), None, "the field went with its panel");
-    assert_eq!(focus_answer(&mut ui), None, "Iced answers again: no field");
+    assert_eq!(focus_answer(&mut ui), None, "no field again");
     assert_eq!(duplicate(&mut ui), 1, "Cmd+D duplicates the selected tile again");
 }
 

@@ -228,8 +228,7 @@ fn patch(rows: &crate::patch_info::PatchRows) -> Item {
     Item::group(panel, "Patch", parts)
 }
 
-/// An Iced multi-line authors field exposes text and focus until the
-/// runtime's multi-line editor can provide editing actions.
+/// The multi-line authors field, with its text and focus.
 fn authors(id: UiId, names: &[String]) -> Item {
     Item {
         label: Some("Authors, one per line".to_string()),

@@ -41,8 +41,8 @@ fn click(ui: &mut Ui, at: loom_ui_core::Point) {
     let _ = ui.release();
 }
 
-/// Every variant of the inspector is the runtime's since plan 3.2, row
-/// 4d.3, a sub-patch's included; the other tabs are still Iced's, until 4e.
+/// The inspector's panel draws every variant, a sub-patch's included, and
+/// none of the other tabs, which have panels of their own.
 #[test]
 fn the_runtime_draws_every_variant_and_no_other_tab() {
     let mut ui = nested_patch_info();
@@ -60,7 +60,7 @@ fn the_runtime_draws_every_variant_and_no_other_tab() {
 
     ui.send(Message::Canvas(CanvasEvent::Select(Vec::new())));
     ui.send(Message::Matrix(crate::MatrixEvent::Tab(Tab::Matrix)));
-    assert!(!ui.app().inspector_ours(), "the matrix tab is Iced's");
+    assert!(!ui.app().inspector_ours(), "the matrix tab shows, not the inspector");
     ui.lay_out_panels();
     assert!(
         ui.runtime().bounds(&tags_part()).is_none(),
@@ -80,8 +80,8 @@ fn nested_patch_info() -> Ui {
     ui
 }
 
-/// The root panel's fill still passes a press on to the canvas and to
-/// Iced's tabs above the column: the slot takes only its own room.
+/// The root panel's fill still passes a press on to the canvas and to the
+/// tabs above the column: the slot takes only its own room.
 #[test]
 fn the_canvas_and_the_tabs_still_take_presses() {
     let mut ui = patch_info();
@@ -555,8 +555,7 @@ fn learn_stays_on_the_mapping_line_with_and_without_a_mapping() {
 /// A module's column taller than the window scrolls with the wheel, and
 /// its rows' nodes move with the rows (section 7, rule 7); the column's
 /// node is as tall as what shows, not as what it holds, so a screen reader
-/// does not take rows out of view as visible. The runtime's versions of
-/// the Iced inspector's scroll tests (plan 3.2, row 4d.2).
+/// does not take rows out of view as visible.
 #[test]
 fn a_modules_column_scrolls_its_rows_and_says_what_shows() {
     let mut ui = Ui::open("subtractive.ron");
@@ -787,8 +786,7 @@ fn the_sub_patch_name_and_authors_are_runtime_fields() {
 }
 
 /// The general check across every kind of control in the inspector's
-/// column, as the runtime gives its nodes (plan 3.2, row 4d; it replaces
-/// the Iced item list's `every_inspector_part_is_named_and_placed`). For
+/// column, as the runtime gives its nodes (plan 3.2, row 4d). For
 /// every variant the column shows, across the example patches, at the top
 /// level and inside each sub-patch: every role is one section 7's table
 /// allows; a check box and a radio say on or off, a select its choice, a

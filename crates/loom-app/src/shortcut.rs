@@ -1,8 +1,8 @@
 //! The app's shortcuts that act on the patch: undo and redo, and those on
 //! the canvas selection (ui-layer.md, section 6, rule 6).
 //!
-//! Each waits for one check: whether a text field has focus, ours or
-//! Iced's, single-line or multi-line. While one has, the shortcut does
+//! Each waits for one check: whether a text field has focus, single-line
+//! or multi-line. While one has, the shortcut does
 //! nothing, and the field keeps passing the key on: the user is typing, and
 //! the shortcut would change the patch behind the field (Brylie's decision,
 //! 2026-11-19). The check reads the runtime's focus in the key's own turn

@@ -56,10 +56,9 @@ impl Options {
 
 impl Command {
     /// Rewrites each pointer target that `ours` places to the centre of its
-    /// place: a part of the runtime's own (the stats bar), which the
-    /// scripted pointer, an Iced widget, cannot look up itself. A target
-    /// `ours` does not place stays a name, for Iced's search. Returns true
-    /// when it rewrote one.
+    /// place: a part of the runtime's own, such as the stats bar. A target
+    /// `ours` does not place stays a name, for the canvas to find. Returns
+    /// true when it rewrote one.
     pub(crate) fn place_targets(&mut self, ours: impl Fn(&str) -> Option<loom_ui_core::Rect>) -> bool {
         let mut placed = false;
         let mut place = |target: &mut Option<String>, x: &mut Option<f32>, y: &mut Option<f32>| {

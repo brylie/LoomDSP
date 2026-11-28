@@ -156,8 +156,8 @@ impl FrameMeter {
 /// after `--bench-seconds`.
 ///
 /// It reads the canvas counters and sends the app nothing until the run
-/// ends: in Iced every message redraws the window, so a timer in the app
-/// would add the very frames an idle measurement looks for.
+/// ends: a timer in the app would wake it, and could add the very frames
+/// an idle measurement looks for.
 #[derive(Debug, Clone)]
 pub struct Reporter {
     seconds: Option<Duration>,

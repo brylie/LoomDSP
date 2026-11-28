@@ -510,8 +510,8 @@ fn the_primary_style_is_on_the_safe_answer() {
 /// plan 3.2, row 3a): with a module selected under it, Backspace, Delete,
 /// and the shortcuts on the selection (Cmd+D, Cmd+X, Cmd+C, Cmd+Z) never
 /// reach the app as a key at all, since the runtime keeps each press from
-/// Iced, and the module, the selection, the history, and the clipboard
-/// stay as they were.
+/// what is under the question, and the module, the selection, the history,
+/// and the clipboard stay as they were.
 #[test]
 fn keys_under_the_question_never_reach_the_app() {
     let mut ui = changed();

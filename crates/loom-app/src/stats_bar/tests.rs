@@ -1,6 +1,6 @@
 //! Tests for the stats bar drawn by `loom-ui` (plan 3.2, row 1): what a
 //! screen reader meets, the pointer and the keys on its ×, the developer
-//! switches, hover text, and the room it leaves Iced above it.
+//! switches, hover text, and the room it leaves the canvas above it.
 
 use super::*;
 use crate::ui_test::Ui;
@@ -27,10 +27,10 @@ fn tap(ui: &mut Ui, key: Key) {
     ui.tap(key, Modifiers::NONE);
 }
 
-/// The bar sits at the window's foot, as high as the token, and Iced's
-/// space for it ends where the bar starts: nothing of Iced's is under it.
+/// The bar sits at the window's foot, as high as the token and as wide
+/// as the window, and the canvas ends where the bar starts.
 #[test]
-fn the_bar_fills_the_space_iced_keeps() {
+fn the_bar_sits_at_the_foot_below_the_canvas() {
     let mut ui = Ui::open("subtractive.ron");
     ui.lay_out_panels();
     let bar = ui.runtime().bounds(&stats_id()).expect("the bar is laid out");
@@ -191,7 +191,7 @@ fn hover_text_shows_over_the_bar() {
 
 /// The space above the bar takes no point: with the bar's panels there, a
 /// press on a tile still selects its module, and one on the toolbar still
-/// reaches Iced's button.
+/// reaches its button.
 #[test]
 fn presses_above_the_bar_reach_the_canvas_and_the_toolbar() {
     let mut ui = Ui::open("subtractive.ron");
@@ -251,7 +251,7 @@ fn click_authors(ui: &mut Ui) {
     ui.release();
 }
 
-/// Where the keyboard is: Iced's field, or the runtime's element.
+/// Where the keyboard is: the focused field, and the focused element.
 fn at(ui: &mut Ui) -> (Option<UiId>, Option<UiId>) {
     (ui.focused_field(), ui.runtime().focused().cloned())
 }

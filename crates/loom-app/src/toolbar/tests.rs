@@ -262,11 +262,11 @@ fn the_toolbar_has_one_primary_at_most() {
     }
 }
 
-/// The root panel's slots and Iced's space above the canvas take the same
-/// height, at the top level and inside a sub-patch, so the canvas starts
-/// where the toolbar and the breadcrumb end.
+/// The root panel's slots above the canvas take the tokens' height, at the
+/// top level and inside a sub-patch, and the canvas starts where the
+/// toolbar and the breadcrumb end.
 #[test]
-fn the_slots_and_the_iced_space_agree() {
+fn the_canvas_starts_below_the_toolbar_and_the_breadcrumb() {
     let mut top = crate::ui_test::Ui::open("nested-subtractive.ron");
     for inside in [false, true] {
         if inside {

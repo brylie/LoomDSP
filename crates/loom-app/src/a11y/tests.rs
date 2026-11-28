@@ -2513,7 +2513,6 @@ fn an_exposed_row_and_the_inner_row_differ_and_are_both_found() {
     ui.lay_out_panels();
     let found = crate::control::Found {
         canvas: places.canvas,
-        text: None,
         places: places.clone(),
         ours: ui.runtime().bounds(&exposed),
     };
@@ -2539,7 +2538,6 @@ fn an_exposed_row_and_the_inner_row_differ_and_are_both_found() {
     ui.lay_out_panels();
     let found = crate::control::Found {
         canvas: places.canvas,
-        text: None,
         places,
         ours: ui.runtime().bounds(&own),
     };

@@ -1231,10 +1231,9 @@ fn one_depth_drag_is_one_undo_step() {
     assert_eq!(env_depth(&ui), start);
 }
 
-/// Opening the module browser and closing it keeps the canvas's camera.
-/// Iced keeps widget state by place in the tree, and `App::view` always
-/// wraps the window in a `stack!` so the canvas keeps its place when the
-/// browser layer is added (#226, ADR-0021).
+/// Opening the module browser and closing it keeps the canvas's camera:
+/// the runtime keeps a custom element's state by its UI ID, so a layer
+/// added over the canvas never resets it (#226, ADR-0021).
 #[test]
 fn the_camera_survives_opening_the_browser() {
     let mut ui = Ui::open("subtractive.ron");
@@ -2784,9 +2783,7 @@ fn a_message_from_another_thread_reaches_the_app() {
 
 /// The clipboard effects use the driver's clipboard, the one a test sets
 /// and reads: a paste on the canvas reads the text the test put there.
-/// The widgets' own clipboard is a copy of it for each frame
-/// (`Ui::step`). Iced's text fields take no Cmd+V from these events, which
-/// carry no physical key, so the canvas takes it here.
+/// With no field focused, the canvas takes Cmd+V.
 #[test]
 fn a_paste_reads_the_clipboard_the_test_set() {
     let mut ui = Ui::open("subtractive.ron");
@@ -2968,10 +2965,9 @@ fn canvas_background() -> [u8; 3] {
     [c[0], c[1], c[2]]
 }
 
-/// The canvas is drawn in the app's own pass, under Iced's layers (plan
-/// for leaving Iced, step 2.2c): a capture shows the canvas background over
-/// the canvas's bounds, not the window's, and the module browser open over
-/// the canvas in its own fill, above the canvas.
+/// The canvas is drawn in the app's own pass, under the panels: a capture
+/// shows the canvas background over the canvas's bounds, not the window's,
+/// and the module browser open over the canvas in its own fill, above it.
 #[test]
 fn the_canvas_draws_under_the_overlays_over_it() {
     let mut ui = Ui::open("subtractive.ron");

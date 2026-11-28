@@ -1220,7 +1220,6 @@ fn locate_agrees_with_the_ui_harness() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     let found = Found {
         canvas: Some(ui.canvas()),
-        text: None,
         places: crate::places::Places::default(),
         ours: None,
     };
@@ -1236,7 +1235,7 @@ fn locate_agrees_with_the_ui_harness() {
     assert!(tile.contains(knob.center()));
     assert!(locate(ui.app(), "4:nonsense", &found).is_err());
     let text = Found {
-        text: Some(Rect::new(Point::new(1.0, 2.0), loom_ui_core::Size::new(3.0, 4.0))),
+        ours: Some(Rect::new(Point::new(1.0, 2.0), loom_ui_core::Size::new(3.0, 4.0))),
         ..found
     };
     assert_eq!(locate(ui.app(), "Cutoff", &text).unwrap().x, 1.0);
@@ -1558,7 +1557,6 @@ fn a_search_answers_locate_and_refuses_a_missing_screenshot_target() {
     let mut ui = pointer_ui();
     let found = Found {
         canvas: Some(ui.canvas()),
-        text: None,
         places: crate::places::Places::default(),
         ours: None,
     };
@@ -1916,7 +1914,6 @@ fn locate_finds_lights_and_meters() {
     ui.redraw();
     let found = Found {
         canvas: Some(ui.canvas()),
-        text: None,
         places: crate::places::Places::default(),
         ours: None,
     };
@@ -2584,7 +2581,6 @@ fn locate_and_sample_find_a_surface_control() {
     let mut ui = crate::ui_test::Ui::open("nested-subtractive.ron");
     let found = Found {
         canvas: Some(ui.canvas()),
-        text: None,
         places: crate::places::Places::default(),
         ours: None,
     };
@@ -2614,7 +2610,6 @@ fn locate_takes_a_ui_id_as_text() {
     let places = ui.places();
     let found = Found {
         canvas: places.canvas,
-        text: None,
         places,
         ours: None,
     };
@@ -2678,7 +2673,7 @@ fn locate_takes_a_ui_id_as_text() {
     let error = locate(ui.app(), "canvas/4/param/nonsense", &found).unwrap_err();
     assert!(error.contains("UI ID"), "{error}");
     let with_text = Found {
-        text: Some(Rect::new(Point::new(1.0, 2.0), loom_ui_core::Size::new(3.0, 4.0))),
+        ours: Some(Rect::new(Point::new(1.0, 2.0), loom_ui_core::Size::new(3.0, 4.0))),
         ..found.clone()
     };
     assert_eq!(locate(ui.app(), "toolbar/nonsense", &with_text).unwrap().x, 1.0);
@@ -2720,7 +2715,6 @@ fn locate_takes_an_overlay_ui_id() {
         let places = ui.places();
         let found = Found {
             canvas: places.canvas,
-            text: None,
             places,
             ours: ui.runtime().bounds(&target.parse().expect("a UI ID")),
         };
@@ -2755,7 +2749,6 @@ fn locate_takes_an_overlay_ui_id() {
     ui.lay_out_panels();
     let found = Found {
         canvas: None,
-        text: None,
         places: ui.places(),
         ours: ui.runtime().bounds(&crate::licence_chooser::panel::button_id("cancel")),
     };

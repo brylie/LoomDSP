@@ -319,7 +319,7 @@ impl App {
     /// opened it: Preferences' **Choose**, whatever had the focus, as the
     /// WAI-ARIA modal dialog pattern returns it to the opener (a screen
     /// reader's Click may not move the focus first); from the inspector, the
-    /// field Iced held.
+    /// field that had the focus.
     pub(crate) fn chooser_opened(&mut self) {
         let Some(chooser) = &self.overlays.chooser else {
             return;

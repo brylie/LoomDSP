@@ -27,8 +27,7 @@ const FIELD_KEYS: [Key; 6] = [Key::Up, Key::Down, Key::PageUp, Key::PageDown, Ke
 const TAG_KEYS: [Key; 5] = [Key::Left, Key::Right, Key::Home, Key::End, Key::Escape];
 
 /// The key Close and each check box take first: Escape closes Your patches
-/// from any stop, through the same hook the fields use, with no listener
-/// of Iced's.
+/// from any stop, through the same hook the fields use.
 const ESCAPE: [Key; 1] = [Key::Escape];
 
 /// The search field's words, shown while it is empty and given to a screen

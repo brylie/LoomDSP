@@ -19,20 +19,19 @@ pub const TITLE: f32 = 18.0;
 /// The marker of a toggle, checkbox, or radio button.
 pub const SWITCH: f32 = 14.0;
 
-/// How high the stats bar is, in logical pixels: the bar `loom-ui` draws
-/// and the space Iced keeps for it, so the two cannot disagree. Whole
+/// How high the stats bar is, in logical pixels: the bar and its slot in
+/// the root panel, so the two cannot disagree. Whole
 /// pixels, since the runtime's layout rounds to them (2026-11-17).
 pub const STATS_BAR_HEIGHT: f32 = 24.0;
 
 /// How high the toolbar is, its rule included, in logical pixels: the
-/// panel `loom-ui` draws and its share of the space Iced keeps above the
-/// canvas. Iced's toolbar was 38.9 high with a 1 px rule; whole pixels,
+/// panel and its slot in the root panel. Iced's toolbar was 38.9 high with a 1 px rule; whole pixels,
 /// since the runtime's layout rounds to them.
 pub const TOOLBAR_HEIGHT: f32 = 40.0;
 
-/// How high the right column's row of tabs is, in logical pixels: Iced's
-/// row, which keeps this height, and the space the root panel leaves above
-/// the inspector's slot (plan 3.2, row 4d). Iced's own was 36.9: a 13 px
+/// How high the right column's row of tabs is, in logical pixels: the
+/// row, and the space the root panel leaves above the inspector's slot
+/// (plan 3.2, row 4d). Iced's row was 36.9: a 13 px
 /// label at a line height of 1.3, with 4 px of padding in each tab and 6 px
 /// around the row.
 pub const RIGHT_TABS_HEIGHT: f32 = 37.0;
@@ -266,9 +265,8 @@ pub struct RoleState {
     pub text: loom_ui_core::Color,
 }
 
-/// A button role's look in each state. These tokens are the one source for
-/// both toolkits until Iced goes: `loom-ui`'s buttons take them through
-/// [`Role::looks`].
+/// A button role's look in each state: `loom-ui`'s buttons take them
+/// through [`Role::looks`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoleTokens {
     /// Neither hovered nor pressed, and turned on.

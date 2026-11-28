@@ -4,11 +4,9 @@
 //! The bar is the `stats` panel in the Panels layer, in a slot of
 //! [`style::STATS_BAR_HEIGHT`] at the foot of the window's root panel
 //! (`chrome.rs`), so the bar and each of its items keep their own place
-//! and UI ID (`stats`, `stats/load`, `stats/status/dismiss`, ...). Iced
-//! keeps a transparent space of the same height where the bar was
-//! (`view.rs`), from the same token.
+//! and UI ID (`stats`, `stats/load`, `stats/status/dismiss`, ...).
 //!
-//! Both draw from [`bars::Model`], which the snapshot reads too, and each
+//! The bar and the snapshot draw from [`bars::Model`], which the snapshot reads too, and each
 //! item says what it is to a screen reader from the same element (section
 //! 7, rule 1). The app puts those nodes in its "Status bar" group
 //! (`a11y/tree.rs`).

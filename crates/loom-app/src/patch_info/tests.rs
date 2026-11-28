@@ -315,8 +315,7 @@ fn the_window_shows_patch_info_the_chooser_and_the_browser() {
 }
 
 /// undo.md, Gestures: the undo shortcuts do nothing while a text field
-/// has focus, because Iced's text fields have no undo of their own and
-/// undo would change the patch behind the field. With the field left, they
+/// has focus, because undo would change the patch behind the field. With the field left, they
 /// work again.
 #[test]
 fn undo_keys_leave_a_focused_text_field_alone() {

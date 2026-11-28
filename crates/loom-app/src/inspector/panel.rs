@@ -5,14 +5,12 @@
 //! when nothing is selected, the count of a selection of several, a
 //! module's, a slot's, a sub-patch's, and an unknown module's rows, a
 //! sub-patch's port tile, and nothing for a module that went. The tabs, the
-//! modulation matrix, and the Outline are `loom-ui` panels too (row 4e);
-//! of the window, Iced draws only the canvas.
+//! modulation matrix, and the Outline are `loom-ui` panels too (row 4e).
 //!
 //! Each part keeps the UI ID it had: the scroll container is keyed by what
 //! the inspector shows (`inspector/patch`, `inspector/several`,
-//! `inspector/<tile>`), the ID Iced's content container had, so the parts
-//! nest under it as before. Drawn from the same plain-data model as the
-//! UI snapshot and, until the Iced inspector goes, its accessibility items
+//! `inspector/<tile>`), so the parts nest under it as before. Drawn from
+//! the same plain-data model as the UI snapshot and its accessibility items
 //! (ui-layer.md, section 7, rule 1).
 
 use super::{Inspector, ids};

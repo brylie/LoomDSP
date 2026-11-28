@@ -652,8 +652,8 @@ pub fn render(
         .values(values)
         .palette(palette)
         .still(still);
-    // The canvas's own state, started from the still frame, as the widget
-    // starts it; no Iced view is built, since the image is the canvas alone.
+    // The canvas's own state, started from the still frame, as the element
+    // starts it; no panel is built, since the image is the canvas alone.
     let input = CanvasInput::still(&model, still, std::time::Instant::now());
     let cache = FrameCache::default();
     let logical = loom_ui_core::Size::new(size.width as f32 / scale, size.height as f32 / scale);

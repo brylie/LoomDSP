@@ -4,8 +4,8 @@
 //! steps P2 and P4), and these tests must pass unchanged before and after:
 //! a change to what they assert is a change to the order.
 //!
-//! Step 4 is retired (rule 6, "The order once Iced's listeners go"): no
-//! view that Iced draws navigates by key, so it has no test.
+//! Step 4 is retired (rule 6, "The order once Iced's listeners go"), so it
+//! has no test.
 
 use crate::ui_test::{Ui, key_press};
 use crate::{FileAction, Message};
