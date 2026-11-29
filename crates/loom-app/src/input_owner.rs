@@ -92,6 +92,21 @@ impl App {
         }
     }
 
+    /// [`Self::canvas_focus_policy`] for a key the canvas hears itself, as
+    /// the window's home element or as the focused element. The runtime
+    /// gives it a key only while its own focus is on nothing or on the
+    /// canvas, so the toolbar has no keys then, though the app's copy of
+    /// the focus can still say so: a Tab that leaves the toolbar clears the
+    /// runtime's focus and goes on to the canvas in the same turn, and the
+    /// app hears of the move only on the next (ui-layer.md, section 6,
+    /// rule 2's table: Tab from the toolbar goes into the canvas).
+    pub(crate) fn canvas_key_policy(&self) -> loom_canvas::CanvasFocusPolicy {
+        let mut policy = self.canvas_focus_policy();
+        policy.matrix_keyboard =
+            self.focus_in_matrix() || self.session.outline.active || self.session.outline.inspector_action.is_some();
+        policy
+    }
+
     /// A key no widget used while an overlay has the input. An overlay's keys
     /// stop here, so none reaches the canvas or a window behind it.
     pub(crate) fn overlay_key(&mut self, event: &KeyEvent) {

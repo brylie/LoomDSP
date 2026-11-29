@@ -470,7 +470,9 @@ fn a_focused_undo_that_turns_off_hands_the_focus_to_new() {
 /// The toolbar is one Tab stop (the WAI-ARIA toolbar pattern; Brylie's
 /// decision, 2026-11-19): at the top level, Tab from any of its buttons
 /// goes into the canvas and Shift+Tab to the bar's last stop, and Tab
-/// back in lands on the button last focused, as Ctrl+Tab does.
+/// back in lands on the button last focused, as Ctrl+Tab does. The Tab
+/// into the canvas lands on a tile, as Tab from nothing does, with no
+/// press lost between the two.
 #[test]
 fn the_toolbar_is_one_tab_stop() {
     use loom_ui_core::{Key, Modifiers};
@@ -486,7 +488,15 @@ fn the_toolbar_is_one_tab_stop() {
     ui.tap(Key::Tab, Modifiers::NONE);
     assert_eq!(ui.runtime().focused(), Some(&stops[2]), "in on the button last focused");
     ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(ui.runtime().focused(), None, "out of the toolbar, into the canvas");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "out of the toolbar, into the canvas, in the same press"
+    );
+    assert!(
+        !ui.app().session.selection.is_empty(),
+        "the canvas took it as Tab from nothing"
+    );
 }
 
 /// The focus ring sits on the panel's colour, never on a neighbour (ui-layer.md,

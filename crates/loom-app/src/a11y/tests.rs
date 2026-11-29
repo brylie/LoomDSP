@@ -12,6 +12,8 @@ use accesskit::{Action, ActionData, Node, NodeId, Role, TreeId, TreeUpdate};
 use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::ModuleNames as _;
 
+mod tab_walk;
+
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.
 fn app_with_filter() -> (App, u32, usize) {
     let mut app = crate::tests::app();

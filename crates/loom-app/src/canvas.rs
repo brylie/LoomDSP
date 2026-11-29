@@ -330,7 +330,10 @@ impl Custom<App> for CanvasElement {
             // went, so the canvas clears its hover.
             CustomEvent::PointerLeft => self.input.handle(&model, &Event::Pointer(PointerEvent::Moved), at),
             CustomEvent::CaptureLost => self.input.handle(&model, &Event::Pointer(PointerEvent::Lost), at),
-            CustomEvent::Key(key) => self.input.handle(&model, &Event::Key(key.clone()), at),
+            CustomEvent::Key(key) => {
+                let model = app.canvas_model().focus_policy(app.canvas_key_policy());
+                self.input.handle(&model, &Event::Key(key.clone()), at)
+            }
             CustomEvent::Placed => {
                 self.ticked = Some(moment.now);
                 // The sync that framed a new patch or level ran before the
