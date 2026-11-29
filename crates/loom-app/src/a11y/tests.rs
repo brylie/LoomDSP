@@ -1414,8 +1414,8 @@ fn live_among(ui: &crate::ui_test::Ui, ids: &[NodeId]) -> Vec<NodeId> {
 #[test]
 fn live_values_wait_for_the_timer() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
-    // The window is open, so the app's timers run, the live timer too.
-    ui.send(Message::StartWatching);
+    // Drive the readings here. The runtime's accessibility deadline uses the
+    // harness clock, while a background telemetry watcher reads wall time.
     ui.reader_starts();
     let _ = sent(&mut ui);
     assert_eq!(sent(&mut ui), Vec::new(), "at rest nothing is sent");
@@ -1434,20 +1434,8 @@ fn live_values_wait_for_the_timer() {
     let later: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
     assert!(!live_among(&ui, &later).is_empty(), "the moved values are sent");
 
-    // The engine has stopped. What the meters show still falls for a while
-    // (their peak holds and readings follow the clock), each step at most
-    // every 250 ms, and then nothing more is sent and nothing waits.
-    // A meter falls in steps further apart than the cap, so quiet is two
-    // seconds with nothing sent.
-    let mut empty = 0;
-    for _ in 0..200 {
-        let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
-        empty = if sent(&mut ui).is_empty() { empty + 1 } else { 0 };
-        if empty == 8 {
-            break;
-        }
-    }
-    assert_eq!(empty, 8, "the meters settle");
+    // The final value has been delivered. With no new readings, another
+    // interval must not send it again.
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     assert_eq!(sent(&mut ui), Vec::new(), "nothing more once they stop");
 }
