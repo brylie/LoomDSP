@@ -341,6 +341,46 @@ fn refresh_replaces_a_differing_copy_and_keeps_exposed_values_by_name() {
     assert_eq!(node.descriptor.saved_values(&node.params)[gain], 0.25);
 }
 
+/// Preparing a patch at its exact slot limit succeeds with one queue entry.
+/// If the refreshed definition needs one more slot, the stored copy gets its own engine.
+#[test]
+fn prepare_at_the_slot_limit_batches_startup_and_retries_a_larger_link() {
+    let stored = patch(LINKED);
+    let normal = stored
+        .clone()
+        .prepare(registry(), EngineConfig::default(), None)
+        .unwrap();
+    let slots = normal.parts.controller.config().max_modules - normal.parts.controller.free_module_slots();
+    let config = EngineConfig {
+        command_capacity: 1,
+        max_modules: slots,
+        ..EngineConfig::default()
+    };
+    let mut library = library(&[("Voices/Voice.ron", VOICE)]);
+    let voice = library.get_mut("Voices/Voice.ron").unwrap();
+    let mut extra = voice.modules.iter().find(|module| module.id == 4).unwrap().clone();
+    extra.id = 6;
+    voice.modules.push(extra);
+
+    let mut prepared = stored.clone().prepare(registry(), config, Some(&library)).unwrap();
+    assert_eq!(prepared.patch, stored);
+    assert_eq!(prepared.parts.controller.free_module_slots(), 0);
+    assert_eq!(prepared.parts.engine.rendered_frames(), 0);
+    assert!(
+        matches!(&prepared.notes[..], [LoadWarning::LibraryNotUsed { reason }] if reason.contains("too many modules"))
+    );
+    // The schedule is already installed and the queue has room for a live command.
+    prepared.parts.controller.set_running(false).unwrap();
+    let mut expected = normal.parts;
+    expected.controller.set_running(false).unwrap();
+    let mut actual_audio = [0.0; 128];
+    let mut expected_audio = [0.0; 128];
+    prepared.parts.engine.process(&mut actual_audio, &mut [0.0; 128]);
+    expected.engine.process(&mut expected_audio, &mut [0.0; 128]);
+    assert!(expected_audio.iter().any(|&sample| sample != 0.0));
+    assert_eq!(actual_audio, expected_audio);
+}
+
 /// A library file equal to the stored copy changes nothing and says
 /// nothing, whatever keys its nested definitions have.
 #[test]

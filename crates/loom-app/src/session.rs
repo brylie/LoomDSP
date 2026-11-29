@@ -152,6 +152,9 @@ pub(crate) struct EngineLink {
 /// A session just built, and what `App::settle_session` needs to finish it.
 pub(crate) struct Started {
     pub(crate) session: PatchSession,
+    /// A selected audio device opened but refused the stream. At boot the
+    /// engine can stay idle. Open uses the reason to restore the previous patch.
+    pub(crate) start_error: Option<String>,
     /// The rig had no MIDI inputs open yet.
     pub(crate) first_midi: bool,
     /// Why the recording ended, if the new stream refused it.
@@ -191,6 +194,7 @@ impl PatchSession {
             notes,
         } = loaded;
         let mut recording_stopped = None;
+        let mut start_error = None;
 
         // Every MIDI input plays the patch, and the "Hold note" button works
         // alongside them, so a keyboard is never hidden behind another port.
@@ -203,16 +207,19 @@ impl PatchSession {
                 let label = format!("{} at {} Hz", output.name(), output.sample_rate());
                 rig.output.playing = (!playback.is_fake()).then(|| devices::Playing::of(&output));
                 let refused = rig.output.record_into(&mut output);
-                match output.start(engine) {
+                match rig.start_stream(output, engine) {
                     Ok(audio) => {
                         if let Some(e) = refused {
                             recording_stopped = Some(rig.output.end_recording(&e));
                         }
                         (Some(audio), Some(midi), label, None)
                     }
-                    Err(e) => {
+                    Err(failed) => {
+                        let (engine, reason) = *failed;
                         rig.output.playing = None;
-                        (None, None, format!("no audio ({})", e.error), Some(e.engine))
+                        let label = format!("no audio ({reason})");
+                        start_error = Some(reason);
+                        (None, None, label, Some(engine))
                     }
                 }
             }
@@ -278,6 +285,7 @@ impl PatchSession {
         };
         Started {
             session,
+            start_error,
             first_midi,
             recording_stopped,
             fresh,

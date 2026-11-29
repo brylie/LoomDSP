@@ -100,7 +100,7 @@ impl EngineConfig {
     }
 }
 
-/// Counters the engine updates and the control thread reads.
+/// Counters the engine and its MIDI sender update and the control thread reads.
 #[derive(Debug, Default)]
 pub struct EngineStats {
     /// Buffers processed.
@@ -109,8 +109,12 @@ pub struct EngineStats {
     pub command_drains: AtomicU64,
     /// Schedules swapped in.
     pub schedule_swaps: AtomicU64,
-    /// MIDI events dropped because the per-buffer list was full.
+    /// Mapped control changes dropped because the per-buffer list was full.
     pub dropped_midi: AtomicU64,
+    /// MIDI events refused at ingress before they could reach the audio thread.
+    pub dropped_midi_ingress: AtomicU64,
+    /// Note offs retained after the MIDI ingress queue filled.
+    pub deferred_midi_releases: AtomicU64,
     /// Effective tempo in BPM, encoded as f64 bits.
     pub transport_tempo: AtomicU64,
     /// The selected MIDI clock is free running after a loss.
@@ -284,6 +288,9 @@ pub struct Engine {
     restart_fade: Option<Consumer<()>>,
     garbage: Producer<Garbage>,
     midi_in: Consumer<MidiEvent>,
+    midi_position: u64,
+    release_cursor: crate::midi::releases::Cursor,
+    midi_releases: Arc<crate::midi::releases::Releases>,
     midi_config_in: Consumer<Box<crate::MidiConfigTable>>,
     midi_config: crate::MidiConfigTimeline,
     midi: Vec<MidiEvent>,
@@ -339,16 +346,21 @@ pub struct Engine {
     stats: Arc<EngineStats>,
 }
 
+/// Engine-side endpoints for MIDI input, configuration, mapping feedback,
+/// and releases that survived queue pressure.
+pub(crate) struct MidiChannels {
+    pub input: Consumer<MidiEvent>,
+    pub config: Consumer<Box<crate::MidiConfigTable>>,
+    pub feedback: Arc<MidiFeedback>,
+    pub releases: Arc<crate::midi::releases::Releases>,
+}
+
 impl Engine {
     pub(crate) fn new(
         config: EngineConfig,
         commands: Consumer<Command>,
         garbage: Producer<Garbage>,
-        (midi_in, midi_config_in, midi_feedback): (
-            Consumer<MidiEvent>,
-            Consumer<Box<crate::MidiConfigTable>>,
-            Arc<MidiFeedback>,
-        ),
+        midi: MidiChannels,
         telemetry: TelemetrySender,
         (displays, live): (Arc<DisplayTable>, Arc<LiveTable>),
         (stats, panic_request): (Arc<EngineStats>, Arc<AtomicBool>),
@@ -362,12 +374,15 @@ impl Engine {
             commands,
             restart_fade: None,
             garbage,
-            midi_in,
-            midi_config_in,
+            midi_in: midi.input,
+            midi_position: 1,
+            release_cursor: crate::midi::releases::Cursor::new(),
+            midi_releases: midi.releases,
+            midi_config_in: midi.config,
             midi_config: crate::MidiConfigTimeline::new(config.midi_capacity),
             midi: Vec::with_capacity(config.midi_capacity),
             mapped_controls: Vec::with_capacity(config.midi_capacity.saturating_mul(2)),
-            midi_feedback,
+            midi_feedback: midi.feedback,
             midi_states: vec![ControlState::NONE; MIDI_CONTROLS].into_boxed_slice(),
             cc_serial: 0,
             feedback_sequence: 0,
@@ -1058,6 +1073,10 @@ impl Engine {
 
     fn collect_midi(&mut self, frames: usize) {
         self.midi.clear();
+        // No module can hear an event until there is a frame to play it on.
+        if frames == 0 {
+            return;
+        }
         while let Ok(mut config) = self.midi_config_in.pop() {
             self.midi_config.swap(&mut config);
             self.discard(Garbage::MidiConfig(config));
@@ -1076,13 +1095,27 @@ impl Engine {
             self.midi_config.begin_block(&self.midi);
             return;
         }
+        self.midi_releases.drain(
+            &mut self.release_cursor,
+            self.midi_position,
+            self.midi.capacity() - self.midi.len(),
+            |event| {
+                if self.input_notes.follow(&event) {
+                    self.midi.push(event);
+                }
+            },
+        );
         let last = frames.saturating_sub(1) as u32;
         // Releases share this buffer with ingress. Leave accepted events queued
         // once it fills, rather than consuming a note that cannot be delivered.
-        while self.midi.len() < self.midi.capacity() {
-            let Ok(mut event) = self.midi_in.pop() else {
+        // Snapshot the queue so a sender refilling it with events from a closed
+        // input cannot keep the callback reading events it will never deliver.
+        for _ in 0..self.midi_in.slots() {
+            if self.midi.len() == self.midi.capacity() {
                 break;
-            };
+            }
+            let mut event = self.midi_in.pop().expect("the event was in the ingress snapshot");
+            self.midi_position = crate::midi::releases::next_position(self.midi_position);
             if !self.input_notes.follow(&event) {
                 continue;
             }

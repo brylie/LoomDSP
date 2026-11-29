@@ -182,8 +182,13 @@ impl Stream {
 
     /// A stream refused to start: `engine` stays idle, and the label says why.
     pub fn refused(&mut self, engine: Engine, reason: &str) {
-        self.label = format!("no audio ({reason})");
+        self.output_unavailable(reason);
         self.idle = Some(engine);
+    }
+
+    /// Shows why a stopped device could not be reopened.
+    pub(crate) fn output_unavailable(&mut self, reason: &str) {
+        self.label = format!("no audio ({reason})");
     }
 
     /// Takes the playing stream to stop it. Its counters and load go.

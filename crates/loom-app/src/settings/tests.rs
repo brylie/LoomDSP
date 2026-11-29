@@ -790,12 +790,10 @@ fn a_device_that_fails_to_start_hands_back_to_the_old_one() {
 fn when_neither_device_starts_audio_is_off_and_nothing_is_saved() {
     let dir = folder("neither-starts");
     let fake = Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]);
-    // Fake A started at boot, which does not go through the host's
-    // start; it refuses only when it is started again.
-    fake.wont_start.borrow_mut().extend(["Fake A".into(), "Fake B".into()]);
     let fake = Rc::new(fake);
     let mut app = start(args(&dir), &fake);
     assert!(app.session.engine.stream.is_playing());
+    fake.wont_start.borrow_mut().extend(["Fake A".into(), "Fake B".into()]);
 
     change(&mut app, Change::Device(DeviceChoice::Named("Fake B".into())));
     assert_eq!(

@@ -8,6 +8,32 @@ impl Hierarchy {
     /// the definitions keep their exposed parameters and stored values,
     /// and the boundary cables become links.
     pub fn from_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
+        let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
+        // What the flattener added for modes, from the same ids, so a
+        // parameter write reaches every copy from the first edit on.
+        if !hierarchy.instances.is_empty() {
+            let mut scratch = hierarchy.ids.clone();
+            let flat = patch.flatten(registry, &mut scratch)?;
+            hierarchy.note_flat(&flat);
+        }
+        Ok(hierarchy)
+    }
+
+    /// Reads the editor hierarchy using the expansion already installed in the engine.
+    pub(crate) fn from_flat(
+        patch: &Patch,
+        graph: &Graph,
+        ids: FlatIds,
+        registry: &Registry,
+        flat: &crate::Flat,
+    ) -> Result<Self, PatchError> {
+        let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
+        hierarchy.note_flat(flat);
+        Ok(hierarchy)
+    }
+
+    /// Reads the authored levels and boundary cables shared by both loading paths.
+    fn read_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
         let mut hierarchy = Self::with_ids(ids);
         hierarchy.top_exposed = patch.exposed.clone();
         hierarchy.read_level(
@@ -23,13 +49,6 @@ impl Hierarchy {
             .difference(&hierarchy.direct_cables(patch))
             .cloned()
             .collect();
-        // What the flattener added for modes, from the same ids, so a
-        // parameter write reaches every copy from the first edit on.
-        if !hierarchy.instances.is_empty() {
-            let mut scratch = hierarchy.ids.clone();
-            let flat = patch.flatten(registry, &mut scratch)?;
-            hierarchy.note_flat(&flat);
-        }
         Ok(hierarchy)
     }
 

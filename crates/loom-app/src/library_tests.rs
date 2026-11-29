@@ -915,6 +915,36 @@ fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
     );
 }
 
+/// Recovery installs the saved voice and its wiring even if the linked
+/// file lost its audio output after the recovery copy was written.
+#[test]
+fn a_recovery_copy_keeps_its_linked_sound_and_connections() {
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let voice = insert(&mut ui, "Voice", true);
+    let app = ui.app_mut();
+    let lid = app.session.hierarchy.path_of(ModuleId(voice)).last();
+    let root = ModulePath::root();
+    assert!(app.change_hierarchy("connect", |hierarchy, _| {
+        hierarchy.connect(&root, (lid, "out".to_string()), (2, "in".to_string()));
+        Ok(())
+    }));
+    app.commit();
+    let saved = app.current_patch();
+    write(
+        &dir.0,
+        "Voices/Voice.ron",
+        &VOICE_FILE.replace("Some(\"out\")", "Some(\"other\")"),
+    );
+    assert!(app.replace(Source::Recovered(Box::new(saved.clone()))));
+    assert_eq!(app.current_patch(), saved);
+    assert_eq!(
+        app.session.hierarchy.library_of(ModuleId(voice)),
+        Some("Voices/Voice.ron")
+    );
+    assert!(app.session.document.load_notes().is_empty());
+}
+
 /// A library file that renamed a port still lets the patch open: the
 /// cable out of the old port goes, the status bar says what went, and the
 /// tile plays from the new file. A file whose fresh copy cannot play at

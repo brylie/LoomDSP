@@ -2706,6 +2706,7 @@ impl<A: App> Runtime<A> {
         self.counts.panels_changed += changed as u64;
         PANEL_BUILDS.fetch_add(changed as u64, std::sync::atomic::Ordering::Relaxed);
         let synced = self.panels.sync(view.built(self.view.as_ref()));
+        let text_changed = self.panels.update_texts(&view);
         self.counts.duplicate_keys += synced.dropped;
         self.view = Some(view);
         // A new order of panels, or a panel in another slot, is drawn
@@ -2714,7 +2715,7 @@ impl<A: App> Runtime<A> {
         if synced.composition {
             self.access.dirty = true;
         }
-        changed > 0 || synced.composition
+        changed > 0 || synced.composition || text_changed
     }
 }
 

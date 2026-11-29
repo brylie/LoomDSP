@@ -30,7 +30,8 @@ use loom_ui::access::{Access, Action, Role, Value};
 use loom_ui::{
     Align, Drag, Element, FieldEvent, Layer, Length, Padding, Select, SelectStyle, SlidePhase, Slider, View,
 };
-use loom_ui_core::{Color, Key, KeyEvent, UiId};
+use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The keys the card list takes before the cell inside it: the grid's
@@ -117,8 +118,14 @@ struct AddForm {
 /// One assignment's card.
 #[derive(Debug, Clone, PartialEq)]
 struct Card {
-    /// The row as the snapshot reports it.
-    row: super::MatrixRow,
+    /// The fields that determine the card's elements. Its range words
+    /// change independently, under this assignment's key.
+    id: u32,
+    on: bool,
+    name: String,
+    target_detail: Option<String>,
+    depth: f32,
+    has_range: bool,
     /// How the Source select's options differ from the panel's sources,
     /// when they do ([`row_sources`]).
     own_source: Option<OwnSource>,
@@ -126,8 +133,8 @@ struct Card {
     source: Option<usize>,
     /// The row's own target among the panel's targets.
     target: Option<usize>,
-    /// The Polarity select's options.
-    polarities: Vec<String>,
+    /// The polarity the source supplies, which determines the select's options.
+    source_polarity: loom_core::Polarity,
     /// The row's polarity among them.
     polarity: Option<usize>,
 }
@@ -195,12 +202,13 @@ impl App {
         if !self.matrix_ours() {
             return;
         }
-        view.panel_with(matrix_id(), Layer::Panels, &self.matrix_panel_model(), build);
+        let (panel, ranges) = self.matrix_panel_model();
+        view.panel_with_texts(matrix_id(), Layer::Panels, panel, build, ranges);
     }
 
     /// What the matrix's panel is built from: its rows, the options of
     /// their selects, and the colours of the style tokens.
-    fn matrix_panel_model(&self) -> Panel {
+    fn matrix_panel_model(&self) -> (Panel, BTreeMap<IdKey, String>) {
         let mut small = crate::style::select();
         small.text = style::SMALL_TEXT;
         small.padding_y = 1.0;
@@ -223,9 +231,10 @@ impl App {
         let model = self.matrix_model();
         let base = sources(graph, &self.session.hierarchy, &self.session.level);
         let all_targets = targets(graph, &self.session.hierarchy, &self.session.level);
+        let mut ranges = BTreeMap::new();
         let cards = model
             .rows
-            .iter()
+            .into_iter()
             .filter_map(|row| {
                 let a = graph.assignment(AssignmentId(row.id))?;
                 // Where the row's source sits among `row_sources`, worked
@@ -252,15 +261,24 @@ impl App {
                 let own = row.source_polarity;
                 let polarities = PolarityChoice::options(own);
                 let now = PolarityChoice::of(a.polarity, own);
+                let has_range = row.range.is_some();
+                if let Some(range) = row.range {
+                    ranges.insert(IdKey::from(row.id), range);
+                }
                 Some(Card {
-                    row: row.clone(),
+                    id: row.id,
+                    on: row.on,
+                    name: format!("Modulation from {} to {}", row.source, row.target),
+                    target_detail: row.target_detail,
+                    depth: row.depth,
+                    has_range,
                     source: Some(at),
                     own_source,
                     target: all_targets
-                        .iter()
-                        .position(|t| (t.module, t.param) == (a.target, a.param)),
+                        .binary_search_by_key(&(a.target, a.param), |t| (t.module, t.param))
+                        .ok(),
                     polarity: polarities.iter().position(|choice| *choice == now),
-                    polarities: polarities.iter().map(ToString::to_string).collect(),
+                    source_polarity: own,
                 })
             })
             .collect();
@@ -271,7 +289,7 @@ impl App {
                 .as_ref()
                 .and_then(|t| all_targets.iter().position(|o| o == t)),
         });
-        Panel {
+        let panel = Panel {
             filter: model.filter.clone(),
             selected_only: model.selected_only,
             sort: model.sort,
@@ -282,7 +300,8 @@ impl App {
             selected: model.selected,
             edit: model.edit.as_ref().map(|edit| (edit.id.0, edit.depth.clone())),
             looks,
-        }
+        };
+        (panel, ranges)
     }
 
     /// The matrix's stops as Tab meets them, while its panel owns the
@@ -693,8 +712,7 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
 /// the depth slider and its field; and the span it adds.
 fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let looks = panel.looks;
-    let row = &card.row;
-    let chosen = panel.selected == Some(row.id);
+    let chosen = panel.selected == Some(card.id);
     let cell = |name: &'static str, options: Arc<[String]>, at: Option<usize>| {
         Element::select(Select::shared(name, options, at, looks.cell).in_cell())
     };
@@ -703,16 +721,16 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     // wider system font, never pushes Polarity or × past the column.
     let narrowing = |element: Element| element.width(Length::FILL).min_width(0.0).clip();
     let mut target = narrowing(cell("Target", panel.targets.clone(), card.target)).key("target");
-    if let Some(detail) = &row.target_detail {
+    if let Some(detail) = &card.target_detail {
         target = target.hover_text(detail.clone());
     }
     let depth_text = match &panel.edit {
-        Some((id, draft)) if *id == row.id => draft.clone(),
-        _ => modulation::depth_text(row.depth),
+        Some((id, draft)) if *id == card.id => draft.clone(),
+        _ => modulation::depth_text(card.depth),
     };
-    let mut depth = Access::new(Role::Slider, "Depth")
+    let depth = Access::new(Role::Slider, "Depth")
         .value(Value::Number {
-            value: f64::from((row.depth * 100.0).round()),
+            value: f64::from((card.depth * 100.0).round()),
             min: -100.0,
             max: 100.0,
             step: Some(1.0),
@@ -720,12 +738,9 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .action(Action::Increment)
         .action(Action::Decrement)
         .action(Action::SetValue);
-    if let Some(range) = &row.range {
-        depth = depth.description(range.clone());
-    }
     let mut lines = vec![
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, row.on).key("on"),
+            Element::checkbox("On", style::SMALL_TEXT, card.on).key("on"),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             Element::text("×", style::CONTROL_TEXT)
                 .padding(Padding::symmetric(0.0, 6.0))
@@ -740,9 +755,16 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         Element::row([
             Element::text("→", style::SMALL_TEXT).colour(looks.quiet),
             target,
-            cell("Polarity", card.polarities.clone().into(), card.polarity)
-                .width(Length::Shrink)
-                .key("polarity"),
+            cell(
+                "Polarity",
+                PolarityChoice::options(card.source_polarity)
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect(),
+                card.polarity,
+            )
+            .width(Length::Shrink)
+            .key("polarity"),
         ])
         .spacing(4.0)
         .padding(Padding::symmetric(0.0, 4.0))
@@ -752,14 +774,15 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             // One percent of the depth a step: the slider's travel spans
             // depth -1 to 1.
             Element::slider(
-                Slider::new((row.depth + 1.0) / 2.0)
+                Slider::new((card.depth + 1.0) / 2.0)
                     .centred()
                     .key_step(0.005)
                     .fine_key_step(0.0005)
                     .drag(Drag::Step(0.005)),
             )
             .key("depth")
-            .access(depth),
+            .access(depth)
+            .described_by_text(card.id),
             Element::field(depth_text, style::SMALL_TEXT)
                 .padding(Padding::all(1.0))
                 .background(looks.field.fill)
@@ -774,14 +797,13 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL),
     ];
-    if let Some(range) = &row.range {
+    if card.has_range {
         lines.push(
-            Element::text(range.clone(), style::SMALL_TEXT)
+            Element::bound_text(card.id, style::SMALL_TEXT)
                 .colour(looks.quiet)
                 .padding(Padding::symmetric(0.0, 4.0)),
         );
     }
-    let name = format!("Modulation from {} to {}", row.source, row.target);
     Element::column(lines)
         .spacing(2.0)
         .padding(6.0)
@@ -789,8 +811,12 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .background(looks.card_fill)
         .border(style::RULE, if chosen { looks.chosen } else { looks.card_border })
         .radius(style::CARD_RADIUS)
-        .key(row.id)
-        .access(Access::new(Role::ListItem, name).position_in_set(at).size_of_set(count))
+        .key(card.id)
+        .access(
+            Access::new(Role::ListItem, card.name.clone())
+                .position_in_set(at)
+                .size_of_set(count),
+        )
 }
 
 /// A button in `role`, keyed `key`, showing `label`, named `name`.

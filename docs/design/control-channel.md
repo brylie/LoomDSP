@@ -240,6 +240,7 @@ The `snapshot` reply gets a second field, `audio`, next to `snapshot`. It reads 
 | `stream_errors` | Errors the backend reported since the stream started, except `start_overloads`. The stats bar counts these as dropouts |
 | `start_overloads` | Overload notices that came before the stream's first callback. They drop no audio and are not dropouts ([panels.md](panels.md#audio-load-and-dropouts-in-the-stats-bar)) |
 | `overruns` | Callbacks that took longer than their buffer |
+| `midi` | Counts for the current engine, including when audio is idle. `dropped_ingress` counts refused events. `deferred_releases` counts note offs retained when the MIDI input queue filled. |
 | `input` | The audio input stream: `device` (the open stream's name, or `null`) and `state` ([#535](https://github.com/brylie/LoomDSP/issues/535), table below). Present whether or not an output plays |
 
 | `input.state` | What it means |

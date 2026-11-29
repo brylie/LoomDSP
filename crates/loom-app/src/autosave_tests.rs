@@ -378,7 +378,7 @@ fn a_copy_that_does_not_load_is_kept() {
     assert_eq!(fs::read_to_string(crashed.join("patch.ron")).unwrap(), unknown, "kept");
 }
 
-/// A restored patch names its unknown module once in the status bar.
+/// Restore retains its unknown-module warning and details such as adjusted control ranges.
 #[test]
 fn restore_reports_unknown_modules() {
     let setup = Setup::new("unknown-module");
@@ -387,7 +387,10 @@ fn restore_reports_unknown_modules() {
     drop(app);
     fs::write(
         crashed.join("patch.ron"),
-        r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [PatchModule(id: 1, kind: "future.effect@1")])"#,
+        r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [
+            PatchModule(id: 1, kind: "future.effect@1"),
+            PatchModule(id: 2, kind: "loom.math.mul@1", params: {"gain": 5.0}, ranges: {"gain": (-0.1, 0.1)}),
+        ])"#,
     )
     .unwrap();
     let mut answer = Answer::new(Choice::Restore);
@@ -398,6 +401,12 @@ fn restore_reports_unknown_modules() {
         "{}",
         app.alerts.status()
     );
+    assert!(
+        app.alerts.status().contains("does not hold its value"),
+        "{}",
+        app.alerts.status()
+    );
+    assert!(app.alerts.status().contains("no Transport"), "{}", app.alerts.status());
     let message = app.alerts.status().to_string();
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::Move {
         ids: vec![1],

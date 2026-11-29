@@ -2138,9 +2138,16 @@ fn the_snapshot_sees_a_device_stop_calling_back() {
     assert_eq!(started["stream_errors"], json!(0));
     assert_eq!(started["start_overloads"], json!(0));
 
+    let midi = app.session.engine.midi.as_ref().unwrap();
+    let cc = MidiEvent::control_change(0, 0, 7, 64);
+    let capacity = app.session.controller.config().midi_capacity;
+    let full = (0..=capacity).any(|_| !loom_host_desktop::send_midi(midi, cc));
+    assert!(full, "the stopped stream leaves the MIDI queue full");
+    assert!(loom_host_desktop::send_midi(midi, MidiEvent::note_off(0, 0, 60)));
     let stalled = audio(run(&mut app, r#"{"cmd": "snapshot"}"#));
     assert_eq!(stalled["callbacks"], json!(STALL_AFTER));
     assert_eq!(stalled["advanced"], json!(false));
+    assert_eq!(stalled["midi"], json!({"dropped_ingress": 1, "deferred_releases": 1}));
     // The line still says it plays: only the counters show the stall.
     assert!(
         app.playing_line().starts_with("Playing on \"Stuck\""),

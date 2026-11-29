@@ -87,6 +87,66 @@ fn play_line_fits_50_columns_for_ordinary_values() {
     assert!(line.chars().count() <= 50, "{line}");
 }
 
+/// A device must render during the rehearsal and keep going through every
+/// observed interval, including when it dies without a reported xrun.
+#[test]
+fn a_live_stress_run_requires_continuing_audio() {
+    let mut stats = StatsSnapshot {
+        callbacks: 1,
+        frames: 128,
+        ..Default::default()
+    };
+    let mut run = StressProgress::new(stats.frames);
+    assert!(!run.passed(&stats, 0));
+    stats.frames += 128;
+    run.observe(stats.frames, Duration::from_millis(400));
+    assert!(run.passed(&stats, 0));
+    stats.is_dead = true;
+    assert!(!run.passed(&stats, 0));
+    stats.is_dead = false;
+    run.observe(stats.frames, Duration::from_millis(1000));
+    assert!(run.passed(&stats, 0));
+    run.observe(stats.frames, Duration::from_millis(1400));
+    run.observe(stats.frames, Duration::from_millis(1450));
+    assert_eq!(run.stalls, 1);
+    stats.frames += 128;
+    run.observe(stats.frames, Duration::from_millis(1500));
+    assert!(
+        !run.passed(&stats, 0),
+        "a later recovery keeps the earlier stall on record"
+    );
+}
+
+/// A stream that rendered before the rehearsal and then stopped must fail the live command.
+#[test]
+fn a_previously_playing_stream_fails_the_live_rehearsal_when_it_stops() {
+    let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+    let tape = loom_host_desktop::Tape::new();
+    let audio = AudioOutput::stepped(48_000, 128, &tape).start(parts.engine).unwrap();
+    tape.step(128);
+    let live = Live {
+        stats: audio.stats().clone(),
+        audio,
+        _midi: Vec::new(),
+        controller: parts.controller,
+    };
+    assert_eq!(live.stats.snapshot().frames, 128);
+    assert_eq!(
+        stress_stream(live, Duration::from_secs(1), 2.0).unwrap(),
+        ExitCode::FAILURE
+    );
+}
+
+/// A stress rehearsal needs a finite rate and enough time to render audio.
+#[test]
+fn an_empty_stress_rehearsal_is_rejected() {
+    for (flag, value) in [("--seconds", "0"), ("--seconds", "NaN"), ("--rate", "inf")] {
+        assert!(Cli::try_parse_from(["loom", "stress", "test.ron", flag, value]).is_err());
+    }
+    let error = stress_offline(Path::new("test.ron"), 0.0001, 20.0, 60, OutputSafety::Off).unwrap_err();
+    assert!(error.to_string().contains("shorter than one audio buffer"));
+}
+
 /// The whole stress line fits in one row for an ordinary run: up to 99 s,
 /// 9,999 edits, and usual audio numbers. Extreme values may still wrap.
 #[test]
@@ -219,7 +279,7 @@ fn markdown_writes_then_checks() {
 #[test]
 fn live_midi_input_updates_a_mapping_in_the_played_patch() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/subtractive.ron");
-    let (_, mut parts) = load_engine(&path, EngineConfig::default(), None).unwrap();
+    let mut parts = load_engine(&path, EngineConfig::default(), None).unwrap().parts;
     let target = ModuleId(4);
     let param = parts
         .controller

@@ -831,7 +831,8 @@ impl App {
                 );
                 // An empty slot has no part to remove or put in its place
                 // (sub-patches.md, Empty slots).
-                if session.hierarchy.part_of_slot(ModuleId(module)).is_some() {
+                if let Some(part) = session.hierarchy.part_of_slot(ModuleId(module)) {
+                    items.extend(self.bound_slot_swaps(part.0));
                     items.push(own(
                         "Remove part",
                         Message::SwapSlot {
@@ -875,10 +876,13 @@ impl App {
                 let target = session.hierarchy.exposed_target(ModuleId(instance), index)?;
                 session.hierarchy.slot_of_part(target.module)
             });
-            if let Some(slot) = slot
-                && !slots.contains(&slot)
-            {
-                slots.push(slot);
+            // Its part can itself expose an empty slot. Keep the swaps
+            // for the part and also offer the slot the disabled control names.
+            let empty = session.hierarchy.exposed_empty_slot(ModuleId(instance), index);
+            for slot in [slot, empty].into_iter().flatten() {
+                if !slots.contains(&slot) {
+                    slots.push(slot);
+                }
             }
         }
         let mut items = Vec::new();

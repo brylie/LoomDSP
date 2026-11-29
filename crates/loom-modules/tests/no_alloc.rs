@@ -1087,3 +1087,42 @@ fn queued_mapped_controls_never_allocate_on_the_audio_thread() {
     assert_no_alloc(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
     assert_eq!(parts.controller.sync_midi(), [(target, 0)]);
 }
+
+/// Overflowed releases advance across callbacks without allocation, including
+/// when multiple keyboards have many releases due and only one event fits.
+#[test]
+fn deferred_midi_releases_never_allocate() {
+    let mut parts = create_engine(
+        loom_modules::registry(),
+        EngineConfig {
+            midi_capacity: 1,
+            ..EngineConfig::default()
+        },
+    );
+    let inputs = [loom_core::MidiInputId(1), loom_core::MidiInputId(63)];
+    for input in inputs {
+        parts.controller.open_midi_input(input).unwrap();
+        for (channel, note) in [(0, 0), (0, 127), (15, 127)] {
+            assert!(
+                parts
+                    .midi
+                    .send(MidiEvent::note_on(0, channel, note, 100).from_input(input))
+            );
+            parts.engine.process(&mut [0.0; 1], &mut [0.0; 1]);
+        }
+    }
+    assert!(parts.midi.send(MidiEvent::control_change(0, 0, 1, 0)));
+    for input in inputs {
+        for (channel, note) in [(0, 0), (0, 127), (15, 127)] {
+            assert_no_alloc(|| assert!(parts.midi.send(MidiEvent::note_off(0, channel, note).from_input(input))));
+        }
+    }
+    // New CC traffic keeps trying to fill the ordinary queue.
+    for _ in 0..16 {
+        parts.midi.send(MidiEvent::control_change(0, 0, 1, 0));
+        assert_no_alloc(|| parts.engine.process(&mut [0.0; 1], &mut [0.0; 1]));
+    }
+    for input in inputs {
+        assert_eq!(parts.engine.held_notes(input), Some(0));
+    }
+}

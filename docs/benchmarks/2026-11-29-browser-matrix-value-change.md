@@ -83,4 +83,4 @@ The matrix shows the same as before. The matrix tests pass, and the parity recor
 
 ## Remaining cost
 
-Remaining cost: [#963](https://github.com/brylie/LoomDSP/issues/963). The value change is 54 ms, above one frame, because the runtime builds and lays out the whole matrix panel when one card changes. Laying out only what changed, or building only the visible rows, is that issue's work (M3).
+At this point the 54 ms value change still rebuilt and laid out the matrix when one card changed. The follow-up for [#963](https://github.com/brylie/LoomDSP/issues/963) records the cost after updating the affected text in place. [Incremental layout measurements](2026-11-29-matrix-incremental-layout.md)

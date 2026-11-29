@@ -254,4 +254,16 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
         .unwrap();
     assert!(check.status.success());
     assert!(String::from_utf8_lossy(&check.stderr).contains("Updated from the library: Voice."));
+
+    // A file that parses but cannot be flattened leaves the rendered sound intact.
+    let changed = library.join("Voice.ron");
+    let invalid = std::fs::read_to_string(&changed).unwrap().replace(
+        "cables: [",
+        r#"exposed: [Exposed(name: "value", module: 99, param: "value")], cables: ["#,
+    );
+    std::fs::write(changed, invalid).unwrap();
+    let (sample, notes) = render(true);
+    assert_eq!(sample, 0.25);
+    assert!(notes.contains("The library's changes could not be used"), "{notes}");
+    assert!(!notes.contains("Updated from the library"), "{notes}");
 }

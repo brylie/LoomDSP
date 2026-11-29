@@ -79,7 +79,9 @@ fn modulated_patch_survives_a_twelve_hour_offline_soak() {
     const BLOCK: usize = 512;
     const BAR: usize = 2 * RATE;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/modulation.ron");
-    let (_, mut parts) = crate::load_engine(&path, EngineConfig::with_sample_rate(RATE as f32), None).unwrap();
+    let mut parts = crate::load_engine(&path, EngineConfig::with_sample_rate(RATE as f32), None)
+        .unwrap()
+        .parts;
     let bar = parts.controller.output_ref(ModuleId(10), "bar").unwrap();
     let probe = parts.controller.add_probe(bar, ProbeKind::Scope).unwrap();
     parts.controller.commit().unwrap();

@@ -261,8 +261,14 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
             };
             // Bound to an empty slot's role parameter: it says why it does
             // nothing (sub-patches.md, Empty slots).
-            let (description, note) = match empty_slot_behind(hierarchy, instance, index) {
-                Some(slot) => (format!("{slot} has no part. Swap one in from the tile's menu."), None),
+            let empty = hierarchy
+                .exposed_empty_slot(instance, index)
+                .and_then(|id| hierarchy.slot(id));
+            let (description, note) = match empty {
+                Some(slot) => (
+                    format!("{} has no part. Swap one in from the tile's menu.", slot.name()),
+                    None,
+                ),
                 None => (description, Some(note)),
             };
             WidgetView {
@@ -277,7 +283,7 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
                 },
                 hidden: false,
                 exposed: further.is_some(),
-                inert: empty_slot_behind(hierarchy, instance, index).is_some(),
+                inert: empty.is_some(),
             }
         })
         .collect();
@@ -289,17 +295,9 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
 /// (sub-patches.md, Empty slots). It keeps the key of a control, so its UI
 /// ID does not change while the slot is empty.
 pub fn is_inert(hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
-    empty_slot_behind(hierarchy, ModuleId(tile), widget).is_some()
-}
-
-/// The name of the empty slot the surface item `index` of the sub-patch
-/// tile `instance` is bound to, if it is bound to one: its control has
-/// nothing behind it until a part is swapped in.
-fn empty_slot_behind(hierarchy: &Hierarchy, instance: ModuleId, index: usize) -> Option<String> {
-    let exposed = hierarchy.definition_of(instance)?.exposed.get(index)?;
-    let slot = hierarchy.id_at(&hierarchy.path_of(instance), exposed.module)?;
-    let state = hierarchy.slot(slot)?;
-    state.part.is_none().then(|| state.name())
+    hierarchy
+        .exposed_empty_slot(ModuleId(part_tile(hierarchy, tile)), widget)
+        .is_some()
 }
 
 /// A surface with nothing on it: the tile shows its name and ports.
@@ -434,7 +432,7 @@ pub fn surface_values(
                 // Bound to an empty slot: drawn dimmed (sub-patches.md,
                 // Empty slots).
                 let nothing = WidgetValue {
-                    dimmed: empty_slot_behind(hierarchy, instance, index).is_some(),
+                    dimmed: hierarchy.exposed_empty_slot(instance, index).is_some(),
                     ..WidgetValue::default()
                 };
                 values.set(instance.0, index, nothing.clone());

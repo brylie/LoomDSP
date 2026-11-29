@@ -15,15 +15,6 @@ use std::time::Instant;
 /// save: at the top level, or on a tile that is not one.
 pub(crate) const SAVE_TO_LIBRARY_INSIDE: &str = "Save to library works on a sub-patch: open one, or use its tile menu";
 
-/// Why the patch was not replaced. Nothing changed.
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum NotReplaced {
-    /// Audio plays now, and the new patch would have no device to play on.
-    NoDevice(String),
-    /// The patch did not load.
-    NotLoaded(String),
-}
-
 impl App {
     /// The name of the patch as the title shows it, without the mark.
     pub(crate) fn patch_name(&self) -> String {
@@ -384,10 +375,7 @@ impl App {
                 }
                 return true;
             }
-            Err(NotReplaced::NoDevice(e)) => format!(
-                "Could not open the patch: the audio device is not available ({e}). The current patch is unchanged."
-            ),
-            Err(NotReplaced::NotLoaded(e)) => format!("Could not open the patch: {e}. The current patch is unchanged."),
+            Err(e) => format!("Could not open the patch: {e}. The current patch is unchanged."),
         };
         self.show_error(&message);
         self.alerts.error(alerts::Cause::File, message);
@@ -397,7 +385,7 @@ impl App {
     /// Replaces the patch as [`App::replace`] does, but says nothing when
     /// it cannot: the caller words why, as a restore does (`dialogs.rs`).
     /// On success, returns whether the replacement discarded a pending drop.
-    pub(crate) fn try_replace(&mut self, source: Source) -> Result<bool, NotReplaced> {
+    pub(crate) fn try_replace(&mut self, source: Source) -> Result<bool, String> {
         // Choosing the device does not start a stream, so the old patch keeps
         // playing. The engine is built at the rate of the device that will
         // play it.
@@ -417,7 +405,7 @@ impl App {
         };
         // Playing now and no device to play on afterwards: keep what plays.
         if let (Err(e), true) = (&output, self.session.engine.stream.is_playing()) {
-            return Err(NotReplaced::NoDevice(e.clone()));
+            return Err(format!("the audio device is not available ({e})"));
         }
         let sample_rate = output
             .as_ref()
@@ -427,20 +415,19 @@ impl App {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let loaded = match Loaded::read(config, self.test_modules, source, &self.rig.library()) {
-            Ok(loaded) => loaded,
-            Err(e) => return Err(NotReplaced::NotLoaded(e)),
-        };
-        // Nothing can fail from here: fade the old engine out and free the
-        // audio device before the new engine takes it. MIDI inputs stay
-        // open and move to the new engine.
+        let loaded = Loaded::read(config, self.test_modules, source, &self.rig.library())?;
+        // A device can still refuse to start. Keep the old document and its
+        // undo history until audio has accepted the replacement.
+        let was_playing = self.session.engine.stream.is_playing();
+        let previous_output = self.rig.output.playing.clone();
         self.stop_audio();
         self.session.engine.midi = None;
-        self.generation += 1;
-        self.alerts.begin_patch(loaded.status());
+        let generation = self.generation + 1;
+        let status = loaded.status();
         let output_safety = self.session.engine.stream.output_safety();
         let Started {
             session,
+            start_error,
             first_midi,
             recording_stopped,
             fresh,
@@ -448,11 +435,27 @@ impl App {
             loaded,
             output,
             sample_rate,
-            self.generation,
+            generation,
             playback,
             output_safety,
             &mut self.rig,
         );
+        if let Some(reason) = start_error.filter(|_| was_playing) {
+            drop(session);
+            let state = match self.restore_output(previous_output.as_ref()) {
+                Ok(()) => "The previous output restarted".to_owned(),
+                Err(restore) => {
+                    self.session.engine.holding = false;
+                    self.keep_engine_idle();
+                    self.session.engine.stream.output_unavailable(&restore);
+                    format!("Audio is off ({restore})")
+                }
+            };
+            self.sync_audio_input();
+            return Err(format!("the replacement audio stream failed ({reason}). {state}"));
+        }
+        self.generation = generation;
+        self.alerts.begin_patch(status);
         // Goes last, as the threads of the old engine's watchers end with it.
         let old = std::mem::replace(&mut self.session, session);
         self.a11y.patch_replaced();

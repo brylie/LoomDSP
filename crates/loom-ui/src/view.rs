@@ -14,8 +14,9 @@
 //! accessibility tree. `View` then gains the app's message type.
 
 use crate::element::Element;
-use loom_ui_core::UiId;
+use loom_ui_core::{IdKey, UiId};
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// A stacking level of the window, from the bottom.
@@ -58,6 +59,7 @@ struct Panel {
     layer: Layer,
     model: Box<dyn Model>,
     build: Option<Build>,
+    texts: BTreeMap<IdKey, String>,
 }
 
 /// The window, as one call to `view` describes it.
@@ -80,16 +82,23 @@ impl View {
     /// In a debug build, if another panel in this view already has `key`:
     /// a key names one panel, and comparing with the last view relies on it.
     pub fn panel<T: PartialEq + Clone + 'static>(&mut self, key: UiId, layer: Layer, model: &T) {
-        debug_assert!(
-            !self.panels.iter().any(|panel| panel.key == key),
-            "panel key {key} is used twice in one view"
-        );
-        self.panels.push(Panel {
+        self.push(Panel {
             key,
             layer,
             model: Box::new(model.clone()),
             build: None,
+            texts: BTreeMap::new(),
         });
+    }
+
+    /// Registers a panel under its unique key.
+    fn push(&mut self, panel: Panel) {
+        debug_assert!(
+            !self.panels.iter().any(|old| old.key == panel.key),
+            "panel key {} is used twice in one view",
+            panel.key
+        );
+        self.panels.push(panel);
     }
 
     /// Adds a panel, as [`View::panel`] does, whose elements `build` makes
@@ -106,16 +115,40 @@ impl View {
         model: &T,
         build: fn(&T) -> Element,
     ) {
-        self.panel(key, layer, model);
-        let panel = self.panels.last_mut().expect("the panel was just added");
-        panel.build = Some(Box::new(move |model| {
-            build(
-                model
-                    .as_any()
-                    .downcast_ref::<T>()
-                    .expect("a panel's builder takes its own model"),
-            )
-        }));
+        self.panel_with_texts(key, layer, model.clone(), build, BTreeMap::new());
+    }
+
+    /// Adds a panel with text values that can change independently of its
+    /// element tree. Its builder reads these by their panel-local keys with
+    /// [`Element::bound_text`] and [`Element::described_by_text`]. A changed
+    /// text is measured again at its real width.
+    pub fn panel_with_texts<T: PartialEq + 'static>(
+        &mut self,
+        key: UiId,
+        layer: Layer,
+        model: T,
+        build: fn(&T) -> Element,
+        texts: BTreeMap<IdKey, String>,
+    ) {
+        self.push(Panel {
+            key,
+            layer,
+            model: Box::new(model),
+            texts,
+            build: Some(Box::new(move |model| {
+                build(
+                    model
+                        .as_any()
+                        .downcast_ref::<T>()
+                        .expect("a panel's builder takes its own model"),
+                )
+            })),
+        });
+    }
+
+    /// The text values declared with each panel, in view order.
+    pub(crate) fn texts(&self) -> impl Iterator<Item = (&UiId, &BTreeMap<IdKey, String>)> {
+        self.panels.iter().map(|panel| (&panel.key, &panel.texts))
     }
 
     /// Each panel that has elements, in view order: its key, its layer,

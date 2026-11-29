@@ -21,22 +21,21 @@ impl Controller {
         param: usize,
         depth: f32,
     ) -> Result<AssignmentId, LoomError> {
-        self.check_output(source)?;
-        self.check_target(target, param)?;
+        self.add_assignment_with(Assignment {
+            source,
+            target,
+            param,
+            depth,
+            polarity: None,
+            enabled: true,
+        })
+    }
+
+    /// Stages a complete modulation assignment, including its initial polarity
+    /// and enabled state, for the next schedule commit.
+    pub fn add_assignment_with(&mut self, assignment: Assignment) -> Result<AssignmentId, LoomError> {
         let id = AssignmentId(self.next_assignment);
-        self.next_assignment += 1;
-        self.graph.assignments.insert(
-            id,
-            Assignment {
-                source,
-                target,
-                param,
-                depth: clamp_depth(depth),
-                polarity: None,
-                enabled: true,
-            },
-        );
-        self.mark_dirty();
+        self.restore_assignment(id, assignment)?;
         Ok(id)
     }
 
