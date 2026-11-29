@@ -617,3 +617,40 @@ fn a_cut_name_is_read_out_whole() {
         Some(target.as_str())
     );
 }
+
+/// A card whose own source the panel's list names differently, or does
+/// not list at all, gets the options `row_sources` gives: the source
+/// renamed in its place, or inserted there. Other cards share the panel's
+/// one list.
+#[test]
+fn a_cards_own_source_renames_or_joins_the_shared_options() {
+    let ui = matrix_open();
+    let panel = ui.app().matrix_panel_model();
+    let mut card = panel.cards.first().expect("a card").clone();
+    let shared = panel.sources.clone();
+    assert!(
+        Arc::ptr_eq(&card.sources(&shared), &shared),
+        "no own source shares the list"
+    );
+
+    card.own_source = Some(OwnSource {
+        at: 0,
+        label: "Renamed".to_string(),
+        inserted: false,
+    });
+    let renamed = card.sources(&shared);
+    assert_eq!(renamed.len(), shared.len());
+    assert_eq!(renamed[0], "Renamed");
+    assert_eq!(&renamed[1..], &shared[1..]);
+
+    card.own_source = Some(OwnSource {
+        at: 1,
+        label: "Inside a sub-patch".to_string(),
+        inserted: true,
+    });
+    let joined = card.sources(&shared);
+    assert_eq!(joined.len(), shared.len() + 1);
+    assert_eq!(joined[1], "Inside a sub-patch");
+    assert_eq!(joined[0], shared[0]);
+    assert_eq!(&joined[2..], &shared[1..]);
+}

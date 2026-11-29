@@ -17,6 +17,9 @@ use std::path::PathBuf;
 /// abstraction, or slot does, so the list shows only the generated entries.
 const ENTRY_PREFIX: &str = "zz-bench";
 
+#[cfg(test)]
+mod tests;
+
 impl Ui {
     /// Opens a patch of about `modules` generated modules, as `--generate`
     /// builds it, with no preferences file, audio, MIDI, or recovery copies.
