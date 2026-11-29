@@ -105,7 +105,7 @@ Scope:
 - How notes travel on cables (OQ-16): decided as per-voice signals in [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), so M3 builds note effects on a settled model. No spike was needed.
 - The catalogue's built M2 module types, among them Dynamics, EQ, Crossover, Euclidean rhythm, Random, Chance, Selector, and the voice modules, with their algorithms in `loom-dsp` ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
 - Patch authors, tags, and licence, and a browser for the user's own patches that filters by them (FR-FILE-08 to 10, FR-SHARE-06, ADR-0023, [specification](../design/patch-metadata.md)).
-- Our own UI layer on winit, wgpu, and AccessKit, in place of Iced ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). Still finishing.
+- Our own UI layer on winit, wgpu, and AccessKit, in place of Iced ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). Iced is gone (phase 4, P4 and P5); the final checks (P8) close #683.
 
 Exit criteria:
 - [x] A selection collapses into a sub-patch that nests, exposes parameters, and saves to the user library ([sub-patches specification](../design/sub-patches.md), [#51](https://github.com/brylie/LoomDSP/issues/51)).
@@ -184,7 +184,7 @@ Scope:
 - Prebuilt runtime that loads embedded patch data (ADR-0004).
 - CLAP export on top of `clack` (FR-NATIVE-01).
 - Our own VST3 adapter on top of the MIT-licensed SDK bindings, as a separate crate (FR-NATIVE-02, FR-SDK-06).
-- Plugin GUI embedding for Iced in a host window (OQ-13).
+- Plugin GUI embedding: a `loom-ui` driver on the host's window (OQ-13).
 - Standalone app export (FR-NATIVE-08).
 - LoomDSP host plugin (FR-NATIVE-06).
 - Latency reporting, licence notices (FR-GRAPH-08, FR-NATIVE-09).
@@ -200,7 +200,7 @@ Exit criteria:
 **Goal:** run in the browser, only if it can match the desktop experience. The main driver is education: students open a link and start patching with no install (Sanna, the educator).
 
 Go/no-go check before starting:
-- Does the chosen UI stack (Iced on wgpu/WebGPU) run the canvas at 60 fps in current browsers?
+- Does our UI layer (`loom-ui` on wgpu/WebGPU, with a web driver) run the canvas at 60 fps in current browsers?
 - Is the WASM engine fast enough for the reference patch inside an AudioWorklet?
 - Does someone in the community want to own this work?
 

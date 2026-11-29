@@ -17,7 +17,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 | OQ-09 | Block vs. per-sample processing | Hybrid: blocks for acyclic parts, per sample inside feedback loops. Validate with benchmarks in M0. | ADR-0002, NFR-PERF-08 |
 | OQ-10 | Project name | "LoomDSP" appears to be free (informal search). Do a formal trademark check before a 1.0 release. | |
 | OQ-12 | Maturity of `iced_nodegraph` | Not used for the canvas. Findings reported upstream as a courtesy. | ADR-0010 |
-| OQ-14 | Iced version churn | Settled (2026-11-09): churn is Iced's stated policy, so the app leaves Iced for our own UI layer, in phases. Until the last phase, Iced stays pinned and is upgraded once per release, in a dedicated issue. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
+| OQ-14 | Iced version churn | Closed (2026-11-29): churn is Iced's stated policy, so the app left Iced for our own UI layer, in phases (decided 2026-11-09). Iced is gone: the bridge went in phase 4, P4 ([#940](https://github.com/brylie/LoomDSP/pull/940)), the crates in P5 ([#957](https://github.com/brylie/LoomDSP/pull/957)), and `deny.toml` bans them. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
 | OQ-19 | What is a trigger? | An output is high for exactly one sample. Inputs count rising edges above 0.5, with no hysteresis, and the first frame counts as following a low one. A fixed 1 ms pulse was rejected, because close triggers would merge. | FR-SIG-06, ADR-0007 |
 | OQ-17 | Module data beyond parameters | Typed data slots (curve, pattern, buffer). Curves and patterns inline in the patch; audio as WAV files in a sidecar folder. Swapped in from the control thread. Undo covers player edits, not live recording. | FR-LIB-19, ADR-0032, [module data](../design/module-data.md) |
 | OQ-20 | How roles are named and versioned | Settled (2026-11-08): namespaced IDs with a version (`loom.role.filter@1`), each port and parameter required or optional. A new version only adds optional parameters, and a part fits a slot by role id. A part may fill several roles, and may map role names to its own. | FR-SDK-08, ADR-0017, [sub-patches](../design/sub-patches.md#roles) |
@@ -37,11 +37,14 @@ Each open item lists the options and a current leaning. Close an item by writing
 - **Leaning:** option 3. Writing audio backends for three platforms is a large project, and not where LoomDSP adds value early on. The adapter trait (NFR-PORT-02) keeps it replaceable.
 - Same review needed for MIDI I/O (`midir`, which is outside the RustAudio organisation; check its licence and contribution policy).
 
-### OQ-13. Embedding Iced in plugin windows
+<a id="oq-13-embedding-iced-in-plugin-windows"></a>
 
-- Plugins draw inside a window owned by the DAW. Iced normally creates its own window through `winit`.
-- `nice-plug-iced` shows this is possible, but it sits inside RustAudio and its AI policy.
-- **Action:** research when plugin export is scheduled (deferred). Since ADR-0041, embedding depends on our own `winit` shell rather than on Iced: the shell takes a parent window it is given as well as one it creates ([UI layer spec](../design/ui-layer.md#out-of-scope)). That shell could be another published primitive (FR-SDK-06).
+### OQ-13. Embedding the UI in plugin windows
+
+- Plugins draw inside a window owned by the DAW, and the DAW runs the event loop. The app's window shell (`loom_ui::shell`, on `winit`) creates its own window and runs its own loop, so it cannot be that driver.
+- Since ADR-0041 the question is ours, not a toolkit's: the runtime and the `App` trait name no `winit` type and take every event from a `Driver` ([UI layer spec](../design/ui-layer.md), section 2, rule 9), so a plugin driver can be added beside the shell, on the host's parent window and callbacks ([UI layer spec](../design/ui-layer.md#a-contract-for-every-app-built-on-loom-ui)). That driver could be another published primitive (FR-SDK-06).
+- Still open: what the plugin driver uses for its window and its GPU surface in each host, and whether AccessKit works inside a window the host owns (a follow-up of #683).
+- **Action:** a spike when plugin export is scheduled (deferred).
 - Trade-offs of leaving Iced for our own UI stack, and when to revisit: [research snapshot, 2026-11](../research/2026-11-own-ui-stack-tradeoffs.md).
 
 ### OQ-15. Looper recording
@@ -80,7 +83,7 @@ VCV Rack's ecosystem works because people can install modules without building t
 | R-06 | Single maintainer, limited time. | High | High | Small phases with usable results. Public backlog with contributor labels. AI-assisted development. |
 | R-07 | macOS signing and notarisation makes export hard for non-developers. | High | Medium | Document the process. Consider unsigned builds with clear instructions. |
 | R-08 | Building our own primitives (VST3 adapter, GUI embedding) adds maintenance load. | High | Medium | Only build what has no acceptable alternative. Keep each crate small, documented, and tested so others can help maintain it. |
-| R-09 | Building our own canvas (ADR-0010) takes much longer than estimated. | Medium | High | Iced keeps text, windowing, and ordinary widgets. Build a measured prototype first, with performance gates on the reference laptop. Keep the scope of the first version small. |
+| R-09 | Building our own canvas (ADR-0010) takes much longer than estimated. | Medium | High | Done: the canvas shipped (M1). At first Iced kept text, windowing, and ordinary widgets; since ADR-0041 our own UI layer does. Build a measured prototype first, with performance gates on the reference laptop. Keep the scope of the first version small. |
 | R-10 | Strict dependency rules leave a gap with no acceptable crate. | Medium | Medium | Licence rules are strict (Must). AI-policy preference is soft (Should). We can use a permissive crate even if we cannot contribute to it. |
 | R-11 | "Everything is a module" makes the library very large, and the project spreads thin. | High | High | Grow by phase, following the [module catalogue](module-catalogue.md). Prioritise modules for live performance. Build primitives, shared traits, and open abstractions instead of one fixed module per device (ADR-0017). Make the module SDK good enough that the community can add modules. |
 | R-12 | Note handling (OQ-16) is decided late and forces rework in modules already built. | Low | High | Decided in M2 (ADR-0038): per-voice signals, which the engine already runs as copies. No prototype was built, so the first M3 note effect is the test of the model. If it needs events, a superseding ADR adds an event cable kind beside per-voice signals, and nothing built on bundles changes. |
