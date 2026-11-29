@@ -4980,6 +4980,62 @@ fn a_focus_request_off_screen_reveals_the_tile() {
     assert_eq!(state.camera.zoom, zoom, "never zooms");
 }
 
+/// A tile revealed into the canvas's bottom-right corner is moved clear of
+/// the patch map floating there, not under it, by the cut of the view that
+/// pans the least (canvas-accessibility.md, section 6a, rule 42).
+#[test]
+fn a_tile_under_the_map_is_revealed_clear_of_it() {
+    let mut far = module(2, 1000.0);
+    far.position = Point::new(1000.0, 480.0);
+    far.panel = panel();
+    let mut near = module(3, 0.0);
+    near.panel = panel();
+    let scene = Scene::new(vec![far, near], Vec::new());
+    let none = BTreeSet::new();
+    let graph = MapGraph::default();
+    let map = MapView {
+        graph: &graph,
+        generation: 1,
+        auto: false,
+        text_size: 12.0,
+    };
+    // The canvas sits below the toolbar, so the map is placed in the
+    // window and the reveal works in the canvas's own coordinates.
+    let bounds = Rect::new(Point::new(0.0, 40.0), Size::new(800.0, 600.0));
+    let send = |canvas: &CanvasModel<'_>, state: &mut CanvasInput| {
+        let moment = Moment {
+            pointer: None,
+            bounds,
+            now: Instant::now(),
+        };
+        state.handle(canvas, &Event::Redraw, moment).events
+    };
+    let mut state = CanvasInput::default();
+    let at = |key, control| {
+        CanvasModel::new(&scene, &none)
+            .overview(Some(map))
+            .focus_request(key, control)
+    };
+    let _ = send(&at(1, Some((3, 0))), &mut state);
+    let zoom = state.camera.zoom;
+    let moved = send(&at(2, Some((2, 0))), &mut state);
+    assert!(
+        moved.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "{moved:?}"
+    );
+    let tile = scene.module(2).unwrap().bounds();
+    let start = state.camera.to_screen(Point::new(tile.x, tile.y));
+    let shown = Rect::new(start, Size::new(tile.width * zoom, tile.height * zoom));
+    let window = map.bounds(&scene, state.camera, bounds).expect("the map shows");
+    let drawn = Rect::new(Point::new(window.x - bounds.x, window.y - bounds.y), window.size());
+    assert!(!shown.intersects(drawn), "{shown:?} under {drawn:?}");
+    assert!(
+        shown.x >= 0.0 && shown.y >= 0.0 && shown.x + shown.width <= 800.0 && shown.y + shown.height <= 600.0,
+        "{shown:?}"
+    );
+    assert_eq!(state.camera.zoom, zoom, "never zooms");
+}
+
 /// A pointer press that moves the focus onto a control of a tile partly
 /// past the edge pans nothing, so the tile does not slide under the
 /// pointer; a key that moves it there afterwards does.

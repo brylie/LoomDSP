@@ -979,7 +979,12 @@ impl CanvasInput {
         let rect = tile.bounds();
         let part = widget.and_then(|widget| tile.widget_bounds(widget)).unwrap_or(rect);
         let view = Rect::new(Point::ORIGIN, bounds.size());
-        if self.camera.reveal(rect, part, view, crate::camera::REVEAL_MARGIN) {
+        let map = model
+            .map
+            .and_then(|map| map.bounds(model.scene, self.camera, bounds))
+            .map(|map| Rect::new(Point::new(map.x - bounds.x, map.y - bounds.y), map.size()));
+        if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
+            self.camera = camera;
             self.animation = None;
             out.emit(CanvasEvent::Camera(self.camera));
             out.redraw();
@@ -1243,3 +1248,40 @@ fn animated(base: Camera, size: Size, t: f32) -> Camera {
 
 #[cfg(test)]
 mod tests;
+
+/// Where the camera goes to show `tile` (and its focused `part`) in `view`,
+/// clear of the patch map floating over the canvas's corner, or `None` when
+/// no pan is needed (canvas-accessibility.md, section 6a, rule 42).
+///
+/// The map is a box in the bottom-right corner, so what it leaves free is
+/// not one rectangle. The full view is tried first; if the tile would then
+/// sit under the map, the view above the map and the view left of it are
+/// tried, and the one that pans less while keeping the tile clear wins. A
+/// tile no cut clears takes the cut that pans less.
+fn reveal_clear_of(camera: Camera, tile: Rect, part: Rect, view: Rect, map: Option<Rect>) -> Option<Camera> {
+    let margin = crate::camera::REVEAL_MARGIN;
+    let screen = |camera: Camera| {
+        let start = camera.to_screen(Point::new(tile.x, tile.y));
+        Rect::new(start, Size::new(tile.width * camera.zoom, tile.height * camera.zoom))
+    };
+    let try_view = |view: Rect| {
+        let mut moved = camera;
+        moved.reveal(tile, part, view, margin);
+        moved
+    };
+    let full = try_view(view);
+    let Some(map) = map.filter(|map| screen(full).intersects(*map)) else {
+        return (full != camera).then_some(full);
+    };
+    let above = Rect::new(view.position(), Size::new(view.width, (map.y - view.y).max(0.0)));
+    let left = Rect::new(view.position(), Size::new((map.x - view.x).max(0.0), view.height));
+    let distance = |moved: Camera| moved.origin.distance(camera.origin);
+    let mut cuts = [try_view(above), try_view(left)];
+    cuts.sort_by(|a, b| distance(*a).total_cmp(&distance(*b)));
+    let best = cuts
+        .iter()
+        .copied()
+        .find(|moved| !screen(*moved).intersects(map))
+        .unwrap_or(cuts[0]);
+    (best != camera).then_some(best)
+}
