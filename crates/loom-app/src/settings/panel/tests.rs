@@ -497,3 +497,67 @@ fn a_delayed_action_on_preferences_under_help_does_nothing() {
         "Preferences stays out of the tree under help"
     );
 }
+
+/// The device list's open list is reported inside Preferences, which owns
+/// the input: its options, the combo box's `controls` and active
+/// descendant, and a screen reader's Click on an option chooses it. With
+/// help over Preferences, the options are gone from the tree, and a
+/// delayed Click on one chooses nothing (ui-layer.md, section 7, rules 15,
+/// 24, and 32).
+#[test]
+fn the_device_list_opens_for_a_screen_reader_inside_preferences() {
+    let (_dir, mut ui, _) = open("list-reader", two_of_each());
+    let device = part_id("device");
+    let list = UiId::panel("loom-ui.select-list");
+    act(&mut ui, &device, Action::Expand, None);
+    let tree = ui.a11y_tree();
+    let combo = tree.node_by_id(&device);
+    assert_eq!(combo.expanded(), Some(true));
+    let controls: Vec<UiId> = combo.controls().into_iter().cloned().collect();
+    assert!(
+        controls.iter().any(|id| *id == list || id.is_under(&list)),
+        "the combo box controls its list: {controls:?}"
+    );
+    let active = combo.active_descendant().cloned().expect("a highlighted option");
+    assert!(active.is_under(&list), "{active}");
+    let options: Vec<(UiId, String)> = tree
+        .parts_under(&list)
+        .into_iter()
+        .filter_map(|id| {
+            let node = tree.node_by_id(&id);
+            (node.role() == KitRole::ListBoxOption).then(|| (id.clone(), node.name().unwrap_or("").to_string()))
+        })
+        .collect();
+    let (fake_b, _) = options
+        .iter()
+        .find(|(_, name)| name == "Fake B")
+        .cloned()
+        .unwrap_or_else(|| panic!("the options are read: {options:?}"));
+    ui.a11y_action(&fake_b, Action::Click);
+    assert_eq!(ui.app().rig.output.playing.as_ref().unwrap().device, "Fake B");
+    assert_eq!(ui.a11y_tree().node_by_id(&device).expanded(), Some(false));
+
+    act(&mut ui, &device, Action::Expand, None);
+    let tree = ui.a11y_tree();
+    let fake_a = tree
+        .parts_under(&list)
+        .into_iter()
+        .find(|id| tree.node_by_id(id).name() == Some("Fake A"))
+        .expect("Fake A is an option");
+    let fake_a = tree.node_by_id(&fake_a).node_id();
+    tap(&mut ui, Key::F1, Modifiers::NONE);
+    assert!(ui.app().overlays.help.is_some(), "F1 opened help");
+    assert!(!ui.a11y_tree().has_part_under(&list), "no option under help");
+    let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(accesskit::ActionRequest {
+        action: Action::Click,
+        target_tree: accesskit::TreeId::ROOT,
+        target_node: fake_a,
+        data: None,
+    }));
+    let _ = ui.redraw();
+    assert_eq!(
+        ui.app().rig.output.playing.as_ref().unwrap().device,
+        "Fake B",
+        "a delayed Click under help chooses nothing"
+    );
+}

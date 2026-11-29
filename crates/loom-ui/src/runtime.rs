@@ -616,6 +616,11 @@ impl<A: App> Runtime<A> {
             owner: self.app.access_owner(),
             app_focus: self.app.access_focus(),
             field_focused: self.focus.id().is_some_and(|id| self.panels.fields.has(id)),
+            list: self
+                .panels
+                .select
+                .as_ref()
+                .map(|open| (UiId::panel(crate::select::LIST_PANEL), open.id.clone())),
         }
     }
 

@@ -48,6 +48,7 @@ impl Made {
             owner: owner.map(|owner| owner.parse().expect("a UI ID")),
             app_focus: None,
             field_focused: false,
+            list: None,
         };
         build(parts, &mut self.ids)
     }
@@ -192,6 +193,7 @@ fn the_apps_focus_comes_before_the_runtimes_but_not_a_fields() {
             owner: None,
             app_focus: app.map(|id| id.parse().expect("a UI ID")),
             field_focused: field,
+            list: None,
         };
         let (tree, _) = build(parts, &mut made.ids);
         (tree.focus, a, b)
@@ -288,6 +290,7 @@ fn meter_parts(ids: &mut IdTable, value: &str) -> (Parts, NodeId) {
         owner: None,
         app_focus: None,
         field_focused: false,
+        list: None,
     };
     (parts, meter)
 }
