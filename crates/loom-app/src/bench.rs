@@ -198,12 +198,13 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
             let counts = RenderCounts::process();
             let causes = FrameCauses::process().since(first_causes);
             let cpu = process_cpu();
+            let panels = loom_ui::panel_builds();
             if end.is_some_and(|end| now >= end) {
                 let (from, at, cpu_from, panels_from) = settled.unwrap_or((start, first, first_cpu, first_panels));
                 let mut window = Window::new(first, at, counts, now - from);
                 window.causes = causes;
                 window.cpu = cpu_percent(cpu_from, cpu, now - from);
-                window.panel_builds = loom_ui::panel_builds() - panels_from;
+                window.panel_builds = panels - panels_from;
                 println!("final {}{}", line(&window), tree_part(tree));
                 let _ = tx.try_send(());
                 return;
@@ -211,9 +212,9 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
             let mut window = Window::new(first, last.1, counts, now - last.0);
             window.causes = causes;
             window.cpu = cpu_percent(last.2, cpu, now - last.0);
-            window.panel_builds = loom_ui::panel_builds() - first_panels;
+            window.panel_builds = panels - first_panels;
             println!("{}{}", line(&window), tree_part(tree));
-            settled.get_or_insert((now, counts, cpu, loom_ui::panel_builds()));
+            settled.get_or_insert((now, counts, cpu, panels));
             last = (now, counts, cpu);
             next += Duration::from_secs(1);
         }
