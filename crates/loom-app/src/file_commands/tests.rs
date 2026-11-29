@@ -97,6 +97,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         canvas_keys: _,
         // The `Ui` harness's.
         message_log: _,
+        no_watcher_threads: _,
         test_panels: _,
         generation,
         test_modules,

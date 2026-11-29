@@ -944,6 +944,11 @@ struct App {
     /// what ran. `None` in the app, so nothing is copied.
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) message_log: Option<Vec<Message>>,
+    /// A test's switch: the timers run once the window opens, but no
+    /// watcher thread starts, so the test hands in every reading itself,
+    /// at the harness's time, and nothing arrives on a thread's own clock.
+    #[cfg(test)]
+    pub(crate) no_watcher_threads: bool,
     /// The `loom-ui` panels a test adds to the window.
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) test_panels: Option<crate::test_panels::TestPanels>,

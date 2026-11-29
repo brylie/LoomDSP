@@ -188,6 +188,8 @@ impl App {
             canvas_keys: crate::canvas::CanvasKeys::default(),
             #[cfg(any(test, feature = "test-ui"))]
             message_log: None,
+            #[cfg(test)]
+            no_watcher_threads: false,
             #[cfg(any(test, feature = "test-ui"))]
             test_panels: None,
             generation,

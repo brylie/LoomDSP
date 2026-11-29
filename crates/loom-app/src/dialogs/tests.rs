@@ -257,6 +257,7 @@ fn restoring_a_patch_explains_a_pending_drop() {
 fn the_recovery_question_comes_before_a_timer() {
     let dir = TempDir::new("dialogs-offer-timer");
     let mut app = app();
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     app.drops.push(PathBuf::from("dropped.ron"));
     let _ = app.send(Message::Tick);

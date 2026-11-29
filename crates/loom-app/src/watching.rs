@@ -160,6 +160,10 @@ impl App {
         if !self.watching {
             return;
         }
+        #[cfg(test)]
+        if self.no_watcher_threads {
+            return;
+        }
         let audio = self.session.engine.stream.stats().map(|stats| audio_watch::Watch {
             stats: stats.clone(),
             engine: self.session.controller.stats().clone(),

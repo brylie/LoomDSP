@@ -1656,8 +1656,12 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
 /// it comes on screen it is sent again.
 #[test]
 fn live_values_off_screen_are_not_sent() {
-    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
-    // The window is open, so the app's timers run, the live timer too.
+    let mut app = app_with_every_widget();
+    // The window is open, so the app's timers run, but no watcher thread:
+    // the test hands in every reading at the harness's time, so none lands
+    // on a thread's own clock (as `live_values_wait_for_the_timer` does).
+    app.no_watcher_threads = true;
+    let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(Message::StartWatching);
     ui.reader_starts();
     let _ = sent(&mut ui);

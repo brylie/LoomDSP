@@ -12,9 +12,12 @@ use std::rc::Rc;
 /// The frame period of a display whose rate is not known.
 const FRAME: Duration = loom_ui::WindowState::FRAME;
 
-/// The app with its window open, so timers may run.
+/// The app with its window open, so timers may run. No watcher thread
+/// starts: these tests read the timers, and a thread's message could land
+/// in a send at any moment.
 fn open_app() -> App {
     let mut app = crate::tests::app();
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     app
 }
@@ -44,6 +47,7 @@ fn playing(name: &str) -> (TempDir, App) {
     };
     let mut app = App::boot_with(args, Rc::new(fake::Shared(host)));
     assert!(app.session.engine.stream.is_playing(), "{}", app.alerts.status());
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     (dir, app)
 }
@@ -123,6 +127,7 @@ fn timers_run_once_the_window_opens_and_follow_the_state() {
     assert_eq!(app.timers, Timers::default(), "nothing before the window opens");
     assert!(app.next_deadline().is_none());
 
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     let due = app.timers.due(Timer::DropsDone).expect("a drop is being collected");
     let deadline = app.next_deadline().expect("the timer is the deadline");
@@ -238,6 +243,7 @@ fn a_swap_fade_with_no_stream_does_not_tick() {
     ],
 )"#,
     );
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     assert!(!app.session.engine.stream.is_playing());
     let modules = app.session.controller.graph().nodes().count();
