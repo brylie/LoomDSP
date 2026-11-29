@@ -4817,3 +4817,48 @@ fn a_focus_effect_on_a_canvas_part_lands_on_it() {
         "a tile's focus effect is dropped"
     );
 }
+
+/// The canvas's converted parts are reused between sends while the canvas
+/// is untouched: a change to the stats bar alone sends no canvas node.
+/// A pan moves every tile, so the next send carries the moved bounds; and
+/// a tile keeps its node ID through both (ui-layer.md, section 7, rule 7).
+/// A debug build also checks each reuse against a fresh conversion.
+#[test]
+fn the_canvas_parts_are_reused_until_the_canvas_changes() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let tile = tile_id(4);
+    let node = ui.node_of(&tile);
+
+    ui.app_mut().alerts.say("saved");
+    let updates = sent(&mut ui);
+    assert!(!updates.is_empty(), "the status was sent");
+    for update in &updates {
+        for (id, _) in &update.nodes {
+            let ui_id = ui.ui_id_of(*id);
+            assert!(
+                !ui_id.as_ref().is_some_and(|id| id.is_under(&canvas_id())),
+                "a canvas node was sent with the status: {ui_id:?}"
+            );
+        }
+    }
+    assert_eq!(ui.node_of(&tile), node, "the tile keeps its node ID");
+
+    let bounds = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().node_by_id(&tile).bounds();
+    let before = bounds(&mut ui);
+    let over = ui.canvas().bounds.center();
+    ui.move_to(over);
+    ui.step(&[loom_ui_core::Event::Pointer(loom_ui_core::PointerEvent::Scrolled(
+        loom_ui_core::ScrollDelta::Pixels { x: 40.0, y: 0.0 },
+    ))]);
+    let updates = sent(&mut ui);
+    let moved = updates
+        .iter()
+        .flat_map(|update| update.nodes.iter())
+        .find(|(id, _)| *id == node)
+        .and_then(|(_, sent)| sent.bounds());
+    assert!(moved.is_some(), "the pan sent the tile's new bounds");
+    assert_ne!(moved, before, "they moved");
+    assert_eq!(ui.node_of(&tile), node, "and it keeps its node ID");
+}

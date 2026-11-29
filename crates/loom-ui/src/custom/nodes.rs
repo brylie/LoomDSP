@@ -298,6 +298,11 @@ impl<A: App> Panels<'_, A> {
         let before = self.window.custom_nodes.len();
         let customs = &*self.customs;
         self.window.custom_nodes.retain(|id, _| customs.is_custom(id));
+        self.window.custom_generation.retain(|id, _| customs.is_custom(id));
+        self.window
+            .part_cache
+            .borrow_mut()
+            .retain(|id, _| customs.is_custom(id));
         let mut changed = self.window.custom_nodes.len() != before;
         let panics = self.window.panics_on_mistakes();
         for (id, hosted) in &mut self.customs.elements {
@@ -377,6 +382,7 @@ impl<A: App> Panels<'_, A> {
             }
             if self.window.custom_nodes.get(id) != Some(&nodes.nodes) {
                 self.window.custom_nodes.insert(id.clone(), nodes.nodes);
+                *self.window.custom_generation.entry(id.clone()).or_insert(0) += 1;
                 changed = true;
             }
         }

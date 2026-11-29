@@ -35,6 +35,23 @@ pub fn tree_builds() -> u64 {
     BUILDS.load(Ordering::Relaxed)
 }
 
+/// How many nodes the builds converted afresh: panel elements' nodes and
+/// custom elements' parts not reused from the last conversion.
+pub(crate) static NODES_CONVERTED: AtomicU64 = AtomicU64::new(0);
+
+/// How many nodes the sends compared with what the screen reader had.
+static NODES_DIFFED: AtomicU64 = AtomicU64::new(0);
+
+/// How many nodes this process's tree builds converted afresh, and how
+/// many its sends compared with what the screen reader had: what a send
+/// costs, beside how many there were (`loom-app`'s `--measure-tree`).
+pub fn tree_nodes() -> (u64, u64) {
+    (
+        NODES_CONVERTED.load(Ordering::Relaxed),
+        NODES_DIFFED.load(Ordering::Relaxed),
+    )
+}
+
 /// What the runtime keeps for the tree between builds.
 #[derive(Debug, Default)]
 pub(crate) struct AccessTree {
@@ -52,11 +69,11 @@ pub(crate) struct AccessTree {
     /// When the live changes held back by the cap are next sent.
     pub(crate) live_due: Option<Instant>,
     /// What the last build read beyond the turn's own changes: how many
-    /// panel layouts and custom node builds there had been, and the
-    /// focused part. A layout the driver ran outside a turn
-    /// (`Runtime::parts`), or a focus move the app was not told of, moves
-    /// one, and the next send builds again.
-    pub(crate) built_from: Option<(u64, u64, Option<loom_ui_core::UiId>)>,
+    /// panel models had changed, and the focused part. A panel changed for
+    /// a layout the driver runs outside a turn (`Runtime::parts`), or a
+    /// focus move the app was not told of, moves one, and the next send
+    /// builds again.
+    pub(crate) built_from: Option<(u64, Option<loom_ui_core::UiId>)>,
 }
 
 impl AccessTree {
@@ -93,6 +110,25 @@ impl AccessTree {
     /// or below the input layer, wait for nothing.
     pub(crate) fn send(&mut self, parts: Parts, now: Instant) -> (TreeUpdate, Option<TreeUpdate>) {
         let live = parts.nodes.live.clone();
+        // A custom element's parts made from what was last sent, with the
+        // same input layer and owner, are what the screen reader has: they
+        // are left out of the diff, which thousands of canvas parts made the
+        // larger part of a send (section 7, rule 7).
+        let input = Some((parts.input, parts.owner.clone()));
+        let same_input = self.sent.input == input;
+        let unchanged: BTreeSet<NodeId> = parts
+            .nodes
+            .part_keys
+            .iter()
+            .filter(|(owner, key, _)| same_input && self.sent.parts.get(owner) == Some(key))
+            .flat_map(|(_, _, nodes)| nodes.iter().copied())
+            .collect();
+        let part_keys: BTreeMap<UiId, crate::window::order::PartKey> = parts
+            .nodes
+            .part_keys
+            .iter()
+            .map(|(owner, key, _)| (owner.clone(), key.clone()))
+            .collect();
         let (whole, mut held) = self.whole(parts);
         let moved: Vec<NodeId> = whole
             .nodes
@@ -112,7 +148,9 @@ impl AccessTree {
                 None => self.live_at = Some(now),
             }
         }
-        let changes = self.sent.changes(&whole, &held);
+        let changes = self.sent.changes(&whole, &held, &unchanged);
+        self.sent.parts = part_keys;
+        self.sent.input = input;
         (whole, changes)
     }
 
@@ -317,6 +355,12 @@ struct Sent {
     nodes: BTreeMap<NodeId, Node>,
     /// The node that had focus.
     focus: Option<NodeId>,
+    /// What each custom element's parts were made from when last sent, and
+    /// the input layer and owner then, which decide what is hidden: a send
+    /// with both the same leaves those parts out of its diff.
+    parts: BTreeMap<UiId, crate::window::order::PartKey>,
+    /// The input layer and the owner overlay at the last send.
+    input: Option<(Layer, Option<UiId>)>,
 }
 
 impl Sent {
@@ -333,10 +377,16 @@ impl Sent {
     /// children follow the tree even so, so every node an update adds has
     /// its parent there too. The
     /// first update holds every node and names the root.
-    fn changes(&mut self, whole: &TreeUpdate, held: &Held) -> Option<TreeUpdate> {
+    fn changes(&mut self, whole: &TreeUpdate, held: &Held, unchanged: &BTreeSet<NodeId>) -> Option<TreeUpdate> {
         let first = self.nodes.is_empty();
         let mut nodes = Vec::new();
         for (id, node) in &whole.nodes {
+            // What the screen reader has already, made from the same parts:
+            // nothing to compare (`AccessTree::send`).
+            if !first && unchanged.contains(id) && self.nodes.contains_key(id) {
+                continue;
+            }
+            NODES_DIFFED.fetch_add(1, Ordering::Relaxed);
             let known = self.nodes.get(id);
             // A held node keeps what it was last sent, but its children are
             // always the current ones: AccessKit needs a new child's parent

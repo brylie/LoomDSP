@@ -335,6 +335,7 @@ impl Window {
     /// the focus.
     pub(crate) fn access_nodes(&self, ids: &mut IdTable, scale: f32, focused: Option<&UiId>) -> AccessNodes {
         let mut out = AccessNodes::default();
+        self.part_keys.borrow_mut().clear();
         for key in &self.drawn {
             let record = &self.records[key];
             if record.parent.is_some() {
@@ -349,6 +350,13 @@ impl Window {
         out.focus = focused
             .and_then(|id| self.focus_node(id))
             .map(|id| NodeId(ids.number(id)));
+        out.part_keys = std::mem::take(&mut *self.part_keys.borrow_mut());
+        // A cached element this build did not reach had its IDs swept by
+        // the table after it, so its parts' node IDs may name nothing now:
+        // it is converted again when it is next reached.
+        self.part_cache
+            .borrow_mut()
+            .retain(|owner, _| out.part_keys.iter().any(|(used, _, _)| used == owner));
         out
     }
 
@@ -536,6 +544,7 @@ impl Window {
                 let children = runs
                     .as_ref()
                     .map_or_else(Vec::new, |runs| runs.iter().map(|(id, _)| *id).collect());
+                crate::access_tree::NODES_CONVERTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 made.push((node_id, node, children));
                 for (run, node) in runs.into_iter().flatten() {
                     made.push((run, node, Vec::new()));
@@ -609,6 +618,7 @@ impl Window {
 }
 
 /// One part's node, as [`part_nodes`] makes it.
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Part {
     pub(crate) id: NodeId,
     pub(crate) node: Node,
@@ -617,6 +627,28 @@ pub(crate) struct Part {
     pub(crate) top: bool,
     /// It shows a live value ([`Access::live`](crate::access::Access::live)).
     pub(crate) live: bool,
+}
+
+/// What a custom element's converted parts are made from: its node build,
+/// its clips, the scale as bits, and whether its panel is drawn, which
+/// decides what its relations may name.
+pub(crate) type PartKey = (u64, Vec<Rect>, u32, bool);
+
+/// A custom element's parts as tree nodes, from one conversion, with what
+/// it was made from ([`Window::part_cache`]). A send whose key is the same
+/// reuses them: converting a canvas's thousands of parts on every send of
+/// the tree cost more than the rest of the build (ui-layer.md, section 7,
+/// rule 7).
+#[derive(Debug)]
+pub(crate) struct PartCache {
+    /// What the parts were made from ([`PartKey`]).
+    key: PartKey,
+    /// The converted parts.
+    parts: Vec<Part>,
+    /// Every UI ID the conversion numbered: the parts', their text runs',
+    /// and those of the parts a part stands in for. A reuse marks each
+    /// seen, so the table's sweep keeps their node IDs.
+    seen: Vec<UiId>,
 }
 
 impl Window {
@@ -636,7 +668,98 @@ impl Window {
         scale: f32,
     ) -> Vec<Part> {
         let clips: Vec<Rect> = std::iter::once(panel_clip).chain(clip).collect();
-        part_nodes(owner, parts, &clips, &|id| self.emits(id), ids, scale)
+        let generation = self.custom_generation.get(owner).copied().unwrap_or(0);
+        let own_drawn = self.drawn_holds(owner);
+        let key: PartKey = (generation, clips.clone(), scale.to_bits(), own_drawn);
+        // The same build, clips, and scale give the same parts: reuse them,
+        // and keep their IDs seen, so the table renumbers none.
+        if let Some(cached) = self.part_cache.borrow().get(owner)
+            && cached.key == key
+        {
+            for id in &cached.seen {
+                ids.number(id);
+            }
+            // A debug build checks the reuse against a fresh conversion, so
+            // a field the key misses is found the first time it matters.
+            if cfg!(debug_assertions) {
+                let (fresh, _, _) = self.convert_parts(owner, parts, &clips, ids, scale);
+                if let Some((was, now)) = cached.parts.iter().zip(&fresh).find(|(was, now)| was != now) {
+                    panic!(
+                        "the cached parts of {owner} differ from a fresh conversion at {:?}: {was:?} against {now:?}",
+                        ids.id(now.id.0)
+                    );
+                }
+                assert_eq!(
+                    cached.parts.len(),
+                    fresh.len(),
+                    "the cached parts of {owner} differ in number"
+                );
+            }
+            self.part_keys
+                .borrow_mut()
+                .push((owner.clone(), key, cached.parts.iter().map(|part| part.id).collect()));
+            return cached.parts.clone();
+        }
+        let (built, mut seen, external) = self.convert_parts(owner, parts, &clips, ids, scale);
+        // An element whose relations name nodes outside it depends on other
+        // panels: it is converted every time, and kept nowhere.
+        if external {
+            self.part_cache.borrow_mut().remove(owner);
+            return built;
+        }
+        seen.extend(built.iter().filter_map(|part| ids.id(part.id.0).cloned()));
+        self.part_keys
+            .borrow_mut()
+            .push((owner.clone(), key.clone(), built.iter().map(|part| part.id).collect()));
+        self.part_cache.borrow_mut().insert(
+            owner.clone(),
+            PartCache {
+                key,
+                parts: built.clone(),
+                seen,
+            },
+        );
+        built
+    }
+
+    /// Converts the parts of `owner` afresh, as [`Window::part_nodes`]
+    /// does when nothing it keeps fits: the parts, the UI IDs numbered for
+    /// the parts they stand in for, and whether a relation (`controls`, an
+    /// active descendant) named a node outside the element. None of the
+    /// canvas's does today: its ports' `controls` name other ports of the
+    /// canvas, so it is kept between sends; an element that does is
+    /// converted every time.
+    fn convert_parts(
+        &self,
+        owner: &UiId,
+        parts: &[crate::custom::CustomNode],
+        clips: &[Rect],
+        ids: &mut IdTable,
+        scale: f32,
+    ) -> (Vec<Part>, Vec<UiId>, bool) {
+        // A relation to another part of this element is looked up in a set
+        // of its paths, not by a search through every part for each one.
+        let own: std::collections::HashSet<&[loom_ui_core::IdKey]> =
+            parts.iter().map(crate::custom::CustomNode::path).collect();
+        let own_drawn = self.drawn_holds(owner);
+        let external = std::cell::Cell::new(false);
+        let held = |id: &UiId| {
+            let own_part = id.is_under(owner)
+                && id.keys().len() > owner.keys().len()
+                && own.contains(&id.keys()[owner.keys().len()..]);
+            if !own_part {
+                external.set(true);
+            }
+            (own_drawn && own_part) || self.emits(id)
+        };
+        let built = part_nodes(owner, parts, clips, &held, ids, scale);
+        crate::access_tree::NODES_CONVERTED.fetch_add(built.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        let stand_ins = parts
+            .iter()
+            .filter_map(|part| part.stand_in_for())
+            .map(|path| path.iter().cloned().fold(owner.clone(), UiId::with))
+            .collect();
+        (built, stand_ins, external.get())
     }
 
     /// True when the tree sent now holds a node for `id`: an element with
@@ -726,6 +849,11 @@ pub(crate) fn part_nodes(
 ) -> Vec<Part> {
     let mut built: Vec<Part> = Vec::with_capacity(parts.len());
     let mut runs: Vec<Part> = Vec::new();
+    // The latest part with each path so far, so a part's holder is found
+    // among its own path's prefixes, not by a search back through every
+    // earlier part: a canvas has thousands.
+    let mut latest: std::collections::HashMap<&[loom_ui_core::IdKey], usize> =
+        std::collections::HashMap::with_capacity(parts.len());
     for (at, part) in parts.iter().enumerate() {
         let access = part.access();
         let mut node = access.node(part.is_focusable());
@@ -789,11 +917,13 @@ pub(crate) fn part_nodes(
                 });
             }
         }
-        // The nearest earlier part it is under holds it.
-        let holder = (0..at).rev().find(|&before| {
-            let path = parts[before].path();
-            path.len() < part.path().len() && part.path().starts_with(path)
-        });
+        // The nearest earlier part it is under holds it: the latest of the
+        // parts whose paths are its own path's proper prefixes.
+        let path = part.path();
+        let holder = (0..path.len())
+            .filter_map(|len| latest.get(&path[..len]).copied())
+            .max();
+        latest.insert(path, at);
         if let Some(holder) = holder {
             built[holder].children.push(node_id);
         }

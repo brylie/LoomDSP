@@ -545,14 +545,14 @@ impl<A: App> Runtime<A> {
             self.access_input = input;
             self.access.dirty = true;
         }
-        // A layout the driver ran through `Runtime::parts`, as a frame does,
-        // and a focus move the app answered with no message, change what
-        // the tree reports with nothing else marking it.
-        let from = Some((
-            self.counts.panels_laid_out,
-            self.counts.custom_node_builds,
-            self.panels().focused_part(),
-        ));
+        // A panel whose model changed, which a frame lays out through
+        // `Runtime::parts` with no `Runtime::lay_out`, and a focus move the
+        // app answered with no message, change what the tree reports with
+        // nothing else marking it. A layout that changed nothing, as every
+        // frame's does, builds nothing. A custom element's nodes built
+        // again at a layout mark the next turn themselves, only when they
+        // differ (`build_custom_nodes_later`).
+        let from = Some((self.counts.panels_changed, self.panels().focused_part()));
         if from != self.access.built_from {
             self.access.dirty = true;
         }
@@ -562,12 +562,7 @@ impl<A: App> Runtime<A> {
         self.access.dirty = false;
         let parts = self.tree_parts();
         let (whole, changes) = self.access.send(parts, now);
-        // Read after the build, which may build custom nodes itself.
-        self.access.built_from = Some((
-            self.counts.panels_laid_out,
-            self.counts.custom_node_builds,
-            from.and_then(|(_, _, focused)| focused),
-        ));
+        self.access.built_from = from;
         driver.accessibility(whole, changes);
     }
 
@@ -628,6 +623,12 @@ impl<A: App> Runtime<A> {
     /// the canvas's tiles (section 4, rule 4).
     pub(crate) fn renew_ids(&mut self, outer: &UiId) {
         self.access.ids.borrow_mut().forget_inside(outer);
+        // Converted parts inside it hold the old node IDs: convert them
+        // again, so the new numbers reach the tree.
+        self.panels
+            .part_cache
+            .borrow_mut()
+            .retain(|owner, _| !(owner.is_under(outer) || outer.is_under(owner)));
         self.access.dirty = true;
     }
 

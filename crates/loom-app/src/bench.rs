@@ -218,14 +218,19 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
 }
 
 /// The end of a line with `--measure-tree`: how many times the runtime
-/// built the accessibility tree since the start. The runtime reads no
-/// clock, so a build is counted, not timed; the CPU share says what the
-/// builds cost. Empty without the flag.
+/// built the accessibility tree since the start, and how many nodes those
+/// builds converted afresh and compared with what was sent. The runtime
+/// reads no clock, so a build is counted, not timed; the node counts and
+/// the CPU share say what the builds cost. Empty without the flag.
 fn tree_part(tree: bool) -> String {
     if !tree {
         return String::new();
     }
-    format!(" tree_builds={}", loom_ui::tree_builds())
+    let (converted, diffed) = loom_ui::tree_nodes();
+    format!(
+        " tree_builds={} nodes_converted={converted} nodes_diffed={diffed}",
+        loom_ui::tree_builds()
+    )
 }
 
 /// What a report line describes: frames over a stretch of time, and the

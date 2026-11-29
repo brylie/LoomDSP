@@ -213,16 +213,23 @@ fn only_what_changed_is_sent() {
     let mut made = Made::new();
     let (_, button) = made.root("toolbar", Layer::Panels);
     let (tree, _) = made.build(Layer::Canvas, None);
-    let first = sent.changes(&tree, &Held::new()).expect("the first update");
+    let first = sent
+        .changes(&tree, &Held::new(), &BTreeSet::new())
+        .expect("the first update");
     assert!(first.tree.is_some(), "it names the root");
     assert_eq!(first.nodes.len(), tree.nodes.len());
-    assert!(sent.changes(&tree, &Held::new()).is_none(), "nothing changed");
+    assert!(
+        sent.changes(&tree, &Held::new(), &BTreeSet::new()).is_none(),
+        "nothing changed"
+    );
 
     let mut changed = tree.clone();
     if let Some((_, node)) = changed.nodes.iter_mut().find(|(id, _)| *id == button) {
         node.set_label("Open");
     }
-    let update = sent.changes(&changed, &Held::new()).expect("the button changed");
+    let update = sent
+        .changes(&changed, &Held::new(), &BTreeSet::new())
+        .expect("the button changed");
     assert!(update.tree.is_none());
     assert_eq!(update.nodes.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [button]);
 
@@ -231,13 +238,16 @@ fn only_what_changed_is_sent() {
         node.set_label("Close");
     }
     let frozen = Held::from([(button, Hold::Frozen)]);
-    let update = sent.changes(&again, &frozen).expect("the button is sent hidden");
+    let update = sent
+        .changes(&again, &frozen, &BTreeSet::new())
+        .expect("the button is sent hidden");
     let (_, button_sent) = &update.nodes[0];
     assert!(button_sent.is_hidden());
     assert_eq!(button_sent.label(), Some("Open"), "with what it was last sent");
-    assert!(sent.changes(&again, &frozen).is_none(), "once");
+    assert!(sent.changes(&again, &frozen, &BTreeSet::new()).is_none(), "once");
     assert!(
-        sent.changes(&again, &Held::from([(button, Hold::Kept)])).is_none(),
+        sent.changes(&again, &Held::from([(button, Hold::Kept)]), &BTreeSet::new())
+            .is_none(),
         "a kept node keeps what it was last sent"
     );
 }
@@ -351,9 +361,11 @@ fn a_held_node_sends_its_new_children() {
     };
     for hold in [Hold::Kept, Hold::Frozen] {
         let mut sent_now = Sent::default();
-        let _ = sent_now.changes(&tree("old", &[]), &Held::new());
+        let _ = sent_now.changes(&tree("old", &[]), &Held::new(), &BTreeSet::new());
         let held = Held::from([(tile, hold)]);
-        let update = sent_now.changes(&tree("new", &[light]), &held).expect("an update");
+        let update = sent_now
+            .changes(&tree("new", &[light]), &held, &BTreeSet::new())
+            .expect("an update");
         let parent = update
             .nodes
             .iter()

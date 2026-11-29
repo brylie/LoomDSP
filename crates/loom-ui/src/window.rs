@@ -103,6 +103,18 @@ pub(crate) struct Window {
     /// the app mutably, and kept until the next build, so the tree read
     /// inside `update` is this copy.
     pub(crate) custom_nodes: std::collections::BTreeMap<UiId, Vec<crate::custom::CustomNode>>,
+    /// Each custom element's node build, as a number that moves whenever
+    /// [`Window::custom_nodes`] gets a new list for it: its bounds follow
+    /// a pan or a zoom, and its live readings, so a new build is what
+    /// changes its converted parts (`order.rs`, [`Window::part_cache`]).
+    pub(crate) custom_generation: std::collections::BTreeMap<UiId, u64>,
+    /// The custom elements' parts as tree nodes, by the element's UI ID,
+    /// from the last conversion, with what it was made from: a send with
+    /// the same element build, clips, and scale reuses them (`order.rs`).
+    pub(crate) part_cache: std::cell::RefCell<std::collections::BTreeMap<UiId, order::PartCache>>,
+    /// The keys and node IDs of the parts converted for the nodes being
+    /// gathered now ([`crate::AccessNodes`]'s `part_keys`).
+    pub(crate) part_keys: std::cell::RefCell<Vec<(UiId, order::PartKey, Vec<accesskit::NodeId>)>>,
     /// The custom elements' nodes that break section 7, rule 2, as a
     /// release build reports them: the element's UI ID with the node's
     /// path, and the problem.
@@ -261,6 +273,9 @@ impl Default for Window {
             reveal: None,
             caret_reveal: None,
             custom_nodes: std::collections::BTreeMap::new(),
+            custom_generation: std::collections::BTreeMap::new(),
+            part_cache: std::cell::RefCell::new(std::collections::BTreeMap::new()),
+            part_keys: std::cell::RefCell::new(Vec::new()),
             custom_problems: Vec::new(),
         }
     }
