@@ -181,10 +181,11 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
         let first = RenderCounts::process();
         let first_causes = FrameCauses::process();
         let first_cpu = process_cpu();
+        let first_panels = loom_ui::panel_builds();
         let end = seconds.map(|s| start + s);
         // The final line starts from the first line, so start-up work is
         // left out of its averages.
-        let mut settled: Option<(Instant, RenderCounts, Duration)> = None;
+        let mut settled: Option<(Instant, RenderCounts, Duration, u64)> = None;
         let mut last = (start, first, first_cpu);
         let mut next = start + Duration::from_secs(1);
         loop {
@@ -198,10 +199,11 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
             let causes = FrameCauses::process().since(first_causes);
             let cpu = process_cpu();
             if end.is_some_and(|end| now >= end) {
-                let (from, at, cpu_from) = settled.unwrap_or((start, first, first_cpu));
+                let (from, at, cpu_from, panels_from) = settled.unwrap_or((start, first, first_cpu, first_panels));
                 let mut window = Window::new(first, at, counts, now - from);
                 window.causes = causes;
                 window.cpu = cpu_percent(cpu_from, cpu, now - from);
+                window.panel_builds = loom_ui::panel_builds() - panels_from;
                 println!("final {}{}", line(&window), tree_part(tree));
                 let _ = tx.try_send(());
                 return;
@@ -209,8 +211,9 @@ pub fn run(reporter: &Reporter, tx: Outlet<()>) {
             let mut window = Window::new(first, last.1, counts, now - last.0);
             window.causes = causes;
             window.cpu = cpu_percent(last.2, cpu, now - last.0);
+            window.panel_builds = loom_ui::panel_builds() - first_panels;
             println!("{}{}", line(&window), tree_part(tree));
-            settled.get_or_insert((now, counts, cpu));
+            settled.get_or_insert((now, counts, cpu, loom_ui::panel_builds()));
             last = (now, counts, cpu);
             next += Duration::from_secs(1);
         }
@@ -242,6 +245,11 @@ struct Window {
     worst: Duration,
     causes: FrameCauses,
     cpu: f64,
+    /// Panels the runtime built again because their model changed
+    /// (`loom_ui::panel_builds`): since the report started on a line each
+    /// second, and since the first line on the final one, as its averages
+    /// are, so start-up work is left out.
+    panel_builds: u64,
 }
 
 impl Window {
@@ -255,6 +263,7 @@ impl Window {
             worst: stats::longest_frame_gap(),
             causes: FrameCauses::default(),
             cpu: 0.0,
+            panel_builds: 0,
         }
     }
 }
@@ -289,12 +298,13 @@ fn line(w: &Window) -> String {
     };
     let t = &w.totals;
     format!(
-        "fps={fps:.1} avg_ms={average_ms:.2} worst_ms={:.2} frames={} scene_builds={} control_builds={} \
+        "fps={fps:.1} avg_ms={average_ms:.2} worst_ms={:.2} frames={} panel_builds={} scene_builds={} control_builds={} \
          scene_uploads={} control_uploads={} overlay_uploads={} trace_uploads={} \
          text_uploads={} glyph_rasters={} glyph_skips={} \
          causes=tick:{},live:{},meters:{},lights:{},control:{},input:{},redraw:{},forced:{},audio:{},lifecycle:{},other:{} cpu={:.1}",
         w.worst.as_secs_f64() * 1000.0,
         t.frames,
+        w.panel_builds,
         t.scene_builds,
         t.control_builds,
         t.scene_uploads,

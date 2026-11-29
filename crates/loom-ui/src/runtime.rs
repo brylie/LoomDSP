@@ -89,8 +89,20 @@ impl Next {
     }
 }
 
+/// How many panels the runtimes of this process built again because their
+/// model, layer, or presence changed. Process-wide, as a measuring thread
+/// reads it (`loom-app`'s `--measure-idle`, ui-layer.md, section 3,
+/// Measuring it).
+static PANEL_BUILDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many panels the runtimes of this process built again: the sum of
+/// every runtime's [`Counts::panels_changed`].
+pub fn panel_builds() -> u64 {
+    PANEL_BUILDS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// What the runtime has done since it started. The tests read these, and
-/// so will `--measure-idle` (ui-layer.md, section 3, Measuring it).
+/// `--measure-idle` reads their process-wide sum ([`panel_builds`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Counts {
     /// Calls to [`Runtime::handle`].
@@ -2614,6 +2626,7 @@ impl<A: App> Runtime<A> {
         };
         self.counts.panels_compared += view.len() as u64;
         self.counts.panels_changed += changed as u64;
+        PANEL_BUILDS.fetch_add(changed as u64, std::sync::atomic::Ordering::Relaxed);
         let synced = self.panels.sync(view.built(self.view.as_ref()));
         self.counts.duplicate_keys += synced.dropped;
         self.view = Some(view);

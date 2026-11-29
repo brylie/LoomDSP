@@ -72,6 +72,7 @@
 pub mod access;
 mod access_tree;
 pub use access_tree::{tree_builds, tree_nodes};
+pub use runtime::panel_builds;
 mod app;
 #[cfg(feature = "clipboard")]
 pub mod clipboard;
