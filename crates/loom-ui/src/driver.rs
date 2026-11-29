@@ -96,9 +96,10 @@ pub trait Driver<M> {
     /// The app asked to quit: end the loop.
     fn exit(&mut self);
 
-    /// Hand the screen reader the accessibility tree (the
-    /// [`Accessibility`](crate::Effect::Accessibility) effect). A driver
-    /// with no screen reader drops it.
+    /// Hand the screen reader the accessibility tree the runtime built:
+    /// the `whole` tree, and the `changes` since the last one sent, if one
+    /// was (ui-layer.md, section 7, rule 7). A driver with no screen reader
+    /// drops it.
     fn accessibility(&mut self, whole: accesskit::TreeUpdate, changes: Option<accesskit::TreeUpdate>) {
         let _ = (whole, changes);
     }

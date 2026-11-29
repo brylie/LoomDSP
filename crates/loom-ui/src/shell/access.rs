@@ -1,8 +1,8 @@
 //! The screen reader's side of the window: `accesskit_winit`'s adapter and
 //! the tree it is handed (ui-layer.md, section 7, rules 7 and 11).
 //!
-//! The app builds the tree and hands it over as an effect
-//! (`Effect::Accessibility`), with the whole tree and what changed. The
+//! The runtime builds the tree and hands it to the shell through
+//! `Driver::accessibility`, with the whole tree and what changed. The
 //! adapter asks for a tree when a screen reader starts, on a thread of the
 //! platform's choosing (the main thread on macOS, others on Windows and
 //! Linux), and wants it at once. So the shell keeps the last whole tree in a

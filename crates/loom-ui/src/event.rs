@@ -54,8 +54,8 @@ pub enum DriverEvent {
 #[derive(Debug, Clone, PartialEq)]
 pub enum AccessEvent {
     /// A screen reader started listening. The driver has handed it the
-    /// last whole tree, or nothing when there was none yet; the app sends a
-    /// whole tree next.
+    /// last whole tree, or nothing when there was none yet; the runtime
+    /// sends a whole tree next.
     Activated,
     /// A screen reader asked for an action on a node: as the driver hands
     /// it to the runtime, and as the runtime hands it on when the tree holds

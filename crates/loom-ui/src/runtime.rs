@@ -2547,7 +2547,6 @@ impl<A: App> Runtime<A> {
                 Effect::ReleasePointer => {
                     self.panels().cancel_capture();
                 }
-                Effect::Accessibility { whole, changes } => driver.accessibility(whole, changes),
                 Effect::RenewIds(outer) => self.renew_ids(&outer),
                 // A new live value repaints the element that shows it and
                 // rebuilds no panel; the tree's next send reads it.

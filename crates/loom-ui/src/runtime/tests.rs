@@ -841,8 +841,7 @@ fn a_new_order_of_panels_draws() {
     assert!(runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver).draw);
 }
 
-/// An app with an accessibility tree: a screen reader's action becomes its
-/// message, and that message hands the screen reader a tree.
+/// An app that hears a screen reader: each action becomes its message.
 #[derive(Default)]
 struct Reader {
     /// The actions heard, by the node they were on.
@@ -858,15 +857,7 @@ impl App for Reader {
         _cx: &Context<'_, Self::Message>,
     ) -> Effects<Self::Message> {
         self.acted_on.push(request.target_node.0);
-        let mut window = accesskit::Node::new(accesskit::Role::Window);
-        window.set_label("Reader");
-        let whole = accesskit::TreeUpdate {
-            nodes: vec![(accesskit::NodeId(1), window)],
-            tree: Some(accesskit::TreeInfo::new(accesskit::NodeId(1))),
-            tree_id: accesskit::TreeId::ROOT,
-            focus: accesskit::NodeId(1),
-        };
-        Effects::accessibility(whole, None)
+        Effects::none()
     }
 
     fn view(&self, _view: &mut View) {}
@@ -887,10 +878,10 @@ impl App for Reader {
 }
 
 /// Section 7, rule 6: a screen reader's action is a driver event whose turn
-/// runs the app's message for it, and the tree the app hands back reaches
-/// the driver as the accessibility effect.
+/// runs the app's message for it, and an event the app wants no message
+/// for runs none.
 #[test]
-fn a_screen_readers_action_is_a_message_and_the_tree_reaches_the_driver() {
+fn a_screen_readers_action_is_a_message() {
     let mut runtime = Runtime::new(
         Reader::default(),
         WindowState::new(Size::new(100.0, 100.0)),
@@ -906,14 +897,49 @@ fn a_screen_readers_action_is_a_message_and_the_tree_reaches_the_driver() {
     let event = DriverEvent::Accessibility(crate::AccessEvent::Action(request));
     runtime.handle(event, Instant::now(), &mut driver);
     assert_eq!(runtime.app().acted_on, [7]);
-    let tree = driver.accessibility().expect("the tree reached the driver");
-    assert_eq!(tree.nodes[0].1.label(), Some("Reader"));
     let left = DriverEvent::Accessibility(crate::AccessEvent::Deactivated);
     runtime.handle(left, Instant::now(), &mut driver);
     assert_eq!(
         runtime.app().acted_on,
         [7],
         "an event the app wants no message for runs none"
+    );
+}
+
+/// The runtime sends the tree only while a screen reader listens: once it
+/// leaves, a change the tree would report sends nothing, until one starts
+/// again, which gets the whole tree (section 7, rule 7).
+#[test]
+fn the_runtime_sends_nothing_after_the_screen_reader_leaves() {
+    let mut runtime = Runtime::new(
+        TestApp::default(),
+        WindowState::new(Size::new(100.0, 100.0)),
+        Arc::new(|| {}),
+    );
+    let mut driver = Headless::new();
+    let mut text = crate::layout::tests::Mono::default();
+    let activated = DriverEvent::Accessibility(crate::AccessEvent::Activated);
+    runtime.handle(activated.clone(), Instant::now(), &mut driver);
+    runtime.lay_out(&mut text);
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut driver);
+    assert!(driver.accessibility().is_some(), "the runtime sent the tree");
+    let left = DriverEvent::Accessibility(crate::AccessEvent::Deactivated);
+    runtime.handle(left, Instant::now(), &mut driver);
+    let mut quiet = Headless::new();
+    runtime.handle(
+        DriverEvent::Window(crate::WindowEvent::Resized(Size::new(200.0, 150.0))),
+        Instant::now(),
+        &mut quiet,
+    );
+    runtime.lay_out(&mut text);
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut quiet);
+    assert!(quiet.accessibility().is_none(), "nothing is built for nobody");
+    runtime.handle(activated, Instant::now(), &mut quiet);
+    runtime.lay_out(&mut text);
+    runtime.handle(DriverEvent::Woken, Instant::now(), &mut quiet);
+    assert!(
+        quiet.accessibility().is_some(),
+        "a screen reader that comes back gets the tree"
     );
 }
 

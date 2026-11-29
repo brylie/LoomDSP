@@ -52,8 +52,6 @@ pub mod names {
     pub const RELEASE_POINTER: &str = "release pointer";
     /// [`super::Effect::Quit`].
     pub const QUIT: &str = "quit";
-    /// [`super::Effect::Accessibility`].
-    pub const ACCESSIBILITY: &str = "accessibility tree";
     /// [`super::Effect::RenewIds`].
     pub const RENEW_IDS: &str = "renew node IDs";
     /// [`super::Effect::LiveText`].
@@ -333,18 +331,6 @@ pub enum Effect<M> {
     ReleasePointer,
     /// End the loop.
     Quit,
-    /// Give the screen reader the app's accessibility tree: `whole`, the
-    /// tree as it is now, and `changes`, the nodes that changed since the
-    /// last one sent, when a screen reader has the tree already. The driver
-    /// keeps `whole` for a screen reader that starts later, and sends
-    /// `changes`, or `whole` when the screen reader has none yet (section
-    /// 7, rule 7).
-    Accessibility {
-        /// The whole tree.
-        whole: accesskit::TreeUpdate,
-        /// What changed since the last tree sent, if anything was sent.
-        changes: Option<accesskit::TreeUpdate>,
-    },
     /// Give every element inside this UI ID a new node ID, and keep its
     /// own: what the app replaced whole, as New and Open replace the
     /// canvas's tiles (section 4, rule 4).
@@ -371,7 +357,6 @@ impl<M> Effect<M> {
             Self::Redraw => names::REDRAW,
             Self::ReleasePointer => names::RELEASE_POINTER,
             Self::Quit => names::QUIT,
-            Self::Accessibility { .. } => names::ACCESSIBILITY,
             Self::RenewIds(_) => names::RENEW_IDS,
             Self::LiveText(..) => names::LIVE_TEXT,
         }
@@ -399,11 +384,6 @@ impl<M> fmt::Debug for Effect<M> {
             Self::Redraw => f.write_str("Redraw"),
             Self::ReleasePointer => f.write_str("ReleasePointer"),
             Self::Quit => f.write_str("Quit"),
-            Self::Accessibility { whole, changes } => f
-                .debug_struct("Accessibility")
-                .field("nodes", &whole.nodes.len())
-                .field("changed", &changes.as_ref().map(|changes| changes.nodes.len()))
-                .finish(),
             Self::RenewIds(outer) => f.debug_tuple("RenewIds").field(outer).finish(),
             Self::LiveText(id, text) => f.debug_tuple("LiveText").field(id).field(text).finish(),
         }
@@ -592,12 +572,6 @@ impl<M> Effects<M> {
     /// every 250 ms. The same text again changes nothing.
     pub fn live_text(id: UiId, text: impl Into<String>) -> Self {
         Self::one(Effect::LiveText(id, text.into()))
-    }
-
-    /// Give the screen reader the accessibility tree: the `whole` tree, and
-    /// the `changes` since the last one sent, if one was.
-    pub fn accessibility(whole: accesskit::TreeUpdate, changes: Option<accesskit::TreeUpdate>) -> Self {
-        Self::one(Effect::Accessibility { whole, changes })
     }
 }
 
