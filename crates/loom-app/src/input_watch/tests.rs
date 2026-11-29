@@ -12,6 +12,7 @@ fn watch_of(writer: &loom_core::audio_input::InputWriter, parts: &loom_core::Eng
         permission_denied: None,
         active: Vec::new(),
         displays: parts.controller.display_reader(),
+        generation: 0,
     }
 }
 
@@ -182,7 +183,7 @@ fn the_worker_reports_a_missing_device() {
     let events = crate::watcher::run_for_test(4, move |outlet| run(&watch, outlet));
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        while let Some(event) = events.recv_timeout(Duration::from_secs(10)) {
+        while let Some((_, event)) = events.recv_timeout(Duration::from_secs(10)) {
             if event.failed {
                 let _ = send.send(());
                 break;
@@ -209,7 +210,7 @@ fn the_worker_reports_a_late_permission_denial() {
     let events = crate::watcher::run_for_test(4, move |outlet| run(&watch, outlet));
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        while let Some(event) = events.recv_timeout(Duration::from_secs(10)) {
+        while let Some((_, event)) = events.recv_timeout(Duration::from_secs(10)) {
             if event.failed {
                 let _ = send.send(());
                 break;
@@ -234,7 +235,7 @@ fn the_worker_reports_a_stall() {
     let events = crate::watcher::run_for_test(4, move |outlet| run(&watch, outlet));
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
-        while let Some(event) = events.recv_timeout(Duration::from_secs(10)) {
+        while let Some((_, event)) = events.recv_timeout(Duration::from_secs(10)) {
             if event.failed {
                 let _ = send.send(());
                 break;
@@ -302,7 +303,7 @@ fn restarted_stream_reports_the_current_warning() {
         let mut watch = watch_of(&writer, &parts);
         watch.tracker = tracker;
         let events = crate::watcher::run_for_test(4, move |outlet| run(&watch, outlet));
-        let event = events
+        let (_, event) = events
             .recv_timeout(Duration::from_secs(3))
             .expect("watcher sends its first state");
         assert_eq!((event.underruns, event.overruns, event.show), (1, 0, shown));

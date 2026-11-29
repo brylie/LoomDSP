@@ -42,6 +42,8 @@ pub struct Watch {
     pub active: Vec<loom_core::DisplaySource>,
     /// Reads the cells without taking trigger values.
     pub displays: loom_core::DisplayReader,
+    /// The generation of the engine it watches, sent with each event.
+    pub generation: u64,
 }
 
 impl Hash for Watch {
@@ -50,6 +52,7 @@ impl Hash for Watch {
         self.status.identity().hash(state);
         (Arc::as_ptr(&self.stats) as usize).hash(state);
         self.active.hash(state);
+        self.generation.hash(state);
     }
 }
 
@@ -204,7 +207,7 @@ fn check_failure(
 
 /// Samples the host and the stream until the watcher stops, and sends only
 /// when the counts, warning visibility, or stream health change.
-pub fn run(watch: &Watch, tx: Outlet<Event>) {
+pub fn run(watch: &Watch, tx: Outlet<(u64, Event)>) {
     let counts = || {
         (
             watch.stats.input_underruns.load(Ordering::Relaxed),
@@ -231,7 +234,7 @@ pub fn run(watch: &Watch, tx: Outlet<Event>) {
         let ready = watch.active.iter().any(|source| watch.displays.read(*source) >= 0.5);
         let event = watch.tracker.read(counts(), !watch.status.is_live(), ready, now);
         let next = (event.underruns, event.overruns, event.show, event.failed, event.ready);
-        if Some(next) != sent && tx.try_send(event).is_ok() {
+        if Some(next) != sent && tx.try_send((watch.generation, event)).is_ok() {
             sent = Some(next);
         }
         std::thread::sleep(POLL);

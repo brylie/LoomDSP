@@ -547,41 +547,44 @@ impl App {
                 (probe, peak > crate::monitor::ACTIVITY_THRESHOLD)
             })
             .collect();
-        self.apply(crate::Message::Telemetry(crate::monitor::Update {
-            levels: Vec::new(),
-            traces,
-            histories: histories
-                .into_iter()
-                .map(|(probe, history)| (probe, history.trace()))
-                .collect(),
-            spectra: spectra
-                .into_iter()
-                .map(|(probe, spectrum)| {
-                    let want = watch.spectra[&probe];
-                    (probe, spectrum.trace(want.settings.tilt, want.settings.hold))
-                })
-                .collect(),
-            xy: xy
-                .into_iter()
-                .map(|(probe, trace)| {
-                    let want = watch.xy[&probe];
-                    (
-                        probe,
-                        trace.trace(
-                            want.settings.frames,
-                            want.settings.range,
-                            want.settings.rotate,
-                            watch.full_traces,
-                        ),
-                    )
-                })
-                .collect(),
-            peaks: peaks.news(),
-            activity,
-        }));
+        self.apply(crate::Message::Telemetry(
+            self.generation,
+            crate::monitor::Update {
+                levels: Vec::new(),
+                traces,
+                histories: histories
+                    .into_iter()
+                    .map(|(probe, history)| (probe, history.trace()))
+                    .collect(),
+                spectra: spectra
+                    .into_iter()
+                    .map(|(probe, spectrum)| {
+                        let want = watch.spectra[&probe];
+                        (probe, spectrum.trace(want.settings.tilt, want.settings.hold))
+                    })
+                    .collect(),
+                xy: xy
+                    .into_iter()
+                    .map(|(probe, trace)| {
+                        let want = watch.xy[&probe];
+                        (
+                            probe,
+                            trace.trace(
+                                want.settings.frames,
+                                want.settings.range,
+                                want.settings.rotate,
+                                watch.full_traces,
+                            ),
+                        )
+                    })
+                    .collect(),
+                peaks: peaks.news(),
+                activity,
+            },
+        ));
         self.apply(crate::Message::LiveFrame);
         if let Some(watch) = self.watched_lights() {
-            self.apply(crate::Message::Lights(watch.read()));
+            self.apply(crate::Message::Lights(self.generation, watch.read()));
         }
     }
 

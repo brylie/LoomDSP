@@ -737,7 +737,7 @@ pub fn changed(shown: &HashMap<ProbeId, MeterSteps>, levels: &[(ProbeId, Level)]
 /// to what the UI draws drains at once. Each turn goes: wait, check closed,
 /// read the list, drain, compare, and send. The thread stops when the
 /// handle drops.
-pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
+pub fn run(monitor: &Monitor, tx: Outlet<(u64, Update)>) {
     let telemetry = monitor.telemetry.lock().ok().and_then(|mut t| t.take());
     let Some(mut telemetry) = telemetry else {
         return;
@@ -768,7 +768,7 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
         );
         update.xy = watcher.take_pairs(&watch, telemetry.pairs(), monitor.sample_rate);
         if !update.is_empty() {
-            match tx.try_send(update.clone()) {
+            match tx.try_send((monitor.generation, update.clone())) {
                 Ok(()) => watcher.sent(&update),
                 // The UI has not taken the last one yet: try again next
                 // time, with fresh values.

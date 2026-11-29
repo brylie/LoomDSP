@@ -6,6 +6,9 @@ use crate::watcher::Watcher;
 use loom_ui::Waker;
 use std::sync::{Arc, mpsc};
 
+/// Lights' readings, as the light watcher sends them.
+type Readings = Vec<((u32, usize), f32)>;
+
 /// No watcher runs before the window opens, so a test's app never has a
 /// thread sending it messages it did not ask for. Once started, the
 /// engine's watchers run, and a new engine starts with none until the
@@ -51,12 +54,12 @@ fn applying_a_watched_message_makes_room_for_the_next() {
         1,
         1,
         waker,
-        Message::Lights,
+        |(generation, readings)| Message::Lights(generation, readings),
         move |outlet| {
-            let _ = sent.send(outlet.try_send(Vec::new()));
+            let _ = sent.send(outlet.try_send((0, Vec::new())));
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
             while std::time::Instant::now() < deadline {
-                if outlet.try_send(Vec::new()).is_ok() {
+                if outlet.try_send((0, Vec::new())).is_ok() {
                     let _ = sent.send(Ok(()));
                     return;
                 }
@@ -84,8 +87,8 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
     let waker = Waker::new(sender, Arc::new(|| {}));
     let mut app = app();
     let lights = |sent: Vec<((u32, usize), f32)>| {
-        move |outlet: crate::watcher::Outlet<Vec<((u32, usize), f32)>>| {
-            let _ = outlet.try_send(sent);
+        move |outlet: crate::watcher::Outlet<(u64, Readings)>| {
+            let _ = outlet.try_send((0, sent));
         }
     };
     app.session.engine.watchers.lights = Some(Watcher::start(
@@ -93,7 +96,7 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
         1,
         1,
         waker.clone(),
-        Message::Lights,
+        |(generation, readings)| Message::Lights(generation, readings),
         lights(vec![((1, 0), 0.5)]),
     ));
     let stale = queue
@@ -106,7 +109,7 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
         2,
         1,
         waker,
-        Message::Lights,
+        |(generation, readings)| Message::Lights(generation, readings),
         lights(vec![((2, 0), 0.5)]),
     );
     let fresh = queue
@@ -185,14 +188,17 @@ fn every_watcher_starts_from_what_it_reads() {
     // Every kind of watched message goes to its own ledger, and a message
     // no watcher sent frees nothing.
     for message in [
-        Message::Audio(crate::audio_watch::Event::Stalled {
-            callbacks: 0,
-            advanced: std::time::Instant::now(),
-        }),
+        Message::Audio(
+            0,
+            crate::audio_watch::Event::Stalled {
+                callbacks: 0,
+                advanced: std::time::Instant::now(),
+            },
+        ),
         Message::Midi,
         Message::MidiPoll,
         Message::BenchDone,
-        Message::Lights(Vec::new()),
+        Message::Lights(0, Vec::new()),
     ] {
         app.watched_message_taken(&message);
     }
@@ -241,7 +247,7 @@ fn wait_until_lit(app: &mut crate::App, queue: &mpsc::Receiver<Message>, light: 
     while app.session.lights.get(&light).is_none_or(|&value| value <= 0.5) {
         let left = end.saturating_duration_since(std::time::Instant::now());
         let message = queue.recv_timeout(left).expect("the light thread sends the light lit");
-        if matches!(message, Message::Lights(_)) {
+        if matches!(message, Message::Lights(..)) {
             app.apply(message);
         } else {
             app.watched_message_taken(&message);
@@ -313,18 +319,18 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let handles = app.session.engine.watchers.light_list().unwrap().handles();
     let first = loop {
         match queue.recv_timeout(DEADLINE).expect("the first reading") {
-            Message::Lights(readings) => break readings,
+            Message::Lights(_, readings) => break readings,
             other => app.watched_message_taken(&other),
         }
     };
     assert!(first.iter().all(|(light, _)| light.0 == env));
-    app.watched_message_taken(&Message::Lights(first));
+    app.watched_message_taken(&Message::Lights(0, first));
     take_waiting(&app, &queue);
     app.set_visible_displays(vec![env, divide]);
     app.sync_watchers(&waker);
     let next = loop {
         match queue.recv_timeout(DEADLINE).expect("a reading with the new light") {
-            Message::Lights(readings) if readings.iter().any(|(light, _)| light.0 == divide) => break readings,
+            Message::Lights(_, readings) if readings.iter().any(|(light, _)| light.0 == divide) => break readings,
             other => app.watched_message_taken(&other),
         }
     };
@@ -335,7 +341,7 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
         handles,
         "no thread started"
     );
-    app.watched_message_taken(&Message::Lights(next));
+    app.watched_message_taken(&Message::Lights(0, next));
 }
 
 /// Hiding every light and showing one again ends the old thread and starts

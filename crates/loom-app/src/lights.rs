@@ -289,7 +289,7 @@ pub fn changed(
 /// turn goes: wait, check closed, read the table, compare, and send. It
 /// waits on the list for up to [`INTERVAL`], so a new list is read at once,
 /// and a dropped handle ends the thread at once.
-pub fn run(watch: &Watch, tx: Outlet<Vec<(Light, f32)>>) {
+pub fn run(watch: &Watch, tx: Outlet<(u64, Vec<(Light, f32)>)>) {
     let mut tracker = Tracker::default();
     // Nothing seen yet, so the first wait returns at once.
     let mut seen = None;
@@ -302,7 +302,7 @@ pub fn run(watch: &Watch, tx: Outlet<Vec<(Light, f32)>>) {
         seen = Some(version);
         let readings: Vec<f32> = lights.iter().map(|entry| watch.reader.read(entry.source)).collect();
         if let Some(change) = tracker.read(&lights, &readings, Instant::now()) {
-            match tx.try_send(change.snapshot.clone()) {
+            match tx.try_send((watch.generation, change.snapshot.clone())) {
                 Ok(()) => tracker.sent(&change),
                 // The UI has not taken the last one yet: try again next
                 // time, with fresh values.

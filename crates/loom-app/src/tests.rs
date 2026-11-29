@@ -304,21 +304,21 @@ fn live_value_overflow_warning_is_latched_per_patch() {
 fn audio_watcher_events_update_the_stats_model() {
     let mut app = app();
     let now = Instant::now();
-    let _ = app.send(Message::Audio(audio_watch::Event::Stats {
+    let _ = app.send_audio(audio_watch::Event::Stats {
         dropouts: 1,
         at: now,
         peak: 0.95,
         max: 0.95,
         silenced: false,
         clipped: false,
-    }));
+    });
     assert_eq!(app.session.engine.stream.load().0, 0.95);
     assert_eq!(app.session.engine.stream.load().1, 0.95);
     assert_eq!(app.alerts.dropout_count(), 1);
-    let _ = app.send(Message::Audio(audio_watch::Event::Stalled {
+    let _ = app.send_audio(audio_watch::Event::Stalled {
         callbacks: 3,
         advanced: now,
-    }));
+    });
     assert_eq!(app.session.engine.stream.callbacks().0, 3);
     assert!(app.session.engine.stream.callbacks().1 >= now);
 }
@@ -1505,7 +1505,7 @@ fn a_running_engine_lights_the_envelope() {
     let watch = app.watched_lights().expect("the level light is on screen");
 
     app.process(480);
-    let _ = app.send(Message::Lights(watch.read()));
+    let _ = app.send_lights(watch.read());
     assert_eq!(tile_widget(&app, env, light).position, 0.0, "no gate, no level");
 
     app.session.controller.connect_named(gate, "out", env, "gate").unwrap();
@@ -1516,7 +1516,7 @@ fn a_running_engine_lights_the_envelope() {
     let change = lights::Tracker::default()
         .read(&watch.lights, &readings, Instant::now())
         .expect("a new light's first reading is sent");
-    let _ = app.send(Message::Lights(change.snapshot));
+    let _ = app.send_lights(change.snapshot);
     let level = tile_widget(&app, env, light).position;
     assert!(level > 0.5, "the gate is held: {level}");
 }
@@ -1568,7 +1568,7 @@ fn a_meter_says_its_value_past_its_range() {
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
-    let _ = app.send(Message::Lights(vec![((dynamics.0, meter), -60.0)]));
+    let _ = app.send_lights(vec![((dynamics.0, meter), -60.0)]);
     let widget = tile_widget(&app, dynamics, meter);
     assert_eq!(widget.position, 0.0);
     assert_eq!(widget.text, "Reduction: -60.0 dB");
@@ -2076,17 +2076,17 @@ fn a_one_sample_trigger_lights_the_divide_light() {
     };
     // The light is on the list before the engine runs, as on screen.
     let start = Instant::now();
-    let _ = app.send(Message::Lights(shown(&mut tracker, start)));
+    let _ = app.send_lights(shown(&mut tracker, start));
 
     // The constant's rise is one trigger in the first frame, then 4 799
     // frames of 0.
     app.process(4_800);
-    let _ = app.send(Message::Lights(shown(&mut tracker, start)));
+    let _ = app.send_lights(shown(&mut tracker, start));
     assert_eq!(tile_widget(&app, divide, light).position, 1.0, "the trigger lit it");
 
     app.process(4_800);
     let later = start + lights::FADE;
-    let _ = app.send(Message::Lights(shown(&mut tracker, later)));
+    let _ = app.send_lights(shown(&mut tracker, later));
     assert_eq!(
         tile_widget(&app, divide, light).position,
         0.0,

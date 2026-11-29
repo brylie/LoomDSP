@@ -103,7 +103,7 @@ fn an_invalid_xy_window_is_visible_and_described() {
             ..Default::default()
         };
         watcher.sent(&update);
-        ui.send(Message::Telemetry(update));
+        ui.send(Message::Telemetry(ui.app().generation, update));
         let snapshot = ui.app().ui_snapshot();
         let tile = snapshot.tiles.iter().find(|tile| tile.id == xy).unwrap();
         assert_eq!(tile.widgets[0].trace.unwrap().invalid, invalid);
@@ -133,9 +133,9 @@ fn a_trace_reaches_the_widget() {
         points: vec![[0.25, 0.5]],
         ..loom_canvas::Trace::default()
     };
-    let _ = ui.app_mut().send(Message::Telemetry(crate::monitor::Update {
+    let _ = ui.app_mut().send_telemetry(crate::monitor::Update {
         xy: vec![(probe, trace.clone())],
         ..crate::monitor::Update::default()
-    }));
+    });
     assert_eq!(ui.app().session.traces.get(xy, 0), Some(&trace));
 }

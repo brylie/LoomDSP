@@ -121,14 +121,17 @@ fn audio_and_startup_have_their_own_frame_causes() {
     let lifecycle = requests_this_thread(FrameCause::Lifecycle);
     let other = requests_this_thread(FrameCause::Other);
     app.apply(crate::Message::StartWatching);
-    app.apply(crate::Message::Audio(crate::audio_watch::Event::Stats {
-        dropouts: 0,
-        at: Instant::now(),
-        peak: 0.1,
-        max: 0.1,
-        silenced: false,
-        clipped: false,
-    }));
+    app.apply(crate::Message::Audio(
+        app.generation,
+        crate::audio_watch::Event::Stats {
+            dropouts: 0,
+            at: Instant::now(),
+            peak: 0.1,
+            max: 0.1,
+            silenced: false,
+            clipped: false,
+        },
+    ));
     assert_eq!(requests_this_thread(FrameCause::Audio), audio + 1);
     assert_eq!(requests_this_thread(FrameCause::Lifecycle), lifecycle + 1);
     assert_eq!(requests_this_thread(FrameCause::Other), other);

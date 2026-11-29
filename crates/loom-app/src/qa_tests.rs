@@ -1587,6 +1587,7 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
     let watch = Watch {
         stats: app.session.engine.stream.stats().unwrap().clone(),
         engine: app.session.controller.stats().clone(),
+        generation: app.generation,
     };
     let start = Instant::now();
     let mut watcher = Watcher::new(start);
@@ -1606,7 +1607,7 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
         tape.step(64);
         for event in watch.poll(&mut watcher, start + elapsed) {
             if matches!(event, Event::Stats { .. }) {
-                let _ = app.send(Message::Audio(event));
+                let _ = app.send_audio(event);
             }
         }
         assert_eq!(flags(&app), expected, "{elapsed:?}");

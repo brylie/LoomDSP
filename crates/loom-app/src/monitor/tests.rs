@@ -26,7 +26,8 @@ fn telemetry_stream_reports_a_watched_meter() {
     });
     let watched = monitor.clone();
     let updates = crate::watcher::run_for_test(1, move |outlet| run(&watched, outlet));
-    let update = updates.recv().unwrap();
+    let (generation, update) = updates.recv().unwrap();
+    assert_eq!(generation, 1, "stamped with the monitor's engine generation");
     assert_eq!(update.levels.len(), 1);
     assert_eq!(update.levels[0].0, probe);
     assert!(update.levels[0].1.peak > 0.0);

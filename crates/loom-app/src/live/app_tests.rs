@@ -45,10 +45,10 @@ fn description(
     probe: ProbeId,
     trace: loom_canvas::Trace,
 ) -> Option<String> {
-    let _ = ui.app_mut().send(Message::Telemetry(Update {
+    let _ = ui.app_mut().send_telemetry(Update {
         traces: vec![(probe, trace)],
         ..Update::default()
-    }));
+    });
     let snapshot = ui.app().ui_snapshot();
     let id = ui
         .app()

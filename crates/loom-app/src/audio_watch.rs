@@ -223,6 +223,8 @@ pub struct Watch {
     pub stats: Arc<CallbackStats>,
     /// The engine's stats, for dropped telemetry.
     pub engine: Arc<EngineStats>,
+    /// The generation of the engine it watches, sent with each event.
+    pub generation: u64,
 }
 
 impl Watch {
@@ -242,6 +244,7 @@ impl Hash for Watch {
         "loom-app audio watch".hash(state);
         (Arc::as_ptr(&self.stats) as usize).hash(state);
         (Arc::as_ptr(&self.engine) as usize).hash(state);
+        self.generation.hash(state);
     }
 }
 
@@ -249,13 +252,13 @@ impl Hash for Watch {
 /// hear. The thread stops when its watcher handle drops. The end of the
 /// dropout alarm ([`crate::alerts::DROPOUT_ALARM`]) is an event too, so the
 /// bar turns back from red without a timer on the UI thread.
-pub fn run(watch: &Watch, tx: Outlet<Event>) {
+pub fn run(watch: &Watch, tx: Outlet<(u64, Event)>) {
     {
         let mut watcher = Watcher::new(Instant::now());
         while !tx.is_closed() {
             for event in watch.poll(&mut watcher, Instant::now()) {
                 let stats = matches!(event, Event::Stats { .. });
-                match tx.try_send(event) {
+                match tx.try_send((watch.generation, event)) {
                     Ok(()) => {}
                     // The UI is busy. The output warnings reach it only
                     // through these events, so the next read sends again.
