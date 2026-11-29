@@ -86,7 +86,7 @@ impl Custom<Rolls> for RollState {
         }
     }
 
-    fn focus_inner(&mut self, _app: &Rolls, rest: &[IdKey]) -> bool {
+    fn focus_inner(&mut self, _app: &Rolls, rest: &[IdKey], _out: &mut Out<'_, Message>) -> bool {
         let found = PARTS.iter().position(|part| rest == [IdKey::from(*part)]);
         if found.is_some() {
             self.part = found;

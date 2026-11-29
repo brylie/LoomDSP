@@ -101,10 +101,12 @@ pub trait Custom<A: App>: Any {
 
     /// Focuses the part inside it at `rest`, the path under its UI ID, for
     /// a focus effect that named that part. Returns false when it has no
-    /// such part, and the effect is dropped (section 9, rule 6). By default
-    /// it has none.
-    fn focus_inner(&mut self, app: &A, rest: &[IdKey]) -> bool {
-        let _ = (app, rest);
+    /// such part, and the effect is dropped (section 9, rule 6). What it
+    /// sends through `out` runs in this turn, as from [`Custom::event`], for
+    /// an element whose part's focus is the app's to set. By default it has
+    /// none.
+    fn focus_inner(&mut self, app: &A, rest: &[IdKey], out: &mut Out<'_, A::Message>) -> bool {
+        let _ = (app, rest, out);
         false
     }
 
@@ -554,10 +556,15 @@ impl<A: App> Customs<A> {
     /// Asks the element `id` to focus its part at `rest`. False when it has
     /// no state or no such part.
     pub(crate) fn focus_inner(&mut self, app: &A, id: &UiId, rest: &[IdKey]) -> bool {
-        self.elements
-            .get_mut(id)
-            .and_then(|hosted| hosted.state.as_deref_mut())
-            .is_some_and(|state| state.focus_inner(app, rest))
+        let Some(state) = self.elements.get_mut(id).and_then(|hosted| hosted.state.as_deref_mut()) else {
+            return false;
+        };
+        let mut out = Out {
+            sent: &mut self.sent,
+            redraw: &mut self.redraw,
+            nodes_changed: &mut self.nodes_changed,
+        };
+        state.focus_inner(app, rest, &mut out)
     }
 
     /// True when the element `id` draws a focus of its own now

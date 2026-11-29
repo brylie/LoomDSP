@@ -824,6 +824,42 @@ impl crate::App {
         true
     }
 
+    /// Focuses the canvas's part `id`, for a focus effect that named it, by
+    /// the path a screen reader's Focus on its node takes: a control's tile
+    /// is selected and the control takes the keys, and a port is followed
+    /// (section 7, rule 20). Its messages run on the next turn.
+    pub(crate) fn focus_canvas_part(&mut self, id: &loom_ui_core::UiId) {
+        let request = ActionRequest {
+            action: accesskit::Action::Focus,
+            target_tree: accesskit::TreeId::ROOT,
+            // The target is the UI ID; the node ID is not read.
+            target_node: accesskit::NodeId(0),
+            data: None,
+        };
+        let now = self.clock.now();
+        for message in self.a11y_action(&request, id, now) {
+            self.post(message);
+        }
+    }
+
+    /// True when `id` names a part of the canvas a focus effect can focus:
+    /// a control, a piece of one, or a port, shown now and not under a
+    /// panel that owns the input. A tile is not one: Focus on a tile does
+    /// nothing (section 7, rule 9), so a focus effect on a tile is dropped.
+    /// To put the focus on a tile, select it with
+    /// `Message::Canvas(CanvasEvent::Select(..))`: with nothing else
+    /// focused, the canvas takes the focus (`App::canvas_takes_focus`); with
+    /// a panel's part focused, send `Effects::unfocus` too (ui-layer.md,
+    /// section 9, rule 6).
+    pub(crate) fn canvas_part_takes_focus(&self, id: &loom_ui_core::UiId) -> bool {
+        if !self.pointer_reaches_window() {
+            return false;
+        }
+        let snapshot = self.ui_snapshot();
+        let ids = self.a11y_widget_ids(&snapshot);
+        actions::focus_target(&snapshot, &ids, id).is_some() || ids.ports.values().any(|port| port.id == *id)
+    }
+
     /// Carries out a screen reader's request on the canvas's part `id`,
     /// which the canvas handed on at `at`, as [`App::a11y_act`] does for
     /// the rest.

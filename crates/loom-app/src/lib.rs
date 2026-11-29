@@ -496,6 +496,11 @@ enum Message {
     MenuTab {
         back: bool,
     },
+    /// A focus effect named this part of the canvas (a control, a piece of
+    /// one, or a port): it is focused as a screen reader's Focus on its
+    /// node focuses it (`canvas::CanvasElement::focus_inner`; ui-layer.md,
+    /// section 9, rule 6).
+    FocusCanvasPart(loom_ui_core::UiId),
     /// Up, Down, Home, or End in the cable picker's list, which takes
     /// them before its scroll: the highlight and the focus move to item
     /// `to` (row 3d).
@@ -851,6 +856,7 @@ impl Message {
             | Self::MenuTab { .. }
             | Self::MenuMove { .. }
             | Self::FocusStep { .. }
+            | Self::FocusCanvasPart(_)
             | Self::SliderReleased
             | Self::Matrix(_)
             | Self::Preferences(_)
@@ -1840,6 +1846,7 @@ impl App {
                 }
             }
             Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
+            Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
             Message::MenuMove { to } => self.menu_move(to),
             Message::ToolbarFocus(stop) => self.toolbar_focus(stop),
             Message::Canvas(CanvasEvent::Paste { world }) => {
@@ -2189,6 +2196,7 @@ impl App {
             | Message::OutlineKey { .. }
             | Message::ToolbarFocus(_)
             | Message::MenuTab { .. }
+            | Message::FocusCanvasPart(_)
             | Message::MenuMove { .. }
             | Message::FocusStep { .. }
             | Message::FocusMoved(_)

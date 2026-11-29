@@ -357,6 +357,20 @@ impl Custom<App> for CanvasElement {
         self.input.cursor(&app.canvas_model(), over)
     }
 
+    /// Focuses the part at `rest`, for a focus effect that named it, as a
+    /// screen reader's Focus on its node does: the app sets which control
+    /// has the keys and which port is followed, so the canvas sends that,
+    /// and answers whether the part is one it can focus (ui-layer.md,
+    /// section 9, rule 6).
+    fn focus_inner(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, Message>) -> bool {
+        let id = rest.iter().cloned().fold(canvas_id(), UiId::with);
+        if !app.canvas_part_takes_focus(&id) {
+            return false;
+        }
+        out.send(Message::FocusCanvasPart(id));
+        true
+    }
+
     /// The focused tile, control, port, or value field, as a path under the
     /// canvas's UI ID, so the tree reports the focus on that node and the
     /// app hears it (ui-layer.md, section 9, rule 6).

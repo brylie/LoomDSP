@@ -4766,3 +4766,54 @@ fn tab_on_the_cable_picker_gives_the_canvas_its_tab_again() {
     );
     assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
 }
+
+/// A focus effect on a part of the canvas lands on it, as a screen
+/// reader's Focus on its node does: on a control, the control's tile is
+/// selected and the control has the keys; on a port, the canvas follows
+/// it. A tile is no part a focus effect takes, and its effect is dropped
+/// (ui-layer.md, section 9, rule 6).
+#[test]
+fn a_focus_effect_on_a_canvas_part_lands_on_it() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let cutoff = tile_id(4).with("param").with("cutoff");
+    // `ToolbarFocus` carries out a plain focus effect on the ID it names.
+    ui.send(Message::ToolbarFocus(Some(cutoff.clone())));
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&cutoff), "on Cutoff");
+    let before = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(4))
+        .unwrap()
+        .params
+        .clone();
+    ui.tap(Key::Up, Modifiers::NONE);
+    let after = &ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(4))
+        .unwrap()
+        .params;
+    assert_ne!(&before, after, "the arrow steps the control");
+
+    let port = tile_id(4).with("input").with("in");
+    ui.send(Message::ToolbarFocus(Some(port.clone())));
+    ui.redraw();
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&port));
+
+    let toolbar = crate::toolbar::toolbar_id().with("new");
+    ui.send(Message::ToolbarFocus(Some(toolbar.clone())));
+    ui.send(Message::ToolbarFocus(Some(tile_id(3))));
+    ui.redraw();
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&toolbar),
+        "a tile's focus effect is dropped"
+    );
+}

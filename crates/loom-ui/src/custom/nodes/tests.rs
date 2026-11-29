@@ -76,7 +76,7 @@ impl Custom<Grids> for GridState {
         app.animate
     }
 
-    fn focus_inner(&mut self, _app: &Grids, rest: &[IdKey]) -> bool {
+    fn focus_inner(&mut self, _app: &Grids, rest: &[IdKey], _out: &mut Out<'_, Message>) -> bool {
         self.part = rest.first().cloned();
         true
     }
