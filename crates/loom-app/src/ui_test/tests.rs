@@ -1283,6 +1283,9 @@ fn examples_open_readably_and_frame_inside_the_canvas() {
 
 /// On the automatically placed patch, Transport leads the second row even
 /// though its top is slightly lower. Walking back visits the same rows.
+/// Past either end, the walk leaves the canvas: Tab for the right column's
+/// tab list, Shift+Tab for the top run's last stop (ui-layer.md, section
+/// 6, rule 1).
 #[test]
 fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     let mut ui = Ui::open("subtractive.ron");
@@ -1297,10 +1300,15 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
         let has_control = tile.panel.widgets.iter().any(|w| w.is_control() && !w.hidden);
         assert_eq!(ui.app().ui_snapshot().status == "Enter for its controls", has_control);
     }
-    for id in expected.iter().rev().skip(1).chain(expected.last()) {
+    ui.tap(key, Modifiers::NONE);
+    assert_eq!(ui.runtime().focused(), Some(&crate::tabs::tab_id(ui.app().right_tab)));
+    // Shift+Tab from the tab list comes back on the last tile.
+    for id in expected.iter().rev() {
         ui.tap(key, Modifiers::SHIFT);
         assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [*id]);
     }
+    ui.tap(key, Modifiers::SHIFT);
+    assert_eq!(ui.runtime().focused(), ui.app().top_stops().last());
 }
 
 /// A click on Envelope's AD segment picks AD, and the tile hides

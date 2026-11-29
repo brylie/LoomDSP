@@ -604,13 +604,18 @@ impl CanvasModel<'_> {
                 }
                 let at = selected.and_then(|id| order.iter().position(|m| m.id == id));
                 let next = match at {
-                    Some(at) if back => at.checked_sub(1).unwrap_or(order.len() - 1),
-                    Some(at) => (at + 1) % order.len(),
-                    None if back => order.len() - 1,
-                    None => 0,
+                    Some(at) if back => at.checked_sub(1),
+                    Some(at) => (at + 1 < order.len()).then_some(at + 1),
+                    None if back => Some(order.len() - 1),
+                    None => Some(0),
                 };
                 state.focus.clear();
-                self.emit(out, CanvasEvent::SelectByKey(order[next].id));
+                // Past either end the walk leaves the canvas, in the
+                // window's reading order (ui-layer.md, section 6, rule 1).
+                match next {
+                    Some(next) => self.emit(out, CanvasEvent::SelectByKey(order[next].id)),
+                    None => self.emit(out, CanvasEvent::TabOut { back }),
+                }
                 true
             }
             Key::Escape if !command && state.focus.control().is_some() => {

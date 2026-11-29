@@ -194,11 +194,12 @@ impl App {
         let (top, bar) = (self.top_stops(), self.bar_stops());
         let to = |stop: Option<&UiId>| stop.map_or(TabStep::Leave, |stop| TabStep::To(stop.clone()));
         // The tab list is one stop before its panel (the WAI-ARIA Tabs
-        // pattern): Tab goes into the open panel, and Shift+Tab to the top
-        // run's last stop, where the column's first went before.
+        // pattern): Tab goes into the open panel, and Shift+Tab back into
+        // the canvas, on its last tile, as reading order has it (Brylie's
+        // decision, 2026-11-29). With no tile, to the top run's last stop.
         if self.tabs_stops().contains(from) {
             return if back {
-                to(top.last().or(bar.last()))
+                self.enter_canvas(true).unwrap_or_else(|| to(top.last().or(bar.last())))
             } else {
                 self.tab_into_panel(next)
             };
@@ -212,8 +213,21 @@ impl App {
         if let Some(step) = self.matrix_next_stop(from, back) {
             return step;
         }
+        // The Outline's tree is one stop, its current row, as is the jump
+        // list's list: Tab goes on to the bar, or round to the top run, and
+        // Shift+Tab back to the tab list, as from the column's other panels.
+        let outline = self.outline_stops();
+        if outline.contains(from) {
+            return if back {
+                to(self.tabs_stops().first().or(top.last()))
+            } else {
+                to(bar.first().or(top.first()))
+            };
+        }
         let column = if self.matrix_owns() {
             self.matrix_stops()
+        } else if self.outline_slot().is_some() {
+            outline
         } else {
             self.inspector_stops()
         };
@@ -244,7 +258,9 @@ impl App {
                 at.checked_sub(1).map_or_else(
                     || {
                         if rows && bar.is_empty() {
-                            to(next)
+                            // The last stop before the bar in reading
+                            // order: the rows' last.
+                            to(self.rows_last_stop().as_ref())
                         } else {
                             to(bar.last().or(column.last()))
                         }
@@ -252,7 +268,15 @@ impl App {
                     |at| to(top.get(at)),
                 )
             } else {
-                top.get(at + 1).map_or(TabStep::Leave, |stop| TabStep::To(stop.clone()))
+                // Out of the top run, into the canvas on its first tile, as
+                // Tab from nothing; with no tile, on to the tab list.
+                top.get(at + 1).map_or_else(
+                    || {
+                        self.enter_canvas(false)
+                            .unwrap_or_else(|| to(self.tabs_stops().first()))
+                    },
+                    |stop| TabStep::To(stop.clone()),
+                )
             }
         } else if bar.contains(from) && !back && bar.last() == Some(from) {
             to(top.first())
@@ -269,6 +293,48 @@ impl App {
         } else {
             to(next)
         }
+    }
+
+    /// Tab into the canvas from outside it: on its first tile in reading
+    /// order, or its last when `back`, as Tab from nothing lands. The tile
+    /// is selected on the next turn, and the canvas then takes the focus
+    /// (`App::canvas_takes_focus`). `None` with no tile.
+    fn enter_canvas(&self, back: bool) -> Option<loom_ui::TabStep<Message>> {
+        let order = self.session.scene.reading_order();
+        let tile = if back { order.last() } else { order.first() }?;
+        Some(loom_ui::TabStep::Send(Message::Canvas(
+            loom_canvas::CanvasEvent::SelectByKey(tile.id),
+        )))
+    }
+
+    /// Where the focus goes when the canvas lets Tab go past its last
+    /// tile, or Shift+Tab (`back`) past its first: on in the window's
+    /// reading order, to the right column's tab list, or back to the top
+    /// run's last stop (Brylie's decision, 2026-11-29). The selection
+    /// stays, so the column still shows the tile.
+    pub(crate) fn tab_out_of_canvas(&mut self, back: bool) {
+        let (top, bar) = (self.top_stops(), self.bar_stops());
+        let stop = if back {
+            top.last().or(bar.last()).cloned()
+        } else {
+            self.tabs_stops().first().or(bar.first()).or(top.first()).cloned()
+        };
+        if let Some(stop) = stop {
+            self.effect(loom_ui::Effects::focus(stop));
+        }
+    }
+
+    /// The last of the runtime's stops in a module's, an unknown module's,
+    /// or a slot's rows, in reading order, as the window last laid them
+    /// out (`window_now.rs`): the app keeps no list of its own for them.
+    fn rows_last_stop(&self) -> Option<UiId> {
+        let column = crate::inspector::panel::inspector_id();
+        self.window_now
+            .stops
+            .iter()
+            .rev()
+            .find(|stop| stop.is_under(&column))
+            .cloned()
     }
 
     /// The top run's stops as Tab meets them: the toolbar as one stop, its

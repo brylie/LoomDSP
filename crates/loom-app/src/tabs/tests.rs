@@ -134,8 +134,9 @@ fn a_screen_reader_click_opens_a_tab() {
 
 /// Tab from the open Inspector tab goes into its panel, patch info's
 /// first stop; Shift+Tab from there comes back to the tab, and Shift+Tab
-/// from the tab goes to the top run's last stop, the toolbar, where the
-/// column's first stop went before (the WAI-ARIA Tabs pattern).
+/// from the tab goes into the canvas on its last tile, the stop before the
+/// tab list in reading order (the WAI-ARIA Tabs pattern; Brylie's
+/// decision, 2026-11-29).
 #[test]
 fn tab_goes_from_the_tab_list_into_its_panel_and_back() {
     let mut ui = on_the_inspector_tab();
@@ -146,8 +147,9 @@ fn tab_goes_from_the_tab_list_into_its_panel_and_back() {
     assert_eq!(ui.runtime().focused(), Some(&tab_id(Tab::Inspector)));
     ui.tap(Key::Tab, Modifiers::SHIFT);
     let _ = ui.redraw();
-    let toolbar = ui.app().toolbar_entry();
-    assert_eq!(ui.runtime().focused(), toolbar.as_ref());
+    assert_eq!(ui.runtime().focused(), Some(&crate::canvas::canvas_id()));
+    let last = ui.app().session.scene.reading_order().last().map(|tile| tile.id);
+    assert_eq!(ui.app().session.selection.iter().copied().next(), last, "its last tile");
 }
 
 /// Tab from the open Matrix tab goes into the matrix, as Ctrl+Tab into the

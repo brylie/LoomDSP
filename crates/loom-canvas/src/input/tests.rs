@@ -1611,7 +1611,12 @@ fn the_open_field_takes_every_key() {
 
     let tabbed = drive(&canvas, &mut state, &key_event(Key::Tab, true), at);
     assert!(state.focus.typed().is_none());
-    assert_eq!(tabbed, vec![CanvasEvent::SelectByKey(1)], "Tab moves on as usual");
+    // The only tile is the last, so Tab moves on out of the canvas.
+    assert_eq!(
+        tabbed,
+        vec![CanvasEvent::TabOut { back: false }],
+        "Tab moves on as usual"
+    );
 }
 
 /// Enter opens the field with the value text selected, and Enter again closes

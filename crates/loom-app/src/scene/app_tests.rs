@@ -119,10 +119,14 @@ fn tab_sequence(ui: &mut Ui, module: u32) -> Vec<String> {
     ui.redraw();
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
     let mut names = Vec::new();
-    for _ in 0..3 {
+    for step in 0..3 {
+        // Tab past the last control would leave the canvas (ui-layer.md,
+        // section 6, rule 1), so the walk stops on it.
+        if step > 0 {
+            let _ = ui.tap(Key::Tab, Modifiers::NONE);
+        }
         let tree = ui.a11y_tree();
         names.push(tree.focused().name().unwrap_or_default().to_string());
-        let _ = ui.tap(Key::Tab, Modifiers::NONE);
     }
     let _ = ui.tap(Key::Escape, Modifiers::NONE);
     names

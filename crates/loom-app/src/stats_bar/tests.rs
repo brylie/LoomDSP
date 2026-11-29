@@ -298,14 +298,25 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     );
 
     // Back the other way: before patch info's first stop, the tab list,
-    // then the top run's last stop (plan 3.2, row 4e).
+    // then the canvas's last tile, as reading order goes (Brylie's
+    // decision, 2026-11-29).
     let mut ui = ui_with_patch_info(true);
     click_authors(&mut ui);
     ui.tap(Key::Tab, Modifiers::SHIFT);
     let inspector = crate::tabs::tab_id(crate::matrix::Tab::Inspector);
     assert_eq!(at(&mut ui), (None, Some(inspector)), "before patch info, the tab list");
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(at(&mut ui), (None, Some(new)), "before the tab list, the toolbar");
+    assert_eq!(
+        at(&mut ui),
+        (None, Some(crate::canvas::canvas_id())),
+        "before the tab list, the canvas"
+    );
+    let last = ui.app().session.scene.reading_order().last().map(|tile| tile.id);
+    assert_eq!(
+        ui.app().session.selection.iter().copied().next(),
+        last,
+        "on its last tile"
+    );
 }
 
 /// Shift+Tab from nothing enters the bar's last stop, the last in reading

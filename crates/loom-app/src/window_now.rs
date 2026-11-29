@@ -23,6 +23,9 @@ pub(crate) struct WindowNow {
     pub(crate) typed: Option<CanvasTyped>,
     /// The text field that has the keys, if one does.
     pub(crate) field: Option<UiId>,
+    /// The runtime's focus stops, in reading order, as last laid out: for
+    /// a Tab step that needs one the app keeps no list of (`chrome.rs`).
+    pub(crate) stops: Vec<UiId>,
     /// There is a window: the runtime holds the window's root panel. An
     /// update through `App::send`, in tests, has none, so nothing reads
     /// where a part is.
@@ -36,6 +39,7 @@ impl App {
             canvas: crate::canvas::live_view(cx),
             typed: crate::canvas::live_typed(self, cx),
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
+            stops: cx.focus_stops().to_vec(),
             window: cx.holds(&crate::chrome::window_id()),
         };
     }

@@ -454,6 +454,13 @@ impl<'a, M> Context<'a, M> {
         self.panels.is_some_and(|panels| panels.panel_of(id).is_some())
     }
 
+    /// Every focus stop of the runtime's elements, in focus order, as last
+    /// laid out: what [`Runtime::focus_stops`](crate::Runtime::focus_stops)
+    /// answers. Empty outside a runtime.
+    pub fn focus_stops(&self) -> &[UiId] {
+        self.panels.map_or(&[], |panels| panels.stops())
+    }
+
     /// True when the element with focus is one of the runtime's text
     /// fields. A key the field left, such as an app shortcut, must not act
     /// on what is behind the field while it does (section 6, rule 6, step

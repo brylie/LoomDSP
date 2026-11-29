@@ -128,6 +128,7 @@ impl App {
                 self.alerts.canvas_hint = None;
                 self.session.selection = ids.into_iter().collect();
             }
+            CanvasEvent::TabOut { back } => self.tab_out_of_canvas(back),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.session.selection = [id].into();

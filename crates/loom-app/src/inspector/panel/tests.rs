@@ -295,7 +295,7 @@ fn tab(ui: &mut Ui, back: bool) {
 /// Every control of patch info is in the Tab order, top to bottom as it is
 /// laid out (WCAG 2.2, SC 2.4.3; Brylie's decision, 2026-11-25): Authors,
 /// the tags as one stop, the Tags field, Choose, Keyboard shortcuts, then
-/// the bar. Back from Authors, the top run's last stop.
+/// the bar. Back from Authors, the tab list, then the canvas's last tile.
 #[test]
 fn tab_walks_patch_info_top_to_bottom() {
     use crate::patch_info::tag_remove_id;
@@ -334,7 +334,8 @@ fn tab_walks_patch_info_top_to_bottom() {
         assert_eq!(focused(&ui).as_ref(), Some(id));
     }
     // Before the first, the tab list, one stop before its panel (the
-    // WAI-ARIA Tabs pattern; plan 3.2, row 4e), then the top run.
+    // WAI-ARIA Tabs pattern; plan 3.2, row 4e), then the canvas's last
+    // tile, as reading order goes (Brylie's decision, 2026-11-29).
     tab(&mut ui, true);
     assert_eq!(
         focused(&ui),
@@ -342,10 +343,12 @@ fn tab_walks_patch_info_top_to_bottom() {
         "back to the tab list"
     );
     tab(&mut ui, true);
+    assert_eq!(focused(&ui), Some(crate::canvas::canvas_id()), "back into the canvas");
+    let last = ui.app().session.scene.reading_order().last().map(|tile| tile.id);
     assert_eq!(
-        focused(&ui).as_ref(),
-        ui.app().top_stops().last(),
-        "back to the top run"
+        ui.app().session.selection.iter().copied().next(),
+        last,
+        "on its last tile"
     );
 }
 

@@ -39,6 +39,14 @@ pub enum CanvasEvent {
     Select(Vec<u32>),
     /// Tab selected one tile in reading order.
     SelectByKey(u32),
+    /// Tab went past the last tile in reading order, or Shift+Tab (`back`)
+    /// past the first: the canvas lets the key go, and the app moves the
+    /// focus on in the window's reading order (ui-layer.md, section 6,
+    /// rule 1). The selection stays.
+    TabOut {
+        /// True for Shift+Tab.
+        back: bool,
+    },
     /// Move modules by a world offset (always whole grid steps).
     Move {
         /// Modules to move.
