@@ -2,6 +2,8 @@
 
 On 2026-11-29, one value change took **119 ms** (criterion's estimate, 117.6 to 120.9 ms) with the module browser open over 1,000 entries and a full modulation matrix of 522 rows on show. The browser's first build took **152 ms** (145.4 to 159.4 ms), and 175 ms in the first window the process made. One value change made **2.66 million allocations** of 147 MiB in all. This is the benchmark the [UI layer specification](../design/ui-layer.md#acceptance-criteria) asks for in phase 3. It records the numbers and sets no limit.
 
+The same day, sharing the matrix's select options between its cards brought one value change to **54 ms** and **451,201 allocations**, and the first build to **61 ms**. What is left is mostly `loom-ui` laying out the whole matrix again. [Profile and fix](#profile-and-fix) has the details.
+
 ## Machine and command
 
 The release build ran on macOS 27.0.1, an Apple M1 Pro with 10 cores and 32 GB of memory, with Rust 1.100.0. Other agents were building on the same machine, and the load average was 3.5 to 5.3 at the end of the run, so the times are loose.
@@ -40,4 +42,45 @@ Memory is read from a counting allocator the benchmark installs around the syste
 
 ## What the numbers show
 
-A value change costs about as much as building the whole browser, and almost all of it allocates. The likely cause, not yet profiled: the matrix panel's model builds a card for every row, and each card gets its own copy of every source label for its Source select (`App::matrix_panel_model` in `crates/loom-app/src/matrix/panel.rs`). With 522 rows and one source label per module output, that is hundreds of thousands of strings for each rebuild. The matrix rebuilds on a cutoff change, probably because each row shows its range text, which depends on the value. This benchmark is the place to check whether a fix helps.
+The tables above are from before the fix. Then a value change cost about as much as building the whole browser, and almost all of it allocated.
+
+## Profile and fix
+
+The profile is `sample <pid> 10` on the release benchmark binary while it ran `value_change`. The counts are inclusive samples on the main thread, 1 ms apart.
+
+Before the fix, 5,464 samples were inside `Ui::set_value`:
+
+| Where | Samples |
+|---|---:|
+| `Runtime::build_view` (the app's view, the panels built, the layout's element tree rebuilt) | 3,633 |
+| `Panels::lay_out` (taffy places the window) | 1,762 |
+| `String::clone`, from every part | 1,658 |
+| `Layout::rebuild`, inside `build_view` | 1,431 |
+| `App::view`, inside `build_view` | 1,324 |
+| `matrix::panel::build`, the matrix's element tree | 554 |
+| `App::matrix_panel_model` (cards) and `row_sources` | 488 and 438 |
+| Dropping the matrix's `Panel` | 441 |
+
+**Why one value change rebuilds the matrix.** Each matrix row shows its range: the span its assignment covers around the parameter's value (`MatrixRow::range`, also the Depth slider's description). A new cutoff moves that span, so the cutoff's row changes, and so does the panel's model. That text depends on the value, so it belongs in the model. Live text would not fit it well: the line can change its width, and a live value repaints without a new layout.
+
+**Why the rebuild was so costly.** Each card copied every source label for its Source select (`row_sources`) and every target label for its Target select. With 522 cards and a few hundred labels in each list, every view built, compared, cloned, and dropped hundreds of thousands of strings. `loom-ui` then cloned each select's options again into the layout (`Layout::add`).
+
+**The fix.** A select's options are now one shared list, `Arc<[String]>` (`Select::shared` in `crates/loom-ui/src/select.rs`; `Select::new` still takes a `Vec`). The matrix panel's model holds the source labels and the target labels once, and a card records only how its Source list differs from the shared one (`OwnSource`: its own label, or a source Add cannot offer, at its place). The model stays plain data that compares by value (ADR-0021), and nothing has to be kept in sync by hand (`crates/loom-app/src/matrix/panel.rs`).
+
+| Number | Before | After |
+|---|---:|---:|
+| `value_change` | 119 ms | 54 ms (53.5 to 55.0) |
+| `first_build` | 152 ms | 61 ms (60.3 to 62.0) |
+| First build, first window | 175 ms | 63 ms |
+| Allocations per change | 2,660,835 | 451,201 |
+| Bytes per change | 147 MiB | 51.6 MiB |
+| Heap growth during a change | 46.5 MiB | 15.6 MiB |
+| Live heap added by the matrix | 75.4 MiB | 44.5 MiB |
+
+After the fix, 3,371 samples were inside `Ui::set_value`. `Window::lay_out` took 2,223 of them: taffy placing the whole window took 1,239, and rebuilding the layout's tree took 627. `Fields::sync` took 349. `App::view` was down to 250, and the matrix's element tree to 140. So most of what is left is in `loom-ui`: when one card changes, the matrix panel is built again whole, and its 522 cards are laid out again whole. Getting well under 16 ms needs the runtime to rebuild and lay out only the changed part of a panel. That is a change to `loom-ui`, not to the matrix.
+
+The matrix shows the same as before. The matrix tests pass, and the parity records (`parity_tests`, `11-matrix` and `17-modulation-matrix`: the tree, both walks, and the picture) are the same, byte for byte, before and after.
+
+## Remaining cost
+
+Remaining cost: [#963](https://github.com/brylie/LoomDSP/issues/963). The value change is 54 ms, above one frame, because the runtime builds and lays out the whole matrix panel when one card changes. Laying out only what changed, or building only the visible rows, is that issue's work (M3).

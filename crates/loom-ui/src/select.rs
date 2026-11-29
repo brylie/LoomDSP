@@ -21,6 +21,7 @@
 use crate::access::{Access, Action, Role, States, Value};
 use crate::element::{Element, Length, Padding, Placement, ScrollStyle, ShadowStyle};
 use loom_ui_core::{Color, Key, Modifiers, Point, Rect, TextStyle, UiId};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// How a select and its list look: the app fills it from its tokens, as it
@@ -63,7 +64,10 @@ pub struct SelectStyle {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Select {
     pub(crate) name: String,
-    pub(crate) options: Vec<String>,
+    /// The options' labels, shared: a select is cloned into the layout, and
+    /// a panel of many selects can hand each the same list, so a clone
+    /// copies no label.
+    pub(crate) options: Arc<[String]>,
     pub(crate) chosen: Option<usize>,
     pub(crate) from: Option<usize>,
     pub(crate) style: SelectStyle,
@@ -75,6 +79,13 @@ impl Select {
     /// `chosen` chosen, or none, drawn in `style`. A chosen index past the
     /// end is none.
     pub fn new(name: impl Into<String>, options: Vec<String>, chosen: Option<usize>, style: SelectStyle) -> Self {
+        Self::shared(name, options.into(), chosen, style)
+    }
+
+    /// [`Select::new`] with a list of options that other selects can share,
+    /// such as every card's Source select in a long list: building them
+    /// copies no label.
+    pub fn shared(name: impl Into<String>, options: Arc<[String]>, chosen: Option<usize>, style: SelectStyle) -> Self {
         let chosen = chosen.filter(|index| *index < options.len());
         Self {
             name: name.into(),

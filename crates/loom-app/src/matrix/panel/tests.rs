@@ -571,12 +571,11 @@ fn long_names_keep_every_cell_inside_the_column() {
     let ui = matrix_open();
     let long = "A module with a name far too long for any column: Its parameter";
     let mut panel = ui.app().matrix_panel_model();
-    for at in 0..panel.targets.len() {
-        panel.targets[at] = format!("{long} {at}");
-    }
+    panel.targets = (0..panel.targets.len()).map(|at| format!("{long} {at}")).collect();
+    panel.sources = panel.sources.iter().map(|source| format!("{long} {source}")).collect();
     for card in &mut panel.cards {
-        for source in &mut card.sources {
-            *source = format!("{long} {source}");
+        if let Some(own) = &mut card.own_source {
+            own.label = format!("{long} {}", own.label);
         }
     }
     let ids: Vec<AssignmentId> = panel.cards.iter().map(|card| AssignmentId(card.row.id)).collect();

@@ -31,6 +31,7 @@ use loom_ui::{
     Align, Drag, Element, FieldEvent, Layer, Length, Padding, Select, SelectStyle, SlidePhase, Slider, View,
 };
 use loom_ui_core::{Color, Key, KeyEvent, UiId};
+use std::sync::Arc;
 
 /// The keys the card list takes before the cell inside it: the grid's
 /// moves, Enter and F2 to edit a cell, Space, which toggles On and does
@@ -88,8 +89,14 @@ struct Panel {
     add: Option<AddForm>,
     /// One card per row shown, in the order shown.
     cards: Vec<Card>,
-    /// Every target's label, for the Target selects and the Add form.
-    targets: Vec<String>,
+    /// Every source's label Add offers: the Add form's Source select, and
+    /// every card's, which differs from it only by the card's own source
+    /// ([`OwnSource`]). One list, shared, so a model with hundreds of cards
+    /// builds and compares it once.
+    sources: Arc<[String]>,
+    /// Every target's label, for the Target selects and the Add form,
+    /// shared by every card in the same way.
+    targets: Arc<[String]>,
     /// The chosen row.
     selected: Option<u32>,
     /// The Depth field's draft, while it is open: its row and its text.
@@ -101,8 +108,6 @@ struct Panel {
 /// The Add form's two picks.
 #[derive(Debug, Clone, PartialEq)]
 struct AddForm {
-    /// Every source Add offers.
-    sources: Vec<String>,
     /// The source picked, if any.
     source: Option<usize>,
     /// The target picked, if any.
@@ -114,9 +119,10 @@ struct AddForm {
 struct Card {
     /// The row as the snapshot reports it.
     row: super::MatrixRow,
-    /// The Source select's options ([`row_sources`]).
-    sources: Vec<String>,
-    /// The row's own source among them.
+    /// How the Source select's options differ from the panel's sources,
+    /// when they do ([`row_sources`]).
+    own_source: Option<OwnSource>,
+    /// The row's own source among the Source select's options.
     source: Option<usize>,
     /// The row's own target among the panel's targets.
     target: Option<usize>,
@@ -124,6 +130,38 @@ struct Card {
     polarities: Vec<String>,
     /// The row's polarity among them.
     polarity: Option<usize>,
+}
+
+/// A card's own source where the panel's sources do not name it as the
+/// card does: the label it shows there, or a source Add cannot offer,
+/// put in its place ([`row_sources`]).
+#[derive(Debug, Clone, PartialEq)]
+struct OwnSource {
+    /// Its place among the Source select's options.
+    at: usize,
+    /// The label the card shows for it.
+    label: String,
+    /// True when it is added at `at`, false when it renames the source
+    /// there.
+    inserted: bool,
+}
+
+impl Card {
+    /// The Source select's options: the panel's sources, with the card's
+    /// own source in its place. Shared with the panel when it changes
+    /// nothing.
+    fn sources(&self, shared: &Arc<[String]>) -> Arc<[String]> {
+        let Some(own) = &self.own_source else {
+            return shared.clone();
+        };
+        let mut options = shared.to_vec();
+        if own.inserted {
+            options.insert(own.at, own.label.clone());
+        } else {
+            own.label.clone_into(&mut options[own.at]);
+        }
+        options.into()
+    }
 }
 
 /// The colours the matrix is painted in, from the style tokens.
@@ -190,14 +228,34 @@ impl App {
             .iter()
             .filter_map(|row| {
                 let a = graph.assignment(AssignmentId(row.id))?;
-                let picks = row_sources(&base, a.source, &row.source);
+                // Where the row's source sits among `row_sources`, worked
+                // out without copying the list for each card.
+                let (at, own_source) = match base.binary_search_by_key(&a.source, |pick| pick.output) {
+                    Ok(at) if base[at].label == row.source => (at, None),
+                    Ok(at) => (
+                        at,
+                        Some(OwnSource {
+                            at,
+                            label: row.source.clone(),
+                            inserted: false,
+                        }),
+                    ),
+                    Err(at) => (
+                        at,
+                        Some(OwnSource {
+                            at,
+                            label: row.source.clone(),
+                            inserted: true,
+                        }),
+                    ),
+                };
                 let own = row.source_polarity;
                 let polarities = PolarityChoice::options(own);
                 let now = PolarityChoice::of(a.polarity, own);
                 Some(Card {
                     row: row.clone(),
-                    source: picks.iter().position(|pick| pick.output == a.source),
-                    sources: picks.into_iter().map(|pick| pick.label).collect(),
+                    source: Some(at),
+                    own_source,
                     target: all_targets
                         .iter()
                         .position(|t| (t.module, t.param) == (a.target, a.param)),
@@ -212,7 +270,6 @@ impl App {
                 .target
                 .as_ref()
                 .and_then(|t| all_targets.iter().position(|o| o == t)),
-            sources: base.iter().map(|pick| pick.label.clone()).collect(),
         });
         Panel {
             filter: model.filter.clone(),
@@ -220,6 +277,7 @@ impl App {
             sort: model.sort,
             add,
             cards,
+            sources: base.into_iter().map(|pick| pick.label).collect(),
             targets: all_targets.into_iter().map(|t| t.label).collect(),
             selected: model.selected,
             edit: model.edit.as_ref().map(|edit| (edit.id.0, edit.depth.clone())),
@@ -524,7 +582,7 @@ fn build(panel: &Panel) -> Element {
         sort_row(panel),
     ];
     if let Some(add) = &panel.add {
-        parts.push(add_form(add, &panel.targets, looks));
+        parts.push(add_form(add, panel, looks));
     }
     if panel.cards.is_empty() {
         let words = "No modulation assignments";
@@ -596,11 +654,11 @@ fn sort_row(panel: &Panel) -> Element {
 
 /// The Add form: its source and target picks, Create, and Cancel
 /// (`matrix/new/…`).
-fn add_form(add: &AddForm, targets: &[String], looks: Looks) -> Element {
-    let pick = |label: &'static str, name: &'static str, key: &'static str, options: Vec<String>, at| {
+fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
+    let pick = |label: &'static str, name: &'static str, key: &'static str, options: Arc<[String]>, at| {
         Element::row([
             Element::text(label, style::SMALL_TEXT).colour(looks.quiet),
-            Element::select(Select::new(name, options, at, looks.select))
+            Element::select(Select::shared(name, options, at, looks.select))
                 .width(Length::FILL)
                 .key(key)
                 .takes_first(ESCAPE),
@@ -610,8 +668,14 @@ fn add_form(add: &AddForm, targets: &[String], looks: Looks) -> Element {
         .width(Length::FILL)
     };
     Element::column([
-        pick("Source", "Source output", "source", add.sources.clone(), add.source),
-        pick("Target", "Target parameter", "target", targets.to_vec(), add.target),
+        pick("Source", "Source output", "source", panel.sources.clone(), add.source),
+        pick(
+            "Target",
+            "Target parameter",
+            "target",
+            panel.targets.clone(),
+            add.target,
+        ),
         Element::row([
             button("create", "Create", "Create", ButtonRole::Primary),
             button("cancel", "Cancel", "Cancel", ButtonRole::Secondary),
@@ -631,8 +695,8 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let looks = panel.looks;
     let row = &card.row;
     let chosen = panel.selected == Some(row.id);
-    let cell = |name: &'static str, options: Vec<String>, at: Option<usize>| {
-        Element::select(Select::new(name, options, at, looks.cell).in_cell())
+    let cell = |name: &'static str, options: Arc<[String]>, at: Option<usize>| {
+        Element::select(Select::shared(name, options, at, looks.cell).in_cell())
     };
     // Source and Target take the room left and may narrow below their
     // label, which they cut: a long name, or a
@@ -662,7 +726,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
     let mut lines = vec![
         Element::row([
             Element::checkbox("On", style::SMALL_TEXT, row.on).key("on"),
-            narrowing(cell("Source", card.sources.clone(), card.source)).key("source"),
+            narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             Element::text("×", style::CONTROL_TEXT)
                 .padding(Padding::symmetric(0.0, 6.0))
                 .looks(ButtonRole::Plain.looks())
@@ -676,7 +740,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         Element::row([
             Element::text("→", style::SMALL_TEXT).colour(looks.quiet),
             target,
-            cell("Polarity", card.polarities.clone(), card.polarity)
+            cell("Polarity", card.polarities.clone().into(), card.polarity)
                 .width(Length::Shrink)
                 .key("polarity"),
         ])
