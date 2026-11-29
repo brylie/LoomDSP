@@ -580,8 +580,9 @@ Gates: every parity gate; `--measure-idle` (counts may fall, since the bridge's 
 
 1. `cargo deny check` and `cargo tree -d`.
 2. Run every command in `AGENTS.md`'s Commands section, the `--measure*`, `--bench`, `--control*`, `--screenshot*`, `--dump-ui`, `--fake-audio --record`, `midi-port`, and `scripts/bundle-macos.sh` ones included, and a real device `audio` command where one is at hand.
-3. The parity gates and VoiceOver.
-4. Close #683. Step 1.5 (filing the AccessKit gaps upstream and taking the fix) and the Narrator and Orca checks move to issues of their own first (Brylie, 2026-11-25).
+3. The parity gates.
+4. Tick, or fix and then tick, every acceptance criterion in the spec that code or a command can check.
+5. Close #683. The by-hand checks are split out so the code work can close (Brylie, 2026-11-29): VoiceOver, the canvas holding focus and panning, live values under the cursor, menus and questions, the browsers' active row, the search text caret, a Japanese or Chinese input method, and moving to another display are in Manual QA (#643); Narrator and Orca are #961; the AccessKit listening check is #960. Step 1.5 (filing the AccessKit gaps upstream and taking the fix) moved to an issue of its own first (Brylie, 2026-11-25).
 
 ### The duplicate baseline
 
