@@ -302,7 +302,7 @@ fn a_light_change_draws_a_frame() {
     ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![module])));
     let _ = ui.redraw();
     let before = ui.draws_asked();
-    ui.send(Message::Lights(ui.app().generation, vec![((module, widget), 0.7)]));
+    ui.send(Message::Lights(vec![((module, widget), 0.7)]));
     assert!(ui.draws_asked() > before, "the light's new brightness is drawn");
 }
 

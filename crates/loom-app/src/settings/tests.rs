@@ -183,13 +183,13 @@ fn failed_audio_input_reopens() {
     app.session.controller.add_module("loom.io.audio-in").unwrap();
     assert!(app.commit());
     fake.input_writer.borrow().as_ref().unwrap().status().fail();
-    let _ = app.send_input_audio(crate::input_watch::Event {
+    let _ = app.send(crate::Message::InputAudio(crate::input_watch::Event {
         underruns: 0,
         overruns: 0,
         show: false,
         failed: true,
         ready: false,
-    });
+    }));
     assert_eq!(fake.input_closes.get(), 1);
     assert_eq!(fake.input_opens.get(), 2);
     assert!(app.rig.input.port().unwrap().is_live());
@@ -395,13 +395,13 @@ fn audio_input_plays_through_the_fake_host() {
         }
     }
     tape.step(256);
-    let _ = app.send_input_audio(crate::input_watch::Event {
+    let _ = app.send(crate::Message::InputAudio(crate::input_watch::Event {
         underruns: 0,
         overruns: 0,
         show: false,
         failed: false,
         ready: true,
-    });
+    }));
     assert!(!app.rig.input.feedback_warned(), "silent input is not live sound");
     for _ in 0..4 {
         {
@@ -418,22 +418,22 @@ fn audio_input_plays_through_the_fake_host() {
     }
     assert_eq!(tape.left()[1023], 0.25);
     assert_eq!(tape.right()[1023], -0.25);
-    let _ = app.send_input_audio(crate::input_watch::Event {
+    let _ = app.send(crate::Message::InputAudio(crate::input_watch::Event {
         underruns: 0,
         overruns: 0,
         show: false,
         failed: false,
         ready: true,
-    });
+    }));
     assert!(app.alerts.status().contains("avoid feedback"));
     app.alerts.say("other status");
-    let _ = app.send_input_audio(crate::input_watch::Event {
+    let _ = app.send(crate::Message::InputAudio(crate::input_watch::Event {
         underruns: 0,
         overruns: 0,
         show: false,
         failed: false,
         ready: true,
-    });
+    }));
     assert_eq!(app.alerts.status(), "other status", "the warning is shown once per run");
 }
 
@@ -1705,14 +1705,14 @@ fn output_warnings_show_until_the_stream_stops() {
     let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &[]));
     let mut app = start(args(&dir), &fake);
     assert!(app.stats_model().playing);
-    let _ = app.send_audio(crate::audio_watch::Event::Stats {
+    let _ = app.send(crate::Message::Audio(crate::audio_watch::Event::Stats {
         dropouts: 0,
         at: Instant::now(),
         peak: 0.0,
         max: 0.0,
         silenced: true,
         clipped: true,
-    });
+    }));
     let stats = app.ui_snapshot().stats;
     assert!(stats.output_silenced && stats.output_clipped);
     let mut ui = crate::ui_test::Ui::with_app(app);

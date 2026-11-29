@@ -9,12 +9,6 @@ use loom_ui_core::Point;
 /// A patch with one Level Meter, with its display on screen.
 fn with_meter() -> (Ui, u32) {
     let mut ui = Ui::open("sine.ron");
-    let meter = add_meter(&mut ui);
-    (ui, meter)
-}
-
-/// Adds a Level Meter to the open patch, with its display on screen.
-fn add_meter(ui: &mut Ui) -> u32 {
     let meter = ui
         .app_mut()
         .session
@@ -25,8 +19,8 @@ fn add_meter(ui: &mut Ui) -> u32 {
     ui.app_mut().session.positions.insert(meter, (600.0, 0.0));
     ui.app_mut().commit();
     ui.redraw();
-    show(ui, meter);
-    meter
+    show(&mut ui, meter);
+    (ui, meter)
 }
 
 /// Tells the app that only this module's displays are on screen.
@@ -46,10 +40,10 @@ fn send_peak(ui: &mut Ui, meter: u32, peak: f32) {
         probe,
         after: resets(ui, (meter, 0)),
     };
-    let _ = ui.app_mut().send_telemetry(Update {
+    let _ = ui.app_mut().send(Message::Telemetry(Update {
         peaks: vec![((meter, 0), news)],
         ..Update::default()
-    });
+    }));
     ui.redraw();
 }
 
@@ -193,10 +187,10 @@ fn a_peak_from_before_a_reset_is_dropped() {
         after: resets(&ui, (meter, 0)),
     };
     ui.app_mut().reset_clip((meter, 0), true);
-    let _ = ui.app_mut().send_telemetry(Update {
+    let _ = ui.app_mut().send(Message::Telemetry(Update {
         peaks: vec![((meter, 0), old)],
         ..Update::default()
-    });
+    }));
     assert_eq!(drawn(&ui, meter), (false, "--".to_string()));
     assert_eq!(
         ui.app().session.engine.monitor.watched().peak_resets[&(meter, 0)],
@@ -226,52 +220,12 @@ fn a_peak_from_an_old_probe_is_dropped() {
     let second = ui.app().session.engine.live.probe(output(&ui, meter)).unwrap();
     assert_ne!(first, second, "a new probe");
     assert_eq!(resets(&ui, (meter, 0)), old.after, "the count did not change");
-    let _ = ui.app_mut().send_telemetry(Update {
+    let _ = ui.app_mut().send(Message::Telemetry(Update {
         peaks: vec![((meter, 0), old)],
         ..Update::default()
-    });
+    }));
     ui.redraw();
     assert_eq!(drawn(&ui, meter), (false, "--".to_string()));
-}
-
-/// A clip queued from the patch that was open before Open is dropped,
-/// though the new patch has a meter with the same module ID and the same
-/// probe ID: the reading carries the old engine's generation
-/// (`docs/design/panels.md`, a clip clears on Open and New). A peak from
-/// the new engine still lights it.
-#[test]
-fn a_peak_queued_from_the_last_patch_is_dropped() {
-    let (mut ui, meter) = with_meter();
-    let probe = ui.app().session.engine.live.probe(output(&ui, meter));
-    let stale = Message::Telemetry(
-        ui.app().generation,
-        Update {
-            peaks: vec![(
-                (meter, 0),
-                PeakNews {
-                    peak: 2.0,
-                    bad: false,
-                    probe,
-                    after: resets(&ui, (meter, 0)),
-                },
-            )],
-            ..Update::default()
-        },
-    );
-    let sine = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/sine.ron");
-    assert!(ui.app_mut().replace(crate::Source::File(&sine)));
-    ui.redraw();
-    assert_eq!(add_meter(&mut ui), meter, "the same module ID");
-    assert_eq!(
-        ui.app().session.engine.live.probe(output(&ui, meter)),
-        probe,
-        "the new engine's probe has the same ID"
-    );
-    ui.send(stale);
-    ui.redraw();
-    assert_eq!(drawn(&ui, meter), (false, "--".to_string()), "the old clip is dropped");
-    send_peak(&mut ui, meter, 2.0);
-    assert!(drawn(&ui, meter).0, "the new engine's clip lights it");
 }
 
 /// A meter on a display value has no light and no readout.
@@ -359,10 +313,10 @@ fn a_reset_of_one_meter_keeps_a_clip_on_another() {
         after: resets(&ui, (second, 0)),
     };
     ui.app_mut().reset_clip((first, 0), false);
-    let _ = ui.app_mut().send_telemetry(Update {
+    let _ = ui.app_mut().send(Message::Telemetry(Update {
         peaks: vec![((second, 0), news)],
         ..Update::default()
-    });
+    }));
     ui.redraw();
     assert_eq!(drawn(&ui, second), (true, "+6.0 dB".to_string()));
 }
@@ -471,10 +425,10 @@ fn two_meters_on_one_output_keep_their_own_clips() {
 
     // The player resets the left meter before the news arrives.
     ui.app_mut().reset_clip(left, true);
-    let _ = ui.app_mut().send_telemetry(Update {
+    let _ = ui.app_mut().send(Message::Telemetry(Update {
         peaks: on_its_way,
         ..Update::default()
-    });
+    }));
     ui.redraw();
     let holds = &ui.app().session.clip_holds;
     assert_eq!(holds.get(left), Hold::default(), "the reset one stays dark");

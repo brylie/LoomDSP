@@ -127,7 +127,7 @@ fn a_blocking_send_waits_for_room_and_ends_when_closed() {
         1,
         1,
         waker,
-        |n: u32| Message::Lights(0, vec![((n, 0), 0.0)]),
+        |n: u32| Message::Lights(vec![((n, 0), 0.0)]),
         move |outlet| {
             let _ = sent.send(outlet.send(1));
             let _ = sent.send(outlet.send(2));
@@ -144,7 +144,7 @@ fn a_blocking_send_waits_for_room_and_ends_when_closed() {
     let lights: Vec<u32> = queue
         .try_iter()
         .filter_map(|message| match message {
-            Message::Lights(_, lights) => Some(lights[0].0.0),
+            Message::Lights(lights) => Some(lights[0].0.0),
             _ => None,
         })
         .collect();

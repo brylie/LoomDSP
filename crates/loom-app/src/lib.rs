@@ -400,9 +400,8 @@ enum Message {
     MidiPoll,
     /// Look for audio device loss, silent stalls, and reconnects (`docs/design/device-changes.md`).
     AudioPoll,
-    /// Audio input counters or stream health changed, read for the engine
-    /// of this generation (a reading for another engine is dropped).
-    InputAudio(u64, input_watch::Event),
+    /// Audio input counters or stream health changed.
+    InputAudio(input_watch::Event),
     /// A file command, or the window asking to close (`docs/design/files.md`).
     File(FileAction),
     Measure(bool),
@@ -447,21 +446,17 @@ enum Message {
     Frame(Instant),
     /// A slow tick while a recording runs, to notice a write error.
     Tick,
-    /// The audio watcher saw a change to show, or stalled callbacks, for
-    /// the engine of this generation (a reading for another engine is
-    /// dropped).
-    Audio(u64, audio_watch::Event),
+    /// The audio watcher saw a change to show, or stalled callbacks.
+    Audio(audio_watch::Event),
     /// A frame while live modulated values are on screen.
     LiveFrame,
-    /// New brightness for lights on screen, read from the engine of this
-    /// generation (a reading for another engine is dropped).
-    Lights(u64, Vec<(lights::Light, f32)>),
+    /// New brightness for lights on screen.
+    Lights(Vec<(lights::Light, f32)>),
     /// New levels for meter probes.
     Meters(Vec<(ProbeId, live::Level)>),
     /// What the telemetry thread found that changed on screen: meter levels
-    /// and scope traces, read from the engine of this generation (a reading
-    /// for another engine is dropped).
-    Telemetry(u64, monitor::Update),
+    /// and scope traces.
+    Telemetry(monitor::Update),
     /// MIDI learn, and the rows of a parameter's MIDI mapping.
     Learn(learn::Message),
     /// A control in the inspector, or a command that sets a parameter.
@@ -612,19 +607,6 @@ fn transport_running(controller: &Controller) -> Option<bool> {
 }
 
 impl Message {
-    /// The engine generation a watcher read this message's data from, for
-    /// a message that carries engine data: telemetry, lights, and the
-    /// audio output's and input's watchers. `None` for any other.
-    fn engine_generation(&self) -> Option<u64> {
-        match self {
-            Self::Telemetry(generation, _)
-            | Self::Lights(generation, _)
-            | Self::Audio(generation, _)
-            | Self::InputAudio(generation, _) => Some(*generation),
-            _ => None,
-        }
-    }
-
     /// True for the frequent messages that never change the patch: live
     /// readings, timers, and frames. Every other message may, so autosave
     /// looks again after it. Telling them apart lets the autosave timer
@@ -632,12 +614,12 @@ impl Message {
     fn keeps_patch(&self) -> bool {
         matches!(
             self,
-            Self::Audio(_, audio_watch::Event::Stats { .. })
-                | Self::InputAudio(..)
+            Self::Audio(audio_watch::Event::Stats { .. })
+                | Self::InputAudio(_)
                 | Self::Tick
                 | Self::Meters(_)
-                | Self::Telemetry(..)
-                | Self::Lights(..)
+                | Self::Telemetry(_)
+                | Self::Lights(_)
                 | Self::Autosave
                 | Self::Frame(_)
                 | Self::LiveFrame
@@ -789,7 +771,7 @@ impl Message {
             | Self::Panic
             | Self::MidiPoll
             | Self::AudioPoll
-            | Self::InputAudio(..)
+            | Self::InputAudio(_)
             | Self::BenchDone
             | Self::Control(_)
             | Self::ControlReply
@@ -803,11 +785,11 @@ impl Message {
             | Self::Captured { .. }
             | Self::Frame(_)
             | Self::Tick
-            | Self::Audio(..)
+            | Self::Audio(_)
             | Self::LiveFrame
-            | Self::Lights(..)
+            | Self::Lights(_)
             | Self::Meters(_)
-            | Self::Telemetry(..)
+            | Self::Telemetry(_)
             | Self::Autosave
             | Self::Midi
             // Where focus went: the window has already moved it.
@@ -1776,20 +1758,16 @@ impl App {
         // First, before anything can return: a watcher's message is taken.
         // A reading queued from an engine that a new patch, New, or a device
         // change replaced is for another patch: a meter's peak would latch
-        // a clip on the new one (panels.md, Clip on a meter).
-        let taken = self.watched_message_taken(&message);
-        if !taken
-            || message
-                .engine_generation()
-                .is_some_and(|generation| generation != self.generation)
-        {
+        // a clip on the new one. The ledger knows which engine sent it
+        // (panels.md, Clip on a meter).
+        if !self.watched_message_taken(&message) {
             return;
         }
         let cause = match &message {
             Message::Tick => FrameCause::Tick,
             Message::LiveFrame => FrameCause::Live,
-            Message::Meters(_) | Message::Telemetry(..) => FrameCause::Meters,
-            Message::Lights(..) => FrameCause::Lights,
+            Message::Meters(_) | Message::Telemetry(_) => FrameCause::Meters,
+            Message::Lights(_) => FrameCause::Lights,
             Message::Control(_)
             | Message::ControlReply
             | Message::ControlFrame(_)
@@ -1798,7 +1776,7 @@ impl App {
             Message::Canvas(_) | Message::Key(_) | Message::File(FileAction::Close) | Message::WindowRescaled => {
                 FrameCause::Input
             }
-            Message::Audio(..) | Message::InputAudio(..) | Message::AudioPoll => FrameCause::Audio,
+            Message::Audio(_) | Message::InputAudio(_) | Message::AudioPoll => FrameCause::Audio,
             Message::StartWatching | Message::BenchDone => FrameCause::Lifecycle,
             Message::Frame(_) => FrameCause::Forced,
             _ => FrameCause::Other,
@@ -2408,29 +2386,26 @@ impl App {
                 self.finish_due_fades();
             }
             Message::AudioPoll => self.poll_audio(),
-            Message::InputAudio(_, event) => {
+            Message::InputAudio(event) => {
                 self.alerts
                     .set_input_drift(event.show.then_some((event.underruns, event.overruns)));
                 if event.failed || event.ready {
                     self.sync_audio_input();
                 }
             }
-            Message::Audio(
-                _,
-                audio_watch::Event::Stats {
-                    dropouts,
-                    at,
-                    peak,
-                    max,
-                    silenced,
-                    clipped,
-                },
-            ) => {
+            Message::Audio(audio_watch::Event::Stats {
+                dropouts,
+                at,
+                peak,
+                max,
+                silenced,
+                clipped,
+            }) => {
                 self.session.engine.stream.set_load(peak, max);
                 self.alerts.note_dropouts(dropouts, at);
                 self.alerts.set_output_warnings(silenced, clipped);
             }
-            Message::Audio(_, audio_watch::Event::Stalled { callbacks, advanced }) => {
+            Message::Audio(audio_watch::Event::Stalled { callbacks, advanced }) => {
                 // Time the stall from when the watcher last saw a callback,
                 // as a poll on this thread would have.
                 self.session.engine.stream.watcher_saw(callbacks, advanced);
@@ -2444,7 +2419,7 @@ impl App {
                     .extend(levels.into_iter().filter(|(probe, _)| live.contains(probe)));
                 self.refresh_values();
             }
-            Message::Telemetry(_, update) => {
+            Message::Telemetry(update) => {
                 self.take_traces(update.traces);
                 self.take_histories(update.histories);
                 self.take_spectra(update.spectra);
@@ -2463,7 +2438,7 @@ impl App {
                     self.handle(Message::Meters(update.levels));
                 }
             }
-            Message::Lights(_, readings) => {
+            Message::Lights(readings) => {
                 self.take_lights(readings);
                 self.sync_audio_input();
                 self.refresh_values();

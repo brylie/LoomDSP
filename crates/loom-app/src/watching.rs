@@ -139,11 +139,11 @@ impl App {
     pub(crate) fn watched_message_taken(&self, message: &Message) -> bool {
         let ledgers = &self.watchers.ledgers;
         let ledger = match message {
-            Message::Audio(..) => &ledgers.audio,
+            Message::Audio(_) => &ledgers.audio,
             Message::RetryCommit(_) => &ledgers.commit,
-            Message::InputAudio(..) => &ledgers.input,
-            Message::Lights(..) => &ledgers.lights,
-            Message::Telemetry(..) => &ledgers.monitor,
+            Message::InputAudio(_) => &ledgers.input,
+            Message::Lights(_) => &ledgers.lights,
+            Message::Telemetry(_) => &ledgers.monitor,
             Message::Midi => &ledgers.learn,
             Message::Control(_) => &ledgers.control,
             Message::MidiPoll => &ledgers.midi_ports,
@@ -167,7 +167,6 @@ impl App {
         let audio = self.session.engine.stream.stats().map(|stats| audio_watch::Watch {
             stats: stats.clone(),
             engine: self.session.controller.stats().clone(),
-            generation: self.generation,
         });
         let input = self.input_watch();
         let on_screen = self.watched_lights();
@@ -200,7 +199,7 @@ impl App {
                 key,
                 EVENTS,
                 waker.clone(),
-                |(generation, event)| Message::Audio(generation, event),
+                Message::Audio,
                 move |outlet| {
                     audio_watch::run(&watch, outlet);
                 },
@@ -212,7 +211,7 @@ impl App {
                 key,
                 EVENTS,
                 waker.clone(),
-                |(generation, event)| Message::InputAudio(generation, event),
+                Message::InputAudio,
                 move |outlet| {
                     input_watch::run(&watch, outlet);
                 },
@@ -225,7 +224,7 @@ impl App {
                 key,
                 LATEST,
                 waker.clone(),
-                |(generation, readings)| Message::Lights(generation, readings),
+                Message::Lights,
                 &list,
                 move |outlet| {
                     lights::run(&watch, outlet);
@@ -239,7 +238,7 @@ impl App {
                 key,
                 LATEST,
                 waker.clone(),
-                |(generation, update)| Message::Telemetry(generation, update),
+                Message::Telemetry,
                 &list,
                 move |outlet| {
                     monitor::run(&watch, outlet);
@@ -317,7 +316,6 @@ impl App {
                 ),
             list: self.rig.host.audio_input_lister(),
             permission_denied: self.rig.host.audio_input_permission_checker(),
-            generation: self.generation,
             active: self
                 .session
                 .controller

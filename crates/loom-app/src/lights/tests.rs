@@ -362,7 +362,9 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     };
     show(&mut ui, vec![trigger.0, level.0]);
     // Mid-fade, as the thread sends it.
-    let _ = ui.app_mut().send_lights(vec![(trigger, 0.6), (level, 0.8)]);
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Lights(vec![(trigger, 0.6), (level, 0.8)]));
     show(&mut ui, Vec::new());
     show(&mut ui, vec![trigger.0, level.0]);
     ui.redraw();
@@ -404,7 +406,7 @@ fn a_late_reading_for_a_trigger_light_that_left_is_ignored() {
     show(&mut ui, vec![trigger.0]);
     show(&mut ui, Vec::new());
     // Sent before the light left, and delivered after.
-    let _ = ui.app_mut().send_lights(vec![(trigger, 0.6)]);
+    let _ = ui.app_mut().send(crate::Message::Lights(vec![(trigger, 0.6)]));
     let position = |ui: &crate::ui_test::Ui| {
         let snapshot = ui.app().ui_snapshot();
         let tile = snapshot.tiles.iter().find(|t| t.id == trigger.0).expect("a tile");

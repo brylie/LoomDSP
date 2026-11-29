@@ -1383,7 +1383,7 @@ fn move_live_values(app: &mut App) {
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(tiles)));
     let watch = app.watched_lights().expect("the patch shows lights");
     app.process(4_800);
-    let _ = app.send_lights(watch.read());
+    let _ = app.send(Message::Lights(watch.read()));
 }
 
 /// [`move_live_values`] in the `Ui` harness: the engine runs, and the
@@ -1393,7 +1393,7 @@ fn move_live_values_in(ui: &mut crate::ui_test::Ui) {
     ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(tiles)));
     let watch = ui.app().watched_lights().expect("the patch shows lights");
     ui.app_mut().process(4_800);
-    ui.send(Message::Lights(ui.app().generation, watch.read()));
+    ui.send(Message::Lights(watch.read()));
 }
 
 /// The nodes of widgets that only show a value, among `ids`, as the

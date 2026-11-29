@@ -73,28 +73,6 @@ impl App {
         self.send_scaled(message, 1.0)
     }
 
-    /// Sends lights' readings as the light watcher of the engine open now
-    /// sends them: stamped with its generation.
-    pub(crate) fn send_lights(&mut self, readings: Vec<(crate::lights::Light, f32)>) -> Effects<Message> {
-        self.send(Message::Lights(self.generation, readings))
-    }
-
-    /// Sends a telemetry update as the engine open now's watcher does.
-    pub(crate) fn send_telemetry(&mut self, update: crate::monitor::Update) -> Effects<Message> {
-        self.send(Message::Telemetry(self.generation, update))
-    }
-
-    /// Sends an audio watcher event as the engine open now's watcher does.
-    pub(crate) fn send_audio(&mut self, event: crate::audio_watch::Event) -> Effects<Message> {
-        self.send(Message::Audio(self.generation, event))
-    }
-
-    /// Sends an audio input watcher event as the engine open now's watcher
-    /// does.
-    pub(crate) fn send_input_audio(&mut self, event: crate::input_watch::Event) -> Effects<Message> {
-        self.send(Message::InputAudio(self.generation, event))
-    }
-
     /// As [`App::send`], in a window at the scale factor `scale`.
     pub(crate) fn send_scaled(&mut self, message: Message, scale: f32) -> Effects<Message> {
         let (sender, queue) = mpsc::channel();

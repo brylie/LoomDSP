@@ -8,7 +8,6 @@ fn stream_reports_a_stopped_device() {
     let watch = Watch {
         stats: Arc::new(CallbackStats::default()),
         engine: Arc::new(EngineStats::default()),
-        generation: 0,
     };
     let hash = |watch: &Watch| {
         let mut hasher = DefaultHasher::new();
@@ -21,15 +20,14 @@ fn stream_reports_a_stopped_device() {
         hash(&Watch {
             stats: Arc::new(CallbackStats::default()),
             engine: watch.engine.clone(),
-            generation: 0,
         })
     );
     let watched = watch.clone();
     let updates = crate::watcher::run_for_test(4, move |outlet| run(&watched, outlet));
     let first = updates.recv();
-    assert!(matches!(first, Some((0, Event::Stalled { callbacks: 0, .. }))));
+    assert!(matches!(first, Some(Event::Stalled { callbacks: 0, .. })));
     let second = updates.recv();
-    assert!(matches!(second, Some((0, Event::Stalled { callbacks: 0, .. }))));
+    assert!(matches!(second, Some(Event::Stalled { callbacks: 0, .. })));
 }
 
 fn stats(callbacks: u64, load: f64, overruns: u64) -> StatsSnapshot {
