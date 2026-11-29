@@ -4873,3 +4873,47 @@ fn the_canvas_parts_are_reused_until_the_canvas_changes() {
     assert_ne!(moved, before, "they moved");
     assert_eq!(ui.node_of(&tile), node, "and it keeps its node ID");
 }
+
+/// With help open over the canvas, a screen reader's Increment on a tile's
+/// knob and a Click on a port, sent with the node IDs the tree gave before
+/// help opened, change nothing: what the owner covers is inert, the
+/// canvas's own parts included (ui-layer.md, section 7, rules 24 and 27).
+#[test]
+fn canvas_parts_under_help_do_nothing() {
+    let (mut ui, module, knob) = ui_with_filter();
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let cutoff = widget_node(&mut ui, module, knob);
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_canvas_ids(&snapshot, None);
+    let port = ids.ports.values().next().expect("a port on the canvas").id.clone();
+    let port = ui.node_of(&port);
+    let shown = |ui: &crate::ui_test::Ui| {
+        let app = ui.app();
+        format!(
+            "{:?} {:?} {:?} {:?}",
+            app.session
+                .controller
+                .graph()
+                .node(loom_core::ModuleId(module))
+                .map(|n| n.params.clone()),
+            app.session.selection,
+            app.a11y_canvas_ids(&app.ui_snapshot(), None).focused_port,
+            ui.runtime().focused(),
+        )
+    };
+    ui.tap(loom_ui_core::Key::F1, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.help.is_some(), "F1 opened help");
+    let before = shown(&ui);
+    for (action, node) in [
+        (Action::Increment, cutoff),
+        (Action::Click, port),
+        (Action::Focus, port),
+    ] {
+        let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(request(action, node, None)));
+        let _ = ui.redraw();
+    }
+    assert_eq!(shown(&ui), before, "nothing behind help changed");
+    assert!(ui.app().overlays.help.is_some(), "help is still open");
+}

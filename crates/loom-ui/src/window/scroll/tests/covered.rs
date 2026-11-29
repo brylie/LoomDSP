@@ -143,3 +143,47 @@ fn actions_on_a_covered_overlay_do_nothing() {
     assert_eq!(after.clicks, [under().with("button")], "the Click reached the app");
     assert_ne!(seen(&harness), before);
 }
+
+/// A panel with one button, and a menu over it in the Overlays layer.
+fn panel_and_menu(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
+    let button = Element::text("Go", STYLE)
+        .key("go")
+        .focusable()
+        .access(Access::new(Role::Button, "Go").action(Action::Click));
+    vec![
+        (UiId::panel("list"), Layer::Panels, Element::column([button])),
+        (UiId::panel("menu"), Layer::Overlays, Element::column([stop("item")])),
+    ]
+}
+
+/// The gate and the keys agree on a layer that takes input with no owner,
+/// as an open menu's does: with the panel below it, Enter on the button
+/// that had the focus clicks nothing, and nor does a reader's Click; with
+/// nothing over the panel, both click it.
+#[test]
+fn the_gate_and_the_keys_agree_under_a_menu() {
+    use loom_ui_core::Key;
+    let go = UiId::panel("list").with("go");
+    let mut harness = showing(panel_and_menu);
+    harness.send(Message::Focus(go.clone()));
+    harness.lay_out(&mut Mono::default());
+    harness.send(Message::Raise(Layer::Overlays));
+    harness.lay_out(&mut Mono::default());
+    step(&mut harness, super::key(Key::Enter));
+    assert!(harness.app().clicks.is_empty(), "the keys do not reach it");
+    act(&mut harness, &go, accesskit::Action::Click, None);
+    assert!(harness.app().clicks.is_empty(), "nor does a reader");
+
+    harness.send(Message::Raise(Layer::Canvas));
+    harness.lay_out(&mut Mono::default());
+    harness.send(Message::Focus(go.clone()));
+    harness.lay_out(&mut Mono::default());
+    step(&mut harness, super::key(Key::Enter));
+    assert_eq!(
+        harness.app().clicks,
+        std::slice::from_ref(&go),
+        "with nothing over it, Enter clicks"
+    );
+    act(&mut harness, &go, accesskit::Action::Click, None);
+    assert_eq!(harness.app().clicks, [go.clone(), go], "and so does a reader");
+}
