@@ -1,14 +1,14 @@
 //! The UI IDs of the inspector's parts (`docs/design/ui-layer.md`, section
-//! 4), and the containers that name those parts in the window.
+//! 4).
 //!
 //! Every key comes from what the part shows: the tile's flat ID, the kind
 //! of item, the parameter's name in patch files or an exposed item's name
 //! on its surface, an assignment's ID. None comes from a row's position,
 //! so a row keeps its ID when rows are added or removed above it.
 //!
-//! The view wraps each part in a container whose widget ID is the UI ID's
-//! text, so the window can say where the part is (`places.rs`), and the
-//! accessibility tree gives the same ID to the part's node.
+//! Each part's element is keyed by its UI ID (`inspector/panel.rs`), so the
+//! runtime's layout says where the part is, and the accessibility tree
+//! names the part's node by the same ID.
 
 use loom_ui_core::UiId;
 

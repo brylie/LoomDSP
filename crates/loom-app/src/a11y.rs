@@ -1,26 +1,29 @@
 //! The app's accessibility tree, for screen readers, through AccessKit
 //! (ADR-0041, `docs/design/ui-layer.md`, section 7).
 //!
-//! The tree comes from the same plain-data models the window draws from
-//! (`App::ui_snapshot`, ADR-0021), so it cannot drift from the screen. A
-//! screen reader's actions go through the same messages as the pointer.
+//! The runtime builds and sends the tree (`loom-ui`'s `access_tree.rs`):
+//! each panel's elements give their own nodes, and the canvas gives its
+//! tiles, controls, ports, and value field as a custom element's nodes
+//! (`canvas/access.rs`). What the canvas says comes from the same
+//! plain-data models the window draws from (`App::ui_snapshot`, ADR-0021),
+//! so it cannot drift from the screen. A screen reader's actions go through
+//! the same messages as the pointer.
 //!
-//! The parts:
+//! The app's parts:
 //!
-//! - [`tree`] builds an AccessKit `TreeUpdate` from the view models. No
-//!   platform code.
-//! - [`actions`] turns an AccessKit `ActionRequest` into messages. No
-//!   platform code.
+//! - [`tree`] holds the UI IDs of the canvas's parts and what the app knows
+//!   of them for a screen reader. No platform code.
+//! - [`actions`] turns an AccessKit `ActionRequest` that reaches the app
+//!   into messages. No platform code.
 //! - The platform's adapter is `loom_ui`'s window shell's, on every
-//!   platform: the app hands it the tree as an effect
-//!   (`Effects::accessibility`), and hears the screen reader through
-//!   `App::accessibility_event` (`runtime_app.rs`).
+//!   platform: the runtime hands it the tree, and the app hears the screen
+//!   reader through `App::accessibility_event` (`runtime_app.rs`).
 //! - This file holds what joins them to the app: the [`Event`]s and the
 //!   state kept between events ([`Access`]).
 //!
-//! The tree is built only while a screen reader listens, after a message
-//! that may have changed what it reports, and only the nodes that changed
-//! are sent. Nodes that show a live value are sent at most every 250 ms.
+//! The runtime builds the tree only while a screen reader listens, after
+//! something it reports may have changed, and sends only the nodes that
+//! changed. Nodes that show a live value are sent at most every 250 ms.
 //! Nothing runs on a timer at rest (ui-layer.md, section 7, rule 7).
 
 use crate::places::Places;

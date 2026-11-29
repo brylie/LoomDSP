@@ -70,9 +70,9 @@ struct Looks {
 
 impl App {
     /// Whether the runtime draws the inspector now: its tab is open, no
-    /// jump list covers it, and it shows a variant moved so far. The one
-    /// answer the view, the stops, Tab, and the tree read, so the column is
-    /// drawn, focused, and reported by one toolkit at a time.
+    /// jump list covers it. The one answer the view, the stops, Tab, and
+    /// the tree read, so the column is drawn, focused, and reported only
+    /// while it shows.
     pub(crate) fn inspector_ours(&self) -> bool {
         self.right_tab == Tab::Inspector && !self.session.outline.has_jump()
     }
