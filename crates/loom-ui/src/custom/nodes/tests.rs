@@ -992,3 +992,51 @@ fn a_held_back_live_part_is_sent_when_the_cap_ends() {
     let late = harness.driver_mut().take_accessibility_changes();
     assert_eq!(value(&late), Some(0.7), "the last reading goes when the cap ends");
 }
+
+/// A custom element's live value that moves inside the window's cap, with
+/// nothing after it but time, reaches the screen reader by the runtime's
+/// deadline alone: the live-only rebuild is paced by the cap, and the send
+/// it skipped set the deadline (section 7, rule 7).
+#[test]
+fn a_held_live_part_goes_out_by_the_deadline_alone() {
+    use crate::custom::LIVE_INTERVAL;
+    use std::time::Duration;
+    let mut app = grids();
+    app.live_meter = true;
+    app.cells = vec!["b"];
+    let mut harness = harness(app);
+    send(&mut harness, Message::Level(0.1));
+    send(&mut harness, Message::Load(0));
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(&mut Mono::default());
+    harness.step(DriverEvent::Woken);
+    harness.advance(LIVE_INTERVAL + Duration::from_millis(50));
+    send(&mut harness, Message::Load(1));
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    let meter = harness.node_id(&grid().with("meter"));
+    let value = |updates: &[accesskit::TreeUpdate]| {
+        updates
+            .iter()
+            .flat_map(|update| update.nodes.iter())
+            .filter(|(id, _)| *id == meter)
+            .filter_map(|(_, node)| node.numeric_value())
+            .next_back()
+    };
+
+    harness.advance(Duration::from_millis(50));
+    let next = harness.send(Message::Level(0.7));
+    assert!(next.deadline.is_some(), "the held reading sets a deadline");
+    assert_eq!(
+        value(&harness.driver_mut().take_accessibility_changes()),
+        None,
+        "it waits"
+    );
+    // Only time passes: `advance` steps no event but the deadlines.
+    harness.advance(LIVE_INTERVAL + Duration::from_millis(50));
+    assert_eq!(
+        value(&harness.driver_mut().take_accessibility_changes()),
+        Some(0.7),
+        "the deadline sent it"
+    );
+}
