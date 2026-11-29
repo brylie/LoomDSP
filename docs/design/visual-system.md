@@ -297,7 +297,7 @@ Kept problems survive opening another patch, except as the table says.
 | `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | As Iced's text field looked |
 | `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)) |
 | `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | As Iced's text input looked |
-| `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | Unchanged |
+| `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | 8 px square, radius 2 |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
 | `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | As the menu items Iced drew, without its 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
