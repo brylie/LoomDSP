@@ -34,6 +34,13 @@ impl LiveValues {
         self.texts.get(id).map(String::as_str)
     }
 
+    /// Notes that a live value shown outside the table moved, as a custom
+    /// element's live parts do: the version moves, so the tree's next send
+    /// builds again, paced by the cap.
+    pub(crate) fn touch(&mut self) {
+        self.version += 1;
+    }
+
     /// Keeps only the values of the elements `keep` says are still shown.
     /// Dropping one moves the version, as its node changes.
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(&UiId) -> bool) {

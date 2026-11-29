@@ -383,7 +383,15 @@ impl<A: App> Panels<'_, A> {
             if self.window.custom_nodes.get(id) != Some(&nodes.nodes) {
                 self.window.custom_nodes.insert(id.clone(), nodes.nodes);
                 *self.window.custom_generation.entry(id.clone()).or_insert(0) += 1;
-                changed = true;
+                if structure {
+                    changed = true;
+                } else {
+                    // Only live values moved: a live change, which the
+                    // tree's cap paces as it does the live value table's,
+                    // not a change that builds the tree at once (section
+                    // 7, rule 7).
+                    self.window.live.touch();
+                }
             }
         }
         changed
