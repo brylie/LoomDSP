@@ -171,6 +171,8 @@ pub(crate) struct Record {
     pub(crate) opaque: bool,
     /// It is a focus stop. Only an element with a UI ID is one.
     pub(crate) focusable: bool,
+    /// Tab passes over it, though it is a stop ([`Element::focus_target`]).
+    pub(crate) skipped_by_tab: bool,
     /// What it is to a screen reader. Only an element with a UI ID has it.
     pub(crate) access: Option<Access>,
     /// Its hover text. Only an element with a UI ID has it.
@@ -964,6 +966,7 @@ impl Layout {
             look,
             focusable,
             focusable_while_off,
+            skipped_by_tab,
             access,
             hover,
             keys_from,
@@ -1101,6 +1104,7 @@ impl Layout {
             node,
             parent,
             focusable: stop,
+            skipped_by_tab: stop && skipped_by_tab,
             access,
             hover,
             slot,
@@ -1215,6 +1219,7 @@ impl Layout {
             node,
             parent: Some(parent),
             focusable: stop,
+            skipped_by_tab: false,
             access,
             hover: None,
             slot: None,

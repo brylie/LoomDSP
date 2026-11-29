@@ -1021,7 +1021,7 @@ fn a_readers_focus_on_a_field_takes_the_keys_from_a_knob() {
     let _ = ui.redraw();
     assert_eq!(focused(&ui), Some(field), "the field has the focus");
     assert_eq!(ui.app().a11y.focus(), None, "the knob let go");
-    assert!(!ui.app().canvas_has_keys(), "the canvas has no keys");
+    assert!(!ui.app().canvas_has_focus(), "the canvas has no keys");
 }
 
 /// The pointer leaving a row that has left the inspector's model, as one

@@ -326,11 +326,13 @@ impl App {
         };
         let first = chooser.first_stop();
         let from_preferences = chooser.target() == Target::Default && self.overlays.preferences().is_some();
-        let had_focus = self.focus.is_some();
+        // The canvas's focus is not saved: with none of the runtime's parts
+        // to go back to, the canvas takes the focus again on close.
+        let had_focus = self.part_focus().is_some();
         self.overlays.chooser_focus = if from_preferences {
             Some(crate::settings::panel::part_id("licence").with("choose"))
         } else {
-            self.focus.clone()
+            self.part_focus().cloned()
         };
         if had_focus {
             self.effect(loom_ui::Effects::unfocus());

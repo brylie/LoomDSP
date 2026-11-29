@@ -44,7 +44,12 @@ impl Window {
             .map(|(place, key)| {
                 let mut stops = Vec::new();
                 self.panel_stops(key, &mut stops);
-                let first = stops.first().and_then(|stop| self.bounds(stop));
+                // A stop Tab passes over does not place its panel in the
+                // order Tab follows.
+                let first = stops
+                    .iter()
+                    .find(|stop| !self.tab_skips(stop))
+                    .and_then(|stop| self.bounds(stop));
                 (self.records[key].layer, first, place, key)
             })
             .collect();
@@ -90,7 +95,25 @@ impl Window {
                 }
             })
             .collect();
+        self.skipped_by_tab = stops.iter().filter(|stop| self.tab_skips(stop)).cloned().collect();
         self.stops = stops;
+    }
+
+    /// Whether Tab passes over the stop `id`, as last laid out
+    /// ([`crate::Element::focus_target`]).
+    pub(crate) fn skipped_by_tab(&self, id: &UiId) -> bool {
+        self.skipped_by_tab.contains(id)
+    }
+
+    /// Whether the stop `id` is one Tab passes over, by its record
+    /// ([`crate::Element::focus_target`]).
+    fn tab_skips(&self, id: &UiId) -> bool {
+        self.panel_of(id).is_some_and(|panel| {
+            let layout = &self.records[panel].layout;
+            layout
+                .index_of(id)
+                .is_some_and(|at| layout.records()[at].skipped_by_tab)
+        })
     }
 
     /// The stops Tab moves among, in focus order, with `focus` the element
@@ -104,6 +127,9 @@ impl Window {
         self.stops
             .iter()
             .enumerate()
+            // A stop Tab passes over is left out, unless it has the focus,
+            // so a step from it goes on to the stop after it.
+            .filter(|(_, stop)| focus == Some(*stop) || !self.skipped_by_tab.contains(stop))
             .filter(|(at, _)| {
                 let Some((panel, group, selected)) = group_of(*at) else {
                     return true;
@@ -299,7 +325,9 @@ impl Window {
         self.panel_stops(panel, &mut stops);
         // Only a stop in the window's order: a panel that is not drawn has
         // none to give.
-        stops.into_iter().find(|stop| self.stops.contains(stop))
+        stops
+            .into_iter()
+            .find(|stop| self.stops.contains(stop) && !self.skipped_by_tab.contains(stop))
     }
 
     /// The nodes of every laid-out panel, with node IDs from `ids`, bounds

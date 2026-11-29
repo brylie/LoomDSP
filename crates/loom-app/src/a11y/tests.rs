@@ -1505,7 +1505,9 @@ fn a_rescaled_window_reports_its_scale_factor() {
 }
 
 /// The tree reports focus on the control the canvas says has it, and on
-/// the window when no control has it (ui-layer.md, section 7, rule 7).
+/// the window when no control has it and no tile is selected: the canvas
+/// has no part to hold the keys, so it lets the runtime's focus go
+/// (ui-layer.md, section 7, rule 7).
 #[test]
 fn focus_is_reported_on_the_focused_control() {
     let (mut ui, module, knob) = ui_with_filter();
@@ -1604,7 +1606,7 @@ fn focus_ends_the_group_and_a_new_patch_forgets_it() {
     ui.app_mut().a11y.patch_replaced();
     assert_eq!(ui.app().a11y.focus_request().1, None);
     let update = tree(&mut ui);
-    assert_eq!(update.focus, ui.node_of(&window_id()));
+    assert_ne!(update.focus, cutoff, "the old control's focus is gone");
 }
 
 /// While a panel owns the input, the tiles are hidden from a screen
@@ -1980,7 +1982,6 @@ fn a_click_on_another_tile_drops_focus_from_the_first() {
     let _ = tree(&mut ui);
     let cutoff = widget_node(&mut ui, module, knob);
     let other_tile = ui.node_of(&tile_id(other));
-    let window = ui.node_of(&window_id());
 
     let _ = reader(&mut ui, request(Action::Focus, cutoff, None));
     let _ = ui.redraw();
@@ -1996,7 +1997,9 @@ fn a_click_on_another_tile_drops_focus_from_the_first() {
             .any(|message| matches!(message, Message::Canvas(CanvasEvent::FocusChanged(None))))
     );
     assert_eq!(ui.app().ui_snapshot().selection, vec![other]);
-    assert_eq!(ui.a11y_update().focus, window);
+    // The focus is the newly selected tile's, not the window's: the canvas
+    // keeps the runtime's focus.
+    assert_eq!(ui.a11y_update().focus, other_tile);
 
     let before = position(ui.app(), module, knob);
     let _ = ui.key_down(Key::Up, false);
@@ -3599,7 +3602,10 @@ fn focus_on_a_knob_closes_a_text_field_as_a_press_does() {
     let target = widget_node(&mut ui, module, knob);
     let _ = reader(&mut ui, request(Action::Focus, target, None));
     let _ = ui.redraw();
-    assert!(!ui.app().focus.is_some(), "the field is closed");
+    assert!(
+        ui.app().canvas_has_focus(),
+        "the field is closed, and the canvas has the focus"
+    );
     assert!(ui.app().session.value_draft.is_none(), "its draft is done with");
     assert!((cutoff(ui.app()) - 1234.0).abs() < 1.0, "and committed");
     let before = cutoff(ui.app());
@@ -4373,7 +4379,7 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         assert!(!found.supports_action(action), "{action:?}");
     }
     // Focus the canvas left on it goes to the tile.
-    ui.app_mut().a11y.set_focus(Some((2, 0)));
+    ui.send(Message::Canvas(CanvasEvent::FocusChanged(Some((2, 0)))));
     let tile = ui.node_of(&tile_id(2));
     assert_eq!(tree(&mut ui).focus, tile);
 }
@@ -4589,4 +4595,174 @@ fn tab_onto_a_cut_tile_pans_and_a_press_does_not() {
     let _ = ui.redraw();
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [4]);
     assert!(tile_shown(&mut ui, 4), "Tab brought the tile into view");
+}
+
+/// The canvas holds the runtime's focus exactly while it has a part to
+/// hold the keys, and the tree reports the focus on that part: the tile
+/// Tab selects, a control a screen reader focuses, the value field Enter
+/// opens on it, and a port. The canvas rings its part itself, so the
+/// runtime draws no ring around the whole canvas. With no part left, the
+/// focus goes, so Shift+Tab from nothing reaches the runtime's last stop
+/// (ui-layer.md, section 6, rule 2; section 9, rule 6).
+#[test]
+fn the_canvas_holds_the_focus_while_it_has_a_part() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let canvas = canvas_id();
+    let reported = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().focused().ui_id().cloned();
+
+    ui.tap(Key::Tab, Modifiers::NONE);
+    ui.redraw();
+    let selected = *ui.app().session.selection.iter().next().expect("Tab selected a tile");
+    assert_eq!(ui.runtime().focused(), Some(&canvas));
+    assert_eq!(reported(&mut ui), Some(tile_id(selected)), "the tile, not the window");
+    assert_eq!(ui.runtime().focus_ring(), None, "the canvas rings its tile itself");
+
+    let cutoff = tile_id(4).with("param").with("cutoff");
+    ui.a11y_action(&cutoff, Action::Focus);
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&canvas));
+    assert_eq!(reported(&mut ui), Some(cutoff.clone()));
+
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.redraw();
+    assert_eq!(
+        reported(&mut ui),
+        Some(cutoff.clone().with("field")),
+        "the open value field"
+    );
+    ui.tap(Key::Escape, Modifiers::NONE);
+    ui.redraw();
+
+    let port = tile_id(4).with("input").with("in");
+    ui.a11y_action(&port, Action::Focus);
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&canvas));
+    assert_eq!(reported(&mut ui), Some(port));
+
+    // Escape lets the control go, then the selection: no part is left.
+    ui.a11y_action(&cutoff, Action::Focus);
+    ui.redraw();
+    ui.tap(Key::Escape, Modifiers::NONE);
+    ui.tap(Key::Escape, Modifiers::NONE);
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty());
+    assert_eq!(ui.runtime().focused(), None, "the canvas let the focus go");
+    assert_eq!(reported(&mut ui), Some(window_id()));
+}
+
+/// A listening screen reader is sent each move of the focus inside the
+/// canvas, tile to tile and onto a control, though the app's copy of the
+/// focus stays the canvas through them all (`canvas::focus_stop`).
+#[test]
+fn a_reader_is_sent_each_focus_move_inside_the_canvas() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let mut seen = Vec::new();
+    for _ in 0..3 {
+        ui.tap(Key::Tab, Modifiers::NONE);
+        let module = *ui.app().session.selection.iter().next().expect("a tile");
+        let tile = ui.node_of(&tile_id(module));
+        let updates = sent(&mut ui);
+        assert!(
+            updates.iter().any(|update| update.focus == tile),
+            "the move to tile {module} was sent"
+        );
+        seen.push(module);
+    }
+    seen.dedup();
+    assert_eq!(seen.len(), 3, "three tiles: {seen:?}");
+    let cutoff = tile_id(4).with("param").with("cutoff");
+    ui.a11y_action(&cutoff, Action::Focus);
+    let knob = ui.node_of(&cutoff);
+    assert!(
+        sent(&mut ui).iter().any(|update| update.focus == knob),
+        "the control was sent"
+    );
+}
+
+/// With several tiles selected the canvas keeps the focus and marks the
+/// selection itself, so no ring goes around the whole canvas; the tree
+/// reports the canvas, as no one part has the focus.
+#[test]
+fn several_selected_tiles_keep_the_focus_with_no_ring_around_the_canvas() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.tap(Key::Tab, Modifiers::NONE);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3, 4])));
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.len(), 2, "two selected");
+    assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
+    assert_eq!(ui.runtime().focus_ring(), None);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&canvas_id()));
+}
+
+/// A screen reader's Focus on the canvas itself enters it as Tab from
+/// nothing does: the first tile in reading order is selected, and the
+/// canvas holds the focus with the tree on that tile.
+#[test]
+fn focus_on_the_canvas_enters_it_at_its_first_tile() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let first = ui.app().session.scene.reading_order()[0].id;
+    ui.a11y_action(&canvas_id(), Action::Focus);
+    ui.redraw();
+    assert_eq!(
+        ui.app().session.selection.iter().copied().collect::<Vec<_>>(),
+        vec![first]
+    );
+    assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile_id(first)));
+}
+
+/// Under the tile menu, Tab and Shift+Tab move no focus into the runtime's
+/// stops below it: the canvas keeps the focus it had, as before P6 the
+/// canvas kept the keys (ui-layer.md, section 6, rule 1). The parity
+/// recorder caught this; this keeps it caught.
+#[test]
+fn tab_under_the_tile_menu_moves_no_focus_below_it() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.send(Message::Canvas(CanvasEvent::TileMenu {
+        module: 4,
+        at: Point::new(100.0, 100.0),
+        area: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        by_key: false,
+    }));
+    ui.redraw();
+    for back in [false, true] {
+        let modifiers = if back { Modifiers::SHIFT } else { Modifiers::NONE };
+        ui.tap(Key::Tab, modifiers);
+        ui.redraw();
+        assert!(ui.app().overlays.menu_open(), "the menu stays open");
+        assert_eq!(ui.runtime().focused(), Some(&canvas_id()), "back {back}");
+    }
+}
+
+/// Tab on the cable picker closes it, and the step that follows goes on
+/// from the canvas as from nothing: the canvas keeps the focus and its
+/// tile, and the next Tab walks its tiles (section 6, rule 8).
+#[test]
+fn tab_on_the_cable_picker_gives_the_canvas_its_tab_again() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.redraw();
+    ui.tap(Key::Character('c'), Modifiers::NONE);
+    ui.redraw();
+    assert!(
+        ui.runtime()
+            .focused()
+            .is_some_and(|id| id.is_under(&UiId::panel("menu"))),
+        "the picker"
+    );
+    ui.tap(Key::Tab, Modifiers::NONE);
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    ui.tap(Key::Tab, Modifiers::NONE);
+    ui.redraw();
+    assert_ne!(
+        ui.app().session.selection.iter().copied().collect::<Vec<_>>(),
+        vec![4],
+        "it walks on"
+    );
+    assert_eq!(ui.runtime().focused(), Some(&canvas_id()));
 }

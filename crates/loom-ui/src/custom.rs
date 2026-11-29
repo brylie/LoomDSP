@@ -108,6 +108,16 @@ pub trait Custom<A: App>: Any {
         false
     }
 
+    /// True while it draws a focus of its own, around the part inside it
+    /// that has the focus, so the runtime draws no ring around the whole
+    /// element. While it draws none, as with no part to focus, the runtime
+    /// draws its ring, so a focus never shows nothing (WCAG 2.2, SC 2.4.7;
+    /// section 6, rule 3). False by default.
+    fn draws_own_focus(&self, app: &A) -> bool {
+        let _ = app;
+        false
+    }
+
     /// The path under its UI ID of the part inside it with the focus, while
     /// the runtime's focus is on it. The focused part's UI ID is the
     /// element's followed by this path, and that is what the app hears
@@ -548,6 +558,12 @@ impl<A: App> Customs<A> {
             .get_mut(id)
             .and_then(|hosted| hosted.state.as_deref_mut())
             .is_some_and(|state| state.focus_inner(app, rest))
+    }
+
+    /// True when the element `id` draws a focus of its own now
+    /// ([`Custom::draws_own_focus`]).
+    pub(crate) fn draws_own_focus(&self, app: &A, id: &UiId) -> bool {
+        self.state(id).is_some_and(|state| state.draws_own_focus(app))
     }
 
     /// The focused part's UI ID, when the runtime's focus is on the element

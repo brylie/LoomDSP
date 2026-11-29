@@ -58,10 +58,9 @@ pub trait App: 'static {
         None
     }
 
-    /// Which layers take input now, and whether the canvas has the
-    /// keyboard (ui-layer.md, section 5, rule 2). Read before each pointer
-    /// event and each Tab. The default lets every layer take input, with
-    /// the canvas not focused.
+    /// Which layers take input now, and whether the window's home element
+    /// reads Tab first (ui-layer.md, section 5, rule 2). Read before each
+    /// pointer event and each Tab. The default lets every layer take input.
     fn input(&self) -> InputState {
         InputState::default()
     }
@@ -265,15 +264,16 @@ pub trait App: 'static {
     }
 
     /// The node the keys act on while no text field of the runtime's has
-    /// the focus, when the app knows better than the runtime's focus: a
-    /// part of a custom element that keeps its own focus, or a row a list
-    /// highlights while the focus stays on the list. The tree reports
-    /// focus there when the tree holds it. `None`, the default, leaves the
-    /// runtime's focus as the tree's.
-    ///
-    /// Interim (plan for leaving Iced, P6): commit 4 makes the canvas a
-    /// runtime focus stop, and this shrinks to what cannot be one, if
-    /// anything; it is not Agreed API.
+    /// the focus, when the keys act on a part that is no focus stop of the
+    /// runtime's: an option a list highlights while the runtime's focus
+    /// stays where it was, or an action the keys run with no stop of its
+    /// own. LoomDSP's are the cable jump list's options and the
+    /// inspector's action-only stops. The tree reports focus there when the
+    /// tree holds that node. `None`, the default, leaves the runtime's
+    /// focus as the tree's. A custom element's parts are never here: the
+    /// element is a focus stop, and gives its focused part through
+    /// [`Custom::focused_inner`](crate::Custom::focused_inner) (ui-layer.md,
+    /// section 7, rule 20).
     fn access_focus(&self) -> Option<UiId> {
         None
     }
@@ -339,10 +339,6 @@ pub struct InputState {
     /// says [`Layer::Question`], an open overlay [`Layer::Overlays`]. The
     /// default, [`Layer::Canvas`], lets every layer take input.
     pub layer: Layer,
-    /// True while the canvas has the keyboard: it keeps its own Tab, so
-    /// Tab does not enter the runtime's stops (section 6, rule 1). The
-    /// default is false.
-    pub canvas_focused: bool,
     /// True while the window's home element reads Tab before the
     /// runtime's stops (section 6, rule 2): Tab with nothing focused goes
     /// to the home element first, and enters the runtime's first stop only
@@ -357,7 +353,6 @@ impl Default for InputState {
     fn default() -> Self {
         Self {
             layer: Layer::Canvas,
-            canvas_focused: false,
             home_first: false,
         }
     }
@@ -411,6 +406,8 @@ pub struct Context<'a, M> {
     /// The runtime's table of node IDs, which numbers the nodes it reads.
     /// None outside a runtime.
     pub(crate) ids: Option<&'a std::cell::RefCell<IdTable>>,
+    /// A focus effect waits for a layout to give its element the focus.
+    pub(crate) focus_waits: bool,
 }
 
 impl<'a, M> Context<'a, M> {
@@ -427,7 +424,17 @@ impl<'a, M> Context<'a, M> {
             panels: None,
             customs: None,
             ids: None,
+            focus_waits: false,
         }
+    }
+
+    /// True while a focus effect waits for the next layout to give its
+    /// element the focus, as one does for a panel opened in this turn: the
+    /// focus is the element's to come, though nothing has it now. An app
+    /// that gives the focus to its home element when nothing has it waits
+    /// too. False outside a runtime.
+    pub fn focus_waits(&self) -> bool {
+        self.focus_waits
     }
 
     /// True when the runtime's panels are laid out as the view now stands,

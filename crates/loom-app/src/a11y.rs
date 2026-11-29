@@ -317,27 +317,16 @@ impl crate::App {
         ids
     }
 
-    /// Where the keys act while no text field has them, as the tree says
-    /// focus is when the runtime's focus does not: a row the jump list, the
-    /// Outline, or an inspector action highlights while the keys act on it;
-    /// else, while no element of the runtime's has the focus, the canvas's
-    /// typed value field, its control with the keys, or the port the
-    /// Outline follows (section 7, rules 20 and 27).
+    /// Where the keys act while the runtime's focus is elsewhere, as the
+    /// tree says focus is: the jump list's highlighted option, which the
+    /// keys move while the focus stays where the list opened, or an
+    /// inspector action, which has no stop of its own (section 7, rules 20
+    /// and 27). The Outline's rows are the runtime's stops, and the
+    /// canvas's parts its focused parts (`Custom::focused_inner`), so the
+    /// runtime reports both.
     pub(crate) fn a11y_focus(&self) -> Option<loom_ui_core::UiId> {
-        let item = self
-            .jump_focus()
-            .or_else(|| {
-                (self.right_tab == crate::matrix::Tab::Outline && self.session.outline.active)
-                    .then(|| self.outline_focus(&self.outline_rows()))
-                    .flatten()
-            })
-            .or_else(|| self.session.outline.inspector_action.clone());
-        if item.is_some() || self.focus.is_some() {
-            return item;
-        }
-        let snapshot = self.ui_snapshot();
-        let ids = self.a11y_widget_ids(&snapshot);
-        tree::canvas_focus(&snapshot, &ids, self.a11y.typed.as_ref())
+        self.jump_focus()
+            .or_else(|| self.session.outline.inspector_action.clone())
     }
 
     /// The runtime's overlay that a screen reader is given, with its role,
@@ -632,6 +621,22 @@ impl crate::App {
             self.effect(loom_ui::Effects::focus(id));
             return Vec::new();
         }
+        // Focus on the canvas itself enters it as Tab from nothing does:
+        // with no part to hold the keys, its first tile in reading order is
+        // selected, and the canvas takes the focus (section 6, rule 1).
+        if request.action == accesskit::Action::Focus && *target == crate::canvas::canvas_id() {
+            self.reader_event(crate::edits::ReaderEvent::Close);
+            let first = (!self.canvas_has_a_part())
+                .then(|| self.session.scene.reading_order().first().map(|tile| tile.id))
+                .flatten();
+            if !self.canvas_has_focus() && (first.is_some() || self.canvas_has_a_part()) {
+                self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
+            }
+            return first
+                .map(|module| crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])))
+                .into_iter()
+                .collect();
+        }
         if request.action == accesskit::Action::Focus {
             // Focus on a control moves the canvas's keyboard focus there.
             // The canvas selects the control's tile as a press on it does.
@@ -647,8 +652,10 @@ impl crate::App {
                 // field itself; with no press, the app closes it, then
                 // reads focus back as after a press.
                 self.canvas_event(loom_canvas::CanvasEvent::PointerDown);
-                if self.focus.is_some() {
-                    self.effect(loom_ui::Effects::unfocus());
+                // The runtime's focus goes to the canvas, which then
+                // reports the control as the focused part.
+                if !self.canvas_has_focus() {
+                    self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
                 }
             }
             return Vec::new();

@@ -26,10 +26,11 @@ impl loom_ui::App for App {
         // The app keeps a copy of what has the keyboard, for what reads it
         // outside `update`; the runtime's own word is the context's.
         let message = match message {
-            Message::FocusMoved(_) => Message::FocusMoved(cx.focused().cloned()),
+            Message::FocusMoved(_) => Message::FocusMoved(cx.focused().map(crate::canvas::focus_stop)),
             message => message,
         };
-        App::update(self, message, cx).and(extra)
+        let effects = App::update(self, message, cx).and(extra);
+        self.canvas_takes_focus(effects, cx)
     }
 
     fn view(&self, view: &mut loom_ui::View) {
@@ -149,8 +150,9 @@ impl loom_ui::App for App {
         self.ours_overlay().map(|(_, _, id)| id)
     }
 
-    /// Where the keys act while no field has them: a canvas control, its
-    /// typed field, or a row the Outline or the jump list highlights.
+    /// Where the keys act while no field has them, on a part that is no
+    /// stop of the runtime's: the jump list's highlighted option, or an
+    /// inspector action (`a11y.rs`).
     fn access_focus(&self) -> Option<UiId> {
         self.a11y_focus()
     }
@@ -221,8 +223,11 @@ impl loom_ui::App for App {
 
     /// The runtime's focus moved: the app keeps one copy of what has the
     /// keyboard (`FocusMoved`).
+    /// A move between the canvas's parts is no move of the app's: it keeps
+    /// the canvas as its copy of the focus (`canvas::focus_stop`).
     fn focus_moved(&self, focus: Option<&UiId>) -> Option<Message> {
-        Some(Message::FocusMoved(focus.cloned()))
+        let stop = focus.map(crate::canvas::focus_stop);
+        (stop != self.focus).then(|| Message::FocusMoved(stop))
     }
 
     fn window(&self) -> WindowSpec {
@@ -256,7 +261,6 @@ impl loom_ui::App for App {
                 InputOwner::Canvas => loom_ui::Layer::Canvas,
                 _ => loom_ui::Layer::Overlays,
             },
-            canvas_focused: self.canvas_has_keys(),
             // The canvas is the window's home, and Tab from nothing
             // reaches it first (section 6, rule 2).
             home_first: true,

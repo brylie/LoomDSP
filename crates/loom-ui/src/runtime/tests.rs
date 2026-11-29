@@ -954,8 +954,6 @@ enum ComboMsg {
     Focus(UiId),
     /// Show the panel in this layer, under the input layer or not.
     Below(bool),
-    /// The canvas takes the keyboard, or lets it go.
-    Canvas(bool),
     /// A click on this element.
     Clicked(UiId),
     /// From now on the app takes Escape first too, as a browser's closes it.
@@ -973,7 +971,6 @@ struct Combo {
     heard: Vec<ComboMsg>,
     search: String,
     below: bool,
-    canvas: bool,
     /// The app takes Escape too, as a browser's closes it.
     takes_escape: bool,
 }
@@ -990,10 +987,6 @@ impl App for Combo {
             ComboMsg::Focus(id) => Effects::focus(id.clone()),
             ComboMsg::Below(below) => {
                 self.below = *below;
-                Effects::none()
-            }
-            ComboMsg::Canvas(on) => {
-                self.canvas = *on;
                 Effects::none()
             }
             ComboMsg::TakeEscape => {
@@ -1042,7 +1035,6 @@ impl App for Combo {
     fn input(&self) -> crate::app::InputState {
         crate::app::InputState {
             layer: if self.below { Layer::Question } else { Layer::Overlays },
-            canvas_focused: self.canvas,
             home_first: false,
         }
     }
@@ -1238,7 +1230,6 @@ impl App for Opener {
     fn input(&self) -> crate::app::InputState {
         crate::app::InputState {
             layer: if self.open { Layer::Overlays } else { Layer::Canvas },
-            canvas_focused: false,
             home_first: false,
         }
     }
@@ -1304,16 +1295,6 @@ fn a_quiet_focus_never_quiets_another() {
         Some(help),
         "the plain focus rings"
     );
-}
-
-/// While the canvas has the keyboard, no element takes a key first: the
-/// canvas's keys are its own (section 6, rule 1).
-#[test]
-fn nothing_takes_a_key_first_while_the_canvas_has_the_keyboard() {
-    let mut harness = combo();
-    harness.send(ComboMsg::Canvas(true));
-    harness.step(press(Key::Down));
-    assert!(taken(&harness).is_empty());
 }
 
 /// Escape with a Space held on a button inside the element cancels the

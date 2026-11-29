@@ -917,7 +917,7 @@ fn typing_clearing_and_leaving_the_filter() {
     assert!(ui.app().session.edits.history.undo_step().is_none());
     key(&mut ui, Key::Escape);
     assert!(!ui.app().focus_in_matrix(), "Escape left the matrix");
-    assert!(ui.app().canvas_has_keys());
+    assert!(ui.app().canvas_has_focus());
 }
 
 /// #435: Cmd+Z in the filter is the field's own undo, so it undoes nothing

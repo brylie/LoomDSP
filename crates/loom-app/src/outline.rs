@@ -591,7 +591,7 @@ impl App {
         // A row of the tree has the runtime's focus: the tree's own keys
         // came by `outline_panel_key`, and the rest (type-ahead, the
         // brackets) are heard here.
-        if (self.focus.is_some() && !self.focus_on_outline()) || self.session.value_draft.is_some() {
+        if (self.part_focus().is_some() && !self.focus_on_outline()) || self.session.value_draft.is_some() {
             return false;
         }
         if !outline
@@ -645,10 +645,12 @@ impl App {
     fn cycle_region(&mut self, back: bool) {
         use crate::matrix::Tab;
         let toolbar = self.toolbar_has_focus();
+        // A part of the runtime's other than the canvas: the right column's.
+        let part = self.part_focus().is_some();
         let state = &mut self.session.outline;
         let current = if toolbar {
             2
-        } else if state.active || state.inspector_action.is_some() || self.focus.is_some() {
+        } else if state.active || state.inspector_action.is_some() || part {
             1
         } else {
             0
@@ -691,7 +693,7 @@ impl App {
             self.effect(loom_ui::Effects::redraw());
             return;
         }
-        if self.focus.is_some() {
+        if self.part_focus().is_some() {
             self.effect(loom_ui::Effects::unfocus());
         }
         if next == 0 {

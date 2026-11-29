@@ -26,8 +26,6 @@ enum Message {
     Input(Layer),
     /// Focus each of these in turn, in one update.
     Refocus(Vec<UiId>),
-    /// The canvas takes the keyboard, or lets it go.
-    Canvas(bool),
     /// Tab left the first run of stops, for what the app puts after it.
     LeftRun,
     /// A press outside this panel, which closes on one.
@@ -56,8 +54,6 @@ enum Message {
 struct Layers {
     overlay: bool,
     input: Layer,
-    /// The canvas has the keyboard.
-    canvas: bool,
     /// The bar's two buttons are two runs, `a` and then `b`, with stops
     /// of the app's own between them, and the order wraps.
     runs: bool,
@@ -84,7 +80,6 @@ impl App for Layers {
         match &message {
             Message::Input(layer) => self.input = *layer,
             Message::Reports(on) => self.reports = *on,
-            Message::Canvas(on) => self.canvas = *on,
             Message::OffItem => self.off_item = true,
             Message::CloseAndFocus(id) => {
                 self.input = Layer::Canvas;
@@ -148,7 +143,6 @@ impl App for Layers {
     fn input(&self) -> InputState {
         InputState {
             layer: self.input,
-            canvas_focused: self.canvas,
             home_first: false,
         }
     }
@@ -227,7 +221,6 @@ fn harness(overlay: bool) -> Harness<Layers> {
     let app = Layers {
         overlay,
         input: Layer::Canvas,
-        canvas: false,
         runs: false,
         reports: false,
         stacked: false,
@@ -645,21 +638,6 @@ fn escape_with_a_stale_space_goes_on() {
     assert!(clicks(&harness).is_empty());
 }
 
-/// While the canvas has the keyboard, Space and Enter are its own: a
-/// button of ours that still has the focus is not activated by them.
-#[test]
-fn keys_go_to_the_canvas_while_it_has_the_keyboard() {
-    use loom_ui_core::Key;
-    let mut harness = focused_on_a();
-    harness.send(Message::Canvas(true));
-    harness.step(press_key(Key::Enter, false));
-    harness.step(press_key(Key::Space, false));
-    harness.step(release_key(Key::Space));
-    harness.step(DriverEvent::Woken);
-    assert!(clicks(&harness).is_empty(), "{:?}", clicks(&harness));
-    assert!(went_on(&harness, Key::Enter) && went_on(&harness, Key::Space));
-}
-
 /// A repeat of Enter or Space is taken and clicks nothing, and draws no
 /// frame either.
 #[test]
@@ -779,7 +757,6 @@ fn the_app_decides_tab_at_the_end_of_a_run() {
     let app = Layers {
         overlay: false,
         input: Layer::Canvas,
-        canvas: false,
         runs: true,
         reports: false,
         stacked: false,
@@ -1272,7 +1249,6 @@ impl App for Paragraph {
     fn input(&self) -> InputState {
         InputState {
             layer: Layer::Canvas,
-            canvas_focused: false,
             home_first: false,
         }
     }
@@ -1418,7 +1394,6 @@ fn reporting() -> Harness<Layers> {
     let app = Layers {
         overlay: false,
         input: Layer::Panels,
-        canvas: false,
         runs: false,
         reports: true,
         stacked: false,
@@ -1608,7 +1583,6 @@ fn a_press_inside_the_lower_of_two_menus_closes_only_the_upper() {
     let app = Layers {
         overlay: true,
         input: Layer::Overlays,
-        canvas: false,
         runs: false,
         reports: false,
         stacked: true,
@@ -1649,7 +1623,6 @@ fn a_press_on_no_stop_over_an_overlay_keeps_the_focus() {
     let app = Layers {
         overlay: true,
         input: Layer::Canvas,
-        canvas: false,
         runs: false,
         reports: false,
         stacked: false,

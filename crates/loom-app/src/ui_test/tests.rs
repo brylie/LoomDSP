@@ -2495,7 +2495,7 @@ fn keys_in_an_inspector_field_do_not_reach_the_canvas() {
         ui.app().session.selection.contains(&id.0),
         "Escape in a field keeps the selection"
     );
-    assert!(!ui.app().focus.is_some(), "the field gave up focus");
+    assert!(ui.app().part_focus().is_none(), "the field gave up focus");
     ui.tap(Key::Escape, none);
     assert!(ui.app().session.selection.is_empty());
 }

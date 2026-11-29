@@ -431,7 +431,11 @@ fn a_click_takes_the_keys_from_a_knob_back_to_the_canvas() {
         heard.iter().any(|m| matches!(m, crate::Message::Panic)),
         "the click landed"
     );
-    assert_eq!(ui.runtime().focused(), None, "no focus of ours");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "the button took no focus: the canvas keeps it"
+    );
     assert_eq!(ui.app().a11y.focus(), None, "the knob let go");
     let place = ui.app().session.positions[&module];
     ui.tap(Key::Right, Modifiers::NONE);

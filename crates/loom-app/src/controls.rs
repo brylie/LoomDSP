@@ -485,11 +485,15 @@ impl App {
             self.session.outline.last_toolbar = Some(part.clone());
         }
         // The tree has the keys while one of its rows has the runtime's
-        // focus, and lets them go when the focus leaves its rows.
+        // focus, and lets them go when the focus leaves its rows: for
+        // another part, even one the app never heard the rows give way to
+        // (a focus that landed on a row and moved on in one turn), or for
+        // nothing from a row. A focus that goes to nothing from elsewhere,
+        // as while a row's focus waits for its layout, keeps them.
         let rows = crate::outline::panel::rows_id();
         if focus.as_ref().is_some_and(|part| part.is_under(&rows)) {
             self.session.outline.active = true;
-        } else if self.focus.as_ref().is_some_and(|part| part.is_under(&rows)) {
+        } else if focus.is_some() || self.focus.as_ref().is_some_and(|part| part.is_under(&rows)) {
             self.session.outline.active = false;
         }
         self.matrix_focus_moved(focus.as_ref());

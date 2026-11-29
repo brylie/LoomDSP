@@ -85,8 +85,10 @@ impl App {
                 || self.toolbar_has_focus()
                 || self.session.outline.inspector_action.is_some(),
             jump_keyboard: self.session.outline.has_jump(),
-            text_field_keys: self.focus.is_some(),
-            text_field_keeps_tab: self.text_field_tabs(self.focus.as_ref()),
+            // A part of the runtime's has the keys; the canvas's own focus
+            // is the canvas's.
+            text_field_keys: self.part_focus().is_some(),
+            text_field_keeps_tab: self.text_field_tabs(self.part_focus()),
         }
     }
 

@@ -193,29 +193,163 @@ const WALK: usize = 30;
 /// meets, and the tree dumps cannot show it (ui-layer.md, section 6).
 fn record_walk(mut ui: Ui, dir: &Path, name: &str, back: bool) {
     let modifiers = if back { Modifiers::SHIFT } else { Modifiers::NONE };
+    // Drawn first, as a window draws the view before the next key: a focus
+    // that waits for its layout lands before the first press.
+    ui.redraw();
     let mut text = String::new();
     for step in 1..=WALK {
         ui.tap(Key::Tab, modifiers);
-        ui.redraw();
-        let tree = ui.a11y_tree();
-        let focused = tree.focused();
-        let id = focused.ui_id().map_or_else(|| "-".to_string(), ToString::to_string);
-        // The canvas's own focus is a selected tile, which the tree does
-        // not report as focus, so the selection and the runtime's focus go
-        // on the line too.
-        let selection = ui.app().session.selection.clone();
-        let runtime = ui
-            .runtime()
-            .focused()
-            .map_or_else(|| "-".to_string(), ToString::to_string);
-        let _ = writeln!(
-            text,
-            "{step:2} {:?} {id} selection={selection:?} runtime={runtime}",
-            focused.role()
-        );
+        let _ = writeln!(text, "{step:2} {}", focus_line(&mut ui));
     }
     let file = if back { "shift-tab" } else { "tab" };
     std::fs::write(dir.join(format!("{name}.{file}.txt")), text).expect("the walk file is written");
+}
+
+/// Where the focus is now, as one line: the role and UI ID the tree
+/// reports focus on, then the selection and the runtime's own focus.
+fn focus_line(ui: &mut Ui) -> String {
+    ui.redraw();
+    let tree = ui.a11y_tree();
+    let focused = tree.focused();
+    let id = focused.ui_id().map_or_else(|| "-".to_string(), ToString::to_string);
+    // The canvas's own focus is a selected tile, which the tree does not
+    // report as focus, so the selection and the runtime's focus go on the
+    // line too.
+    let selection = ui.app().session.selection.clone();
+    let runtime = ui
+        .runtime()
+        .focused()
+        .map_or_else(|| "-".to_string(), ToString::to_string);
+    format!("{:?} {id} selection={selection:?} runtime={runtime}", focused.role())
+}
+
+/// One step of a recorded key sequence: its label and what it does.
+type Step = (&'static str, fn(&mut Ui));
+
+/// Where the focus goes over `steps`, from the view `open` gives: one line
+/// a step, its label then [`focus_line`], as `NN-name.FILE.txt`. For the
+/// keys a Tab walk does not press: the regions, and the outline's jumps.
+fn record_steps(mut ui: Ui, dir: &Path, name: &str, file: &str, steps: &[Step]) {
+    // Drawn first, as [`record_walk`] is.
+    ui.redraw();
+    let mut text = String::new();
+    for (index, (label, step)) in steps.iter().enumerate() {
+        step(&mut ui);
+        let _ = writeln!(text, "{:2} {label}: {}", index + 1, focus_line(&mut ui));
+    }
+    std::fs::write(dir.join(format!("{name}.{file}.txt")), text).expect("the steps file is written");
+}
+
+/// A key press with the code a physical key gives, for the bracket keys,
+/// which bind by position (canvas-accessibility.md, section 7).
+fn bracket(ui: &mut Ui, right: bool, modifiers: Modifiers) {
+    let (key, code) = if right {
+        (']', loom_ui_core::Code::BracketRight)
+    } else {
+        ('[', loom_ui_core::Code::BracketLeft)
+    };
+    ui.step(&[loom_ui_core::Event::Key(loom_ui_core::KeyEvent::Pressed {
+        key: Key::Character(key),
+        code,
+        modifiers,
+        repeat: false,
+        text: Some(key.to_string()),
+    })]);
+}
+
+/// Ctrl+Tab, the next region.
+fn next_region(ui: &mut Ui) {
+    let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+}
+
+/// Ctrl+Shift+Tab, the previous region.
+fn previous_region(ui: &mut Ui) {
+    ui.tap(
+        Key::Tab,
+        Modifiers {
+            shift: true,
+            ..Modifiers::CONTROL
+        },
+    );
+}
+
+/// Six region moves forward: twice round the canvas, the right column,
+/// and the toolbar, so the canvas's last focus is restored twice.
+const REGIONS: &[Step] = &[
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+];
+
+/// Six region moves back.
+const REGIONS_BACK: &[Step] = &[
+    ("ctrl-shift-tab", previous_region),
+    ("ctrl-shift-tab", previous_region),
+    ("ctrl-shift-tab", previous_region),
+    ("ctrl-shift-tab", previous_region),
+    ("ctrl-shift-tab", previous_region),
+    ("ctrl-shift-tab", previous_region),
+];
+
+/// The jumps along cables from the selected filter, then back, then the
+/// regions, so the canvas focus a jump left is what Ctrl+Tab restores.
+const JUMPS: &[Step] = &[
+    ("]", |ui| bracket(ui, true, Modifiers::NONE)),
+    ("enter", |ui| drop(ui.tap(Key::Enter, Modifiers::NONE))),
+    ("[", |ui| bracket(ui, false, Modifiers::NONE)),
+    ("enter", |ui| drop(ui.tap(Key::Enter, Modifiers::NONE))),
+    ("shortcut+[", |ui| bracket(ui, false, Modifiers::platform_shortcut())),
+    ("tab", |ui| drop(ui.tap(Key::Tab, Modifiers::NONE))),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+    ("ctrl-tab", next_region),
+];
+
+/// The key sequences recorded on top of the walks, from plan step P6,
+/// commit 4b: which view, the file, and the steps.
+/// One recorded key sequence: the view's record name, how it opens, the
+/// file, and the steps.
+type Sequence = (&'static str, fn() -> Ui, &'static str, &'static [Step]);
+
+const SEQUENCES: &[Sequence] = &[
+    ("08-window", || Ui::open("subtractive.ron"), "regions", REGIONS),
+    (
+        "08-window",
+        || Ui::open("subtractive.ron"),
+        "regions-back",
+        REGIONS_BACK,
+    ),
+    ("14-inspector", with_filter_selected, "regions", REGIONS),
+    ("14-inspector", with_filter_selected, "regions-back", REGIONS_BACK),
+    ("14-inspector", with_filter_selected, "jumps", JUMPS),
+    ("12-outline", outline_open, "jumps", JUMPS),
+    ("34-reader-focus-knob", reader_focus_knob, "regions", REGIONS),
+    ("35-empty-patch", empty_patch, "regions", REGIONS),
+];
+
+/// The filter selected with the Outline tab open.
+fn outline_open() -> Ui {
+    let mut ui = with_filter_selected();
+    ui.send(Message::Matrix(crate::MatrixEvent::Tab(crate::RightTab::Outline)));
+    ui
+}
+
+/// A screen reader's Focus on the filter's Cutoff knob.
+fn reader_focus_knob() -> Ui {
+    let mut ui = with_filter_selected();
+    let cutoff = crate::a11y::tree::tile_id(4).with("param").with("cutoff");
+    ui.a11y_action(&cutoff, accesskit::Action::Focus);
+    ui
+}
+
+/// A new, empty patch: a canvas with no part to focus.
+fn empty_patch() -> Ui {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::File(FileAction::New));
+    ui
 }
 
 /// Module 4 of `subtractive.ron`, the filter, selected, so the inspector
@@ -407,6 +541,8 @@ const VIEWS: &[View] = &[
         ui.wake_after(Duration::from_secs(1));
         ui
     }),
+    ("34-reader-focus-knob", reader_focus_knob),
+    ("35-empty-patch", empty_patch),
 ];
 
 /// `modulation.ron` with module 4 selected.
@@ -446,5 +582,8 @@ fn record_the_views() {
         record(&mut ui, &dir, name);
         record_walk(open(), &dir, name, false);
         record_walk(open(), &dir, name, true);
+    }
+    for (name, open, file, steps) in SEQUENCES {
+        record_steps(open(), &dir, name, file, steps);
     }
 }

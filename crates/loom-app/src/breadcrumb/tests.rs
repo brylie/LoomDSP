@@ -115,7 +115,11 @@ fn tab_reaches_the_breadcrumb_after_the_toolbar_then_the_canvas() {
     ui.a11y_action(&last, accesskit::Action::Focus);
     assert_eq!(ui.runtime().focused(), Some(&last));
     ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(ui.runtime().focused(), None, "out of the top run");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "out of the top run, onto the canvas"
+    );
     assert!(
         ui.app().a11y.focus().is_some() || !ui.app().session.selection.is_empty(),
         "the canvas took it"

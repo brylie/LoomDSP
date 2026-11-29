@@ -34,6 +34,10 @@ enum Message {
     FocusPartAsInput(&'static str),
     /// Open or close the overlay.
     Overlay(bool),
+    /// Focus the roll itself, by a focus effect.
+    FocusRoll,
+    /// A focus step, back when set, by a focus effect.
+    Step(bool),
 }
 
 /// The roll's state: which part has its focus, and what it heard.
@@ -93,6 +97,12 @@ impl Custom<Rolls> for RollState {
     fn focused_inner(&self, _app: &Rolls) -> Option<Vec<IdKey>> {
         self.part.map(|part| vec![IdKey::from(PARTS[part])])
     }
+
+    /// It rings its focused part itself, as the canvas does; with no part
+    /// focused it draws nothing, so the runtime rings the whole roll.
+    fn draws_own_focus(&self, _app: &Rolls) -> bool {
+        self.part.is_some()
+    }
 }
 
 /// An app with a stop, the roll, another stop, and a field, in one panel,
@@ -103,6 +113,9 @@ struct Rolls {
     home_first: bool,
     /// Only the roll: no other stop in the window.
     bare: bool,
+    /// The roll is a focus target that Tab passes over
+    /// ([`Element::focus_target`]), as the canvas is.
+    target: bool,
     log: Vec<Message>,
 }
 
@@ -113,6 +126,8 @@ impl App for Rolls {
         let effects = match &message {
             Message::FocusPart(part) => Effects::focus(roll().with(*part)),
             Message::FocusPartAsInput(part) => Effects::focus_as_input(roll().with(*part)),
+            Message::FocusRoll => Effects::focus(roll()),
+            Message::Step(back) => Effects::focus_step(*back),
             Message::Overlay(open) => {
                 self.overlay = *open;
                 Effects::none()
@@ -124,9 +139,9 @@ impl App for Rolls {
     }
 
     fn view(&self, view: &mut View) {
-        let bare = self.bare;
-        view.panel_with(UiId::panel("main"), Layer::Panels, &bare, |bare| {
-            if *bare {
+        let shape = (self.bare, self.target);
+        view.panel_with(UiId::panel("main"), Layer::Panels, &shape, |&(bare, target)| {
+            if bare {
                 // The home element, and no stop at all, the roll included:
                 // Tab from nothing has nowhere else to go.
                 return Element::column([Element::custom(ROLL)
@@ -135,14 +150,14 @@ impl App for Rolls {
                     .height(Length::Fixed(100.0))
                     .access(Access::new(Role::Group, "Roll"))]);
             }
+            let roll = Element::custom(ROLL)
+                .key("roll")
+                .width(Length::Fixed(200.0))
+                .height(Length::Fixed(100.0))
+                .access(Access::new(Role::Group, "Roll"));
             Element::column([
                 stop("before"),
-                Element::custom(ROLL)
-                    .key("roll")
-                    .width(Length::Fixed(200.0))
-                    .height(Length::Fixed(100.0))
-                    .focusable()
-                    .access(Access::new(Role::Group, "Roll")),
+                if target { roll.focus_target() } else { roll.focusable() },
                 stop("after"),
                 Element::field("", STYLE)
                     .key("name")
@@ -165,7 +180,6 @@ impl App for Rolls {
         InputState {
             layer: if self.overlay { Layer::Overlays } else { Layer::Canvas },
             home_first: self.home_first,
-            ..InputState::default()
         }
     }
 
@@ -219,6 +233,7 @@ fn harness_with(home_first: bool) -> Harness<Rolls> {
         overlay: false,
         home_first,
         bare: false,
+        target: false,
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
@@ -439,6 +454,7 @@ fn a_declined_tab_reaches_the_home_element_once() {
         overlay: false,
         home_first: true,
         bare: true,
+        target: false,
         log: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 300.0));
@@ -485,4 +501,96 @@ fn a_roll_with_no_state_is_safe_on_every_key_path() {
     assert_eq!(used(&harness), 0);
     tab(&mut harness, false);
     assert_eq!(harness.runtime().focused(), Some(&id("after")));
+}
+
+/// The harness with the roll a focus target that Tab passes over.
+fn target_harness() -> Harness<Rolls> {
+    target_harness_with(false)
+}
+
+/// [`target_harness`], with the roll reading Tab from nothing first when
+/// `home_first`, as the canvas does.
+fn target_harness_with(home_first: bool) -> Harness<Rolls> {
+    let app = Rolls {
+        overlay: false,
+        home_first,
+        bare: false,
+        target: true,
+        log: Vec::new(),
+    };
+    let window = WindowState::new(Size::new(400.0, 300.0));
+    let mut harness = Harness::new(app, window, Instant::now());
+    harness.lay_out(&mut Mono::default());
+    harness
+}
+
+/// Tab and Shift+Tab pass over a focus target, as over an HTML element
+/// with `tabindex="-1"`, but a focus effect on a part of it focuses it, and
+/// once focused it hears Tab first. The roll is the window's home too, so
+/// the Tab it lets go goes on as it would from nothing with the home
+/// element holding the keys: with `home_first` off here, no stop is
+/// entered and the roll keeps the focus, as the canvas keeps its Shift+Tab
+/// (section 6, rule 2).
+#[test]
+fn tab_passes_over_a_focus_target_that_a_focus_effect_reaches() {
+    let mut harness = target_harness();
+    tab(&mut harness, false);
+    assert_eq!(harness.runtime().focused(), Some(&id("before")));
+    tab(&mut harness, false);
+    assert_eq!(harness.runtime().focused(), Some(&id("after")), "past the roll");
+    tab(&mut harness, true);
+    assert_eq!(harness.runtime().focused(), Some(&id("before")), "and back past it");
+    assert!(harness.runtime().focus_stops().contains(&roll()), "still a stop");
+
+    send(&mut harness, Message::FocusPart("b"));
+    assert_eq!(harness.runtime().focused(), Some(&roll()));
+    tab(&mut harness, false);
+    assert_eq!(told(&harness), Some(Some(roll().with("c"))), "Tab moves inside it");
+    tab(&mut harness, false);
+    assert_eq!(
+        harness.runtime().focused(),
+        Some(&roll()),
+        "it let Tab go, and no stop is entered"
+    );
+}
+
+/// The runtime draws no ring around a custom element that draws its own
+/// focus, and rings it while it draws none, so a focus always shows (WCAG
+/// 2.2, SC 2.4.7; section 6, rule 3).
+#[test]
+fn no_ring_around_an_element_that_draws_its_own_focus() {
+    let mut harness = target_harness();
+    send(&mut harness, Message::FocusRoll);
+    assert_eq!(harness.runtime().focused(), Some(&roll()));
+    assert_eq!(
+        harness.runtime().focus_ring().map(|(id, _)| id),
+        Some(roll()),
+        "no part has the focus: the runtime rings the roll"
+    );
+    send(&mut harness, Message::FocusPart("a"));
+    assert_eq!(harness.runtime().focus_ring(), None, "the roll rings its part");
+}
+
+/// The home element Tab passes over, with the focus: a Tab it lets go goes
+/// on as Tab from nothing, to the first stop; a Shift+Tab it lets go enters
+/// no stop, as Shift+Tab never left the home element for the runtime's
+/// stops; and a focus step from it is a step from nothing, which leaves
+/// the focus with nothing (section 6, rule 2).
+#[test]
+fn a_tab_the_home_target_lets_go_goes_as_from_nothing() {
+    let mut harness = target_harness_with(true);
+    send(&mut harness, Message::FocusPart("c"));
+    tab(&mut harness, false);
+    assert_eq!(
+        harness.runtime().focused(),
+        Some(&id("before")),
+        "Tab enters the first stop"
+    );
+
+    send(&mut harness, Message::FocusPart("a"));
+    tab(&mut harness, true);
+    assert_eq!(harness.runtime().focused(), Some(&roll()), "Shift+Tab enters none");
+
+    send(&mut harness, Message::Step(false));
+    assert_eq!(harness.runtime().focused(), None, "a step goes as from nothing");
 }

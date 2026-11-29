@@ -295,7 +295,7 @@ fn escape_lets_the_grid_go() {
     ui.app_mut().session.selection = std::collections::BTreeSet::from([tile]);
     key(&mut ui, Key::Escape);
     assert!(!ui.app().focus_in_matrix());
-    assert!(ui.app().canvas_has_keys(), "the canvas has the keys");
+    assert!(ui.app().canvas_has_focus(), "the canvas has the keys");
 }
 
 /// A press on a card chooses its row, and a press on a cell chooses and

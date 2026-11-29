@@ -69,6 +69,10 @@ pub(crate) struct Window {
     /// The focus stops in focus order, after the last [`Window::lay_out`]
     /// (`order.rs`).
     stops: Vec<UiId>,
+    /// The stops Tab passes over ([`crate::Element::focus_target`]), in
+    /// focus order: still stops, for a press, a focus effect, or a screen
+    /// reader's Focus (`order.rs`).
+    skipped_by_tab: Vec<UiId>,
     /// For each stop, in the same order: the panel and the group record of
     /// its radio group, and whether it is the chosen radio, or `None` when
     /// it is no radio in a group (`order.rs`).
@@ -247,6 +251,7 @@ impl Default for Window {
             laid_out_at: None,
             panic_on_mistake: cfg!(debug_assertions),
             stops: Vec::new(),
+            skipped_by_tab: Vec::new(),
             fields: crate::field::Fields::default(),
             scrolled: false,
             select: None,

@@ -55,20 +55,59 @@ impl App {
         self.menu_panel(view);
     }
 
-    /// True when the canvas holds the keys (ui-layer.md, section 6, rule 1;
-    /// Brylie's decision, 2026-11-19): one of its controls has focus, or,
-    /// with nothing open over the canvas and no field or element of either
-    /// toolkit focused, a tile is selected. The canvas then takes Tab and
-    /// Shift+Tab, and walks its tiles, as the arrow keys move a selected
-    /// tile; the runtime's stops are not entered from it, and Enter and
-    /// Space activate none of them. The one answer every rule reads.
-    pub(crate) fn canvas_has_keys(&self) -> bool {
+    /// True when the canvas holds the keys: the runtime's focus is on the
+    /// canvas element, or on a part inside it (ui-layer.md, section 6, rule
+    /// 1). It then takes Tab and Shift+Tab first, and walks its tiles, as
+    /// the arrow keys move a selected tile.
+    pub(crate) fn canvas_has_focus(&self) -> bool {
+        self.focus
+            .as_ref()
+            .is_some_and(|id| id.is_under(&crate::canvas::canvas_id()))
+    }
+
+    /// The runtime's focus, when it is on one of the runtime's parts and
+    /// not on the canvas: a field, a button, a row. What a rule reads that
+    /// asks whether such a part has the keys.
+    pub(crate) fn part_focus(&self) -> Option<&UiId> {
+        self.focus.as_ref().filter(|_| !self.canvas_has_focus())
+    }
+
+    /// True when the canvas has a part to hold the keys (Brylie's decision,
+    /// 2026-11-19): one of its controls has the keyboard, the Outline
+    /// follows one of its ports, or a tile is selected.
+    pub(crate) fn canvas_has_a_part(&self) -> bool {
+        self.a11y.focus().is_some() || !self.session.selection.is_empty() || self.session.outline.focus_port.is_some()
+    }
+
+    /// Keeps the canvas holding the runtime's focus exactly while it has a
+    /// part to hold the keys, after an update that moves no focus itself,
+    /// however the part came or went: Tab from nothing, a selection, the
+    /// Outline, a screen reader's Focus, Escape. With a part and nothing
+    /// focused, the canvas takes the focus, as the latest input would, so a
+    /// press shows no ring. With no part, it lets the focus go, so Shift+Tab
+    /// from nothing reaches the runtime's last stop, as before (ui-layer.md,
+    /// section 6, rule 2). Only with nothing open over the canvas: under a
+    /// panel the focus is the panel's, and the runtime gives it back when
+    /// the panel closes. A focus effect of the update's own comes first, as
+    /// does one that waits for a layout (a question's first answer, before
+    /// it is laid out), and the next update looks again.
+    pub(crate) fn canvas_takes_focus(
+        &self,
+        effects: loom_ui::Effects<Message>,
+        cx: &loom_ui::Context<'_, Message>,
+    ) -> loom_ui::Effects<Message> {
         use crate::input_owner::InputOwner;
-        let control = self.a11y.focus().is_some();
-        let tile = matches!(self.input_owner(), InputOwner::Canvas)
-            && self.focus.is_none()
-            && !self.session.selection.is_empty();
-        control || tile
+        let moves = effects
+            .iter()
+            .any(|effect| matches!(effect, loom_ui::Effect::Focus { .. } | loom_ui::Effect::FocusAsInput(_)));
+        if moves || cx.focus_waits() || !matches!(self.input_owner(), InputOwner::Canvas) {
+            return effects;
+        }
+        match (self.canvas_has_a_part(), self.focus.as_ref()) {
+            (true, None) => effects.and(loom_ui::Effects::focus_as_input(crate::canvas::canvas_id())),
+            (false, Some(_)) if self.canvas_has_focus() => effects.and(loom_ui::Effects::unfocus()),
+            _ => effects,
+        }
     }
 
     /// Every focus stop of the runtime's: each toolbar button, the

@@ -903,7 +903,8 @@ struct App {
     /// The part with keyboard focus, as `FocusMoved` last said. While a text
     /// field has it, the canvas leaves the keys to it. A copy for what reads
     /// focus outside `update` (the view, the input rows, the accessibility
-    /// tree); `update` checks it equals `cx.focused()`.
+    /// tree); `update` checks it equals `cx.focused()`. A part inside the
+    /// canvas is kept as the canvas itself (`canvas::focus_stop`).
     focus: Option<loom_ui_core::UiId>,
     /// How many updates have run: the canvas syncs with the app after each
     /// (`canvas.rs`).
@@ -1622,7 +1623,11 @@ impl App {
         // `PressedElsewhere`, sent beside a press whose focus report comes
         // a turn later; it only counts, and reads no focus.
         if !matches!(message, Message::FocusMoved(_) | Message::PressedElsewhere) {
-            debug_assert_eq!(self.focus.as_ref(), cx.focused(), "the app's copy of focus drifted");
+            debug_assert_eq!(
+                self.focus,
+                cx.focused().map(crate::canvas::focus_stop),
+                "the app's copy of focus drifted"
+            );
         }
         self.read_window(cx);
         // Where the canvas is and its open value field, for a screen
@@ -2501,7 +2506,7 @@ impl App {
                 repeat: false,
                 ..
             }) if modifiers.none()
-                && self.focus.is_none()
+                && self.part_focus().is_none()
                 && matches!(key, loom_ui_core::Key::Character(c) if c.eq_ignore_ascii_case(&'m')) =>
             {
                 self.choose_map(None);

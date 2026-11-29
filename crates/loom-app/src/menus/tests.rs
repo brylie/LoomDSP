@@ -92,7 +92,7 @@ fn the_keyed_tile_menu_moves_the_focus_and_closes_on_escape() {
     ui.tap(Key::Escape, Modifiers::NONE);
     ui.redraw();
     assert!(ui.app().overlays.tile_menu().is_none(), "Escape closed it");
-    assert!(ui.app().canvas_has_keys(), "the selected tile has the keys again");
+    assert!(ui.app().canvas_has_focus(), "the selected tile has the keys again");
 }
 
 /// One Escape with a Space held on a menu item cancels that Space and

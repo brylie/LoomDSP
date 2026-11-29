@@ -11,7 +11,8 @@ use loom_ui_core::{Key, Modifiers, Point, UiId};
 /// its rows and no patch info fields, and an error kept in the bar.
 fn ui_with_error() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
-    ui.app_mut().session.selection = [4].into_iter().collect();
+    // Selected as the canvas selects, so the canvas takes the focus.
+    ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![4])));
     ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
     ui.redraw();
     ui
@@ -109,7 +110,7 @@ fn the_x_dismisses_by_pointer_key_and_screen_reader() {
             "enter" | "space" => {
                 // From nothing: no tile selected either, or the canvas
                 // holds the keys and walks its tiles (section 6, rule 1).
-                ui.app_mut().session.selection.clear();
+                ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(Vec::new())));
                 ui.redraw();
                 ui.tap(Key::Tab, Modifiers::SHIFT);
                 assert_eq!(
@@ -269,7 +270,11 @@ fn tab_reads_the_canvas_patch_info_the_bar_then_the_toolbar() {
     let new = crate::toolbar::toolbar_id().with("new");
     let mut from_nothing = ui_with_patch_info(true);
     tap(&mut from_nothing, Key::Tab);
-    assert_eq!(at(&mut from_nothing), (None, None), "from nothing, nothing of ours");
+    assert_eq!(
+        at(&mut from_nothing),
+        (None, Some(crate::canvas::canvas_id())),
+        "from nothing, the canvas"
+    );
     assert!(
         !from_nothing.app().session.selection.is_empty(),
         "the canvas took it, as before"
@@ -360,6 +365,9 @@ fn the_app_stops_are_the_runtimes() {
         .focus_stops()
         .iter()
         .filter(|stop| !stop.is_under(&inspector))
+        // The canvas is a stop that Tab passes over, reached as the
+        // window's home, and none of the app's lists.
+        .filter(|stop| **stop != crate::canvas::canvas_id())
         .cloned()
         .collect();
     assert_eq!(runtime, ui.app().our_stops());
@@ -571,9 +579,13 @@ fn focus_on_the_x_cancels_a_canvas_focus_still_on_its_way() {
 #[test]
 fn shift_tab_with_a_tile_selected_walks_the_canvas() {
     let mut ui = ui_with_error();
-    assert!(ui.app().canvas_has_keys(), "tile 4 is selected");
+    assert!(ui.app().canvas_has_focus(), "tile 4 is selected");
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(ui.runtime().focused(), None, "the bar's × was not entered");
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "the bar's × was not entered"
+    );
     assert_eq!(ui.app().session.selection.len(), 1, "the canvas selected a tile");
     assert_ne!(ui.app().session.selection, [4].into_iter().collect(), "another one");
 }

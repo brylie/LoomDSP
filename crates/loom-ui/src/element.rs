@@ -461,6 +461,8 @@ pub struct Element {
     pub(crate) focusable: bool,
     /// A focus stop while turned off too ([`Element::focusable_while_off`]).
     pub(crate) focusable_while_off: bool,
+    /// A focus stop that Tab and Shift+Tab pass over ([`Element::focus_target`]).
+    pub(crate) skipped_by_tab: bool,
     pub(crate) access: Option<Access>,
     /// What the panel is to a screen reader, on its root ([`Element::panel_node`]).
     pub(crate) panel_access: Option<Access>,
@@ -507,6 +509,7 @@ impl Element {
             look: Look::default(),
             focusable: false,
             focusable_while_off: false,
+            skipped_by_tab: false,
             access: None,
             panel_access: None,
             hover: None,
@@ -1094,6 +1097,18 @@ impl Element {
     /// In a debug build, when the panel is laid out, if it has no key.
     pub fn focusable(mut self) -> Self {
         self.focusable = true;
+        self
+    }
+
+    /// As [`Element::focusable`], but Tab and Shift+Tab pass over it, as an
+    /// HTML element with `tabindex="-1"` is passed over: a press, a focus
+    /// effect, or a screen reader's Focus focuses it, and the keys reach
+    /// it as any focused element's (ui-layer.md, section 6, rule 2). For an
+    /// element Tab reaches some other way, as the patch canvas is reached
+    /// as the window's home element ([`App::home`](crate::App::home)).
+    pub fn focus_target(mut self) -> Self {
+        self.focusable = true;
+        self.skipped_by_tab = true;
         self
     }
 

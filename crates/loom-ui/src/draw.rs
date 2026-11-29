@@ -360,7 +360,7 @@ impl<A: App> Panels<'_, A> {
         // only by the window and the scroll containers around the element,
         // so a part scrolled out of view leaves no ring outside its
         // container (section 6, rule 3; section 5, rule 12).
-        if let Some((id, bounds)) = crate::runtime::shown_ring(self.window, self.app, self.focus)
+        if let Some((id, bounds)) = crate::runtime::shown_ring(self.window, self.app, self.focus, self.customs)
             && self.window.layer_of(&id) == Some(layer)
         {
             let whole = Rect::new(Point::ORIGIN, self.size);

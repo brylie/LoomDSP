@@ -165,7 +165,12 @@ fn a_focus_question_sees_the_field_until_it_goes() {
     SHOWN.with(|shown| shown.set(false));
     ui.deliver(Message::MidiPoll);
     ui.redraw();
-    assert_eq!(ui.runtime().focused(), None, "the field went with its panel");
+    // The canvas takes the focus back, with tile 4 selected.
+    assert_eq!(
+        ui.runtime().focused(),
+        Some(&crate::canvas::canvas_id()),
+        "the field went with its panel"
+    );
     assert_eq!(focus_answer(&mut ui), None, "no field again");
     assert_eq!(duplicate(&mut ui), 1, "Cmd+D duplicates the selected tile again");
 }

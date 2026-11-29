@@ -50,6 +50,12 @@ use std::collections::VecDeque;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
+/// How many focus reports in a row one message may lead to: the report of
+/// its own focus move, and of the moves the updates that hear them make.
+/// An app that answers each report with another move would otherwise never
+/// let the batch go on.
+const FOCUS_REPORTS: usize = 4;
+
 /// What the driver should do after a turn.
 ///
 /// # Drawing
@@ -655,7 +661,7 @@ impl<A: App> Runtime<A> {
     /// under an open question or panel (section 6, rule 3). What paints the
     /// ring reads the same answer.
     pub fn focus_ring(&self) -> Option<(UiId, Rect)> {
-        shown_ring(&self.panels, &self.app, &self.focus)
+        shown_ring(&self.panels, &self.app, &self.focus, &self.customs)
     }
 
     /// Saves and gives back the runtime's focus around an overlay (section
@@ -730,6 +736,17 @@ impl<A: App> Runtime<A> {
         self.panels.drop_caret_reveal_leaving(self.focus.id(), to);
     }
 
+    /// True while the runtime's focus is on the window's home element and
+    /// Tab passes over it ([`crate::Element::focus_target`]), as on the
+    /// patch canvas: a step from it goes as a step from nothing, as when
+    /// the home element had the keys with no focus of the runtime's
+    /// (section 6, rule 2).
+    fn at_home(&self) -> bool {
+        self.focus
+            .id()
+            .is_some_and(|id| self.app.home().as_ref() == Some(id) && self.panels.skipped_by_tab(id))
+    }
+
     /// Moves the runtime's focus to `to`, from the keyboard or an effect,
     /// so a ring shows, and brings it into view (section 5, rule 12).
     /// Returns true when it changed.
@@ -783,7 +800,9 @@ impl<A: App> Runtime<A> {
         }
         match target {
             FocusTarget::Element(id) if self.panels.stops().contains(id) => self.focus_to(Some(id.clone())),
-            FocusTarget::Next | FocusTarget::Previous if self.focus.id().is_some() => {
+            // A step from the home element Tab passes over is a step from
+            // nothing, as Tab from it is (`Runtime::tab`).
+            FocusTarget::Next | FocusTarget::Previous if self.focus.id().is_some() && !self.at_home() => {
                 match self.focus_step(self.focus.id(), *target == FocusTarget::Previous) {
                     FocusStep::To(stop) => self.focus_to(Some(stop)),
                     FocusStep::PastEnd => self.focus_to(None),
@@ -812,7 +831,7 @@ impl<A: App> Runtime<A> {
     /// sends it: the next stop, out of the order with the key going on,
     /// as past either end by default, or out with a message for the next
     /// turn and the key taken (section 6, rule 3). With nothing
-    /// focused and the canvas not focused, Tab enters
+    /// focused, Tab enters
     /// the first stop and Shift+Tab the last, unless the input layer is
     /// above the panels (section 6, rule 2). Tab with Ctrl held is the
     /// app's region shortcut, never a step (rule 7). Returns whether the
@@ -850,22 +869,35 @@ impl<A: App> Runtime<A> {
             return (false, false);
         }
         let input = self.app.input();
-        if self.focus.id().is_none() {
+        // The window's home element with the focus, when Tab passes over it
+        // and it declined this Tab at step 3: Tab goes on as from nothing,
+        // as when the home element had the keys with no focus of the
+        // runtime's. A home element that is a stop in the order steps as
+        // any stop does.
+        let at_home = self.at_home();
+        if self.focus.id().is_none() || at_home {
             // Forward from nothing goes to the window's home element first,
             // when the app says so: the canvas moves through its controls,
             // and Tab enters the runtime's stops only once it lets Tab go
             // (section 6, rule 2). Shift+Tab from nothing still enters the
-            // runtime's last stop.
+            // runtime's last stop, but not from the home element: it keeps
+            // its Shift+Tab, which goes on to the app's shortcuts.
             let home_first = input.home_first && !modifiers.shift;
-            if home_first {
-                if self.panels().key_to_home(event) {
-                    return (true, false);
-                }
+            if home_first && !at_home && self.panels().key_to_home(event) {
+                return (true, false);
+            }
+            if home_first || at_home {
                 // It declined: this press is not offered to it again.
                 self.home_asked = true;
             }
-            let enters = input.layer <= Layer::Panels && (home_first || !input.canvas_focused);
-            return match self.tab_step(input.layer, modifiers.shift) {
+            let enters = input.layer <= Layer::Panels && (home_first || !at_home);
+            let stops = self
+                .panels
+                .tab_stops(None)
+                .into_iter()
+                .filter(|stop| self.panels.layer_of(stop).is_some_and(|layer| layer >= input.layer))
+                .collect();
+            return match self.step_among(stops, None, modifiers.shift) {
                 FocusStep::To(stop) if enters => (true, self.focus_to(Some(stop))),
                 _ => (false, false),
             };
@@ -1254,11 +1286,6 @@ impl<A: App> Runtime<A> {
         let Event::Key(press @ KeyEvent::Pressed { key, .. }) = event else {
             return false;
         };
-        // While the canvas has the keyboard, its keys are its own (section
-        // 6, rule 1), as for every other key step of the runtime's.
-        if self.app.input().canvas_focused {
-            return false;
-        }
         // Escape with a Space held on a button cancels that click first
         // (section 3, rule 4), so it is left to the activation step.
         if *key == Key::Escape && self.live_arm().is_some() {
@@ -1303,7 +1330,7 @@ impl<A: App> Runtime<A> {
         let Some(chosen) = self.panels.radio_chosen(&id) else {
             return (false, false);
         };
-        if self.app.input().canvas_focused || !self.in_input_layer(&id) || !plain(*modifiers) {
+        if !self.in_input_layer(&id) || !plain(*modifiers) {
             return (false, false);
         }
         let ring = !self.focus.ring;
@@ -1360,7 +1387,7 @@ impl<A: App> Runtime<A> {
         let Some((select, _, _)) = self.panels.select_of(&id) else {
             return (false, false);
         };
-        if select.options.is_empty() || self.app.input().canvas_focused || !self.in_input_layer(&id) {
+        if select.options.is_empty() || !self.in_input_layer(&id) {
             return (false, false);
         }
         let ring = !self.focus.ring;
@@ -1503,7 +1530,7 @@ impl<A: App> Runtime<A> {
         };
         let input = self.app.input();
         let covered = self.panels.layer_of(&open.id).is_none_or(|layer| layer < input.layer);
-        if gone || covered || input.canvas_focused || self.focus.id() != Some(&open.id) {
+        if gone || covered || self.focus.id() != Some(&open.id) {
             self.panels().close_select();
             return;
         }
@@ -1549,7 +1576,7 @@ impl<A: App> Runtime<A> {
             .panels
             .access_of(&id)
             .is_some_and(crate::access::Access::is_disabled);
-        if off || self.app.input().canvas_focused || !self.in_input_layer(&id) {
+        if off || !self.in_input_layer(&id) {
             return (false, false);
         }
         let from = self.pointer.slide.key_base(&id, slider.position());
@@ -1615,7 +1642,7 @@ impl<A: App> Runtime<A> {
         let Some(line) = self.panels.scroll_line(&id) else {
             return (false, false);
         };
-        if self.app.input().canvas_focused || !self.in_input_layer(&id) {
+        if !self.in_input_layer(&id) {
             return (false, false);
         }
         let Some(change) = scroll_change(*key, *modifiers) else {
@@ -1638,7 +1665,7 @@ impl<A: App> Runtime<A> {
         let Some(id) = self.focus.id().cloned() else {
             return false;
         };
-        if self.app.input().canvas_focused || !self.in_input_layer(&id) {
+        if !self.in_input_layer(&id) {
             return false;
         }
         let Some(change) = scroll_change(*key, *modifiers) else {
@@ -2181,10 +2208,17 @@ impl<A: App> Runtime<A> {
             // A focus an update's effects moved is the next thing the app
             // hears, before the turn's other messages, as a focus an event
             // moved is the first (`App::focus_moved`): the app's copy of the
-            // focus is then never behind while it handles one.
-            if !self.exited
-                && let Some(report) = self.panels().focus_report()
-            {
+            // focus is then never behind while it handles one. The update
+            // that hears it may move the focus again, as an app that puts
+            // the focus on its home element when nothing has it does, so it
+            // is told again, a few times at most.
+            for _ in 0..FOCUS_REPORTS {
+                if self.exited {
+                    break;
+                }
+                let Some(report) = self.panels().focus_report() else {
+                    break;
+                };
                 *updates += 1;
                 redraw |= self.update(report, now, driver);
             }
@@ -2389,6 +2423,7 @@ impl<A: App> Runtime<A> {
             panels: Some(&self.panels),
             customs: Some(&self.customs),
             ids: Some(&self.access.ids),
+            focus_waits: self.focus.wanted.is_some(),
         };
         let effects = self.app.update(message, &cx);
         let mut redraw = false;
@@ -2554,9 +2589,15 @@ impl<A: App> Runtime<A> {
 /// 6, rule 3): the keyboard put the focus there, and the element is in a
 /// layer that takes input, so no ring shows under an open question or
 /// panel. One answer for [`Runtime::focus_ring`] and for painting.
-pub(crate) fn shown_ring<A: App>(window: &Window, app: &A, focus: &crate::focus::Focus) -> Option<(UiId, Rect)> {
+pub(crate) fn shown_ring<A: App>(
+    window: &Window,
+    app: &A,
+    focus: &crate::focus::Focus,
+    customs: &crate::custom::Customs<A>,
+) -> Option<(UiId, Rect)> {
     let id = focus.id().filter(|_| focus.ring)?;
-    if !in_input_layer(window, app, id) {
+    // A custom element that draws its own focus has no ring around it.
+    if !in_input_layer(window, app, id) || customs.draws_own_focus(app, id) {
         return None;
     }
     Some((id.clone(), window.bounds(id)?))
@@ -2607,9 +2648,7 @@ impl Activation {
 /// both ask, so an element that stopped being clickable while Space was
 /// held clicks nothing.
 pub(crate) fn activatable<A: App>(window: &Window, app: &A, id: &UiId) -> Option<Activation> {
-    // While the canvas has the keyboard, its keys are its own (section 6,
-    // rule 1): no element of ours is activated by them.
-    if app.input().canvas_focused || !in_input_layer(window, app, id) {
+    if !in_input_layer(window, app, id) {
         return None;
     }
     let access = window.access_of(id)?;
