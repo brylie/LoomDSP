@@ -67,7 +67,7 @@ The real P0 exit criterion is the **live** test on a desktop machine:
 cargo run --release -p loom-cli -- stress examples/patches/subtractive.ron --seconds 600
 ```
 
-It plays through the real audio device with real-time scheduling and reports overruns. A passing run must render frames during the test, advance at each one-second observation, and finish with a live stream and zero overruns, stream errors and leaked objects.
+It plays through the real audio device with real-time scheduling and reports overruns. A passing run must render frames during the test, avoid an observed second without frame progress (sampled every 50 ms), and finish with a live stream and zero overruns, stream errors and leaked objects.
 
 ### Live result (2026-10-13)
 

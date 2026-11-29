@@ -83,6 +83,8 @@ pub struct Layout {
     /// Focus stops and accessed elements that break a rule, in tree order:
     /// its UI ID where it has one, and what is wrong.
     problems: Vec<(Option<UiId>, Problem)>,
+    /// Problems found before the current panel text values were applied.
+    structural_problems: usize,
     /// How far each scroll container is scrolled, by its UI ID: widget
     /// state the runtime keeps across rebuilds (ui-layer.md, section 5,
     /// rule 12). It goes with the container.
@@ -98,6 +100,17 @@ pub struct Layout {
 enum TextUse {
     Label,
     Description,
+}
+
+impl TextUse {
+    /// Whether this binding can supply the value required by the role.
+    fn supplies_value(&self, access: &Access) -> bool {
+        use crate::access::Role;
+        matches!(
+            (self, access.role()),
+            (Self::Description, Role::Meter) | (Self::Label, Role::Label | Role::Status)
+        )
+    }
 }
 
 /// The space offered along one axis.
@@ -497,6 +510,7 @@ impl Layout {
             size: Size::ZERO,
             slots: Vec::new(),
             problems: Vec::new(),
+            structural_problems: 0,
             offsets: HashMap::new(),
             texts: Vec::new(),
             fields: Vec::new(),
@@ -551,6 +565,7 @@ impl Layout {
         for id in missing {
             self.problem(Some(id), Problem::KeysFromNoStop);
         }
+        self.structural_problems = self.problems.len();
         // A container's offset goes with it.
         let (by_id, records) = (&self.by_id, &self.records);
         self.offsets
@@ -561,6 +576,8 @@ impl Layout {
     /// leaves and their ancestors lose their layout measurements.
     pub(crate) fn update_texts(&mut self, texts: &BTreeMap<IdKey, String>) -> bool {
         let mut changed = false;
+        self.problems.truncate(self.structural_problems);
+        let mut missing_values = Vec::new();
         for (index, key, usage) in &self.texts {
             let value = texts.get(key).map(String::as_str);
             let record = &mut self.records[*index];
@@ -575,6 +592,9 @@ impl Layout {
                         continue;
                     };
                     let value = value.unwrap_or_default();
+                    if let Some(access) = &mut record.access {
+                        changed |= access.update_text_value(value);
+                    }
                     if leaf.text != value {
                         value.clone_into(&mut leaf.text);
                         leaf.line = None;
@@ -584,6 +604,15 @@ impl Layout {
                     }
                 }
             }
+            if let Some(access) = &record.access
+                && usage.supplies_value(access)
+                && access.problem(record.focusable) == Some(Problem::NoValue)
+            {
+                missing_values.push(record.id.clone());
+            }
+        }
+        for id in missing_values {
+            self.problem(id, Problem::NoValue);
         }
         changed
     }
@@ -1122,6 +1151,10 @@ impl Layout {
         .expect("a new node always fits");
 
         let index = self.records.len();
+        let defer_value = access.as_ref().is_some_and(|a| {
+            (bound_description.is_some() && TextUse::Description.supplies_value(a))
+                || (bound_text.is_some() && TextUse::Label.supplies_value(a))
+        });
         if let Some(key) = bound_text {
             self.texts.push((index, key, TextUse::Label));
         }
@@ -1166,7 +1199,9 @@ impl Layout {
         // A scroll container is a stop only when nothing inside is, which
         // is known once its children are added.
         let stop = kept.is_some() && is_stop(focusable, focusable_while_off, access.as_ref());
-        if let Some(problem) = access.as_ref().and_then(|access| access.problem(stop)) {
+        if let Some(problem) = access.as_ref().and_then(|access| access.problem(stop))
+            && !(defer_value && problem == Problem::NoValue)
+        {
             self.problem(kept.clone(), problem);
         }
         if stop && access.is_none() {

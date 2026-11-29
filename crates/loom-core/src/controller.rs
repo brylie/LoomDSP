@@ -611,7 +611,8 @@ impl Controller {
         Ok(())
     }
 
-    fn param_index(&self, module: ModuleId, name: &str) -> Result<usize, LoomError> {
+    /// Resolves a named parameter on a graph module.
+    pub fn param_index(&self, module: ModuleId, name: &str) -> Result<usize, LoomError> {
         let node = self.node(module)?;
         node.parameter_index(name).ok_or_else(|| LoomError::NoSuchParam {
             module,

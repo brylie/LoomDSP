@@ -624,14 +624,16 @@ impl Flat {
             )?;
         }
         for assignment in &self.modulation {
-            let id = controller
-                .add_assignment_named(
-                    map(ModuleId(assignment.source.0)),
-                    &assignment.source.1,
-                    map(ModuleId(assignment.target.0)),
-                    &assignment.target.1,
-                    assignment.depth,
-                )
+            let target = map(ModuleId(assignment.target.0));
+            controller
+                .add_assignment_with(loom_core::Assignment {
+                    source: controller.output_ref(map(ModuleId(assignment.source.0)), &assignment.source.1)?,
+                    target,
+                    param: controller.param_index(target, &assignment.target.1)?,
+                    depth: assignment.depth,
+                    polarity: assignment.polarity.map(Into::into),
+                    enabled: assignment.enabled,
+                })
                 .map_err(|error| match error {
                     LoomError::StructuralParam { .. } => PatchError::StructuralModulationTarget {
                         module: assignment.target.0,
@@ -639,12 +641,6 @@ impl Flat {
                     },
                     other => PatchError::Engine(other),
                 })?;
-            if let Some(polarity) = assignment.polarity {
-                controller.set_assignment_polarity(id, Some(polarity.into()))?;
-            }
-            if !assignment.enabled {
-                controller.set_assignment_enabled(id, false)?;
-            }
         }
         for mapping in &self.midi {
             let control = MidiControl {

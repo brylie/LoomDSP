@@ -99,14 +99,18 @@ fn a_live_stress_run_requires_continuing_audio() {
     let mut run = StressProgress::new(stats.frames);
     assert!(!run.passed(&stats, 0));
     stats.frames += 128;
-    run.observe(stats.frames);
+    run.observe(stats.frames, Duration::from_millis(400));
     assert!(run.passed(&stats, 0));
     stats.is_dead = true;
     assert!(!run.passed(&stats, 0));
     stats.is_dead = false;
-    run.observe(stats.frames);
+    run.observe(stats.frames, Duration::from_millis(1000));
+    assert!(run.passed(&stats, 0));
+    run.observe(stats.frames, Duration::from_millis(1400));
+    run.observe(stats.frames, Duration::from_millis(1450));
+    assert_eq!(run.stalls, 1);
     stats.frames += 128;
-    run.observe(stats.frames);
+    run.observe(stats.frames, Duration::from_millis(1500));
     assert!(
         !run.passed(&stats, 0),
         "a later recovery keeps the earlier stall on record"

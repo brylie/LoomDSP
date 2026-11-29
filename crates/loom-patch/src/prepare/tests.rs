@@ -14,6 +14,10 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
                 PatchModule(id: 4, kind: "loom.math.mul@1"),
                 PatchModule(id: 5, kind: "loom.io.audio-out@1"),
             ],
+            modulation: [
+                PatchModulation(source: (1, "out"), target: (4, "gain"), depth: 0.8, polarity: Bipolar, enabled: false),
+                PatchModulation(source: (2, "out"), target: (4, "gain"), depth: -0.3, enabled: false),
+            ],
             cables: [
                 PatchCable(from: (1, "out"), to: (3, "left")),
                 PatchCable(from: (2, "out"), to: (3, "right")),
@@ -38,11 +42,25 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
             ..config
         },
     );
-    patch.load_into(&mut reference.controller).unwrap();
+    let mut unmodulated = patch.clone();
+    unmodulated.modulation.clear();
+    unmodulated.load_into(&mut reference.controller).unwrap();
     let mut prepared = patch.clone().prepare(registry.clone(), config, None).unwrap();
     assert_eq!(prepared.parts.controller.slots_of(ModuleId(4)), 2);
     assert_eq!(prepared.parts.controller.free_module_slots(), 0);
     assert_eq!(prepared.parts.engine.rendered_frames(), 0);
+    assert_eq!(
+        prepared
+            .parts
+            .controller
+            .graph()
+            .assignments()
+            .filter(|(_, a)| !a.enabled)
+            .count(),
+        2
+    );
+    let first = prepared.parts.controller.graph().assignments().next().unwrap().1;
+    assert_eq!(first.polarity, Some(loom_core::Polarity::Bipolar));
     let (mut left, mut right) = ([0.0; 128], [0.0; 128]);
     let (mut want_left, mut want_right) = (left, right);
     reference.engine.process(&mut want_left, &mut want_right);

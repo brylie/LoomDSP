@@ -836,6 +836,8 @@ impl Stressor {
 struct StressProgress {
     initial_frames: u64,
     last_frames: u64,
+    last_progress: Duration,
+    stalled: bool,
     stalls: u64,
 }
 
@@ -845,16 +847,23 @@ impl StressProgress {
         Self {
             initial_frames: frames,
             last_frames: frames,
+            last_progress: Duration::ZERO,
+            stalled: false,
             stalls: 0,
         }
     }
 
-    /// Called after each full second, independently of the edit rate.
-    fn observe(&mut self, frames: u64) {
-        if frames == self.last_frames {
+    /// Samples the frame count frequently and counts each observed second-long
+    /// pause once. A later callback ends the pause and keeps its count.
+    fn observe(&mut self, frames: u64, elapsed: Duration) {
+        if frames != self.last_frames {
+            self.last_frames = frames;
+            self.last_progress = elapsed;
+            self.stalled = false;
+        } else if !self.stalled && elapsed - self.last_progress >= Duration::from_secs(1) {
             self.stalls += 1;
+            self.stalled = true;
         }
-        self.last_frames = frames;
     }
 
     /// Even a short run needs audio rendered during the test itself.
@@ -883,13 +892,17 @@ fn stress_stream(mut live: Live, duration: Duration, rate: f32) -> Result<ExitCo
     let started = Instant::now();
     let mut progress = StressProgress::new(live.stats.snapshot().frames);
     let mut next_edit = Duration::ZERO;
-    let mut next_sample = Duration::from_secs(1);
+    let mut next_sample = Duration::ZERO;
+    let mut next_report = Duration::from_secs(1);
     loop {
         let elapsed = started.elapsed();
-        if elapsed >= next_sample {
+        if elapsed >= next_sample || elapsed >= duration {
+            progress.observe(live.stats.snapshot().frames, elapsed);
+            next_sample = elapsed + Duration::from_millis(50);
+        }
+        if elapsed >= next_report {
             let stats = live.stats.snapshot();
-            progress.observe(stats.frames);
-            next_sample = elapsed + Duration::from_secs(1);
+            next_report = elapsed + Duration::from_secs(1);
             eprint!(
                 "{CLEAR_LINE}{}",
                 format_stress_line(elapsed.as_secs_f32(), stressor.edits, &stats)

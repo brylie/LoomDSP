@@ -2,19 +2,18 @@
 
 The release benchmark for [#963](https://github.com/brylie/LoomDSP/issues/963) changes a filter cutoff with 522 assignment cards laid out and the 1,000-entry browser open. The timing includes the parameter edit, release and layout for the frame. The renderer and audio device are outside the timing.
 
-On the reference Apple M1 Pro (10 cores, 32 GiB), macOS 27.0.1, Rust 1.100.0, the same fixture at `410eed38` and with the UI changes gave these measurements. Criterion's intervals are in parentheses. Other builds were running during the measurements.
+The reference machine was an Apple M1 Pro (10 cores, 32 GiB) running macOS 27.0.1 and Rust 1.100.0. The table compares the base commit `410eed38` with the integrated implementation at `5b6357d9`. Parentheses give Criterion’s confidence intervals. The artifact records the full commit IDs, commands, iteration counts, elapsed times and parity result. [Raw samples](2026-11-29-matrix-samples.json)
 
-| Measurement | Before | After |
+| Measurement | Base | Integrated |
 | --- | ---: | ---: |
-| Change one cutoff, including layout | 65.39 ms (63.20–67.16) | 11.80 ms (10.67–13.57) |
-| First layout after opening the browser | 124.85 ms (87.03–186.32) | 73.04 ms (41.14–120.87) |
-| Browser first layout in the process's first window | 78.23 ms | 39.95 ms |
+| Change one cutoff, including layout | 105.41 ms (102.66–108.40) | 9.33 ms (9.27–9.38) |
+| First layout after opening the browser | 118.86 ms (85.27–160.14) | 36.81 ms (35.99–37.70) |
 | Allocations per change | 476,365 | 101,677 |
 | Heap bytes allocated per change | 53,505.6 KiB | 8,014.9 KiB |
 | Largest increase in live heap during a change | 15,936.1 KiB | 893.0 KiB |
 | Additional live heap for the open matrix | 44.8 MiB | 44.9 MiB |
 
-The integrated changes measured **9.33 ms** (9.27–9.38 ms) on the same machine and fixture, below the 16 ms target. That run also made 101,677 allocations per change.
+The integrated cutoff update met the 16 ms target. The first baseline run measured 65.39 ms. Criterion overwrote those raw samples, so the table reports a repeat at the same revision. Machine load varied between runs, which limits comparisons of speedup.
 
 Run the existing benchmark from the workspace root.
 
