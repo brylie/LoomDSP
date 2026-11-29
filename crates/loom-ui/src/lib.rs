@@ -5,6 +5,9 @@
 //! `docs/design/ui-layer.md`, section 2). It sits on [`loom_ui_core`] and
 //! knows nothing about patches, so another tool can use it.
 //!
+//! The ideas behind it, and why each is shaped as it is, are in the
+//! explainer `docs/learn/how-the-ui-layer-works.md`.
+//!
 //! # The shape
 //!
 //! - **The app** is one message type and one `update` that applies one
@@ -34,9 +37,19 @@
 //!   [`Element::access`], [`access`]): a keyed element can be a focus stop
 //!   and say what it is to a screen reader. The runtime keeps the focus
 //!   among its own elements, moves it with Tab and Shift+Tab in reading
-//!   order ([`Runtime::focus_step`]), and gives each laid-out element's
-//!   node from that same element ([`Context::access_nodes`]). See
-//!   `examples/focus.rs`.
+//!   order ([`Runtime::focus_step`]), and builds the window's whole
+//!   accessibility tree from the elements' nodes and the custom elements'
+//!   parts, keeping the one table of node IDs and sending only what
+//!   changed. See `examples/focus.rs`.
+//! - **Custom elements** ([`Element::custom`], [`Custom`]): an element
+//!   whose state, input, drawing, and nodes the app gives, such as a patch
+//!   canvas. The runtime keeps its state by UI ID, hands it the app on
+//!   every call, and routes, focuses, and wakes it as any element. See
+//!   `examples/custom.rs` and `examples/xy_pad`.
+//! - **Live values** ([`Effects::live_text`]): values that move while
+//!   audio plays are kept in a table by the UI ID of the element that
+//!   shows them, so a new value repaints it and rebuilds no panel, and a
+//!   screen reader hears them at most every [`LIVE_INTERVAL`].
 //! - **Painting** ([`paint`]): text set with Parley and rounded boxes, in
 //!   layers cut to their clips, drawn by [`paint::PaintRenderer`] (the
 //!   `gpu` feature, which `shell` turns on) from one glyph atlas. It needs

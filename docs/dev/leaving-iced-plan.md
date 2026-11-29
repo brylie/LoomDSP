@@ -2,6 +2,7 @@
 
 - **Kind:** Implementation plan, written to be handed to a coding agent. It is not a decision and not a specification.
 - **Date:** 2026-11-06, at commit `6091e52`.
+- **Status (2026-11-29):** phases 0 to 3 are done, and phase 4 is done except P8, the final checks, which close #683. Iced is gone: P4 ([#940](https://github.com/brylie/LoomDSP/pull/940)), P5 ([#957](https://github.com/brylie/LoomDSP/pull/957)), P6 ([#959](https://github.com/brylie/LoomDSP/pull/959)), and P7 (the docs). The rest of this plan is the record of how it was done; the living description is the [UI layer spec](../design/ui-layer.md) and the explainer [How the UI layer works](../learn/how-the-ui-layer-works.md).
 - **Issue:** [#683](https://github.com/brylie/LoomDSP/issues/683) covers the whole move, all phases.
 - **Background:** [Our own UI stack instead of Iced](../research/2026-11-own-ui-stack-tradeoffs.md) and [the accessibility spike](../research/2026-11-a11y-beside-iced-spike.md).
 - **Decisions it touches:** [ADR-0009](../adr/0009-ui-stack-iced.md) (Iced for the UI), [ADR-0010](../adr/0010-own-patch-canvas.md) (our own canvas), [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md) (plain-data view models), [ADR-0028](../adr/0028-app-accessibility-waits-for-iced.md) (accessibility waits for Iced).
@@ -466,6 +467,8 @@ No view uses an Iced widget. The parity gates pass. The VoiceOver check covers t
 
 ## Phase 4: Remove Iced
 
+**Status:** done except P8 (2026-11-29). P0 to P7 are merged or in review; P8 is left.
+
 Written 2026-11-25 from a read-only breakdown at `323ead6a` (rows 4d and 4e still open). The rules are in [the spec](../design/ui-layer.md): the host contract (section 9), the keys (section 1, Keys in `loom-ui-core`), the key order (section 6, rule 6), the end of the bridge (section 2), the harness (section 10), and the [phase 4 criteria](../design/ui-layer.md#acceptance-criteria). Brylie's decisions of 2026-11-25 and 2026-11-26 are in its decisions table.
 
 Phase 4 is more than removing dependencies. The canvas is still an Iced widget at the window's root, and `loom-ui` cannot host it yet. That is the main new work (P1). The canvas's place and camera, the `Places` and `Find` window questions, and the window's root move here, not in row 4e (Brylie, 2026-11-25).
@@ -570,6 +573,8 @@ Gates: every parity gate; `--measure-idle` (counts may fall, since the bridge's 
 - `ui-layer.md`: tick the phase 4 criteria and remove the bridge's text. This plan: mark phase 4 done.
 - An explainer in `docs/learn/` on how the UI layer works: the runtime's turn, effects, layout, custom elements, and the accessibility tree. Link it from the spec and from `loom-ui`. It is the documentation Iced did not have.
 - ADRs and research snapshots are history and keep their text.
+
+**Done.** Every living doc names the code at HEAD: `AGENTS.md`, `architecture.md`, the specs that named Iced (each Iced-based reason now gives the one that holds), the open questions (OQ-14 closed, OQ-13 about a plugin driver beside our shell), the roadmap, the README's crate table (which also gained `loom-ui`, `loom-dsp`, and `loom-midi`), and `ui-layer.md`, whose phase 4 criteria met by P4 and P6 are ticked with their tests. Stale names found on the way were fixed too: `OVERLAY_PANEL` (now `DIALOG`), `style::outlined`, `LiveTick`, and the module docs of `a11y.rs` and `inspector/ids.rs`. A test now shows a scripted `hover` shows hover text, the limit the injector had set. The explainer is [How the UI layer works](../learn/how-the-ui-layer-works.md).
 
 ### P8. The final check
 
