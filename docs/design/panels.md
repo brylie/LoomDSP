@@ -559,7 +559,7 @@ The whole app redraws only when something visible changes ([#90](https://github.
 
 ## Labels and hover text
 
-**Status:** Implemented, except the manual check below. Code: `loom-app/src/scene.rs` (labels), `loom-canvas/src/hover.rs` (timing and placement), `draw_hover_text` in `loom-canvas/src/widget/hover_text.rs`, and the inspector in `loom-app/src/inspector.rs`. Builds on [port and parameter text](port-and-parameter-text.md) ([ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)): every port and parameter has a `label` and a one-sentence `description`. This section says where the label and description appear.
+**Status:** Implemented, except the manual check below. Code: `loom-app/src/scene.rs` (labels), `loom-canvas/src/hover.rs` (timing and placement), `CanvasModel::paint_hover_text` in `loom-canvas/src/input/paint.rs`, and the inspector in `loom-app/src/inspector.rs` and `inspector/panel/rows.rs`. Builds on [port and parameter text](port-and-parameter-text.md) ([ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)): every port and parameter has a `label` and a one-sentence `description`. This section says where the label and description appear.
 
 ### Goal
 
@@ -695,7 +695,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 
 ([#102](https://github.com/brylie/LoomDSP/issues/102).) This replaces the first and third bullets of [Audio load and dropouts](#audio-load-and-dropouts-in-the-stats-bar).
 
-- `CallbackStats` keeps `peak_since_read`: the highest load of any callback since the last read. The stats bar reads and clears it once per tick, and **colours the load by that peak**, not by the latest callback. *Why:* a spike shorter than one tick is the warning of a coming dropout, and the latest sample almost never catches it.
+- `CallbackStats` keeps `peak_since_read_permille`, read and cleared by `take_peak_since_read`: the highest load of any callback since the last read. The stats bar reads and clears it once per tick, and **colours the load by that peak**, not by the latest callback. *Why:* a spike shorter than one tick is the warning of a coming dropout, and the latest sample almost never catches it.
 - The number shown is the load of the latest callback, as now.
 - **"Max" is the highest load in the last 10 seconds,** not since the app started. It is a ring of tick peaks. *Why:* after one spike, a since-start maximum says 95% for the rest of the night and stops being useful.
 - Amber from 70%, red from 90%, as now. The dropout count stays red for 10 seconds after it grows.

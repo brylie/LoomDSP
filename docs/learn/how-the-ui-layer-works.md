@@ -41,7 +41,7 @@ A future, or an async task, would hide all of this: the test would have to poll 
 
 ## The runtime never reads the clock
 
-Every event comes with the moment it happened, given by the driver, and `update` reads the time from its context ([spec, section 2, rule 11](../design/ui-layer.md#rules)). No code in `loom-ui` calls `Instant::now`, and `tests/purity.rs` checks it. The canvas's input code follows the same rule.
+Every event comes with the moment it happened, given by the driver, and `update` reads the time from its context ([spec, section 2, rule 11](../design/ui-layer.md#rules)). Outside its window shell, which reads the clock to pass the moment in, no code in `loom-ui` calls `Instant::now`, and `tests/purity.rs` checks it. The canvas's input code follows the same rule.
 
 *Why:* time is an input. A double-click is two clicks less than a set time apart, and a held-key repeat or an undo group that closes after 500 ms depends on time too. When the runtime reads the clock itself, a test of those is slow and fails when the machine is busy. When time is passed in, a test says "now it is 400 ms later" and runs in no time. The app's test harness keeps a clock of its own for this.
 
@@ -59,7 +59,7 @@ The window is a set of **panels**: the toolbar, the canvas, the inspector, the s
 
 After each turn the runtime compares every panel's model with the one it had. Only a panel whose model changed is built again ([spec, section 3](../design/ui-layer.md#3-change-and-cost-model)). The comparison is plain equality: the model types derive `PartialEq`.
 
-*Why compare models and not track every read:* some UI systems record which values each part read, and rebuild exactly the parts that read a changed value. That is precise but adds a layer of machinery everywhere. At LoomDSP's size, comparing a few dozen models per turn costs microseconds, and the code stays plain structs and plain functions ([research](../research/2026-11-ui-change-propagation.md)).
+*Why compare models and not track every read:* some UI systems record which values each part read, and rebuild exactly the parts that read a changed value. That is precise but adds a layer of machinery everywhere. At LoomDSP's size, a turn compares a few dozen models, which is cheap beside building and drawing them, and the code stays plain structs and plain functions ([research](../research/2026-11-ui-change-propagation.md)).
 
 What an element remembers between builds, such as whether the pointer is over it, a field's caret, or a list's scroll offset, is **widget state**. The runtime keeps it by the element's **UI ID**, never by its position in the tree ([spec, section 4](../design/ui-layer.md#4-identity)). A UI ID is a path of keys taken from what the element shows: the inspector's Cutoff row is `inspector/4/param/cutoff`, module 4's parameter named `cutoff`.
 
