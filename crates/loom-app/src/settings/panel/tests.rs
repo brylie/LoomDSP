@@ -454,3 +454,46 @@ fn help_over_preferences_gives_the_focus_back_when_it_closes() {
     assert!(ui.app().preferences_model().is_some(), "Preferences stays open");
     assert_eq!(ui.runtime().focused(), Some(&activity));
 }
+
+/// A screen reader's action that reaches Preferences while help covers it
+/// does nothing (ui-layer.md, section 7, rules 24 and 27): an Expand on the
+/// device list opens no list, a Click on Activity changes no setting, and
+/// a text edit of the name changes nothing. The node IDs are the ones the
+/// tree gave before help opened, as a delayed request carries.
+#[test]
+fn a_delayed_action_on_preferences_under_help_does_nothing() {
+    let (_dir, mut ui, _) = open("covered", two_of_each());
+    let device = part_id("device");
+    let activity = part_id("activity");
+    let author = part_id("author");
+    let tree = ui.a11y_tree();
+    let nodes = [device.clone(), activity.clone(), author.clone()].map(|id| tree.node_by_id(&id).node_id());
+    let shown = |ui: &Ui| format!("{:?}", ui.app().preferences_model());
+    tap(&mut ui, Key::F1, Modifiers::NONE);
+    assert!(ui.app().overlays.help.is_some(), "F1 opened help");
+    let before = (shown(&ui), ui.runtime().focused().cloned());
+    for (node, action, data) in [
+        (nodes[0], Action::Expand, None),
+        (nodes[1], Action::Click, None),
+        (nodes[1], Action::Focus, None),
+        (
+            nodes[2],
+            Action::SetValue,
+            Some(accesskit::ActionData::Value("Someone".into())),
+        ),
+    ] {
+        let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(accesskit::ActionRequest {
+            action,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node: node,
+            data,
+        }));
+        let _ = ui.redraw();
+    }
+    assert_eq!((shown(&ui), ui.runtime().focused().cloned()), before);
+    assert!(ui.app().overlays.help.is_some(), "help is still open");
+    assert!(
+        !ui.a11y_tree().has_part_under(&device),
+        "Preferences stays out of the tree under help"
+    );
+}

@@ -63,6 +63,10 @@ pub(crate) enum Message {
     /// The root placed under an element that stopped showing
     /// (`App::anchor_hidden`).
     AnchorHidden(UiId),
+    /// The overlay that owns the input from now on (`App::access_owner`).
+    Own(Option<UiId>),
+    /// A field of the runtime's was edited to this text.
+    Edited(UiId, String),
 }
 
 /// Builds the panels from the version shown and the radio chosen.
@@ -94,6 +98,10 @@ pub(crate) struct Shown {
     pub(crate) hidden: Vec<UiId>,
     /// Every key pressed that reached the app's shortcuts: nothing took it.
     pub(crate) unclaimed: RefCell<Vec<Key>>,
+    /// The overlay that owns the input, if one does.
+    owner: Option<UiId>,
+    /// Every edit of a field, in order.
+    pub(crate) edits: Vec<(UiId, String)>,
 }
 
 impl App for Shown {
@@ -114,6 +122,8 @@ impl App for Shown {
             Message::CountNotices => self.count_notices = true,
             Message::Notice => self.notices += 1,
             Message::AnchorHidden(root) => self.hidden.push(root),
+            Message::Own(owner) => self.owner = owner,
+            Message::Edited(id, text) => self.edits.push((id, text)),
             Message::Chose(id, index) => {
                 // A select's builder reads its chosen option as the version's
                 // last two digits, so the app keeps the choice it heard.
@@ -164,6 +174,17 @@ impl App for Shown {
         self.count_notices.then_some(Message::Notice)
     }
 
+    fn access_owner(&self) -> Option<UiId> {
+        self.owner.clone()
+    }
+
+    fn field_event(&self, id: &UiId, event: &crate::FieldEvent) -> Option<Message> {
+        match event {
+            crate::FieldEvent::Edited(text) => Some(Message::Edited(id.clone(), text.clone())),
+            _ => None,
+        }
+    }
+
     fn input(&self) -> crate::app::InputState {
         crate::app::InputState {
             layer: self.layer,
@@ -199,6 +220,8 @@ pub(crate) fn showing(build: Build) -> Harness<Shown> {
         notices: 0,
         hidden: Vec::new(),
         unclaimed: RefCell::default(),
+        owner: None,
+        edits: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
     let mut harness = Harness::new(app, window, Instant::now());
@@ -908,6 +931,7 @@ fn a_link_moves_with_its_scroll_container() {
     assert!(hit.is_some_and(|hit| hit.contains("saw")), "hit where it shows now");
 }
 
+mod covered;
 mod keys;
 
 /// Ten stops in a container 100 px tall, and a menu in the Overlays layer

@@ -1085,6 +1085,47 @@ impl<A: App> Runtime<A> {
             && self.in_input_layer(id)
     }
 
+    /// The element a screen reader's action on `id` acts for: the open
+    /// select for a node of its list, which is a root panel of its own,
+    /// so it takes input and is reported where its select is (section 7,
+    /// rules 24, 27, and 32); otherwise `id`.
+    pub(crate) fn reader_scope(&self, id: &UiId) -> UiId {
+        let list = UiId::panel(crate::select::LIST_PANEL);
+        match &self.panels.select {
+            Some(open) if *id == list || id.is_under(&list) => open.id.clone(),
+            _ => id.clone(),
+        }
+    }
+
+    /// Whether a screen reader's `event` may act. An action on a node of
+    /// the runtime's panels acts only where a pointer press would reach:
+    /// in a layer that takes input, and, in an overlay, inside the overlay
+    /// that owns the input ([`App::access_owner`]), the same rule that
+    /// decides which overlays the tree reports (section 7, rules 24 and
+    /// 27). A delayed action on a covered control, such as one under help,
+    /// does nothing then. Any other event, and an action on a node no panel
+    /// holds, goes on as before.
+    fn reader_reaches(&self, event: &AccessEvent) -> bool {
+        let AccessEvent::Action(request) = event else {
+            return true;
+        };
+        let Some(target) = self.access.ids.borrow().id(request.target_node.0).cloned() else {
+            return true;
+        };
+        let scoped = self.reader_scope(&target);
+        let Some(layer) = self.panels.layer_of(&scoped) else {
+            return true;
+        };
+        if layer < self.app.input().layer {
+            return false;
+        }
+        layer < Layer::Overlays
+            || self
+                .app
+                .access_owner()
+                .is_none_or(|owner| scoped == owner || scoped.is_under(&owner))
+    }
+
     /// Whether the element with UI ID `id` is in a layer that takes input
     /// now: at or above [`App::input`]'s layer (section 5, rule 3). A
     /// field's keys and actions and a keyboard click all ask this, so they
@@ -2030,6 +2071,9 @@ impl<A: App> Runtime<A> {
                 }
             }
             DriverEvent::Window(event) => redraw |= self.window_event(event, &mut batch),
+            // A screen reader's action on what the input does not reach
+            // is used up and changes nothing (section 7, rules 24 and 27).
+            DriverEvent::Accessibility(event) if !self.reader_reaches(&event) => {}
             DriverEvent::Accessibility(event) => match self.field_action(&event, now, &mut batch) {
                 Some(changed) => {
                     redraw |= changed;
