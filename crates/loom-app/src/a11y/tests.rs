@@ -4878,6 +4878,9 @@ fn the_canvas_parts_are_reused_until_the_canvas_changes() {
 /// knob and a Click on a port, sent with the node IDs the tree gave before
 /// help opened, change nothing: what the owner covers is inert, the
 /// canvas's own parts included (ui-layer.md, section 7, rules 24 and 27).
+/// Three checks refuse them (the runtime's reader gate, the canvas's own
+/// action handling, and `App::pointer_reaches_window`), so this passes with
+/// any one of them gone: it guards the three together against a regression.
 #[test]
 fn canvas_parts_under_help_do_nothing() {
     let (mut ui, module, knob) = ui_with_filter();

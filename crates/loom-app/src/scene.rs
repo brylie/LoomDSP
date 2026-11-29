@@ -456,6 +456,21 @@ impl LiveScope<'_> {
     }
 }
 
+/// True when an enabled assignment has a live dot in `scope`: on its
+/// target's tile, or on a sub-patch surface or stack slot that shows its
+/// parameter. While none has, a live frame would move nothing, so the app
+/// asks for none (ui-layer.md, section 3, rule 8).
+pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
+    let graph = controller.graph();
+    graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
+        scope.takes(a.target, hierarchy)
+            || graph.node(a.target).is_some_and(|node| {
+                let name = node.descriptor.params[a.param].name;
+                crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope)
+            })
+    })
+}
+
 /// Updates only the live dots, for the refresh on every frame: the knobs
 /// bound to a parameter with an enabled assignment, on module tiles and on
 /// the sub-patch surfaces that expose the parameter, in `scope`. Values that
