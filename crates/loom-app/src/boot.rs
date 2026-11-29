@@ -91,7 +91,9 @@ impl App {
             status = e;
             Loaded::read(config, args.test_modules, Source::Empty, &library).expect("an empty patch always loads")
         });
-        let mut app = Self::assemble(output, sample_rate, loaded, 1, &args, rig, true);
+        let (mut app, buffer_note) = Self::assemble_with_startup_note(output, sample_rate, loaded, 1, &args, rig, true);
+        let preserve_session_warning = buffer_note.is_some() && app.alerts.severity() != alerts::Severity::Normal;
+        notes.extend(buffer_note);
         // Tests have no bundled folder unless they set one: the checkout's
         // examples must open as plain files there.
         #[cfg(test)]
@@ -108,7 +110,7 @@ impl App {
         app.recovery_offer = offer.map(|orphan| crate::dialogs::RecoveryOffer::new(orphan, &args));
         if !notes.is_empty() {
             let notes = notes.join(" ");
-            if keep {
+            if keep || preserve_session_warning {
                 app.alerts.append_warning(&format!(" {notes}"));
             } else {
                 app.alerts.warn(notes);
@@ -158,9 +160,27 @@ impl App {
         loaded: Loaded,
         generation: u64,
         args: &Args,
-        mut rig: settings::Rig,
+        rig: settings::Rig,
         connect_midi: bool,
     ) -> Self {
+        let (mut app, buffer_note) =
+            Self::assemble_with_startup_note(output, sample_rate, loaded, generation, args, rig, connect_midi);
+        if let Some(note) = buffer_note {
+            app.alerts.warn(note);
+        }
+        app
+    }
+
+    /// Returns the late device warning to the caller that presents the startup notes.
+    fn assemble_with_startup_note(
+        output: Result<AudioOutput, String>,
+        sample_rate: f32,
+        loaded: Loaded,
+        generation: u64,
+        args: &Args,
+        mut rig: settings::Rig,
+        connect_midi: bool,
+    ) -> (Self, Option<String>) {
         let status = loaded.status();
         let Started {
             session,
@@ -232,11 +252,8 @@ impl App {
             waiting: None,
             recovery_offer: None,
         };
-        if let Some(note) = buffer_note {
-            app.alerts.warn(note);
-        }
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
-        app
+        (app, buffer_note)
     }
 
     /// What a new session still needs from the app around it, once it is in

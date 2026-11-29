@@ -2115,7 +2115,10 @@ fn a_replacement_engine_retries_tracking_connected_midi_inputs() {
 #[test]
 fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
     let dir = folder("start-buffer");
-    let fake = two_devices();
+    // A second startup warning used to replace the driver's buffer explanation.
+    write(&dir, "(output_safety:");
+    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Busy"]));
+    fake.broken_midi.borrow_mut().push("Busy".into());
     fake.refused_start_buffer.set(Some(128));
     let mut options = args(&dir);
     options.devices.buffer = Some(128);
@@ -2124,6 +2127,16 @@ fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
     let playing = app.rig.output.playing.as_ref().unwrap();
     assert_eq!((&*playing.device, playing.rate), ("Fake A", 44_100));
     assert!(app.session.engine.stream.is_playing());
+    assert!(
+        app.alerts.status().contains("Busy: the port is busy"),
+        "{}",
+        app.alerts.status()
+    );
+    assert!(
+        app.alerts.status().contains("Could not read preferences"),
+        "{}",
+        app.alerts.status()
+    );
     assert!(
         app.alerts.status().contains("refused 128 frames"),
         "{}",
