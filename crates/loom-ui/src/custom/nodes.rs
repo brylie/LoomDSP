@@ -324,6 +324,11 @@ impl<A: App> Panels<'_, A> {
                 }
             }
             if !structure && !live_moved {
+                // A live value that moved back to what was built needs no
+                // build: a wait for it is dropped, so no turn wakes for a
+                // deadline that would build nothing (`live_version` need
+                // not only grow, as a light's reading does not).
+                hosted.live_due = None;
                 // A debug build checks the element told the truth: nodes
                 // that follow the app's model, with a version that does
                 // not, would give a screen reader stale names and values.

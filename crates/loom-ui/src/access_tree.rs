@@ -51,6 +51,12 @@ pub(crate) struct AccessTree {
     live_at: Option<Instant>,
     /// When the live changes held back by the cap are next sent.
     pub(crate) live_due: Option<Instant>,
+    /// What the last build read beyond the turn's own changes: how many
+    /// panel layouts and custom node builds there had been, and the
+    /// focused part. A layout the driver ran outside a turn
+    /// (`Runtime::parts`), or a focus move the app was not told of, moves
+    /// one, and the next send builds again.
+    pub(crate) built_from: Option<(u64, u64, Option<loom_ui_core::UiId>)>,
 }
 
 impl AccessTree {
@@ -323,17 +329,29 @@ impl Sent {
     /// The part of `whole` that differs from what was last sent, or `None`
     /// when nothing does. A node in `held` that the screen reader had keeps
     /// what it was last sent: a frozen one is sent hidden once, a kept one
-    /// not at all, so a covered meter's readings wait until it shows. The
+    /// not at all, so a covered meter's readings wait until it shows. Its
+    /// children follow the tree even so, so every node an update adds has
+    /// its parent there too. The
     /// first update holds every node and names the root.
     fn changes(&mut self, whole: &TreeUpdate, held: &Held) -> Option<TreeUpdate> {
         let first = self.nodes.is_empty();
         let mut nodes = Vec::new();
         for (id, node) in &whole.nodes {
             let known = self.nodes.get(id);
+            // A held node keeps what it was last sent, but its children are
+            // always the current ones: AccessKit needs a new child's parent
+            // in the same update, and a gone child out of its parent's list.
+            let with_children = |known: &Node| {
+                let mut held = known.clone();
+                if held.children() != node.children() {
+                    held.set_children(node.children().to_vec());
+                }
+                held
+            };
             let node = match (held.get(id), known) {
-                (Some(Hold::Kept), Some(_)) => continue,
+                (Some(Hold::Kept), Some(known)) => with_children(known),
                 (Some(Hold::Frozen), Some(known)) => {
-                    let mut frozen = known.clone();
+                    let mut frozen = with_children(known);
                     frozen.set_hidden();
                     frozen
                 }

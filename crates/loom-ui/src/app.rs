@@ -513,18 +513,20 @@ impl<'a, M> Context<'a, M> {
         self.customs?.state(id)?.downcast_ref()
     }
 
-    /// The nodes of the runtime's own elements, as last laid out, for the
-    /// app to put in the tree it sends (ui-layer.md, section 7). Node IDs
-    /// come from `ids`, the app's one table for every node in the window,
-    /// and bounds are in physical pixels at the window's scale. The focus is
+    /// The nodes of the runtime's own elements, as last laid out, as the
+    /// tree the runtime sends holds them (ui-layer.md, section 7): for an
+    /// app or a test that reads a node or its ID. Node IDs come from the
+    /// runtime's one table for every node in the window (section 4, rule
+    /// 4), and bounds are in physical pixels at the window's scale. The focus is
     /// the runtime's focused element, when it has a node. It reads the last
     /// layout, and layout runs after the turn, so in the turn that opens a
     /// panel its nodes are not there yet: an app whose panels changed builds
     /// the tree after the draw ([`Effects::after_draw`](crate::Effects::after_draw)).
     ///
     /// A screen reader's action on one of these nodes reaches the app as
-    /// any other does, through [`App::accessibility_event`]. The app turns
-    /// it into a message by the UI ID its table gives (section 7, rule 6),
+    /// any other does, through [`App::accessibility_event`], which the
+    /// runtime gives the node's UI ID from its table. The app turns it into
+    /// a message by that UI ID (section 7, rule 6),
     /// and a Focus action into [`Effects::focus`](crate::Effects::focus).
     /// There are two exceptions. A text field's: when the request's node
     /// is a field or one of its runs, the runtime carries out SetValue,

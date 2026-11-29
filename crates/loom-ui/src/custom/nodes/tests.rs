@@ -41,6 +41,8 @@ enum Message {
     Selected(Option<AccessValue>),
     /// The level the grid's meter shows moves to this, a live value.
     Level(f64),
+    /// Set the live version itself, as a light gives its reading.
+    LiveVersion(u64),
 }
 
 /// The grid's state: which part has its focus.
@@ -235,6 +237,10 @@ impl App for Grids {
                 }
                 self.level = Some(*level);
                 self.live += 1;
+                Effects::none()
+            }
+            Message::LiveVersion(live) => {
+                self.live = *live;
                 Effects::none()
             }
             Message::Overlay(open) => {
@@ -893,4 +899,25 @@ fn parts_without_an_access_panic() {
     let mut app = grids();
     app.plain = true;
     let _ = harness(app);
+}
+
+/// A live version that moves back to the one built drops the wait for a
+/// build, so nothing wakes for a deadline that would build nothing: a
+/// light's reading can go up and back down (ui-layer.md, section 7, rule
+/// 7).
+#[test]
+fn a_live_version_back_to_the_built_one_wakes_nothing() {
+    use crate::custom::LIVE_INTERVAL;
+    use std::time::Duration;
+    let mut harness = harness(grids());
+    send(&mut harness, Message::Level(0.1));
+    harness.advance(LIVE_INTERVAL);
+    send(&mut harness, Message::LiveVersion(7));
+    let built = self::builds(&harness);
+    harness.advance(Duration::from_millis(50));
+    send(&mut harness, Message::LiveVersion(8));
+    assert!(harness.next().deadline.is_some(), "the change waits for the cap");
+    send(&mut harness, Message::LiveVersion(7));
+    assert_eq!(self::builds(&harness), built);
+    assert_eq!(harness.next().deadline, None, "back to what was built: no wake");
 }

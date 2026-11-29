@@ -1414,3 +1414,100 @@ fn a_live_reading_is_capped_and_its_deadline_never_spins() {
     assert_eq!(meter_values(&mut harness), ["load 2%"], "the last reading goes");
     assert!(harness.next().deadline.is_none(), "and nothing waits");
 }
+
+/// Two buttons and a label whose text follows a count, for the tree's
+/// sends: the app answers no focus move (`App::focus_moved` gives no
+/// message, as by default).
+#[derive(Default)]
+struct Pair {
+    count: u32,
+}
+
+impl App for Pair {
+    type Message = ();
+
+    fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
+        self.count += 1;
+        Effects::none()
+    }
+
+    fn view(&self, view: &mut crate::view::View) {
+        use crate::access::{Access, Action, Role};
+        use crate::element::Element;
+        view.panel_with(UiId::panel("pair"), Layer::Panels, &self.count, |count| {
+            let button = |key: &'static str| {
+                Element::text(key, crate::layout::tests::STYLE)
+                    .key(key)
+                    .focusable()
+                    .access(Access::new(Role::Button, key).action(Action::Click))
+            };
+            Element::column([
+                button("a"),
+                button("b"),
+                Element::text(format!("count {count}"), crate::layout::tests::STYLE)
+                    .key("count")
+                    .access(Access::label(format!("count {count}"))),
+            ])
+        });
+    }
+
+    fn window(&self) -> crate::app::WindowSpec {
+        crate::app::WindowSpec::default()
+    }
+}
+
+/// A harness for [`Pair`] with a screen reader listening and its first
+/// tree taken.
+fn pair_listening() -> Harness<Pair> {
+    let mut harness = Harness::new(
+        Pair::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    harness
+}
+
+/// A focus move is sent to a screen reader though the app answers it with
+/// no message: the tree is built from what it last read, and the focus is
+/// part of that (section 7, rule 5).
+#[test]
+fn a_focus_move_the_app_does_not_answer_is_still_sent() {
+    let mut harness = pair_listening();
+    let mono = &mut crate::layout::tests::Mono::default();
+    for key in ["a", "b"] {
+        harness.step(press(Key::Tab));
+        harness.lay_out(mono);
+        harness.step(DriverEvent::Woken);
+        let node = harness.node_id(&UiId::panel("pair").with(key));
+        let sent = harness.driver_mut().take_accessibility_changes();
+        assert!(
+            sent.iter().any(|update| update.focus == node),
+            "focus on {key} was sent"
+        );
+    }
+}
+
+/// A layout the driver runs through `Runtime::parts`, as a frame does, is
+/// sent on the next turn: a label that changed reaches the screen reader
+/// with no other change to mark the tree.
+#[test]
+fn a_layout_through_the_parts_is_sent_on_the_next_turn() {
+    let mut harness = pair_listening();
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.send(());
+    harness.parts().1.lay_out(mono);
+    harness.step(DriverEvent::Presented);
+    let count = harness.node_id(&UiId::panel("pair").with("count"));
+    let sent = harness.driver_mut().take_accessibility_changes();
+    assert!(
+        sent.iter()
+            .flat_map(|update| update.nodes.iter())
+            .any(|(id, node)| *id == count && node.value() == Some("count 1")),
+        "{sent:?}"
+    );
+}

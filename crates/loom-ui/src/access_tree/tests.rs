@@ -327,3 +327,41 @@ fn a_live_node_is_sent_at_most_every_quarter_second() {
     assert!(changes.is_none(), "nothing more once it stops");
     assert_eq!(tree.live_due, None, "and nothing waits");
 }
+
+/// A held node keeps the value it was last sent, but takes its current
+/// children, so a child added under it while it is held arrives with its
+/// parent in the same update, as AccessKit needs.
+#[test]
+fn a_held_node_sends_its_new_children() {
+    let (root, tile, light) = (NodeId(1), NodeId(2), NodeId(3));
+    let tree = |value: &str, children: &[NodeId]| {
+        let mut top = Node::new(Role::Window);
+        top.set_children(vec![tile]);
+        let mut held = Node::new(Role::Group);
+        held.set_value(value);
+        held.set_children(children.to_vec());
+        let mut nodes = vec![(root, top), (tile, held)];
+        nodes.extend(children.iter().map(|id| (*id, Node::new(Role::Meter))));
+        TreeUpdate {
+            nodes,
+            tree: Some(accesskit::TreeInfo::new(root)),
+            tree_id: accesskit::TreeId::ROOT,
+            focus: root,
+        }
+    };
+    for hold in [Hold::Kept, Hold::Frozen] {
+        let mut sent_now = Sent::default();
+        let _ = sent_now.changes(&tree("old", &[]), &Held::new());
+        let held = Held::from([(tile, hold)]);
+        let update = sent_now.changes(&tree("new", &[light]), &held).expect("an update");
+        let parent = update
+            .nodes
+            .iter()
+            .find(|(id, _)| *id == tile)
+            .map(|(_, node)| node)
+            .expect("the parent is sent with its new child");
+        assert_eq!(parent.children(), [light], "{hold:?}");
+        assert_eq!(parent.value(), Some("old"), "{hold:?}: the held value");
+        assert!(update.nodes.iter().any(|(id, _)| *id == light), "{hold:?}");
+    }
+}

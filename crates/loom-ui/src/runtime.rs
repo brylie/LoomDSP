@@ -545,12 +545,29 @@ impl<A: App> Runtime<A> {
             self.access_input = input;
             self.access.dirty = true;
         }
+        // A layout the driver ran through `Runtime::parts`, as a frame does,
+        // and a focus move the app answered with no message, change what
+        // the tree reports with nothing else marking it.
+        let from = Some((
+            self.counts.panels_laid_out,
+            self.counts.custom_node_builds,
+            self.panels().focused_part(),
+        ));
+        if from != self.access.built_from {
+            self.access.dirty = true;
+        }
         if !self.access.dirty || !self.panels.is_settled(self.window.size) {
             return;
         }
         self.access.dirty = false;
         let parts = self.tree_parts();
         let (whole, changes) = self.access.send(parts, now);
+        // Read after the build, which may build custom nodes itself.
+        self.access.built_from = Some((
+            self.counts.panels_laid_out,
+            self.counts.custom_node_builds,
+            from.and_then(|(_, _, focused)| focused),
+        ));
         driver.accessibility(whole, changes);
     }
 
