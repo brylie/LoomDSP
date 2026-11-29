@@ -41,7 +41,7 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 | Press Undo or Redo during a drag or while holding an arrow key | The gesture must finish before the command can run. |
 | Open a patch, or start a new one | The history is cleared. |
 
-The shortcuts work anywhere in the window, except while a text field or text box has keyboard focus: then they do nothing. The text widgets have no undo of their own, and undoing a canvas edit behind the field would surprise the user. When phase 3 of leaving Iced moves a field to the new UI layer, the shortcuts undo and redo the typing inside that field instead, and still never reach the patch ([UI layer](ui-layer.md), section 8, rule 3). *Why not only when the canvas has focus:* the app has no focus for the canvas or the inspector as a whole, and the user expects undo to work wherever they last clicked.
+The shortcuts work anywhere in the window, except while a text field or text box has keyboard focus: then they undo and redo the typing inside that field, which keeps its own steps, and never reach the patch ([UI layer](ui-layer.md), section 8, rule 3; `loom-ui`'s `field.rs`). *Why:* undoing a canvas edit behind the field would surprise the user. *Why not only when the canvas has focus:* the user expects undo to work wherever they last clicked, and the patch is one document whichever panel shows it.
 
 ### After an undo or redo
 

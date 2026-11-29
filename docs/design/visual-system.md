@@ -95,12 +95,12 @@ Ratios are by the WCAG 2.2 formula (`loom_canvas::contrast_ratio`), against the 
 - ‖ **Closest to a line:** secondary's pressed text, at 4.51:1, and danger's pressed fill, at 3.02:1. The token test pins every value in this table, so a change to any of them shows.
 - **Hovered is lighter and pressed darker** than normal for every filled role. *Why:* before, hovered primary and danger were darker and pressed was the normal look, so the two could not be told apart.
 - **The look a button shows:** off when it is turned off, whatever else holds; otherwise pressed while a press on it is held and the pointer is over it, or while Space is held on it; otherwise hovered while the pointer is over it; otherwise normal. Keyboard focus adds the focus ring to whichever look shows.
-- **What else uses the role functions.** The menus' highlighted item (`style::outlined`) builds on a role, so it takes these colours and keeps its outline. The right panel's tabs (`style::tab`) and the module browser's rows have styles of their own and keep their look. No text field, pick list, slider, checkbox, or radio uses a button style.
+- **What else has a look of its own.** Menu items take `MENU_ITEM` (Overlay looks, below). The right panel's tabs (`tabs.rs`) and the browsers' rows have looks of their own and kept theirs. No text field, pick list, slider, checkbox, or radio uses a button style.
 - Before: the role functions passed Iced's own role styles through, and an off button was its normal look at half opacity, about 1.5:1.
 
 Tile and probe menus share a solid panel and the same row style. Menu text, including a disabled row, has at least 4.5:1 contrast with its fill. The edge of a row and the outline on hover or keyboard focus have at least 3:1 contrast. The panel edge also stands out against a tile and the canvas.
 
-Check boxes take one look, `style::check_look`, which Iced's boxes and `loom-ui`'s read alike, so a box looks the same whichever toolkit draws it (plan 3.2, row 4d):
+Check boxes take one look, `style::check_look`, which every `loom-ui` check box reads, so a box looks the same in every view. It kept the look of Iced's boxes when they moved (plan 3.2, row 4d):
 
 | Part | Token | Contrast (WCAG 2.2, SC 1.4.11) |
 |---|---|---|
@@ -260,7 +260,7 @@ Kept problems survive opening another patch, except as the table says.
 
 ### Palette tokens
 
-**Status:** Implemented, M2 ([plan for leaving Iced](../dev/leaving-iced-plan.md), phase 4, P3, 2026-11-27). The panels' colours are constants in `style.rs`, as `loom-ui-core` colours, and every view reads them. The app keeps no Iced theme. Until the cut-over (P4), the bridge builds one for what Iced still draws, the window's rules and its default text, from these tokens (`iced_bridge::theme`), and a test checks it gives them back exactly.
+**Status:** Implemented, M2 ([plan for leaving Iced](../dev/leaving-iced-plan.md), phase 4, P3, 2026-11-27). The panels' colours are constants in `style.rs`, as `loom-ui-core` colours, and every view reads them. The app keeps no theme of a toolkit's: since the cut-over (P4) nothing else draws.
 
 | Token | What reads it | Value | Contrast a test pins |
 |---|---|---|---|
@@ -280,17 +280,17 @@ Kept problems survive opening another patch, except as the table says.
 
 **Every pair is checked** (#463). One test, `every_colour_pair_the_app_draws_meets_its_minimum` in `style/tests.rs`, lists each colour pair the panels draw as text (4.5:1, WCAG 2.2 SC 1.4.3) or as a control's only mark (3:1, SC 1.4.11) and checks it; a new use of a token is a new row. A developer switch's knob is `PANEL_FILL` on either track (7.12 off, 7.65 on), as a check box marks itself. A slider's track (1.76:1) is the one exempt row, with its reason beside it: its thumb and fill carry the value at 3:1 or more, the track only shows the range (WCAG 2.2 Understanding 1.4.11), and a track grey that passed could not be told from the amber fill (Brylie, 2026-11-27). The fill against the track, 4.35:1, is a pinned row.
 
-*Why:* a theme we did not write chose these colours, and the panels could not all read them once Iced goes. Named tokens keep the look and make the next theme (FR-PANEL-06) a change in one file.
+*Why:* a theme we did not write chose these colours, and the panels could not all read them once Iced went. Named tokens keep the look and make the next theme (FR-PANEL-06) a change in one file.
 
 ### Overlays
 
-**Status:** Agreed (Brylie, 2026-11-20), for plan 3.2, row 3. Each look is a token in `style.rs`, so `loom-ui`'s overlays and anything Iced still draws read the same values.
+**Status:** Implemented, M2 (Agreed by Brylie, 2026-11-20, for plan 3.2, row 3). Each look is built from tokens in `style.rs`, so every overlay reads the same values. A look in capitals with no token of its own (`MENU_PANEL`, `BROWSER_FIELD`, `SWATCH`, `TAG`, `MENU_ITEM`) is the name `style.rs` cites for the tokens its row lists. While both toolkits drew overlays, the tokens kept them alike.
 
-| Token | What it is | Value |
+| Look | What it is | Value |
 |---|---|---|
 | `SCRIM` | The full-window wash behind a dialog (the question, the licence chooser) | Black at 40% opacity, as today |
-| `OVERLAY_PANEL` | A dialog's box: fill, border, and radius | Matched to the box Iced draws today, measured when the token is built, so the gate shows no change |
-| `MENU_PANEL` | A menu's box over the canvas: the base fill, a 1 px quiet border, radius 6 | As today's probe menu |
+| `DIALOG` (`DialogLook`) | A dialog's box: fill, text, and radius; help, Your patches, Preferences, the licence chooser, and the inspector's chips read it | Matched to the box Iced drew, measured when the token was built, so the gate showed no change |
+| `MENU_PANEL` | A menu's box over the canvas: the base fill, a 1 px quiet border (`MENU_BORDER`), radius 6 (`MENU_RADIUS`) | As today's probe menu |
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
 | `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | As Iced drew it |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
@@ -299,9 +299,9 @@ Kept problems survive opening another patch, except as the table says.
 | `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | As Iced's text input drew it (row 5) |
 | `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | As today (row 5) |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the tab look Iced drew (row 5b) |
-| `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | As today's menu items, without Iced's 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
+| `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | As the menu items Iced drew, without its 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
-*Why:* the dialogs and menus were drawn with Iced's own box and its palette, which are not ours. Tokens keep the look the same while it moves, and give later menus and popovers one source.
+*Why:* the dialogs and menus were drawn with Iced's own box and its palette, which are not ours. Tokens kept the look the same while they moved, and give later menus and popovers one source.
 
 ## Rules
 

@@ -3245,6 +3245,25 @@ fn locate_finds_the_toolbar_and_the_breadcrumb_by_ui_id() {
     }
 }
 
+/// A scripted `hover` shows hover text as a real pointer does: the
+/// runtime draws it from the pointer it is given, so the script's pointer
+/// reaches it (control-channel.md, Pointer commands; before phase 4, the
+/// toolkit gave its overlays the real cursor instead).
+#[test]
+fn a_scripted_hover_shows_hover_text() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.app_mut()
+        .alerts
+        .say("a long status line that a person hovers to read");
+    ui.redraw();
+    run_ui(&mut ui, r#"{"cmd": "hover", "target": "stats/status"}"#).unwrap();
+    ui.lay_out_panels();
+    assert_eq!(
+        ui.runtime().hover_text().map(|(id, _)| id.clone()),
+        Some(crate::stats_bar::stats_id().with("status"))
+    );
+}
+
 /// Text that looks like a nonexistent UI ID can still be found after layout.
 #[test]
 fn locate_falls_back_to_status_text_that_looks_like_a_ui_id() {

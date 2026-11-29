@@ -105,7 +105,7 @@ The UI shows four kinds of live data. Each leaves the audio thread without a loc
 
 Why two kinds of path: a meter needs every reading to compute levels, so it uses a queue. A light or a knob dot needs only the latest value, so a table is enough, and a table can never fill up. In a table, each slot or cell also stores who owns it, and a reader checks the owner before and after reading. So a module in a reused slot never shows the values of the module that was there before.
 
-Every message to the app redraws the window. That is why the watchers run on their own threads and send a message only when something on screen changes: an idle patch draws nothing.
+Every message to the app draws a frame: the canvas syncs with the app after each update and draws, since its live values change with no panel's (`loom-app/src/canvas.rs`). That is why the watchers run on their own threads and send a message only when something on screen changes: an idle patch draws nothing.
 
 A screen edit and a MIDI control change on the same parameter can race. The controller changes the graph at once, but the engine applies the edit at its next buffer. So a screen edit on a mapped parameter carries an edit token, and the engine records when it applied it, in the same sequence as control changes. `Controller::sync_midi` then applies a control change only if the engine received it after the edit. Details are in the [MIDI learn specification](../design/midi-learn.md).
 
