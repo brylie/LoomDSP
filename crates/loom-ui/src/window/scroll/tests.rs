@@ -12,7 +12,7 @@ use crate::access::{Access, Action, Role, Value};
 use crate::app::{App, Context, WindowSpec};
 use crate::effect::Effects;
 use crate::element::{Element, Length, ScrollStyle};
-use crate::event::{AccessEvent, DriverEvent, WindowState};
+use crate::event::{AccessEvent, DriverEvent, WindowEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
@@ -559,6 +559,52 @@ fn a_lost_pointer_ends_a_thumb_and_a_slider_drag() {
     step(&mut harness, pointer(PointerEvent::Moved, Point::new(150.0, 10.0)));
     assert_eq!(harness.app().slid.len(), heard.len(), "a move after it reports nothing");
     assert!(heard.iter().all(|(id, ..)| *id == level));
+}
+
+/// The window losing the keys, or hiding, ends a drag on the runtime's
+/// own parts as a lost pointer does (section 5, rule 16): a scroll thumb
+/// stops, and a slider's drag ends with exactly one End. A release outside
+/// the window after it, and a move, report nothing more.
+#[test]
+fn the_window_losing_the_keys_or_hiding_ends_a_thumb_and_a_slider_drag() {
+    for event in [WindowEvent::Focused(false), WindowEvent::Hidden(true)] {
+        let mut harness = showing(ten_rows);
+        let on_thumb = Point::new(395.0, 10.0);
+        step(
+            &mut harness,
+            pointer(PointerEvent::Pressed(PointerButton::Left), on_thumb),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(200.0, 40.0)));
+        step(&mut harness, DriverEvent::Window(event.clone()));
+        let after = offset(&harness, &list());
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(395.0, 90.0)));
+        assert_eq!(offset(&harness, &list()), after, "{event:?}: the thumb no longer drags");
+
+        let mut harness = showing(with_slider);
+        step(
+            &mut harness,
+            pointer(PointerEvent::Pressed(PointerButton::Left), Point::new(10.0, 10.0)),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(60.0, 10.0)));
+        step(&mut harness, DriverEvent::Window(event.clone()));
+        let heard = harness.app().slid.clone();
+        let ends = heard
+            .iter()
+            .filter(|(_, _, phase)| *phase == crate::SlidePhase::End)
+            .count();
+        assert_eq!(ends, 1, "{event:?}: one End: {heard:?}");
+        assert_eq!(heard.last().map(|(_, _, phase)| *phase), Some(crate::SlidePhase::End));
+        step(
+            &mut harness,
+            pointer(PointerEvent::Released(PointerButton::Left), Point::new(900.0, 10.0)),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(150.0, 10.0)));
+        assert_eq!(
+            harness.app().slid.len(),
+            heard.len(),
+            "{event:?}: a release and a move after it report nothing"
+        );
+    }
 }
 
 /// Section 5, rule 12: Tab to a stop below the fold scrolls the least

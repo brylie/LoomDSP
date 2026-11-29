@@ -2028,7 +2028,7 @@ impl<A: App> Runtime<A> {
                     batch.insert(0, report);
                 }
             }
-            DriverEvent::Window(event) => self.window_event(event, &mut batch),
+            DriverEvent::Window(event) => redraw |= self.window_event(event, &mut batch),
             DriverEvent::Accessibility(event) => match self.field_action(&event, now, &mut batch) {
                 Some(changed) => {
                     redraw |= changed;
@@ -2302,13 +2302,7 @@ impl<A: App> Runtime<A> {
         // a slider's drag where it is, with its End, as a release does
         // (section 5, rule 16). It reaches no element.
         if let Event::Pointer(PointerEvent::Lost) = event {
-            let pressed = self.panels().shown_pressed();
-            self.pointer.pressed = None;
-            self.pointer.thumb = None;
-            let ended = self.pointer.slide.released();
-            let slid = ended.is_some();
-            self.panels().report_slid(ended);
-            return self.panels().shown_pressed() != pressed || slid;
+            return self.end_pointer_holds();
         }
         let point = match (event, pointer) {
             (Event::Pointer(PointerEvent::LeftWindow), _) => return self.pointer.clear(),
@@ -2410,7 +2404,9 @@ impl<A: App> Runtime<A> {
 
     /// Applies a window event to the window state, and adds the app's
     /// message for it.
-    fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) {
+    /// Returns true when what is drawn changed.
+    fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) -> bool {
+        let mut redraw = false;
         match &event {
             WindowEvent::Resized(size) => {
                 // A resize is a layout: bounds and what is cut away move.
@@ -2432,16 +2428,37 @@ impl<A: App> Runtime<A> {
                 if !focused {
                     // A drag held when the window loses the keys is
                     // cancelled, as a plugin host's DAW may take them at
-                    // any time (section 9, rule 1).
+                    // any time (section 9, rule 1), and a drag on the
+                    // runtime's own slider or scroll thumb ends as a lost
+                    // pointer ends it (section 5, rule 16).
                     self.panels().cancel_capture();
+                    redraw = self.end_pointer_holds();
                 }
             }
             WindowEvent::Hidden(true) => {
                 self.panels().cancel_capture();
+                redraw = self.end_pointer_holds();
             }
             WindowEvent::Hidden(false) | WindowEvent::CloseRequested | WindowEvent::FileDropped(_) => {}
         }
         batch.extend(self.app.window_event(&event));
+        redraw
+    }
+
+    /// Ends what the pointer holds on the runtime's own elements, as a lost
+    /// pointer does: a press ends with no click, a scroll thumb stops, and
+    /// a slider's drag ends where it is, with its one End (section 5, rule
+    /// 16). A lost pointer, the window losing the keys, and the window
+    /// hiding all end them, so a drag never outlives the window's input.
+    /// Returns true when what is drawn changed.
+    fn end_pointer_holds(&mut self) -> bool {
+        let pressed = self.panels().shown_pressed();
+        self.pointer.pressed = None;
+        self.pointer.thumb = None;
+        let ended = self.pointer.slide.released();
+        let slid = ended.is_some();
+        self.panels().report_slid(ended);
+        self.panels().shown_pressed() != pressed || slid
     }
 
     /// Runs one update and its effects. Returns true when an effect asked
