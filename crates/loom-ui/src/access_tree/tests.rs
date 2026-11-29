@@ -377,3 +377,21 @@ fn a_held_node_sends_its_new_children() {
         assert!(update.nodes.iter().any(|(id, _)| *id == light), "{hold:?}");
     }
 }
+
+/// A relation into an overlay the tree leaves out goes with it: the owner's
+/// button that controls the covered menu's button names nothing then
+/// (section 7, rule 13).
+#[test]
+fn a_relation_into_an_overlay_left_out_goes() {
+    let mut made = Made::new();
+    let (_, help_button) = made.root("help", Layer::Overlays);
+    let (_, menu_button) = made.root("menu", Layer::Overlays);
+    if let Some((_, node)) = made.nodes.nodes.iter_mut().find(|(id, _)| *id == help_button) {
+        node.set_controls(vec![menu_button]);
+        node.set_active_descendant(menu_button);
+    }
+    let (tree, _) = made.build(Layer::Overlays, Some("help"));
+    let button = node(&tree, help_button).expect("the owner's button");
+    assert!(button.controls().is_empty(), "{:?}", button.controls());
+    assert_eq!(button.active_descendant(), None);
+}

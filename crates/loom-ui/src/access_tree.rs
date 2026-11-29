@@ -286,6 +286,32 @@ fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
             node.set_hidden();
         }
     }
+    // A relation names only a node the tree holds in the end: one into an
+    // overlay that is not reported goes (section 7, rule 13).
+    for id in &reached {
+        let Some(node) = nodes.get_mut(id) else {
+            continue;
+        };
+        if node.controls().iter().any(|target| !reached.contains(target)) {
+            let kept: Vec<NodeId> = node
+                .controls()
+                .iter()
+                .copied()
+                .filter(|t| reached.contains(t))
+                .collect();
+            if kept.is_empty() {
+                node.clear_controls();
+            } else {
+                node.set_controls(kept);
+            }
+        }
+        if node
+            .active_descendant()
+            .is_some_and(|target| !reached.contains(&target))
+        {
+            node.clear_active_descendant();
+        }
+    }
     let root = NodeId(ids.number(&window_id()));
     let mut window = Node::new(Role::Window);
     window.set_label(title);

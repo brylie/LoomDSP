@@ -945,10 +945,16 @@ impl Window {
             let records = record.layout.records();
             (0..records.len()).find_map(|index| {
                 let paint = record.layout.text(index)?;
-                if paint.text != text {
+                let element = &records[index];
+                // A live text shows the table's words, not its sample.
+                let shows = if paint.live {
+                    element.id.as_ref().and_then(|id| self.live.text(id)).unwrap_or("")
+                } else {
+                    paint.text
+                };
+                if shows != text {
                     return None;
                 }
-                let element = &records[index];
                 // The text sits in the content box, inside any padding.
                 let inside = match element.clip {
                     Some(clip) => element.content.intersection(clip)?,

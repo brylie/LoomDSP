@@ -1764,3 +1764,77 @@ fn a_held_reading_goes_out_by_the_deadline_alone() {
         .collect();
     assert_eq!(sent, ["load 2%"], "the deadline sent the held reading");
 }
+
+/// Where a live text shows is found by its reading, not by its sample,
+/// which it never shows (section 10, rule 6).
+#[test]
+fn a_live_text_is_found_by_its_reading() {
+    let mut harness = Harness::new(
+        Reading::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.send(Some(3));
+    harness.lay_out(mono);
+    assert!(
+        harness.runtime().text_bounds("load 3%").is_some(),
+        "the reading is found"
+    );
+    assert!(
+        harness.runtime().text_bounds("load 999%").is_none(),
+        "the sample is not"
+    );
+}
+
+/// A panel keyed as the window's root, with a node of its own: the root
+/// stays the runtime's, and no two nodes share a node ID.
+#[derive(Default)]
+struct RootKeyed;
+
+impl App for RootKeyed {
+    type Message = ();
+
+    fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
+        Effects::none()
+    }
+
+    fn view(&self, view: &mut crate::view::View) {
+        use crate::access::{Access, Role};
+        use crate::element::Element;
+        view.panel_with(UiId::panel("window"), Layer::Panels, &(), |()| {
+            Element::text("hello", crate::layout::tests::STYLE)
+                .key("hello")
+                .access(Access::label("hello"))
+                .panel_node(Access::new(Role::Group, "Main"))
+        });
+    }
+
+    fn window(&self) -> crate::app::WindowSpec {
+        crate::app::WindowSpec::default()
+    }
+}
+
+/// A panel keyed as the window's root gives no node of its own, so its
+/// node never takes the root's ID (section 4, rule 4).
+#[test]
+fn a_panel_keyed_as_the_root_shares_no_node_id() {
+    let mut harness = Harness::new(RootKeyed, WindowState::new(Size::new(400.0, 300.0)), Instant::now());
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.lay_out(mono);
+    let tree = harness.accessibility_tree(mono);
+    let mut ids: Vec<_> = tree.nodes.iter().map(|(id, _)| *id).collect();
+    let all = ids.len();
+    ids.sort_unstable_by_key(|id| id.0);
+    ids.dedup();
+    assert_eq!(ids.len(), all, "no node ID twice");
+    let root = tree.tree.as_ref().expect("a whole tree").root;
+    let window = tree
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == root)
+        .expect("the root")
+        .1
+        .clone();
+    assert!(!window.children().contains(&root), "the root is not its own child");
+}

@@ -441,6 +441,18 @@ impl Window {
                     }
                     _ => element.bounds,
                 };
+                // A live value the panel's own clip cuts away, as in a slot
+                // scrolled out of its parent's view, is off screen, and held
+                // (section 7, rule 7).
+                let bounds = if access.is_live() {
+                    let panel_clip = Rect::new(
+                        loom_ui_core::Point::new(record.clip.x - record.origin.x, record.clip.y - record.origin.y),
+                        record.clip.size(),
+                    );
+                    crate::layout::cut(bounds, panel_clip)
+                } else {
+                    bounds
+                };
                 if let Some(scroll) = element.scroll {
                     node.set_scroll_y(f64::from(scroll.offset));
                     node.set_scroll_y_min(0.0);
@@ -602,7 +614,14 @@ impl Window {
         nodes.append(&mut later);
         // A panel that says what it is holds its nodes in one of its own,
         // with its UI ID and its bounds (`Element::panel_node`).
-        if let Some(access) = record.layout.panel_access() {
+        // The window's root node is the runtime's, by the root panel's key:
+        // a panel with that key gives no node of its own, so the two never
+        // share a node ID.
+        if let Some(access) = record
+            .layout
+            .panel_access()
+            .filter(|_| *key != crate::access_tree::window_id())
+        {
             let mut node = access.node(false);
             let size = record.layout.size();
             let scale = f64::from(scale);
