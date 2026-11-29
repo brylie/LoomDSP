@@ -27,32 +27,38 @@ impl<A: App> Panels<'_, A> {
         for id in placed {
             self.tick(&id, &CustomEvent::Placed);
         }
-        self.tick_due(now);
+        self.tick_due(now, false);
     }
 
     /// Gives a deadline tick to each element whose deadline came by `now`,
     /// with no placement: at a turn's start, and again after its updates,
     /// for a deadline an update made due. What they send runs in this turn.
     ///
-    /// An element that already had its deadline tick in this turn waits for the next turn, whose wake its
-    /// deadline still asks for, so a turn ends even when each update makes
-    /// an element due again, or its tick left it stuck (section 9, rule 4).
-    pub(crate) fn tick_due(&mut self, now: Instant) {
+    /// With `settling`, after the turn's updates, each element ticks at
+    /// most once, and not at all while it is stuck at its deadline: one
+    /// that already ticked there, or whose tick left its deadline where it
+    /// was, waits for the next turn, whose wake its deadline still asks
+    /// for, so a turn ends even when each update makes an element due
+    /// again (section 9, rule 4). The tick at a turn's start is not
+    /// counted, so a deadline an update made due still ticks in that turn.
+    pub(crate) fn tick_due(&mut self, now: Instant, settling: bool) {
         let due: Vec<UiId> = self
             .customs
             .elements
             .iter()
             .filter(|(id, hosted)| {
-                !self.customs.ticked.contains(*id)
-                    && hosted
-                        .state
-                        .as_deref()
-                        .and_then(|state| state.next_deadline(self.app))
-                        .is_some_and(|at| at <= now)
+                let deadline = hosted.state.as_deref().and_then(|state| state.next_deadline(self.app));
+                let due = deadline.is_some_and(|at| at <= now);
+                let held = settling
+                    && (self.customs.ticked.contains(*id)
+                        || deadline.zip(hosted.stuck).is_some_and(|(at, stuck)| at <= stuck));
+                due && !held
             })
             .map(|(id, _)| id.clone())
             .collect();
-        self.customs.ticked.extend(due.iter().cloned());
+        if settling {
+            self.customs.ticked.extend(due.iter().cloned());
+        }
         for id in due {
             self.tick(&id, &CustomEvent::Deadline);
             self.check_moved_on(&id, now);
@@ -72,8 +78,12 @@ impl<A: App> Panels<'_, A> {
             .as_deref()
             .and_then(|state| state.next_deadline(self.app))
             .filter(|at| *at <= now);
+        #[cfg(test)]
+        let let_stick = self.customs.let_stick;
+        #[cfg(not(test))]
+        let let_stick = false;
         debug_assert!(
-            still.is_none(),
+            still.is_none() || let_stick,
             "a custom element's deadline did not move past its tick: clear it or move it on in event"
         );
         hosted.stuck = still;

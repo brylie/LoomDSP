@@ -2269,8 +2269,9 @@ impl<A: App> Runtime<A> {
     /// which ticks here, so the turn draws once (section 9, rule 4). This
     /// ends: after one cancel no capture is left to cancel, an update
     /// cannot make an element send, and each element ticks for its
-    /// deadline at most once a turn, so one whose updates make it due
-    /// again at once, or that is stuck, waits for the next turn.
+    /// deadline at most once after the turn's updates, so one whose
+    /// updates make it due again at once, or that is stuck, waits for the
+    /// next turn.
     /// Returns true when an update asked for a draw.
     fn settle_customs(&mut self, now: Instant, driver: &mut impl Driver<A::Message>, updates: &mut usize) -> bool {
         let mut redraw = false;
@@ -2278,7 +2279,7 @@ impl<A: App> Runtime<A> {
             let layer = self.app.input().layer;
             self.panels().cancel_capture_below(layer);
             if *updates > 0 {
-                self.panels().tick_due(now);
+                self.panels().tick_due(now, true);
             }
             let sent = self.customs.take_sent();
             if sent.is_empty() || self.exited {
@@ -2495,6 +2496,14 @@ impl<A: App> Runtime<A> {
         }
         batch.extend(self.app.window_event(&event));
         redraw
+    }
+
+    /// Lets a custom element's deadline stay due after its tick, marking it
+    /// stuck as a release build does, so a debug test can check that
+    /// handling.
+    #[cfg(test)]
+    pub(crate) fn let_deadlines_stick(&mut self) {
+        self.customs.let_stick = true;
     }
 
     /// Ends what the pointer holds on the runtime's own elements, as a lost

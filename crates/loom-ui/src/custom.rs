@@ -409,11 +409,16 @@ pub(crate) struct Customs<A: App> {
     /// True when a build outside a turn changed the nodes, so the next
     /// turn tells the app ([`App::access_changed`]).
     nodes_reported: bool,
-    /// The elements that ticked for a deadline in this turn, cleared at
-    /// each turn's start: each ticks at most once a turn, so a turn ends
-    /// (section 9, rule 4). It allocates on the UI thread only, never on
-    /// the audio thread.
-    ticked: BTreeSet<UiId>,
+    /// The elements that ticked for a deadline after this turn's updates,
+    /// cleared at each turn's start: each ticks at most once there, so a
+    /// turn ends (section 9, rule 4). It allocates on the UI thread only,
+    /// never on the audio thread.
+    pub(crate) ticked: BTreeSet<UiId>,
+    /// A test's switch: a deadline that does not move past its tick is
+    /// marked stuck, as in a release build, rather than panicking, so the
+    /// release build's handling can be tested in a debug one.
+    #[cfg(test)]
+    pub(crate) let_stick: bool,
 }
 
 /// A held capture of the pointer.
@@ -467,13 +472,15 @@ impl<A: App> Default for Customs<A> {
             nodes_changed: false,
             nodes_reported: false,
             ticked: BTreeSet::new(),
+            #[cfg(test)]
+            let_stick: false,
         }
     }
 }
 
 impl<A: App> Customs<A> {
     /// Starts a turn's ticks: every element may tick for its deadline once
-    /// more.
+    /// more after the turn's updates.
     pub(crate) fn start_turn(&mut self) {
         self.ticked.clear();
     }
