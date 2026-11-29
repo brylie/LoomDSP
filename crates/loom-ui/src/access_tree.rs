@@ -108,7 +108,7 @@ impl AccessTree {
     /// node. A live node the screen reader did not have yet goes at once
     /// and starts no wait. Live nodes held for another reason, off screen
     /// or below the input layer, wait for nothing.
-    pub(crate) fn send(&mut self, parts: Parts, now: Instant) -> (TreeUpdate, Option<TreeUpdate>) {
+    pub(crate) fn send(&mut self, mut parts: Parts, now: Instant) -> (TreeUpdate, Option<TreeUpdate>) {
         let live = parts.nodes.live.clone();
         // A custom element's parts made from what was last sent, with the
         // same input layer and owner, are what the screen reader has: they
@@ -123,7 +123,8 @@ impl AccessTree {
             .filter(|(owner, key, _)| same_input && self.sent.parts.get(owner) == Some(key))
             .flat_map(|(_, _, nodes)| nodes.iter().copied())
             .collect();
-        let mut part_keys: Vec<(UiId, crate::window::order::PartKey, Vec<NodeId>)> = parts.nodes.part_keys.clone();
+
+        let mut part_keys = std::mem::take(&mut parts.nodes.part_keys);
         let (whole, mut held) = self.whole(parts);
         let moved: Vec<NodeId> = whole
             .nodes

@@ -1577,6 +1577,11 @@ fn a_new_order_of_panels_is_sent() {
         .find(|(id, _)| *id == window)
         .map(|(_, node)| node.children().to_vec())
         .expect("the window is sent with its new order");
-    let place = |id| children.iter().position(|child| *child == id);
+    let place = |id| {
+        children
+            .iter()
+            .position(|child| *child == id)
+            .expect("both panels are there")
+    };
     assert!(place(two) < place(one), "{children:?}");
 }
