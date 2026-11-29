@@ -34,6 +34,16 @@ impl LiveValues {
         self.texts.get(id).map(String::as_str)
     }
 
+    /// Keeps only the values of the elements `keep` says are still shown.
+    /// Dropping one moves the version, as its node changes.
+    pub(crate) fn retain(&mut self, mut keep: impl FnMut(&UiId) -> bool) {
+        let before = self.texts.len();
+        self.texts.retain(|id, _| keep(id));
+        if self.texts.len() != before {
+            self.version += 1;
+        }
+    }
+
     /// A number that moves whenever a value changes: what the tree's next
     /// send compares, to build again (section 7, rule 7).
     pub(crate) fn version(&self) -> u64 {

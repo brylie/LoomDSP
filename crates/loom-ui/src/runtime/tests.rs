@@ -1587,24 +1587,36 @@ fn a_new_order_of_panels_is_sent() {
 }
 
 /// A bar with one live text, whose reading the app writes to the live
-/// value table, never to its panel's model.
+/// value table, never to its panel's model. `None` hides the reading, or
+/// shows it again.
 #[derive(Default)]
-struct Reading;
+struct Reading {
+    hidden: bool,
+}
 
 impl App for Reading {
-    type Message = u32;
+    type Message = Option<u32>;
 
-    fn update(&mut self, load: u32, _cx: &Context<'_, u32>) -> Effects<u32> {
-        Effects::live_text(UiId::panel("bar").with("load"), format!("load {load}%"))
+    fn update(&mut self, load: Option<u32>, _cx: &Context<'_, Option<u32>>) -> Effects<Option<u32>> {
+        match load {
+            Some(load) => Effects::live_text(UiId::panel("bar").with("load"), format!("load {load}%")),
+            None => {
+                self.hidden = !self.hidden;
+                Effects::none()
+            }
+        }
     }
 
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::Access;
         use crate::element::Element;
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &(), |()| {
+        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.hidden, |&hidden| {
+            if hidden {
+                return Element::text("nothing", crate::layout::tests::STYLE);
+            }
             Element::live_text("load 999%", crate::layout::tests::STYLE)
                 .key("load")
-                .access(Access::label("load").live())
+                .access(Access::label("load 999%").live())
         });
     }
 
@@ -1619,7 +1631,11 @@ impl App for Reading {
 /// rule 7; section 7, rule 7).
 #[test]
 fn a_live_text_reads_the_table_and_rebuilds_nothing() {
-    let mut harness = Harness::new(Reading, WindowState::new(Size::new(400.0, 300.0)), Instant::now());
+    let mut harness = Harness::new(
+        Reading::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
     let mono = &mut crate::layout::tests::Mono::default();
     harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
     harness.lay_out(mono);
@@ -1638,7 +1654,7 @@ fn a_live_text_reads_the_table_and_rebuilds_nothing() {
     };
 
     let changed = harness.runtime().counts().panels_changed;
-    let next = harness.send(3);
+    let next = harness.send(Some(3));
     assert!(next.draw, "a new reading asks for a frame");
     assert_eq!(
         harness.runtime().counts().panels_changed,
@@ -1650,7 +1666,7 @@ fn a_live_text_reads_the_table_and_rebuilds_nothing() {
     assert_eq!(values(&mut harness), ["load 3%"], "the node carries the reading");
 
     harness.advance(Duration::from_millis(50));
-    harness.send(4);
+    harness.send(Some(4));
     harness.lay_out(mono);
     harness.step(DriverEvent::Woken);
     assert!(values(&mut harness).is_empty(), "inside the cap it waits");
@@ -1659,4 +1675,47 @@ fn a_live_text_reads_the_table_and_rebuilds_nothing() {
     harness.step(DriverEvent::Woken);
     assert_eq!(values(&mut harness), ["load 4%"], "and goes when the cap ends");
     assert_eq!(harness.runtime().counts().panels_changed, changed);
+}
+
+/// Before the app writes a reading, a live text shows nothing and its node
+/// has no value: never its sample, which would read as a real value. An
+/// element that goes and comes back has lost its reading, as the layout
+/// sweeps the values of elements it no longer holds (section 3, rule 7).
+#[test]
+fn a_live_text_shows_nothing_before_a_reading_and_after_it_comes_back() {
+    let mut harness = Harness::new(
+        Reading::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    let load = UiId::panel("bar").with("load");
+    let value = |harness: &mut Harness<Reading>, mono: &mut crate::layout::tests::Mono| {
+        let tree = harness.accessibility_tree(mono);
+        let node = harness.node_id(&load);
+        tree.nodes
+            .iter()
+            .find(|(id, _)| *id == node)
+            .map(|(_, node)| node.value().unwrap_or_default().to_owned())
+    };
+    harness.lay_out(mono);
+    assert_eq!(
+        value(&mut harness, mono).as_deref(),
+        Some(""),
+        "no reading yet: no value"
+    );
+    harness.send(Some(7));
+    harness.lay_out(mono);
+    assert_eq!(value(&mut harness, mono).as_deref(), Some("load 7%"));
+
+    harness.send(None);
+    harness.lay_out(mono);
+    assert_eq!(value(&mut harness, mono), None, "the element is gone");
+    harness.send(None);
+    harness.lay_out(mono);
+    assert_eq!(
+        value(&mut harness, mono).as_deref(),
+        Some(""),
+        "back, with no old reading"
+    );
 }

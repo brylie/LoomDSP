@@ -505,7 +505,27 @@ impl Window {
         self.laid_out_at = Some(size);
         self.order_stops();
         self.sync_fields();
+        self.sweep_live();
         laid
+    }
+
+    /// Drops each live value whose element this layout no longer holds, as
+    /// the node ID table sweeps the IDs no build asked for: the table stays
+    /// the size of the window, and an element that comes back shows no old
+    /// reading before the app writes a new one (section 3, rule 7).
+    fn sweep_live(&mut self) {
+        let mut shown = std::collections::BTreeSet::new();
+        for key in &self.order {
+            let layout = &self.records[key].layout;
+            for (index, element) in layout.records().iter().enumerate() {
+                if let Some(id) = &element.id
+                    && layout.text(index).is_some_and(|text| text.live)
+                {
+                    shown.insert(id.clone());
+                }
+            }
+        }
+        self.live.retain(|id| shown.contains(id));
     }
 
     /// Gives the fields what this layout found: each field's text, style,

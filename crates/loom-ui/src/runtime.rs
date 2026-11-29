@@ -557,6 +557,20 @@ impl<A: App> Runtime<A> {
             self.panels.live.version(),
             self.panels().focused_part(),
         ));
+        // Only the live value table moved, and the cap would hold what moved:
+        // there is nothing to send yet, so build when the cap ends, not for
+        // every reading (section 3, rule 7; section 7, rule 7).
+        let only_live = !self.access.dirty
+            && self
+                .access
+                .built_from
+                .as_ref()
+                .zip(from.as_ref())
+                .is_some_and(|(built, now)| built.0 == now.0 && built.2 == now.2 && built.1 != now.1);
+        if only_live && let Some(due) = self.access.live_wait(now) {
+            self.access.live_due = Some(due);
+            return;
+        }
         if from != self.access.built_from {
             self.access.dirty = true;
         }

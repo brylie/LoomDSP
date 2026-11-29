@@ -413,11 +413,10 @@ impl Window {
                 let access = opened.as_ref().unwrap_or(access);
                 let mut node = access.node(element.focusable);
                 // A live text's words are the live value table's, read
-                // now, as its paint reads them (section 3, rule 7).
-                if record.layout.text(index).is_some_and(|text| text.live)
-                    && let Some(words) = self.live.text(id)
-                {
-                    node.set_value(words);
+                // now, as its paint reads them (section 3, rule 7). Before
+                // the app writes one it has none, never its sample.
+                if record.layout.text(index).is_some_and(|text| text.live) {
+                    node.set_value(self.live.text(id).unwrap_or(""));
                 }
                 // Only a node the tree holds (section 7, rule 13's rule
                 // for relations).

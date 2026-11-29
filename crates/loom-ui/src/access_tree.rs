@@ -78,6 +78,12 @@ pub(crate) struct AccessTree {
 }
 
 impl AccessTree {
+    /// When a live value moved now may next be sent, if the window's cap
+    /// still holds it (section 7, rule 7): `None` when it may go at once.
+    pub(crate) fn live_wait(&self, now: Instant) -> Option<Instant> {
+        self.live_at.map(|at| at + LIVE_INTERVAL).filter(|due| now < *due)
+    }
+
     /// A screen reader started listening: it has nothing yet, so the next
     /// send is the whole tree.
     pub(crate) fn activate(&mut self) {
