@@ -2598,7 +2598,11 @@ impl<A: App> Runtime<A> {
         self.counts.duplicate_keys += synced.dropped;
         self.view = Some(view);
         // A new order of panels, or a panel in another slot, is drawn
-        // differently even when no model changed.
+        // differently even when no model changed, and read in another
+        // order by a screen reader: the next send builds the tree again.
+        if synced.composition {
+            self.access.dirty = true;
+        }
         changed > 0 || synced.composition
     }
 }

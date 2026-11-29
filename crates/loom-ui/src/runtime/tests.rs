@@ -1511,3 +1511,72 @@ fn a_layout_through_the_parts_is_sent_on_the_next_turn() {
         "{sent:?}"
     );
 }
+
+/// Two panels whose order in the view flips, with neither model changing.
+#[derive(Default)]
+struct Flip {
+    flipped: bool,
+}
+
+impl App for Flip {
+    type Message = ();
+
+    fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
+        self.flipped = !self.flipped;
+        Effects::none()
+    }
+
+    fn view(&self, view: &mut crate::view::View) {
+        use crate::access::Access;
+        use crate::element::Element;
+        let mut panel = |key: &'static str| {
+            view.panel_with(UiId::panel(key), Layer::Panels, &key, |key| {
+                Element::text(*key, crate::layout::tests::STYLE)
+                    .key("label")
+                    .access(Access::label(*key))
+            });
+        };
+        if self.flipped {
+            panel("two");
+            panel("one");
+        } else {
+            panel("one");
+            panel("two");
+        }
+    }
+
+    fn window(&self) -> crate::app::WindowSpec {
+        crate::app::WindowSpec::default()
+    }
+}
+
+/// Panels that change their order with no model changing are sent in the
+/// new order: the tree is built again for a new composition.
+#[test]
+fn a_new_order_of_panels_is_sent() {
+    let mut harness = Harness::new(
+        Flip::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    let window = harness.node_id(&UiId::panel("window"));
+    let one = harness.node_id(&UiId::panel("one").with("label"));
+    let two = harness.node_id(&UiId::panel("two").with("label"));
+    harness.send(());
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let sent = harness.driver_mut().take_accessibility_changes();
+    let children = sent
+        .iter()
+        .flat_map(|update| update.nodes.iter())
+        .find(|(id, _)| *id == window)
+        .map(|(_, node)| node.children().to_vec())
+        .expect("the window is sent with its new order");
+    let place = |id| children.iter().position(|child| *child == id);
+    assert!(place(two) < place(one), "{children:?}");
+}

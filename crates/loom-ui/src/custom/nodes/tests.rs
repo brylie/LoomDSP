@@ -41,6 +41,8 @@ enum Message {
     Selected(Option<AccessValue>),
     /// The level the grid's meter shows moves to this, a live value.
     Level(f64),
+    /// Set the panel's live load reading.
+    Load(u32),
     /// Set the live version itself, as a light gives its reading.
     LiveVersion(u64),
 }
@@ -149,7 +151,7 @@ impl Custom<Grids> for GridState {
                 max: 1.0,
                 step: None,
             });
-            nodes.add(["meter"], meter, bounds);
+            nodes.add(["meter"], if app.live_meter { meter.live() } else { meter }, bounds);
         }
     }
 
@@ -188,6 +190,10 @@ impl Custom<Grids> for GridState {
 /// an overlay over them when open.
 struct Grids {
     cells: Vec<&'static str>,
+    /// The meter is a live value, which the window's cap holds back.
+    live_meter: bool,
+    /// A live reading in the panel beside the grid, as a stats bar's load.
+    load: Option<u32>,
     /// A moment the grid's deadline follows, set when the app hears its
     /// tree changed.
     due: Option<Instant>,
@@ -239,6 +245,10 @@ impl App for Grids {
                 self.live += 1;
                 Effects::none()
             }
+            Message::Load(load) => {
+                self.load = Some(*load);
+                Effects::none()
+            }
             Message::LiveVersion(live) => {
                 self.live = *live;
                 Effects::none()
@@ -254,26 +264,38 @@ impl App for Grids {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &self.plain, |&plain| {
-            let element = Element::custom(GRID)
-                .key("grid")
-                .width(Length::Fixed(200.0))
-                .height(Length::Fixed(100.0));
-            let element = if plain {
-                element
-            } else {
-                element
-                    .focusable()
-                    .access(Access::new(Role::Group, "Grid").action(Action::Click))
-            };
-            Element::column([
-                element,
-                Element::text("inspector", STYLE)
-                    .key("inspector")
-                    .focusable()
-                    .access(Access::new(Role::Button, "Inspector").controlling(grid().with("a"))),
-            ])
-        });
+        view.panel_with(
+            UiId::panel("main"),
+            Layer::Panels,
+            &(self.plain, self.load),
+            |&(plain, load)| {
+                let element = Element::custom(GRID)
+                    .key("grid")
+                    .width(Length::Fixed(200.0))
+                    .height(Length::Fixed(100.0));
+                let element = if plain {
+                    element
+                } else {
+                    element
+                        .focusable()
+                        .access(Access::new(Role::Group, "Grid").action(Action::Click))
+                };
+                let load = load.map(|load| {
+                    let text = format!("load {load}");
+                    Element::text(text.clone(), STYLE)
+                        .key("load")
+                        .access(Access::label(text).live())
+                });
+                Element::column([
+                    element,
+                    load.unwrap_or_else(|| Element::space(Length::Fixed(1.0), Length::Fixed(1.0))),
+                    Element::text("inspector", STYLE)
+                        .key("inspector")
+                        .focusable()
+                        .access(Access::new(Role::Button, "Inspector").controlling(grid().with("a"))),
+                ])
+            },
+        );
         if self.overlay {
             view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
                 Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("box")
@@ -323,6 +345,8 @@ fn grid() -> UiId {
 fn grids() -> Grids {
     Grids {
         cells: vec!["a", "b"],
+        live_meter: false,
+        load: None,
         due: None,
         due_when_changed: false,
         version: 0,
@@ -920,4 +944,51 @@ fn a_live_version_back_to_the_built_one_wakes_nothing() {
     send(&mut harness, Message::LiveVersion(7));
     assert_eq!(self::builds(&harness), built);
     assert_eq!(harness.next().deadline, None, "back to what was built: no wake");
+}
+
+/// A live value of a custom element that the window's cap holds back is
+/// sent when the cap ends: its element's parts are not counted as sent
+/// while the value waits, so the skip for unchanged parts cannot leave it
+/// stale (ui-layer.md, section 7, rule 7).
+#[test]
+fn a_held_back_live_part_is_sent_when_the_cap_ends() {
+    use crate::custom::LIVE_INTERVAL;
+    use std::time::Duration;
+    let mut app = grids();
+    app.live_meter = true;
+    // Cell a controls the inspector, outside the grid, which would keep
+    // the grid's parts from being reused at all.
+    app.cells = vec!["b"];
+    let mut harness = harness(app);
+    send(&mut harness, Message::Level(0.1));
+    send(&mut harness, Message::Load(0));
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(&mut Mono::default());
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    harness.advance(LIVE_INTERVAL + Duration::from_millis(50));
+    // The panel's reading starts the window's cap.
+    send(&mut harness, Message::Load(1));
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    // Inside the cap the meter moves: its element builds, the value waits.
+    harness.advance(Duration::from_millis(50));
+    send(&mut harness, Message::Level(0.7));
+    harness.step(DriverEvent::Woken);
+    let meter = harness.node_id(&grid().with("meter"));
+    let value = |updates: &[accesskit::TreeUpdate]| {
+        updates
+            .iter()
+            .flat_map(|update| update.nodes.iter())
+            .filter(|(id, _)| *id == meter)
+            .filter_map(|(_, node)| node.numeric_value())
+            .next_back()
+    };
+    let early = harness.driver_mut().take_accessibility_changes();
+    assert_eq!(value(&early), None, "inside the cap it waits");
+    harness.advance(LIVE_INTERVAL);
+    harness.lay_out(&mut Mono::default());
+    harness.step(DriverEvent::Woken);
+    let late = harness.driver_mut().take_accessibility_changes();
+    assert_eq!(value(&late), Some(0.7), "the last reading goes when the cap ends");
 }

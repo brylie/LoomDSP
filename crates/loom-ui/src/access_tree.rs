@@ -123,12 +123,7 @@ impl AccessTree {
             .filter(|(owner, key, _)| same_input && self.sent.parts.get(owner) == Some(key))
             .flat_map(|(_, _, nodes)| nodes.iter().copied())
             .collect();
-        let part_keys: BTreeMap<UiId, crate::window::order::PartKey> = parts
-            .nodes
-            .part_keys
-            .iter()
-            .map(|(owner, key, _)| (owner.clone(), key.clone()))
-            .collect();
+        let mut part_keys: Vec<(UiId, crate::window::order::PartKey, Vec<NodeId>)> = parts.nodes.part_keys.clone();
         let (whole, mut held) = self.whole(parts);
         let moved: Vec<NodeId> = whole
             .nodes
@@ -137,11 +132,13 @@ impl AccessTree {
             .map(|(id, _)| *id)
             .collect();
         self.live_due = None;
+        let mut deferred = BTreeSet::new();
         if !moved.is_empty() {
             match self.live_at.map(|at| at + LIVE_INTERVAL).filter(|due| now < *due) {
                 Some(due) => {
                     for id in moved {
                         held.insert(id, Hold::Kept);
+                        deferred.insert(id);
                     }
                     self.live_due = Some(due);
                 }
@@ -149,7 +146,11 @@ impl AccessTree {
             }
         }
         let changes = self.sent.changes(&whole, &held, &unchanged);
-        self.sent.parts = part_keys;
+        // An element with a live value the cap held back is not what the
+        // screen reader has yet: its key is not recorded as sent, so the
+        // send when the cap ends compares its parts and sends that value.
+        part_keys.retain(|(_, _, nodes)| !nodes.iter().any(|id| deferred.contains(id)));
+        self.sent.parts = part_keys.into_iter().map(|(owner, key, _)| (owner, key)).collect();
         self.sent.input = input;
         (whole, changes)
     }
