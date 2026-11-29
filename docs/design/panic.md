@@ -9,7 +9,7 @@ One key, one button, and one MIDI trigger that silence everything and clear stuc
 - **Background:** [Output safety](../learn/output-safety.md).
 - **Prior art:** "all notes off" and "panic" buttons on hardware and software synthesizers. Named only to explain the expectation.
 - **Issues:** [#25](https://github.com/brylie/LoomDSP/issues/25).
-- **Code:** `Command::Panic` and `Command::SetPanicTrigger` in `crates/loom-core/src/engine.rs`, `crates/loom-core/src/panic.rs`, the panic fade in `safety.rs`, `Controller::panic` and `Controller::set_panic_trigger`, and `crates/loom-app/src/panic.rs` (key, button, Preferences section).
+- **Code:** the panic request flag and `Command::SetPanicTrigger` in `crates/loom-core/src/engine.rs`, `crates/loom-core/src/panic.rs`, the panic fade in `safety.rs`, `Controller::panic` and `Controller::set_panic_trigger`, and `crates/loom-app/src/panic.rs` (key, button, Preferences section).
 
 ## Goal
 
@@ -52,10 +52,10 @@ Panic is an app action, not a parameter, so [MIDI learn](midi-learn.md) (which m
 
 ## Rules
 
-1. **One command.** `Command::Panic` goes through the command queue, takes effect at the start of a buffer, and does all four steps in the audio thread without allocating. *Why:* hard rule 1, and one place for the order.
+1. **One request that cannot be refused.** `Controller::panic` sets a flag the engine shares with it, and cannot fail. At the start of each buffer the engine applies the command queue, then reads and clears the flag, so edits sent before the press apply first and the panic takes effect in that buffer. It does all four steps in the audio thread without allocating. A MIDI trigger in the same buffer starts the same panic, so the two give one fade (rule 3). *Why:* hard rule 1, and one place for the order. A command could be refused by a queue full of edits, and a panic that a busy queue drops fails when it is needed most (Brylie's decision, 2026-11-29, UI layer peer review, finding 1).
 2. **Steps 1 and 4 are sample-exact ramps, and the reset is sample-exact too.** The fade is 10 ms counted in frames from the frame where panic takes effect. The reset happens at the frame where the fade reaches 0, inside a block if need be (the engine splits the block there, as it does for other sample-exact changes), and the fade-in starts on the next frame. The result is bit-identical at block sizes 1, 77, and 512 for the same command at the same frame. *Why:* resetting at the next buffer boundary would start the fade-in at a different frame for each block size, which breaks hard rules 2 and 3.
 3. **A second panic during the fade** restarts nothing: it is ignored until the first one finishes. *Why:* mashing the key must not lengthen the silence.
-4. **Panic needs no audio device.** With `--fake-audio` or no device, the engine handles the command the next time it is processed. *Why:* tests.
+4. **Panic needs no audio device.** With `--fake-audio` or no device, the engine handles the request the next time it is processed. *Why:* tests.
 
 ## Acceptance criteria
 

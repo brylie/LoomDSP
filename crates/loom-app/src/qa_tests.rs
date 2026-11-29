@@ -1612,3 +1612,34 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
         assert_eq!(flags(&app), expected, "{elapsed:?}");
     }
 }
+
+/// Panic pressed while the engine's command queue is full of edits still
+/// runs (panic.md, rule 1): the held note fades to silence within 10 ms
+/// with no click, stays silent, and the status line shows no failure.
+#[test]
+fn panic_with_a_full_command_queue_still_silences() {
+    let mut run = Setup::new("panic-full-queue", PatchFrom::Example("sine.ron")).start();
+    run.hold();
+    run.play(0.5);
+    // The tape is not stepped, so nothing drains the queue meanwhile.
+    while run.app.session.controller.set_running(true).is_ok() {}
+    let at = run.tape.len();
+    let _ = run.app.send(Message::Panic);
+    assert!(!run.app.session.engine.holding, "Hold note lets go");
+    assert!(
+        !run.app.alerts.status().contains("queue"),
+        "no failure shown: {}",
+        run.app.alerts.status()
+    );
+    run.play(0.2);
+    let left = run.left();
+    let fade = fade_frames();
+    assert!(peak(&left[at - fade..at]) > 0.05, "the note plays before the panic");
+    let limit = step_limit(&left[at - fade..at]);
+    let step = max_step(&left[at - 1..=at + fade]);
+    assert!(step <= limit, "fade-out step {step} > {limit}");
+    assert!(
+        left[at + fade..].iter().all(|&x| x == 0.0),
+        "silent from 10 ms after the press"
+    );
+}

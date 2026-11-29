@@ -25,7 +25,7 @@ use crate::transport::{
 };
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// A host's bounded command channel for restarting the output fade.
 ///
@@ -185,8 +185,6 @@ pub(crate) enum Command {
     SetOutputSafety(OutputSafety),
     /// Fade the output to silence and keep it there (output safety, rule 14).
     FadeOut,
-    /// Fade out, reset every module, and fade back in (panic.md).
-    Panic,
     /// The MIDI message that runs panic, from the player's preferences.
     SetPanicTrigger(Option<PanicTrigger>),
     /// Start tracking MIDI input `input`, preserving its retained configuration.
@@ -327,6 +325,11 @@ pub struct Engine {
     panic: PanicState,
     /// The MIDI trigger for panic, and the state of its control.
     panic_trigger: TriggerWatch,
+    /// Set by [`Controller::panic`](crate::Controller::panic), read and
+    /// cleared at the start of each buffer, after the command queue
+    /// (panic.md, rule 1). A flag, not a command, so a full queue never
+    /// drops a panic.
+    panic_request: Arc<AtomicBool>,
     /// The notes each tracked MIDI input holds.
     input_notes: InputNotes,
     input: Option<crate::audio_input::InputReader>,
@@ -348,7 +351,7 @@ impl Engine {
         ),
         telemetry: TelemetrySender,
         (displays, live): (Arc<DisplayTable>, Arc<LiveTable>),
-        stats: Arc<EngineStats>,
+        (stats, panic_request): (Arc<EngineStats>, Arc<AtomicBool>),
     ) -> Self {
         Self {
             slots: (0..config.max_modules).map(|_| None).collect(),
@@ -381,6 +384,7 @@ impl Engine {
             safety: SafetyStage::new(config.output_safety, config.sample_rate),
             panic: PanicState::Idle,
             panic_trigger: TriggerWatch::default(),
+            panic_request,
             input_notes: InputNotes::new(),
             input: None,
             input_buffer: vec![[0.0; crate::audio_input::MAX_INPUT_CHANNELS]; config.max_block].into_boxed_slice(),
@@ -917,7 +921,6 @@ impl Engine {
                 }),
                 Command::SetOutputSafety(mode) => self.safety.set_mode(mode),
                 Command::FadeOut => self.safety.fade_out(),
-                Command::Panic => self.start_panic(),
                 Command::SetPanicTrigger(trigger) => self.panic_trigger.set(trigger),
                 Command::OpenInput { input, held } => {
                     let index = usize::from(input.0);
@@ -941,6 +944,11 @@ impl Engine {
         }
         if drained {
             self.stats.command_drains.fetch_add(1, Ordering::Release);
+        }
+        // After the queue, so edits sent before the press apply first, and
+        // in this buffer, as a command would (panic.md, rule 1).
+        if self.panic_request.swap(false, Ordering::Acquire) {
+            self.start_panic();
         }
         // After the whole batch, so several changes act as one (rule 9).
         crate::cable_fade::start_setting_ramps(&mut self.schedule, self.frame > 0);

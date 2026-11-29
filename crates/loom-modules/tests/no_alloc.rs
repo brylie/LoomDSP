@@ -321,7 +321,7 @@ fn audio_thread_never_allocates() {
             // Panic (panic.md) runs on the audio thread, and its reset can
             // fall inside a buffer. It also runs from its MIDI trigger.
             if i % 23 == 0 {
-                parts.controller.panic().unwrap();
+                parts.controller.panic();
             }
             // MIDI inputs come and go (device-changes.md): the engine
             // tracks their notes and releases them without allocating.
@@ -758,7 +758,7 @@ fn cable_fades_never_allocate() {
     edits[0](&mut parts.controller, modules, inputs);
     parts.controller.commit().unwrap();
     assert_no_alloc(|| parts.engine.process(&mut left[..16], &mut right[..16]));
-    parts.controller.panic().unwrap();
+    parts.controller.panic();
     for _ in 0..200 {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     }
