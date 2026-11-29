@@ -176,7 +176,8 @@ fn a_focus_question_sees_the_field_until_it_goes() {
 }
 
 /// A screen reader's SetValue on a runtime field's node reaches the field
-/// through the app's node table (`App::access_target`), and the field's
+/// through the runtime's own node table, which names the field that owns
+/// the node, and the field's
 /// view hears the edit.
 #[test]
 fn a_screen_reader_sets_a_fields_value_through_its_node() {
