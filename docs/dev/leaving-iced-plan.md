@@ -2,7 +2,7 @@
 
 - **Kind:** Implementation plan, written to be handed to a coding agent. It is not a decision and not a specification.
 - **Date:** 2026-11-06, at commit `6091e52`.
-- **Status (2026-11-29):** phases 0 to 3 are done, and phase 4 is done except P8, the final checks, which close #683. Iced is gone: P4 ([#940](https://github.com/brylie/LoomDSP/pull/940)), P5 ([#957](https://github.com/brylie/LoomDSP/pull/957)), P6 ([#959](https://github.com/brylie/LoomDSP/pull/959)), and P7 (the docs). The rest of this plan is the record of how it was done; the living description is the [UI layer spec](../design/ui-layer.md) and the explainer [How the UI layer works](../learn/how-the-ui-layer-works.md).
+- **Status (2026-11-29):** a historical record; phase 4 done. Every phase, P8 included, is done, and [#962](https://github.com/brylie/LoomDSP/pull/962) closes #683. The by-hand checks are in Manual QA (#643), with Narrator and Orca in #961 and the AccessKit listening check in #960. The living description is the [UI layer spec](../design/ui-layer.md) and the explainer [How the UI layer works](../learn/how-the-ui-layer-works.md).
 - **Issue:** [#683](https://github.com/brylie/LoomDSP/issues/683) covers the whole move, all phases.
 - **Background:** [Our own UI stack instead of Iced](../research/2026-11-own-ui-stack-tradeoffs.md) and [the accessibility spike](../research/2026-11-a11y-beside-iced-spike.md).
 - **Decisions it touches:** [ADR-0009](../adr/0009-ui-stack-iced.md) (Iced for the UI), [ADR-0010](../adr/0010-own-patch-canvas.md) (our own canvas), [ADR-0021](../adr/0021-plain-data-view-models-and-keyed-identity.md) (plain-data view models), [ADR-0028](../adr/0028-app-accessibility-waits-for-iced.md) (accessibility waits for Iced).
@@ -467,7 +467,7 @@ No view uses an Iced widget. The parity gates pass. The VoiceOver check covers t
 
 ## Phase 4: Remove Iced
 
-**Status:** done except P8 (2026-11-29). P0 to P7 are merged or in review; P8 is left.
+**Status:** done (2026-11-29). P0 to P6 are merged; P7 and P8 are in [#962](https://github.com/brylie/LoomDSP/pull/962).
 
 Written 2026-11-25 from a read-only breakdown at `323ead6a` (rows 4d and 4e still open). The rules are in [the spec](../design/ui-layer.md): the host contract (section 9), the keys (section 1, Keys in `loom-ui-core`), the key order (section 6, rule 6), the end of the bridge (section 2), the harness (section 10), and the [phase 4 criteria](../design/ui-layer.md#acceptance-criteria). Brylie's decisions of 2026-11-25 and 2026-11-26 are in its decisions table.
 
@@ -583,6 +583,13 @@ Gates: every parity gate; `--measure-idle` (counts may fall, since the bridge's 
 3. The parity gates.
 4. Tick, or fix and then tick, every acceptance criterion in the spec that code or a command can check.
 5. Close #683. The by-hand checks are split out so the code work can close (Brylie, 2026-11-29): VoiceOver, the canvas holding focus and panning, live values under the cursor, menus and questions, the browsers' active row, the search text caret, a Japanese or Chinese input method, and moving to another display are in Manual QA (#643); Narrator and Orca are #961; the AccessKit listening check is #960. Step 1.5 (filing the AccessKit gaps upstream and taking the fix) moved to an issue of its own first (Brylie, 2026-11-25).
+
+**Done** (in #962, Brylie: "Close with #962").
+
+- `cargo deny check`: advisories, bans, licences, and sources ok. `cargo tree -d -e normal --workspace` on macOS: the 10 pairs left after P5 (bitflags, block2, core-foundation, core-graphics-types, hashbrown, miniz_oxide, objc2, objc2-app-kit, objc2-foundation, syn), nothing new.
+- Every command in AGENTS.md's Commands section ran on macOS and exited 0, except `mise run check-full` and `mise run coverage`, which CI runs (no coverage build locally). Runs that open a device used BlackHole 2ch, a silent loopback. Linux and Windows are not checked by hand; CI builds and tests both.
+- The parity gates: every `--screenshot-window` view, `--screenshot`, and `--dump-ui` is byte-identical to the tree before P8's code changes; the control scripts differ only in callback counts, load, and live values. The harness's Tab walks change as decided (forward Tab reaches the right column); the overlay walks, trees, and captures are unchanged.
+- The spec's code-checkable criteria are ticked, each with its tests. Four needed new work: `--measure-idle` reports panel rebuilds, a benchmark of one value change with 1,000 browser entries and a full matrix (which found the matrix copying its labels into every card; 119 ms became 54 ms, the rest is #963), a Tab walk over every view (which found two Tab bugs and led to forward Tab reaching the right column), and tests for keyed rows, overlay focus, Ctrl+Tab, rebuilds, and relations.
 
 ### The duplicate baseline
 
