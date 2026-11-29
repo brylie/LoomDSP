@@ -150,7 +150,7 @@ Why: decisions stay trustworthy only if they do not move, while details must be 
 
 ## Writing style
 
-Docs and comments use short, direct sentences and plain words, because many readers use English as a second language. Explain the reason behind a rule. Do not use em dashes. Avoid filler words such as "delve", "journey", "landscape", "realm", and "embark".
+Docs and comments use short, direct sentences and plain words, because many readers use English as a second language. Explain the reason behind a rule. Specifications are written in the simple present tense, as the design is now, with no plan steps, phases, or history notes ([writing a spec](docs/design/README.md#write-what-is-in-the-present-tense)). Do not use em dashes. Avoid filler words such as "delve", "journey", "landscape", "realm", and "embark".
 
 ## Where things are
 

@@ -50,6 +50,18 @@ A spec can give sections their own status when parts move at different speeds.
 
 Copy [template.md](template.md). Keep it to one feature. Link the ADR, requirements, use case, and issues. Give every rule its reason, so later readers can judge when it should change. When a rule rests on theory a newcomer would not know, explain the theory in an [explainer](../learn/README.md) and link it from the spec's header.
 
+### Write what is, in the present tense
+
+A spec describes the design as it is now, so a reader who never saw how it was built can follow it.
+
+- **Use the simple present tense:** "The runtime routes the key to the focused element", not "will route", "now routes", or "is routing". Use "must" or "never" for a rule's force: "A module never allocates in `process`".
+- **No build history in the rules.** Leave out when or in which step something was built: "plan 3.2, row 4b", "from P6", "phase 2", "until the cut-over", "*History:*" notes, "Changed from row 1", "as Iced did". The plan, the pull request, and git keep that story.
+- **Keep the record of decisions.** Who decided and when stays beside the rule ("Brylie's decision, 2026-11-19"), and so does the decisions table and every acceptance criterion's evidence.
+- **Keep the reason, not the past.** When a rule exists because of something that happened, state the reason as it holds now. "*Why:* a frame drawn for nothing costs CPU the audio thread may need" stands alone; "because the old toolkit redrew after every update" needs the history to make sense.
+- **Say what is not built yet, in the present tense:** "Not built yet: the plugin driver." Remove the line when it is built.
+
+*Why:* a spec is a living document. Each migration note is true for a few weeks and then makes every later reader work out which parts still hold. Present-tense text stays true as long as the code does, and the code is checked against it.
+
 ## Index
 
 | Specification | Decision | Status |
