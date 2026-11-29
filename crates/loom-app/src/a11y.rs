@@ -178,7 +178,7 @@ impl crate::App {
     }
 
     /// The UI IDs of the canvas's widgets and ports, as
-    /// [`App::a11y_widget_ids`] gives them, with the patch map's place
+    /// [`Self::a11y_widget_ids`] gives them, with the patch map's place
     /// when `view` shows it.
     pub(crate) fn a11y_canvas_ids(
         &self,
@@ -861,7 +861,7 @@ impl crate::App {
     }
 
     /// Carries out a screen reader's request on the canvas's part `id`,
-    /// which the canvas handed on at `at`, as [`App::a11y_act`] does for
+    /// which the canvas handed on at `at`, as [`Self::a11y_act`] does for
     /// the rest.
     fn a11y_canvas_act(&mut self, id: &loom_ui_core::UiId, request: &loom_ui::AccessRequest, at: std::time::Instant) {
         let messages = self.a11y_canvas_action(id, request, at);

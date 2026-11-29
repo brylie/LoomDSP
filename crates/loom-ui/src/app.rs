@@ -526,8 +526,8 @@ impl<'a, M> Context<'a, M> {
     /// any other does, through [`App::accessibility_event`]. The app turns
     /// it into a message by the UI ID its table gives (section 7, rule 6),
     /// and a Focus action into [`Effects::focus`](crate::Effects::focus).
-    /// There are two exceptions. A text field's: when [`App::access_target`]
-    /// names a field or its run, the runtime carries out SetValue,
+    /// There are two exceptions. A text field's: when the request's node
+    /// is a field or one of its runs, the runtime carries out SetValue,
     /// ReplaceSelectedText, and SetTextSelection itself, and an edit reaches
     /// the app through [`App::field_event`] (rule 10). And a custom
     /// element's: when it names the element or a part inside it, the

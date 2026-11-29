@@ -615,7 +615,7 @@ pub(crate) struct Part {
     pub(crate) children: Vec<NodeId>,
     /// True when no other part holds it, so it goes under the element.
     pub(crate) top: bool,
-    /// It shows a live value ([`Access::live`](crate::Access::live)).
+    /// It shows a live value ([`Access::live`](crate::access::Access::live)).
     pub(crate) live: bool,
 }
 
