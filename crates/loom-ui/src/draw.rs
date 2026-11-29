@@ -83,6 +83,8 @@ pub(crate) struct PaintState<'a> {
     pub(crate) pressed: Option<&'a UiId>,
     /// Physical pixels per logical pixel.
     pub(crate) scale: f32,
+    /// The live value table, which live text elements show.
+    pub(crate) live: &'a crate::live::LiveValues,
 }
 
 impl PaintState<'_> {
@@ -534,8 +536,28 @@ impl Layout {
                     }
                     continue;
                 }
+                // A live text shows the table's words, within its sample's
+                // room; with none written yet it shows nothing.
+                let words = if text.live {
+                    let live = record
+                        .id
+                        .as_ref()
+                        .zip(fields)
+                        .and_then(|(id, fields)| fields.live.text(id))
+                        .unwrap_or("");
+                    debug_assert!(
+                        painter.measure(live, text.style, None).width
+                            <= painter.measure(text.text, text.style, None).width + 0.5,
+                        "the live text {live:?} of {:?} is wider than its sample {:?}: keep what the app writes within the sample",
+                        record.id,
+                        text.text
+                    );
+                    live
+                } else {
+                    text.text
+                };
                 let run = TextRun {
-                    text: text.text,
+                    text: words,
                     anchor: content.position(),
                     // A wrapping text breaks its lines at the width it was
                     // measured at, so it fits the height it was given.

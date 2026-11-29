@@ -631,4 +631,49 @@ fn the_load_and_the_dropouts_are_live_values() {
     assert!(live.contains(&ui.node_of(&stats_id().with("dropouts"))));
     assert!(!live.contains(&ui.node_of(&stats_id().with("audio"))));
     assert!(!live.contains(&ui.node_of(&stats_id().with("patch"))));
+    // The node carries the reading from the live value table, not the
+    // sample the bar keeps room for.
+    ui.send(crate::Message::AudioPoll);
+    let tree = ui.a11y_tree();
+    let load = tree.node_by_id(&stats_id().with("load"));
+    let text = load.value().expect("the load has a value").to_string();
+    assert!(text.starts_with("load "), "{text}");
+    assert_ne!(text, crate::snapshot::LOAD_SAMPLE);
+}
+
+/// While audio plays, a new dropout count leaves the bar's panel model as
+/// it was, so the bar is not rebuilt, and goes to the live value table
+/// instead: the item keeps its sample's room, and its words are the
+/// reading (ui-layer.md, section 3, rule 7). A fake host plays.
+#[test]
+fn a_new_reading_leaves_the_bar_model_alone() {
+    use crate::devices::fake::{self, Fake};
+    let dir = crate::recovery::tests::TempDir::new("stats-reading");
+    let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
+    let args = crate::Args {
+        no_audio: false,
+        no_recovery: true,
+        devices: crate::devices::Options {
+            preferences: Some(dir.join(crate::preferences::FILE_NAME)),
+            ..crate::devices::Options::default()
+        },
+        ..crate::tests::app_args()
+    };
+    let mut app = crate::App::boot_with(args, std::rc::Rc::new(fake::Shared(fake.clone())));
+    assert!(app.session.engine.stream.is_playing(), "the fake device plays");
+    let now = std::time::Instant::now();
+    app.alerts.note_dropouts(5, now);
+    let before = app.bar_panel_model();
+    app.alerts.note_dropouts(6, now);
+    assert_eq!(app.bar_panel_model(), before, "the model is the same");
+    let reading = app.live_readings().iter().find_map(|effect| match effect {
+        loom_ui::Effect::LiveText(id, text) if *id == stats_id().with("dropouts") => Some(text.clone()),
+        _ => None,
+    });
+    assert_eq!(reading.as_deref(), Some("dropouts 6"), "the reading goes to the table");
+    assert_eq!(
+        crate::snapshot::dropouts_text(12_345),
+        crate::snapshot::DROPOUTS_SAMPLE,
+        "within its sample"
+    );
 }

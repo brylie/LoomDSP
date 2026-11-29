@@ -552,7 +552,11 @@ impl<A: App> Runtime<A> {
         // frame's does, builds nothing. A custom element's nodes built
         // again at a layout mark the next turn themselves, only when they
         // differ (`build_custom_nodes_later`).
-        let from = Some((self.counts.panels_changed, self.panels().focused_part()));
+        let from = Some((
+            self.counts.panels_changed,
+            self.panels.live.version(),
+            self.panels().focused_part(),
+        ));
         if from != self.access.built_from {
             self.access.dirty = true;
         }
@@ -2531,6 +2535,9 @@ impl<A: App> Runtime<A> {
                 }
                 Effect::Accessibility { whole, changes } => driver.accessibility(whole, changes),
                 Effect::RenewIds(outer) => self.renew_ids(&outer),
+                // A new live value repaints the element that shows it and
+                // rebuilds no panel; the tree's next send reads it.
+                Effect::LiveText(id, text) => redraw |= self.panels.live.set_text(id, text),
                 Effect::Quit => {
                     self.exited = true;
                     driver.exit();

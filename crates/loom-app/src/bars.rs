@@ -139,7 +139,7 @@ impl App {
             items.push(item(
                 "dropouts",
                 "stats/dropouts",
-                format!("dropouts {}", stats.dropouts),
+                crate::snapshot::dropouts_text(stats.dropouts),
                 Some(self.alerts.dropout_severity(Instant::now())),
                 Kind::Live,
             ));

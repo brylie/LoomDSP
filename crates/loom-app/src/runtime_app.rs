@@ -30,6 +30,9 @@ impl loom_ui::App for App {
             message => message,
         };
         let effects = App::update(self, message, cx).and(extra);
+        // The live readings go to the runtime's table after every update;
+        // one that did not change changes nothing there.
+        let effects = effects.and(self.live_readings());
         self.canvas_takes_focus(effects, cx)
     }
 

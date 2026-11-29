@@ -1585,3 +1585,78 @@ fn a_new_order_of_panels_is_sent() {
     };
     assert!(place(two) < place(one), "{children:?}");
 }
+
+/// A bar with one live text, whose reading the app writes to the live
+/// value table, never to its panel's model.
+#[derive(Default)]
+struct Reading;
+
+impl App for Reading {
+    type Message = u32;
+
+    fn update(&mut self, load: u32, _cx: &Context<'_, u32>) -> Effects<u32> {
+        Effects::live_text(UiId::panel("bar").with("load"), format!("load {load}%"))
+    }
+
+    fn view(&self, view: &mut crate::view::View) {
+        use crate::access::Access;
+        use crate::element::Element;
+        view.panel_with(UiId::panel("bar"), Layer::Panels, &(), |()| {
+            Element::live_text("load 999%", crate::layout::tests::STYLE)
+                .key("load")
+                .access(Access::label("load").live())
+        });
+    }
+
+    fn window(&self) -> crate::app::WindowSpec {
+        crate::app::WindowSpec::default()
+    }
+}
+
+/// A live text's reading comes from the live value table: writing it
+/// rebuilds no panel and asks for a frame, its node carries the reading,
+/// and a screen reader hears a new one at most every 250 ms (section 3,
+/// rule 7; section 7, rule 7).
+#[test]
+fn a_live_text_reads_the_table_and_rebuilds_nothing() {
+    let mut harness = Harness::new(Reading, WindowState::new(Size::new(400.0, 300.0)), Instant::now());
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    let load = harness.node_id(&UiId::panel("bar").with("load"));
+    let values = |harness: &mut Harness<Reading>| -> Vec<String> {
+        harness
+            .driver_mut()
+            .take_accessibility_changes()
+            .iter()
+            .flat_map(|update| update.nodes.iter())
+            .filter(|(id, _)| *id == load)
+            .filter_map(|(_, node)| node.value().map(str::to_owned))
+            .collect()
+    };
+
+    let changed = harness.runtime().counts().panels_changed;
+    let next = harness.send(3);
+    assert!(next.draw, "a new reading asks for a frame");
+    assert_eq!(
+        harness.runtime().counts().panels_changed,
+        changed,
+        "and rebuilds no panel"
+    );
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    assert_eq!(values(&mut harness), ["load 3%"], "the node carries the reading");
+
+    harness.advance(Duration::from_millis(50));
+    harness.send(4);
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    assert!(values(&mut harness).is_empty(), "inside the cap it waits");
+    harness.advance(Duration::from_millis(250));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    assert_eq!(values(&mut harness), ["load 4%"], "and goes when the cap ends");
+    assert_eq!(harness.runtime().counts().panels_changed, changed);
+}

@@ -123,10 +123,30 @@ impl Stats {
 }
 
 /// The load as the bar shows it, from the latest load and the highest, as
-/// shares of the time budget: `load 3% (max 12%)`.
+/// shares of the time budget: `load 3% (max 12%)`. Each share is shown up
+/// to 999%, so the text stays within [`LOAD_SAMPLE`], the room the bar
+/// keeps for it (ui-layer.md, section 3, rule 7).
 pub fn load_text(load: f64, max_load: f64) -> String {
-    format!("load {:.0}% (max {:.0}%)", load * 100.0, max_load * 100.0)
+    let percent = |share: f64| (share * 100.0).clamp(0.0, 999.0);
+    format!("load {:.0}% (max {:.0}%)", percent(load), percent(max_load))
 }
+
+/// The widest load text: the room the stats bar keeps for the load, so a
+/// new reading never moves what is beside it.
+pub const LOAD_SAMPLE: &str = "load 999% (max 999%)";
+
+/// The dropout count as the bar shows it, `dropouts 3`, with `9999+` past
+/// 9999, so the text stays within [`DROPOUTS_SAMPLE`].
+pub fn dropouts_text(dropouts: u64) -> String {
+    if dropouts > 9999 {
+        "dropouts 9999+".to_string()
+    } else {
+        format!("dropouts {dropouts}")
+    }
+}
+
+/// The widest dropout text: the room the stats bar keeps for it.
+pub const DROPOUTS_SAMPLE: &str = "dropouts 9999+";
 
 /// A point in world units.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]

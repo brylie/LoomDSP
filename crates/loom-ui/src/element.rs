@@ -308,6 +308,10 @@ pub(crate) enum Kind {
         /// It is a radio's note, in the panel style's quiet colour when it
         /// sets none of its own.
         quiet: bool,
+        /// Its words come from the runtime's live value table, by its UI
+        /// ID, and `text` is a sample of the widest it shows, which layout
+        /// measures ([`Element::live_text`]).
+        live: bool,
     },
     /// A text field: the app's text, edited in place ([`crate::field`]),
     /// on one line, or on many for a text area.
@@ -541,6 +545,23 @@ impl Element {
         Self::new(Kind::Stack, children.into_iter().collect())
     }
 
+    /// A piece of text whose words move while audio plays, such as a load
+    /// reading: they come from the runtime's live value table, by this
+    /// element's UI ID, which the app writes with
+    /// [`Effects::live_text`](crate::Effects::live_text) (ui-layer.md, section
+    /// 3, rule 7). A new value repaints it and rebuilds no panel. Its size is
+    /// `sample`'s, the widest text it shows, so a new value never moves what
+    /// is around it: the app keeps what it writes within the sample, and a
+    /// debug build checks. Its node's value is the table's text too. It
+    /// needs a key.
+    pub fn live_text(sample: impl Into<String>, style: TextStyle) -> Self {
+        let mut element = Self::text(sample, style);
+        if let Kind::Text { live, .. } = &mut element.kind {
+            *live = true;
+        }
+        element
+    }
+
     /// `text`, set in `style`, on one line.
     pub fn text(text: impl Into<String>, style: TextStyle) -> Self {
         Self::new(
@@ -552,6 +573,7 @@ impl Element {
                 wrap: false,
                 colour: None,
                 quiet: false,
+                live: false,
             },
             Vec::new(),
         )
@@ -590,6 +612,7 @@ impl Element {
                 wrap: true,
                 colour: None,
                 quiet: false,
+                live: false,
             },
             Vec::new(),
         )

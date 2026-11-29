@@ -317,6 +317,9 @@ pub(crate) struct TextPaint<'a> {
     pub(crate) quiet: bool,
     /// A field's placeholder and its colour, shown while it is empty.
     pub(crate) placeholder: Option<(&'a str, Color)>,
+    /// Its words are the live value table's, and `text` is its sample
+    /// ([`crate::Element::live_text`]).
+    pub(crate) live: bool,
 }
 
 /// What a leaf's node holds: a text, or a slot.
@@ -390,6 +393,8 @@ pub(crate) struct TextLeaf {
     colour: Option<Color>,
     /// It is a radio's note.
     quiet: bool,
+    /// Its words are the live value table's ([`crate::Element::live_text`]).
+    live: bool,
     /// It is a text field's: one line, at least one em wide and one line
     /// tall, so an empty field still has room for its caret and a press.
     field: bool,
@@ -879,6 +884,7 @@ impl Layout {
                 field: leaf.field,
                 quiet: leaf.quiet,
                 placeholder: leaf.placeholder.as_ref().map(|(text, colour)| (text.as_str(), *colour)),
+                live: leaf.live,
             }),
             Leaf::Slot { .. } => None,
         }
@@ -991,6 +997,7 @@ impl Layout {
                 wrap,
                 colour,
                 quiet,
+                live,
             } => {
                 links = inline;
                 let leaf = Leaf::Text(TextLeaf {
@@ -1000,6 +1007,7 @@ impl Layout {
                     wrap,
                     colour,
                     quiet,
+                    live,
                     field: false,
                     placeholder: None,
                     line: None,
@@ -1023,6 +1031,7 @@ impl Layout {
                     wrap: many,
                     colour: None,
                     quiet: false,
+                    live: false,
                     field: true,
                     placeholder,
                     line: None,

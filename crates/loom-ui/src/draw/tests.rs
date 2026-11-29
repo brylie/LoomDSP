@@ -524,6 +524,7 @@ fn painted_state(root: Element, hovered: Option<&str>, pressed: Option<&str>, li
         hovered: hovered.as_ref(),
         pressed: pressed.as_ref(),
         scale: 1.0,
+        live: &crate::live::LiveValues::default(),
     };
     let mut recorder = Recorder::default();
     layout.paint(

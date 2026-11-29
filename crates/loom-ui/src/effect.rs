@@ -56,6 +56,8 @@ pub mod names {
     pub const ACCESSIBILITY: &str = "accessibility tree";
     /// [`super::Effect::RenewIds`].
     pub const RENEW_IDS: &str = "renew node IDs";
+    /// [`super::Effect::LiveText`].
+    pub const LIVE_TEXT: &str = "live text";
 }
 
 /// What a clipboard read found (ui-layer.md, section 8, rule 2). A read
@@ -347,6 +349,9 @@ pub enum Effect<M> {
     /// own: what the app replaced whole, as New and Open replace the
     /// canvas's tiles (section 4, rule 4).
     RenewIds(UiId),
+    /// Set the live text the element with this UI ID shows, in the
+    /// runtime's live value table (ui-layer.md, section 3, rule 7).
+    LiveText(UiId, String),
 }
 
 impl<M> Effect<M> {
@@ -368,6 +373,7 @@ impl<M> Effect<M> {
             Self::Quit => names::QUIT,
             Self::Accessibility { .. } => names::ACCESSIBILITY,
             Self::RenewIds(_) => names::RENEW_IDS,
+            Self::LiveText(..) => names::LIVE_TEXT,
         }
     }
 }
@@ -399,6 +405,7 @@ impl<M> fmt::Debug for Effect<M> {
                 .field("changed", &changes.as_ref().map(|changes| changes.nodes.len()))
                 .finish(),
             Self::RenewIds(outer) => f.debug_tuple("RenewIds").field(outer).finish(),
+            Self::LiveText(id, text) => f.debug_tuple("LiveText").field(id).field(text).finish(),
         }
     }
 }
@@ -576,6 +583,15 @@ impl<M> Effects<M> {
     /// rule 4).
     pub fn renew_ids(outer: UiId) -> Self {
         Self::one(Effect::RenewIds(outer))
+    }
+
+    /// Sets the text that the live text element `id` shows
+    /// ([`Element::live_text`](crate::Element::live_text)), in the runtime's
+    /// live value table (ui-layer.md, section 3, rule 7): the element is
+    /// repainted, no panel is rebuilt, and a screen reader hears it at most
+    /// every 250 ms. The same text again changes nothing.
+    pub fn live_text(id: UiId, text: impl Into<String>) -> Self {
+        Self::one(Effect::LiveText(id, text.into()))
     }
 
     /// Give the screen reader the accessibility tree: the `whole` tree, and

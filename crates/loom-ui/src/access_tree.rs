@@ -69,11 +69,12 @@ pub(crate) struct AccessTree {
     /// When the live changes held back by the cap are next sent.
     pub(crate) live_due: Option<Instant>,
     /// What the last build read beyond the turn's own changes: how many
-    /// panel models had changed, and the focused part. A panel changed for
+    /// panel models had changed, the live value table's version, and the
+    /// focused part. A panel changed for
     /// a layout the driver runs outside a turn (`Runtime::parts`), or a
     /// focus move the app was not told of, moves one, and the next send
     /// builds again.
-    pub(crate) built_from: Option<(u64, Option<loom_ui_core::UiId>)>,
+    pub(crate) built_from: Option<(u64, u64, Option<loom_ui_core::UiId>)>,
 }
 
 impl AccessTree {

@@ -40,16 +40,29 @@ impl App {
     /// Adds the bar's panel to the runtime's view, for its slot in the
     /// window's root panel.
     pub(crate) fn bar_panel(&self, view: &mut View) {
-        let bar = Bar {
-            model: self.bars_model(),
+        view.panel_with(stats_id(), Layer::Panels, &self.bar_panel_model(), stats);
+    }
+
+    /// The bar's panel model. The live readings are out of it (ui-layer.md,
+    /// section 3, rule 7): each live item holds the sample of its widest
+    /// text, and its words come from the live value table, which
+    /// `live_readings` fills, so a new reading rebuilds nothing.
+    pub(crate) fn bar_panel_model(&self) -> Bar {
+        let mut model = self.bars_model();
+        for item in &mut model.items {
+            if item.kind == Kind::Live {
+                item.text = live_sample(item.name).to_string();
+            }
+        }
+        Bar {
+            model,
             on: crate::style::ACCENT,
             // The off track's edge and the knob on either track stand out at
             // 3:1 or more (WCAG 2.2, SC 1.4.11; #463): the quiet colour on
             // the panel, and a dark knob, as a check box marks itself.
             off: crate::style::CONTROL_EDGE,
             knob: crate::style::PANEL_FILL,
-        };
-        view.panel_with(stats_id(), Layer::Panels, &bar, stats);
+        }
     }
 
     /// The bar's focus stops in the order Tab meets them: the developer
@@ -141,7 +154,13 @@ fn item(item: &Item) -> Element {
         // hears them at most every 250 ms (ui-layer.md, section 7, rule 7).
         Kind::Live => Access::label(item.text.clone()).live(),
     };
-    let text = Element::text(item.text.clone(), style::BODY_TEXT);
+    // A live item's text is its sample, and its words the live value
+    // table's.
+    let text = if item.kind == Kind::Live {
+        Element::live_text(item.text.clone(), style::BODY_TEXT)
+    } else {
+        Element::text(item.text.clone(), style::BODY_TEXT)
+    };
     let text = match item.tone {
         Some(severity) => text.colour(tone(severity)),
         None => text,
@@ -231,6 +250,31 @@ fn tone(severity: alerts::Severity) -> Color {
         alerts::Severity::Normal => crate::style::QUIET,
         alerts::Severity::Warning => crate::style::WARNING_TEXT,
         alerts::Severity::Alarm => crate::style::ERROR_TEXT,
+    }
+}
+
+/// The widest text of the live item `name`, which the bar keeps room for.
+fn live_sample(name: &str) -> &'static str {
+    match name {
+        "dropouts" => crate::snapshot::DROPOUTS_SAMPLE,
+        _ => crate::snapshot::LOAD_SAMPLE,
+    }
+}
+
+impl App {
+    /// The stats bar's live readings, by the UI ID of the item that shows
+    /// each, for the live value table: the load and the dropouts while
+    /// audio plays, as the snapshot shows them (`bars_model`).
+    pub(crate) fn live_readings(&self) -> loom_ui::Effects<crate::Message> {
+        let mut effects = loom_ui::Effects::none();
+        for item in self.bars_model().items {
+            if item.kind == Kind::Live
+                && let Ok(id) = item.id.parse::<UiId>()
+            {
+                effects.push(loom_ui::Effect::LiveText(id, item.text));
+            }
+        }
+        effects
     }
 }
 
