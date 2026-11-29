@@ -45,7 +45,7 @@ fn the_check_finds_a_dependency_wherever_it_is_declared() {
         [package]
         name = \"x\"
         [dependencies]
-        iced = \"0.14\"
+        toolkit = \"1\"
         [dependencies.loom-core]
         path = \"../loom-core\"
         [target.'cfg(unix)'.dependencies]
@@ -60,7 +60,7 @@ fn the_check_finds_a_dependency_wherever_it_is_declared() {
     assert_eq!(
         user_dependencies(manifest),
         [
-            "dependencies.iced",
+            "dependencies.toolkit",
             "dependencies.loom-core.path",
             "target.'cfg(unix)'.dependencies.libc",
             "build-dependencies.cc",

@@ -119,11 +119,10 @@ fn toolbar_nodes(ui: &mut crate::ui_test::Ui) -> String {
 }
 
 /// The toolbar's nodes at the top level and inside a sub-patch match the
-/// snapshot taken from the toolbar as Iced drew it, before row 2 of plan
-/// 3.2 moved it: the move keeps every name, description, state, and
-/// action. One change is deliberate: the toolbar's role is Toolbar, not
-/// Group, and it is horizontal (the WAI-ARIA toolbar pattern; Brylie's
-/// decision, 2026-11-19). Main's Map toggle (#849) is in the snapshot too.
+/// recorded snapshot: every name, description, state, and action. The
+/// toolbar's role is Toolbar, and it is horizontal (the WAI-ARIA toolbar
+/// pattern; Brylie's decision, 2026-11-19). The Map toggle (#849) is in
+/// the snapshot too.
 /// `LOOM_UPDATE_REFERENCES=1` writes the snapshot.
 #[test]
 fn the_toolbar_nodes_match_the_snapshot() {
@@ -412,8 +411,7 @@ fn a_click_leaves_our_focus_where_it_was() {
 }
 
 /// When the canvas has the keys, a click on a toolbar button takes them
-/// from the focused knob, as a click on Iced's toolbar did on main, and
-/// moves no focus of ours: the next arrow goes back to the canvas and
+/// from the focused knob, and moves no focus of ours: the next arrow goes back to the canvas and
 /// moves the selected tile.
 #[test]
 fn a_click_takes_the_keys_from_a_knob_back_to_the_canvas() {

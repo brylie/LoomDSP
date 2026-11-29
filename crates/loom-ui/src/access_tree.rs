@@ -1,5 +1,5 @@
 //! The whole accessibility tree, as the runtime builds and sends it
-//! (ui-layer.md, section 7; plan for leaving Iced, P6).
+//! (ui-layer.md, section 7).
 //!
 //! The runtime keeps the window's one table of node IDs, builds the tree
 //! from every laid-out panel and every custom element's nodes, and hands

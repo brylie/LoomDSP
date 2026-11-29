@@ -62,8 +62,8 @@ impl HistoryBlock {
 
 /// The field Tab moves to from `current`, wrapping at the ends, or `None`
 /// when `current` is not one of `fields`. Not the next element anywhere in
-/// the window, as Iced's `focus_next` would give: Tab stays in its view, so
-/// it never goes behind an open overlay (panels.md).
+/// the window: Tab stays in its view, so it never goes behind an open
+/// overlay (panels.md).
 pub(crate) fn field_after(fields: &[UiId], current: &UiId, backwards: bool) -> Option<UiId> {
     let at = fields.iter().position(|field| field == current)?;
     let step = if backwards { fields.len() - 1 } else { 1 };

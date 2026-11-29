@@ -946,8 +946,7 @@ fn the_runtime_sends_nothing_after_the_screen_reader_leaves() {
 /// A screen reader that starts listening is the runtime's to answer: the
 /// app's default `App::accessibility_event` wants no message, so no update
 /// runs, and the runtime sends the window's tree itself once the window is
-/// laid out, with the window as its root and its focus (section 7; plan for
-/// leaving Iced, P6).
+/// laid out, with the window as its root and its focus (section 7).
 #[test]
 fn the_runtime_answers_a_screen_reader_that_starts() {
     let mut runtime = Runtime::new(

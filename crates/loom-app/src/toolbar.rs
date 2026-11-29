@@ -1,8 +1,7 @@
 //! The toolbar as plain data: what each button says, whether it works, and
-//! its hover text, and the toolbar's panel, which `loom-ui` draws from it
-//! (plan for leaving Iced, step 3.2, row 2). The panel's elements give the
-//! toolbar's nodes too, and the UI snapshot reads the same model, so they
-//! cannot disagree (`docs/design/ui-layer.md`, section 7, rule 1).
+//! its hover text, and the toolbar's panel, which `loom-ui` draws from it.
+//! The panel's elements give the toolbar's nodes too, and the UI snapshot
+//! reads the same model, so they cannot disagree (`docs/design/ui-layer.md`, section 7, rule 1).
 
 use crate::style::{self, Role as ButtonRole};
 use crate::{App, FileAction, Message, learn, settings};
@@ -208,7 +207,7 @@ pub(crate) struct Panel {
     pub(crate) model: Model,
     /// The patch name it shows first, with `* ` while it is unsaved.
     pub(crate) title: String,
-    /// The rule under it, in `style::EDGE`, as Iced's was.
+    /// The rule under it, in `style::EDGE`.
     pub(crate) rule: Color,
 }
 

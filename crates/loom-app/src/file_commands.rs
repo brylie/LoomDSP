@@ -466,8 +466,7 @@ impl App {
         // whole patch.
         self.frame_key += 1;
         self.meter = bench::FrameMeter::default();
-        // A part of the old patch's inspector, the runtime's since plan
-        // 3.2, row 4d, lets go of the focus too, as Iced's field did, so
+        // A part of the old patch's inspector lets go of the focus too, so
         // the runtime does not move it to the new inspector's first stop
         // and the canvas holds the keys of the new patch.
         if self

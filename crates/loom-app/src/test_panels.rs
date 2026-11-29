@@ -1,6 +1,6 @@
 //! `loom-ui` panels a test adds to the window, to check routing and drawing
-//! between the app's own panels and a test's (plan for leaving Iced, step
-//! 3.1). Empty outside tests, so the app shows no extra panel.
+//! between the app's own panels and a test's. Empty outside tests, so the
+//! app shows no extra panel.
 
 use crate::Message;
 use loom_ui_core::UiId;

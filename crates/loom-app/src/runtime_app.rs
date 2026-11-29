@@ -1,6 +1,6 @@
 //! The app as `loom_ui::Runtime` runs it: the `loom_ui::App` trait,
 //! implemented by the app itself (ui-layer.md, section 2, the end of the
-//! bridge; plan for leaving Iced, step P4).
+//! bridge).
 //!
 //! Each method reads the app and gives the runtime a value or a message;
 //! only `update` changes it. The canvas is a custom element
@@ -198,8 +198,8 @@ impl loom_ui::App for App {
         }
         let event = Event::Key(key.clone());
         let mut messages = vec![Message::Key(key.clone())];
-        // A shortcut the focused part left reaches the canvas too, as it
-        // did on Iced, where the canvas heard every key: paste at the
+        // A shortcut the focused part left reaches the canvas too, so the
+        // canvas's shortcuts work from anywhere in the window: paste at the
         // pointer, the zoom reset, select all. With nothing focused the
         // canvas, the window's home, has had it already.
         if let KeyEvent::Pressed { modifiers, .. } = key

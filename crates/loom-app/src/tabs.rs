@@ -69,8 +69,7 @@ struct Panel {
     looks: TabLooks,
 }
 
-/// The colours of the tabs, as Iced's tab style drew them (visual-system.md,
-/// Tabs): the open one filled and bordered, the others quiet text that
+/// The colours of the tabs (visual-system.md, Tabs): the open one filled and bordered, the others quiet text that
 /// fills under the pointer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct TabLooks {
@@ -176,7 +175,7 @@ pub(crate) fn content_id() -> UiId {
     crate::chrome::window_id().with("content")
 }
 
-/// The row of tabs, as tall as Iced's was (`style::RIGHT_TABS_HEIGHT`): a
+/// The row of tabs, `style::RIGHT_TABS_HEIGHT` tall: a
 /// tab list named "Right panel", one stop with arrows inside (the WAI-ARIA
 /// Tabs pattern).
 fn build(panel: &Panel) -> Element {

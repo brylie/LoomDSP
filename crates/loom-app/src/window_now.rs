@@ -2,8 +2,6 @@
 //! update: the canvas's live view, its typed field, and the field that has
 //! the keys.
 //!
-//! On Iced these lived in its widgets, so the app asked the window and the
-//! answer came on a later turn (window questions, gone in phase 4, P4).
 //! The runtime holds them, and an update's context reads them, so the app
 //! keeps them for the update that needs them: Tab between fields and a
 //! shortcut read the focus in the key's own turn (ui-layer.md, section 6,

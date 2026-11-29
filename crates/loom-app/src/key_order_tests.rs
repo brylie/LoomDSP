@@ -1,11 +1,9 @@
 //! The key order of ui-layer.md, section 6, rule 6, step by step, through
 //! the `Ui` harness and so through the same runtime and bridge as the
-//! window. One test per step. Phase 4 changes who delivers the keys (plan
-//! steps P2 and P4), and these tests must pass unchanged before and after:
-//! a change to what they assert is a change to the order.
+//! window. One test per step: a change to what they assert is a change to
+//! the order.
 //!
-//! Step 4 is retired (rule 6, "The order once Iced's listeners go"), so it
-//! has no test.
+//! Step 4 is retired (section 6, rule 6), so it has no test.
 
 use crate::ui_test::{Ui, key_press};
 use crate::{FileAction, Message};

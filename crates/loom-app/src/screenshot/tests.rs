@@ -19,8 +19,8 @@ fn example_app(name: &str) -> crate::App {
     crate::snapshot::headless(&args).expect("example patch")
 }
 
-/// A window image shows enabled buttons as enabled: on Iced, a capture
-/// before the first redraw showed every button as disabled (#460). The toolbar also follows its button roles: no
+/// A window image shows enabled buttons as enabled, also in a capture
+/// before the first redraw (#460). The toolbar also follows its button roles: no
 /// primary button while MIDI learn is off, and Panic in danger red
 /// (visual-system.md, Toolbar).
 #[test]

@@ -1,8 +1,8 @@
 //! The breadcrumb: "Patch", then one entry per level of the sub-patch
 //! shown, with "›" between them, each a plain button that opens its level
 //! ([sub-patches](../../../docs/design/sub-patches.md)). It shows only
-//! inside a sub-patch. `loom-ui` draws it (plan for leaving Iced, step 3.2,
-//! row 2), in a slot under the toolbar's in the window's root panel
+//! inside a sub-patch. `loom-ui` draws it, in a slot under the toolbar's in
+//! the window's root panel
 //! (`chrome.rs`), and its elements give its nodes: a "Patch levels" group
 //! with the open level marked current (ui-layer.md, section 7).
 
@@ -39,7 +39,7 @@ pub(crate) struct Panel {
     pub(crate) crumbs: Vec<Crumb>,
     /// The colour of the "›" between entries.
     pub(crate) separator: Color,
-    /// The rule under it, in `style::EDGE`, as Iced's was.
+    /// The rule under it, in `style::EDGE`.
     pub(crate) rule: Color,
 }
 

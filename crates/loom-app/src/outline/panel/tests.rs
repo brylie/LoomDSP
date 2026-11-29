@@ -170,7 +170,7 @@ fn no_two_outline_rows_share_a_key_in_any_example() {
 }
 
 /// A long row wraps onto more lines inside the column rather than running
-/// past the tree's right edge, as Iced's rows did. That its box has room
+/// past the tree's right edge. That its box has room
 /// for every line it paints is `loom-ui`'s to check
 /// (`wrapping_text_is_measured_inside_its_padding_and_border`).
 #[test]

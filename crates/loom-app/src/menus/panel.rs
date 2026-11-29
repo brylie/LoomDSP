@@ -16,17 +16,17 @@ use loom_ui::{Element, Layer, Length, Placement, View};
 use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
 
 /// The width of the tile menu, in logical pixels: its items' 200 and the
-/// menu's padding, as Iced drew it.
+/// menu's padding.
 const TILE_MENU_WIDTH: f32 = 208.0;
 
 /// The room inside a placed menu's border, around its rows.
 const MENU_PADDING: f32 = 4.0;
 
-/// The width of the cable picker, in logical pixels, as Iced drew it.
+/// The width of the cable picker, in logical pixels.
 const CABLE_MENU_WIDTH: f32 = 270.0;
 
-/// The most height the cable picker takes, in logical pixels, as Iced drew
-/// it: a longer list scrolls inside it.
+/// The most height the cable picker takes, in logical pixels: a longer
+/// list scrolls inside it.
 const CABLE_MENU_HEIGHT: f32 = 350.0;
 
 /// How many rows Page Up and Page Down move in the cable picker: about as

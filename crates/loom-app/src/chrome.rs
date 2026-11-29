@@ -1,6 +1,5 @@
-//! The window's root panel and the parts around the canvas (plan for
-//! leaving Iced, step 3.2, rows 1 and 2, and step P4; ui-layer.md, section
-//! 2, the end of the bridge).
+//! The window's root panel and the parts around the canvas (ui-layer.md,
+//! section 2, the end of the bridge).
 //!
 //! One root panel, `window`, fills the window and holds, top to bottom, the
 //! toolbar's slot, the breadcrumb's (inside a sub-patch only), a row of the
@@ -310,10 +309,9 @@ struct Shape {
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
 /// canvas's slot with a rule beside the right column, a rule over the bar,
-/// and the bar's slot. The column is at the right edge, as wide as Iced's
-/// was: the tabs' slot (plan 3.2, row 4e), then the content's slot, which
-/// holds the open tab's panel. The rules are 1 px in the edge colour, as
-/// Iced drew them.
+/// and the bar's slot. The column is at the right edge: the tabs' slot,
+/// then the content's slot, which holds the open tab's panel. The rules
+/// are 1 px in the edge colour.
 fn root(shape: &Shape) -> Element {
     let slot = |id: UiId, height: f32| Element::slot(id).width(Length::FILL).height(Length::Fixed(height));
     let mut parts = vec![slot(crate::toolbar::toolbar_id(), style::TOOLBAR_HEIGHT)];

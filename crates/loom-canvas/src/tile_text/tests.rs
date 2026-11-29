@@ -96,8 +96,8 @@ fn resized_port_labels_follow_port_positions() {
 /// move toward empty space, but its centre stays over its widget.
 #[test]
 fn captions_are_centred_on_their_widgets() {
-    // #92: captions were anchored at the widget's left edge, and Iced
-    // centred them on it.
+    // #92: a caption is centred on its widget, not anchored at the
+    // widget's left edge.
     let module = module();
     for item in items(&module) {
         if let TextKind::Caption(index) = item.kind {

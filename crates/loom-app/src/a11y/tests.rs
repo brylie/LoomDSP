@@ -2681,9 +2681,8 @@ fn a_drives_line_keeps_its_node_when_one_before_it_goes() {
 
 /// One Increment on the inspector's Cutoff slider moves as far as one on
 /// the tile's Cutoff knob: 1% of travel. Each steps as its own arrow key
-/// does (section 7, rule 5). Brylie chose 1% for both (2026-11-11); Iced's
-/// slider shared one step between its keys and a drag, so it kept 0.1%
-/// until our own slider separated them, in plan 3.2, row 4d.2.
+/// does (section 7, rule 5). Brylie chose 1% for both (2026-11-11). The
+/// slider's key step is its own, apart from its drag step.
 #[test]
 fn the_inspector_slider_steps_as_the_tile_knob() {
     let (mut ui, module, knob) = ui_with_filter();

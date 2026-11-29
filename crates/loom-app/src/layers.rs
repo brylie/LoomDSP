@@ -1,5 +1,5 @@
 //! The window's layers on `loom-ui`'s shell: the app draws every frame
-//! itself (ui-layer.md, section 9, rule 8; plan for leaving Iced, step P4).
+//! itself (ui-layer.md, section 9, rule 8).
 //!
 //! The shell owns the window, the GPU, the runtime, and the redraw rule.
 //! These layers draw a frame through [`WindowPainter`] (`drawing.rs`), the

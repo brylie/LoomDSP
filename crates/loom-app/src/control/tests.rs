@@ -3219,7 +3219,7 @@ fn a_pointer_command_aims_a_module_target_at_the_canvas() {
 
 /// `locate` finds a breadcrumb entry and a toolbar button by UI ID, from
 /// the runtime's layout, where the window's root panel puts them
-/// (control-channel.md; plan for leaving Iced, step 3.2, row 2).
+/// (control-channel.md).
 #[test]
 fn locate_finds_the_toolbar_and_the_breadcrumb_by_ui_id() {
     let mut ui = crate::ui_test::Ui::open("nested-subtractive.ron");
@@ -3459,8 +3459,8 @@ fn a_scripted_tab_moves_the_focus_as_a_real_one_in_help_and_the_chooser() {
 /// (UX review of #900, finding 1; control-channel.md). Shift+Tab from
 /// Authors, the column's first stop, goes to the top run, as designed.
 /// The harness has its own bridge, so it never meets the live window's
-/// scripted-key race (a key Iced heard before the runtime's turn), which
-/// has its own fix: this test is no proof of that one.
+/// scripted-key race (a scripted key that arrives before the runtime's
+/// turn), which has its own fix: this test is no proof of that one.
 #[test]
 fn a_scripted_tab_after_a_click_stays_in_the_column() {
     use crate::inspector::ids;

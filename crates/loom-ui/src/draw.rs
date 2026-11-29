@@ -653,7 +653,7 @@ fn paint_mark(bounds: Rect, selected: bool, painter: &mut dyn TextPainter, style
 }
 
 /// The thickness of a check box's border, in logical pixels (section 5,
-/// rule 17), as Iced's check box drew it.
+/// rule 17).
 const CHECK_BORDER: f32 = 1.0;
 
 /// The radius of a check box's corners, in logical pixels.
@@ -742,8 +742,7 @@ fn paint_slider(bounds: Rect, slider: &crate::slider::Slider, painter: &mut dyn 
         style.primary,
         THUMB / 2.0,
     ));
-    // The ghost mark, over the thumb: a hollow ring in the text colour,
-    // as Iced's inspector drew it.
+    // The ghost mark, over the thumb: a hollow ring in the text colour.
     if let Some(ghost) = slider.ghost_position() {
         let at = thumb_centre(bounds, ghost);
         painter.quad(Quad {
@@ -760,7 +759,7 @@ fn paint_slider(bounds: Rect, slider: &crate::slider::Slider, painter: &mut dyn 
 }
 
 /// The size of a slider's ghost mark, in logical pixels (section 5, rule
-/// 16), as Iced's inspector drew it.
+/// 16).
 const GHOST: f32 = 10.0;
 
 /// The width of a ghost mark's ring, in logical pixels.

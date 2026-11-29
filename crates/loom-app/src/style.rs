@@ -25,26 +25,24 @@ pub const SWITCH: f32 = 14.0;
 pub const STATS_BAR_HEIGHT: f32 = 24.0;
 
 /// How high the toolbar is, its rule included, in logical pixels: the
-/// panel and its slot in the root panel. Iced's toolbar was 38.9 high with a 1 px rule; whole pixels,
+/// panel and its slot in the root panel. The rule is 1 px. Whole pixels,
 /// since the runtime's layout rounds to them.
 pub const TOOLBAR_HEIGHT: f32 = 40.0;
 
 /// How high the right column's row of tabs is, in logical pixels: the
-/// row, and the space the root panel leaves above the inspector's slot
-/// (plan 3.2, row 4d). Iced's row was 36.9: a 13 px
-/// label at a line height of 1.3, with 4 px of padding in each tab and 6 px
-/// around the row.
+/// row, and the space the root panel leaves above the inspector's slot:
+/// a 13 px label at a line height of 1.3, with 4 px of padding in each tab
+/// and 6 px around the row, rounded to whole pixels.
 pub const RIGHT_TABS_HEIGHT: f32 = 37.0;
 
 /// How wide the right column is, its inspector, matrix, and outline.
 pub const RIGHT_COLUMN_WIDTH: f32 = 280.0;
 
 /// How high the breadcrumb is, its rule included, inside a sub-patch. At
-/// the top level it takes no height. Iced's was 30.9 with a 1 px rule.
+/// the top level it takes no height.
 pub const BREADCRUMB_HEIGHT: f32 = 32.0;
 
-/// The room around a button's label: 5 above and below, 10 at the sides,
-/// as Iced's buttons had.
+/// The room around a button's label: 5 above and below, 10 at the sides.
 pub const BUTTON_PADDING: loom_ui::Padding = loom_ui::Padding::symmetric(5.0, 10.0);
 
 /// The space between buttons side by side: within a toolbar group, and
@@ -63,8 +61,8 @@ pub const RULE: f32 = 1.0;
 /// in [`ERROR_TEXT`], 5.06:1 on the panel (#463).
 pub const INVALID_BORDER: f32 = 2.0;
 
-/// The line height of the app's text, as a multiple of its size: Iced's
-/// default, kept for text `loom-ui` draws.
+/// The line height of the app's text, as a multiple of its size, for all
+/// text `loom-ui` draws.
 const LINE_HEIGHT: f32 = 1.3;
 
 /// [`BODY`] text, for `loom-ui` elements.
@@ -81,7 +79,7 @@ pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     weight: loom_ui_core::Weight::Regular,
 };
 
-/// Help's widest box, in logical pixels, as Iced drew it.
+/// Help's widest box, in logical pixels.
 pub const HELP_WIDTH: f32 = 720.0;
 
 /// [`CONTROL`] text, for `loom-ui` elements.
@@ -99,21 +97,19 @@ pub const TITLE_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
 };
 
 /// The wash over the window behind a dialog (visual-system.md, Overlays):
-/// black at 40%, as Iced's question had.
+/// black at 40%.
 pub const SCRIM: loom_ui_core::Color = loom_ui_core::Color::rgba(0.0, 0.0, 0.0, 0.4);
 
-/// The corner radius of a dialog's box, as Iced's box had
-/// (visual-system.md, Overlays).
+/// The corner radius of a dialog's box (visual-system.md, Overlays).
 pub const OVERLAY_RADIUS: f32 = 2.0;
 
 /// The width of the question's box, in logical pixels.
 pub const QUESTION_WIDTH: f32 = 460.0;
 
-/// The width of the licence chooser's box, in logical pixels, as Iced
-/// drew it.
+/// The width of the licence chooser's box, in logical pixels.
 pub const CHOOSER_WIDTH: f32 = 560.0;
 
-/// The licence chooser's tallest box, in logical pixels, as Iced drew it.
+/// The licence chooser's tallest box, in logical pixels.
 /// A shorter window shrinks it, and its body scrolls.
 pub const CHOOSER_HEIGHT: f32 = 720.0;
 
@@ -139,7 +135,7 @@ pub const PORT_GROUP_GAP: f32 = 8.0;
 /// gap after it, 6 (`loom-ui`'s `Element::radio`).
 pub const RADIO_INDENT: f32 = 20.0;
 
-/// The room inside a text field around its text, as Iced's field had.
+/// The room inside a text field around its text.
 pub const FIELD_PADDING: f32 = 5.0;
 
 /// The corner radius of a menu's box (visual-system.md, Overlays,
@@ -155,7 +151,7 @@ pub const MENU_BORDER: f32 = 1.0;
 pub const MENU_ITEM_RADIUS: f32 = 3.0;
 
 /// The corner radius of a browser's text field (visual-system.md,
-/// Overlays, `BROWSER_FIELD`), as Iced's text input drew it.
+/// Overlays, `BROWSER_FIELD`).
 pub const FIELD_RADIUS: f32 = 4.0;
 
 /// The corner radius of a family swatch beside a module browser row's
@@ -169,7 +165,7 @@ pub const TAG_BORDER: f32 = 1.0;
 pub const TAG_RADIUS: f32 = 4.0;
 
 /// The shadow under a menu (visual-system.md, Overlays): black at 35%,
-/// 4 logical pixels down, with a 12 pixel blur, as Iced's menu had.
+/// 4 logical pixels down, with a 12 pixel blur.
 pub const MENU_SHADOW: loom_ui::ShadowStyle = loom_ui::ShadowStyle {
     colour: loom_ui_core::Color::rgba(0.0, 0.0, 0.0, 0.35),
     offset: loom_ui_core::Vector { x: 0.0, y: 4.0 },
@@ -188,11 +184,9 @@ pub const HEADING_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
 /// stats bar, menus, fields, and the module browser. `#22242A`. The canvas
 /// has its own background (`loom_canvas::Palette`).
 ///
-/// This and the shades below were Iced's: its theme worked them out from
-/// the app's six palette colours. They were recorded on 2026-11-27 by
-/// printing each value the running app used, as exact `f32`s, not by
-/// reading how Iced works them out (ADR-0018), so the look did not move
-/// when the theme went (plan for leaving Iced, phase 4, P3).
+/// This and the shades below come from the app's six palette colours.
+/// They were recorded on 2026-11-27 from the running app, as exact
+/// `f32`s, not derived from another toolkit's palette code (ADR-0018).
 pub const PANEL_FILL: loom_ui_core::Color = hex(0x22242A);
 
 /// The body text colour on the panels, `#E6E8EE`. Not to be confused with
@@ -219,8 +213,7 @@ pub const CARD_BORDER: loom_ui_core::Color = loom_ui_core::Color { a: 0.5, ..EDG
 
 /// The fill behind selected text in a field, and behind an inspector row
 /// lit as a drop target: a dark, muted amber, `#7A5520`, so [`TEXT`] on
-/// it keeps 5.45:1 (WCAG 2.2, SC 1.4.3; #463). Iced's weak primary, which
-/// it replaces, gave 2.54:1.
+/// it keeps 5.45:1 (WCAG 2.2, SC 1.4.3; #463).
 pub const SELECTION: loom_ui_core::Color = hex(0x7A5520);
 
 /// The edge of a text field and of a select: their only boundary, so it
@@ -229,9 +222,8 @@ pub const SELECTION: loom_ui_core::Color = hex(0x7A5520);
 /// that identifies it; #463). The quiet colour: 7.12:1 on [`PANEL_FILL`].
 pub const FIELD_EDGE: loom_ui_core::Color = QUIET;
 
-/// Quiet text: details, IDs, and the title of a closed tab. Iced's own
-/// secondary text colour is 4.27:1 on the panels, under the 4.5:1 that
-/// WCAG asks for, so the app uses this instead (a test checks it).
+/// Quiet text: details, IDs, and the title of a closed tab. It keeps the
+/// 4.5:1 on the panels that WCAG asks for (a test checks it).
 pub const QUIET: loom_ui_core::Color = loom_ui_core::Color::rgb(0.66, 0.69, 0.75);
 /// An unchecked switch's edge, and a choice's border on hover.
 pub const CONTROL_EDGE: loom_ui_core::Color = QUIET;
@@ -478,8 +470,8 @@ pub const DIALOG: DialogLook = DialogLook {
 };
 
 /// How a text field `loom-ui` draws looks: a box in the window's base
-/// colour with a border in its strong colour and a corner of 2, as Iced's
-/// field looked (visual-system.md).
+/// colour with a border in its strong colour and a corner of 2
+/// (visual-system.md).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FieldLook {
     /// The box's fill.
@@ -572,7 +564,7 @@ pub const HIGHLIGHTED_ROW: RowLook = RowLook {
 
 /// How a select of the runtime's looks, and its open list (ui-layer.md,
 /// section 5, rule 18): the box in [`PANEL_FILL`] with a 1 px outline in
-/// [`EDGE`], as Iced's pick list was; the list in
+/// [`EDGE`]; the list in
 /// the floating panel's look with the menu's shadow, and the highlighted
 /// option in the highlighted row's fill. The mark is the text colour, so it
 /// keeps 3:1 against the box (WCAG 2.2, SC 1.4.11).

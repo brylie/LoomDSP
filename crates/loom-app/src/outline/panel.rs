@@ -68,7 +68,7 @@ struct Jumps {
     looks: RowLooks,
 }
 
-/// The colours of a row, as Iced's tab style drew it: the current row
+/// The colours of a row, as the tabs' style draws them: the current row
 /// filled and bordered, the others quiet text that fills under the
 /// pointer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -201,7 +201,7 @@ fn tree(panel: &Tree) -> Element {
 }
 
 /// One row: a tree item, its mark, and its name, wrapped to the column's
-/// width as Iced's rows were. The current row is the tree's one stop.
+/// width. The current row is the tree's one stop.
 fn tree_row(panel: &Tree, row: &Row) -> Element {
     let current = panel.current.as_ref() == Some(&row.id);
     let mark = match row.expanded {

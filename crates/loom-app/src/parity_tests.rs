@@ -1,9 +1,7 @@
 //! The recorders for the parity gates of a change that moves who draws or
-//! routes the window, such as plan step P4 of leaving Iced
-//! (docs/dev/leaving-iced-plan.md, Parity gates). Each writes what the
-//! window shows in one view, through the `Ui` harness, so the same code
-//! records the tree before a change and after it, and the two can be
-//! compared file by file.
+//! routes the window. Each writes what the window shows in one view,
+//! through the `Ui` harness, so the same code records the tree before a
+//! change and after it, and the two can be compared file by file.
 //!
 //! They are `#[ignore]`d and write files, so they run only by hand:
 //!

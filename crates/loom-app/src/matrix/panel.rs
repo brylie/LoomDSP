@@ -635,7 +635,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         Element::select(Select::new(name, options, at, looks.cell).in_cell())
     };
     // Source and Target take the room left and may narrow below their
-    // label, which they cut, as Iced's pick lists did: a long name, or a
+    // label, which they cut: a long name, or a
     // wider system font, never pushes Polarity or × past the column.
     let narrowing = |element: Element| element.width(Length::FILL).min_width(0.0).clip();
     let mut target = narrowing(cell("Target", panel.targets.clone(), card.target)).key("target");
@@ -685,7 +685,8 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL),
         Element::row([
-            // One percent a drag step, as Iced's slider stepped.
+            // One percent of the depth a step: the slider's travel spans
+            // depth -1 to 1.
             Element::slider(
                 Slider::new((row.depth + 1.0) / 2.0)
                     .centred()

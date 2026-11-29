@@ -1,8 +1,7 @@
 //! A module's, an unknown module's, and a slot's inspector as `loom-ui`
-//! elements (plan 3.2, row 4d.2), drawn from the same rows as the UI
-//! snapshot. Every part's UI ID follows the nesting on screen: an ID under
-//! another is inside it (ui-layer.md, section 4). Where Iced's IDs did not,
-//! they moved (the 4d.2 rename table): the mapping line is
+//! elements, drawn from the same rows as the UI snapshot. Every part's UI
+//! ID follows the nesting on screen: an ID under another is inside it
+//! (ui-layer.md, section 4). So the mapping line is
 //! `<row>/midi/line/…`, its settings `<row>/midi/settings/…`, Add
 //! modulation and its sources `<row>/modulation/…`, a choice's radios
 //! `<row>/value/<choice>`, and a slot's part-only rows
@@ -45,7 +44,7 @@ pub(super) struct Shown {
 /// the keys back to the canvas, as from the toolbar.
 const ESCAPE: [loom_ui_core::Key; 1] = [loom_ui_core::Key::Escape];
 
-/// The width of a parameter's value field, as Iced's was.
+/// The width of a parameter's value field.
 const VALUE_FIELD_WIDTH: f32 = 84.0;
 
 /// The width of a MIDI range field.
@@ -60,7 +59,7 @@ const RANGE_SELECT_WIDTH: f32 = 96.0;
 /// The width of a modulation card's depth text.
 const DEPTH_TEXT_WIDTH: f32 = 40.0;
 
-/// A column whose children start at its left edge, as Iced's did: a part
+/// A column whose children start at its left edge: a part
 /// that fills the width still fills it, and a button or a select that
 /// takes its own width keeps it, not stretched across the column.
 fn col(children: impl IntoIterator<Item = Element>) -> Element {

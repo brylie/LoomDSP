@@ -1,6 +1,5 @@
 //! One frame of the window, drawn by the app's own renderers (ui-layer.md,
-//! section 9, rule 8, "the order with no Iced"; plan for leaving Iced,
-//! step P4).
+//! section 9, rule 8).
 //!
 //! The window, its captures, the `Ui` harness's captures, and
 //! `--screenshot-window` all draw through [`WindowPainter::draw`], each
@@ -120,8 +119,8 @@ impl WindowPainter {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        // The background in raw components, as Iced's clear
-                        // was: the colours are the bytes to show.
+                        // The background in raw components: the colours are
+                        // the bytes to show.
                         load: wgpu::LoadOp::Clear(wgpu::Color {
                             r: f64::from(r),
                             g: f64::from(g),

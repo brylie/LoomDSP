@@ -16,8 +16,7 @@
 //! when a newer watcher of that kind runs by then. While as many
 //! as the outlet holds are in flight, a send is refused as full, and the
 //! thread sends fresh values next time. So a busy UI never meets a backlog
-//! of stale meter readings, as with the bounded channels Iced's
-//! subscriptions used.
+//! of stale meter readings.
 //!
 //! What a watcher reads can change while it runs, such as the lights on
 //! screen after a pan. The app hands it a [`Watched`] value, sets the new

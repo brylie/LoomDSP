@@ -1,11 +1,10 @@
 //! The audio watcher: reads the audio callback stats off the UI thread, and
 //! wakes the UI only when something it shows or acts on changes (#90).
 //!
-//! On Iced every message redrew the window, so a timer that sent the UI a
-//! message twice a second, to keep the stats bar fresh, drew two frames a
-//! second in an idle patch (`docs/design/panels.md`, Redraw). This thread
-//! reads the same numbers and sends a message only when the stats bar would
-//! show something new, or when the audio callbacks stop
+//! A timer that sent the UI a message twice a second, to keep the stats bar
+//! fresh, would wake an idle patch for nothing (`docs/design/panels.md`,
+//! Redraw). This thread reads the numbers and sends a message only when
+//! the stats bar would show something new, or when the audio callbacks stop
 //! (`docs/design/device-changes.md`, Audio device loss).
 
 use crate::alerts::{GrowthAlarm, Severity};

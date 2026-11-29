@@ -1,13 +1,12 @@
 //! The app's timers and frames as deadlines (ui-layer.md, section 2,
 //! rule 8).
 //!
-//! Each [`Timer`] runs while a condition on the app's state holds, as each
-//! of Iced's `time::every` and `window::frames` subscriptions did. [`Timers`]
-//! keeps the time each one is next due. After every update,
+//! Each [`Timer`] runs while a condition on the app's state holds.
+//! [`Timers`] keeps the time each one is next due. After every update,
 //! [`App::sync_timers`] starts the timers whose condition now holds, a
 //! period from now, and stops the rest; the message a timer sends moves it
-//! on by one period from when it was due (a fixed rate, as `time::every`
-//! ticked). `App::next_deadline` gives the runtime the earliest,
+//! on by one period from when it was due (a fixed rate, so a late tick
+//! does not shift the ones after it). `App::next_deadline` gives the runtime the earliest,
 //! and the shell wakes the loop then.
 //!
 //! The frames that run work in `update` (`Frame` while measuring,
@@ -176,8 +175,8 @@ impl Timers {
 }
 
 impl App {
-    /// Starts and stops each timer by what the app's state says now, as
-    /// the conditions on Iced's timer subscriptions did. Nothing runs before
+    /// Starts and stops each timer by what the app's state says now.
+    /// Nothing runs before
     /// the window opens ([`Message::StartWatching`]), so no timer sends a
     /// test a message it did not ask for.
     pub(crate) fn sync_timers(&mut self, now: Instant) {

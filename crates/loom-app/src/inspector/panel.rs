@@ -27,8 +27,7 @@ use loom_ui_core::{Color, Key, KeyEvent, UiId};
 const TAG_KEYS: [Key; 5] = [Key::Left, Key::Right, Key::Home, Key::End, Key::Escape];
 
 /// The key each of patch info's stops takes first: Escape gives the keys
-/// back to the canvas, as from the toolbar, and from a field, as Iced's
-/// text box did.
+/// back to the canvas, as from the toolbar, and from a field.
 const ESCAPE: [Key; 1] = [Key::Escape];
 
 /// The UI ID of the inspector's panel.
@@ -335,12 +334,12 @@ fn build(panel: &Panel) -> Element {
     scroll(content, Some(key.into()), &label)
 }
 
-/// The room around the column's content, in logical pixels, as Iced's
-/// was: on the right, the scrollbar's gutter takes most of it.
+/// The room around the column's content, in logical pixels: on the right,
+/// the scrollbar's gutter takes most of it.
 const CONTENT_PADDING: f32 = 12.0;
 
-/// `content` in the column's scroll container, keyed `key`, padded as
-/// Iced's was, and filling the slot. The container keeps its scrollbar's
+/// `content` in the column's scroll container, keyed `key`, padded by
+/// [`CONTENT_PADDING`], and filling the slot. The container keeps its scrollbar's
 /// gutter whether it scrolls or not, so nothing moves when it starts to;
 /// the right padding gives that room back, so the margins match.
 fn scroll(content: Element, key: Option<loom_ui_core::IdKey>, label: &str) -> Element {
@@ -361,7 +360,7 @@ fn scroll(content: Element, key: Option<loom_ui_core::IdKey>, label: &str) -> El
 }
 
 /// Patch info (patch-metadata.md, Patch info), then the hints and
-/// Keyboard shortcuts, as Iced drew them.
+/// Keyboard shortcuts.
 fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     let quiet = |words: &'static str| Element::text(words, style::BODY_TEXT).colour(looks.quiet);
     let field = |element: Element| {

@@ -143,9 +143,9 @@ impl App {
     /// The message for a slider of the rows in `phase` of its gesture. Only
     /// a move writes: every change of position comes as one. The start
     /// writes nothing, so a depth off the percent grid is not rounded
-    /// before the slider moves, and the end only closes the undo step, as
-    /// Iced's slider's release did, so it never writes the last position
-    /// over a value MIDI set since (CodeRabbit on #900).
+    /// before the slider moves, and the end only closes the undo step, so
+    /// it never writes the last position over a value MIDI set since
+    /// (CodeRabbit on #900).
     pub(crate) fn inspector_slid(&self, id: &UiId, position: f32, phase: SlidePhase) -> Option<crate::Message> {
         let moved = self.inspector_slid_to(id, position)?;
         match phase {
@@ -280,8 +280,8 @@ impl App {
 
     /// Whether a screen reader's SetValue on the field `id` is the app's to
     /// carry out: a field of a module's, an unknown module's, or a slot's
-    /// rows, whose item commits the value it is given, as Iced's did (a
-    /// typed value, a mapping's range ends, a label). The runtime would
+    /// rows, whose item commits the value it is given (a typed value, a
+    /// mapping's range ends, a label). The runtime would
     /// only make a draft of it. Patch info's fields are the runtime's.
     pub(crate) fn inspector_commits_set_value(&self, id: &UiId) -> bool {
         if !self.inspector_owns() || !id.is_under(&super::inspector_id()) {

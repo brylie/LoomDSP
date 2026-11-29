@@ -1,5 +1,5 @@
 //! The patch canvas as a custom element of the runtime's (ui-layer.md,
-//! section 9; plan for leaving Iced, step P4).
+//! section 9).
 //!
 //! The canvas is a panel of its own, `canvas`, in a slot of the window's
 //! root panel (`chrome.rs`): one custom element, whose UI ID is the
@@ -10,32 +10,34 @@
 //!
 //! Each call builds the canvas's model from the app ([`App::canvas_model`])
 //! and hands the event to [`CanvasInput`], which knows nothing of the host.
-//! Two things Iced gave the canvas for free are the app's to give now, and
-//! both run on the element's own deadline, so they need no host event:
+//! The canvas needs four things a custom element does not hear on its own,
+//! so the app gives them. All four run on the element's own deadline, so
+//! they need no host event:
 //!
-//! - **A sync after every update.** Iced drew after every update, and the
-//!   canvas did its sync with the app on that redraw: framing a new patch,
-//!   a focus or centre request, the lights on screen, and the rest. The app
-//!   counts its updates ([`App::updates`]); while the count moved since the
-//!   element last synced, its deadline is due at once, and its tick runs
-//!   the canvas's redraw. What that sends runs in the same turn and counts
-//!   again, so it syncs once more, and stops when a sync sends nothing.
-//!   A sync asks for a frame only when what the model shows moved
-//!   ([`loom_canvas::DrawKey`]): the canvas's lights, meters, and traces
-//!   change with no panel's, and a message that changes none of it, such
-//!   as a device poll, draws nothing (ui-layer.md, section 2, rule 8).
+//! - **A sync after every update.** The canvas follows the app: framing a
+//!   new patch, a focus or centre request, the lights on screen, and the
+//!   rest. The app counts its updates ([`App::updates`]); while the count
+//!   moved since the element last synced, its deadline is due at once, and
+//!   its tick runs the canvas's redraw. What that sends runs in the same
+//!   turn and counts again, so it syncs once more, and stops when a sync
+//!   sends nothing. A sync asks for a frame only when what the model shows
+//!   moved ([`loom_canvas::DrawKey`]): the canvas's lights, meters, and
+//!   traces change with no panel's, and a message that changes none of it,
+//!   such as a device poll, draws nothing (ui-layer.md, section 2, rule 8).
 //! - **The window losing the keys.** The runtime tells the app, not the
-//!   element (`App::window_event`). The app counts each loss ([`App::unfocused`]), and the next
-//!   sync tells the canvas first, so a held key or an open list lets go.
-//! - **A press elsewhere in the window.** Iced gave the canvas every press,
-//!   and one outside it took the keys from the canvas. The element hears
-//!   only its own, so the app counts the others ([`App::pressed_elsewhere`])
-//!   and the next sync replays one, with the pointer outside.
-//!
-//! - **A shortcut the focused part left.** Iced gave the canvas every
-//!   key; the element hears keys only while it or nothing has the focus.
-//!   The app queues a shortcut nothing took ([`App::canvas_keys`]), and
-//!   the next sync replays it with the pointer where it is.
+//!   element (`App::window_event`). The app counts each loss
+//!   ([`App::unfocused`]), and the next sync tells the canvas first, so a
+//!   held key or an open list lets go.
+//! - **A press elsewhere in the window.** A press outside the canvas takes
+//!   the keys from it, but the element hears only its own presses. So the
+//!   app counts the others ([`App::pressed_elsewhere`]), and the next sync
+//!   replays one, with the pointer outside.
+//! - **A shortcut the focused part left.** The element hears keys only
+//!   while it or nothing has the focus, but a canvas shortcut the focused
+//!   part does not use should still work. So the app queues a shortcut
+//!   nothing took
+//!   ([`App::canvas_keys`]), and the next sync replays it with the pointer
+//!   where it is.
 //!
 //! All four are candidates for host events if a second app needs them
 //! ("after update", "window unfocused", "pressed elsewhere", "keys left").
@@ -123,8 +125,8 @@ pub(crate) struct CanvasElement {
     /// The moment of the last call, from which a sync is due at once.
     last_now: Option<Instant>,
     /// The modifier keys the canvas was last told of: the host gives the
-    /// held keys with each moment, and the canvas hears a change as Iced
-    /// sent it, as an event of its own.
+    /// held keys with each moment, and the canvas hears a change as an
+    /// event of its own.
     modifiers: loom_ui_core::Modifiers,
     /// The moment of its last tick: a deadline of its own at or before it
     /// was ticked for already. The edit group's deadline is the app's and
@@ -324,8 +326,8 @@ impl Custom<App> for CanvasElement {
                 press = matches!(pointer, PointerEvent::Pressed(_));
                 self.input.handle(&model, &Event::Pointer(*pointer), at)
             }
-            // Iced gave the canvas the move that took the pointer off it,
-            // with the pointer where it went; it clears its hover there.
+            // The pointer left the canvas: a move with the pointer where it
+            // went, so the canvas clears its hover.
             CustomEvent::PointerLeft => self.input.handle(&model, &Event::Pointer(PointerEvent::Moved), at),
             CustomEvent::CaptureLost => self.input.handle(&model, &Event::Pointer(PointerEvent::Lost), at),
             CustomEvent::Key(key) => self.input.handle(&model, &Event::Key(key.clone()), at),
@@ -333,8 +335,8 @@ impl Custom<App> for CanvasElement {
                 self.ticked = Some(moment.now);
                 // The sync that framed a new patch or level ran before the
                 // layout that gave the canvas its size, as when opening a
-                // sub-patch shows the breadcrumb; Iced drew after that
-                // layout, so the framing is redone at the size shown.
+                // sub-patch shows the breadcrumb, so the framing is redone
+                // at the size shown.
                 let mut reaction = self.input.refit(&model, at);
                 merge(&mut reaction, self.sync(app, &model, at));
                 reaction

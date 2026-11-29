@@ -417,8 +417,8 @@ fn escape_on_a_button_returns_to_the_canvas() {
 }
 
 /// Every node patch info gives has a role, every part but text has a name,
-/// every part that acts offers its action and lies in the column, and the
-/// parts Iced's items gave keep their IDs (plan 3.2, row 4d's gate).
+/// every part that acts offers its action and lies in the column, and
+/// each part keeps its UI ID.
 #[test]
 fn patch_infos_nodes_are_named_and_placed() {
     let mut ui = with_tags(&["drone"]);
@@ -592,9 +592,8 @@ fn a_modules_column_scrolls_its_rows_and_says_what_shows() {
 }
 
 /// A screen reader's SetValue on a row's value field commits the value as
-/// one undo step, as Iced's field did: it goes to the app's item, not the
-/// runtime's field, which would only make a draft of it (plan 3.2, row
-/// 4d.2).
+/// one undo step: it goes to the app's item, not the runtime's field,
+/// which would only make a draft of it.
 #[test]
 fn a_screen_readers_set_value_on_a_value_field_commits_one_step() {
     let mut ui = Ui::open("subtractive.ron");
@@ -1300,7 +1299,7 @@ fn a_commit_by_leaving_a_field_wakes_autosave() {
 }
 
 /// A whole-number parameter steps one value by key however wide its
-/// range, as Iced's slider did on main: a noise seed spans 1 to 65535,
+/// range: a noise seed spans 1 to 65535,
 /// so a step of 1% would skip about 655 seeds (CodeRabbit on #900).
 #[test]
 fn a_wide_whole_number_slider_steps_one_value_by_key() {

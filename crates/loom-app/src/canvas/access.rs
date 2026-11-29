@@ -1,5 +1,5 @@
 //! The canvas's nodes for a screen reader, given as a custom element's
-//! nodes (ui-layer.md, section 9, rule 3; plan for leaving Iced, P6).
+//! nodes (ui-layer.md, section 9, rule 3).
 //!
 //! The canvas's own node is a group named "Patch canvas" (Brylie's
 //! decision, 2026-11-28; the WAI-ARIA pattern for a labelled set of

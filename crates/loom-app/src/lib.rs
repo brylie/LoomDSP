@@ -648,9 +648,8 @@ impl Message {
     /// reader's Click on Choose), and typing then reached it: Enter even
     /// committed a value into the patch under the probe menu (found
     /// 2026-11-20). [`App::apply_at`] drops such a message unless its view
-    /// owns the input, so a covered field changes nothing. Row 3 of the
-    /// plan for leaving Iced moves the focus into the overlay, and keeps
-    /// this as the second guard.
+    /// owns the input, so a covered field changes nothing. An open overlay
+    /// also takes the focus, so this check is the second guard.
     ///
     /// Each view's own messages are matched in full, so a field message
     /// added there must choose a side.

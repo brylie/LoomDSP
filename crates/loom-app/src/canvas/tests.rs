@@ -37,8 +37,7 @@ fn canvas_messages(log: &[Message]) -> Vec<&CanvasEvent> {
 /// A named change to the app, for the convergence test.
 type Change = (&'static str, fn(&mut Ui));
 
-/// The canvas syncs with the app after each update, as it did on Iced's
-/// redraw. From each state below, the sync may send messages, and their
+/// The canvas syncs with the app after each update. From each state below, the sync may send messages, and their
 /// updates sync it again; a frame later, with no update between, a sync
 /// sends nothing, so the extra ticks end (the convergence the sync relies
 /// on). The harness gives up past a cap of turns, so a sync that never
@@ -232,7 +231,7 @@ fn the_edit_group_closes_in_the_update_after_it_is_due() {
 /// Opening a sub-patch frames it at the size the canvas is shown at. The
 /// same update shows the breadcrumb, which takes room from the canvas, and
 /// the canvas's sync runs before the layout that resizes it; the placement
-/// after that layout frames it again, as Iced's draw after the layout did.
+/// after that layout frames it again.
 #[test]
 fn opening_a_sub_patch_frames_it_at_the_size_it_is_shown() {
     let mut ui = Ui::open("nested-subtractive.ron");
@@ -367,8 +366,7 @@ fn focused_on_new() -> Ui {
 }
 
 /// The canvas's window-wide shortcuts work while a part of the runtime's
-/// has the focus, as they did on Iced, where the canvas heard every key:
-/// Cmd+V pastes at the pointer, Cmd+0 resets the zoom, and Cmd+A selects
+/// has the focus: Cmd+V pastes at the pointer, Cmd+0 resets the zoom, and Cmd+A selects
 /// every tile, with the toolbar's New button focused.
 #[test]
 fn the_canvas_shortcuts_work_with_the_focus_elsewhere() {
@@ -473,8 +471,8 @@ fn a_scripted_step_reaches_the_typed_field() {
     assert!(typed.bounds.contains(at), "{at:?} is in {:?}", typed.bounds);
 }
 
-/// A press outside the canvas takes the keys from a canvas control, as on
-/// Iced, where the canvas heard every press: in the press's own step the
+/// A press outside the canvas takes the keys from a canvas control: in the
+/// press's own step the
 /// app counts it, then the canvas lets go (`FocusChanged(None)`), before
 /// the release. A digit typed after it opens no typed field on the
 /// control left behind, and a later sync replays nothing.

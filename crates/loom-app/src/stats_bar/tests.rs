@@ -167,7 +167,7 @@ fn the_developer_switches_turn_with_space_and_a_screen_reader() {
 }
 
 /// Hover text: the × shows its own over the status line's, and the status
-/// line shows all of its text, at once, as Iced's tooltips did.
+/// line shows all of its text, at once.
 #[test]
 fn hover_text_shows_over_the_bar() {
     let mut ui = ui_with_error();
@@ -375,7 +375,7 @@ fn the_app_stops_are_the_runtimes() {
 
 /// A status longer than the bar is cut, not the fixed items: each keeps its
 /// width, and the status starts after the last of them and ends inside the
-/// window, as Iced's clipped field did.
+/// window.
 #[test]
 fn a_long_status_is_cut_and_the_items_keep_their_width() {
     let mut ui = Ui::open("subtractive.ron");

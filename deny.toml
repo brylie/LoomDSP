@@ -55,9 +55,7 @@ unused-allowed-license = "allow"
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
-# The app left Iced for its own UI layer, loom-ui (ADR-0041, OQ-14: Iced's
-# breaking releases were its stated policy). Banned so no crate brings it
-# back, directly or through another dependency.
+# Replaced by loom-ui (ADR-0041).
 deny = [
     { crate = "iced", reason = "replaced by loom-ui (ADR-0041)" },
     { crate = "iced_core", reason = "replaced by loom-ui (ADR-0041)" },

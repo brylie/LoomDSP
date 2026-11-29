@@ -1,5 +1,5 @@
-//! The stats bar and the status line, drawn by `loom-ui` (plan for leaving
-//! Iced, step 3.2, row 1; ui-layer.md, section 5, rule 10).
+//! The stats bar and the status line, drawn by `loom-ui` (ui-layer.md,
+//! section 5, rule 10).
 //!
 //! The bar is the `stats` panel in the Panels layer, in a slot of
 //! [`style::STATS_BAR_HEIGHT`] at the foot of the window's root panel
@@ -183,8 +183,8 @@ fn field(field: &Field, key: &str) -> Element {
     } else {
         Access::new(Role::Status, "").value(Value::Text(field.shown.clone()))
     };
-    // A width of 0 at least, so a long message shrinks and is cut, as
-    // Iced's clip did, rather than pushing the fixed items out of the bar
+    // A width of 0 at least, so a long message shrinks and is cut, rather
+    // than pushing the fixed items out of the bar
     // (a flex item never shrinks below its content by default).
     let words = Element::row([Element::text(field.shown.clone(), style::BODY_TEXT).colour(tone(field.severity))])
         .width(Length::FILL)
