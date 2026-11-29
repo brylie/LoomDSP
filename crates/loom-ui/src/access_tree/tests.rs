@@ -208,7 +208,8 @@ fn the_apps_focus_comes_before_the_runtimes_but_not_a_fields() {
 
 /// The first update is the whole tree with its root; a build with nothing
 /// changed sends nothing; a changed node goes alone. A frozen node is sent
-/// hidden once with what it was last sent; a kept one is not sent.
+/// hidden once with the reading it was last sent; a kept one keeps its
+/// reading and hidden state, so it is not sent for those.
 #[test]
 fn only_what_changed_is_sent() {
     let mut sent = Sent::default();
@@ -250,7 +251,7 @@ fn only_what_changed_is_sent() {
     assert!(
         sent.changes(&again, &Held::from([(button, Hold::Kept)]), &BTreeSet::new())
             .is_none(),
-        "a kept node keeps what it was last sent"
+        "a kept node keeps its reading and its hidden state"
     );
 }
 
@@ -398,3 +399,5 @@ fn a_relation_into_an_overlay_left_out_goes() {
     assert!(button.controls().is_empty(), "{:?}", button.controls());
     assert_eq!(button.active_descendant(), None);
 }
+
+mod replay;

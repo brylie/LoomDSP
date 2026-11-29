@@ -4285,7 +4285,8 @@ fn an_overlay_edit_is_one_undo_step() {
 /// Task 6 in Preferences: one change sends the nodes it changed and no
 /// others. Turning activity on changes its check box. The status line
 /// says so too, but it is under Preferences, so a screen reader keeps the
-/// value it was last sent until Preferences closes (rule 7).
+/// value it was last sent until Preferences closes (rule 7); only its new
+/// place may go, hidden.
 #[test]
 fn one_change_in_preferences_sends_only_what_changed() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
@@ -4301,11 +4302,20 @@ fn one_change_in_preferences_sends_only_what_changed() {
     assert_eq!(changes.len(), 1, "one update: {changes:?}");
     let changes = &changes[0];
     let activity = ui.node_of(&crate::settings::panel::part_id("activity"));
-    assert_eq!(
-        sent_ids(changes),
-        vec![activity],
-        "the check box: the status line that says what changed is under Preferences, and keeps its last value"
-    );
+    let others: Vec<&accesskit::Node> = changes
+        .nodes
+        .iter()
+        .filter(|(id, _)| *id != activity)
+        .map(|(_, node)| node)
+        .collect();
+    assert!(sent_ids(changes).contains(&activity), "the check box");
+    // The status line that says what changed is under Preferences: it
+    // keeps its last value, and goes only for its new place, hidden.
+    for node in others {
+        assert_eq!(node.role(), accesskit::Role::Status, "only the status line: {node:?}");
+        assert!(node.is_hidden(), "{node:?}");
+        assert_ne!(node.value(), Some(ui.app().alerts.status()), "it keeps its last value");
+    }
 }
 
 /// A message posted with `App::post` runs on the next turn (no nested

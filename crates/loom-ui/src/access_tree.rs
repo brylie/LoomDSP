@@ -382,6 +382,51 @@ fn mark_inside(nodes: &BTreeMap<NodeId, Node>, id: NodeId, hidden: &mut BTreeSet
     }
 }
 
+/// `node` with the reading of `known`, the node as last sent: what a live
+/// value changes and a held node keeps (section 7, rule 7). That is its
+/// label (a readout's text), value, number and its range, description,
+/// and toggled state (a light or a switch), and whether it is hidden: a
+/// node deep inside a panel below the input layer is hidden by its sent
+/// hidden ancestor, so it is not sent again for that. Its bounds,
+/// actions, relations, and children are `node`'s.
+fn with_reading(node: &Node, known: &Node) -> Node {
+    let mut held = node.clone();
+    match known.label() {
+        Some(label) => held.set_label(label),
+        None => held.clear_label(),
+    }
+    match known.value() {
+        Some(value) => held.set_value(value),
+        None => held.clear_value(),
+    }
+    match known.numeric_value() {
+        Some(number) => held.set_numeric_value(number),
+        None => held.clear_numeric_value(),
+    }
+    match known.min_numeric_value() {
+        Some(min) => held.set_min_numeric_value(min),
+        None => held.clear_min_numeric_value(),
+    }
+    match known.max_numeric_value() {
+        Some(max) => held.set_max_numeric_value(max),
+        None => held.clear_max_numeric_value(),
+    }
+    match known.description() {
+        Some(description) => held.set_description(description),
+        None => held.clear_description(),
+    }
+    match known.toggled() {
+        Some(toggled) => held.set_toggled(toggled),
+        None => held.clear_toggled(),
+    }
+    if known.is_hidden() {
+        held.set_hidden();
+    } else {
+        held.clear_hidden();
+    }
+    held
+}
+
 /// Adds `id` and every node inside it to `reached`.
 fn reach(nodes: &BTreeMap<NodeId, Node>, id: NodeId, reached: &mut BTreeSet<NodeId>) {
     if !reached.insert(id) {
@@ -435,20 +480,13 @@ impl Sent {
             }
             NODES_DIFFED.fetch_add(1, Ordering::Relaxed);
             let known = self.nodes.get(id);
-            // A held node keeps what it was last sent, but its children are
-            // always the current ones: AccessKit needs a new child's parent
-            // in the same update, and a gone child out of its parent's list.
-            let with_children = |known: &Node| {
-                let mut held = known.clone();
-                if held.children() != node.children() {
-                    held.set_children(node.children().to_vec());
-                }
-                held
-            };
+            // A held node keeps only the reading it was last sent: the rest
+            // (bounds, actions, relations, children) is the current node's, so a screen reader never meets a place or a relation
+            // that is gone (section 7, rule 7).
             let node = match (held.get(id), known) {
-                (Some(Hold::Kept), Some(known)) => with_children(known),
+                (Some(Hold::Kept), Some(known)) => with_reading(node, known),
                 (Some(Hold::Frozen), Some(known)) => {
-                    let mut frozen = with_children(known);
+                    let mut frozen = with_reading(node, known);
                     frozen.set_hidden();
                     frozen
                 }
