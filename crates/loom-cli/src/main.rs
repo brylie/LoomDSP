@@ -871,8 +871,13 @@ impl StressProgress {
 /// Edits the playing patch and checks both callback progress and device errors.
 fn stress_live(path: &Path, args: &AudioArgs, seconds: f32, rate: f32, note: u8) -> Result<ExitCode> {
     let duration = Duration::try_from_secs_f32(seconds)?;
-    let mut live = start_live(path, args, Some(note), None)?;
+    let live = start_live(path, args, Some(note), None)?;
     println!("stress: {rate} structural edits per second for {seconds} s");
+    stress_stream(live, duration, rate)
+}
+
+/// Runs the structural edits and evaluates the stream over the requested interval.
+fn stress_stream(mut live: Live, duration: Duration, rate: f32) -> Result<ExitCode> {
     let mut stressor = Stressor::new();
     let interval = Duration::from_secs_f32(1.0 / rate.max(0.1));
     let started = Instant::now();

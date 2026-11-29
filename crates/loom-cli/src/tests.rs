@@ -113,6 +113,26 @@ fn a_live_stress_run_requires_continuing_audio() {
     );
 }
 
+/// A stream that rendered before the rehearsal and then stopped must fail the live command.
+#[test]
+fn a_previously_playing_stream_fails_the_live_rehearsal_when_it_stops() {
+    let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+    let tape = loom_host_desktop::Tape::new();
+    let audio = AudioOutput::stepped(48_000, 128, &tape).start(parts.engine).unwrap();
+    tape.step(128);
+    let live = Live {
+        stats: audio.stats().clone(),
+        audio,
+        _midi: Vec::new(),
+        controller: parts.controller,
+    };
+    assert_eq!(live.stats.snapshot().frames, 128);
+    assert_eq!(
+        stress_stream(live, Duration::from_secs(1), 2.0).unwrap(),
+        ExitCode::FAILURE
+    );
+}
+
 /// A stress rehearsal needs a finite rate and enough time to render audio.
 #[test]
 fn an_empty_stress_rehearsal_is_rejected() {
