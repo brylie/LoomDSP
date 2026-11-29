@@ -7,7 +7,7 @@
 //!
 //! Control thread only. Nothing here runs on the audio thread.
 
-use crate::{ModuleDescriptor, UnknownModule};
+use crate::{LoomError, ModuleDescriptor, ModuleId, UnknownModule};
 
 /// The names, display labels, indices, and counts of a module's inputs,
 /// outputs, and parameters, for a registered module or a placeholder.
@@ -77,6 +77,33 @@ pub trait ModuleNames {
             Some(unknown) => unknown.parameters.get(index).map(String::as_str),
             None => self.descriptor().params.get(index).map(|p| p.label),
         }
+    }
+
+    /// Checks a parameter driven by modulation or MIDI. This can be checked
+    /// on a resolved patch module before creating its running instance.
+    fn check_target(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {
+        if index >= self.parameter_count() {
+            return Err(LoomError::NoSuchParam {
+                module,
+                param: index.to_string(),
+            });
+        }
+        if self.unknown().is_none() {
+            let spec = &self.descriptor().params[index];
+            if spec.options.shapes_graph {
+                return Err(LoomError::StructuralParam {
+                    module,
+                    param: spec.name.to_string(),
+                });
+            }
+            if spec.is_transient() {
+                return Err(LoomError::TransientParam {
+                    module,
+                    param: spec.name.to_string(),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// The index of the input with this saved name.

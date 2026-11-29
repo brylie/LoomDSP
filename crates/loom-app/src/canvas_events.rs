@@ -45,7 +45,7 @@ impl App {
             self.session.gestures.cancel_drag();
             return;
         }
-        let edits = undo::is_edit(&self.session.controller, &event);
+        let edits = undo::is_edit(&self.session.controller, &self.session.hierarchy, &event);
         if edits {
             self.close_slider_gesture();
             self.edit(|app| app.apply_canvas_event(event));

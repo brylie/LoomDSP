@@ -11,8 +11,8 @@
 
 use crate::live::Live;
 use crate::{
-    Loaded, clip, controls, devices, document, edits, gestures, learn, lights, matrix, monitor, patch_info,
-    run_is_driven, scene, settings, stream,
+    Loaded, clip, controls, document, edits, gestures, learn, lights, matrix, monitor, patch_info, run_is_driven,
+    scene, settings, stream,
 };
 use loom_canvas::{Camera, PanelValues, Scene};
 use loom_core::{Controller, ModuleId, OutputRef, OutputSafety, ProbeId};
@@ -149,12 +149,20 @@ pub(crate) struct EngineLink {
     pub(crate) watchers: crate::watching::EngineWatchers,
 }
 
+/// Opening the initial device allows one fallback to its default buffer.
+pub(crate) enum SessionOutput {
+    Boot(Result<AudioOutput, String>),
+    Replace(Result<AudioOutput, String>),
+}
+
 /// A session just built, and what `App::settle_session` needs to finish it.
 pub(crate) struct Started {
     pub(crate) session: PatchSession,
     /// A selected audio device opened but refused the stream. At boot the
     /// engine can stay idle. Open uses the reason to restore the previous patch.
     pub(crate) start_error: Option<String>,
+    /// The device refused the requested buffer at boot and started on its default.
+    pub(crate) buffer_note: Option<String>,
     /// The rig had no MIDI inputs open yet.
     pub(crate) first_midi: bool,
     /// Why the recording ended, if the new stream refused it.
@@ -171,7 +179,7 @@ impl PatchSession {
     /// session: each field is named here, so a new one must say how it starts.
     pub(crate) fn start(
         loaded: Loaded,
-        output: Result<AudioOutput, String>,
+        output: SessionOutput,
         sample_rate: f32,
         generation: u64,
         playback: stream::Playback,
@@ -202,21 +210,22 @@ impl PatchSession {
         let first_midi = rig.midi.attach(sender);
         let midi = rig.midi.input.clone().expect("Rig::attach always sets midi_in");
 
+        let (output, boot) = match output {
+            SessionOutput::Boot(output) => (output, true),
+            SessionOutput::Replace(output) => (output, false),
+        };
+        let mut buffer_note = None;
         let (audio, midi, audio_name, idle_engine) = match output {
-            Ok(mut output) => {
+            Ok(output) => {
                 let label = format!("{} at {} Hz", output.name(), output.sample_rate());
-                rig.output.playing = (!playback.is_fake()).then(|| devices::Playing::of(&output));
-                let refused = rig.output.record_into(&mut output);
-                match rig.start_stream(output, engine) {
-                    Ok(audio) => {
-                        if let Some(e) = refused {
-                            recording_stopped = Some(rig.output.end_recording(&e));
-                        }
-                        (Some(audio), Some(midi), label, None)
+                match rig.start_patch_output(output, engine, playback, boot) {
+                    Ok(started) => {
+                        recording_stopped = started.recording_stopped;
+                        buffer_note = started.buffer_note;
+                        (Some(started.audio), Some(midi), label, None)
                     }
                     Err(failed) => {
                         let (engine, reason) = *failed;
-                        rig.output.playing = None;
                         let label = format!("no audio ({reason})");
                         start_error = Some(reason);
                         (None, None, label, Some(engine))
@@ -286,6 +295,7 @@ impl PatchSession {
         Started {
             session,
             start_error,
+            buffer_note,
             first_midi,
             recording_stopped,
             fresh,

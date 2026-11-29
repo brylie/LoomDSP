@@ -721,15 +721,20 @@ impl App {
         widget: usize,
         change: impl Fn(loom_core::ButtonMode, f32) -> Option<f32>,
     ) {
-        let edit = self.session.controller.graph().node(ModuleId(module)).and_then(|node| {
-            let panel_widget = node.descriptor.panel.widgets.get(widget)?;
-            let mode = node.descriptor.button_mode(panel_widget, &node.params)?;
-            let target = node.descriptor.control_param(panel_widget, &node.params)?;
-            let next = change(mode, node.params[target])?;
-            Some((target, next))
-        });
-        if let Some((index, value)) = edit {
-            self.set_param(module, index, value);
+        let Some(target) = self.control_target(module, widget, loom_canvas::ControlPart::Main) else {
+            return;
+        };
+        let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
+            return;
+        };
+        let Some(node) = self.session.controller.graph().node(target.module) else {
+            return;
+        };
+        let Some(mode) = node.descriptor.button_mode_for(mode, &node.params) else {
+            return;
+        };
+        if let Some(value) = change(mode, node.params[target.index]) {
+            self.set_param(target.module.0, target.index, value);
         }
     }
 
@@ -738,16 +743,19 @@ impl App {
     /// mapping), and the release then resolves to the latch. Without this
     /// the hold would stay high and come back with Momentary mode.
     pub(crate) fn release_hold(&mut self, module: u32, widget: usize) {
-        let held = self.session.controller.graph().node(ModuleId(module)).and_then(|node| {
-            let loom_core::WidgetKind::Button { hold, .. } = node.descriptor.panel.widgets.get(widget)?.kind else {
-                return None;
-            };
+        let Some(target) = self.control_target(module, widget, loom_canvas::ControlPart::Main) else {
+            return;
+        };
+        let loom_core::WidgetKind::Button { hold, .. } = target.kind else {
+            return;
+        };
+        let held = self.session.controller.graph().node(target.module).and_then(|node| {
             let index = node.descriptor.param_index(hold)?;
             let default = node.descriptor.params[index].default;
             (node.params[index] != default).then_some((index, default))
         });
         if let Some((index, default)) = held {
-            self.set_param(module, index, default);
+            self.set_param(target.module.0, index, default);
         }
     }
 

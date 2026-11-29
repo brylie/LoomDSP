@@ -64,10 +64,8 @@ fn wanted(device: Pick) -> Wanted {
 
 #[test]
 fn only_common_rates_in_the_range_are_offered() {
-    let wide = OutputInfo {
-        rates: vec![(8_000, 384_000)],
-        ..device("Wide")
-    };
+    let mut wide = device("Wide");
+    wide.configs[0].rates = (8_000, 384_000);
     assert_eq!(offered_rates(&wide), COMMON_RATES);
     assert_eq!(
         rate_choices(&wide).len(),
@@ -79,18 +77,14 @@ fn only_common_rates_in_the_range_are_offered() {
 
 #[test]
 fn buffers_are_powers_of_two_in_the_range() {
-    assert_eq!(offered_buffers(&device("A")), [32, 64, 128, 256, 512, 1024]);
-    let unreported = OutputInfo {
-        buffer: None,
-        ..device("B")
-    };
-    assert_eq!(offered_buffers(&unreported), [64, 128, 256, 512, 1024, 2048]);
-    let huge = OutputInfo {
-        buffer: Some((1, 1 << 20)),
-        ..device("C")
-    };
-    assert_eq!(offered_buffers(&huge).first(), Some(&16));
-    assert_eq!(offered_buffers(&huge).last(), Some(&4096));
+    assert_eq!(offered_buffers(&device("A"), 48_000), [32, 64, 128, 256, 512, 1024]);
+    let mut unreported = device("B");
+    unreported.configs[0].buffer = None;
+    assert_eq!(offered_buffers(&unreported, 48_000), [64, 128, 256, 512, 1024, 2048]);
+    let mut huge = device("C");
+    huge.configs[0].buffer = Some((1, 1 << 20));
+    assert_eq!(offered_buffers(&huge, 48_000).first(), Some(&16));
+    assert_eq!(offered_buffers(&huge, 48_000).last(), Some(&4096));
     assert_eq!(buffer_time(128, 96_000), "1.3 ms");
 }
 
@@ -288,4 +282,22 @@ fn the_midi_watch_wakes_the_ui_only_on_a_change() {
     assert_eq!(rx.recv(), Some(()));
     std::thread::sleep(MIDI_POLL * 3);
     assert!(rx.try_recv().is_none(), "sent once per change");
+}
+
+/// The buffer choices retain disjoint capabilities reported at different rates.
+#[test]
+fn buffer_choices_follow_the_selected_rate() {
+    let mut info = device("split");
+    info.configs = vec![
+        loom_host_desktop::OutputRange {
+            rates: (48_000, 48_000),
+            buffer: Some((64, 128)),
+        },
+        loom_host_desktop::OutputRange {
+            rates: (96_000, 96_000),
+            buffer: Some((256, 512)),
+        },
+    ];
+    assert_eq!(offered_buffers(&info, 48_000), [64, 128]);
+    assert_eq!(offered_buffers(&info, 96_000), [256, 512]);
 }

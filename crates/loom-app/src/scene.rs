@@ -111,29 +111,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .widgets
         .iter()
         .map(|w| {
-            // Whole-number values a number control steps through, or 0.
-            let steps = || {
-                d.params
-                    .iter()
-                    .find(|p| p.name == w.bind())
-                    .filter(|p| p.options.integer)
-                    .map_or(0, |p| (p.max - p.min) as u32)
-            };
             let kind = match w.kind {
-                WidgetKind::Knob => WidgetViewKind::Knob { steps: steps() },
-                WidgetKind::Number => WidgetViewKind::Number {
-                    steps: steps(),
-                    key_step: d
-                        .params
-                        .iter()
-                        .find(|p| p.name == w.bind())
-                        .and_then(|p| Some(p.options.key_step? / (p.max - p.min)))
-                        .unwrap_or(0.0),
-                },
-                WidgetKind::Fader { vertical } => WidgetViewKind::Fader {
-                    vertical,
-                    steps: steps(),
-                },
                 WidgetKind::XyPad { y } => WidgetViewKind::XyPad {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, y)]),
                 },
@@ -141,7 +119,6 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     vertical,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
-                WidgetKind::Toggle => WidgetViewKind::Toggle,
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -152,28 +129,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
                 WidgetKind::Shape { width, .. } => WidgetViewKind::Shape { width },
-                // The names come from the parameter (panels.md, Choice names).
-                WidgetKind::Radio => WidgetViewKind::Radio {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        let spec = d.control_spec(d.param_index(p.name).unwrap(), values).unwrap();
-                        spec.options.choices.iter().map(|o| o.to_string()).collect()
-                    }),
-                },
-                WidgetKind::Select => WidgetViewKind::Select {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        d.control_spec(d.param_index(p.name).unwrap(), values)
-                            .unwrap()
-                            .value_names()
-                    }),
-                },
-                WidgetKind::Segmented { width } => WidgetViewKind::Segmented {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        let spec = d.control_spec(d.param_index(p.name).unwrap(), values).unwrap();
-                        spec.options.choices.iter().map(|o| o.to_string()).collect()
-                    }),
-                    width,
-                },
-                WidgetKind::Button { .. } => WidgetViewKind::Button,
+                kind if w.is_control() => {
+                    let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
+                    crate::surface::view_kind(kind, spec.as_ref())
+                }
                 // Light, and any kind this app does not draw yet.
                 _ => WidgetViewKind::Light,
             };

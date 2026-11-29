@@ -735,6 +735,11 @@ impl ModuleDescriptor {
         let WidgetKind::Button { mode, .. } = widget.kind else {
             return None;
         };
+        self.button_mode_for(mode, params)
+    }
+
+    /// Reads the mode of a resolved button, including a fixed momentary button.
+    pub fn button_mode_for(&self, mode: &str, params: &[f32]) -> Option<ButtonMode> {
         if mode.is_empty() {
             return Some(ButtonMode::Momentary);
         }

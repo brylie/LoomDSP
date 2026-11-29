@@ -658,6 +658,27 @@ impl Hierarchy {
             .collect()
     }
 
+    /// Applies member changes to the candidate before any live writes. Copies
+    /// created by this edit start at the same value as the original.
+    pub(super) fn preserve_playing_members(&self, flat: &mut Flat, before: &[PlayingMember]) {
+        let mut values = BTreeMap::new();
+        for (id, value) in self.members_kept_playing(before) {
+            values.insert(id, value);
+            if let Some(copies) = flat.copies.get(&id) {
+                values.extend(copies.iter().map(|&(copy, _)| (copy, value)));
+            }
+        }
+        if !values.is_empty() {
+            for module in &mut flat.modules {
+                if let Some(&value) = values.get(&module.id)
+                    && let Some(index) = module.module.descriptor.param_index(MEMBER_PARAM)
+                {
+                    module.module.params[index] = value;
+                }
+            }
+        }
+    }
+
     /// Why a tile other than a member cannot be added or moved into `level`,
     /// or `None` when `level` takes any tile.
     pub fn level_refusal(&self, level: &ModulePath) -> Option<String> {

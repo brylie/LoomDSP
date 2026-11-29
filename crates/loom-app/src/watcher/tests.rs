@@ -73,14 +73,14 @@ fn a_ledger_frees_only_the_sender() {
     );
     let _ = queue.recv_timeout(Duration::from_secs(2)).expect("the second sent");
     assert_eq!((first.in_flight(), second.in_flight()), (1, 1));
-    ledger.taken();
+    ledger.taken(0);
     assert_eq!(
         (first.in_flight(), second.in_flight()),
         (0, 1),
         "the oldest is the first's"
     );
-    ledger.taken();
-    ledger.taken();
+    ledger.taken(0);
+    ledger.taken(0);
     assert_eq!((first.in_flight(), second.in_flight()), (0, 0), "never below zero");
 }
 
@@ -110,7 +110,7 @@ fn an_outlet_refuses_past_its_capacity_until_one_is_taken() {
     let full = results.recv().unwrap();
     assert!(full.as_ref().is_err_and(SendError::is_full), "{full:?}");
     assert!(matches!(queue.try_recv(), Ok(Message::Tick)), "the first arrived");
-    ledger.taken();
+    ledger.taken(0);
     go.send(()).unwrap();
     assert_eq!(results.recv().unwrap(), Ok(()), "room again once taken");
 }
@@ -139,7 +139,7 @@ fn a_blocking_send_waits_for_room_and_ends_when_closed() {
         results.recv_timeout(Duration::from_millis(100)).is_err(),
         "the second waits for room"
     );
-    ledger.taken();
+    ledger.taken(0);
     assert!(results.recv().unwrap(), "and goes once there is room");
     let lights: Vec<u32> = queue
         .try_iter()

@@ -176,3 +176,27 @@ fn writing_a_resolved_module_gives_back_the_saved_module() {
     let written: Vec<PatchModule> = modules.iter().map(ResolvedModule::write).collect();
     assert_eq!(written, patch.modules);
 }
+
+/// Resolution checks the cable-mask limit before a placeholder reaches the controller.
+#[test]
+fn an_unknown_module_accepts_64_inputs_and_refuses_the_next() {
+    let mut patch = patch(
+        r#"Patch(version: 1, modules: [
+        (id: 1, kind: "loom.math.constant@1"), (id: 2, kind: "missing.processor@1")
+    ])"#,
+    );
+    let cable = |index| crate::PatchCable {
+        from: (1, "out".to_owned()),
+        to: (2, format!("input-{index}")),
+    };
+    patch.cables.extend((0..64).map(cable));
+    let registry = loom_modules::registry();
+    let (modules, _) = patch.resolve(&registry, ResolveOptions::FILE).unwrap();
+    assert_eq!(modules[1].input_count(), 64);
+    patch.cables.push(cable(64));
+    assert!(matches!(
+        patch.resolve(&registry, ResolveOptions::FILE),
+        Err(ResolveError::Patch(PatchError::Engine(LoomError::InvalidDescriptor { id, reason })))
+            if id == "missing.processor@1" && reason == "more than 64 inputs"
+    ));
+}

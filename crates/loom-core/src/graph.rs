@@ -26,6 +26,17 @@ pub struct UnknownModule {
 }
 
 impl UnknownModule {
+    /// Checks that the engine can address every input in its cable mask.
+    pub fn check_inputs(&self) -> Result<(), crate::LoomError> {
+        if self.inputs.len() > 64 {
+            return Err(crate::LoomError::InvalidDescriptor {
+                id: self.kind.clone(),
+                reason: "more than 64 inputs".into(),
+            });
+        }
+        Ok(())
+    }
+
     /// The shared execution descriptor for a placeholder.
     pub fn descriptor() -> &'static ModuleDescriptor {
         &UNKNOWN_DESCRIPTOR

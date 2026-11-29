@@ -69,7 +69,15 @@ pub fn control_target(
     }
     let exposed = hierarchy.exposed_target(ModuleId(tile), widget)?;
     let node = graph.node(exposed.module)?;
-    let index = node.parameter_index(&exposed.param)?;
+    let kind = surface_kind(graph, hierarchy, ModuleId(tile), widget);
+    let index = match kind {
+        WidgetKind::Button { mode, hold }
+            if node.descriptor.button_mode_for(mode, &node.params)? == loom_core::ButtonMode::Momentary =>
+        {
+            node.descriptor.param_index(hold)?
+        }
+        _ => node.parameter_index(&exposed.param)?,
+    };
     let spec = node.control_spec(index)?;
     let spec = match exposed.range {
         Some((min, max)) => spec.in_range(ParamRange::new(min, max)),
@@ -78,7 +86,7 @@ pub fn control_target(
     Some(ControlTarget {
         module: exposed.module,
         index,
-        kind: surface_kind(graph, hierarchy, ModuleId(tile), widget),
+        kind,
         spec,
     })
 }
@@ -349,7 +357,7 @@ const SURFACE_WIDTH: u8 = 12;
 /// values, and a choice widget shows the parameter's choice names
 /// (panels.md, Choice names). A kind the surface cannot show yet gets a
 /// knob.
-fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
+pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
     let steps = spec
         .filter(|spec| spec.options.integer)
         .map_or(0, |spec| (spec.max - spec.min) as u32);
@@ -367,6 +375,7 @@ fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
         },
+        WidgetKind::Button { .. } => WidgetViewKind::Button,
         WidgetKind::Toggle => WidgetViewKind::Toggle,
         WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {

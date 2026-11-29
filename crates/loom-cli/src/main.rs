@@ -629,8 +629,8 @@ fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Opt
     };
     let PreparedPatch { patch, parts, .. } = load_engine(path, config, library)?;
     let EngineParts {
-        controller,
-        engine,
+        mut controller,
+        mut engine,
         midi: mut sender,
         ..
     } = parts;
@@ -649,14 +649,17 @@ fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Opt
         sender.send(MidiEvent::note_on(0, 0, note, 100));
     }
     let (midi, lines) = connect_live_midi(
+        &mut controller,
+        &mut engine,
         sender,
         MidiPlan::new(hold_note, args.no_midi, args.midi.as_deref()),
-        |wanted, midi| Ok(loom_host_desktop::connect_midi(Some(wanted), midi.clone())?),
-        |midi| {
-            let (connections, errors) = loom_host_desktop::connect_all_midi(midi)?;
-            Ok((connections, errors.iter().map(ToString::to_string).collect()))
+        || {
+            Ok(loom_host_desktop::midi_inputs()?
+                .into_iter()
+                .map(|port| port.name)
+                .collect())
         },
-        |connection| connection.port_name(),
+        |name, midi, id| loom_host_desktop::connect_midi_input(name, midi.clone(), id).map_err(|e| e.to_string()),
     )?;
     for line in lines {
         println!("{line}");
@@ -698,40 +701,50 @@ impl<'a> MidiPlan<'a> {
 
 /// Gives the live input selection path the sender connected to this engine.
 fn connect_live_midi<C>(
+    controller: &mut Controller,
+    engine: &mut loom_core::Engine,
     sender: loom_core::MidiSender,
     plan: MidiPlan<'_>,
-    one: impl FnOnce(&str, &loom_host_desktop::SharedMidi) -> Result<Option<C>>,
-    every: impl FnOnce(&loom_host_desktop::SharedMidi) -> Result<(Vec<C>, Vec<String>)>,
-    name: impl Fn(&C) -> &str,
+    list: impl FnOnce() -> Result<Vec<String>>,
+    mut connect: impl FnMut(&str, &loom_host_desktop::SharedMidi, loom_core::MidiInputId) -> std::result::Result<C, String>,
 ) -> Result<(Vec<C>, Vec<String>)> {
-    let midi = loom_host_desktop::share_midi(sender);
-    open_midi(plan, |wanted| one(wanted, &midi), || every(&midi), name)
-}
-
-/// Opens the MIDI inputs `plan` asks for: `one` opens the named port (a
-/// missing one is an error), and `every` opens all of them, with an error
-/// line for each port that failed. Returns the connections and the
-/// start-up lines to print.
-fn open_midi<C>(
-    plan: MidiPlan<'_>,
-    one: impl FnOnce(&str) -> Result<Option<C>>,
-    every: impl FnOnce() -> Result<(Vec<C>, Vec<String>)>,
-    name: impl Fn(&C) -> &str,
-) -> Result<(Vec<C>, Vec<String>)> {
-    let (connections, errors) = match plan {
+    let names = match plan {
         MidiPlan::Hold(note) => {
             return Ok((
                 Vec::new(),
                 vec![format!("midi:   holding note {note} (no MIDI input opened)")],
             ));
         }
-        MidiPlan::Off => return Ok((Vec::new(), vec!["midi:   off".to_string()])),
-        MidiPlan::Named(wanted) => (one(wanted)?.into_iter().collect(), Vec::new()),
-        MidiPlan::Every => every()?,
+        MidiPlan::Off => return Ok((Vec::new(), vec!["midi:   off".to_owned()])),
+        MidiPlan::Named(wanted) => {
+            let part = wanted.to_lowercase();
+            vec![
+                list()?
+                    .into_iter()
+                    .find(|name| name.to_lowercase().contains(&part))
+                    .ok_or_else(|| loom_host_desktop::HostError::NoMidiPort(Some(wanted.to_owned())))?,
+            ]
+        }
+        MidiPlan::Every => list()?,
     };
-    let names: Vec<&str> = connections.iter().map(&name).collect();
-    let lines = midi_lines(&names, &errors);
-    Ok((connections, lines))
+    let midi = loom_host_desktop::share_midi(sender);
+    let mut registry = loom_host_desktop::InputRegistry::default();
+    let mut ports = Vec::new();
+    let mut opened = Vec::new();
+    let mut errors = Vec::new();
+    for name in &names {
+        engine.apply_pending();
+        registry.retry(controller)?;
+        match registry.open(controller, &midi, |id| connect(name, &midi, id)) {
+            Ok(port) => {
+                ports.push(port);
+                opened.push(name.as_str());
+            }
+            Err(error) if matches!(plan, MidiPlan::Named(_)) => return Err(error.into()),
+            Err(error) => errors.push(format!("{name}: {error}")),
+        }
+    }
+    Ok((ports, midi_lines(&opened, &errors)))
 }
 
 /// The start-up lines for MIDI: one per opened port, then one per port that

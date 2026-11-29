@@ -836,7 +836,7 @@ fn external_sample_rate_change_rebuilds_engine_at_new_rate() {
     let mut outputs = run.host.outputs.borrow_mut();
     let dev = outputs.devices.iter_mut().find(|d| d.name == "Fake B").unwrap();
     dev.default_rate = 96_000;
-    dev.rates = vec![(44_100, 96_000)];
+    dev.configs[0].rates = (44_100, 96_000);
     drop(outputs);
 
     // Callbacks stop, advance by 2 seconds

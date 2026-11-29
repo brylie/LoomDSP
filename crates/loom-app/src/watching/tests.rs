@@ -6,9 +6,6 @@ use crate::watcher::Watcher;
 use loom_ui::Waker;
 use std::sync::{Arc, mpsc};
 
-/// Lights' readings, as the light watcher sends them.
-type Readings = Vec<((u32, usize), f32)>;
-
 /// No watcher runs before the window opens, so a test's app never has a
 /// thread sending it messages it did not ask for. Once started, the
 /// engine's watchers run, and a new engine starts with none until the
@@ -86,18 +83,30 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
     let (sender, queue) = mpsc::channel();
     let waker = Waker::new(sender, Arc::new(|| {}));
     let mut app = app();
-    let lights = |sent: Vec<((u32, usize), f32)>| {
-        move |outlet: crate::watcher::Outlet<(u64, Readings)>| {
-            let _ = outlet.try_send((0, sent));
+    // A stand-in watcher of the engine of `generation`, which stamps its
+    // reading with that generation, as the real one does.
+    let stats = |generation: u64| {
+        move |outlet: crate::watcher::Outlet<(u64, crate::audio_watch::Event)>| {
+            let _ = outlet.try_send((
+                generation,
+                crate::audio_watch::Event::Stats {
+                    dropouts: 0,
+                    at: std::time::Instant::now(),
+                    peak: 0.0,
+                    max: 0.0,
+                    silenced: false,
+                    clipped: true,
+                },
+            ));
         }
     };
-    app.session.engine.watchers.lights = Some(Watcher::start(
-        &app.watchers.ledgers.lights,
+    app.session.engine.watchers.audio = Some(Watcher::start(
+        &app.watchers.ledgers.audio.for_engine(app.generation),
         1,
         1,
         waker.clone(),
-        |(generation, readings)| Message::Lights(generation, readings),
-        lights(vec![((1, 0), 0.5)]),
+        |(generation, event)| Message::Audio(generation, event),
+        stats(app.generation),
     ));
     let stale = queue
         .recv_timeout(std::time::Duration::from_secs(2))
@@ -105,24 +114,26 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
     // New, as a player opens another patch: the old engine's watcher goes.
     assert!(app.replace(crate::Source::Empty));
     let new = Watcher::start(
-        &app.watchers.ledgers.lights,
+        &app.watchers.ledgers.audio.for_engine(app.generation),
         2,
         1,
         waker,
-        |(generation, readings)| Message::Lights(generation, readings),
-        lights(vec![((2, 0), 0.5)]),
+        |(generation, event)| Message::Audio(generation, event),
+        stats(app.generation),
     );
     let fresh = queue
         .recv_timeout(std::time::Duration::from_secs(2))
         .expect("the new watcher sent");
     assert_eq!(new.in_flight(), 1);
-    app.watched_message_taken(&stale);
+    let _ = app.send(stale);
+    assert!(!app.alerts.output_clipped());
     assert_eq!(
         new.in_flight(),
         1,
         "the stale message freed the old sender, not the new one"
     );
-    app.watched_message_taken(&fresh);
+    let _ = app.send(fresh);
+    assert!(app.alerts.output_clipped());
     assert_eq!(new.in_flight(), 0, "its own message frees it");
 }
 
@@ -320,7 +331,9 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let first = loop {
         match queue.recv_timeout(DEADLINE).expect("the first reading") {
             Message::Lights(_, readings) => break readings,
-            other => app.watched_message_taken(&other),
+            other => {
+                app.watched_message_taken(&other);
+            }
         }
     };
     assert!(first.iter().all(|(light, _)| light.0 == env));
@@ -331,7 +344,9 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let next = loop {
         match queue.recv_timeout(DEADLINE).expect("a reading with the new light") {
             Message::Lights(_, readings) if readings.iter().any(|(light, _)| light.0 == divide) => break readings,
-            other => app.watched_message_taken(&other),
+            other => {
+                app.watched_message_taken(&other);
+            }
         }
     };
     let watcher = app.session.engine.watchers.lights.as_ref().unwrap();

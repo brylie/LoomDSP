@@ -136,7 +136,7 @@ impl App {
     /// The app took `message`: if a watcher sent it, there is room for its
     /// next one. Called first in `apply`, before anything can return, so no
     /// watcher waits on a message the app dropped.
-    pub(crate) fn watched_message_taken(&self, message: &Message) {
+    pub(crate) fn watched_message_taken(&self, message: &Message) -> bool {
         let ledgers = &self.watchers.ledgers;
         let ledger = match message {
             Message::Audio(..) => &ledgers.audio,
@@ -148,9 +148,9 @@ impl App {
             Message::Control(_) => &ledgers.control,
             Message::MidiPoll => &ledgers.midi_ports,
             Message::BenchDone => &ledgers.bench,
-            _ => return,
+            _ => return true,
         };
-        ledger.taken();
+        ledger.taken(self.generation)
     }
 
     /// Starts, stops, or restarts each watcher so it reads what the app's
@@ -184,7 +184,7 @@ impl App {
         let ledgers = &self.watchers.ledgers;
         keep(&mut engine.commit, commit, |key, (generation, before)| {
             Watcher::start(
-                &ledgers.commit,
+                &ledgers.commit.for_engine(generation),
                 key,
                 LATEST,
                 waker.clone(),
@@ -196,7 +196,7 @@ impl App {
         });
         keep(&mut engine.audio, audio, |key, watch| {
             Watcher::start(
-                &ledgers.audio,
+                &ledgers.audio.for_engine(generation),
                 key,
                 EVENTS,
                 waker.clone(),
@@ -208,7 +208,7 @@ impl App {
         });
         keep(&mut engine.input, input, |key, watch| {
             Watcher::start(
-                &ledgers.input,
+                &ledgers.input.for_engine(generation),
                 key,
                 EVENTS,
                 waker.clone(),
@@ -221,7 +221,7 @@ impl App {
         keep(&mut engine.lights, lights, |key, watch| {
             let list = watch.list.clone();
             Watcher::start_on(
-                &ledgers.lights,
+                &ledgers.lights.for_engine(generation),
                 key,
                 LATEST,
                 waker.clone(),
@@ -235,7 +235,7 @@ impl App {
         keep(&mut engine.monitor, monitor, |key, watch| {
             let list = watch.list().clone();
             Watcher::start_on(
-                &ledgers.monitor,
+                &ledgers.monitor.for_engine(generation),
                 key,
                 LATEST,
                 waker.clone(),
@@ -248,7 +248,7 @@ impl App {
         });
         keep(&mut engine.learn, learn, |key, watch| {
             Watcher::start(
-                &ledgers.learn,
+                &ledgers.learn.for_engine(generation),
                 key,
                 LATEST,
                 waker.clone(),

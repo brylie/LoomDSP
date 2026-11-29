@@ -138,12 +138,7 @@ impl Controller {
     /// enforced by the editor. Inputs are limited to the engine's 64-bit
     /// cable mask, as for registered descriptors.
     pub fn add_unknown_with_id(&mut self, id: ModuleId, unknown: crate::UnknownModule) -> Result<(), LoomError> {
-        if unknown.inputs.len() > 64 {
-            return Err(LoomError::InvalidDescriptor {
-                id: unknown.kind.clone(),
-                reason: "more than 64 inputs".into(),
-            });
-        }
+        unknown.check_inputs()?;
         self.add_descriptor(id, &crate::graph::UNKNOWN_DESCRIPTOR)?;
         self.graph.nodes.get_mut(&id).expect("inserted placeholder").unknown = Some(unknown);
         Ok(())

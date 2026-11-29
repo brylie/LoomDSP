@@ -76,7 +76,63 @@ pub fn open_output(rig: &Rig, no_audio: bool, fake_audio: bool) -> (Result<Audio
     }
 }
 
+/// A running stream with any notes earned by the successful start.
+pub(crate) struct StartedOutput {
+    pub(crate) audio: RunningAudio,
+    pub(crate) recording_stopped: Option<String>,
+    pub(crate) buffer_note: Option<String>,
+}
+
 impl Rig {
+    /// Starts audio for a patch, retaining the engine on refusal. Only the initial
+    /// device selection can retry a fixed buffer at the same device and rate.
+    pub(crate) fn start_patch_output(
+        &mut self,
+        mut output: AudioOutput,
+        mut engine: Engine,
+        playback: crate::stream::Playback,
+        boot: bool,
+    ) -> Result<StartedOutput, Box<(Engine, String)>> {
+        let device = output.name().to_owned();
+        let rate = output.sample_rate();
+        let mut retry = output
+            .buffer_size()
+            .filter(|size| boot && !playback.is_fake() && self.wanted().buffer == Some(*size));
+        let mut buffer_note = None;
+        self.output.playing = None;
+        loop {
+            let playing = (!playback.is_fake()).then(|| Playing::of(&output));
+            let refused = self.output.record_into(&mut output);
+            match self.start_stream(output, engine) {
+                Ok(audio) => {
+                    self.output.playing = playing;
+                    return Ok(StartedOutput {
+                        audio,
+                        recording_stopped: refused.map(|error| self.output.end_recording(&error)),
+                        buffer_note,
+                    });
+                }
+                Err(failed) => {
+                    let Some(frames) = retry.take() else { return Err(failed) };
+                    engine = failed.0;
+                    let options = loom_host_desktop::AudioOptions {
+                        device: Some(device.clone()),
+                        sample_rate: Some(rate),
+                        buffer_size: None,
+                        exact: true,
+                    };
+                    output = match self.host.open(&options) {
+                        Ok(output) => output,
+                        Err(reason) => return Err(Box::new((engine, reason))),
+                    };
+                    buffer_note = Some(format!(
+                        "Audio: \"{device}\" refused {frames} frames. Using the device default."
+                    ));
+                }
+            }
+        }
+    }
+
     /// Connects the machine's MIDI clock outputs at boot, Open and device restart.
     pub(crate) fn start_stream(
         &self,
@@ -143,7 +199,8 @@ impl App {
             }
             (None, None, Some(None)) => Ok(Change::Buffer(BufferChoice::DeviceDefault)),
             (None, None, Some(Some(frames))) => {
-                let sizes = devices::offered_buffers(info()?);
+                let info = info()?;
+                let sizes = devices::offered_buffers(info, devices::effective_rate(info, shown.sample_rate));
                 if sizes.contains(&frames) {
                     Ok(Change::Buffer(BufferChoice::Frames(frames)))
                 } else {
@@ -290,24 +347,31 @@ impl App {
             .and_then(|outputs| outputs.devices.into_iter().find(|d| d.name == name));
         play.device = DeviceChoice::Named(name);
         let Some(info) = info else { return Ok((false, false)) };
-        let buffers = devices::offered_buffers(&info);
         let unsupported_rate = |rate: Option<u32>| rate.is_some_and(|hz| !devices::offers_rate(&info, hz));
-        let unsupported_buffer = |buffer: Option<u32>| buffer.is_some_and(|frames| !buffers.contains(&frames));
+        let unsupported_buffer = |rate, buffer: Option<u32>| {
+            buffer.is_some_and(|frames| {
+                !devices::offered_buffers(&info, devices::effective_rate(&info, rate)).contains(&frames)
+            })
+        };
         if unsupported_rate(saved.sample_rate.hz()) {
             saved.sample_rate = RateChoice::DeviceDefault;
         }
-        if unsupported_buffer(saved.buffer.frames()) {
+        if unsupported_buffer(saved.sample_rate, saved.buffer.frames()) {
             saved.buffer = BufferChoice::DeviceDefault;
         }
         if unsupported_rate(play.sample_rate.hz()) {
             play.sample_rate = saved.sample_rate;
         }
-        if unsupported_buffer(play.buffer.frames()) {
-            play.buffer = saved.buffer;
+        if unsupported_buffer(play.sample_rate, play.buffer.frames()) {
+            play.buffer = if unsupported_buffer(play.sample_rate, saved.buffer.frames()) {
+                BufferChoice::DeviceDefault
+            } else {
+                saved.buffer
+            };
         }
         Ok((
             unsupported_rate(self.rig.flags.sample_rate),
-            unsupported_buffer(self.rig.flags.buffer),
+            unsupported_buffer(play.sample_rate, self.rig.flags.buffer),
         ))
     }
 

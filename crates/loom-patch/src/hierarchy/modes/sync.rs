@@ -54,6 +54,22 @@ impl Hierarchy {
             .map(|(id, _)| id)
             .filter(|id| self.is_implied_module(*id) && !fading.contains(id))
             .collect();
+        let mut changes = Vec::new();
+        for id in &current {
+            let Some(module) = desired.get(id) else { continue };
+            let node = controller.graph().node(*id).expect("listed above");
+            for (index, &value) in module.module.params.iter().enumerate() {
+                let range = module.module.ranges[index].filter(|&r| node.range(index) != Some(r));
+                if !module.module.descriptor.params[index].is_transient()
+                    && (range.is_some() || node.params[index] != value)
+                {
+                    changes.push((*id, index, value, range));
+                }
+            }
+        }
+        // Flattening has resolved the new modules and their settings, and the
+        // slot check admitted them. Admit the live writes before changing membership.
+        controller.stage_settings(&changes)?;
         for (index, (id, module)) in added.iter().enumerate() {
             if let Err(error) = module.module.add_to(controller, **id) {
                 for (id, _) in &added[..=index] {
@@ -66,42 +82,6 @@ impl Hierarchy {
             controller.remove_module(*id)?;
             if let Some(path) = ids.path_of(*id).cloned() {
                 ids.forget(&path);
-            }
-        }
-        for id in current {
-            let Some(module) = desired.get(&id) else { continue };
-            // Ranges first, as a load sets them, so a range never clamps a
-            // value; spread works in the control's range, so copies must share
-            // copy 0's.
-            let ranges: Vec<(usize, loom_core::ParamRange)> = {
-                let node = controller.graph().node(id).expect("checked above");
-                module
-                    .module
-                    .ranges
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, range)| range.filter(|r| node.range(index) != Some(*r)).map(|r| (index, r)))
-                    .collect()
-            };
-            for (index, range) in ranges {
-                controller.set_range(id, index, range)?;
-            }
-            let changes: Vec<(usize, f32)> = {
-                let node = controller.graph().node(id).expect("checked above");
-                module
-                    .module
-                    .params
-                    .iter()
-                    .enumerate()
-                    .filter(|(index, value)| {
-                        !module.module.descriptor.params[*index].is_transient()
-                            && node.params.get(*index) != Some(value)
-                    })
-                    .map(|(index, value)| (index, *value))
-                    .collect()
-            };
-            for (index, value) in changes {
-                controller.set_param(id, index, value)?;
             }
         }
         self.ids = ids;
@@ -156,15 +136,17 @@ impl Hierarchy {
             {
                 Some(id) => {
                     let assignment = *controller.graph().assignment(id).expect("listed above");
-                    if assignment.depth != entry.depth {
-                        controller.set_assignment_depth(id, entry.depth)?;
-                    }
-                    let polarity = entry.polarity.map(Into::into);
-                    if assignment.polarity != polarity {
-                        controller.set_assignment_polarity(id, polarity)?;
-                    }
-                    if assignment.enabled != entry.enabled {
-                        controller.set_assignment_enabled(id, entry.enabled)?;
+                    let desired = loom_core::Assignment {
+                        depth: entry.depth,
+                        polarity: entry.polarity.map(Into::into),
+                        enabled: entry.enabled,
+                        ..assignment
+                    };
+                    if assignment != desired {
+                        // Keep the same ID and publish these settings with the cables
+                        // in the caller's schedule swap.
+                        controller.remove_assignment(id)?;
+                        controller.restore_assignment(id, desired)?;
                     }
                 }
                 None => add.push(entry),
@@ -176,19 +158,15 @@ impl Hierarchy {
             }
         }
         for entry in add {
-            let id = controller.add_assignment_named(
-                ModuleId(entry.source.0),
-                &entry.source.1,
-                ModuleId(entry.target.0),
-                &entry.target.1,
-                entry.depth,
-            )?;
-            if let Some(polarity) = entry.polarity {
-                controller.set_assignment_polarity(id, Some(polarity.into()))?;
-            }
-            if !entry.enabled {
-                controller.set_assignment_enabled(id, false)?;
-            }
+            let target = ModuleId(entry.target.0);
+            controller.add_assignment_with(loom_core::Assignment {
+                source: controller.output_ref(ModuleId(entry.source.0), &entry.source.1)?,
+                target,
+                param: controller.param_index(target, &entry.target.1)?,
+                depth: entry.depth,
+                polarity: entry.polarity.map(Into::into),
+                enabled: entry.enabled,
+            })?;
         }
         controller.set_midi_followers(flat.followers_in(controller.graph()))?;
         Ok(())

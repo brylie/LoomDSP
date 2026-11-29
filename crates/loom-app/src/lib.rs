@@ -1774,13 +1774,14 @@ impl App {
     fn apply_at(&mut self, message: Message, now: Instant) {
         use loom_canvas::stats::FrameCause;
         // First, before anything can return: a watcher's message is taken.
-        self.watched_message_taken(&message);
         // A reading queued from an engine that a new patch, New, or a device
         // change replaced is for another patch: a meter's peak would latch
         // a clip on the new one (panels.md, Clip on a meter).
-        if message
-            .engine_generation()
-            .is_some_and(|generation| generation != self.generation)
+        let taken = self.watched_message_taken(&message);
+        if !taken
+            || message
+                .engine_generation()
+                .is_some_and(|generation| generation != self.generation)
         {
             return;
         }
