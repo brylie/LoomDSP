@@ -617,3 +617,86 @@ fn a_spread_stack_going_from_one_copy_to_two_fades_both_sides() {
         );
     }
 }
+
+/// Switching a populated mixer replaces its implementation, so saving and loading
+/// produces exactly the sound that the live edit reached.
+#[test]
+fn populated_mode_changes_sound_the_same_after_reload() {
+    for (from, to, expected) in [
+        ("Select", loom_patch::Mode::Layer, 0.25),
+        ("Layer", loom_patch::Mode::Select, 0.5),
+    ] {
+        let text = patch(
+            &two_members(from),
+            &format!("{}{}", constant_member("a", 0.5), constant_member("b", -0.25)),
+            "",
+        );
+        let (mut parts, mut hierarchy) = load_editor(&text);
+        render(&mut parts, 1024, 64, &[]);
+        hierarchy
+            .set_mode(parts.controller.graph(), ModuleId(7), to, &str::to_owned)
+            .unwrap();
+        hierarchy.sync(&mut parts.controller).unwrap();
+        parts.controller.commit().unwrap();
+        let saved = hierarchy
+            .unflatten(parts.controller.graph(), |_| Default::default())
+            .to_ron()
+            .unwrap();
+        let (live, _) = render(&mut parts, 2048, 64, &[]);
+        let (loaded, _) = render(&mut load(&saved).0, 2048, 64, &[]);
+        assert_eq!(live[2047], expected);
+        assert_eq!(live[1024..], loaded[1024..]);
+    }
+}
+
+/// A refusal with one free command cannot change one of two generated mixers.
+#[test]
+fn refused_member_removal_keeps_both_output_mixers() {
+    let member = |key, value| {
+        constant_member(key, value)
+            .replace(
+                "label: Some(\"out\")),",
+                "label: Some(\"out\")), PatchModule(id: 3, kind: \"loom.struct.output@1\", label: Some(\"aux\")),",
+            )
+            .replace(
+                "to: (2, \"in\"))]",
+                "to: (2, \"in\")), PatchCable(from: (1, \"out\"), to: (3, \"in\"))]",
+            )
+    };
+    let text = patch(
+        &two_members("Select"),
+        &format!("{}{}", member("a", 0.5), member("b", 0.2)),
+        "",
+    );
+    let config = EngineConfig {
+        command_capacity: 8,
+        ..EngineConfig::default()
+    };
+    let mut prepared = Patch::from_ron(&text)
+        .unwrap()
+        .prepare(loom_modules::registry(), config, None)
+        .unwrap();
+    let hierarchy = &prepared.hierarchy;
+    let c = &mut prepared.parts.controller;
+    let counts = |c: &loom_core::Controller| {
+        c.graph()
+            .nodes()
+            .filter(|(_, n)| n.descriptor.id == "loom.struct.select")
+            .map(|(id, n)| (id, n.params.clone()))
+            .collect::<Vec<_>>()
+    };
+    let before = counts(c);
+    assert_eq!(before.len(), 2);
+    let saved = hierarchy.unflatten(c.graph(), |_| Default::default());
+    for _ in 0..7 {
+        c.set_tempo(120.0).unwrap();
+    }
+    let mut candidate = hierarchy.clone();
+    let removed = candidate.remove(c.graph(), *candidate.members_of(ModuleId(7)).last().unwrap());
+    assert!(matches!(
+        candidate.sync_without(c, &removed.modules),
+        Err(loom_patch::PatchError::Engine(loom_core::LoomError::QueueFull))
+    ));
+    assert_eq!(counts(c), before);
+    assert_eq!(hierarchy.unflatten(c.graph(), |_| Default::default()), saved);
+}

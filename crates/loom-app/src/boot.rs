@@ -165,12 +165,13 @@ impl App {
         let Started {
             session,
             start_error: _,
+            buffer_note,
             first_midi,
             recording_stopped,
             fresh,
         } = session::PatchSession::start(
             loaded,
-            output,
+            session::SessionOutput::Boot(output),
             sample_rate,
             generation,
             stream::Playback::from_flags(args.no_audio, args.fake_audio),
@@ -231,6 +232,9 @@ impl App {
             waiting: None,
             recovery_offer: None,
         };
+        if let Some(note) = buffer_note {
+            app.alerts.warn(note);
+        }
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
         app
     }

@@ -428,12 +428,13 @@ impl App {
         let Started {
             session,
             start_error,
+            buffer_note: _,
             first_midi,
             recording_stopped,
             fresh,
         } = PatchSession::start(
             loaded,
-            output,
+            crate::session::SessionOutput::Replace(output),
             sample_rate,
             generation,
             playback,

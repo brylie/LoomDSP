@@ -2,17 +2,8 @@
 
 use crate::devices::MidiPort;
 use crate::{App, devices};
-use loom_core::{LoomError, MidiInputId};
+use loom_core::MidiInputId;
 use loom_host_desktop::{MidiInputInfo, SharedMidi};
-use std::collections::BTreeMap;
-
-/// A change to the engine's note tracking that still needs queue space.
-#[derive(Clone, Copy)]
-enum InputTracking {
-    Open,
-    Release,
-}
-
 /// The MIDI rig and its links to the current engine.
 #[derive(Default)]
 pub(crate) struct MidiRig {
@@ -22,7 +13,7 @@ pub(crate) struct MidiRig {
     /// Open MIDI inputs.
     pub ports: Vec<Box<dyn MidiPort>>,
     /// Tracking changes the current engine has yet to accept, by input ID.
-    pending: BTreeMap<MidiInputId, InputTracking>,
+    tracking: loom_host_desktop::InputRegistry,
     /// Output routing shared with the playback worker.
     pub(crate) clock_ports: loom_host_desktop::ClockPorts,
     /// Selected external name once it has taken over, including while absent.
@@ -43,9 +34,6 @@ pub(crate) struct MidiRig {
     /// that is new since then is opened; one that is gone, or listed under
     /// a new identity, is closed.
     pub seen_midi: Vec<MidiInputInfo>,
-    /// The last input id given out. Ids go round, so a closed input's id is
-    /// not given to the next one at once, and its late events are dropped.
-    pub last_input: u16,
 }
 
 impl MidiRig {
@@ -65,7 +53,7 @@ impl MidiRig {
     /// Points MIDI at a new engine. Returns true the first time, when the
     /// inputs are still to be opened.
     pub fn attach(&mut self, sender: loom_core::MidiSender) -> bool {
-        self.pending.clear();
+        self.tracking.reattach();
         self.clock_input = None;
         if let Some(midi) = &self.input {
             midi.lock()
@@ -79,20 +67,7 @@ impl MidiRig {
 
     /// Whether polling is needed even when the host's port list is unchanged.
     pub(crate) fn tracking_pending(&self) -> bool {
-        !self.pending.is_empty()
-    }
-
-    /// An input id no open input uses, going round from the last one.
-    fn free_input(&mut self) -> Option<MidiInputId> {
-        let max = loom_core::MAX_MIDI_INPUTS;
-        for step in 1..max {
-            let id = (self.last_input + step - 1) % (max - 1) + 1;
-            if !self.pending.contains_key(&MidiInputId(id)) && self.ports.iter().all(|port| port.input().0 != id) {
-                self.last_input = id;
-                return Some(MidiInputId(id));
-            }
-        }
-        None
+        self.tracking.pending()
     }
 }
 
@@ -116,25 +91,12 @@ impl App {
     /// the host connects it. On an error nothing stays open.
     fn open_input(&mut self, name: &str) -> Result<(), String> {
         let midi = self.rig.midi.input.clone().ok_or("no engine to play")?;
-        let input = self.rig.midi.free_input().ok_or("too many MIDI inputs are open")?;
-        self.session
-            .controller
-            .open_midi_input(input)
-            .map_err(|e| e.to_string())?;
-        midi.lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clear_input(input);
-        match self.rig.host.open_midi(name, midi, input) {
-            Ok(port) => {
-                self.rig.midi.ports.push(port);
-                self.sync_clock_source(false);
-                Ok(())
-            }
-            Err(e) => {
-                self.release_input_tracking(input);
-                Err(e)
-            }
-        }
+        let port = self.rig.midi.tracking.open(&mut self.session.controller, &midi, |id| {
+            self.rig.host.open_midi(name, midi.clone(), id)
+        })?;
+        self.rig.midi.ports.push(port);
+        self.sync_clock_source(false);
+        Ok(())
     }
 
     /// Closes open input `index`, and has the engine release every note it
@@ -148,36 +110,17 @@ impl App {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .clear_input(input);
         }
-        self.release_input_tracking(input);
+        if let Err(error) = self.rig.midi.tracking.close(&mut self.session.controller, input) {
+            self.alerts.warn(format!("MIDI: {error}"));
+        }
         self.sync_clock_source(false);
     }
 
-    /// Releases notes as soon as the engine can take the command. The
-    /// pending ID stays reserved so its notes cannot affect a new port.
-    fn release_input_tracking(&mut self, input: MidiInputId) {
-        self.rig.midi.pending.insert(input, InputTracking::Release);
-        self.retry_input_tracking();
-    }
-
-    /// Sends pending tracking changes. A sent command leaves the list
-    /// because commands on the same engine are processed in order.
+    /// Retries registration and release commands that met a full queue.
     fn retry_input_tracking(&mut self) {
-        let controller = &mut self.session.controller;
-        let alerts = &mut self.alerts;
-        self.rig.midi.pending.retain(|&input, tracking| {
-            let result = match tracking {
-                InputTracking::Open => controller.open_midi_input(input),
-                InputTracking::Release => controller.release_midi_input(input),
-            };
-            match result {
-                Ok(()) => false,
-                Err(LoomError::QueueFull) => true,
-                Err(error) => {
-                    alerts.warn(format!("MIDI: {error}"));
-                    false
-                }
-            }
-        });
+        if let Err(error) = self.rig.midi.tracking.retry(&mut self.session.controller) {
+            self.alerts.warn(format!("MIDI: {error}"));
+        }
     }
 
     /// After a new engine is attached: tracks the open inputs on it, or the
@@ -185,9 +128,6 @@ impl App {
     /// `connect` is true. Returns a status bar line about an input that
     /// failed to open; the others still play.
     pub(crate) fn connect_midi(&mut self, first: bool, connect: bool) -> Option<String> {
-        let rig = &mut self.rig.midi;
-        rig.pending
-            .extend(rig.ports.iter().map(|port| (port.input(), InputTracking::Open)));
         self.retry_input_tracking();
         self.sync_clock_source(true);
         if !(first && connect) {

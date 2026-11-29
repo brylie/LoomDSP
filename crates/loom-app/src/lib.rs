@@ -1751,7 +1751,9 @@ impl App {
     fn apply_at(&mut self, message: Message, now: Instant) {
         use loom_canvas::stats::FrameCause;
         // First, before anything can return: a watcher's message is taken.
-        self.watched_message_taken(&message);
+        if !self.watched_message_taken(&message) {
+            return;
+        }
         let cause = match &message {
             Message::Tick => FrameCause::Tick,
             Message::LiveFrame => FrameCause::Live,

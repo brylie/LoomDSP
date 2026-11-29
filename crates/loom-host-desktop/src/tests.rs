@@ -758,3 +758,38 @@ fn mpe_snapshot_survives_tracking_after_the_first_audio_callback() {
         );
     }
 }
+
+/// Configuration selection skips float configurations with incompatible buffer sizes.
+#[test]
+fn chooses_a_rate_and_buffer_from_one_backend_configuration() {
+    let ranges = || {
+        Ok(vec![
+            cpal::SupportedStreamConfigRange::new(
+                1,
+                48_000,
+                48_000,
+                cpal::SupportedBufferSize::Range { min: 64, max: 128 },
+                cpal::SampleFormat::F32,
+            ),
+            cpal::SupportedStreamConfigRange::new(
+                2,
+                48_000,
+                96_000,
+                cpal::SupportedBufferSize::Range { min: 256, max: 512 },
+                cpal::SampleFormat::F32,
+            ),
+        ])
+    };
+    let choose = |rate, frames| {
+        choose_config(
+            "split",
+            reported(44_100, cpal::SampleFormat::I16),
+            ranges,
+            &asking(Some(rate), Some(frames)),
+            HostError::UnsupportedFormat,
+        )
+    };
+    assert_eq!(choose(48_000, 512).unwrap().channels, 2);
+    assert_eq!(choose(48_000, 64).unwrap().channels, 1);
+    assert!(choose(96_000, 64).is_err());
+}

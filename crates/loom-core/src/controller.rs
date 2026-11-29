@@ -320,7 +320,7 @@ impl Controller {
         // The compiled base values come from the graph, so it must hold what
         // MIDI mappings set in the engine first.
         self.sync_midi();
-        self.commit_synced()
+        self.commit_synced(None)
     }
 
     /// The engine slots the next commit would take for stereo and voice
@@ -374,14 +374,14 @@ impl Controller {
 
     /// Compiles a graph whose MIDI feedback was already reconciled before
     /// staging edits. Importing feedback again would overwrite staged values.
-    fn commit_synced(&mut self) -> Result<&CompileReport, LoomError> {
+    fn commit_synced(&mut self, plan: Option<CopyPlan>) -> Result<&CompileReport, LoomError> {
         self.send_detached();
         if !self.dirty {
             return self.commit_report();
         }
         // Prepare voice/side copies before the swap. Removed copies retire
         // after the new schedule no longer names their slots.
-        let CopyPlan { starting, stopping } = self.copy_plan();
+        let CopyPlan { starting, stopping } = plan.unwrap_or_else(|| self.copy_plan());
         if self.slots.free_count() < starting.len() {
             return Err(LoomError::TooManyModules(self.config.max_modules));
         }
@@ -624,24 +624,7 @@ impl Controller {
     /// transient parameter is a live gesture, so it is refused
     /// (transient-params.md).
     fn check_target(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {
-        self.check_param(module, index)?;
-        if self.node(module)?.unknown.is_some() {
-            return Ok(());
-        }
-        let spec = &self.node(module)?.descriptor.params[index];
-        if spec.options.shapes_graph {
-            return Err(LoomError::StructuralParam {
-                module,
-                param: spec.name.to_string(),
-            });
-        }
-        if spec.is_transient() {
-            return Err(LoomError::TransientParam {
-                module,
-                param: spec.name.to_string(),
-            });
-        }
-        Ok(())
+        self.node(module)?.check_target(module, index)
     }
 
     fn check_param(&self, module: ModuleId, index: usize) -> Result<(), LoomError> {

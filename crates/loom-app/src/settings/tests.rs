@@ -1943,7 +1943,10 @@ fn device_change_pins_the_default_read_for_capabilities() {
     let dir = folder("pin-default");
     write(&dir, "(audio: (device: Named(\"Fake A\"), sample_rate: Hz(96000)))");
     let mut a = fake::device("Fake A");
-    a.rates.push((96_000, 96_000));
+    a.configs.push(loom_host_desktop::OutputRange {
+        rates: (96_000, 96_000),
+        ..a.configs[0]
+    });
     let fake = Rc::new(Fake::new(&[a.clone(), fake::device("Fake B")], &[]));
     let mut app = start(args(&dir), &fake);
     assert_eq!(app.rig.output.playing.as_ref().unwrap().rate, 96_000);
@@ -1966,7 +1969,10 @@ fn device_change_pins_the_default_read_for_capabilities() {
 fn device_change_clears_only_incompatible_overrides_on_success() {
     let dir = folder("device-overrides");
     let mut a = fake::device("Fake A");
-    a.rates.push((96_000, 96_000));
+    a.configs.push(loom_host_desktop::OutputRange {
+        rates: (96_000, 96_000),
+        ..a.configs[0]
+    });
     let fake = Rc::new(Fake::new(&[a, fake::device("Fake B")], &[]));
     let mut options = args(&dir);
     options.devices.sample_rate = Some(96_000);
@@ -2058,7 +2064,6 @@ fn a_closed_midi_port_retries_its_release_when_the_queue_drains() {
     assert_eq!(app.session.controller.display(module, gate), Some(1.0));
 
     fake.plug("New");
-    app.rig.midi.last_input = input.0 - 1;
     app.preferences(Message::Midi("New".into(), true));
     assert_ne!(app.rig.midi.ports.last().unwrap().input(), input);
     app.poll_midi();
@@ -2104,4 +2109,24 @@ fn a_replacement_engine_retries_tracking_connected_midi_inputs() {
     fake.play("Keys", &[0x90, 60, 100]);
     app.process(256);
     assert_eq!(app.session.controller.display(module, gate), Some(1.0));
+}
+
+/// A driver may accept a buffer at selection and refuse it when starting the stream.
+#[test]
+fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
+    let dir = folder("start-buffer");
+    let fake = two_devices();
+    fake.refused_start_buffer.set(Some(128));
+    let mut options = args(&dir);
+    options.devices.buffer = Some(128);
+    options.devices.sample_rate = Some(44_100);
+    let app = start(options, &fake);
+    let playing = app.rig.output.playing.as_ref().unwrap();
+    assert_eq!((&*playing.device, playing.rate), ("Fake A", 44_100));
+    assert!(app.session.engine.stream.is_playing());
+    assert!(
+        app.alerts.status().contains("refused 128 frames"),
+        "{}",
+        app.alerts.status()
+    );
 }

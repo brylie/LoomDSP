@@ -105,11 +105,10 @@ impl App {
                 app.alerts.warn(why);
                 return;
             }
-            match candidate.sync(&mut app.session.controller) {
+            match candidate.sync_edit(&mut app.session.controller, &[], &playing) {
                 Ok(renamed) => {
                     app.session.hierarchy = candidate;
                     app.assignments_renumbered(&renamed);
-                    app.keep_members_playing(&playing);
                     app.commit();
                 }
                 Err(e) => app.alerts.warn(format!("Cannot {verb}: {e}")),
@@ -118,7 +117,7 @@ impl App {
     }
 
     /// Changes the mode of sub-patch tile `tile` (sub-patches.md, The editor
-    /// for modes): a change alone never changes the sound.
+    /// for modes). Existing members keep their state.
     pub(crate) fn set_mode(&mut self, tile: u32, mode: Mode) {
         let registry = self.session.controller.registry().clone();
         let role_name = move |kind: &str| {
@@ -247,26 +246,6 @@ impl App {
                 self.commit();
             }
             Err(e) => self.alerts.warn(format!("Cannot set the spread: {e}")),
-        }
-    }
-
-    /// After an edit to a select's members: Member follows the member that
-    /// played, so reordering or removing members never switches the sound
-    /// (sub-patches.md, The editor for modes). Part of the edit's undo step.
-    pub(crate) fn keep_members_playing(&mut self, before: &[loom_patch::hierarchy::PlayingMember]) {
-        for (module, value) in self.session.hierarchy.members_kept_playing(before) {
-            let index = self
-                .session
-                .controller
-                .graph()
-                .node(module)
-                .and_then(|n| loom_core::ModuleNames::parameter_index(n, loom_patch::modes::MEMBER_PARAM));
-            if let Some(index) = index {
-                // A select inside a stack: every copy's Member follows.
-                if let Err(error) = self.fan_out_param(module.0, index, value) {
-                    self.alerts.warn(error.to_string());
-                }
-            }
         }
     }
 

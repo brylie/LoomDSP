@@ -151,6 +151,84 @@ impl Controller {
     /// their initial parameters are applied before their first reset. Otherwise
     /// capacity errors leave all graph values and the running schedule intact.
     pub fn set_params_across(&mut self, changes: &[(ModuleId, usize, f32)]) -> Result<(), LoomError> {
+        self.apply_param_changes(changes, false)
+    }
+
+    /// Applies a hierarchy edit's values and selected ranges as a group. Graph-shaping
+    /// changes wait for the enclosing edit's commit. Each tuple names a module,
+    /// parameter index, value, and optional range selection. A queue refusal
+    /// restores every range.
+    pub fn stage_settings(&mut self, changes: &[(ModuleId, usize, f32, Option<ParamRange>)]) -> Result<(), LoomError> {
+        self.apply_settings(changes, true)
+    }
+
+    /// Checks every paired range before applying the values against the new bounds.
+    fn apply_settings(
+        &mut self,
+        changes: &[(ModuleId, usize, f32, Option<ParamRange>)],
+        stage: bool,
+    ) -> Result<(), LoomError> {
+        let mut ranges = BTreeMap::new();
+        let mut values = BTreeMap::new();
+        for &(id, index, value, range) in changes {
+            let node = self.node(id)?;
+            let spec = node
+                .descriptor
+                .params
+                .get(index)
+                .ok_or_else(|| LoomError::NoSuchParam {
+                    module: id,
+                    param: index.to_string(),
+                })?;
+            values.insert((id, index), value);
+            if let Some(range) = range {
+                if spec.options.ranges.is_empty()
+                    || !(spec.options.ranges.contains(&range) || range == ParamRange::new(spec.min, spec.max))
+                {
+                    return Err(LoomError::NoSuchRange {
+                        module: id,
+                        param: spec.name.to_string(),
+                        range: range.to_string(),
+                    });
+                }
+                ranges.insert((id, index), range);
+                if let Some(partner) = node.descriptor.range_partner(index) {
+                    ranges.insert((id, partner), range);
+                    values.entry((id, partner)).or_insert(node.params[partner]);
+                }
+            }
+        }
+        let mut previous = Vec::new();
+        for ((id, index), range) in ranges {
+            let slot = &mut self.graph.nodes.get_mut(&id).expect("validated module").ranges[index];
+            if *slot != Some(range) {
+                previous.push((id, index, slot.replace(range)));
+            }
+        }
+        let values: Vec<_> = values
+            .into_iter()
+            .filter_map(|((id, index), value)| {
+                let node = &self.graph.nodes[&id];
+                let value = node.spec(index).expect("validated parameter").clamp(value);
+                (value != node.params[index]).then_some((id, index, value))
+            })
+            .collect();
+        if !values.is_empty()
+            && let Err(error) = self.apply_param_changes(&values, stage)
+        {
+            for (id, index, range) in previous {
+                self.graph.nodes.get_mut(&id).expect("validated module").ranges[index] = range;
+            }
+            return Err(error);
+        }
+        for (id, index, _) in previous {
+            self.range_changed(id, index);
+        }
+        Ok(())
+    }
+
+    /// Sends ordinary edits together and plans a structural edit once.
+    fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), LoomError> {
         let mut targets = BTreeMap::new();
         for &(module, index, value) in changes {
             let spec = self.node(module)?.spec(index).ok_or_else(|| LoomError::NoSuchParam {
@@ -194,7 +272,7 @@ impl Controller {
         let live_structural = targets.iter().any(|(&(module, _), &(_, structural))| {
             structural && self.graph.nodes[&module].slot.is_some() && !fresh.contains(&module)
         });
-        let defer = structural_changed && (self.dirty || !live_structural);
+        let defer = structural_changed && (stage || self.dirty || !live_structural);
         if !structural_changed || defer {
             if self.commands.slots() < ordinary_commands {
                 return Err(LoomError::QueueFull);
@@ -225,24 +303,9 @@ impl Controller {
             node.params[index] = value;
         }
         let was_dirty = self.dirty;
-        let widths = width::infer(&self.graph);
-        let mut starting = 0;
-        let mut stopping = 0;
-        for (&id, node) in &self.graph.nodes {
-            if node.descriptor.role.factory().is_none() {
-                continue;
-            }
-            let sides = if widths.per_channel.contains(&id) { 2 } else { 1 };
-            starting += (0..widths.voices[&id])
-                .flat_map(|voice| (0..sides).map(move |side| (voice, side)))
-                .filter(|&key| key != (0, 0) && !node.copy_slots.contains_key(&key))
-                .count();
-            stopping += node
-                .copy_slots
-                .keys()
-                .filter(|&&(voice, side)| voice >= widths.voices[&id] || side >= sides)
-                .count();
-        }
+        let plan = self.copy_plan();
+        let starting = plan.starting.len();
+        let stopping = plan.stopping.len();
         let needed = self.slots.waiting()
             + self.slots.detached().len()
             + starting
@@ -273,7 +336,7 @@ impl Controller {
             }
         }
         self.dirty = true;
-        if let Err(error) = self.commit_synced() {
+        if let Err(error) = self.commit_synced(Some(plan)) {
             for &(module, index) in targets.keys() {
                 if let Some(instance) = self.graph.nodes[&module]
                     .slot
@@ -322,75 +385,21 @@ impl Controller {
     /// The two parameters of a range widget share one selected range, so
     /// this selects it for both (control-ranges.md, Ranges on a range widget).
     pub fn set_range(&mut self, module: ModuleId, index: usize, range: ParamRange) -> Result<(), LoomError> {
-        let partner = self
-            .graph
-            .nodes
-            .get(&module)
-            .and_then(|node| node.descriptor.range_partner(index));
-        // Check first, then change. Both parameters offer the same ranges (the
-        // registry checks), so once this holds, the second cannot fail after
-        // the first has already clamped a value and told the engine.
-        if let Some(partner) = partner
-            && let Some(node) = self.graph.nodes.get(&module)
-            && node.slot.is_some_and(|slot| self.slots.fresh_mut(slot).is_none())
-        {
-            let clamping = [index, partner]
-                .iter()
-                .filter(|&&i| node.params.get(i).is_some_and(|&v| v.clamp(range.min, range.max) != v))
-                .count();
-            if self.commands.slots() < clamping {
-                return Err(LoomError::QueueFull);
-            }
-        }
-        self.set_one_range(module, index, range)?;
-        if let Some(partner) = partner {
-            self.set_one_range(module, partner, range)?;
-        }
-        Ok(())
-    }
-
-    /// Selects a range for one parameter. See [`Controller::set_range`].
-    fn set_one_range(&mut self, module: ModuleId, index: usize, range: ParamRange) -> Result<(), LoomError> {
-        let node = self
-            .graph
-            .nodes
-            .get_mut(&module)
-            .ok_or(LoomError::UnknownModule(module))?;
-        let spec = node
-            .descriptor
+        let value = self
+            .node(module)?
             .params
             .get(index)
+            .copied()
             .ok_or_else(|| LoomError::NoSuchParam {
                 module,
                 param: index.to_string(),
             })?;
-        // The full range is allowed too: a loaded value that no listed range
-        // holds keeps it, so the value does not change (rule 7).
-        let full = ParamRange::new(spec.min, spec.max);
-        if spec.options.ranges.is_empty() || !(spec.options.ranges.contains(&range) || range == full) {
-            return Err(LoomError::NoSuchRange {
-                module,
-                param: spec.name.to_string(),
-                range: range.to_string(),
-            });
-        }
-        let previous = node.ranges[index].replace(range);
-        let value = node.params[index];
-        let clamped = value.clamp(range.min, range.max);
-        if clamped != value
-            && let Err(error) = self.set_param(module, index, clamped)
-        {
-            if let Some(node) = self.graph.nodes.get_mut(&module) {
-                node.ranges[index] = previous;
-                node.params[index] = value;
-            }
-            return Err(error);
-        }
-        // The same value now sits at another position under the hardware, so
-        // a mapping on it starts again, and a Pickup waits (midi-learn.md).
-        if previous != Some(range)
-            && let Some((id, mapping)) = self.graph.midi_mapping_of(module, index)
-        {
+        self.apply_settings(&[(module, index, value, Some(range))], false)
+    }
+
+    /// A changed control range renews its hardware mapping at the next commit.
+    fn range_changed(&mut self, module: ModuleId, index: usize) {
+        if let Some((id, mapping)) = self.graph.midi_mapping_of(module, index) {
             let mapping = MidiMapping {
                 learned: false,
                 ..*mapping
@@ -398,7 +407,6 @@ impl Controller {
             self.renew_midi_mapping(id, mapping);
         }
         self.mark_dirty();
-        Ok(())
     }
 
     /// Sets the range MIDI sweeps on each listed parameter, and clears it on

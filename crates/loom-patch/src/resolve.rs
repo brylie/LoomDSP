@@ -284,6 +284,7 @@ impl LevelRef<'_> {
             self.unknown_module(module, registry)?
         };
         if let Some(unknown) = unknown {
+            unknown.check_inputs()?;
             return Ok(ResolvedModule {
                 id: module.id,
                 descriptor: UnknownModule::descriptor(),

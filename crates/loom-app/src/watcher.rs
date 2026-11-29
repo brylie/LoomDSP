@@ -310,8 +310,11 @@ impl Watcher {
             // Noted and queued under one lock, so the ledger keeps the
             // queue's order for this kind of message.
             sink: Box::new(move |value| {
-                let mut sent = ledger.0.lock().unwrap_or_else(PoisonError::into_inner);
-                sent.push_back(sender.clone());
+                let mut sent = ledger.sent.lock().unwrap_or_else(PoisonError::into_inner);
+                sent.push_back(Delivery {
+                    sender: sender.clone(),
+                    generation: ledger.generation,
+                });
                 let queued = waker.send(wrap(value));
                 if !queued {
                     sent.pop_back();
@@ -349,16 +352,37 @@ impl Watcher {
 /// only a quit stops early, when no watcher matters any more. A change that
 /// drops one before `apply` would shift the ledger by one.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Ledger(Arc<Mutex<std::collections::VecDeque<Arc<Flow>>>>);
+pub(crate) struct Ledger {
+    sent: Arc<Mutex<std::collections::VecDeque<Delivery>>>,
+    generation: Option<u64>,
+}
+
+/// The origin of one message in the runtime queue.
+#[derive(Debug)]
+struct Delivery {
+    sender: Arc<Flow>,
+    generation: Option<u64>,
+}
 
 impl Ledger {
-    /// The app took a message of this kind: its sender has room again.
-    /// Nothing when no watcher sent one, as for a message a test built.
-    pub(crate) fn taken(&self) {
-        let sender = self.0.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
-        if let Some(sender) = sender {
-            sender.release();
+    /// Uses the same delivery queue and attaches the source engine to each send.
+    pub(crate) fn for_engine(&self, generation: u64) -> Self {
+        Self {
+            sent: self.sent.clone(),
+            generation: Some(generation),
         }
+    }
+
+    /// Acknowledges the original sender even after replacement. A queued
+    /// engine reading only belongs to the engine generation that produced it.
+    pub(crate) fn taken(&self, generation: u64) -> bool {
+        let delivery = self.sent.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
+        delivery.is_none_or(|delivery| {
+            delivery.sender.release();
+            delivery
+                .generation
+                .is_none_or(|origin| origin == generation && !delivery.sender.closed.load(Ordering::SeqCst))
+        })
     }
 }
 

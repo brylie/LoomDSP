@@ -288,7 +288,7 @@ impl App {
                         parts.push(note("rate-flag", "Set by --sample-rate for this run."));
                     }
                     let rate = devices::effective_rate(&info, shown.sample_rate);
-                    let buffers = devices::buffer_choices(&info)
+                    let buffers = devices::buffer_choices(&info, rate)
                         .into_iter()
                         .map(|value| {
                             let text = match value {

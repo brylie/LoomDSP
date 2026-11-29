@@ -32,31 +32,30 @@ fn midi_plans_open_what_the_flags_ask() {
     assert_eq!(MidiPlan::new(None, false, Some("key")), MidiPlan::Named("key"));
     assert_eq!(MidiPlan::new(None, false, None), MidiPlan::Every);
 
-    fn name(c: &String) -> &str {
-        c
-    }
-    let one = |wanted: &str| Ok(Some(format!("{wanted} 88")));
-    let none = |_: &str| -> Result<Option<String>> { Err("no port matches".into()) };
-    let every = || {
-        Ok((
-            vec!["Keys".to_string(), "Pad".to_string()],
-            vec!["Drums: busy".to_string()],
-        ))
+    let open = |plan| {
+        let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+        connect_live_midi(
+            &mut parts.controller,
+            &mut parts.engine,
+            parts.midi,
+            plan,
+            || Ok(vec!["Keys".into(), "Pad".into(), "Drums".into()]),
+            |name, _, _| {
+                if name == "Drums" {
+                    Err("busy".into())
+                } else {
+                    Ok(name.to_owned())
+                }
+            },
+        )
     };
-    let never = || -> Result<(Vec<String>, Vec<String>)> { panic!("not asked for") };
-
-    let (open, lines) = open_midi(MidiPlan::Every, none, every, name).unwrap();
-    assert_eq!(open, ["Keys", "Pad"]);
-    assert_eq!(lines.len(), 3, "{lines:?}");
-    let (open, lines) = open_midi(MidiPlan::Named("Key"), one, never, name).unwrap();
-    assert_eq!(open, ["Key 88"]);
-    assert_eq!(lines, ["midi:   Key 88"]);
-    assert!(open_midi(MidiPlan::Named("x"), none, never, name).is_err());
-    let (open, lines) = open_midi(MidiPlan::Off, none, never, name).unwrap();
-    assert!(open.is_empty());
-    assert_eq!(lines, ["midi:   off"]);
-    let (_, lines) = open_midi(MidiPlan::Hold(60), none, never, name).unwrap();
-    assert!(lines[0].contains("holding note 60"), "{lines:?}");
+    let (ports, lines) = open(MidiPlan::Every).unwrap();
+    assert_eq!(ports, ["Keys", "Pad"]);
+    assert_eq!(lines.len(), 3);
+    assert_eq!(open(MidiPlan::Named("key")).unwrap().0, ["Keys"]);
+    assert!(open(MidiPlan::Named("x")).is_err());
+    assert_eq!(open(MidiPlan::Off).unwrap().1, ["midi:   off"]);
+    assert!(open(MidiPlan::Hold(60)).unwrap().1[0].contains("holding note 60"));
 }
 
 /// Every opened MIDI port gets its own line, a port that failed is
@@ -296,18 +295,19 @@ fn live_midi_input_updates_a_mapping_in_the_played_patch() {
     parts.controller.map_midi(control, target, param).unwrap();
     parts.controller.commit().unwrap();
     let (ports, _) = connect_live_midi(
+        &mut parts.controller,
+        &mut parts.engine,
         parts.midi,
         MidiPlan::Named("QA controller"),
-        |wanted, sender| {
+        || Ok(vec!["QA controller".into()]),
+        |wanted, sender, id| {
             assert_eq!(wanted, "QA controller");
             assert!(loom_host_desktop::send_midi(
                 sender,
-                MidiEvent::control_change(0, 0, 74, 127)
+                MidiEvent::control_change(0, 0, 74, 127).from_input(id)
             ));
-            Ok(Some("QA controller"))
+            Ok("QA controller")
         },
-        |_| panic!("the named port is the only live input"),
-        |name| name,
     )
     .unwrap();
     assert_eq!(ports, ["QA controller"]);
@@ -315,4 +315,42 @@ fn live_midi_input_updates_a_mapping_in_the_played_patch() {
     assert_eq!(parts.controller.sync_midi(), [(target, param)]);
     let node = parts.controller.graph().node(target).unwrap();
     assert_eq!(node.params[param], node.spec(param).unwrap().max);
+}
+
+/// Releasing middle C on one CLI input preserves the same note on another.
+#[test]
+fn every_physical_midi_port_owns_its_notes() {
+    let mut parts = loom_core::create_engine(
+        loom_modules::registry(),
+        EngineConfig {
+            output_safety: loom_core::OutputSafety::Off,
+            ..EngineConfig::default()
+        },
+    );
+    let c = &mut parts.controller;
+    let note = c.add_module("loom.midi.note").unwrap();
+    let output = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(note, "gate", output, "in").unwrap();
+    c.commit().unwrap();
+    let (mut keyboards, _) = connect_live_midi(
+        c,
+        &mut parts.engine,
+        parts.midi,
+        MidiPlan::Every,
+        || Ok(vec!["Keys".into(), "Pad".into()]),
+        |_, sender, input| Ok(loom_host_desktop::MidiInputState::for_input(sender.clone(), input)),
+    )
+    .unwrap();
+    let mut gate = || {
+        let mut left = [0.0; 1024];
+        parts.engine.process(&mut left, &mut [0.0; 1024]);
+        left[1023]
+    };
+    keyboards[0].receive(&[0x90, 60, 100]);
+    keyboards[1].receive(&[0x90, 60, 100]);
+    assert_eq!(gate(), 1.0);
+    keyboards[0].receive(&[0x80, 60, 0]);
+    assert_eq!(gate(), 1.0);
+    keyboards[1].receive(&[0x80, 60, 0]);
+    assert_eq!(gate(), 0.0);
 }
