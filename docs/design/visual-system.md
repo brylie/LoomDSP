@@ -61,9 +61,9 @@ A disabled button keeps its role's shape and is drawn dimmed, so it reads as una
 
 #### Role tokens
 
-**Status:** Implemented, M2 (Brylie's decisions of 2026-11-18, [plan for leaving Iced](../dev/leaving-iced-plan.md), step 3.2, row 2). The tokens are `style::PRIMARY`, `SECONDARY`, `DANGER`, and `PLAIN`, read through `style::Role`.
+**Status:** Implemented, M2 (Brylie's decisions of 2026-11-18). The tokens are `style::PRIMARY`, `SECONDARY`, `DANGER`, and `PLAIN`, read through `style::Role`.
 
-Each role has a look for each state a button can be in: normal, hovered (the pointer is over it), pressed (a press on it is held, by the pointer or by Space), and off (turned off). The tokens are ours, in `style.rs`, as `loom-ui-core` colours, and they are **the one source for every button**: `loom-ui`'s buttons read them. Iced's role style functions (`style::primary`, `secondary`, `plain`), which mapped Iced's button states to these tokens, went with the last of Iced's buttons, the matrix's (plan 3.2, row 4e, commit 3, 2026-11-27). The states are named for what our buttons need. The values are set on the panel fill, `style::PANEL_FILL` (`#22242A`), one of the palette tokens below.
+Each role has a look for each state a button can be in: normal, hovered (the pointer is over it), pressed (a press on it is held, by the pointer or by Space), and off (turned off). The tokens are ours, in `style.rs`, as `loom-ui-core` colours, and they are **the one source for every button**: `loom-ui`'s buttons read them. The states are named for what our buttons need. The values are set on the panel fill, `style::PANEL_FILL` (`#22242A`), one of the palette tokens below.
 
 | Role | State | Fill | Text | Text on fill | Fill on background | Fill against normal |
 |---|---|---|---|---|---|---|
@@ -100,7 +100,7 @@ Ratios are by the WCAG 2.2 formula (`loom_canvas::contrast_ratio`), against the 
 
 Tile and probe menus share a solid panel and the same row style. Menu text, including a disabled row, has at least 4.5:1 contrast with its fill. The edge of a row and the outline on hover or keyboard focus have at least 3:1 contrast. The panel edge also stands out against a tile and the canvas.
 
-Check boxes take one look, `style::check_look`, which every `loom-ui` check box reads, so a box looks the same in every view. It kept the look of Iced's boxes when they moved (plan 3.2, row 4d):
+Check boxes take one look, `style::check_look`, which every `loom-ui` check box reads, so a box looks the same in every view:
 
 | Part | Token | Contrast (WCAG 2.2, SC 1.4.11) |
 |---|---|---|
@@ -128,7 +128,7 @@ The toolbar shows the patch name, then its buttons in groups, with wider space b
 
 No toolbar button is primary unless a mode is on (MIDI learn while learning). Panic is danger.
 
-Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). From row 2 of the plan for leaving Iced, the toolbar and the breadcrumb are `loom-ui`'s, with heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
+Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 
 ### Knobs
 
@@ -260,7 +260,7 @@ Kept problems survive opening another patch, except as the table says.
 
 ### Palette tokens
 
-**Status:** Implemented, M2 ([plan for leaving Iced](../dev/leaving-iced-plan.md), phase 4, P3, 2026-11-27). The panels' colours are constants in `style.rs`, as `loom-ui-core` colours, and every view reads them. The app keeps no theme of a toolkit's: since the cut-over (P4) nothing else draws.
+**Status:** Implemented, M2 (2026-11-27). The panels' colours are constants in `style.rs`, as `loom-ui-core` colours, and every view reads them.
 
 | Token | What reads it | Value | Contrast a test pins |
 |---|---|---|---|
@@ -284,7 +284,7 @@ Kept problems survive opening another patch, except as the table says.
 
 ### Overlays
 
-**Status:** Implemented, M2 (Agreed by Brylie, 2026-11-20, for plan 3.2, row 3). Each look is built from tokens in `style.rs`, so every overlay reads the same values. A look in capitals with no token of its own (`MENU_PANEL`, `BROWSER_FIELD`, `SWATCH`, `TAG`, `MENU_ITEM`) is the name `style.rs` cites for the tokens its row lists. While both toolkits drew overlays, the tokens kept them alike.
+**Status:** Implemented, M2 (Agreed by Brylie, 2026-11-20). Each look is built from tokens in `style.rs`, so every overlay reads the same values. A look in capitals with no token of its own (`MENU_PANEL`, `BROWSER_FIELD`, `SWATCH`, `TAG`, `MENU_ITEM`) is the name `style.rs` cites for the tokens its row lists.
 
 | Look | What it is | Value |
 |---|---|---|
@@ -294,11 +294,11 @@ Kept problems survive opening another patch, except as the table says.
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
 | `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | As Iced drew it |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
-| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | As Iced's text field, first used by the licence chooser's Other field (plan 3.2, row 3c) |
+| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | As Iced's text field looked |
 | `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)) |
-| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | As Iced's text input drew it (row 5) |
-| `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | As today (row 5) |
-| `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the tab look Iced drew (row 5b) |
+| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | As Iced's text input looked |
+| `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | Unchanged |
+| `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
 | `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | As the menu items Iced drew, without its 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
 *Why:* the dialogs and menus were drawn with Iced's own box and its palette, which are not ours. Tokens kept the look the same while they moved, and give later menus and popovers one source.

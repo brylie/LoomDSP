@@ -140,7 +140,7 @@ A choice applies as soon as it is clicked. There is no Apply or OK button. *Why:
 
 ### Keys and focus
 
-**Status:** Implemented (plan 3.2, row 8, `settings/panel.rs`): the window is the runtime's. The criteria below are tests in `settings/panel/tests.rs`.
+**Status:** Implemented (`settings/panel.rs`). The criteria below are tests in `settings/panel/tests.rs`.
 
 The window is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)). Its parts are the runtime's elements: a radio group for output safety, a check box for each switch, a select for each list ([UI layer](ui-layer.md), section 5, rules 16 to 18), a field for **Your name**, buttons, and one scroll container for everything under the title row.
 
@@ -154,7 +154,7 @@ The window is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal
 - **A press on the backdrop does nothing.** It does not close the window, as today. A press there, or on the box between parts, leaves the focus where it was, so Tab goes on from the user's place ([UI layer](ui-layer.md), section 6, rule 3: over an overlay, a press on no stop keeps the focus). *Why:* the window holds choices that restart the audio, and a stray click beside it should not throw away a half-typed name or close it while the player reaches for a control.
 - **Clear** turns itself off when it clears the trigger, so the focus moves to **Learn**, the stop before it, rather than falling back to **Close** at the top (UI layer, section 6, rule 2).
 - **Learn** while a trigger is being learned says **Cancel**. Closing the window cancels the learn, as today.
-- **The licence chooser** is the runtime's from plan 3.2, row 3c: an Overlays panel that opens over the window from **Choose**, with the focus inside it. When it closes, the focus returns to **Choose** with the ring it had (UI layer, section 6, rule 4), not to the window's root as while Preferences was Iced's.
+- **The licence chooser** is an Overlays panel that opens over the window from **Choose**, with the focus inside it. When it closes, the focus returns to **Choose** with the ring it had (UI layer, section 6, rule 4).
 - **Scrolling:** moving the focus to a part out of view scrolls it into view (UI layer, section 5, rule 12). The wheel over a closed list scrolls the window, never the list's choice.
 - **UI IDs:** the parts under the title row move under the scroll container, `preferences/body`, as help's and the licence chooser's do: `preferences/body/device`, `preferences/body/midi/<port>`, and a note by its own key, `preferences/body/playing`. A note has no `note` key above it: two siblings cannot share a key, and the notes sit in several sections of one body. **Close** stays `preferences/close`. This is a break for anything that names a part by its old ID, such as a control channel script; the move's pull request lists it.
 - **On the web and in a plugin**, Tab stays inside the dialog and Escape is the way out (WCAG 2.2, SC 2.1.2), as for help and the question.

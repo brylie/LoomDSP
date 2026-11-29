@@ -73,7 +73,7 @@ When a module has an example, **Open example** opens it as a new patch. It uses 
 
 ### Keys, links, and focus
 
-**Status:** Agreed and built (plan 3.2, row 6, 2026-11-21): help is a panel of `loom-ui` (`help/panel.rs`).
+**Status:** Agreed and built (2026-11-21): help is a panel of `loom-ui` (`help/panel.rs`).
 
 Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/)).
 

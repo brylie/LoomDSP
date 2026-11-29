@@ -298,7 +298,7 @@ Known gaps, accepted to keep the first version simple. Each can be revisited if 
 - The writer does not `fsync` (Limitation 2).
 - Only the newest orphan is offered at each start (Limitation 3).
 - With a patch on the command line, the offer comes first and Restore wins.
-- The offer comes once the window is open, over an empty patch, and a failed restore says so in the window (2026-11-12, UI layer plan step 2.1, item 2). It came before the window opened, and a failed restore showed a native error box.
+- The offer comes once the window is open, over an empty patch, and a failed restore says so in the window (2026-11-12).
 
 ## Later
 
