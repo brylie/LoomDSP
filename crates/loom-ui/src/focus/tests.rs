@@ -1333,3 +1333,21 @@ fn unfocus_lets_go_and_the_app_hears_of_it() {
     harness.step(DriverEvent::Woken);
     assert_eq!(harness.app().moves.last(), Some(&None), "the app heard of it");
 }
+
+/// Section 4: the focus is held by UI ID, not by place. With the focus on
+/// the third of three keyed rows, taking the second away moves the third
+/// up into its place, and the focus stays on the third row's UI ID.
+#[test]
+fn removing_a_row_keeps_the_focus_on_its_own_row() {
+    let column = |keys: &[&str]| Element::column(keys.iter().map(|key| stop(key)));
+    let mut harness = showing(vec![panel("list", column(&["a", "b", "c"]))]);
+    harness.send(Message::Focus(id("list", "c")));
+    assert_eq!(harness.runtime().focused(), Some(&id("list", "c")));
+    harness.send(Message::Show(vec![panel("list", column(&["a", "c"]))]));
+    harness.lay_out(&mut Mono::default());
+    assert_eq!(
+        harness.runtime().focused(),
+        Some(&id("list", "c")),
+        "the third row keeps it, not the row now in second place"
+    );
+}

@@ -413,3 +413,33 @@ fn a_right_click_on_empty_canvas_opens_the_browser_and_adds_there() {
         "module {added} at ({x}, {y}), the click at {world:?}"
     );
 }
+
+/// Typing one character in the browser's search changes one panel, the
+/// browser's: its model holds the query and the list, and no other
+/// panel's model reads them (ui-layer.md, section 2).
+#[test]
+fn typing_in_the_search_changes_only_the_browser() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(crate::Message::OpenBrowser);
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&search_id()));
+    let before = ui.runtime().counts().panels_changed;
+    let shown = ui
+        .app()
+        .overlays
+        .browser()
+        .expect("the browser is open")
+        .model()
+        .clone();
+    ui.typewrite("s");
+    let after = ui.runtime().counts().panels_changed;
+    let now = ui
+        .app()
+        .overlays
+        .browser()
+        .expect("the browser stays open")
+        .model()
+        .clone();
+    assert_ne!(now, shown, "the browser shows the new query");
+    assert_eq!(after - before, 1, "only the browser was built again");
+}

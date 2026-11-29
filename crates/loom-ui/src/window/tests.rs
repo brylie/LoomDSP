@@ -750,6 +750,61 @@ fn a_relation_into_a_panel_not_drawn_is_left_out() {
     assert!(controls(&screen).is_empty(), "no relation to a node not sent");
 }
 
+/// The relations the toolbar's Open button gives its node, as the
+/// window builds the tree now.
+fn open_controls(screen: &Screen) -> Vec<accesskit::NodeId> {
+    let mut ids = loom_ui_core::IdTable::new();
+    let nodes = screen.window.access_nodes(&mut ids, 1.0, None);
+    let open = accesskit::NodeId(ids.number(&"toolbar/open".parse().expect("a UI ID")));
+    nodes
+        .nodes
+        .iter()
+        .find(|(id, _)| *id == open)
+        .expect("the button's node")
+        .1
+        .controls()
+        .to_vec()
+}
+
+/// The menu's square with its node while `square`, otherwise another
+/// element in its place.
+fn square_or_other(square: &bool) -> Element {
+    if *square {
+        return square_with_node(&());
+    }
+    Element::text("Other", STYLE)
+        .key("other")
+        .access(crate::access::Access::new(crate::access::Role::Group, "Other"))
+}
+
+/// When the element a `controls` relation points to leaves the view, the
+/// relation leaves the source's node too, whether its panel stays with
+/// other content or goes as well (section 7, rule 13).
+#[test]
+fn a_relation_to_an_element_that_goes_is_dropped() {
+    let mut screen = Screen::new();
+    let mut view = View::new();
+    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, &true, square_or_other);
+    screen.show_view(view);
+    screen.lay_out(Size::new(300.0, 200.0));
+    assert_eq!(open_controls(&screen).len(), 1, "the square is there");
+
+    let mut view = View::new();
+    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, &false, square_or_other);
+    screen.show_view(view);
+    screen.lay_out(Size::new(300.0, 200.0));
+    assert_eq!(screen.at("menu/square"), None, "the square is gone");
+    assert!(open_controls(&screen).is_empty(), "its panel stays, the relation goes");
+
+    let mut view = View::new();
+    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
+    screen.show_view(view);
+    screen.lay_out(Size::new(300.0, 200.0));
+    assert!(open_controls(&screen).is_empty(), "its panel is gone too");
+}
+
 /// A root placed under an element that is not there still counts as laid
 /// out, so the window settles after one layout, but it is not drawn: it
 /// has no bounds (section 5, rule 13).

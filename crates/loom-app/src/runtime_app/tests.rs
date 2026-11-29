@@ -41,3 +41,23 @@ fn a_screen_readers_events_become_the_apps() {
         Some(Message::A11y(Event::Deactivated))
     ));
 }
+
+/// A message that changes no model rebuilds no panel: the runtime
+/// compares each panel's model and builds only those that changed
+/// (ui-layer.md, section 2). A slow tick with no recording running is
+/// such a message.
+#[test]
+fn a_message_that_changes_nothing_rebuilds_no_panel() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.redraw();
+    let before = ui.runtime().counts();
+    ui.send(crate::Message::Tick);
+    ui.redraw();
+    let after = ui.runtime().counts();
+    assert!(after.updates > before.updates, "the tick reached the app");
+    assert!(
+        after.panels_compared > before.panels_compared,
+        "the panels were compared"
+    );
+    assert_eq!(after.panels_changed, before.panels_changed, "no panel was built again");
+}

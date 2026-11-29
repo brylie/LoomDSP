@@ -46,6 +46,8 @@ enum Message {
     /// Close the overlay, back to the canvas's input layer, and focus this
     /// element, in one update.
     CloseAndFocus(UiId),
+    /// Take the bar's first button away.
+    DropA,
 }
 
 /// An app that shows a bar of two buttons in the panels layer, across the
@@ -67,6 +69,8 @@ struct Layers {
     /// The menu's item is turned off, and stays a focus stop as the APG
     /// keeps a disabled menu item (`Element::focusable_while_off`).
     off_item: bool,
+    /// The bar has no first button: only `b` is left.
+    no_a: bool,
     heard: Vec<Message>,
     /// Every key event that reached the app's shortcuts.
     unclaimed: RefCell<Vec<Event>>,
@@ -81,6 +85,7 @@ impl App for Layers {
             Message::Input(layer) => self.input = *layer,
             Message::Reports(on) => self.reports = *on,
             Message::OffItem => self.off_item = true,
+            Message::DropA => self.no_a = true,
             Message::CloseAndFocus(id) => {
                 self.input = Layer::Canvas;
                 effects = Effects::focus(id.clone());
@@ -97,11 +102,17 @@ impl App for Layers {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.reports, |reports| {
-            let b = button("b", 40.0);
-            let b = if *reports { b.reports_hover().context_menu() } else { b };
-            Element::row([button("a", 40.0), b]).width(Length::FILL)
-        });
+        view.panel_with(
+            UiId::panel("bar"),
+            Layer::Panels,
+            &(self.reports, self.no_a),
+            |&(reports, no_a)| {
+                let b = button("b", 40.0);
+                let b = if reports { b.reports_hover().context_menu() } else { b };
+                let buttons = if no_a { vec![b] } else { vec![button("a", 40.0), b] };
+                Element::row(buttons).width(Length::FILL)
+            },
+        );
         if self.overlay {
             if self.padded {
                 view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
@@ -226,6 +237,7 @@ fn harness(overlay: bool) -> Harness<Layers> {
         stacked: false,
         padded: false,
         off_item: false,
+        no_a: false,
         heard: Vec::new(),
         unclaimed: RefCell::default(),
     };
@@ -762,6 +774,7 @@ fn the_app_decides_tab_at_the_end_of_a_run() {
         stacked: false,
         padded: false,
         off_item: false,
+        no_a: false,
         heard: Vec::new(),
         unclaimed: RefCell::default(),
     };
@@ -1150,6 +1163,30 @@ fn an_overlay_gives_back_the_focus_it_opened_over() {
     assert_eq!(nothing.runtime().focused(), None, "nothing to give back");
 }
 
+/// Section 6, rule 4: when an overlay closes and the element it saved
+/// the focus of is gone, the focus falls back as for any element that
+/// went, to the first stop of the panel that held it.
+#[test]
+fn an_overlay_over_a_gone_element_gives_the_focus_to_its_panels_first_stop() {
+    let (a, b, item) = (
+        UiId::panel("bar").with("a"),
+        UiId::panel("bar").with("b"),
+        UiId::panel("menu").with("item"),
+    );
+    let mut menu = harness(true);
+    menu.step(tab_key());
+    menu.step(tab_key());
+    assert_eq!(menu.runtime().focused(), Some(&a), "the bar's first button");
+    menu.send(Message::Input(Layer::Overlays));
+    menu.send(Message::Refocus(vec![item.clone()]));
+    assert_eq!(menu.runtime().focused(), Some(&item), "the menu took it");
+    menu.send(Message::DropA);
+    menu.lay_out(&mut Mono::default());
+    menu.send(Message::Input(Layer::Canvas));
+    menu.lay_out(&mut Mono::default());
+    assert_eq!(menu.runtime().focused(), Some(&b), "the bar's first stop now");
+}
+
 /// Section 6, rule 8 (plan 3.2, row 3b): the pointer moving over a menu
 /// item focuses it with no ring, so the keys go on from there; moving over
 /// a button focuses nothing.
@@ -1399,6 +1436,7 @@ fn reporting() -> Harness<Layers> {
         stacked: false,
         padded: false,
         off_item: false,
+        no_a: false,
         heard: Vec::new(),
         unclaimed: RefCell::default(),
     };
@@ -1588,6 +1626,7 @@ fn a_press_inside_the_lower_of_two_menus_closes_only_the_upper() {
         stacked: true,
         padded: false,
         off_item: false,
+        no_a: false,
         heard: Vec::new(),
         unclaimed: RefCell::default(),
     };
@@ -1628,6 +1667,7 @@ fn a_press_on_no_stop_over_an_overlay_keeps_the_focus() {
         stacked: false,
         padded: true,
         off_item: false,
+        no_a: false,
         heard: Vec::new(),
         unclaimed: RefCell::default(),
     };

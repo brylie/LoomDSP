@@ -456,6 +456,76 @@ fn f6_leaves_a_field_and_does_nothing_under_an_overlay() {
     assert_eq!(ui.runtime().focused(), Some(&close), "F6 did nothing under it");
 }
 
+/// Ctrl+Tab itself, not only F6, does nothing while an overlay has the
+/// input: the overlay keeps its own focus loop (ui-layer.md, section 6,
+/// rule 7).
+#[test]
+fn ctrl_tab_does_nothing_under_an_overlay() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.tap(Key::Character(','), Modifiers::platform_shortcut());
+    ui.redraw();
+    let close = crate::settings::panel::close_id();
+    assert_eq!(ui.runtime().focused(), Some(&close), "Preferences has the focus");
+    for backwards in [false, true] {
+        region(&mut ui, backwards);
+        ui.redraw();
+        assert_eq!(ui.runtime().focused(), Some(&close), "Ctrl+Tab did nothing under it");
+    }
+}
+
+/// Ctrl+Tab from a cell of the modulation matrix's grid leaves the matrix
+/// for the next region, the toolbar, instead of stepping to the next cell
+/// (ui-layer.md, section 6, rule 7).
+#[test]
+fn ctrl_tab_leaves_the_matrix_grid_for_the_next_region() {
+    let mut ui = crate::matrix::panel::tests::matrix_open();
+    let cell = ui.runtime().focused().cloned().expect("a cell has the focus");
+    assert!(cell.is_under(&crate::matrix::panel::list_id()), "{cell}");
+    region(&mut ui, false);
+    ui.redraw();
+    let now = focused(&mut ui);
+    assert!(now.is_under(&crate::toolbar::toolbar_id()), "{now}");
+}
+
+/// Ctrl+Tab from inside a range control, with its low handle grabbed,
+/// leaves the canvas for the next region, the inspector, instead of
+/// staying on the range's parts (ui-layer.md, section 6, rule 7).
+#[test]
+fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
+    let mut ui = Ui::open("sine.ron");
+    let id = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("test.panel")
+        .expect("a built-in module");
+    ui.app_mut().commit();
+    ui.send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(
+        crate::matrix::Tab::Inspector,
+    )));
+    ui.redraw();
+    let low = |ui: &Ui| {
+        let node = ui.app().session.controller.graph().node(id).expect("the module");
+        node.params[node.descriptor.param_index("span_low").expect("a low handle")]
+    };
+    let at = ui.control(id.0, "span_high");
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    // Enter goes inside on the low handle, Space grabs it, and Right
+    // moves it: the keyboard is on a part of the range.
+    ui.tap(Key::Enter, NONE);
+    ui.tap(Key::Space, NONE);
+    let before = low(&ui);
+    ui.tap(Key::Right, NONE);
+    assert!(low(&ui) > before, "inside the range, the low handle moves");
+    region(&mut ui, false);
+    ui.redraw();
+    let now = focused(&mut ui);
+    assert!(now.is_under(&crate::inspector::ids::panel(id.0)), "{now}");
+}
+
 /// Focus on the outline wraps through the toolbar and canvas without changing its row.
 #[test]
 fn region_keys_wrap_around_and_restore_the_outline_row() {

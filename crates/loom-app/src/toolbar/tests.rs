@@ -570,3 +570,30 @@ fn no_focus_ring_reaches_a_neighbour() {
         }
     }
 }
+
+/// Moving the pointer over the toolbar's buttons rebuilds no panel: a
+/// button's hover look is widget state the runtime keeps, not part of
+/// the toolbar's model (ui-layer.md, section 2).
+#[test]
+fn hovering_the_toolbar_rebuilds_no_panel() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.redraw();
+    let before = ui.runtime().counts();
+    for name in ["open", "save", "panic"] {
+        let at = ui
+            .runtime()
+            .bounds(&toolbar_id().with(name))
+            .unwrap_or_else(|| panic!("the toolbar shows `{name}`"))
+            .center();
+        ui.move_to(at);
+        assert_eq!(
+            ui.runtime().hovered(),
+            Some(&toolbar_id().with(name)),
+            "the pointer is on it"
+        );
+    }
+    ui.redraw();
+    let after = ui.runtime().counts();
+    assert!(after.turns > before.turns, "the moves reached the runtime");
+    assert_eq!(after.panels_changed, before.panels_changed, "hover built no panel");
+}

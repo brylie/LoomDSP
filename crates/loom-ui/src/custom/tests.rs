@@ -399,3 +399,75 @@ fn what_shows_of_a_keyless_root_is_its_own_box() {
         "what shows of the root is its own box"
     );
 }
+
+/// A row's pad state: which one the app made, counting from 1.
+struct RowPad {
+    made: u32,
+}
+
+impl Custom<Row> for RowPad {}
+
+/// What the row app hears: show the pads with these keys, in order.
+#[derive(Debug, Clone, PartialEq)]
+struct Keys(Vec<&'static str>);
+
+/// An app that shows a row of keyed pads in one panel.
+struct Row {
+    keys: Vec<&'static str>,
+    /// How many states the app has made.
+    made: Cell<u32>,
+}
+
+impl App for Row {
+    type Message = Keys;
+
+    fn update(&mut self, message: Keys, _cx: &Context<'_, Keys>) -> Effects<Keys> {
+        self.keys = message.0;
+        Effects::none()
+    }
+
+    fn view(&self, view: &mut View) {
+        view.panel_with(UiId::panel("main"), Layer::Panels, &self.keys, |keys| {
+            Element::row(keys.iter().map(|key| {
+                Element::custom(PAD)
+                    .key(*key)
+                    .width(Length::Fixed(50.0))
+                    .height(Length::Fixed(50.0))
+            }))
+        });
+    }
+
+    fn window(&self) -> WindowSpec {
+        WindowSpec::default()
+    }
+
+    fn make_custom(&self, _id: &UiId, kind: CustomKind) -> Option<Box<dyn Custom<Self>>> {
+        self.made.set(self.made.get() + 1);
+        (kind == PAD).then(|| Box::new(RowPad { made: self.made.get() }) as Box<dyn Custom<Self>>)
+    }
+}
+
+/// Section 4: state is kept by UI ID, not by place. Taking the middle
+/// pad of three away moves the last into its place, and the last keeps
+/// its own state, not the one the removed pad had.
+#[test]
+fn removing_a_sibling_keeps_each_pads_own_state() {
+    let app = Row {
+        keys: vec!["a", "b", "c"],
+        made: Cell::new(0),
+    };
+    let mut harness = Harness::new(app, WindowState::new(Size::new(400.0, 200.0)), Instant::now());
+    harness.lay_out(&mut Mono::default());
+    let made =
+        |harness: &Harness<Row>, key: &str| harness.runtime().custom::<RowPad>(&pad(key)).map(|state| state.made);
+    assert_eq!(
+        [made(&harness, "a"), made(&harness, "b"), made(&harness, "c")],
+        [Some(1), Some(2), Some(3)]
+    );
+    harness.send(Keys(vec!["a", "c"]));
+    harness.lay_out(&mut Mono::default());
+    assert_eq!(made(&harness, "b"), None, "the removed pad's state is dropped");
+    assert_eq!(made(&harness, "c"), Some(3), "the last pad keeps its own state");
+    assert_eq!(made(&harness, "a"), Some(1));
+    assert_eq!(harness.app().made.get(), 3, "no state was made again");
+}
