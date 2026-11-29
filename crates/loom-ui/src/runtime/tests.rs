@@ -1719,3 +1719,48 @@ fn a_live_text_shows_nothing_before_a_reading_and_after_it_comes_back() {
         "back, with no old reading"
     );
 }
+
+/// A reading that arrives inside the cap, with nothing else after it, still
+/// reaches the screen reader when the cap ends: the send that skipped its
+/// build set a deadline, and that deadline alone, with no other event or
+/// message, sends it (section 7, rule 7).
+#[test]
+fn a_held_reading_goes_out_by_the_deadline_alone() {
+    let mut harness = Harness::new(
+        Reading::default(),
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let load = harness.node_id(&UiId::panel("bar").with("load"));
+    harness.send(Some(1));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+
+    harness.advance(Duration::from_millis(50));
+    let next = harness.send(Some(2));
+    let due = next.deadline.expect("the held reading sets a deadline");
+    assert!(
+        due > harness.now() && due <= harness.now() + Duration::from_millis(250),
+        "{due:?}"
+    );
+    assert!(
+        harness.driver_mut().take_accessibility_changes().is_empty(),
+        "inside the cap nothing is sent"
+    );
+    // Only time passes: `advance` steps no event but the deadlines.
+    harness.advance(Duration::from_millis(300));
+    let sent: Vec<String> = harness
+        .driver_mut()
+        .take_accessibility_changes()
+        .iter()
+        .flat_map(|update| update.nodes.iter())
+        .filter(|(id, _)| *id == load)
+        .filter_map(|(_, node)| node.value().map(str::to_owned))
+        .collect();
+    assert_eq!(sent, ["load 2%"], "the deadline sent the held reading");
+}
