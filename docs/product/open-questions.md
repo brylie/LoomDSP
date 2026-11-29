@@ -7,7 +7,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 | ID | Question | Decision | Where recorded |
 |---|---|---|---|
 | OQ-01 | Desktop first or browser first? | Desktop first. The browser is a first-class target, whose build is deferred (Brylie, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)). | Vision, roadmap |
-| OQ-02 | UI framework and node editor | Iced for the application UI. Our own patch canvas as an Iced widget, after spikes with iced_nodegraph (GPU fill-rate bound on Retina) and egui-snarl (poor look). Superseded on 2026-11-09: the app moves in phases to our own UI layer on `winit`, `wgpu`, and AccessKit; the canvas stays ours. | ADR-0009, ADR-0010, ADR-0041 |
+| OQ-02 | UI framework and node editor | Our own UI layer on `winit`, `wgpu`, and AccessKit (decided 2026-11-09), and our own patch canvas, after spikes with two node-editor crates (one GPU fill-rate bound on Retina, one with a poor look). | ADR-0009, ADR-0010, ADR-0041 |
 | OQ-03 | Stereo on every cable? | No. Channel count is inferred per cable. Stereo flows where audio needs it. | FR-SIG-07, ADR-0007, ADR-0020 |
 | OQ-04 | Pitch and value conventions | Our own documented conventions, following the Eurorack and Bitwig Grid idea of "patch anything to anything". | FR-SIG-03, 05, ADR-0007 |
 | OQ-05 | Patch file format | RON, because it keeps Serde's full data model (enums, structs, tuples). | FR-FILE-01, ADR-0008 |
@@ -16,8 +16,8 @@ Each open item lists the options and a current leaning. Close an item by writing
 | OQ-08 | Exported plugin licence | The runtime is Apache-2.0, with its licence and NOTICE included in every export. The patch author chooses the licence for their patch. | FR-NATIVE-09 |
 | OQ-09 | Block vs. per-sample processing | Hybrid: blocks for acyclic parts, per sample inside feedback loops. Validate with benchmarks in M0. | ADR-0002, NFR-PERF-08 |
 | OQ-10 | Project name | "LoomDSP" appears to be free (informal search). Do a formal trademark check before a 1.0 release. | |
-| OQ-12 | Maturity of `iced_nodegraph` | Not used for the canvas. Findings reported upstream as a courtesy. | ADR-0010 |
-| OQ-14 | Iced version churn | Closed (2026-11-29): churn is Iced's stated policy, so the app left Iced for our own UI layer, in phases (decided 2026-11-09). Iced is gone: the bridge went in phase 4, P4 ([#940](https://github.com/brylie/LoomDSP/pull/940)), the crates in P5 ([#957](https://github.com/brylie/LoomDSP/pull/957)), and `deny.toml` bans them. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
+| OQ-12 | Maturity of the spiked node-editor crate | Not used: the canvas is our own. Findings reported upstream as a courtesy. | ADR-0010 |
+| OQ-14 | Iced version churn | Closed (2026-11-29): the app has its own UI layer (ADR-0041), so no toolkit's release schedule binds it. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
 | OQ-19 | What is a trigger? | An output is high for exactly one sample. Inputs count rising edges above 0.5, with no hysteresis, and the first frame counts as following a low one. A fixed 1 ms pulse was rejected, because close triggers would merge. | FR-SIG-06, ADR-0007 |
 | OQ-17 | Module data beyond parameters | Typed data slots (curve, pattern, buffer). Curves and patterns inline in the patch; audio as WAV files in a sidecar folder. Swapped in from the control thread. Undo covers player edits, not live recording. | FR-LIB-19, ADR-0032, [module data](../design/module-data.md) |
 | OQ-20 | How roles are named and versioned | Settled (2026-11-08): namespaced IDs with a version (`loom.role.filter@1`), each port and parameter required or optional. A new version only adds optional parameters, and a part fits a slot by role id. A part may fill several roles, and may map role names to its own. | FR-SDK-08, ADR-0017, [sub-patches](../design/sub-patches.md#roles) |
@@ -45,7 +45,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 - Since ADR-0041 the question is ours, not a toolkit's: the runtime and the `App` trait name no `winit` type and take every event from a `Driver` ([UI layer spec](../design/ui-layer.md), section 2, rule 9), so a plugin driver can be added beside the shell, on the host's parent window and callbacks ([UI layer spec](../design/ui-layer.md#a-contract-for-every-app-built-on-loom-ui)). That driver could be another published primitive (FR-SDK-06).
 - Still open: what the plugin driver uses for its window and its GPU surface in each host, and whether AccessKit works inside a window the host owns (a follow-up of #683).
 - **Action:** a spike when plugin export is scheduled (deferred).
-- Trade-offs of leaving Iced for our own UI stack, and when to revisit: [research snapshot, 2026-11](../research/2026-11-own-ui-stack-tradeoffs.md).
+- Trade-offs of our own UI stack, and when to revisit: [research snapshot, 2026-11](../research/2026-11-own-ui-stack-tradeoffs.md).
 
 ### OQ-15. Looper recording
 
@@ -83,7 +83,7 @@ VCV Rack's ecosystem works because people can install modules without building t
 | R-06 | Single maintainer, limited time. | High | High | Small phases with usable results. Public backlog with contributor labels. AI-assisted development. |
 | R-07 | macOS signing and notarisation makes export hard for non-developers. | High | Medium | Document the process. Consider unsigned builds with clear instructions. |
 | R-08 | Building our own primitives (VST3 adapter, GUI embedding) adds maintenance load. | High | Medium | Only build what has no acceptable alternative. Keep each crate small, documented, and tested so others can help maintain it. |
-| R-09 | Building our own canvas (ADR-0010) takes much longer than estimated. | Medium | High | Done: the canvas shipped (M1). At first Iced kept text, windowing, and ordinary widgets; since ADR-0041 our own UI layer does. Build a measured prototype first, with performance gates on the reference laptop. Keep the scope of the first version small. |
+| R-09 | Building our own canvas (ADR-0010) takes much longer than estimated. | Medium | High | Done: the canvas shipped (M1), and our own UI layer (ADR-0041) draws text, windows, and ordinary widgets. Build a measured prototype first, with performance gates on the reference laptop. Keep the scope of the first version small. |
 | R-10 | Strict dependency rules leave a gap with no acceptable crate. | Medium | Medium | Licence rules are strict (Must). AI-policy preference is soft (Should). We can use a permissive crate even if we cannot contribute to it. |
 | R-11 | "Everything is a module" makes the library very large, and the project spreads thin. | High | High | Grow by phase, following the [module catalogue](module-catalogue.md). Prioritise modules for live performance. Build primitives, shared traits, and open abstractions instead of one fixed module per device (ADR-0017). Make the module SDK good enough that the community can add modules. |
 | R-12 | Note handling (OQ-16) is decided late and forces rework in modules already built. | Low | High | Decided in M2 (ADR-0038): per-voice signals, which the engine already runs as copies. No prototype was built, so the first M3 note effect is the test of the model. If it needs events, a superseding ADR adds an event cable kind beside per-voice signals, and nothing built on bundles changes. |
@@ -95,5 +95,5 @@ The research document was a good starting point. Points that changed during revi
 
 1. **"Acyclic graph" vs. feedback.** The research describes the graph as a DAG and also promises single-sample feedback. Feedback needs cycles. FR-GRAPH-03 and ADR-0002 resolve this.
 2. **Web Audio block sizes.** The 128-sample AudioWorklet limit only matters for the web target. The desktop engine works with any host buffer size.
-3. **Iced vs. Vizia.** We agree with the research's lean toward Iced, for a different reason: `iced_nodegraph` now gives a GPU-rendered node editor for Iced. `iced_audio` (cited in the research) is not needed. We will build our own knobs and sliders.
+3. **Which GUI toolkit.** The research compared general GUI toolkits. LoomDSP uses none: it has its own UI layer (ADR-0041) and its own canvas (ADR-0010), with its own knobs and sliders, so the audio widget crate the research cited is not needed.
 4. **Performance figures** in the research come from varied sources. We will replace them with our own benchmarks in M0.

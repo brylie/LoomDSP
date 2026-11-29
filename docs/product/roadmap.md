@@ -43,7 +43,7 @@ Scope:
 - Offline renderer (FR-GRAPH-06).
 - CLI: `loom play patch.ron`, `loom render patch.ron out.wav`.
 - CI: tests, `assert_no_alloc`, WASM build check, `cargo-deny` licence check.
-- UI spike (OQ-02): Iced with `iced_nodegraph`, 100 nodes, cables, pan and zoom, a live scope. (Done without the scope, which needs the M1 telemetry path.)
+- UI spike (OQ-02): GUI toolkits with node-editor crates, 100 nodes, cables, pan and zoom, a live scope. (Done without the scope, which needs the M1 telemetry path.)
 - Repository basics: `CONTRIBUTING.md`, AI contribution policy, agent context file, issue templates.
 
 Exit criteria:
@@ -51,7 +51,7 @@ Exit criteria:
 - [x] Adding and removing modules from a test script while audio plays causes zero dropouts over 10 minutes. (`loom stress --seconds 600`: 11,026 edits, 0 overruns, max load 4.1%. See [p0-engine.md](../benchmarks/p0-engine.md).)
 - [x] Feedback benchmark results recorded. ADR-0002 confirmed ([p0-engine.md](../benchmarks/p0-engine.md)).
 - [x] Offline renders are bit-identical across runs, and across host buffer sizes.
-- [x] UI spike results recorded. ADR-0009 decided: Iced accepted for the app; both node-editor crates rejected for the canvas, which becomes our own widget (ADR-0010).
+- [x] UI spike results recorded. ADR-0009 decided the app's first GUI toolkit; both node-editor crates rejected for the canvas, which becomes our own widget (ADR-0010).
 - [x] NFR *(proposal)* numbers reviewed against real benchmarks. Engine numbers are well inside NFR-PERF-01. NFR-PERF-04 restated for the reference laptop (Retina display, full window).
 
 ## M1. Desktop patcher and live basics
@@ -59,7 +59,7 @@ Exit criteria:
 **Goal:** a musician can build a synth from primitives and play it with a MIDI controller.
 
 Scope:
-- Our own patch canvas as an Iced widget (ADR-0010, FR-CANVAS-09 to 11): compact tiles on a snap grid, inspector panel, level of detail.
+- Our own patch canvas (ADR-0010, FR-CANVAS-09 to 11): compact tiles on a snap grid, inspector panel, level of detail.
 - Module panels on tiles (ADR-0013): built-in modules declare controls and displays, edited in place. First widgets: knob, toggle, radio buttons, light, scope (FR-CANVAS-10, FR-LIB-18).
 - Scope module and "Add scope" on a cable (FR-LIB-17, FR-VIS-02).
 - Desktop app with canvas, module browser, cables, undo/redo (FR-CANVAS-01 to 06).
@@ -105,14 +105,14 @@ Scope:
 - How notes travel on cables (OQ-16): decided as per-voice signals in [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), so M3 builds note effects on a settled model. No spike was needed.
 - The catalogue's built M2 module types, among them Dynamics, EQ, Crossover, Euclidean rhythm, Random, Chance, Selector, and the voice modules, with their algorithms in `loom-dsp` ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
 - Patch authors, tags, and licence, and a browser for the user's own patches that filters by them (FR-FILE-08 to 10, FR-SHARE-06, ADR-0023, [specification](../design/patch-metadata.md)).
-- Our own UI layer on winit, wgpu, and AccessKit, in place of Iced ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). Iced is gone (phase 4, P4 and P5); the final checks (P8) close #683.
+- Our own UI layer on winit, wgpu, and AccessKit ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). The app runs on it alone; the final checks (P8) close #683.
 
 Exit criteria:
 - [x] A selection collapses into a sub-patch that nests, exposes parameters, and saves to the user library ([sub-patches specification](../design/sub-patches.md), [#51](https://github.com/brylie/LoomDSP/issues/51)).
 - [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`examples/patches/polysynth.ron`](../../examples/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
 - [x] Swapping the part in a slot of the built-in Synth voice or Effect chain keeps its cables and values, with no click ([#700](https://github.com/brylie/LoomDSP/issues/700), [#768](https://github.com/brylie/LoomDSP/issues/768)).
 - [x] The Your patches browser finds the user's patches by author, tag, and licence (FR-SHARE-06, [patch metadata specification](../design/patch-metadata.md)).
-- [ ] The app runs on our own UI layer, with no Iced left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
+- [ ] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget.
 
 ## M3. Living systems

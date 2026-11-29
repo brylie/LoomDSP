@@ -96,7 +96,6 @@ Ratios are by the WCAG 2.2 formula (`loom_canvas::contrast_ratio`), against the 
 - **Hovered is lighter and pressed darker** than normal for every filled role. *Why:* before, hovered primary and danger were darker and pressed was the normal look, so the two could not be told apart.
 - **The look a button shows:** off when it is turned off, whatever else holds; otherwise pressed while a press on it is held and the pointer is over it, or while Space is held on it; otherwise hovered while the pointer is over it; otherwise normal. Keyboard focus adds the focus ring to whichever look shows.
 - **What else has a look of its own.** Menu items take `MENU_ITEM` (Overlay looks, below). The right panel's tabs (`tabs.rs`) and the browsers' rows have looks of their own and kept theirs. No text field, pick list, slider, checkbox, or radio uses a button style.
-- Before: the role functions passed Iced's own role styles through, and an off button was its normal look at half opacity, about 1.5:1.
 
 Tile and probe menus share a solid panel and the same row style. Menu text, including a disabled row, has at least 4.5:1 contrast with its fill. The edge of a row and the outline on hover or keyboard focus have at least 3:1 contrast. The panel edge also stands out against a tile and the canvas.
 
@@ -276,11 +275,11 @@ Kept problems survive opening another patch, except as the table says.
 | `ERROR_TEXT` | An error in the stats bar, and the 2 px outline of a refused field | `#EB6B6B` | 5.06 on `PANEL_FILL` |
 | `WARNING_TEXT` | A warning in the stats bar | `#F5A623` | 7.65 on `PANEL_FILL` |
 
-`RAISED` and `EDGE` were shades Iced's theme worked out from the app's palette, as were the selection and refused-outline colours before #463 replaced them. Their values were recorded by printing what the running app used, as exact `f32`s, not by reading how Iced works shades out (ADR-0018), so no pixel moved: window captures of 23 views were byte-identical before and after. Where a value is "about" a hex colour, `style.rs` holds the exact one.
+`RAISED` and `EDGE` are fixed shades beside the app's palette. Their values were recorded by printing what the running app used, as exact `f32`s, not derived from another toolkit's palette code (ADR-0018), so no pixel moved: window captures of 23 views were byte-identical before and after. Where a value is "about" a hex colour, `style.rs` holds the exact one.
 
 **Every pair is checked** (#463). One test, `every_colour_pair_the_app_draws_meets_its_minimum` in `style/tests.rs`, lists each colour pair the panels draw as text (4.5:1, WCAG 2.2 SC 1.4.3) or as a control's only mark (3:1, SC 1.4.11) and checks it; a new use of a token is a new row. A developer switch's knob is `PANEL_FILL` on either track (7.12 off, 7.65 on), as a check box marks itself. A slider's track (1.76:1) is the one exempt row, with its reason beside it: its thumb and fill carry the value at 3:1 or more, the track only shows the range (WCAG 2.2 Understanding 1.4.11), and a track grey that passed could not be told from the amber fill (Brylie, 2026-11-27). The fill against the track, 4.35:1, is a pinned row.
 
-*Why:* a theme we did not write chose these colours, and the panels could not all read them once Iced went. Named tokens keep the look and make the next theme (FR-PANEL-06) a change in one file.
+*Why:* named tokens let every panel read the same colours, keep the look, and make the next theme (FR-PANEL-06) a change in one file.
 
 ### Overlays
 
@@ -289,19 +288,19 @@ Kept problems survive opening another patch, except as the table says.
 | Look | What it is | Value |
 |---|---|---|
 | `SCRIM` | The full-window wash behind a dialog (the question, the licence chooser) | Black at 40% opacity, as today |
-| `DIALOG` (`DialogLook`) | A dialog's box: fill, text, and radius; help, Your patches, Preferences, the licence chooser, and the inspector's chips read it | Matched to the box Iced drew, measured when the token was built, so the gate showed no change |
+| `DIALOG` (`DialogLook`) | A dialog's box: fill, text, and radius; help, Your patches, Preferences, the licence chooser, and the inspector's chips read it | The `RAISED` fill, `TEXT`, and radius 2 |
 | `MENU_PANEL` | A menu's box over the canvas: the base fill, a 1 px quiet border (`MENU_BORDER`), radius 6 (`MENU_RADIUS`) | As today's probe menu |
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
-| `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | As Iced drew it |
+| `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | 560 by 720 logical pixels at most |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
-| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | As Iced's text field looked |
+| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | `PANEL_FILL` with a 1 px `FIELD_EDGE` border, radius 2 |
 | `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)) |
-| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | As Iced's text input looked |
+| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | `RAISED` with a 1 px `FIELD_EDGE` border, radius 4 |
 | `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | 8 px square, radius 2 |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
-| `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | As the menu items Iced drew, without its 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
+| `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | No 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
-*Why:* the dialogs and menus were drawn with Iced's own box and its palette, which are not ours. Tokens kept the look the same while they moved, and give later menus and popovers one source.
+*Why:* tokens give every dialog, menu, and later popover one source for its look.
 
 ## Rules
 
@@ -355,10 +354,10 @@ Colour pairs ([#463](https://github.com/brylie/LoomDSP/issues/463)):
 
 - [x] Every colour pair the panels draw as text meets 4.5:1, and every control's only mark 3:1, against what it is drawn on (`every_colour_pair_the_app_draws_meets_its_minimum`), the slider's track an exempt row with its reason, as the palette section says.
 
-Role tokens (plan for leaving Iced, row 2):
+Role tokens:
 
 - [x] Every ratio in the role token table, the state-to-state ratios included, is checked from the tokens in `style.rs` (`the_role_tokens_meet_their_table`).
-- [x] `loom-ui`'s buttons and Iced's role style functions read the same tokens, for every state (`both_toolkits_read_the_same_role_tokens`, until Iced's last button went with the matrix's move in plan 3.2, row 4e; the test went with it).
+- [x] Every button reads its role's tokens, for every state (`the_role_tokens_meet_their_table` checks the tokens; `an_element_paints_the_look_of_its_state` checks what a button paints).
 - [x] A hovered, a pressed, and an off button each paint their token's fill and text (`loom-ui`: `an_element_paints_the_look_of_its_state`, `off_wins_over_hover_and_press`; a capture: `a_capture_draws_enabled_buttons_as_enabled`).
 - [x] The toolbar never has two primary buttons (`the_toolbar_has_one_primary_at_most`).
 - [ ] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons, before row 2 merges.

@@ -129,7 +129,7 @@ The control channel (`--control`) does the same for an agent or a script driving
 
 ## Where this came from
 
-LoomDSP first used Iced, a general Rust GUI toolkit, for its window and widgets ([ADR-0009](../adr/0009-ui-stack-iced.md)). Iced was a fine start, but it changed its API often, gave no accessibility tree, and owned the event loop, which a plugin inside a DAW cannot allow. [ADR-0041](../adr/0041-own-ui-layer.md) chose a layer of our own, and the [plan](../dev/leaving-iced-plan.md) moved the app over in phases, one view at a time, with Iced and our runtime side by side until the last view moved (phase 4, 2026-11). The rules above were designed from what LoomDSP needs, not from Iced's design.
+Why LoomDSP has a UI layer of its own is in [ADR-0041](../adr/0041-own-ui-layer.md).
 
 ## Further reading
 
