@@ -8,6 +8,10 @@ pub const MIN_ZOOM: f32 = 0.1;
 pub const MAX_ZOOM: f32 = 4.0;
 /// Space kept around a framed patch, in logical pixels.
 const FRAME_MARGIN: f32 = 40.0;
+/// Space kept between a tile revealed for the focus and the canvas's edge,
+/// in logical pixels ([`Camera::reveal`]). Smaller than [`FRAME_MARGIN`],
+/// so a reveal pans the least (Brylie's decision, 2026-11-29).
+pub const REVEAL_MARGIN: f32 = 16.0;
 
 /// Maps world coordinates to positions inside the canvas widget.
 ///
@@ -110,6 +114,93 @@ impl Camera {
             world.y - FRAME_MARGIN / self.zoom
         };
         self.origin = Point::new(left, top);
+    }
+}
+
+impl Camera {
+    /// Pans the least distance that shows all of `tile`, a world
+    /// rectangle, inside a view of `view`, a rectangle in widget
+    /// coordinates: the focus moved to a part of that tile by a key, a
+    /// screen reader, or a focus effect (WCAG 2.2, SC 2.4.11). A tile
+    /// already shown whole does not move the camera; one that must move
+    /// ends `margin` logical pixels in from the edges it crossed. The zoom
+    /// never changes. Returns whether the
+    /// camera moved.
+    ///
+    /// On an axis where the tile does not fit, its left or top edge goes
+    /// to the margin, as framing a patch too big to fit shows its left and
+    /// top edges (`frame_readable`), unless that leaves `part`, the world
+    /// rectangle of the focused part, outside: then the least pan that
+    /// shows the whole part, so the focus is never hidden. Waiting on
+    /// Brylie's answer.
+    pub fn reveal(&mut self, tile: Rect, part: Rect, view: Rect, margin: f32) -> bool {
+        let zoom = self.zoom;
+        // Already shown whole, margin or not: nothing moves. A tile bigger
+        // than the view counts as shown while its focused part is.
+        let shown = Rect::new(
+            self.to_world(view.position()),
+            Size::new(view.width / zoom, view.height / zoom),
+        );
+        let inside = |rect: Rect| {
+            rect.x >= shown.x
+                && rect.y >= shown.y
+                && rect.x + rect.width <= shown.x + shown.width
+                && rect.y + rect.height <= shown.y + shown.height
+        };
+        let fits = tile.width <= shown.width && tile.height <= shown.height;
+        if inside(tile) || (!fits && inside(part)) {
+            return false;
+        }
+        // The view in world units, inset by the margin.
+        let inset = |start: f32, length: f32| {
+            let room = (length - 2.0 * margin).max(0.0);
+            let from = if room > 0.0 { start + margin } else { start };
+            (from, if room > 0.0 { room } else { length })
+        };
+        let (view_x, room_x) = inset(view.x, view.width);
+        let (view_y, room_y) = inset(view.y, view.height);
+        let axis = |origin: f32, view: f32, room: f32, tile: (f32, f32), part: (f32, f32)| -> f32 {
+            // The world range shown on this axis.
+            let shown = origin + view / zoom;
+            let length = room / zoom;
+            let least = |start: f32, size: f32| {
+                if start < shown {
+                    start - shown
+                } else if start + size > shown + length {
+                    start + size - (shown + length)
+                } else {
+                    0.0
+                }
+            };
+            if tile.1 <= length {
+                return origin + least(tile.0, tile.1);
+            }
+            // Too big: its start at the margin, unless the part then falls
+            // out of the view; a part bigger than the view shows its start.
+            if part.0 >= tile.0 && part.0 + part.1 <= tile.0 + length {
+                tile.0 - view / zoom
+            } else {
+                origin + least(part.0, part.1.min(length))
+            }
+        };
+        let before = self.origin;
+        self.origin = Point::new(
+            axis(
+                self.origin.x,
+                view_x,
+                room_x,
+                (tile.x, tile.width),
+                (part.x, part.width),
+            ),
+            axis(
+                self.origin.y,
+                view_y,
+                room_y,
+                (tile.y, tile.height),
+                (part.y, part.height),
+            ),
+        );
+        self.origin != before
     }
 }
 

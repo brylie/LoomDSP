@@ -247,6 +247,9 @@ impl CanvasModel<'_> {
                                 // the inspector follows.
                                 self.select_for_edit(module, out);
                                 state.focus.set(module, widget, true);
+                                // Asked for from outside, as a key moves
+                                // it: the camera shows it.
+                                state.keyed = true;
                                 out.redraw();
                             }
                         }

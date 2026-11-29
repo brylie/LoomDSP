@@ -98,3 +98,68 @@ fn readable_framing_shows_the_top_of_a_tall_patch() {
     let corner = camera.to_screen(Point::new(world.x, world.y));
     assert!(close(corner, Point::new(FRAME_MARGIN, FRAME_MARGIN)));
 }
+
+/// A view 800 by 600 at the widget's top-left, and a camera at rest at
+/// zoom 1, for the reveal tests.
+fn at_rest() -> (Camera, Rect) {
+    (Camera::default(), Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)))
+}
+
+/// A tile already shown whole does not move the camera, also one that
+/// touches the view's edge inside the margin.
+#[test]
+fn a_shown_tile_does_not_pan() {
+    let (mut camera, view) = at_rest();
+    for tile in [
+        Rect::new(Point::new(100.0, 100.0), Size::new(200.0, 150.0)),
+        Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)),
+    ] {
+        assert!(!camera.reveal(tile, tile, view, REVEAL_MARGIN));
+        assert_eq!(camera, Camera::default());
+    }
+}
+
+/// A tile partly past the right and bottom edges pans just enough to show
+/// it whole, inside the margin, and the zoom stays.
+#[test]
+fn a_tile_past_the_edge_pans_the_least_distance() {
+    let (mut camera, view) = at_rest();
+    camera.zoom = 2.0;
+    // At zoom 2 the view shows world 0..400 by 0..300.
+    let tile = Rect::new(Point::new(350.0, 280.0), Size::new(100.0, 50.0));
+    assert!(camera.reveal(tile, tile, view, REVEAL_MARGIN));
+    assert_eq!(camera.zoom, 2.0, "never zooms");
+    let right = camera.to_screen(Point::new(tile.x + tile.width, tile.y + tile.height));
+    assert!((right.x - (800.0 - REVEAL_MARGIN)).abs() < 1e-3, "{right:?}");
+    assert!((right.y - (600.0 - REVEAL_MARGIN)).abs() < 1e-3, "{right:?}");
+}
+
+/// A tile above and left of the view pans to show its top-left corner at
+/// the margin.
+#[test]
+fn a_tile_before_the_view_pans_to_its_start() {
+    let (mut camera, view) = at_rest();
+    camera.origin = Point::new(500.0, 500.0);
+    let tile = Rect::new(Point::new(400.0, 450.0), Size::new(120.0, 80.0));
+    assert!(camera.reveal(tile, tile, view, REVEAL_MARGIN));
+    assert!(close(
+        camera.to_screen(tile.position()),
+        Point::new(REVEAL_MARGIN, REVEAL_MARGIN)
+    ));
+}
+
+/// A tile taller than the view shows its top at the margin; a focused part
+/// near its bottom that this would hide is shown instead, by the least pan.
+#[test]
+fn a_tile_bigger_than_the_view_shows_its_start_or_the_part() {
+    let (mut camera, view) = at_rest();
+    let tile = Rect::new(Point::new(100.0, 1000.0), Size::new(200.0, 900.0));
+    assert!(camera.reveal(tile, tile, view, REVEAL_MARGIN));
+    assert!((camera.to_screen(tile.position()).y - REVEAL_MARGIN).abs() < 1e-3);
+
+    let (mut camera, view) = at_rest();
+    let knob = Rect::new(Point::new(120.0, 1800.0), Size::new(40.0, 40.0));
+    assert!(camera.reveal(tile, knob, view, REVEAL_MARGIN));
+    let bottom = camera.to_screen(Point::new(knob.x, knob.y + knob.height));
+    assert!((bottom.y - (600.0 - REVEAL_MARGIN)).abs() < 1e-3, "{bottom:?}");
+}

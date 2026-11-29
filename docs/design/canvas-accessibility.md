@@ -185,6 +185,19 @@ The canvas gives a node per tile, control, and port (ui-layer.md, section 9, rul
 21. **An output port node has a `controls` relation to the input port nodes its cables feed,** and to nothing else. *Why:* `controls` is the only AccessKit relation all three platform adapters map (research, section 4): on macOS to linked UI elements, which VoiceOver jumps along, and on Windows and Linux to "controller for". A cable from an output does control what reaches the input, so the meaning holds in that direction only. **Departure:** the WAI-ARIA relation for reading order across elements is `flowto`, and it would fit better, but none of the adapters maps it. This rule is a bonus path; the keys in section 7 are the one users are told about.
 22. **A tile's position in signal-flow order is not its Tab order.** Tab keeps reading order ([panels.md](panels.md#keyboard-without-a-mouse)). *Why:* Tab must follow what a sighted keyboard user sees. The outline is where signal-flow order lives.
 
+## 6a. Revealing the focus
+
+**Status:** Agreed 2026-11-28 (Brylie: "Pan the least distance"), implemented in P6 of the plan for leaving Iced. The margin and the rule for a tile bigger than the view (rules 40 and 41) are Brylie's decisions of 2026-11-29.
+
+A focus that moves to a part the canvas does not show would leave a keyboard or screen reader user acting on something they cannot see. The canvas moves its camera so the part is shown, as WCAG 2.2, SC 2.4.11 (Focus Not Obscured) asks.
+
+### Rules
+
+38. **A focus moved by the keys pans the least distance that shows its whole tile.** When the keys move the focus to another control, port, or tile, or a focus request does (a screen reader's Focus, the outline, a cable jump), the camera pans by the smallest offset that shows the tile in the canvas. It never zooms, and the pan is a single move with no animation. A tile already shown whole does not move the camera, even when it touches the canvas's edge. *Why:* the user keeps the view they chose; a pan they did not ask for only goes as far as it must (Brylie, 2026-11-28).
+39. **A pointer press never pans.** A click or a drag that moves the focus onto a tile partly off the canvas leaves the camera where it is. *Why:* a tile that slides under the pointer mid-gesture breaks the drag; SC 2.4.11 is about keyboard focus, and the pointer is where the user already looks (navigator's review, 2026-11-28).
+40. **A tile that must move stops 16 logical pixels in from the edge it crossed** (`REVEAL_MARGIN`). *Why:* the margin keeps the tile's edge and focus ring clear of the canvas's edge, and 16 px pans less than panels.md's 40 px framing margin, as rule 38 asks (Brylie: "16 px (Recommended)", 2026-11-29).
+41. **A tile bigger than the canvas shows its left or top edge, as framing does** ([panels.md](panels.md), Framing keeps labels readable), unless the focused part would then be hidden: the camera then pans the least distance that shows the whole part. A focused knob at the bottom of a tall tile is never hidden. *Why:* the tile's top-left holds its title, which tells the user where they are, but the part with focus must never be obscured (SC 2.4.11) (Brylie: "Top-left, part shown (Recommended)", 2026-11-29).
+
 ## 7. Following a cable
 
 **Status:** Implemented for M2.
@@ -331,5 +344,7 @@ Asked and answered on 2026-11-09, the last four after a code review of this pull
 | How the bracket keys bind | By physical position, changeable in the keymap | Section 7 |
 | Enter on a sub-patch row | As on the canvas: Enter focuses the tile, Cmd/Ctrl+Enter opens it, Escape inside goes up | Rule 9, section 5 |
 | Milestone | M2 for both the map and the outline. The outline needs the UI layer's phase 1 tree; the map needs only the canvas | FR-CANVAS-13, NFR-UX-07 |
+| How far a revealed tile moves in from the edge (2026-11-29) | 16 logical pixels (Brylie: "16 px (Recommended)") | Section 6a, rule 40 |
+| What a tile bigger than the canvas shows when revealed (2026-11-29) | Its top-left corner at the margin; if that hides the focused part, the least pan that shows the part (Brylie: "Top-left, part shown (Recommended)") | Section 6a, rule 41 |
 
 The letters O (open the outline) and M (cycle the map setting) were chosen while writing the answers in, as the canvas's single-letter keys A and F already are. Neither was in use. They are listed for the keymap in [#494](https://github.com/brylie/LoomDSP/issues/494).

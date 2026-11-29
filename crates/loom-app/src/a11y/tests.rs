@@ -4521,3 +4521,72 @@ fn locate_finds_a_canvas_part_with_no_screen_reader() {
         "a name the canvas has no part for"
     );
 }
+
+/// The window narrowed so the filter's tile crosses the canvas's right
+/// edge, as the recorder's view 32 shows it.
+fn filter_past_the_edge() -> crate::ui_test::Ui {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.resize(1000.0, 800.0);
+    let _ = ui.redraw();
+    ui
+}
+
+/// True when the tile `module` lies wholly inside the canvas on screen,
+/// by the camera: its node's bounds are cut by the canvas, so they cannot
+/// tell.
+fn tile_shown(ui: &mut crate::ui_test::Ui, module: u32) -> bool {
+    let view = ui.canvas();
+    let world = ui.app().session.scene.module(module).expect("the tile").bounds();
+    let start = view.camera.to_screen(world.position());
+    let end = view
+        .camera
+        .to_screen(Point::new(world.x + world.width, world.y + world.height));
+    start.x >= -0.5 && start.y >= -0.5 && end.x <= view.bounds.width + 0.5 && end.y <= view.bounds.height + 0.5
+}
+
+/// A screen reader's Focus on view 32's cut-off Cutoff knob pans the least
+/// distance that shows the filter's whole tile, so the knob's node then
+/// reports its real bounds, not cut by the canvas's edge, and the zoom
+/// stays (canvas-accessibility.md, rule 38).
+#[test]
+fn focus_on_a_cut_knob_pans_its_tile_into_view() {
+    let mut ui = filter_past_the_edge();
+    assert!(!tile_shown(&mut ui, 4), "the tile crosses the edge");
+    let before = ui.canvas().camera;
+    let cutoff = tile_id(4).with("param").with("cutoff");
+    ui.a11y_action(&cutoff, Action::Focus);
+    let _ = ui.redraw();
+    let after = ui.canvas().camera;
+    assert_ne!(after.origin, before.origin, "the camera panned");
+    assert_eq!(after.zoom, before.zoom, "and did not zoom");
+    assert!(tile_shown(&mut ui, 4), "the whole tile shows");
+    let knob = ui
+        .a11y_tree()
+        .node_by_id(&cutoff)
+        .bounds()
+        .expect("the knob has bounds");
+    assert!(knob.x1 > knob.x0 && knob.y1 > knob.y0, "real bounds: {knob:?}");
+}
+
+/// Tab onto a tile past the canvas's edge pans it into view; a pointer
+/// press on that tile's knob pans nothing (rules 38 and 39).
+#[test]
+fn tab_onto_a_cut_tile_pans_and_a_press_does_not() {
+    let mut ui = filter_past_the_edge();
+    let before = ui.canvas().camera;
+    let point = ui.control(4, "cutoff");
+    ui.move_to(point);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    assert_eq!(ui.canvas().camera, before, "a press pans nothing");
+
+    let mut ui = filter_past_the_edge();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
+    let _ = ui.redraw();
+    ui.tap(Key::Tab, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [4]);
+    assert!(tile_shown(&mut ui, 4), "Tab brought the tile into view");
+}

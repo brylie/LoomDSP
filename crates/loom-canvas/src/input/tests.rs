@@ -4929,3 +4929,93 @@ fn a_move_with_no_place_clears_the_hover() {
     assert!(state.hover.is_none());
     assert!(gone.redraw);
 }
+
+/// Sends one event through the canvas's public path, with the pointer at
+/// `pointer`, and returns the canvas and what it reported.
+fn reveal_event(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    event: &Event,
+    pointer: Option<Point>,
+) -> Vec<CanvasEvent> {
+    let moment = Moment {
+        pointer,
+        bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        now: Instant::now(),
+    };
+    state.handle(canvas, event, moment).events
+}
+
+/// A focus request for a control on a tile past the canvas's edge pans the
+/// least distance that shows the whole tile, with the zoom kept; a request
+/// for a tile already shown pans nothing (canvas-accessibility.md,
+/// Revealing the focus).
+#[test]
+fn a_focus_request_off_screen_reveals_the_tile() {
+    let mut far = module(2, 1000.0);
+    far.panel = panel();
+    let mut near = module(3, 0.0);
+    near.panel = panel();
+    let scene = Scene::new(vec![far, near], Vec::new());
+    let none = BTreeSet::new();
+    let mut state = CanvasInput::default();
+    let at = |key, control| CanvasModel::new(&scene, &none).focus_request(key, control);
+    let _ = reveal_event(&at(1, None), &mut state, &Event::Redraw, None);
+
+    let moved = reveal_event(&at(2, Some((3, 0))), &mut state, &Event::Redraw, None);
+    assert!(
+        !moved.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "shown already"
+    );
+
+    let zoom = state.camera.zoom;
+    let moved = reveal_event(&at(3, Some((2, 0))), &mut state, &Event::Redraw, None);
+    assert!(
+        moved.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "{moved:?}"
+    );
+    let tile = scene.module(2).unwrap().bounds();
+    let end = state.camera.to_screen(Point::new(tile.x + tile.width, tile.y));
+    assert!((end.x - (800.0 - crate::camera::REVEAL_MARGIN)).abs() < 1e-3, "{end:?}");
+    assert_eq!(state.camera.zoom, zoom, "never zooms");
+}
+
+/// A pointer press that moves the focus onto a control of a tile partly
+/// past the edge pans nothing, so the tile does not slide under the
+/// pointer; a key that moves it there afterwards does.
+#[test]
+fn a_press_moves_no_camera_and_a_key_does() {
+    let mut tile = module(2, 0.0);
+    tile.panel = panel();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::from([2]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let mut state = CanvasInput::default();
+    state.camera.origin = Point::new(-760.0, 0.0);
+    let knob = state
+        .camera
+        .to_screen(scene.module(2).unwrap().widget_bounds(0).unwrap().center());
+    let pressed = reveal_event(&canvas, &mut state, &click(PointerButton::Left), Some(knob));
+    let released = reveal_event(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+        Some(knob),
+    );
+    assert!(
+        !pressed
+            .iter()
+            .chain(&released)
+            .any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "a press pans nothing"
+    );
+    let origin = state.camera.origin;
+    state.focus.clear();
+    let tabbed = reveal_event(&canvas, &mut state, &key_event(Key::Enter, true), Some(knob));
+    assert!(state.focused_control().is_some());
+    assert!(
+        tabbed.iter().any(|event| matches!(event, CanvasEvent::Camera(_))),
+        "{tabbed:?}"
+    );
+    assert_ne!(state.camera.origin, origin);
+}

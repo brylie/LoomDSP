@@ -912,6 +912,13 @@ pub struct CanvasInput {
     key_holds: [Option<KeyHold>; 2],
     /// Modules with lights on screen, as last reported.
     reported_lights: Option<Vec<u32>>,
+    /// True from a key press or a focus request until the next pointer
+    /// press: a focus that moves meanwhile was moved by the keys, so the
+    /// camera reveals it ([`Camera::reveal`]). A press moves no camera.
+    keyed: bool,
+    /// What had the keys when the canvas last looked: the focused control,
+    /// or else the one selected tile, so a change is noticed once.
+    revealed: Option<(u32, Option<usize>)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -943,6 +950,42 @@ impl CanvasInput {
         self.run(model, None, moment)
     }
 
+    /// Pans the least distance that shows the tile with the keys, when they
+    /// moved to another control or tile by a key or a focus request since
+    /// the canvas last looked (WCAG 2.2, SC 2.4.11; canvas-accessibility.md,
+    /// Revealing the focus). A focus a pointer press moved pans nothing, so
+    /// nothing slides under the pointer mid-gesture.
+    fn reveal_focus(&mut self, model: &CanvasModel<'_>, bounds: Rect, out: &mut Reaction) {
+        let target = match self.focus.control() {
+            Some((module, widget)) => Some((module, Some(widget))),
+            None => {
+                let mut selected = model.selection.iter();
+                match (selected.next(), selected.next()) {
+                    (Some(&module), None) => Some((module, None)),
+                    _ => None,
+                }
+            }
+        };
+        if target == self.revealed {
+            return;
+        }
+        self.revealed = target;
+        let Some((module, widget)) = target.filter(|_| self.keyed) else {
+            return;
+        };
+        let Some(tile) = model.scene.module(module) else {
+            return;
+        };
+        let rect = tile.bounds();
+        let part = widget.and_then(|widget| tile.widget_bounds(widget)).unwrap_or(rect);
+        let view = Rect::new(Point::ORIGIN, bounds.size());
+        if self.camera.reveal(rect, part, view, crate::camera::REVEAL_MARGIN) {
+            self.animation = None;
+            out.emit(CanvasEvent::Camera(self.camera));
+            out.redraw();
+        }
+    }
+
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
     fn run(&mut self, model: &CanvasModel<'_>, event: Option<&Event>, moment: Moment) -> Reaction {
         let mut out = Reaction::default();
@@ -962,6 +1005,12 @@ impl CanvasInput {
         let before = self.focus.control();
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
+        match event {
+            Some(Event::Pointer(PointerEvent::Pressed(_))) => self.keyed = false,
+            Some(Event::Key(KeyEvent::Pressed { .. })) => self.keyed = true,
+            _ => {}
+        }
+        self.reveal_focus(model, moment.bounds, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
         if after != before {
