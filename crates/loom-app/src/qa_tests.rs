@@ -145,16 +145,6 @@ impl<'a> Setup<'a> {
         };
         let app = App::boot_with(args, Rc::new(fake::Shared(host.clone())));
         assert!(tape.is_playing(), "the patch plays: {}", app.alerts.status());
-        if let Some(stats) = app.session.engine.stream.stats() {
-            let dev = app
-                .rig
-                .output
-                .playing
-                .as_ref()
-                .map(|p| p.device.clone())
-                .unwrap_or_default();
-            host.active_stats.borrow_mut().push((dev, stats.clone()));
-        }
         Run { app, tape, dir, host }
     }
 }
@@ -601,6 +591,91 @@ fn a_failed_device_change_keeps_the_recording() {
     drop(run.app.rig.output.recorder.take());
     let audio = loom_analysis::read_wav(&run.dir.join("run.wav")).unwrap();
     assert_eq!(audio.channels[0], run.left(), "both streams are in the file");
+}
+
+/// A device selected for Open can refuse the stream. The original document
+/// survives both a successful restart of its old device and a second refusal.
+#[test]
+fn a_late_audio_failure_on_open_preserves_the_playing_document() {
+    for can_resume in [true, false] {
+        let mut run = Setup {
+            flag: Some(OutputSafety::Off),
+            ..Setup::new("open-start-failure", PatchFrom::Text(CONSTANT_ONE))
+        }
+        .start();
+        let constant = loom_modules::registry().resolve("loom.math.constant").unwrap();
+        run.app.add_module(constant, loom_ui_core::Point::new(100.0, 100.0));
+        let id = run.app.session.id;
+        let before = run.app.current_patch();
+        let selection = run.app.session.selection.clone();
+        let history = run.app.session.edits.history.len();
+        run.host.outputs.borrow_mut().default = Some("Fake B".into());
+        run.host.wont_start.borrow_mut().push("Fake B".into());
+        if !can_resume {
+            run.host.wont_start.borrow_mut().push("Fake A".into());
+        }
+        assert!(!run.app.replace(Source::File(&example("sine.ron"))));
+        assert_eq!(run.app.session.id, id);
+        assert_eq!(run.app.current_patch(), before);
+        assert_eq!(run.app.session.edits.history.len(), history);
+        assert_eq!(run.app.session.selection, selection);
+        assert!(run.app.unsaved());
+        assert!(run.app.alerts.status().contains("the stream did not start"));
+        assert_eq!(run.app.session.engine.stream.is_playing(), can_resume);
+        if can_resume {
+            run.play(0.1);
+            assert_eq!(run.left().last(), Some(&1.0), "the old patch produces audio again");
+        } else {
+            assert!(run.app.session.engine.stream.is_idle(), "edits can still drain");
+            assert!(run.app.alerts.status().contains("Audio is off"));
+        }
+    }
+}
+
+/// A late refusal keeps even an edit that the outgoing engine could not
+/// commit. Correcting it in the idle editor enables the original patch again.
+#[test]
+fn a_late_audio_failure_keeps_an_over_budget_edit_repairable() {
+    let mut run = Setup {
+        flag: Some(OutputSafety::Off),
+        ..Setup::new("open-over-budget", PatchFrom::Text(CONSTANT_ONE))
+    }
+    .start();
+    let c = &mut run.app.session.controller;
+    let join = c.add_module("loom.mix.join").unwrap();
+    let mul = c.add_module("loom.math.mul").unwrap();
+    while c.free_module_slots() > 0 {
+        c.add_module("loom.math.constant").unwrap();
+    }
+    c.connect_named(join, "out", mul, "a").unwrap();
+    assert!(matches!(c.commit(), Err(loom_core::LoomError::TooManyModules(_))));
+
+    let document = run.app.session.id;
+    run.host.outputs.borrow_mut().default = Some("Fake B".into());
+    run.host.wont_start.borrow_mut().push("Fake B".into());
+    assert!(!run.app.replace(Source::File(&example("sine.ron"))));
+    assert_eq!(run.app.session.id, document);
+    assert!(run.app.session.controller.has_uncommitted_changes());
+    assert!(run.app.session.controller.graph().node(mul).is_some());
+    assert!(!run.tape.is_playing());
+    let mut left = [1.0; 1024];
+    let mut right = left;
+    let idle = run
+        .app
+        .session
+        .engine
+        .stream
+        .idle_mut()
+        .expect("an editable idle engine");
+    idle.process(&mut left, &mut right);
+    assert_eq!(left, [0.0; 1024], "the refused graph is silent");
+
+    // Removing the stereo source drops the extra copy that would not fit.
+    run.app.session.controller.remove_module(join).unwrap();
+    assert!(run.app.commit());
+    let idle = run.app.session.engine.stream.idle_mut().unwrap();
+    idle.process(&mut left, &mut right);
+    assert_eq!(left.last(), Some(&1.0), "the corrected graph plays when stepped");
 }
 
 /// When a Named audio device is unplugged or lost, the app survives,

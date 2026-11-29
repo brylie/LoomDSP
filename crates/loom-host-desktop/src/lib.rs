@@ -1357,12 +1357,13 @@ impl MidiInputState {
         if status == 0xF0 || bytes.len() > 3 {
             return;
         }
-        self.held.track(bytes);
         // Frame 0: applied at the start of the next audio buffer
         // (NFR-PERF-07). Sub-buffer timestamps come later.
         let mut event = MidiEvent::from_bytes(0, bytes).from_input(self.input);
         event.arrival_micros = arrival_micros;
-        send_midi(&self.midi, event);
+        if send_midi(&self.midi, event) {
+            self.held.track(bytes);
+        }
     }
 
     /// Sends a note off for every note held on this input.

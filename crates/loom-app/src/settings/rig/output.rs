@@ -5,8 +5,8 @@ use crate::App;
 use crate::devices::{self, Playing};
 use crate::preferences::{AudioPrefs, BufferChoice, DeviceChoice, RateChoice};
 use crate::settings::{Change, Failed, Message};
-use loom_core::{EngineConfig, EngineParts, OutputSafety};
-use loom_host_desktop::{AudioOutput, Outputs, Recorder, STOP_LIMIT};
+use loom_core::{Engine, EngineConfig, EngineParts, OutputSafety};
+use loom_host_desktop::{AudioOutput, Outputs, Recorder, RunningAudio, STOP_LIMIT};
 use std::borrow::Cow;
 
 /// Audio output state that survives replacing the stream.
@@ -73,6 +73,20 @@ pub fn open_output(rig: &Rig, no_audio: bool, fake_audio: bool) -> (Result<Audio
         (Ok(AudioOutput::clock(rate, block)), Vec::new())
     } else {
         devices::open_at_start(&*rig.host, &rig.wanted())
+    }
+}
+
+impl Rig {
+    /// Connects the machine's MIDI clock outputs at boot, Open and device restart.
+    pub(crate) fn start_stream(
+        &self,
+        mut output: AudioOutput,
+        engine: Engine,
+    ) -> Result<RunningAudio, Box<(Engine, String)>> {
+        if self.host.system_clock_outputs() {
+            output.set_midi_clock(self.midi.clock_ports.clone());
+        }
+        self.host.start(output, engine)
     }
 }
 
@@ -373,17 +387,7 @@ impl App {
             Err(e) => e,
         };
         // Back to the device that played before, as it was.
-        let restored = previous.as_ref().and_then(|old| {
-            let options = loom_host_desktop::AudioOptions {
-                device: Some(old.device.clone()),
-                exact: true,
-                sample_rate: Some(old.rate),
-                buffer_size: old.buffer,
-            };
-            let output = self.rig.host.open(&options).ok()?;
-            let parts = self.rebuilt_engine(output.sample_rate() as f32).ok()?;
-            self.play(output, parts).ok()
-        });
+        let restored = self.restore_output(previous.as_ref()).ok();
         Err(match (restored, previous) {
             (Some(()), Some(old)) => {
                 format!(
@@ -395,15 +399,40 @@ impl App {
         })
     }
 
-    /// Starts the current graph at a new rate, with fresh DSP state.
-    fn rebuilt_engine(&mut self, rate: f32) -> Result<EngineParts, loom_core::LoomError> {
+    /// Reopens the previous device and plays the current document, including
+    /// unsaved edits, when a replacement stream failed after the fade-out.
+    pub(crate) fn restore_output(&mut self, old: Option<&Playing>) -> Result<(), String> {
+        let output = match old {
+            Some(old) => self.rig.host.open(&loom_host_desktop::AudioOptions {
+                device: Some(old.device.clone()),
+                exact: true,
+                sample_rate: Some(old.rate),
+                buffer_size: old.buffer,
+            })?,
+            None if self.session.engine.stream.playback().is_fake() => open_output(&self.rig, false, true).0?,
+            None => return Err("no previous output".into()),
+        };
+        let parts = self
+            .rebuilt_engine(output.sample_rate() as f32)
+            .map_err(|e| e.to_string())?;
+        self.play(output, parts)
+    }
+
+    /// Reconciles the latest MIDI edits before copying the graph to a new engine.
+    fn rebuild_config(&mut self, rate: f32) -> EngineConfig {
         if self.sync_midi_values() {
             self.refresh_values();
         }
-        let config = EngineConfig {
+        EngineConfig {
+            sample_rate: rate,
             output_safety: self.session.engine.stream.output_safety(),
-            ..EngineConfig::with_sample_rate(rate)
-        };
+            ..*self.session.controller.config()
+        }
+    }
+
+    /// Starts the current graph at a new rate, with fresh DSP state.
+    fn rebuilt_engine(&mut self, rate: f32) -> Result<EngineParts, loom_core::LoomError> {
+        let config = self.rebuild_config(rate);
         self.session.controller.rebuild(config)
     }
 
@@ -416,9 +445,17 @@ impl App {
         if self.session.engine.stream.has_engine() {
             return;
         }
-        let Ok(parts) = self.rebuilt_engine(self.session.engine.stream.sample_rate()) else {
-            return;
+        let config = self.rebuild_config(self.session.engine.stream.sample_rate());
+        let mut parts = match self.session.controller.stage_rebuild(config) {
+            Ok(parts) => parts,
+            Err(error) => {
+                self.alerts.error(crate::alerts::Cause::Commit, error.to_string());
+                return;
+            }
         };
+        // The old stream may have been playing its last successful commit.
+        // Keep an over-budget edit staged on the idle engine so it can be fixed.
+        let first_commit = parts.commit_initial();
         let EngineParts {
             controller,
             engine,
@@ -429,7 +466,12 @@ impl App {
         self.generation += 1;
         self.session.controller = controller;
         self.session.retry_commit = None;
-        self.alerts.clear(crate::alerts::Cause::Commit);
+        match first_commit {
+            Ok(()) => {
+                self.alerts.clear(crate::alerts::Cause::Commit);
+            }
+            Err(error) => self.alerts.error(crate::alerts::Cause::Commit, error.to_string()),
+        }
         // The new engine needs the panic trigger and the open MIDI inputs,
         // as in `play`, so panic and held-note release still work.
         self.send_panic_trigger();
@@ -479,17 +521,14 @@ impl App {
         self.session.engine.stream.prepare(output.sample_rate() as f32);
         self.session.engine.holding = false;
         let refused = self.rig.output.record_into(&mut output);
-        if self.rig.host.system_clock_outputs() {
-            output.set_midi_clock(self.rig.midi.clock_ports.clone());
-        }
-        let started = self.rig.host.start(output, engine);
+        let started = self.rig.start_stream(output, engine);
         // Set on success; on an error this returns early.
         let record_error;
         match started {
             Ok(audio) => {
                 record_error = refused.map(|e| self.rig.output.end_recording(&e));
                 self.session.engine.stream.started(audio, label);
-                self.rig.output.playing = Some(playing);
+                self.rig.output.playing = (!self.session.engine.stream.playback().is_fake()).then_some(playing);
                 self.session.engine.midi = self.rig.midi.input.clone();
             }
             Err(refused) => {

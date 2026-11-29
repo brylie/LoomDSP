@@ -99,6 +99,8 @@ On Open and New the app:
 
 If loading fails, the old patch stays running and untouched. The new engine is built only after the file parses.
 
+If the replacement device opens but refuses to start after the old stream has faded out, Open keeps the previous document, selection and undo history. The app restarts that patch on its previous device with fresh DSP state, as for a failed device change. If that device also refuses, the patch stays editable with audio off and the error appears in the window. An edit that exceeded the engine's slot limit also stays in the idle editor so the player can correct it.
+
 ### Defaults for the dialogs
 
 - **Extension:** `.ron`. Save As adds it if the user omits it. The filter shows `.ron` files.

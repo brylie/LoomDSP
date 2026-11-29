@@ -154,6 +154,23 @@ fn disconnect_release_batches_preserve_queued_notes() {
     }
 }
 
+/// A late event from a disconnected input occupies ingress space but leaves
+/// room in this buffer for the next live input, alongside the synthetic release.
+#[test]
+fn closed_input_ingress_leaves_room_for_live_notes() {
+    let mut parts = gate_with_midi_capacity(2);
+    parts.controller.open_midi_input(KEYS).unwrap();
+    parts.controller.open_midi_input(PAD).unwrap();
+    send(&mut parts, KEYS, true);
+    assert_eq!(run(&mut parts), 1.0);
+    parts.controller.release_midi_input(KEYS).unwrap();
+    send(&mut parts, KEYS, true);
+    send(&mut parts, PAD, true);
+    assert_eq!(run(&mut parts), 1.0, "the pad sounds in this buffer");
+    assert_eq!(parts.engine.held_notes(KEYS), None);
+    assert_eq!(parts.engine.held_notes(PAD), Some(1));
+}
+
 /// Same-frame zone changes release earlier notes, but notes after the change remain held.
 #[test]
 fn mpe_zone_announcement_respects_same_frame_event_order() {
@@ -178,5 +195,47 @@ fn mpe_zone_announcement_respects_same_frame_event_order() {
             if note_first { 0.0 } else { 1.0 },
             "note first = {note_first}"
         );
+    }
+}
+
+/// A deferred release waits for the original queued attack, releases even
+/// without another message, and cannot silence a later accepted attack.
+#[test]
+fn a_release_follows_its_queued_note_on() {
+    let mut parts = gate_with_midi_capacity(1);
+    parts.controller.open_midi_input(KEYS).unwrap();
+    send(&mut parts, KEYS, true);
+    send(&mut parts, KEYS, false);
+    assert_eq!(run(&mut parts), 1.0, "the earlier attack played");
+    parts.engine.process(&mut [], &mut []);
+    assert_eq!(run(&mut parts), 0.0, "the queued note was released");
+    send(&mut parts, KEYS, true);
+    assert_eq!(run(&mut parts), 1.0, "a new attack stays held");
+    assert_eq!(run(&mut parts), 1.0);
+}
+
+/// Reusing an input id while an old release is pending cannot leave the old
+/// gate held or let that release cut off a subsequently accepted new attack.
+#[test]
+fn a_reconnected_input_does_not_inherit_a_deferred_release() {
+    let mut parts = gate_with_midi_capacity(1);
+    parts.controller.open_midi_input(KEYS).unwrap();
+    send(&mut parts, KEYS, true);
+    assert_eq!(run(&mut parts), 1.0);
+    assert!(parts.midi.send(MidiEvent::control_change(0, 0, 1, 0)));
+    send(&mut parts, KEYS, false);
+    parts.controller.release_midi_input(KEYS).unwrap();
+    parts.controller.open_midi_input(KEYS).unwrap();
+    // The disconnect itself delivers an immediate release. The deferred
+    // release for the previous connection must finish before reusing the key.
+    let attack = MidiEvent::note_on(0, 0, 60, 100).from_input(KEYS);
+    assert!(!parts.midi.send(attack));
+    for _ in 0..4 {
+        assert_eq!(run(&mut parts), 0.0);
+    }
+    assert!(parts.midi.send(attack));
+    for _ in 0..4 {
+        assert_eq!(run(&mut parts), 1.0);
+        assert_eq!(parts.engine.held_notes(KEYS), Some(1));
     }
 }

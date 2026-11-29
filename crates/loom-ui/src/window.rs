@@ -69,6 +69,9 @@ pub(crate) struct Window {
     /// The focus stops in focus order, after the last [`Window::lay_out`]
     /// (`order.rs`).
     stops: Vec<UiId>,
+    /// The roots in reading order when the focus stops were built. Cleared
+    /// when the stops, their radio groups, or the slots in a panel change.
+    focus_roots: Option<Vec<UiId>>,
     /// The stops Tab passes over ([`crate::Element::focus_target`]), in
     /// focus order: still stops, for a press, a focus effect, or a screen
     /// reader's Focus (`order.rs`).
@@ -267,6 +270,7 @@ impl Default for Window {
             laid_out_at: None,
             panic_on_mistake: cfg!(debug_assertions),
             stops: Vec::new(),
+            focus_roots: None,
             skipped_by_tab: Vec::new(),
             fields: crate::field::Fields::default(),
             scrolled: false,
@@ -336,7 +340,11 @@ impl Window {
                 if !self.panic_on_mistake {
                     record.layout.allow_duplicates();
                 }
+                let old_stops = order::focus_parts(&record.layout);
                 record.layout.rebuild(element);
+                if old_stops != order::focus_parts(&record.layout) {
+                    self.focus_roots = None;
+                }
                 dropped += record.layout.duplicate_keys() as u64;
                 record.dirty = true;
                 record.remeasure = record.measured.iter().any(Option::is_some);
@@ -369,8 +377,24 @@ impl Window {
         }
         if composition {
             self.laid_out_at = None;
+            self.focus_roots = None;
         }
         Synced { dropped, composition }
+    }
+
+    /// Applies the panel models' text entries after any new trees are in place.
+    pub(crate) fn update_texts(&mut self, view: &crate::View) -> bool {
+        let mut changed = false;
+        for (key, texts) in view.texts() {
+            if let Some(record) = self.records.get_mut(key)
+                && record.layout.update_texts(texts)
+            {
+                record.dirty = true;
+                record.remeasure = record.measured.iter().any(Option::is_some);
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// The panel keyed `key` left the slot `from`, if any, and came into
@@ -517,13 +541,7 @@ impl Window {
         let mut shown = std::collections::BTreeSet::new();
         for key in &self.order {
             let layout = &self.records[key].layout;
-            for (index, element) in layout.records().iter().enumerate() {
-                if let Some(id) = &element.id
-                    && layout.text(index).is_some_and(|text| text.live)
-                {
-                    shown.insert(id.clone());
-                }
-            }
+            shown.extend(layout.live_labels());
         }
         self.live.retain(|id| shown.contains(id));
     }
@@ -534,10 +552,8 @@ impl Window {
         let mut seen = Vec::new();
         for key in &self.order {
             let layout = &self.records[key].layout;
-            for (index, element) in layout.records().iter().enumerate() {
-                if let (Some(id), Some(text)) = (&element.id, layout.text(index))
-                    && text.field
-                {
+            for (element, text) in layout.fields() {
+                if let Some(id) = &element.id {
                     // A multi-line field wraps at the width its text was
                     // measured at, before rounding, so it breaks its lines
                     // where the layout did.
@@ -547,8 +563,8 @@ impl Window {
                         crate::field::Lines::One
                     };
                     seen.push(crate::field::Seen {
-                        id: id.clone(),
-                        text: text.text.to_owned(),
+                        id,
+                        text: text.text,
                         style: text.style,
                         width: if text.wrap {
                             element.wrap_width

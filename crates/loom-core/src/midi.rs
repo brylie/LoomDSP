@@ -1,5 +1,7 @@
 //! MIDI events as seen by modules.
 
+pub(crate) mod releases;
+
 /// A short MIDI message with a frame offset.
 ///
 /// The frame is relative to the start of the buffer passed to

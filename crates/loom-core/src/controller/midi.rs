@@ -278,6 +278,7 @@ impl Controller {
     /// belong to an input.
     pub fn open_midi_input(&mut self, input: crate::MidiInputId) -> Result<(), LoomError> {
         check_input_id(input)?;
+        self.midi_releases.open(input);
         self.send(Command::OpenInput {
             input,
             held: Box::default(),

@@ -37,7 +37,8 @@
 //! fail, since the numbers depend on the machine.
 //!
 //! Run with: `cargo bench -p loom-app --bench browser_matrix`. Results are
-//! in `docs/benchmarks/2026-11-29-browser-matrix-value-change.md`.
+//! in `docs/benchmarks/2026-11-29-matrix-incremental-layout.md`, with its
+//! baseline in `docs/benchmarks/2026-11-29-browser-matrix-value-change.md`.
 
 use criterion::{Criterion, criterion_group};
 use loom_app::ui_test::Ui;

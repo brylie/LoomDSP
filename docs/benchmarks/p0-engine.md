@@ -67,7 +67,7 @@ The real P0 exit criterion is the **live** test on a desktop machine:
 cargo run --release -p loom-cli -- stress examples/patches/subtractive.ron --seconds 600
 ```
 
-It plays through the real audio device with real-time scheduling and reports overruns.
+It plays through the real audio device with real-time scheduling and reports overruns. A passing run must render frames during the test, advance at each one-second observation, and finish with a live stream and zero overruns, stream errors and leaked objects.
 
 ### Live result (2026-10-13)
 
@@ -80,6 +80,12 @@ Run on the maintainer's Mac (default output device). The device ran at 44.1 kHz 
 The P0 exit criterion ("zero dropouts over 10 minutes of edits") is met.
 
 Follow-up: repeat with `--buffer 128` (2.9 ms per buffer). Smaller buffers are what live performers use for low latency, and they leave less room for timing jitter.
+
+## Delay widening during playback
+
+`cargo bench -p loom-modules --bench engine -- delay-widening` times the first 128-frame callback after a running two-second delay gains a stereo channel. Graph compilation happens before the timer starts. Both output channels must carry the same expected level throughout each measured callback, including its first sample.
+
+On 2026-11-29, 200 widenings at 48 kHz on the local Apple Silicon development machine took 10.8 µs at the median, 14.7 µs at p99, and 15.5 µs at maximum. All 200 finished within the 2,667 µs buffer duration. This is an offline callback measurement. The live stress run above exercises the audio device.
 
 ## How to reproduce
 

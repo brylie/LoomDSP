@@ -450,6 +450,8 @@ impl Inline {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Element {
     pub(crate) kind: Kind,
+    pub(crate) bound_text: Option<IdKey>,
+    pub(crate) bound_description: Option<IdKey>,
     pub(crate) key: Option<IdKey>,
     pub(crate) width: Length,
     pub(crate) height: Length,
@@ -499,6 +501,8 @@ impl Element {
     fn new(kind: Kind, children: Vec<Element>) -> Self {
         Self {
             kind,
+            bound_text: None,
+            bound_description: None,
             key: None,
             width: Length::Shrink,
             height: Length::Shrink,
@@ -560,6 +564,22 @@ impl Element {
             *live = true;
         }
         element
+    }
+
+    /// Words from a text entry in the panel's model ([`crate::View::panel_with_texts`]).
+    /// Layout measures the actual words. This binding needs no UI ID and
+    /// does not change which element receives clicks.
+    pub fn bound_text(key: impl Into<IdKey>, style: TextStyle) -> Self {
+        let mut element = Self::text("", style);
+        element.bound_text = Some(key.into());
+        element
+    }
+
+    /// Reads this element's accessibility description from a text entry in
+    /// the panel's model, so it can share the words of a visible label.
+    pub fn described_by_text(mut self, key: impl Into<IdKey>) -> Self {
+        self.bound_description = Some(key.into());
+        self
     }
 
     /// `text`, set in `style`, on one line.

@@ -336,6 +336,15 @@ impl Access {
         self
     }
 
+    /// Updates a description bound to a panel text value.
+    pub(crate) fn update_description(&mut self, value: Option<&str>) -> bool {
+        if self.description.as_deref() == value {
+            return false;
+        }
+        self.description = value.map(str::to_owned);
+        true
+    }
+
     /// Its value.
     pub fn value(mut self, value: Value) -> Self {
         self.value = Some(value);

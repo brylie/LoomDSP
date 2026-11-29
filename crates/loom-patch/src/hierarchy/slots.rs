@@ -532,21 +532,6 @@ impl Hierarchy {
         (lid, name.to_string())
     }
 
-    /// The flat parameter behind the role parameter `param` of the slot at
-    /// `slot_path`, or `None` for an empty slot or a part without the
-    /// optional parameter.
-    pub(super) fn slot_param_target(&self, slot_path: &ModulePath, param: &str) -> Option<(ModuleId, String)> {
-        let state = self.slots.get(slot_path)?;
-        state.role.param(param)?;
-        let level = slot_path.parent()?;
-        let part_path = level.child(state.part?);
-        if let Some(definition) = self.definition_at(&part_path) {
-            let inner = definition.exposed.iter().find(|e| e.name == param)?;
-            return self.resolve_exposed(&part_path, inner);
-        }
-        Some((self.ids.get(&part_path)?, state.own_param(param)))
-    }
-
     /// The live module and parameter reached through a slot's role name.
     pub fn slot_parameter(&self, graph: &Graph, slot: ModuleId, param: &str) -> Option<(ModuleId, String)> {
         let (module, name) = self.slot_param_target(self.ids.path_of(slot)?, param)?;

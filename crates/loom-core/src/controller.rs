@@ -76,11 +76,17 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
     let displays = Arc::new(DisplayTable::new(config.max_modules));
     let live = Arc::new(LiveTable::new(config.max_live_values));
     let midi_feedback = Arc::new(MidiFeedback::new());
+    let midi_releases = Arc::new(crate::midi::releases::Releases::new());
     let engine = Engine::new(
         config,
         command_rx,
         garbage_tx,
-        (midi_rx, config_rx, midi_feedback.clone()),
+        crate::engine::MidiChannels {
+            input: midi_rx,
+            config: config_rx,
+            feedback: midi_feedback.clone(),
+            releases: midi_releases.clone(),
+        },
         TelemetrySender {
             meters: meter_tx,
             scope: scope_tx,
@@ -97,6 +103,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         slots: Slots::new(config.max_modules),
         pending_copy_params: BTreeMap::new(),
         midi: MidiSync::new(midi_feedback),
+        midi_releases: midi_releases.clone(),
         probes: Probes::new(),
         live: LiveValues::new(displays, live, config.max_live_values),
         next_id: 1,
@@ -107,7 +114,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         transport: TransportSettings::default(),
         following_midi_clock: false,
         config,
-        stats,
+        stats: stats.clone(),
         cable_fades: CableFades::default(),
     };
     EngineParts {
@@ -116,6 +123,9 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         midi: MidiSender {
             tx: midi_tx,
             config: config_tx,
+            releases: midi_releases,
+            position: 1,
+            stats,
         },
         telemetry: Telemetry::new(meter_rx, scope_rx, pair_rx),
     }
@@ -124,6 +134,9 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
 /// Sends MIDI events to the engine from any single thread.
 pub struct MidiSender {
     tx: Producer<MidiEvent>,
+    releases: Arc<crate::midi::releases::Releases>,
+    position: u64,
+    stats: Arc<EngineStats>,
     config: Producer<Box<crate::MidiConfigTable>>,
 }
 
@@ -139,9 +152,25 @@ impl MidiSender {
         self.config.push(config).map_err(|rtrb::PushError::Full(config)| config)
     }
 
-    /// Queues an event. Returns false if the queue is full (event dropped).
+    /// Queues an event. A full queue defers note offs for tracked keys and
+    /// drops other events. Until a deferred release plays, a new note on
+    /// for that key is also dropped. Returns true for accepted events.
     pub fn send(&mut self, event: MidiEvent) -> bool {
-        self.tx.push(event).is_ok()
+        let message = event.message();
+        let retrigger = matches!(message, crate::MidiMessage::NoteOn { channel, note, .. }
+            if self.releases.pending(event.input, channel, note));
+        if !retrigger && self.tx.push(event).is_ok() {
+            self.position = crate::midi::releases::next_position(self.position);
+            return true;
+        }
+        if let crate::MidiMessage::NoteOff { channel, note } = message
+            && self.releases.defer(event.input, channel, note, self.position)
+        {
+            self.stats.deferred_midi_releases.fetch_add(1, Ordering::Relaxed);
+            return true;
+        }
+        self.stats.dropped_midi_ingress.fetch_add(1, Ordering::Relaxed);
+        false
     }
 }
 
@@ -175,6 +204,8 @@ pub struct Controller {
     pending_copy_params: BTreeMap<usize, Vec<f32>>,
     /// MIDI mapping ids, and the order of screen edits and control changes.
     midi: MidiSync,
+    /// The controller prepares each input's release storage before opening it.
+    midi_releases: Arc<crate::midi::releases::Releases>,
     /// The ports the UI watches.
     probes: Probes,
     /// Display values and live modulated values from the engine.

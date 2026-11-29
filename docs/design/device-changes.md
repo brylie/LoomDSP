@@ -36,6 +36,8 @@ reset clears the retained configuration; beginning note tracking never erases it
 
 If the engine command queue is full, the app retries note tracking and release on the next MIDI poll. The ID of a closed input stays reserved until the queue accepts its release. Open host connections survive a restart while the new engine takes over tracking.
 
+When the MIDI event queue fills, a note off for an open input or the host's Hold note is remembered by input, channel and pitch. The engine delivers it after the ordinary events that were already queued, even if the input sends nothing else. Until that release reaches the engine, another note on for the same key is refused. Other keys and inputs can use free queue space. The engine reports deferred note offs and dropped ingress events as separate counters. The audio callback uses only the memory and event capacity prepared for it.
+
 Hold note (the app's own button) is its own source and is not released by a device removal.
 
 ### Acceptance criteria

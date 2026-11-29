@@ -272,12 +272,7 @@ impl App {
                         }
                         // A copy that reads but does not load is a failed
                         // restore too: the orphan is kept, not adopted.
-                        Err(
-                            crate::file_commands::NotReplaced::NotLoaded(e)
-                            | crate::file_commands::NotReplaced::NoDevice(e),
-                        ) => {
-                            self.restore_failed(&e, &orphan);
-                        }
+                        Err(e) => self.restore_failed(&e, &orphan),
                     }
                 }
                 Err(e) => self.restore_failed(&e, &orphan),

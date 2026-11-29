@@ -111,11 +111,11 @@ impl std::fmt::Debug for Fields {
 
 /// One field as a layout found it: its UI ID, the app's text, its style,
 /// and the width of its content box.
-pub(crate) struct Seen {
+pub(crate) struct Seen<'a> {
     /// Its UI ID.
-    pub(crate) id: UiId,
+    pub(crate) id: &'a UiId,
     /// The text the app holds.
-    pub(crate) text: String,
+    pub(crate) text: &'a str,
     /// How it is set.
     pub(crate) style: TextStyle,
     /// The width its text shows in, in logical pixels.
@@ -128,26 +128,35 @@ impl Fields {
     /// After a layout: keeps a state for each field in `seen` and drops
     /// the rest, so a field's state lives as long as its element (section
     /// 3, rule 4). A field whose text the app changed takes it.
-    pub(crate) fn sync(&mut self, seen: Vec<Seen>) {
-        self.states.retain(|id, _| seen.iter().any(|field| field.id == *id));
+    pub(crate) fn sync(&mut self, seen: Vec<Seen<'_>>) {
+        let present: std::collections::HashSet<_> = seen.iter().map(|field| field.id).collect();
+        self.states.retain(|id, _| present.contains(id));
         if seen.is_empty() {
             return;
         }
         let (fonts, layouts) = self.contexts.get_or_insert_with(editing_contexts);
         for field in seen {
-            match self.states.get_mut(&field.id) {
+            match self.states.get_mut(field.id) {
                 Some(state) => {
                     // The text is compared before it is taken, so nothing
                     // is copied while nothing changes.
                     let text = state.text() != field.text;
+                    if !state.composing()
+                        && !text
+                        && state.style == field.style
+                        && state.lines == field.lines
+                        && state.width == field.width
+                    {
+                        continue;
+                    }
                     let before = (*state.editor.raw_selection(), state.scroll.to_bits());
-                    state.take(&field.text, field.style, field.lines, field.width, fonts, layouts);
+                    state.take(field.text, field.style, field.lines, field.width, fonts, layouts);
                     self.changed |= text || (*state.editor.raw_selection(), state.scroll.to_bits()) != before;
                 }
                 None => {
-                    let mut state = FieldState::new(&field.text, field.style, fonts, layouts);
-                    state.take(&field.text, field.style, field.lines, field.width, fonts, layouts);
-                    self.states.insert(field.id, state);
+                    let mut state = FieldState::new(field.text, field.style, fonts, layouts);
+                    state.take(field.text, field.style, field.lines, field.width, fonts, layouts);
+                    self.states.insert(field.id.clone(), state);
                 }
             }
         }

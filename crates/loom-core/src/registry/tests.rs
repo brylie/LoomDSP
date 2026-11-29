@@ -465,6 +465,26 @@ macro_rules! with_params {
         }};
     }
 
+/// Every parameter has usable base bounds and a default inside them, even
+/// when its control has no range presets. A fixed value is valid.
+#[test]
+fn checks_the_bounds_of_a_plain_parameter() {
+    for descriptor in [
+        with_params!(param("gain", 1.0, 0.0, 0.5, "")),
+        with_params!(param("gain", f32::NAN, 1.0, 0.0, "")),
+        with_params!(param("gain", 0.0, f32::INFINITY, 0.0, "")),
+        with_params!(param("gain", 0.0, 1.0, 2.0, "")),
+        with_params!(param("gain", 0.0, 1.0, f32::NAN, "")),
+    ] {
+        let mut registry = Registry::new();
+        let error = registry.register(descriptor).unwrap_err().to_string();
+        assert!(error.contains("test.params") && error.contains("gain"), "{error}");
+        assert!(registry.get(descriptor.id).is_none());
+    }
+    let fixed = with_params!(param("gain", 1.0, 1.0, 1.0, ""));
+    assert!(Registry::new().register(fixed).is_ok());
+}
+
 #[test]
 fn refuses_impossible_logarithmic_parameters() {
     let whole = with_params!(param("count", 1.0, 100.0, 1.0, "").integer().logarithmic());

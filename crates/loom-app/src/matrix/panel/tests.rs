@@ -47,6 +47,37 @@ fn first(ui: &Ui) -> loom_core::Assignment {
     *ui.app().session.controller.graph().assignment(AssignmentId(1)).unwrap()
 }
 
+/// A new base value changes both the visible range and the Depth
+/// slider's spoken description. The same focused cell keeps its node.
+#[test]
+fn a_new_base_value_updates_the_range_in_place() {
+    let mut ui = matrix_open();
+    key(&mut ui, Key::End);
+    let cell = cell(1, Column::Depth);
+    let before = ui.a11y_tree();
+    let slider = before.node_by_id(&cell);
+    let id = slider.node_id();
+    let old_range = slider.description().unwrap().to_owned();
+    let assignment = first(&ui);
+    ui.set_value(assignment.target.0, assignment.param, 1200.0);
+    let model = ui.app().matrix_model();
+    let range = model
+        .rows
+        .iter()
+        .find(|row| row.id == 1)
+        .unwrap()
+        .range
+        .as_deref()
+        .unwrap();
+    assert_ne!(range, old_range);
+    assert!(ui.text(range).is_some());
+    let after = ui.a11y_tree();
+    let slider = after.node_by_id(&cell);
+    assert_eq!(slider.description(), Some(range));
+    assert_eq!(slider.node_id(), id);
+    assert_eq!(focused(&ui), Some(cell));
+}
+
 /// Presses the middle of the part `id`.
 fn click(ui: &mut Ui, id: &UiId) {
     ui.lay_out_panels();
@@ -570,7 +601,7 @@ fn entering_the_grid_keeps_the_canvas_selection() {
 fn long_names_keep_every_cell_inside_the_column() {
     let ui = matrix_open();
     let long = "A module with a name far too long for any column: Its parameter";
-    let mut panel = ui.app().matrix_panel_model();
+    let (mut panel, _) = ui.app().matrix_panel_model();
     panel.targets = (0..panel.targets.len()).map(|at| format!("{long} {at}")).collect();
     panel.sources = panel.sources.iter().map(|source| format!("{long} {source}")).collect();
     for card in &mut panel.cards {
@@ -578,7 +609,7 @@ fn long_names_keep_every_cell_inside_the_column() {
             own.label = format!("{long} {}", own.label);
         }
     }
-    let ids: Vec<AssignmentId> = panel.cards.iter().map(|card| AssignmentId(card.row.id)).collect();
+    let ids: Vec<AssignmentId> = panel.cards.iter().map(|card| AssignmentId(card.id)).collect();
     let mut layout = loom_ui::Layout::new(matrix_id());
     layout.rebuild(build(&panel));
     let column = loom_ui_core::Size::new(style::RIGHT_COLUMN_WIDTH, 800.0);
@@ -625,7 +656,7 @@ fn a_cut_name_is_read_out_whole() {
 #[test]
 fn a_cards_own_source_renames_or_joins_the_shared_options() {
     let ui = matrix_open();
-    let panel = ui.app().matrix_panel_model();
+    let (panel, _) = ui.app().matrix_panel_model();
     let mut card = panel.cards.first().expect("a card").clone();
     let shared = panel.sources.clone();
     assert!(

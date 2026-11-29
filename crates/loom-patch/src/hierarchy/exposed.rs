@@ -2,6 +2,22 @@
 
 use super::*;
 
+/// What lies behind an exposure after following every nested surface and slot.
+enum Binding {
+    Parameter((ModuleId, String)),
+    EmptySlot(ModuleId),
+}
+
+impl Binding {
+    /// The parameter an edit can reach, while the binding has one.
+    fn parameter(self) -> Option<(ModuleId, String)> {
+        match self {
+            Self::Parameter(target) => Some(target),
+            Self::EmptySlot(_) => None,
+        }
+    }
+}
+
 impl Hierarchy {
     /// The exposed name of `instance` that stands for the flat parameter
     /// `target`, through any depth of nesting.
@@ -20,20 +36,55 @@ impl Hierarchy {
     /// The flat module and parameter an exposed entry of the definition at
     /// `instance` stands for.
     pub fn resolve_exposed(&self, instance: &ModulePath, exposed: &Exposed) -> Option<(ModuleId, String)> {
+        self.binding(instance, exposed)?.parameter()
+    }
+
+    /// The empty slot that prevents the surface widget from reaching a parameter.
+    pub fn exposed_empty_slot(&self, instance: ModuleId, index: usize) -> Option<ModuleId> {
+        let path = self.ids.path_of(instance)?;
+        let exposed = self.definition_at(path)?.exposed.get(index)?;
+        match self.binding(path, exposed)? {
+            Binding::EmptySlot(slot) => Some(slot),
+            Binding::Parameter(_) => None,
+        }
+    }
+
+    /// Follows the same chain for reading, editing, and explaining an unavailable control.
+    fn binding(&self, instance: &ModulePath, exposed: &Exposed) -> Option<Binding> {
         let member = instance.child(exposed.module);
         if exposed.param == MEMBER_PARAM
             && let Some(target) = self.member_target(&member)
         {
-            return Some(target);
+            return Some(Binding::Parameter(target));
         }
         if let Some(definition) = self.definition_at(&member) {
             let inner = definition.exposed.iter().find(|e| e.name == exposed.param)?;
-            return self.resolve_exposed(&member, inner);
+            return self.binding(&member, inner);
         }
         if self.slots.contains_key(&member) {
-            return self.slot_param_target(&member, &exposed.param);
+            return self.slot_binding(&member, &exposed.param);
         }
-        Some((self.ids.get(&member)?, exposed.param.clone()))
+        Some(Binding::Parameter((self.ids.get(&member)?, exposed.param.clone())))
+    }
+
+    /// Resolves a role parameter, including an exposed parameter on a sub-patch part.
+    fn slot_binding(&self, path: &ModulePath, param: &str) -> Option<Binding> {
+        let state = self.slots.get(path)?;
+        state.role.param(param)?;
+        let Some(part) = state.part else {
+            return Some(Binding::EmptySlot(self.ids.get(path)?));
+        };
+        let part_path = path.parent()?.child(part);
+        if let Some(definition) = self.definition_at(&part_path) {
+            let inner = definition.exposed.iter().find(|e| e.name == param)?;
+            return self.binding(&part_path, inner);
+        }
+        Some(Binding::Parameter((self.ids.get(&part_path)?, state.own_param(param))))
+    }
+
+    /// The flat parameter a slot's current part supplies for a role parameter.
+    pub(super) fn slot_param_target(&self, path: &ModulePath, param: &str) -> Option<(ModuleId, String)> {
+        self.slot_binding(path, param)?.parameter()
     }
 
     /// The live value of an exposed parameter of the instance at `path`,

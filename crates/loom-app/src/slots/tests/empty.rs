@@ -277,6 +277,75 @@ fn a_surface_control_bound_to_an_empty_slot_is_dimmed_and_says_why() {
     );
 }
 
+/// An exposure through a second sub-patch follows the same slot through
+/// removal and refill, including the node a screen reader is following.
+#[test]
+fn a_nested_exposure_keeps_its_identity_while_its_slot_is_empty() {
+    let mut ui = Ui::with_app(app_with(
+        r#"Patch(
+        version: 1,
+        subpatches: {
+            "outer": SubPatch(
+                metadata: Metadata(name: "Outer"),
+                modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("inner"))],
+                exposed: [Exposed(name: "Frequency", module: 2, param: "cutoff")],
+            ),
+            "inner": SubPatch(
+                metadata: Metadata(name: "Inner"),
+                modules: [
+                    PatchModule(id: 3, kind: "loom.filter.svf@1"),
+                    PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(3)))),
+                ],
+                exposed: [Exposed(name: "cutoff", module: 9, param: "cutoff")],
+            ),
+        },
+        modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("outer"))],
+    )"#,
+    ));
+    let slot = ui
+        .app()
+        .session
+        .hierarchy
+        .ids()
+        .get(&loom_patch::ModulePath::top(2).child(2).child(9))
+        .unwrap()
+        .0;
+    let id = loom_ui_core::UiId::panel("canvas")
+        .with(2u32)
+        .with("exposed")
+        .with("Frequency");
+    let initial = ui.a11y_tree().node_by_id(&id).node_id();
+    ui.send(Message::SwapSlot {
+        slot,
+        to: SwapTarget::Empty,
+    });
+    ui.app_mut().process(600);
+    let tree = ui.a11y_tree();
+    let empty = tree.node_by_id(&id);
+    assert_eq!(empty.node_id(), initial);
+    assert!(empty.is_disabled());
+    assert!(!empty.offers(accesskit::Action::Focus));
+    assert_eq!(
+        empty.description(),
+        Some("Filter has no part. Swap one in from the tile's menu.")
+    );
+    assert!(ui.app().session.values.get(2, 0).unwrap().dimmed);
+    let swap = ui
+        .app()
+        .tile_menu_items(2)
+        .into_iter()
+        .find(|(label, _)| label == "Swap Filter to SVF")
+        .expect("the enclosing tile offers to fill the empty slot")
+        .1;
+    ui.send(swap);
+    ui.app_mut().process(600);
+    let tree = ui.a11y_tree();
+    let filled = tree.node_by_id(&id);
+    assert_eq!(filled.node_id(), initial);
+    assert!(!filled.is_disabled());
+    assert!(filled.offers(accesskit::Action::SetValue));
+}
+
 /// A Voice stacked four times whose Filter slot holds an SVF.
 const STACKED: &str = r#"Patch(
     version: 1,
