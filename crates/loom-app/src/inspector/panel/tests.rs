@@ -159,6 +159,26 @@ fn the_authors_box_keeps_its_draft_until_focus_leaves() {
     assert_eq!(ui.app().session.edits.history.len(), steps, "no undo step");
 }
 
+/// Undo in the Authors box undoes the typing in the box and never reaches
+/// the patch's history (undo.md, What is not undoable, Root Patch info).
+#[test]
+fn undo_in_the_authors_box_undoes_its_typing_not_the_patch() {
+    let mut ui = patch_info();
+    let step = ui.app().session.edits.history.undo_step().map(|s| s.name().to_owned());
+    let steps = ui.app().session.edits.history.len();
+    ui.focus(&authors_part());
+    let _ = ui.typewrite("Ada");
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    assert_ne!(ui.app().session.patch_info.authors, "Ada", "the box undid its typing");
+    assert_eq!(ui.focused_field(), Some(authors_part()), "the box keeps the focus");
+    assert_eq!(ui.app().session.edits.history.len(), steps, "no patch undo step");
+    assert_eq!(
+        ui.app().session.edits.history.undo_step().map(|s| s.name().to_owned()),
+        step,
+        "the patch's history is untouched"
+    );
+}
+
 /// Alt+Enter (Option+Return) in the Authors box types a line break, as
 /// Enter does, and opens no menu: a field has no menu here, so the menu
 /// key that Alt+Enter is on the canvas stays out of it (ui-layer.md,
