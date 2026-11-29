@@ -37,6 +37,7 @@
 
 mod a11y;
 mod driver;
+mod scale;
 
 use crate::canvas::{CanvasElement, canvas_id};
 use crate::offscreen::Offscreen;

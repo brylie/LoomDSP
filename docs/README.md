@@ -74,6 +74,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Sub-patch modes, 2026-11-09](benchmarks/2026-11-09-sub-patch-modes.md) | A select, a layer, and a stack of 8 voices against one voice |
 | [Polysynth, 2026-11-15](benchmarks/2026-11-15-polysynth.md) | The 8-voice polysynth as a share of real time, shipped and with the Quietest `level` loop (NFR-PERF-01) |
 | [Layered polysynth, 2026-11-16](benchmarks/2026-11-16-polysynth-large.md) | The second reference patch, a layered 8-voice synth of 96 modules and 553 module runs per block, as a share of real time (NFR-PERF-01) |
+| [Browser and matrix value change, 2026-11-29](benchmarks/2026-11-29-browser-matrix-value-change.md) | One value change with the module browser over 1,000 entries and a full modulation matrix, with memory and the browser's first build (ui-layer.md, phase 3) |
 
 ## How to read requirement IDs
 
