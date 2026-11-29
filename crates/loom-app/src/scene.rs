@@ -424,11 +424,49 @@ pub fn update_panel_values(
     update_panel_values_dragging(values, controller, hierarchy, shown, &ClipHolds::default(), None);
 }
 
+/// Which tiles' live dots a refresh moves.
+#[derive(Debug, Clone, Copy)]
+pub enum LiveScope<'a> {
+    /// Every tile's, for a reader that reads any control, such as the
+    /// control channel's `sample`.
+    All,
+    /// Only the tiles with these module IDs, the ones on screen at a zoom
+    /// where their controls are drawn (ui-layer.md, section 2, rule 8).
+    Shown(&'a BTreeSet<u32>),
+}
+
+impl LiveScope<'_> {
+    /// The scope the canvas reported, or every tile before it reported.
+    pub fn of(shown: Option<&BTreeSet<u32>>) -> LiveScope<'_> {
+        shown.map_or(LiveScope::All, LiveScope::Shown)
+    }
+
+    /// True when the tile of `module`, or of the stack slot that shows it,
+    /// is in the scope.
+    pub fn takes(&self, module: ModuleId, hierarchy: &Hierarchy) -> bool {
+        match self {
+            Self::All => true,
+            Self::Shown(shown) => {
+                shown.contains(&module.0)
+                    || hierarchy
+                        .slot_of_part(module)
+                        .is_some_and(|slot| shown.contains(&slot.0))
+            }
+        }
+    }
+}
+
 /// Updates only the live dots, for the refresh on every frame: the knobs
 /// bound to a parameter with an enabled assignment, on module tiles and on
-/// the sub-patch surfaces that expose the parameter. Values that did not
-/// change leave the panel generation alone, so the canvas rebuilds nothing.
-pub fn update_live_values(values: &mut PanelValues, controller: &Controller, hierarchy: &Hierarchy) {
+/// the sub-patch surfaces that expose the parameter, in `scope`. Values that
+/// did not change leave the panel generation alone, so the canvas rebuilds
+/// nothing, and a dot off screen or at far zoom asks for no frame.
+pub fn update_live_values(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
     for (_, a) in graph.assignments().filter(|(_, a)| a.enabled) {
@@ -439,8 +477,15 @@ pub fn update_live_values(values: &mut PanelValues, controller: &Controller, hie
             continue;
         };
         let name = d.params[a.param].name;
+        let own = scope.takes(a.target, hierarchy);
+        if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
+            continue;
+        }
         let live = controller.modulated(a.target, a.param);
-        crate::surface::surface_live_values(values, hierarchy, (a.target, name), live);
+        crate::surface::surface_live_values(values, hierarchy, (a.target, name), live, &scope);
+        if !own {
+            continue;
+        }
         for (index, w) in d.panel.widgets.iter().enumerate() {
             if !w.kind.has_range() || !w.binds(name) {
                 continue;

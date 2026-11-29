@@ -275,10 +275,12 @@ impl App {
                 Step::Sample(mut sampling) => {
                     // The live values this frame draws, even when nothing
                     // else asks for frames.
+                    // Every control's: a sample may name one off screen.
                     crate::scene::update_live_values(
                         &mut self.session.values,
                         &self.session.controller,
                         &self.session.hierarchy,
+                        crate::scene::LiveScope::All,
                     );
                     match sampling.record(
                         self.session.controller.graph(),

@@ -120,6 +120,10 @@ pub(crate) struct PatchSession {
     pub(crate) full_traces: bool,
     /// Modules whose lights or meters are on screen, as the canvas reports.
     pub(crate) visible_displays: Vec<u32>,
+    /// Modules whose controls are on screen at a zoom where they are drawn,
+    /// as the canvas reports: only their live dots move each frame. `None`
+    /// until the canvas first reports, so every control's does then.
+    pub(crate) visible_controls: Option<std::collections::BTreeSet<u32>>,
     /// The engine that plays this patch, and what reads from it.
     pub(crate) engine: EngineLink,
 }
@@ -257,6 +261,7 @@ impl PatchSession {
             carrying: BTreeSet::new(),
             full_traces: true,
             visible_displays: Vec::new(),
+            visible_controls: None,
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),

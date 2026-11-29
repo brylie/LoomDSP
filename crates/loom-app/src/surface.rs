@@ -480,9 +480,14 @@ pub fn surface_live_values(
     hierarchy: &Hierarchy,
     target: (ModuleId, &str),
     live: Option<f32>,
+    scope: &crate::scene::LiveScope<'_>,
 ) {
     let mut at = (target.0, target.1.to_string());
     while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        if !scope.takes(instance, hierarchy) {
+            at = (instance, name);
+            continue;
+        }
         let index = hierarchy
             .definition_of(instance)
             .and_then(|d| d.exposed.iter().position(|e| e.name == name));
@@ -499,6 +504,19 @@ pub fn surface_live_values(
         }
         at = (instance, name);
     }
+}
+
+/// True when a surface control that stands for the parameter `target`, at
+/// any level above it, is on a tile in `scope`, so its live dot moves.
+pub fn surface_in_scope(hierarchy: &Hierarchy, target: (ModuleId, &str), scope: &crate::scene::LiveScope<'_>) -> bool {
+    let mut at = (target.0, target.1.to_string());
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        if scope.takes(instance, hierarchy) {
+            return true;
+        }
+        at = (instance, name);
+    }
+    false
 }
 
 /// Every sub-patch tile in the patch and how many items its surface

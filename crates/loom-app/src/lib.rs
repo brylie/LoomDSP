@@ -2383,20 +2383,12 @@ impl App {
             Message::BenchDone => self.quit = true,
             Message::Frame(now) => {
                 self.meter.record(now);
-                scene::update_live_values(
-                    &mut self.session.values,
-                    &self.session.controller,
-                    &self.session.hierarchy,
-                );
+                self.update_live_values();
                 self.session.controller.collect_garbage();
                 self.update_dropouts(now);
             }
             Message::LiveFrame => {
-                scene::update_live_values(
-                    &mut self.session.values,
-                    &self.session.controller,
-                    &self.session.hierarchy,
-                );
+                self.update_live_values();
                 if !self.rig.input.feedback_warned() && self.rig.input.port().is_some() {
                     self.sync_audio_input();
                 }

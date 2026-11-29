@@ -347,6 +347,12 @@ impl App {
                 self.sync_probes();
                 self.refresh_values();
             }
+            CanvasEvent::VisibleControls(ids) => {
+                self.session.visible_controls = Some(ids.into_iter().collect());
+                // A control that comes on screen shows its live dot where it
+                // is now, not where it was when it left.
+                self.update_live_values();
+            }
             CanvasEvent::TraceDetail(full) => {
                 self.session.full_traces = full;
                 self.publish_watch();

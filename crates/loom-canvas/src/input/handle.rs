@@ -199,6 +199,7 @@ impl CanvasModel<'_> {
                     // A new frame key means a new patch: its lights have to
                     // be reported again, even if the list looks the same.
                     state.reported_lights = None;
+                    state.reported_controls = None;
                     state.reported_full_traces = None;
                     state.animation = None;
                     // Module IDs repeat between patches, so an old pin could
@@ -280,6 +281,11 @@ impl CanvasModel<'_> {
                     if state.reported_lights.as_ref() != Some(&lights) {
                         state.reported_lights = Some(lights.clone());
                         self.emit(out, CanvasEvent::VisibleDisplays(lights));
+                    }
+                    let controls = visible_controls(self.scene, &state.camera, bounds.size());
+                    if state.reported_controls.as_ref() != Some(&controls) {
+                        state.reported_controls = Some(controls.clone());
+                        self.emit(out, CanvasEvent::VisibleControls(controls));
                     }
                     let full = detail(state.camera.zoom) == Detail::Close;
                     if state.reported_full_traces.replace(full) != Some(full) {

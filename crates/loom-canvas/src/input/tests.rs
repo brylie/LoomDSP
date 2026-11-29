@@ -192,6 +192,31 @@ fn only_lights_on_screen_are_reported() {
     assert!(visible_lights(&scene, &far, size).is_empty());
 }
 
+/// Only tiles with a control on screen, at a zoom where controls are
+/// drawn, have live dots to move (ui-layer.md, section 2, rule 8): one
+/// panned away has none, and at far zoom none has.
+#[test]
+fn only_controls_on_screen_are_reported() {
+    let mut shown = module(1, 0.0);
+    shown.panel = panel();
+    let far_away = ModuleView {
+        panel: panel(),
+        ..module(2, 5_000.0)
+    };
+    let plain = module(3, 200.0);
+    let scene = Scene::new(vec![shown, far_away, plain], Vec::new());
+    let camera = Camera {
+        origin: Point::new(-50.0, -50.0),
+        zoom: 1.0,
+    };
+    let size = Size::new(800.0, 600.0);
+    assert_eq!(visible_controls(&scene, &camera, size), vec![1]);
+    let middle = Camera { zoom: 0.7, ..camera };
+    assert_eq!(visible_controls(&scene, &middle, size), vec![1], "control shapes draw");
+    let far = Camera { zoom: 0.3, ..camera };
+    assert!(visible_controls(&scene, &far, size).is_empty());
+}
+
 #[test]
 fn a_control_focused_by_keyboard_has_a_ring_clear_of_its_caption() {
     let mut m = module(1, 0.0);

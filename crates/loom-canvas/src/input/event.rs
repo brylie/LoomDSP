@@ -252,6 +252,9 @@ pub enum CanvasEvent {
     /// The modules whose lights or meters are on screen, at a zoom where
     /// they are drawn, changed. Only these need their values read.
     VisibleDisplays(Vec<u32>),
+    /// The modules whose controls are on screen, at a zoom where they are
+    /// drawn, changed. Only these need their live dots moved.
+    VisibleControls(Vec<u32>),
     /// Scopes on screen now draw their full traces (true, close up) or a
     /// flat line for their level (false, further out). The app then reads
     /// only what is drawn (`docs/design/panels.md`, Drawing the scope trace).
