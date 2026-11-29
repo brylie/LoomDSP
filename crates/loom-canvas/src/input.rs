@@ -143,6 +143,39 @@ pub struct CanvasModel<'a> {
     pub(crate) display_scale: f32,
 }
 
+/// Everything a [`CanvasModel`] gives the canvas to show, as one value a
+/// host can compare between frames: generations where the model holds a
+/// generation, copies of the small parts. Two equal keys mean the model
+/// shows nothing new, so a host that synced with an unchanged model needs
+/// no frame for it (ui-layer.md, section 2, rule 8). What the canvas's own
+/// state changes (its camera, hover, focus, a drag) asks for frames itself,
+/// through its [`Reaction`]s.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrawKey {
+    scene: (u64, u64),
+    selection: Vec<u32>,
+    values: Option<u64>,
+    traces: Option<u64>,
+    activity: Vec<(u32, usize)>,
+    palette: Palette,
+    frame_key: u64,
+    browser_key: u64,
+    focus_request: (u64, Option<(u32, usize)>),
+    level: (u64, Option<Camera>),
+    animate: bool,
+    learn: Option<LearnView>,
+    matrix_line: Option<crate::scene::ModulationView>,
+    focus_policy: CanvasFocusPolicy,
+    edit_group: EditGroupView,
+    report_typed: bool,
+    typed_request: (u64, Option<TypedRequest>),
+    map: Option<(u64, bool, f32)>,
+    centre_request: (u64, Option<Point>),
+    still: Option<Still>,
+    window_drag_line: bool,
+    display_scale: f32,
+}
+
 /// How a still image of the canvas starts: its camera, the control with
 /// keyboard focus, the pointer, the pinned badge, and a drag in progress.
 /// See [`CanvasModel::still`].
@@ -348,6 +381,36 @@ impl<'a> CanvasModel<'a> {
             still: None,
             window_drag_line: false,
             display_scale: 1.0,
+        }
+    }
+
+    /// What this model shows, as a value to compare with the last frame's
+    /// (see [`DrawKey`]). The typed value check is left out: it decides
+    /// what typing does, not what is drawn.
+    pub fn draw_key(&self) -> DrawKey {
+        DrawKey {
+            scene: (self.scene.generation(), self.scene.overlay_generation()),
+            selection: self.selection.iter().copied().collect(),
+            values: self.values.map(PanelValues::generation),
+            traces: self.traces.map(ScopeTraces::generation),
+            activity: self.activity.clone(),
+            palette: self.palette,
+            frame_key: self.frame_key,
+            browser_key: self.browser_key,
+            focus_request: self.focus_request,
+            level: (self.level_key, self.level_camera),
+            animate: self.animate,
+            learn: self.learn.cloned(),
+            matrix_line: self.matrix_line.clone(),
+            focus_policy: self.focus_policy,
+            edit_group: self.edit_group,
+            report_typed: self.report_typed,
+            typed_request: (self.typed_request.0, self.typed_request.1.cloned()),
+            map: self.map.map(|map| (map.generation, map.auto, map.text_size)),
+            centre_request: self.centre_request,
+            still: self.still,
+            window_drag_line: self.window_drag_line,
+            display_scale: self.display_scale,
         }
     }
 

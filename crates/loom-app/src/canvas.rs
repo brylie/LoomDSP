@@ -20,10 +20,12 @@
 //!   element last synced, its deadline is due at once, and its tick runs
 //!   the canvas's redraw. What that sends runs in the same turn and counts
 //!   again, so it syncs once more, and stops when a sync sends nothing.
-//!   The first sync after an update asks for a frame, as Iced drew after
-//!   each update: the canvas's live values change with no panel's.
-//! - **The window losing the keys.** The runtime tells only its routing
-//!   target. The app counts each loss ([`App::unfocused`]), and the next
+//!   A sync asks for a frame only when what the model shows moved
+//!   ([`loom_canvas::DrawKey`]): the canvas's lights, meters, and traces
+//!   change with no panel's, and a message that changes none of it, such
+//!   as a device poll, draws nothing (ui-layer.md, section 2, rule 8).
+//! - **The window losing the keys.** The runtime tells the app, not the
+//!   element (`App::window_event`). The app counts each loss ([`App::unfocused`]), and the next
 //!   sync tells the canvas first, so a held key or an open list lets go.
 //! - **A press elsewhere in the window.** Iced gave the canvas every press,
 //!   and one outside it took the keys from the canvas. The element hears
@@ -109,6 +111,9 @@ pub(crate) struct CanvasElement {
     drag: Option<CanvasRenderer>,
     /// The app's update count at its last sync, `None` before the first.
     synced: Option<u64>,
+    /// What the model showed at the last sync that asked for a frame,
+    /// `None` before the first.
+    drawn: Option<loom_canvas::DrawKey>,
     /// The app's count of focus losses the canvas has been told of.
     unfocused: u64,
     /// The app's count of presses outside the canvas it has been told of.
@@ -161,6 +166,7 @@ impl CanvasElement {
             renderer: None,
             drag: None,
             synced: None,
+            drawn: None,
             unfocused: app.unfocused,
             pressed_elsewhere: app.pressed_elsewhere,
             keys_seen: app.canvas_keys.last,
@@ -230,14 +236,17 @@ impl CanvasElement {
     /// if it did, then runs its redraw.
     fn sync(&mut self, app: &App, model: &CanvasModel<'_>, moment: loom_canvas::Moment) -> Reaction {
         // What the canvas draws comes from the app: its lights, meters,
-        // traces, selection, and more. Iced drew after every update, so
-        // the first sync after one asks for a frame too; the runtime
-        // composes one for a burst of them, and the frame re-uploads only
-        // the data whose generation moved (ADR-0010).
+        // traces, selection, and more. A sync asks for a frame when any of
+        // it moved since the last frame it asked for; the runtime composes
+        // one for a burst of them, and the frame re-uploads only the data
+        // whose generation moved (ADR-0010). An update that moved none of
+        // it draws nothing (ui-layer.md, section 2, rule 8).
+        let key = model.draw_key();
         let mut reaction = Reaction {
-            redraw: self.synced != Some(app.updates),
+            redraw: self.drawn.as_ref() != Some(&key),
             ..Reaction::default()
         };
+        self.drawn = Some(key);
         self.synced = Some(app.updates);
         if self.unfocused != app.unfocused {
             self.unfocused = app.unfocused;

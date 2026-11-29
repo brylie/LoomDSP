@@ -250,18 +250,61 @@ fn opening_a_sub_patch_frames_it_at_the_size_it_is_shown() {
     assert_eq!(view.camera, framed);
 }
 
-/// An update draws a frame, even when it changes nothing a panel shows:
-/// the canvas's lights, meters, and traces change with no panel, and Iced
-/// drew after every update. A wake that runs no update asks for none.
+/// A message that changes nothing the window shows draws no frame
+/// (ui-layer.md, section 2, rule 8): a device poll on an idle patch wakes
+/// the loop and runs `update`, and the canvas, whose model did not move,
+/// asks for nothing. A wake that runs no update asks for none either.
 #[test]
-fn an_update_draws_a_frame_for_the_canvas() {
+fn a_poll_that_changes_nothing_draws_no_frame() {
     let mut ui = Ui::open("subtractive.ron");
     let _ = ui.redraw();
     let before = ui.draws_asked();
     let _ = ui.wake_after(std::time::Duration::ZERO);
     assert_eq!(ui.draws_asked(), before, "no update, no frame");
-    ui.send(Message::Tick);
-    assert!(ui.draws_asked() > before, "the update asked for a frame");
+    ui.send(Message::AudioPoll);
+    assert_eq!(ui.draws_asked(), before, "the poll changed nothing, so it drew nothing");
+}
+
+/// A change to what the canvas shows still draws: a new selection, which
+/// no panel model of the canvas's holds, asks for a frame.
+#[test]
+fn a_selection_change_draws_a_frame() {
+    let mut ui = Ui::open("subtractive.ron");
+    let _ = ui.redraw();
+    let before = ui.draws_asked();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    assert!(ui.draws_asked() > before, "the selection is drawn");
+}
+
+/// A light the canvas shows draws when it changes, with no panel's model
+/// moving: its reading is in the canvas's panel values, whose generation
+/// the sync compares (`loom_canvas::DrawKey`).
+#[test]
+fn a_light_change_draws_a_frame() {
+    let mut ui = Ui::open("subtractive.ron");
+    let (module, widget) = {
+        let app = ui.app_mut();
+        let module = app.session.controller.add_module("loom.env.envelope").unwrap().0;
+        app.session.positions.insert(module, (600.0, 0.0));
+        app.commit();
+        let descriptor = app
+            .session
+            .controller
+            .graph()
+            .node(loom_core::ModuleId(module))
+            .unwrap()
+            .descriptor;
+        (
+            module,
+            descriptor.panel.widgets.iter().position(|w| w.binds("level")).unwrap(),
+        )
+    };
+    let _ = ui.redraw();
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![module])));
+    let _ = ui.redraw();
+    let before = ui.draws_asked();
+    ui.send(Message::Lights(vec![((module, widget), 0.7)]));
+    assert!(ui.draws_asked() > before, "the light's new brightness is drawn");
 }
 
 /// The measuring animation moves the canvas's camera on animation frames
