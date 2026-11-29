@@ -20,7 +20,7 @@ use crate::paint::TextPainter;
 use crate::view::Layer;
 use loom_ui_core::{Cursor, IdKey, KeyEvent, Modifiers, Point, PointerEvent, Rect, UiId};
 use std::any::Any;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::time::{Duration, Instant};
 
@@ -409,6 +409,11 @@ pub(crate) struct Customs<A: App> {
     /// True when a build outside a turn changed the nodes, so the next
     /// turn tells the app ([`App::access_changed`]).
     nodes_reported: bool,
+    /// The elements that ticked for a deadline in this turn, cleared at
+    /// each turn's start: each ticks at most once a turn, so a turn ends
+    /// (section 9, rule 4). It allocates on the UI thread only, never on
+    /// the audio thread.
+    ticked: BTreeSet<UiId>,
 }
 
 /// A held capture of the pointer.
@@ -461,11 +466,18 @@ impl<A: App> Default for Customs<A> {
             planned: Schedule::default(),
             nodes_changed: false,
             nodes_reported: false,
+            ticked: BTreeSet::new(),
         }
     }
 }
 
 impl<A: App> Customs<A> {
+    /// Starts a turn's ticks: every element may tick for its deadline once
+    /// more.
+    pub(crate) fn start_turn(&mut self) {
+        self.ticked.clear();
+    }
+
     /// Keeps, makes, or drops each element's state after a layout that
     /// `found` these custom elements, each with its kind and its bounds in
     /// the window. An element found again with another kind is made again,

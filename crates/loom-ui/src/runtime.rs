@@ -1890,6 +1890,7 @@ impl<A: App> Runtime<A> {
         // Custom elements whose deadline came tick now; what they send runs
         // in this turn, after the batch (section 9, rule 4).
         self.pointer.now = Some(now);
+        self.customs.start_turn();
         self.panels().tick_deadlines(now);
         self.turn(event, batch, now, driver)
     }
@@ -2217,8 +2218,10 @@ impl<A: App> Runtime<A> {
     /// above a held capture, as an overlay that opens mid-drag does, and
     /// from a deadline an update made due,
     /// which ticks here, so the turn draws once (section 9, rule 4). This
-    /// ends: after one cancel no capture is left to cancel, a tick must
-    /// move its deadline on, and an update cannot make an element send.
+    /// ends: after one cancel no capture is left to cancel, an update
+    /// cannot make an element send, and each element ticks for its
+    /// deadline at most once a turn, so one whose updates make it due
+    /// again at once, or that is stuck, waits for the next turn.
     /// Returns true when an update asked for a draw.
     fn settle_customs(&mut self, now: Instant, driver: &mut impl Driver<A::Message>, updates: &mut usize) -> bool {
         let mut redraw = false;

@@ -33,20 +33,26 @@ impl<A: App> Panels<'_, A> {
     /// Gives a deadline tick to each element whose deadline came by `now`,
     /// with no placement: at a turn's start, and again after its updates,
     /// for a deadline an update made due. What they send runs in this turn.
+    ///
+    /// An element that already had its deadline tick in this turn waits for the next turn, whose wake its
+    /// deadline still asks for, so a turn ends even when each update makes
+    /// an element due again, or its tick left it stuck (section 9, rule 4).
     pub(crate) fn tick_due(&mut self, now: Instant) {
         let due: Vec<UiId> = self
             .customs
             .elements
             .iter()
-            .filter(|(_, hosted)| {
-                hosted
-                    .state
-                    .as_deref()
-                    .and_then(|state| state.next_deadline(self.app))
-                    .is_some_and(|at| at <= now)
+            .filter(|(id, hosted)| {
+                !self.customs.ticked.contains(*id)
+                    && hosted
+                        .state
+                        .as_deref()
+                        .and_then(|state| state.next_deadline(self.app))
+                        .is_some_and(|at| at <= now)
             })
             .map(|(id, _)| id.clone())
             .collect();
+        self.customs.ticked.extend(due.iter().cloned());
         for id in due {
             self.tick(&id, &CustomEvent::Deadline);
             self.check_moved_on(&id, now);
