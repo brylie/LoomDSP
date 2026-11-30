@@ -188,3 +188,29 @@ fn the_chromes_marks_are_strokes() {
     assert_eq!(DARK.chrome.field.invalid, 2.0 * DARK.chrome.field.border);
     assert_eq!(token("chrome.rule").0, Kind::Rule, "a rule only separates");
 }
+
+/// The edge of the body of a canvas control a player operates (a number, a
+/// select, a toggle, a segment, a button, a radio, an XY pad) and the XY
+/// pad's live ring are marks, kind Stroke at the mark width or more, as
+/// the knob's ring is; a display box's edge only separates, and is a Rule
+/// (visual-system.md, Which lines are marks; E6).
+#[test]
+fn the_canvas_controls_body_edges_are_marks() {
+    let all = tokens(&DARK);
+    let token = |want: &str| {
+        all.iter()
+            .find(|(p, _, _)| p == want)
+            .map(|(_, kind, value)| (*kind, value.number().unwrap_or_default()))
+            .unwrap_or_else(|| panic!("{want}"))
+    };
+    for path in ["canvas.controls.body_edge", "canvas.controls.xy_live_ring"] {
+        let (kind, width) = token(path);
+        assert_eq!(kind, Kind::Stroke, "{path}");
+        assert!(width >= crate::floors::MARK_WIDTH, "{path}: {width}");
+    }
+    assert_eq!(
+        token("canvas.controls.edge").0,
+        Kind::Rule,
+        "a display's box only separates"
+    );
+}

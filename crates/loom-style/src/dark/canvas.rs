@@ -1,7 +1,7 @@
 //! The canvas's own marks and mixes.
 
 use super::{hex, hexa};
-use crate::{Canvas, Controls, Hover, Jack, Knob, Map, Ring, Selection};
+use crate::{Canvas, Controls, FocusShape, Hover, Jack, Knob, Map, Ring, Selection};
 use loom_ui_core::Color;
 
 /// The dark theme's canvas marks.
@@ -66,6 +66,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         focus_top: 15.0,
         focus_bottom: 12.5,
         focus_corner: 10.0,
+        range_press_inside: 1.5,
+        range_press_outside: 3.0,
     },
     controls: Controls {
         live_dot: 2.25,
@@ -78,6 +80,22 @@ pub(crate) const CANVAS: Canvas = Canvas {
         track_radius: 1.5,
         bar_radius: 1.0,
         edge: 1.0,
+        body_edge: 1.5,
+        live_dot_edge: 0.8,
+        xy_live_ring: 1.5,
+        toggle_knob: 4.0,
+        radio_dot: 3.5,
+        upright_handle: [12.0, 5.0],
+        fader_handle: [5.0, 8.0],
+        range_handle: [5.0, 7.0],
+        track_width: 3.0,
+        track_inset: 4.0,
+        arrow: [7.0, 1.4],
+        arrow_step: 2.0,
+        arrow_inset: 9.0,
+        focus_round: FocusShape { gap: 2.5, radius: 8.0 },
+        focus_box: FocusShape { gap: 2.0, radius: 5.0 },
+        focus_plain: FocusShape { gap: 1.0, radius: 4.0 },
         pad_radius: 3.0,
         display_radius: 3.0,
         segment_radius: 3.0,

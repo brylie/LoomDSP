@@ -196,6 +196,11 @@ crate::group! {
         focus_bottom: Size,
         /// Its focus ring's corner radius.
         focus_corner: Radius,
+        /// How far inside its ring a press may land and still take the
+        /// range arc.
+        range_press_inside: Spacing,
+        /// How far past the range arc a press may land and still take it.
+        range_press_outside: Spacing,
     }
 }
 
@@ -222,8 +227,52 @@ crate::group! {
         track_radius: Radius,
         /// The corner radius of a modulation bar.
         bar_radius: Radius,
-        /// The edge of a control's body or a display's box: it separates.
+        /// The edge of a display's box (a readout, a scope, a meter, a
+        /// shape preview): it only separates.
         edge: Rule,
+        /// The edge of the body of a control a player operates (a number,
+        /// a select, a toggle, a segment, a button, a radio, an XY pad):
+        /// a mark, as the knob's ring is (visual-system.md, Which lines
+        /// are marks).
+        body_edge: Stroke,
+        /// The light outline that keeps a live value's dot apart from the
+        /// arc or track under it.
+        live_dot_edge: Rule,
+        /// The ring an XY pad draws at its live value: a mark.
+        xy_live_ring: Stroke,
+        /// A toggle's knob, its radius. Its centre sits at the centre of
+        /// the track's rounded end.
+        toggle_knob: Size,
+        /// A radio's dot, its radius.
+        radio_dot: Size,
+        /// A vertical fader's or range's handle: across the track and
+        /// along it.
+        upright_handle: [Size; 2],
+        /// A horizontal fader's handle: along the track and across it.
+        fader_handle: [Size; 2],
+        /// A horizontal range's handle: along the track and across it.
+        range_handle: [Size; 2],
+        /// A fader's track, across.
+        track_width: Size,
+        /// The room between a fader's track and the ends of its cell.
+        track_inset: Spacing,
+        /// A select's arrow: its widest stroke and each stroke's height.
+        arrow: [Size; 2],
+        /// How much narrower each of the arrow's three strokes is than the
+        /// one above it.
+        arrow_step: Size,
+        /// The arrow's left edge, in from the box's right edge.
+        arrow_inset: Spacing,
+        /// The focus ring's room around a toggle's track and a button's
+        /// body, and its corner radius.
+        focus_round: (FocusShape),
+        /// The focus ring's room around a number's or a select's box and a
+        /// segmented control's segments, and its corner radius.
+        focus_box: (FocusShape),
+        /// The focus ring's room around the radios or a display, and its
+        /// corner radius, which a fader's, a range's, and an XY pad's ring
+        /// share round what each draws.
+        focus_plain: (FocusShape),
         /// The corner radius of an XY pad's square.
         pad_radius: Radius,
         /// The corner radius of a display's box: a scope, a level history, a
@@ -265,6 +314,17 @@ crate::group! {
         /// How far a fader's modulation bar sits from the centre of its
         /// track: clear of the handle.
         fader_bar_away: Spacing,
+    }
+}
+
+crate::group! {
+    /// The focus ring round a control on a tile: the room between the
+    /// control and the ring, and the ring's corner radius.
+    pub struct FocusShape {
+        /// The room between the control and the ring.
+        gap: Spacing,
+        /// The ring's corner radius.
+        radius: Radius,
     }
 }
 

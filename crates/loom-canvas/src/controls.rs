@@ -16,11 +16,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Where a press grabs a knob's range arc instead of the knob, from its
 /// centre: from just outside its ring to a little past the arc. The sizes
-/// are the style's (`canvas.knob`), so a press lands where the arc is
-/// drawn; the margins are how far a press may miss.
+/// and the margins, how far a press may miss, are the style's
+/// (`canvas.knob`), so a press lands where the arc is drawn.
 pub(crate) fn range_ring_reach(style: &Style) -> std::ops::RangeInclusive<f32> {
     let knob = &style.canvas.knob;
-    knob.radius + 1.5..=knob.range_radius + 3.0
+    knob.radius + knob.range_press_inside..=knob.range_press_outside + knob.range_radius
 }
 
 /// The fewest screen pixels for a number control's full range.
@@ -363,7 +363,7 @@ impl ControlGeometry {
                                 style.canvas.controls.live_dot,
                                 style.roles.assignment,
                                 style.surfaces.text,
-                                0.8,
+                                style.canvas.controls.live_dot_edge,
                             ));
                         }
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
@@ -394,7 +394,7 @@ impl ControlGeometry {
                             style.canvas.controls.pad_radius,
                             style.surfaces.knob_body,
                             style.surfaces.control_edge,
-                            style.canvas.controls.edge,
+                            style.canvas.controls.body_edge,
                         ));
                         let marks = [
                             (ControlPart::Main, modulation),
@@ -437,7 +437,7 @@ impl ControlGeometry {
                                 style.canvas.controls.xy_point,
                                 Color::TRANSPARENT,
                                 style.roles.assignment,
-                                1.2,
+                                style.canvas.controls.xy_live_ring,
                             ));
                         }
                         shapes.push(circle(
@@ -530,12 +530,15 @@ impl ControlGeometry {
                             style.canvas.controls.toggle_radius,
                             fill,
                             edge,
-                            style.canvas.controls.edge,
+                            style.canvas.controls.body_edge,
                         ));
-                        let x = if on { track.x + track.width - 5.5 } else { track.x + 5.5 };
+                        // The knob sits at the centre of the track's
+                        // rounded end.
+                        let end = style.canvas.controls.toggle_radius;
+                        let x = if on { track.x + track.width - end } else { track.x + end };
                         shapes.push(circle(
-                            Point::new(x, track.y + 5.5),
-                            4.0,
+                            Point::new(x, track.y + end),
+                            style.canvas.controls.toggle_knob,
                             if on { style.surfaces.canvas } else { style.surfaces.text },
                             Color::TRANSPARENT,
                             0.0,
@@ -550,7 +553,13 @@ impl ControlGeometry {
                             } else {
                                 style.surfaces.tile
                             };
-                            shapes.push(circle(centre, 3.5, fill, style.surfaces.control_edge, 1.2));
+                            shapes.push(circle(
+                                centre,
+                                style.canvas.controls.radio_dot,
+                                fill,
+                                style.surfaces.control_edge,
+                                style.canvas.controls.body_edge,
+                            ));
                         }
                     }
                     WidgetViewKind::Segmented { options, .. } => {
@@ -566,7 +575,7 @@ impl ControlGeometry {
                                 style.canvas.controls.segment_radius,
                                 fill,
                                 style.surfaces.control_edge,
-                                style.canvas.controls.edge,
+                                style.canvas.controls.body_edge,
                             ));
                         }
                     }
@@ -576,7 +585,7 @@ impl ControlGeometry {
                             style.canvas.controls.box_radius,
                             style.surfaces.control_body,
                             style.surfaces.control_edge,
-                            style.canvas.controls.edge,
+                            style.canvas.controls.body_edge,
                         ));
                     }
                     // A surface that reads as a display, not an editable box.
@@ -596,14 +605,22 @@ impl ControlGeometry {
                             style.canvas.controls.box_radius,
                             style.surfaces.control_body,
                             style.surfaces.control_edge,
-                            style.canvas.controls.edge,
+                            style.canvas.controls.body_edge,
                         ));
-                        let arrow_x = box_rect.x + box_rect.width - 9.0;
-                        for (row, width) in [(0.0, 7.0), (1.4, 5.0), (2.8, 3.0)] {
+                        // Three strokes, each narrower than the one above,
+                        // centred on the widest, the three centred on the
+                        // box's middle.
+                        let controls = &style.canvas.controls;
+                        let [widest, stroke] = controls.arrow;
+                        let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
+                        let top = box_rect.center_y() - 1.5 * stroke;
+                        for step in 0..3u8 {
+                            let step = f32::from(step);
+                            let width = widest - step * controls.arrow_step;
                             shapes.push(Shape::new(
                                 Rect::new(
-                                    Point::new(arrow_x + (7.0 - width) * 0.5, box_rect.center_y() - 2.0 + row),
-                                    Size::new(width, 1.4),
+                                    Point::new(arrow_x + (widest - width) * 0.5, top + step * stroke),
+                                    Size::new(width, stroke),
                                 ),
                                 style.canvas.controls.arrow_radius,
                                 style.surfaces.text_dim,
@@ -630,7 +647,7 @@ impl ControlGeometry {
                             style.canvas.controls.button_radius,
                             fill,
                             edge,
-                            style.canvas.controls.edge,
+                            style.canvas.controls.body_edge,
                         ));
                     }
                     WidgetViewKind::Scope => {
@@ -860,7 +877,7 @@ fn live_dot(centre: Point, position: f32, style: &Style) -> Shape {
         style.canvas.controls.live_dot,
         style.roles.assignment,
         style.surfaces.text,
-        0.8,
+        style.canvas.controls.live_dot_edge,
     )
 }
 
@@ -1028,6 +1045,8 @@ pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
 /// control itself, never its caption, so a value shown there stays clear
 /// (panels.md, Interaction).
 pub(crate) fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f32) {
+    let controls = &style.canvas.controls;
+    let (round, boxed, plain) = (&controls.focus_round, &controls.focus_box, &controls.focus_plain);
     match kind {
         // Outside the modulation range arc, so focus never hides it. A
         // circle that wide would cut into the caption, so the ring is a
@@ -1049,27 +1068,27 @@ pub(crate) fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (R
                 style.canvas.knob.focus_corner,
             )
         }
-        WidgetViewKind::Fader { vertical, .. } => (fader_drawn(rect, *vertical), 4.0),
-        WidgetViewKind::XyPad { .. } => (fader_drawn(rect, true), 4.0),
-        WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical), 4.0),
-        WidgetViewKind::Toggle => (toggle_track(rect).expand(2.5), 8.0),
-        WidgetViewKind::Number { .. } => (number_box(rect).expand(2.0), 5.0),
-        WidgetViewKind::Select { .. } => (select_box(rect).expand(2.0), 5.0),
+        WidgetViewKind::Fader { vertical, .. } => (fader_drawn(rect, *vertical), plain.radius),
+        WidgetViewKind::XyPad { .. } => (fader_drawn(rect, true), plain.radius),
+        WidgetViewKind::Range { vertical, .. } => (fader_drawn(rect, *vertical), plain.radius),
+        WidgetViewKind::Toggle => (toggle_track(rect).expand(round.gap), round.radius),
+        WidgetViewKind::Number { .. } => (number_box(rect).expand(boxed.gap), boxed.radius),
+        WidgetViewKind::Select { .. } => (select_box(rect).expand(boxed.gap), boxed.radius),
         // The segments, below the caption row.
         WidgetViewKind::Segmented { options, .. } => {
             let first = segment_rect(rect, 0, options.len());
             let last = segment_rect(rect, options.len().saturating_sub(1), options.len());
-            (first.union(last).expand(2.0), 5.0)
+            (first.union(last).expand(boxed.gap), boxed.radius)
         }
-        WidgetViewKind::Button => (button_body(rect).expand(2.5), 8.0),
+        WidgetViewKind::Button => (button_body(rect).expand(round.gap), round.radius),
         // The options, below the caption row.
         WidgetViewKind::Radio { .. } => (
             Rect::new(
                 Point::new(rect.x, rect.y + GRID),
                 Size::new(rect.width, rect.height - GRID),
             )
-            .expand(1.0),
-            4.0,
+            .expand(plain.gap),
+            plain.radius,
         ),
         // Displays and notes never take focus.
         WidgetViewKind::Light
@@ -1080,22 +1099,24 @@ pub(crate) fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (R
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope
         | WidgetViewKind::Shape { .. }
-        | WidgetViewKind::Note { .. } => (rect.expand(1.0), 4.0),
+        | WidgetViewKind::Note { .. } => (rect.expand(plain.gap), plain.radius),
     }
 }
 
 /// A fader's track: down the cell above the caption row, or across the cell
 /// below it.
 pub(crate) fn fader_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
+    let controls = &style.canvas.controls;
+    let (width, inset) = (controls.track_width, controls.track_inset);
     if vertical {
         Rect::new(
-            Point::new(rect.center_x() - 1.5, rect.y + 4.0),
-            Size::new(3.0, rect.height - GRID - 8.0),
+            Point::new(rect.center_x() - width / 2.0, rect.y + inset),
+            Size::new(width, rect.height - GRID - 2.0 * inset),
         )
     } else {
         Rect::new(
-            Point::new(rect.x + 4.0, rect.y + GRID + style.canvas.controls.fader_across - 1.5),
-            Size::new(rect.width - 8.0, 3.0),
+            Point::new(rect.x + inset, rect.y + GRID + controls.fader_across - width / 2.0),
+            Size::new(rect.width - 2.0 * inset, width),
         )
     }
 }
@@ -1118,17 +1139,20 @@ fn fader_span(track: Rect, vertical: bool, low: f32, high: f32) -> Rect {
 /// A fader's handle at position `t`.
 pub(crate) fn fader_handle(rect: Rect, vertical: bool, t: f32, style: &Style) -> Rect {
     let track = fader_track(rect, vertical, style);
-    if vertical {
-        Rect::new(
-            Point::new(track.center_x() - 6.0, track.y + track.height * (1.0 - t) - 2.5),
-            Size::new(12.0, 5.0),
-        )
+    let centre = if vertical {
+        Point::new(track.center_x(), track.y + track.height * (1.0 - t))
     } else {
-        Rect::new(
-            Point::new(track.x + track.width * t - 2.5, track.center_y() - 4.0),
-            Size::new(5.0, 8.0),
-        )
-    }
+        Point::new(track.x + track.width * t, track.center_y())
+    };
+    let [width, height] = if vertical {
+        style.canvas.controls.upright_handle
+    } else {
+        style.canvas.controls.fader_handle
+    };
+    Rect::new(
+        Point::new(centre.x - width / 2.0, centre.y - height / 2.0),
+        Size::new(width, height),
+    )
 }
 
 /// The modulation bar beside a track, from position `low` to `high`.
@@ -1208,7 +1232,10 @@ pub(crate) fn range_track(rect: Rect, vertical: bool, style: &Style) -> Rect {
         track
     } else {
         Rect::new(
-            Point::new(track.x, rect.y + GRID + style.canvas.controls.range_across - 1.5),
+            Point::new(
+                track.x,
+                rect.y + GRID + style.canvas.controls.range_across - style.canvas.controls.track_width / 2.0,
+            ),
             track.size(),
         )
     }
@@ -1227,11 +1254,15 @@ pub(crate) fn range_point(rect: Rect, vertical: bool, t: f32, style: &Style) -> 
 /// A range's handle at position `t`.
 pub(crate) fn range_handle(rect: Rect, vertical: bool, t: f32, style: &Style) -> Rect {
     let at = range_point(rect, vertical, t, style);
-    if vertical {
-        Rect::new(Point::new(at.x - 6.0, at.y - 2.5), Size::new(12.0, 5.0))
+    let [width, height] = if vertical {
+        style.canvas.controls.upright_handle
     } else {
-        Rect::new(Point::new(at.x - 2.5, at.y - 3.5), Size::new(5.0, 7.0))
-    }
+        style.canvas.controls.range_handle
+    };
+    Rect::new(
+        Point::new(at.x - width / 2.0, at.y - height / 2.0),
+        Size::new(width, height),
+    )
 }
 
 /// How far a handle's modulation bar sits from the track: `low` before it and
