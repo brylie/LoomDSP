@@ -65,11 +65,14 @@ impl Style {
         2.0 * (self.jack_reach(shape) + ring.gap + ring.width)
     }
 
-    /// The hover ring's outer diameter round a jack of `shape`: the
-    /// activity ring's, and the hover ring's gap and width on each side.
-    pub fn hover_ring(&self, shape: JackShape) -> f32 {
+    /// The hover ring's outer diameter round a jack of `shape`, in world
+    /// units, when one screen pixel is `px` world units (1 over the zoom):
+    /// the activity ring's, which grows with the jack, and the hover ring's
+    /// gap and width on each side, which are screen pixels, so the gap
+    /// stays its token's size at every zoom. At 100%, `px` is 1.
+    pub fn hover_ring(&self, shape: JackShape, px: f32) -> f32 {
         let ring = &self.canvas.hover_ring;
-        self.activity_ring(shape) + 2.0 * (ring.gap + ring.width)
+        self.activity_ring(shape) + 2.0 * (ring.gap + ring.width) * px
     }
 }
 

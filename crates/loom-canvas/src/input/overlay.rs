@@ -246,9 +246,9 @@ impl CanvasModel<'_> {
         if let Some(Hit::Port(port)) = state.hover
             && let (Some(centre), Some(view)) = (self.scene.port_position(port), self.scene.port(port))
         {
-            // The activity ring is world sized; the hover ring's gap and
-            // width are screen pixels, so the gap stays 2 px when zoomed out.
-            let r = p.activity_ring(view.shape) * 0.5 + (p.canvas.hover_ring.gap + p.canvas.hover_ring.width) * px;
+            // Its gap and width are screen pixels, so the gap stays 2 px
+            // when zoomed out.
+            let r = p.hover_ring(view.shape, px) * 0.5;
             let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
             overlay.shapes.push(marks::ring(
                 rect,

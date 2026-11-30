@@ -21,9 +21,9 @@ fn the_rings_are_the_sizes_the_spec_gives() {
             DARK.activity_ring(shape)
         );
         assert!(
-            near(DARK.hover_ring(shape), hover),
+            near(DARK.hover_ring(shape, 1.0), hover),
             "{shape:?}: {}",
-            DARK.hover_ring(shape)
+            DARK.hover_ring(shape, 1.0)
         );
     }
 }
@@ -46,7 +46,18 @@ fn a_larger_jack_moves_its_rings() {
         DARK.activity_ring(JackShape::Circle) + 4.0
     );
     assert_eq!(
-        big.hover_ring(JackShape::Circle),
-        DARK.hover_ring(JackShape::Circle) + 4.0
+        big.hover_ring(JackShape::Circle, 1.0),
+        DARK.hover_ring(JackShape::Circle, 1.0) + 4.0
     );
+}
+
+/// Zoomed out to 10%, one screen pixel is ten world units: the hover ring's
+/// gap and width grow by that, so they stay their tokens' size on screen,
+/// while the activity ring inside keeps its world size.
+#[test]
+fn the_hover_ring_keeps_its_gap_and_width_in_screen_pixels() {
+    let ring = DARK.canvas.hover_ring;
+    let out = DARK.hover_ring(JackShape::Circle, 10.0);
+    let grown = out - DARK.activity_ring(JackShape::Circle);
+    assert!((grown - 2.0 * (ring.gap + ring.width) * 10.0).abs() < 1e-3, "{grown}");
 }
