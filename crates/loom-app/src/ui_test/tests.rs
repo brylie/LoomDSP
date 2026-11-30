@@ -608,7 +608,10 @@ fn mapping_options_rows_open_and_edit() {
         index: 0,
     }));
     ui.redraw();
-    assert!(ui.text("the low end of its range must be below the high end").is_some());
+    assert!(
+        ui.text("Warning: the low end of its range must be below the high end")
+            .is_some()
+    );
     let options = |ui: &Ui| {
         ui.app()
             .session
@@ -631,7 +634,7 @@ fn mapping_options_rows_open_and_edit() {
         index: 0,
     }));
     ui.redraw();
-    assert!(ui.text("Not a number").is_some());
+    assert!(ui.text("Warning: Not a number").is_some());
 
     // Good text applies on Enter, as one undo step.
     ui.send(Message::Learn(crate::learn::Message::MidiRangeText {

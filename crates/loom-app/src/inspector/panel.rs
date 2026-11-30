@@ -415,11 +415,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     }
     parts.push(tags_field.key("tags").takes_first(ESCAPE).access(tags_access));
     if let Some(note) = &rows.tag_note {
-        parts.push(
-            small(note, looks.text)
-                .key("tag_note")
-                .access(Access::label(note.clone())),
-        );
+        parts.push(rows::warning(note, false, looks.danger).key("tag_note"));
     }
     parts.push(quiet("Licence"));
     parts.push(

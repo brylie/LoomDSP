@@ -1110,14 +1110,22 @@ fn the_port_lists_groups_read_apart() {
         "the filter has inputs and outputs"
     );
     let (first, second) = (line(&ui, "Input", inputs[0].label), line(&ui, "Input", inputs[1].label));
+    // Each port is its line and the line under it that says where it
+    // connects, and the ports keep their spacing between them.
     let pitch = second.y - first.y;
-    assert!((17.0..=19.0).contains(&pitch), "about 18 px from line to line: {pitch}");
+    assert_eq!(
+        pitch,
+        first.height + crate::style::PORT_LINE_SPACING,
+        "one port to the next"
+    );
+    assert!(first.height > 20.0, "two lines: {first:?}");
     let last_in = line(&ui, "Input", inputs[inputs.len() - 1].label);
     let first_out = line(&ui, "Output", outputs[0].label);
     // Between the groups: 8 px, the heading's own line, and the column's
     // 2 px around it.
     let between = first_out.y - (last_in.y + last_in.height);
-    assert!(between >= 8.0 + first.height, "the groups read apart: {between}");
+    let heading = crate::style::SMALL_TEXT.size * crate::style::SMALL_TEXT.line_height;
+    assert!(between >= 8.0 + heading, "the groups read apart: {between}");
 }
 
 /// The column's content has equal margins left and right, with the
@@ -1431,4 +1439,67 @@ fn a_readers_replace_selection_on_a_value_field_makes_the_draft() {
     ui.a11y_replace_selection(&field, "777");
     let draft = ui.app().session.value_draft.as_ref().map(|d| d.draft.text.clone());
     assert_eq!(draft.as_deref(), Some("777"), "the selected value is replaced");
+}
+
+/// The inspector says where each port connects, in the canvas hover's
+/// words: a patched port names its far ends, and an unpatched input what
+/// it reads. A refused value shows a warning, its word and its reason, in
+/// the error colour beside the field's 3 px border in that colour, so it
+/// reads without colour; its words are what a screen reader hears too
+/// (visual-system.md, The inspector).
+#[test]
+fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.redraw();
+    let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's inspector");
+    };
+    let connects = |label: &str| {
+        rows.ports
+            .iter()
+            .find(|p| p.label == label && p.direction == "Input")
+            .map(|p| p.connects.clone())
+            .unwrap_or_else(|| panic!("the {label} input"))
+    };
+    assert!(connects("In").starts_with("From Saw "), "{}", connects("In"));
+    assert!(ui.text(&connects("In")).is_some(), "the line is shown");
+    // Saw's phase input is free, and says what it reads.
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
+    ui.redraw();
+    let crate::inspector::Inspector::Module(saw) = ui.app().inspector_model() else {
+        panic!("Saw's inspector");
+    };
+    let unpatched = saw
+        .ports
+        .iter()
+        .find(|p| p.direction == "Input" && p.connects.starts_with("Not connected"))
+        .expect("an unpatched input");
+    assert!(unpatched.connects.contains(", reads "), "{}", unpatched.connects);
+    assert!(unpatched.connects.ends_with('.'));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.redraw();
+
+    let field = ids::part(&rows.params[0].ui, "field");
+    ui.focus(&field);
+    let _ = ui.typewrite("abc");
+    ui.redraw();
+    let red = crate::style::ERROR_TEXT;
+    let warning = ui
+        .painted_text_colours(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("Warning: "))
+        .expect("the warning's line");
+    assert_eq!(warning.1, red, "{warning:?}");
+    let border = ui
+        .painted(loom_ui::Layer::Panels)
+        .iter()
+        .filter_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Quad(quad) => Some(*quad),
+            _ => None,
+        })
+        .find(|quad| quad.border == red)
+        .expect("the refused field's border");
+    assert_eq!(border.border_width, crate::style::INVALID_BORDER);
+    assert_eq!(crate::style::INVALID_BORDER, 2.0 * crate::style::FIELD_BORDER);
 }

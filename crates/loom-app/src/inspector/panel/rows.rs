@@ -159,12 +159,17 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         if groups.last().is_none_or(|(direction, _)| *direction != port.direction) {
             groups.push((port.direction, Vec::new()));
         }
-        let words = format!("{} {}: {}", port.direction, port.label, port.details);
-        let line = Element::row([
-            Element::text(port.label, style::SMALL_TEXT)
-                .colour(looks.text)
-                .width(Length::FILL),
-            Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
+        let words = format!("{} {}: {}. {}", port.direction, port.label, port.details, port.connects);
+        let line = col([
+            Element::row([
+                Element::text(port.label, style::SMALL_TEXT)
+                    .colour(looks.text)
+                    .width(Length::FILL),
+                Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
+            ])
+            .width(Length::FILL),
+            // Where it connects, as the canvas hover says it.
+            small(&port.connects, looks.quiet),
         ])
         .width(Length::FILL)
         .hover_text(port.description.clone())
@@ -241,12 +246,8 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
                     .width(Length::FILL),
                 None => value,
             });
-            if let Some(field) = p.field.as_ref().and_then(|field| field.error.clone()) {
-                parts.push(
-                    small(&field, looks.quiet)
-                        .key("field_error")
-                        .access(Access::label(field)),
-                );
+            if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
+                parts.push(warning(reason, false, looks.danger).key("field_error"));
             }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
@@ -604,11 +605,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             field(&row.high, "high", "MIDI range high"),
         ]));
         if let Some(reason) = &row.range_error {
-            parts.push(
-                small(reason, looks.quiet)
-                    .key("range_error")
-                    .access(Access::label(reason.clone())),
-            );
+            parts.push(warning(reason, false, looks.danger).key("range_error"));
         }
         parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert, style::CHECK_MARK).key("invert"));
     }
@@ -938,6 +935,18 @@ fn body(words: &str, colour: Color) -> Element {
         .colour(colour)
         .wrap()
         .width(Length::FILL)
+}
+
+/// A warning's line under the field it is about: the word `Warning:` and
+/// its reason, so it reads without colour, beside the field's 3 px border
+/// (visual-system.md, The inspector). In the error colour on the panel; on
+/// a raised fill, where the error colour is under 4.5:1, in the warning
+/// red's text tint (`roles.warning_text`), never another hue. From #944 an
+/// outline triangle comes before the word.
+pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
+    let words = format!("Warning: {reason}");
+    let colour = if raised { style::WARNING_TINT } else { danger };
+    small(&words, colour).access(Access::label(words))
 }
 
 /// A line of small text in `colour`, wrapping to the column.

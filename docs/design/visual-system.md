@@ -769,7 +769,7 @@ Kept problems survive opening another patch, except as the table says.
 
 ### The inspector
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#948](https://github.com/brylie/LoomDSP/issues/948); the ports' jacks and the warning triangles with [#944](https://github.com/brylie/LoomDSP/issues/944), Divide's Reset counts with [#947](https://github.com/brylie/LoomDSP/issues/947)). This section says what the inspector shows; where each part sits stays with [#457](https://github.com/brylie/LoomDSP/issues/457).
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#948](https://github.com/brylie/LoomDSP/issues/948); the ports' jacks and the warning triangles with [#944](https://github.com/brylie/LoomDSP/issues/944), Divide's Reset counts with [#947](https://github.com/brylie/LoomDSP/issues/947)). This section says what the inspector shows; where each part sits stays with [#457](https://github.com/brylie/LoomDSP/issues/457). Implemented with #948 (2026-11-30): where each port connects, in the canvas hover's words, under its line, and a warning's word and border; a refused field (a typed value, the MIDI range pair, a tag) shows "Warning:" and its reason under it, which is also what a screen reader hears.
 
 For a selected module, the inspector shows signals and states in the role colours, each with its second cue, as the tile does:
 

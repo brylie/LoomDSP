@@ -728,7 +728,7 @@ impl Ui {
     }
 
     /// What the runtime paints in `layer` now, as the window paints it.
-    fn painted(&mut self, layer: loom_ui::Layer) -> Vec<loom_ui::paint::testing::Painted> {
+    pub(crate) fn painted(&mut self, layer: loom_ui::Layer) -> Vec<loom_ui::paint::testing::Painted> {
         self.lay_out_panels();
         let style = crate::drawing::panel_style();
         let mut recorder = loom_ui::paint::testing::Recorder::default();

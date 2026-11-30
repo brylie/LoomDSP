@@ -345,6 +345,11 @@ pub const SLIDER: loom_ui::SliderLook = loom_ui::SliderLook {
     ghost_border: DARK.chrome.slider.ghost_border,
 };
 
+/// A warning's or an error's words on a raised fill or a tile, where
+/// [`ERROR_TEXT`] is under 4.5:1: the warning red's text tint,
+/// `roles.warning_text` (visual-system.md, The inspector).
+pub const WARNING_TINT: loom_ui_core::Color = DARK.roles.warning_text;
+
 /// Status bar text for a warning and for an error, which the word
 /// `Warning:` or `Error:`, an error's bold, and from #944 a triangle tell
 /// apart, never the colour alone (visual-system.md, Status messages).

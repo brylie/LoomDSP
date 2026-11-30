@@ -286,6 +286,10 @@ pub struct PortRow {
     /// Signal kind and nominal range, such as "audio, -1 to 1", shown on
     /// the port's line.
     pub details: String,
+    /// Where it connects, in the canvas hover's words: "From Saw Out.",
+    /// "To SVF In and Scope In.", or for an unpatched input what it reads,
+    /// "Not connected, reads 0." (visual-system.md, The inspector).
+    pub connects: String,
 }
 
 /// One parameter.
@@ -1218,11 +1222,23 @@ impl App {
                         details.push_str(" · ");
                         details.push_str(&width);
                     }
+                    let reference = loom_canvas::PortRef {
+                        module: id,
+                        output,
+                        index: port,
+                    };
+                    let mut connects =
+                        crate::outline::port_neighbours(&self.session.patch_map.structure, reference, true);
+                    if !output && connects == "Not connected" {
+                        connects = format!("Not connected, reads {}", p.default.text());
+                    }
+                    connects.push('.');
                     PortRow {
                         direction: if output { "Output" } else { "Input" },
                         label: p.label,
                         description: format!("{} Usually {min} to {max}.", p.description),
                         details,
+                        connects,
                     }
                 })
                 .collect(),
