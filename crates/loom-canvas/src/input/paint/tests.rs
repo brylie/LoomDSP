@@ -434,8 +434,8 @@ fn hover_text_paints_its_box_then_its_lines_top_down() {
     assert!(first.wrap && second.wrap);
     assert_eq!(first.vertical, Vertical::Top);
     assert_eq!(first.style.weight, Weight::Regular);
-    assert_eq!(first.anchor.x, frame.rect.x + HOVER_PADDING);
-    assert_eq!(first.anchor.y, frame.rect.y + HOVER_PADDING);
+    assert_eq!(first.anchor.x, frame.rect.x + loom_style::DARK.canvas.hover.padding);
+    assert_eq!(first.anchor.y, frame.rect.y + loom_style::DARK.canvas.hover.padding);
     assert!(second.anchor.y >= first.anchor.y + first.bounds.height);
     assert!(
         frame.rect.x >= BOUNDS.x && frame.rect.y >= BOUNDS.y,

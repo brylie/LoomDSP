@@ -1684,9 +1684,12 @@ fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
             .depth
     };
     let before = (depth(&ui), param_value(&ui, id, "pad_x"));
-    let at = ui
-        .canvas()
-        .to_window(loom_canvas::xy_edge_point(area, loom_canvas::ControlPart::Main, 0.5));
+    let at = ui.canvas().to_window(loom_canvas::xy_edge_point(
+        area,
+        loom_canvas::ControlPart::Main,
+        0.5,
+        &loom_style::DARK,
+    ));
     ui.drag(at, Point::new(at.x + 20.0, at.y), 4);
     assert!(depth(&ui) > before.0, "the bar changes the depth");
     assert_eq!(param_value(&ui, id, "pad_x"), before.1, "and not the value");

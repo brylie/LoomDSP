@@ -932,9 +932,10 @@ impl CanvasModel<'_> {
                         let vertical = *vertical;
                         let bounds = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
                         let high = self.part_position(module, widget, ControlPart::Second);
-                        let grab = bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world));
+                        let grab =
+                            bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world, self.style));
                         if let (Some(grab), Some(rect)) = (grab, bounds) {
-                            let drag = ValueDrag::range(rect, vertical, state.camera.zoom);
+                            let drag = ValueDrag::range(rect, vertical, state.camera.zoom, self.style);
                             self.begin(
                                 state,
                                 Interaction::Range {

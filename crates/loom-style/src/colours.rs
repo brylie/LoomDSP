@@ -125,7 +125,7 @@ impl Style {
     pub fn meter(&self, zone: MeterZone) -> Color {
         match zone {
             MeterZone::Low => self.roles.light_on,
-            MeterZone::Middle => self.roles.value,
+            MeterZone::Middle => self.canvas.meter_mid,
             MeterZone::High => self.roles.warning,
         }
     }

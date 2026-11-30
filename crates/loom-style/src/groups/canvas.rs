@@ -15,6 +15,9 @@ crate::group! {
         /// The ring round a control that would take a dragged output as an
         /// assignment.
         drop_target: Colour,
+        /// A meter bar's middle zone, from -12 dB to -3 dB: a level, not an
+        /// edit, so a restyle can tell it from `roles.value`.
+        meter_mid: Colour,
         /// The ring round the picked part inside a range.
         part_focus: Colour,
         /// The grip that resizes a tile.
@@ -84,6 +87,8 @@ crate::group! {
         knob: (Knob),
         /// The small marks on the other controls.
         controls: (Controls),
+        /// The hover text box over the canvas, in screen pixels at any zoom.
+        hover: (Hover),
         /// The patch map's panel and its miniature.
         map: (Map),
     }
@@ -182,6 +187,15 @@ crate::group! {
         range_arc: Stroke,
         /// The width of the ring shown when every assignment is off.
         ring: Stroke,
+        /// How far its focus ring reaches left and right of its centre:
+        /// just outside the range arc.
+        focus_half_width: Size,
+        /// How far its focus ring reaches up from its centre.
+        focus_top: Size,
+        /// How far its focus ring reaches down: above the caption.
+        focus_bottom: Size,
+        /// Its focus ring's corner radius.
+        focus_corner: Radius,
     }
 }
 
@@ -196,5 +210,77 @@ crate::group! {
         xy_point: Size,
         /// An XY pad's modulation bars.
         xy_bar: Stroke,
+        /// The edge of a handle: a fader's, a range's, and an XY pad's
+        /// point. Not the selection white (Marks on controls, rule 5).
+        handle_edge: Colour,
+        /// That edge's width: a mark.
+        handle_edge_width: Stroke,
+        /// A handle's corner radius.
+        handle_radius: Radius,
+        /// The corner radius of a fader's or a range's track and its value
+        /// fill.
+        track_radius: Radius,
+        /// The corner radius of a modulation bar.
+        bar_radius: Radius,
+        /// The edge of a control's body or a display's box: it separates.
+        edge: Rule,
+        /// The corner radius of an XY pad's square.
+        pad_radius: Radius,
+        /// The corner radius of a display's box: a scope, a level history, a
+        /// readout, a shape preview.
+        display_radius: Radius,
+        /// The corner radius of a segmented control's segment.
+        segment_radius: Radius,
+        /// The corner radius of a number's and a select's box.
+        box_radius: Radius,
+        /// The corner radius of a toggle's track.
+        toggle_radius: Radius,
+        /// The corner radius of a button's body.
+        button_radius: Radius,
+        /// The corner radius of a meter's track and bar.
+        meter_radius: Radius,
+        /// The corner radius of a meter's clip light.
+        clip_radius: Radius,
+        /// The corner radius of the veil over a control out of use.
+        veil_radius: Radius,
+        /// The corner radius of a select's arrow strokes.
+        arrow_radius: Radius,
+        /// The side of the mark on a control exposed on a sub-patch's
+        /// surface.
+        exposed_side: Size,
+        /// That mark's corner radius.
+        exposed_radius: Radius,
+        /// The width of a shape preview's line.
+        preview_line: Stroke,
+        /// How far an XY pad's modulation bars sit outside its square.
+        xy_bar_away: Spacing,
+        /// A horizontal range's track centre, below the top of its second
+        /// row: room for a bar above and below the handles.
+        range_across: Size,
+        /// How far a horizontal range's bars sit from its track.
+        range_bar_away: Spacing,
+        /// A horizontal fader's track centre, below the top of its second
+        /// row.
+        fader_across: Size,
+        /// How far a fader's modulation bar sits from the centre of its
+        /// track: clear of the handle.
+        fader_bar_away: Spacing,
+    }
+}
+
+crate::group! {
+    /// The hover text box over the canvas, in screen pixels at any zoom:
+    /// at middle zoom tile text is too small to read, and hover text is
+    /// what the player needs there.
+    pub struct Hover {
+        /// Its text's size.
+        text: Size,
+        /// The widest it gets, padding included.
+        max_width: Size,
+        /// The room inside it around its text.
+        padding: Spacing,
+        /// The room between it and what it describes, and between it and the
+        /// canvas's edge.
+        gap: Spacing,
     }
 }

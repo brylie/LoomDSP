@@ -177,6 +177,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     behaviour(
         "crates/loom-canvas/src/controls.rs",
         "MIN_PIXELS_PER_STEP",
+        "the least drag for one whole value on a number: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "RANGE_REACH",
+        "how far from a range handle's centre a press takes it: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "MIN_PIXELS_PER_STEP",
         "how far a drag moves a stepped control one step: a gesture",
     ),
     behaviour(

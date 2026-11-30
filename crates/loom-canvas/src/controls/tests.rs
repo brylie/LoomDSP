@@ -251,7 +251,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
 fn a_knob_focus_ring_clears_the_range_arc_and_the_caption() {
     let rect = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
     let c = knob_centre(rect);
-    let (ring, corner) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect);
+    let (ring, corner) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect, &loom_style::DARK);
     // Signed distance from a point to the ring's outline: negative inside.
     let outline = |p: Point| {
         let qx = (p.x - ring.center_x()).abs() - (ring.width * 0.5 - corner);
@@ -359,12 +359,20 @@ fn knob_steps() {
     assert_eq!(knob_step(1.0, true, false, 0), 1.0);
 }
 
+/// A meter's bar is light on below -12 dB, its middle zone's own colour
+/// up to -3 dB, and the warning red above. The middle zone is a level, not
+/// an edit, so it reads `canvas.meter_mid`, which a restyle can set apart
+/// from the editable value's orange (visual-system.md, Status messages).
 #[test]
 fn meter_colours_follow_the_decibel_zones() {
     let style = loom_style::DARK;
     assert_eq!(meter_colour(level_of_db(-30.0), &style), style.roles.light_on);
-    assert_eq!(meter_colour(level_of_db(-6.0), &style), style.roles.value);
+    assert_eq!(meter_colour(level_of_db(-6.0), &style), style.canvas.meter_mid);
     assert_eq!(meter_colour(level_of_db(-1.0), &style), style.roles.warning);
+    let mut apart = style.clone();
+    apart.canvas.meter_mid = style.roles.light_on;
+    assert_eq!(meter_colour(level_of_db(-6.0), &apart), style.roles.light_on);
+    assert_eq!(apart.roles.value, style.roles.value, "the value's orange stays");
 }
 
 #[test]
@@ -520,7 +528,12 @@ fn a_result_preview_is_one_joined_line() {
     for pair in geometry.lines.windows(2) {
         assert_eq!(pair[0].ends().1, pair[1].ends().0, "the pieces join");
     }
-    assert!(geometry.lines.iter().all(|line| line.width() == PREVIEW_WIDTH));
+    assert!(
+        geometry
+            .lines
+            .iter()
+            .all(|line| line.width() == loom_style::DARK.canvas.controls.preview_line)
+    );
     // The step from 0 to 1 is one straight piece from the bottom of the
     // plot to its top.
     let (from, to) = geometry.lines[1].ends();
@@ -535,8 +548,8 @@ fn a_result_preview_is_one_joined_line() {
 fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     let tall = Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID));
     let wide = Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 2.0 * GRID));
-    let up = ValueDrag::fader(tall, true, 0.7);
-    let right = ValueDrag::fader(wide, false, 0.7);
+    let up = ValueDrag::fader(tall, true, 0.7, &loom_style::DARK);
+    let right = ValueDrag::fader(wide, false, 0.7, &loom_style::DARK);
     assert_eq!(up.along(Point::new(9.0, 40.0)), -40.0);
     assert_eq!(right.along(Point::new(9.0, 40.0)), 9.0);
     assert_eq!(up.moved(0.0, 100.0, false), 0.5, "200 pixels at middle zoom");
@@ -544,8 +557,8 @@ fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     assert!((up.moved(0.0, 100.0, true) - 0.05).abs() < 1e-6, "Shift is finer");
 
     // Zoomed far in, the track on screen is longer, and it is the full range.
-    let close = ValueDrag::fader(wide, false, 5.0);
-    let length = fader_track(wide, false).width * 5.0;
+    let close = ValueDrag::fader(wide, false, 5.0, &loom_style::DARK);
+    let length = fader_track(wide, false, &loom_style::DARK).width * 5.0;
     assert!(length > 200.0);
     assert!((close.moved(0.0, length, false) - 1.0).abs() < 1e-6);
 }
@@ -560,16 +573,21 @@ fn a_fader_handle_and_bar_are_where_they_should_be() {
         (Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 2.0 * GRID)), false),
     ] {
         for t in [0.0, 0.5, 1.0] {
-            let handle = fader_handle(rect, vertical, t);
+            let handle = fader_handle(rect, vertical, t, &loom_style::DARK);
             assert!(rect.expand(0.01).contains(handle.position()), "{handle:?}");
-            let bar = fader_bar_point(rect, vertical, t);
-            assert!(on_fader_bar(rect, vertical, bar), "{bar:?}");
+            let bar = fader_bar_point(rect, vertical, t, &loom_style::DARK);
+            assert!(on_fader_bar(rect, vertical, bar, &loom_style::DARK), "{bar:?}");
             assert!(!handle.contains(bar), "the bar is clear of the handle");
             assert!(rect.contains(bar), "{bar:?} in {rect:?}");
         }
-        assert!(!on_fader_bar(rect, vertical, fader_track(rect, vertical).center()));
-        let top = fader_handle(rect, vertical, 1.0).center();
-        let bottom = fader_handle(rect, vertical, 0.0).center();
+        assert!(!on_fader_bar(
+            rect,
+            vertical,
+            fader_track(rect, vertical, &loom_style::DARK).center(),
+            &loom_style::DARK
+        ));
+        let top = fader_handle(rect, vertical, 1.0, &loom_style::DARK).center();
+        let bottom = fader_handle(rect, vertical, 0.0, &loom_style::DARK).center();
         if vertical {
             assert!(top.y < bottom.y, "up is higher");
         } else {
@@ -592,10 +610,10 @@ fn a_fader_shows_modulation_as_a_bar_with_a_live_dot() {
     assert!(modulation_dot(&kind, rect, range, &style).is_none(), "the bar shows it");
     assert!(modulation_dot(&kind, rect, ModulationMark::Dot, &style).is_some());
     assert!(modulation_dot(&kind, rect, ModulationMark::Ring, &style).is_some());
-    let bar = fader_bar(rect, true, 0.2, 0.6);
-    let track = fader_track(rect, true);
+    let bar = fader_bar(rect, true, 0.2, 0.6, &loom_style::DARK);
+    let track = fader_track(rect, true, &loom_style::DARK);
     assert!((bar.height - track.height * 0.4).abs() < 1e-3);
-    let live = fader_bar_point(rect, true, 0.5);
+    let live = fader_bar_point(rect, true, 0.5, &loom_style::DARK);
     assert!(bar.expand(0.01).contains(live), "the live dot sits on the bar");
 }
 
@@ -703,8 +721,8 @@ fn overlapping_range_handles_follow_the_first_movement() {
 #[test]
 fn a_press_on_a_range_takes_what_is_under_it() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(72.0, 24.0));
-    let at = |t: f32| range_point(rect, false, t);
-    let take = |low, high, t| RangeGrab::at(rect, false, low, high, at(t));
+    let at = |t: f32| range_point(rect, false, t, &loom_style::DARK);
+    let take = |low, high, t| RangeGrab::at(rect, false, low, high, at(t), &loom_style::DARK);
     assert!(matches!(
         take(0.2, 0.8, 0.2),
         Some(RangeGrab::Handle {
@@ -738,15 +756,29 @@ fn a_range_has_a_bar_on_each_side() {
         (false, Rect::new(Point::new(0.0, 0.0), Size::new(72.0, 24.0))),
         (true, Rect::new(Point::new(0.0, 0.0), Size::new(24.0, 72.0))),
     ] {
-        let low = range_bar_point(rect, vertical, ControlPart::Main, 0.5);
-        let high = range_bar_point(rect, vertical, ControlPart::Second, 0.5);
+        let low = range_bar_point(rect, vertical, ControlPart::Main, 0.5, &loom_style::DARK);
+        let high = range_bar_point(rect, vertical, ControlPart::Second, 0.5, &loom_style::DARK);
         assert_ne!(low, high);
-        assert_eq!(range_bar_at(rect, vertical, low), Some(ControlPart::Main));
-        assert_eq!(range_bar_at(rect, vertical, high), Some(ControlPart::Second));
-        let handle = range_handle(rect, vertical, 0.5);
+        assert_eq!(
+            range_bar_at(rect, vertical, low, &loom_style::DARK),
+            Some(ControlPart::Main)
+        );
+        assert_eq!(
+            range_bar_at(rect, vertical, high, &loom_style::DARK),
+            Some(ControlPart::Second)
+        );
+        let handle = range_handle(rect, vertical, 0.5, &loom_style::DARK);
         assert!(!handle.contains(low) && !handle.contains(high), "clear of the handle");
         assert!(rect.contains(low) && rect.contains(high), "inside the cell");
-        assert_eq!(range_bar_at(rect, vertical, range_point(rect, vertical, 0.5)), None);
+        assert_eq!(
+            range_bar_at(
+                rect,
+                vertical,
+                range_point(rect, vertical, 0.5, &loom_style::DARK),
+                &loom_style::DARK
+            ),
+            None
+        );
     }
 }
 
@@ -974,4 +1006,66 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
                 .all(|s| s.fill() != packed(white) && s.border() != packed(white))
         );
     }
+}
+
+/// No handle is white (visual-system.md, Marks on controls, rule 5): a
+/// fader's handle, a range's two handles, and an XY pad's point each have
+/// a `canvas.controls.handle_edge` edge, its token's width, at least the
+/// mark width; no part of them is the selection white or the text colour;
+/// and the handle shows where it sits at 3:1 or more (WCAG 2.2, SC 1.4.11):
+/// its edge on the tile, its body on the track.
+#[test]
+fn no_handle_is_white_and_each_edge_reads() {
+    use loom_style::measure::contrast_ratio;
+    let style = loom_style::DARK;
+    let scene = scene_with(vec![
+        (
+            WidgetViewKind::Fader {
+                vertical: false,
+                steps: 0,
+            },
+            0,
+        ),
+        (
+            WidgetViewKind::Range {
+                vertical: false,
+                parts: two_parts(),
+            },
+            3,
+        ),
+        (WidgetViewKind::XyPad { parts: two_parts() }, 6),
+    ]);
+    let mut values = PanelValues::new();
+    for index in 0..3 {
+        values.set(
+            1,
+            index,
+            WidgetValue {
+                position: 0.5,
+                ..WidgetValue::default()
+            },
+        );
+    }
+    let built = ControlGeometry::build(&scene, &values, &style);
+    let edge = packed(style.canvas.controls.handle_edge);
+    let handles: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
+    assert_eq!(handles.len(), 4, "the fader's, the range's two, and the point");
+    let width = style.canvas.controls.handle_edge_width;
+    assert!(handles.iter().all(|s| s.border_width() == width));
+    assert!(width >= loom_style::floors::MARK_WIDTH);
+    for white in [style.roles.selection, style.surfaces.text] {
+        let white = packed(white);
+        assert!(
+            built.shapes.iter().all(|s| s.border() != white && s.fill() != white),
+            "no handle is white"
+        );
+    }
+    // The edge reads on the tile, and the handle's dark body on the track
+    // (drawn in the control edge colour): no one edge colour other than
+    // near white could be 3:1 against both, so the handle's two parts
+    // share the work.
+    let on_tile = contrast_ratio(style.canvas.controls.handle_edge, style.surfaces.tile);
+    assert!(on_tile >= 3.0, "the edge on the tile: {on_tile}");
+    let body_on_track = contrast_ratio(style.surfaces.control_body, style.surfaces.control_edge);
+    assert!(body_on_track >= 3.0, "the body on the track: {body_on_track}");
 }

@@ -37,9 +37,3 @@
 
 ## #946: the faces, which draw on the scope trace's segments
 946 crates/loom-canvas/src/trace.rs 5
-
-## #948: the chrome, and loom-ui's widget sizes
-# controls.rs: #948 moves the meter's zones and the controls' remaining
-# sizes (the fader, range, select, and XY layout).
-948 crates/loom-canvas/src/controls.rs 40
-948 crates/loom-canvas/src/hover.rs 4

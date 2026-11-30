@@ -1,7 +1,7 @@
 //! The canvas's own marks and mixes.
 
 use super::{hex, hexa};
-use crate::{Canvas, Controls, Jack, Knob, Map, Ring, Selection};
+use crate::{Canvas, Controls, Hover, Jack, Knob, Map, Ring, Selection};
 use loom_ui_core::Color;
 
 /// The dark theme's canvas marks.
@@ -11,6 +11,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
     marquee: hexa(0xF4F6F8, 0.08),
     learn_armed: hex(0xF5A623),
     drop_target: hex(0xF5A623),
+    meter_mid: hex(0xF5A623),
     part_focus: hex(0x6CB4F0),
     grip: hex(0x888E9A),
     // Until #945 moves hover to the port's row.
@@ -61,12 +62,46 @@ pub(crate) const CANVAS: Canvas = Canvas {
         range_radius: 11.75,
         range_arc: 1.5,
         ring: 1.5,
+        focus_half_width: 15.0,
+        focus_top: 15.0,
+        focus_bottom: 12.5,
+        focus_corner: 10.0,
     },
     controls: Controls {
         live_dot: 2.25,
         modulation_dot: 2.5,
         xy_point: 4.0,
         xy_bar: 2.0,
+        handle_edge: hex(0x9AA0AD),
+        handle_edge_width: 1.5,
+        handle_radius: 2.0,
+        track_radius: 1.5,
+        bar_radius: 1.0,
+        edge: 1.0,
+        pad_radius: 3.0,
+        display_radius: 3.0,
+        segment_radius: 3.0,
+        box_radius: 4.0,
+        toggle_radius: 5.5,
+        button_radius: 6.0,
+        meter_radius: 2.0,
+        clip_radius: 1.0,
+        veil_radius: 2.0,
+        arrow_radius: 0.5,
+        exposed_side: 4.0,
+        exposed_radius: 0.8,
+        preview_line: 1.5,
+        xy_bar_away: 3.5,
+        range_across: 5.0,
+        range_bar_away: 5.0,
+        fader_across: 3.0,
+        fader_bar_away: 8.0,
+    },
+    hover: Hover {
+        text: 12.0,
+        max_width: 260.0,
+        padding: 6.0,
+        gap: 6.0,
     },
     map: Map {
         radius: 4.0,

@@ -14,7 +14,7 @@ mod swatches;
 mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
-pub use canvas::{Canvas, Controls, Jack, Knob, Map, Ring, Selection};
+pub use canvas::{Canvas, Controls, Hover, Jack, Knob, Map, Ring, Selection};
 pub use chrome::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
     Space, Stats, Toolbar, Window,

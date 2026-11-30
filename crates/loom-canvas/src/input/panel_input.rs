@@ -123,7 +123,7 @@ impl CanvasModel<'_> {
                     self.part_position(module, widget, ControlPart::Main),
                     self.part_position(module, widget, ControlPart::Second),
                 );
-                range_nearest(rect, *vertical, low, high, world)
+                range_nearest(rect, *vertical, low, high, world, self.style)
             }
             _ => ControlPart::Main,
         }
@@ -139,7 +139,7 @@ impl CanvasModel<'_> {
                 let rect = self.scene.module(module)?.widget_bounds(widget)?;
                 let low = self.part_position(module, widget, ControlPart::Main);
                 let high = self.part_position(module, widget, ControlPart::Second);
-                RangeGrab::at(rect, *vertical, low, high, world).map(RangeGrab::reset)
+                RangeGrab::at(rect, *vertical, low, high, world, self.style).map(RangeGrab::reset)
             }
             _ => Some(ControlPart::Main),
         }
@@ -265,8 +265,12 @@ impl CanvasModel<'_> {
     pub(super) fn value_drag(&self, module: u32, widget: usize, zoom: f32) -> ValueDrag {
         let rect = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
         match (self.widget_kind(module, widget), rect) {
-            (Some(WidgetViewKind::Fader { vertical, .. }), Some(rect)) => ValueDrag::fader(rect, *vertical, zoom),
-            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => ValueDrag::range(rect, *vertical, zoom),
+            (Some(WidgetViewKind::Fader { vertical, .. }), Some(rect)) => {
+                ValueDrag::fader(rect, *vertical, zoom, self.style)
+            }
+            (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
+                ValueDrag::range(rect, *vertical, zoom, self.style)
+            }
             (Some(WidgetViewKind::Number { steps, .. }), _) => ValueDrag::number(*steps),
             _ => ValueDrag::KNOB,
         }
@@ -288,10 +292,10 @@ impl CanvasModel<'_> {
                     .then_some(ControlPart::Main)
             }
             WidgetViewKind::Fader { vertical, .. } => {
-                crate::controls::on_fader_bar(rect, *vertical, world).then_some(ControlPart::Main)
+                crate::controls::on_fader_bar(rect, *vertical, world, self.style).then_some(ControlPart::Main)
             }
-            WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect, self.style), world),
-            WidgetViewKind::Range { vertical, .. } => range_bar_at(rect, *vertical, world),
+            WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect, self.style), world, self.style),
+            WidgetViewKind::Range { vertical, .. } => range_bar_at(rect, *vertical, world, self.style),
             _ => None,
         }?;
         let mark = self.values?.part_mark(module, widget, part);
