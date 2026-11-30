@@ -222,3 +222,60 @@ fn a_turned_box_carries_its_angle() {
     assert_eq!((turned.fill(), turned.border()), (plain.fill(), plain.border()));
     assert_eq!((turned.radius(), turned.border_width()), (1.0, 2.0));
 }
+
+/// A square ring as an icon: an outer square with a square hole, filled by
+/// the even-odd rule, and no stroke.
+const RING: crate::paint::VectorIcon = crate::paint::VectorIcon {
+    stroke: "",
+    fill: "M2 2H14V14H2ZM6 6H10V10H6Z",
+};
+
+/// An icon becomes one glyph quad, tinted its colour, on whole physical
+/// pixels, centred on its square, its image rasterised once for its size
+/// and scale and kept while it is drawn (ui-layer.md, section 8, rule 11).
+#[test]
+fn an_icon_is_one_tinted_quad_on_whole_pixels() {
+    let mut list = PaintList::new(BOUNDS);
+    let icon = crate::paint::IconRun {
+        icon: RING,
+        grid: 16.0,
+        rect: Rect::new(Point::new(120.3, 60.0), Size::new(12.0, 12.0)),
+        stroke: 1.5,
+        colour: Color::rgb(0.5, 0.6, 0.7),
+        clip: BOUNDS,
+    };
+    {
+        let text = RefCell::new(Typesetter::new());
+        let mut painter = ListPainter::new(&text, &mut list);
+        painter.icon(&icon);
+        painter.icon(&icon);
+    }
+    let mut atlas = Atlas::new(crate::paint::atlas::MAX_SIZE);
+    let plan = PaintPlan::build(&list, &mut atlas, target(2.0));
+    assert_eq!(plan.glyphs.len(), 2, "one quad each");
+    let quad = plan.glyphs[0];
+    assert_eq!(quad.colour, crate::paint::packed(icon.colour));
+    assert_eq!(quad.params[0], 0.0, "a coverage image, tinted");
+    // 24 physical pixels square, on whole physical pixels.
+    assert_eq!(quad.rect[2] * 2.0, 24.0);
+    assert_eq!((quad.rect[0] * 2.0).fract(), 0.0);
+    let uploads = atlas.uploads.iter().filter(|u| u.width == 24 && u.height == 24).count();
+    assert_eq!(uploads, 1, "rasterised once for its size and scale");
+    let again = PaintPlan::build(&list, &mut atlas, target(3.0));
+    assert_eq!(again.glyphs[0].rect[2] * 3.0, 36.0, "a new scale, a new size");
+}
+
+/// A turned box keeps its angle into the shape stage, as the canvas's
+/// diamond jack does.
+#[test]
+fn a_turned_quad_keeps_its_angle() {
+    let mut list = PaintList::new(BOUNDS);
+    {
+        let text = RefCell::new(Typesetter::new());
+        let mut painter = ListPainter::new(&text, &mut list);
+        painter.quad(quad(Point::new(150.0, 60.0)).turned(std::f32::consts::FRAC_PI_4));
+    }
+    let mut atlas = Atlas::new(crate::paint::atlas::MAX_SIZE);
+    let plan = PaintPlan::build(&list, &mut atlas, target(1.0));
+    assert_eq!(plan.boxes[0].angle(), std::f32::consts::FRAC_PI_4);
+}

@@ -269,6 +269,7 @@ impl CanvasModel<'_> {
         };
         painter.begin_layer(project.area);
         painter.quad(Quad {
+            angle: 0.0,
             rect: project.area,
             fill: self.style.surfaces.face_well,
             border: self.style.surfaces.control_track,
@@ -312,6 +313,7 @@ impl CanvasModel<'_> {
         }
         let view = project.rect(state.camera.visible(canvas.size()));
         painter.quad(Quad {
+            angle: 0.0,
             rect: view,
             fill: Color::TRANSPARENT,
             border: self.style.surfaces.text,

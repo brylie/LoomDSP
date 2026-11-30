@@ -247,6 +247,8 @@ pub(crate) struct Record {
     pub(crate) select: Option<Box<crate::select::Select>>,
     /// For a drawn mark: which.
     pub(crate) glyph: Option<crate::select::Glyph>,
+    /// For an icon: how it is drawn.
+    pub(crate) icon: Option<crate::element::IconLook>,
     /// For a custom element: its kind ([`Element::custom`]).
     pub(crate) custom: Option<crate::CustomKind>,
     /// For a link inside a rich text: its bytes in its parent's text. It
@@ -1053,6 +1055,10 @@ impl Layout {
             Kind::Glyph(glyph) => Some(glyph),
             _ => None,
         };
+        let icon = match element.kind {
+            Kind::Icon(look) => Some(look),
+            _ => None,
+        };
         let custom = match element.kind {
             Kind::Custom(kind) => Some(kind),
             _ => None,
@@ -1255,6 +1261,7 @@ impl Layout {
             check,
             select,
             glyph,
+            icon,
             custom,
             inline: None,
             words: Vec::new(),
@@ -1366,6 +1373,7 @@ impl Layout {
             check: None,
             select: None,
             glyph: None,
+            icon: None,
             custom: None,
             inline: Some(link.range),
             words: Vec::new(),
@@ -1453,7 +1461,8 @@ fn style(element: &Element, around: Parent) -> Style {
         | Kind::RadioMark { .. }
         | Kind::Slider(_)
         | Kind::CheckMark { .. }
-        | Kind::Glyph(_) => {}
+        | Kind::Glyph(_)
+        | Kind::Icon(_) => {}
     }
     if element.wrap {
         style.flex_wrap = FlexWrap::Wrap;

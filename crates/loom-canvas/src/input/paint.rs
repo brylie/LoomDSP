@@ -224,6 +224,7 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         {
             painter.quad(Quad {
+                angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
                 border: self.style.surfaces.tile_edge,
@@ -326,6 +327,7 @@ impl CanvasModel<'_> {
                 (self.style.roles.value, 1.0)
             };
             painter.quad(Quad {
+                angle: 0.0,
                 rect: area,
                 fill: self.style.surfaces.control_body,
                 border: outline.0,
@@ -359,6 +361,7 @@ impl CanvasModel<'_> {
             if let (Some(reason), Some(reason_width)) = (error, reason_width) {
                 let place = typed_reason_bounds(area, reason_width + 2.0 * FIELD_PADDING_PX, bounds);
                 painter.quad(Quad {
+                    angle: 0.0,
                     rect: place,
                     fill: self.style.surfaces.control_body,
                     border: self.style.surfaces.tile_edge,
@@ -505,6 +508,7 @@ impl CanvasModel<'_> {
         let at = crate::hover::place(size, anchor, bounds, self.style);
         painter.begin_layer(bounds);
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(at, size),
             fill: self.style.surfaces.tile,
             border: self.style.surfaces.tile_edge,

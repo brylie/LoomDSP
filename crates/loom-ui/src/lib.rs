@@ -112,7 +112,7 @@ pub use draw::Panels;
 pub use driver::{Driver, Paste, Written};
 pub use effect::{ClipboardText, ClipboardWritten, Effect, Effects};
 pub use element::{
-    Align, Element, Inline, Length, Looks, MarkSize, Padding, Placement, ScrollStyle, ShadowStyle, StateLook,
+    Align, Element, IconLook, Inline, Length, Looks, MarkSize, Padding, Placement, ScrollStyle, ShadowStyle, StateLook,
 };
 pub use event::{AccessEvent, DriverEvent, Graphics, Ime, WindowEvent, WindowState};
 pub use field::FieldEvent;

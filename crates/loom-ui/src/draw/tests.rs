@@ -968,3 +968,35 @@ fn a_one_line_rich_text_paints_its_bold_run_unwrapped() {
     assert_eq!(spans[0].weight, loom_ui_core::Weight::Bold);
     assert_eq!(spans[1].weight, loom_ui_core::Weight::Regular);
 }
+
+/// An icon element paints its icon over its laid-out square, in its look,
+/// and has no node: it is decorative, the word beside it read instead
+/// (ui-layer.md, section 8, rule 11).
+#[test]
+fn an_icon_element_paints_its_icon_in_its_square() {
+    let look = crate::IconLook {
+        icon: crate::paint::VectorIcon {
+            stroke: "M2 8H14",
+            fill: "",
+        },
+        grid: 16.0,
+        stroke: 1.5,
+        colour: Color::rgb(0.8, 0.8, 0.8),
+    };
+    let icon = Element::icon(look, 12.0).key("icon");
+    assert!(icon.access.is_none(), "no node of its own");
+    let row = Element::row([icon, Element::text("Sources", STYLE)]).spacing(4.0);
+    let painted = painted(row, Point::ORIGIN);
+    let run = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Icon(run) => Some(*run),
+            _ => None,
+        })
+        .expect("the icon is painted");
+    assert_eq!(run.rect, rect(0.0, 0.0, 12.0, 12.0));
+    assert_eq!(
+        (run.icon, run.grid, run.stroke, run.colour),
+        (look.icon, 16.0, 1.5, look.colour)
+    );
+}

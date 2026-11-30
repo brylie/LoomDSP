@@ -392,6 +392,7 @@ impl<A: App> Panels<'_, A> {
 pub(crate) fn ring(bounds: Rect, radius: f32, style: crate::focus::RingStyle) -> Quad {
     let grow = style.offset + style.width;
     Quad {
+        angle: 0.0,
         rect: Rect::new(
             Point::new(bounds.x - grow, bounds.y - grow),
             Size::new(bounds.width + 2.0 * grow, bounds.height + 2.0 * grow),
@@ -484,6 +485,7 @@ impl Layout {
             if look.draws_box() {
                 let (border_width, border) = look.border.unwrap_or((0.0, Color::TRANSPARENT));
                 painter.quad(Quad {
+                    angle: 0.0,
                     rect: bounds,
                     fill: shown
                         .and_then(|shown| shown.background)
@@ -505,6 +507,16 @@ impl Layout {
             }
             if let Some(glyph) = record.glyph {
                 paint_glyph(bounds, glyph, painter, style);
+            }
+            if let Some(look) = record.icon {
+                painter.icon(&crate::paint::IconRun {
+                    icon: look.icon,
+                    grid: look.grid,
+                    rect: bounds,
+                    stroke: look.stroke,
+                    colour: look.colour,
+                    clip,
+                });
             }
             if let Some(text) = self.text(index) {
                 let content = moved(record.content, by);
@@ -613,6 +625,7 @@ fn paint_thumb(record: &Record, by: Vector, painter: &mut dyn TextPainter) {
         return;
     };
     painter.quad(Quad {
+        angle: 0.0,
         rect: moved(thumb, by),
         fill: scroll.style.thumb,
         border: Color::TRANSPARENT,
@@ -625,6 +638,7 @@ fn paint_thumb(record: &Record, by: Vector, painter: &mut dyn TextPainter) {
 /// radio is `selected`.
 fn paint_mark(bounds: Rect, selected: bool, painter: &mut dyn TextPainter, style: &PanelStyle) {
     painter.quad(Quad {
+        angle: 0.0,
         rect: bounds,
         fill: Color::TRANSPARENT,
         border: style.mark,
@@ -635,6 +649,7 @@ fn paint_mark(bounds: Rect, selected: bool, painter: &mut dyn TextPainter, style
         let dot = style.radio.dot;
         let centre = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(
                 Point::new(centre.x - dot / 2.0, centre.y - dot / 2.0),
                 Size::new(dot, dot),
@@ -652,6 +667,7 @@ fn paint_mark(bounds: Rect, selected: bool, painter: &mut dyn TextPainter, style
 fn paint_check(bounds: Rect, on: bool, painter: &mut dyn TextPainter, style: &PanelStyle) {
     let look = style.check;
     painter.quad(Quad {
+        angle: 0.0,
         rect: bounds,
         fill: if on { look.fill } else { Color::TRANSPARENT },
         border: if on { look.fill } else { look.edge },
@@ -734,6 +750,7 @@ fn paint_slider(bounds: Rect, slider: &crate::slider::Slider, painter: &mut dyn 
         let at = thumb_centre(bounds, thumb_size, ghost);
         let size = look.ghost;
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(Point::new(at.x - size / 2.0, at.y - size / 2.0), Size::new(size, size)),
             fill: Color::TRANSPARENT,
             border: style.text,
@@ -767,6 +784,7 @@ fn paint_field(
     painter.begin_layer(shows);
     for rect in state.selection() {
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(Point::new(start.x + rect.x, start.y + rect.y), rect.size()),
             fill: style.selection,
             border: Color::TRANSPARENT,
@@ -818,6 +836,7 @@ fn paint_field(
     // foot of each box it covers, in the text colour.
     for rect in state.preedit_boxes() {
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(
                 Point::new(start.x + rect.x, snap(start.y + rect.y + rect.height - width, scale)),
                 Size::new(rect.width, width),
@@ -830,6 +849,7 @@ fn paint_field(
     }
     if focused && let Some(caret) = state.caret() {
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(
                 Point::new(snap(start.x + caret.x, scale), snap(start.y + caret.y, scale)),
                 Size::new(width, snap(caret.height, scale)),

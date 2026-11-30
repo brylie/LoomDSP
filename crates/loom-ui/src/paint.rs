@@ -41,6 +41,7 @@ mod plan;
 pub mod testing;
 mod typesetter;
 
+pub use atlas::icon_coverage;
 #[cfg(feature = "gpu")]
 pub use gpu::{INSTANCE_ATTRIBUTES, InstanceBuffer, PaintCounts, PaintRenderer, SHAPE_ATTRIBUTES};
 pub use list::{ListPainter, PaintList};
@@ -48,6 +49,7 @@ pub use list::{ListPainter, PaintList};
 pub(crate) use plan::scissor;
 #[cfg(feature = "gpu")]
 pub use plan::{Shape, Target, packed};
+
 pub use typesetter::Typesetter;
 pub(crate) use typesetter::{editing_contexts, properties, span_of};
 
@@ -186,6 +188,10 @@ pub struct Quad {
     pub border_width: f32,
     /// The radius of the corners.
     pub radius: f32,
+    /// How far the box is turned about its centre, in radians, clockwise
+    /// on screen. 0 for an upright box; a diamond is a square turned by a
+    /// quarter of a half turn.
+    pub angle: f32,
 }
 
 impl Quad {
@@ -197,8 +203,46 @@ impl Quad {
             border: Color::TRANSPARENT,
             border_width: 0.0,
             radius,
+            angle: 0.0,
         }
     }
+
+    /// The same box turned by `angle` radians about its centre.
+    #[must_use]
+    pub fn turned(mut self, angle: f32) -> Self {
+        self.angle = angle;
+        self
+    }
+}
+
+/// A vector icon: path data on a square grid, a stroke path and a fill
+/// path, drawn in one colour (ui-layer.md, section 8, rule 11). The fill
+/// path is filled by the even-odd rule, so a closed shape inside another
+/// is a hole. The host gives the drawings; `loom-ui` holds none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VectorIcon {
+    /// SVG path data stroked with round caps and joins. Empty for none.
+    pub stroke: &'static str,
+    /// SVG path data filled by the even-odd rule. Empty for none.
+    pub fill: &'static str,
+}
+
+/// One icon to paint: where, how large, in what colour, and how wide its
+/// stroke is, in the host's logical pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IconRun {
+    /// The drawing.
+    pub icon: VectorIcon,
+    /// The units across its path data's square grid.
+    pub grid: f32,
+    /// The square it fills: its top left corner and its side.
+    pub rect: Rect,
+    /// The width of its stroke, the same at every size.
+    pub stroke: f32,
+    /// Its one colour.
+    pub colour: Color,
+    /// Nothing is painted outside this rectangle.
+    pub clip: Rect,
 }
 
 /// A straight mark between two points in logical pixels.
@@ -262,6 +306,11 @@ pub trait Painter {
     fn segment(&mut self, segment: Segment);
     /// Paints one soft shadow.
     fn shadow(&mut self, shadow: Shadow);
+    /// Paints one icon. The default paints nothing, for a painter that
+    /// draws no icons.
+    fn icon(&mut self, icon: &IconRun) {
+        let _ = icon;
+    }
     /// Starts a layer: everything until [`end_layer`](Self::end_layer) is
     /// over everything painted before, text included, and is cut to
     /// `clip`. A floating part uses it, so its box covers the text under

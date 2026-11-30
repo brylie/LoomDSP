@@ -79,6 +79,7 @@ impl Custom<Meters> for MeterState {
     fn paint(&self, _app: &Meters, bounds: Rect, painter: &mut dyn loom_ui::paint::TextPainter) {
         let full = (self.shown - FLOOR) / -FLOOR;
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(bounds.position(), Size::new(bounds.width * full, bounds.height)),
             fill: BAR,
             border: Color::TRANSPARENT,
