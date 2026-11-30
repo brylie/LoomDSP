@@ -19,7 +19,7 @@
 
 use super::{ParamMode, ParamRow, SourceRow, ids};
 use crate::App;
-use crate::gestures::Chooser;
+use crate::gestures::{Chooser, Edited, RowMarks};
 use crate::panel_actions::Item;
 use loom_core::ModuleId;
 use loom_ui_core::{Key, UiId};
@@ -153,6 +153,26 @@ fn moved(key: &Key, at: usize, len: usize) -> Option<usize> {
     })
 }
 
+/// The parameter the chooser opens on, by its place in `params`: the row
+/// last edited since the tile was selected, or else the row that last had
+/// the keyboard focus, or else the first (visual-system.md, The inspector,
+/// the assignment chooser).
+fn opening_param(marks: &RowMarks, params: &[ParamOption]) -> usize {
+    let edited = marks.edited.as_ref().and_then(|edit| {
+        params.iter().position(|p| match edit {
+            Edited::Param((module, index)) => p.module == *module && p.index == *index,
+            Edited::Row(row) => row.is_under(&p.row),
+        })
+    });
+    let focused = || {
+        marks
+            .focused
+            .as_ref()
+            .and_then(|row| params.iter().position(|p| row.is_under(&p.row)))
+    };
+    edited.or_else(focused).unwrap_or(0)
+}
+
 /// The first source in `sources` that can be picked, or the first.
 fn first_pickable(sources: &[SourceRow]) -> usize {
     sources.iter().position(|s| s.enabled).unwrap_or(0)
@@ -198,7 +218,6 @@ pub(crate) fn items(add: &AddModulation) -> Vec<Item> {
 }
 
 impl App {
-    /// The tile's button and chooser, from its rows,impl App {
     /// The tile's button and chooser, from its rows, each with the module
     /// whose parameter it edits and the label it shows. `None` when no row
     /// takes a new assignment.
@@ -272,13 +291,7 @@ impl App {
                 let Some(add) = self.shown_add_modulation().filter(|add| add.tile == tile) else {
                     return;
                 };
-                // The row that last had the focus or an edit, or the first.
-                let param = self
-                    .session
-                    .gestures
-                    .last_row()
-                    .and_then(|last| add.params.iter().position(|p| last.is_under(&p.row)))
-                    .unwrap_or(0);
+                let param = opening_param(self.session.gestures.rows(), &add.params);
                 self.session.gestures.set_chooser(Chooser { tile, param, source: 0 });
                 self.reset_source_highlight();
                 self.effect(focus(param_list_id(tile)));
@@ -345,7 +358,7 @@ impl App {
             Some(id) => ids::part(&option.row, "assignment").with(id.0).with("depth"),
             None => button_id(tile),
         };
-        self.session.gestures.note_row(option.row);
+        self.session.gestures.note_edit(Edited::Row(option.row));
         self.effect(loom_ui::Effects::focus_as_input(to));
     }
 
@@ -384,27 +397,39 @@ impl App {
         Some(crate::Message::Modulation(crate::modulation::Message::Chooser(message)))
     }
 
-    /// Notes the row of the parameter `index` of `module`, which a dragged
-    /// output was dropped on, as the row the chooser opens on next.
-    pub(crate) fn note_param(&mut self, module: u32, index: usize) {
-        let row = self
-            .shown_add_modulation()
-            .and_then(|add| add.params.into_iter().find(|p| p.module == module && p.index == index))
-            .map(|p| p.row);
-        if let Some(row) = row {
-            self.session.gestures.note_row(row);
+    /// Notes a part that took the keyboard focus or a press: a part under
+    /// a row of the shown tile that takes an assignment marks that row,
+    /// focused by a key or edited by a press. The button, the lists, and
+    /// every other part mark nothing.
+    pub(crate) fn note_row_part(&mut self, part: &UiId, by_key: bool) {
+        let Some(add) = self.shown_add_modulation() else {
+            return;
+        };
+        let Some(option) = add.params.into_iter().find(|p| part.is_under(&p.row)) else {
+            return;
+        };
+        if by_key {
+            self.session.gestures.note_focus(option.row);
+        } else {
+            self.session.gestures.note_edit(Edited::Row(option.row));
         }
     }
 
-    /// Closes a chooser whose tile the inspector no longer shows: the
-    /// selection moved, or learn mode turned on.
-    pub(crate) fn close_stale_chooser(&mut self) {
+    /// Follows the selection after each update: the row marks start again
+    /// on a newly selected tile, and a chooser whose tile the inspector no
+    /// longer shows closes, as when the selection moved or learn mode
+    /// turned on.
+    pub(crate) fn follow_selection(&mut self) {
+        let mut selected = self.session.selection.iter();
+        let alone = match (selected.next(), selected.next()) {
+            (Some(&tile), None) => Some(tile),
+            _ => None,
+        };
+        self.session.gestures.follow_selection(alone);
         let Some(chooser) = self.session.gestures.chooser() else {
             return;
         };
-        let mut selected = self.session.selection.iter();
-        let alone = matches!((selected.next(), selected.next()), (Some(&tile), None) if tile == chooser.tile);
-        if !alone || self.session.learn.is_on() {
+        if alone != Some(chooser.tile) || self.session.learn.is_on() {
             self.session.gestures.close_chooser();
         }
     }

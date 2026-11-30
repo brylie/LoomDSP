@@ -38,15 +38,38 @@ pub struct Chooser {
     pub source: usize,
 }
 
+/// What marked a row as edited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Edited {
+    /// The parameter `index` of `module` changed, from the inspector, a
+    /// knob on the tile, or an output dropped on its row.
+    Param(Param),
+    /// A part of this row was pressed, or an assignment was made on it.
+    Row(loom_ui_core::UiId),
+}
+
+/// The marks on the selected tile's inspector rows, which choose the
+/// parameter the assignment chooser opens on (visual-system.md, The
+/// inspector, the assignment chooser).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RowMarks {
+    /// The tile they were made on, the one selected alone then.
+    pub tile: Option<u32>,
+    /// The row last edited since the tile was selected.
+    pub edited: Option<Edited>,
+    /// The row that last had the keyboard focus. It counts only while no
+    /// row was edited since the tile was selected.
+    pub focused: Option<loom_ui_core::UiId>,
+}
+
 /// The modulation gestures in progress. At most one of each.
 #[derive(Debug, Default)]
 pub struct Gestures {
     /// The assignment chooser, while it is open.
     chooser: Option<Chooser>,
-    /// The inspector row that last had the keyboard focus, or that the
-    /// player last pressed, edited, or dropped on: the parameter the
-    /// chooser opens on.
-    last_row: Option<loom_ui_core::UiId>,
+    /// The inspector rows of the selected tile that the chooser may open
+    /// on: the last one edited, and the last one that had the focus.
+    rows: RowMarks,
     /// The output being dragged toward the inspector.
     assign_drag: Option<AssignDrag>,
     /// The inspector row under that drag, if it can take it.
@@ -74,16 +97,32 @@ impl Gestures {
         self.chooser = None;
     }
 
-    /// The inspector row the chooser opens on, if one had the focus or an
-    /// edit.
-    pub fn last_row(&self) -> Option<&loom_ui_core::UiId> {
-        self.last_row.as_ref()
+    /// The marks on the selected tile's rows, for the chooser to open on.
+    pub fn rows(&self) -> &RowMarks {
+        &self.rows
     }
 
-    /// Notes that the row `row`, or a part inside it, had the focus or an
-    /// edit.
-    pub fn note_row(&mut self, row: loom_ui_core::UiId) {
-        self.last_row = Some(row);
+    /// Starts the marks again when the selected tile is not the one they
+    /// were made on: nothing on a tile is edited until it is selected.
+    pub fn follow_selection(&mut self, tile: Option<u32>) {
+        if self.rows.tile != tile {
+            self.rows = RowMarks {
+                tile,
+                ..RowMarks::default()
+            };
+        }
+    }
+
+    /// Notes an edit on a row: its value changed, its control was pressed,
+    /// a knob on the tile turned it, or an output was dropped on it.
+    pub fn note_edit(&mut self, edit: Edited) {
+        self.rows.edited = Some(edit);
+    }
+
+    /// Notes that the row `row`, or a part inside it, took the keyboard
+    /// focus.
+    pub fn note_focus(&mut self, row: loom_ui_core::UiId) {
+        self.rows.focused = Some(row);
     }
 
     /// The output drag in progress.

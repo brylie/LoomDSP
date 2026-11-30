@@ -70,7 +70,7 @@ fn one_add_modulation_button_follows_the_parameters() {
     assert!(options.open.is_none());
 }
 
-/// The chooser opens on the row that last had the keyboard focus, with the
+/// The chooser opens on the row whose field was last pressed, with the
 /// focus on its parameter list and the button reading Cancel; Tab moves
 /// from Cancel to the parameter list and on to the source list, and
 /// Shift+Tab back; Up and Down move the choice, and the source list
@@ -88,7 +88,7 @@ fn the_chooser_opens_on_the_last_row_and_moves_by_its_keys() {
     ui.redraw();
     click(&mut ui, &button_id(4));
     let open = add(&ui).open.expect("the chooser opens");
-    assert_eq!(open.param, resonance, "on the row that last had the focus");
+    assert_eq!(open.param, resonance, "on the row last pressed");
     assert_eq!(ui.runtime().focused(), Some(&param_list_id(4)));
     let tree = ui.a11y_tree();
     let button = tree.node_by_id(&button_id(4));
@@ -112,6 +112,149 @@ fn the_chooser_opens_on_the_last_row_and_moves_by_its_keys() {
     ui.tap(Key::Tab, Modifiers::SHIFT);
     ui.redraw();
     assert_eq!(ui.runtime().focused(), Some(&button_id(4)), "Cancel, before the lists");
+}
+
+/// The place in the SVF's parameter list of the row labelled `label`.
+fn param_at(ui: &Ui, label: &str) -> usize {
+    add(ui)
+        .params
+        .iter()
+        .position(|p| p.label == label)
+        .unwrap_or_else(|| panic!("{label} takes assignments"))
+}
+
+/// Tab until the **Add modulation…** button has the focus.
+fn tab_to_button(ui: &mut Ui) {
+    for _ in 0..60 {
+        if ui.runtime().focused() == Some(&button_id(4)) {
+            return;
+        }
+        tap(ui, Key::Tab);
+    }
+    panic!("Tab never reached the button");
+}
+
+/// An edited row outlasts the focus moving on: Cutoff's value changed in
+/// its field, then Tab passes the rows after it to the button, and Enter
+/// opens the chooser on Cutoff. Escape and Enter again keep it, since the
+/// button and the lists mark no row.
+#[test]
+fn the_chooser_opens_on_the_row_last_edited() {
+    let mut ui = svf();
+    let cutoff = param_at(&ui, "Cutoff");
+    let index = add(&ui).params[cutoff].index;
+    assert!(
+        add(&ui).params.len() > cutoff + 1,
+        "a row after Cutoff, which Tab passes"
+    );
+    ui.type_a_value(4, index, "800");
+    tab_to_button(&mut ui);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(cutoff), "the edited row");
+    tap(&mut ui, Key::Escape);
+    assert!(add(&ui).open.is_none());
+    assert_eq!(ui.runtime().focused(), Some(&button_id(4)));
+    tap(&mut ui, Key::Enter);
+    assert_eq!(
+        add(&ui).open.map(|open| open.param),
+        Some(cutoff),
+        "still the edited row"
+    );
+}
+
+/// A knob turned on the tile edits its row: the chooser opens on Cutoff,
+/// though Resonance's field was the last focused.
+#[test]
+fn a_knob_turned_on_the_tile_marks_its_row() {
+    let mut ui = svf();
+    let cutoff = param_at(&ui, "Cutoff");
+    let resonance = param_at(&ui, "Resonance");
+    let row = add(&ui).params[resonance].row.clone();
+    ui.focus(&ids::part(&row, "value"));
+    let widget = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(4))
+        .expect("the SVF")
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.binds("cutoff"))
+        .expect("a Cutoff knob");
+    ui.send(AppMessage::Canvas(CanvasEvent::SetControl {
+        module: 4,
+        widget,
+        part: loom_canvas::ControlPart::Main,
+        position: 0.3,
+    }));
+    ui.redraw();
+    click(&mut ui, &button_id(4));
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(cutoff));
+}
+
+/// An output dropped on a row edits it: the chooser opens on that row.
+#[test]
+fn a_drop_on_a_row_marks_it() {
+    let mut ui = svf();
+    let resonance = param_at(&ui, "Resonance");
+    let option = add(&ui).params[resonance].clone();
+    let source = {
+        let graph = ui.app().session.controller.graph();
+        let level = ui.app().session.hierarchy.level_of(ModuleId(4));
+        crate::modulation::sources(graph)
+            .into_iter()
+            .find(|s| s.module != ModuleId(4) && ui.app().session.hierarchy.level_of(s.module) == level)
+            .expect("an output at this level")
+    };
+    let from = loom_canvas::PortRef {
+        module: source.module.0,
+        output: true,
+        index: source.port,
+    };
+    let at = ui.runtime().bounds(&option.row).expect("Resonance's row").center();
+    ui.send(AppMessage::Canvas(CanvasEvent::AssignDrag {
+        from,
+        start: at,
+        at: Some(at),
+        zoom: 1.0,
+    }));
+    ui.send(AppMessage::Canvas(CanvasEvent::AssignDrop { from, at: Some(at) }));
+    ui.redraw();
+    assert!(crate::modulation::exists(
+        ui.app().session.controller.graph(),
+        source,
+        ModuleId(option.module),
+        option.index
+    ));
+    click(&mut ui, &button_id(4));
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(resonance));
+}
+
+/// With no row edited since the tile was selected, the row that last had
+/// the keyboard focus is the one: Shift+Tab from the button into a row,
+/// then Tab back and Enter. The button's press and Escape mark nothing.
+#[test]
+fn with_no_edit_the_last_focused_row_is_chosen() {
+    let mut ui = svf();
+    click(&mut ui, &button_id(4));
+    tap(&mut ui, Key::Escape);
+    assert_eq!(ui.runtime().focused(), Some(&button_id(4)));
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    ui.redraw();
+    let part = ui.runtime().focused().expect("a part of a row").clone();
+    let expected = add(&ui)
+        .params
+        .iter()
+        .position(|p| part.is_under(&p.row))
+        .unwrap_or_else(|| panic!("{part} is in a row that takes assignments"));
+    assert_ne!(expected, 0, "a row other than the first, which is the default");
+    assert!(ui.app().session.gestures.rows().edited.is_none(), "nothing edited");
+    tab_to_button(&mut ui);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(expected));
 }
 
 /// With no row focused or edited, the chooser opens on the first parameter.
