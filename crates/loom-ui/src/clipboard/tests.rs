@@ -436,17 +436,19 @@ impl Native for Scripted {
 /// held on Windows would.
 #[test]
 fn the_system_backend_opens_again_after_a_failed_write() {
-    *OPENS.lock().unwrap() = vec![false, true, true];
+    *OPENS.lock().unwrap() = vec![false, true, true, false];
     let mut system = System::<Scripted>::default();
     assert_eq!(system.get(), ClipboardText::Refused, "it could not open");
     assert_eq!(system.get(), ClipboardText::Empty, "opened, with nothing on it");
-    system.set("osc".to_owned());
+    assert!(system.set("osc".to_owned()), "the write is taken");
     assert_eq!(system.get(), ClipboardText::Text("osc".to_owned()));
     system.clipboard.as_mut().unwrap().fail_writes = true;
-    system.set("filter".to_owned());
+    assert!(!system.set("filter".to_owned()), "the write is refused");
     assert!(system.clipboard.is_none(), "a failed write lets the handle go");
     assert_eq!(system.get(), ClipboardText::Empty, "and the next use opens another");
-    assert!(OPENS.lock().unwrap().is_empty(), "three opens, as scripted");
+    system.clipboard = None;
+    assert!(!system.set("vca".to_owned()), "a write that cannot open is refused");
+    assert!(OPENS.lock().unwrap().is_empty(), "four opens, as scripted");
 }
 
 /// What a pipe read gave becomes a `ClipboardText`: UTF-8 is text, no bytes

@@ -562,24 +562,23 @@ where
         let window = live.runtime.window();
         let (app, panels) = live.runtime.parts();
         let layers = &mut self.layers;
-        let drawn = live
-            .gpu
-            .frame(window.size, window.scale, &live.window, Instant::now(), |frame| {
-                layers.draw(
-                    Parts {
-                        app,
-                        waker: &waker,
-                        window,
-                        panels,
-                    },
-                    frame,
-                );
-            });
+        let now = Instant::now();
+        let drawn = live.gpu.frame(window.size, window.scale, &live.window, now, |frame| {
+            layers.draw(
+                Parts {
+                    app,
+                    waker: &waker,
+                    window,
+                    panels,
+                },
+                frame,
+            );
+        });
         // What the app hears of its graphics, and the title's note while
         // they are not drawing, which the system draws (section 2, rule 12).
-        let news = live.gpu.take_news();
+        let news = live.gpu.recovery.take_news();
         if !news.is_empty() {
-            self.driver.title_note(live.gpu.title_note());
+            self.driver.title_note(live.gpu.recovery.title_note());
             for graphics in news {
                 self.turn(
                     event_loop,
@@ -654,8 +653,7 @@ where
             }
             // A try to make a lost device again is due: a frame makes it.
             if let Some(live) = self.live.as_ref()
-                && live.gpu.next_try().is_some()
-                && live.gpu.rebuild_due(Instant::now())
+                && live.gpu.recovery.next_try().is_some_and(|at| at <= Instant::now())
             {
                 live.window.request_redraw();
             }
@@ -716,7 +714,7 @@ where
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        let retry = self.live.as_ref().and_then(|live| live.gpu.next_try());
+        let retry = self.live.as_ref().and_then(|live| live.gpu.recovery.next_try());
         event_loop.set_control_flow(steps::control_flow(steps::wait_for_retry(self.pacing.wait(), retry)));
     }
 }

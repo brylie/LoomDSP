@@ -64,6 +64,17 @@ impl From<&wgpu::SurfaceError> for FrameError {
     }
 }
 
+/// What the shell does before it draws a frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Before {
+    /// Draw on the device it has.
+    Draw,
+    /// The device is lost and the next try is not due: draw nothing.
+    Skip,
+    /// The device is lost and a try is due: make a new one first.
+    Remake,
+}
+
 /// What the shell does after a failed frame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Step {
@@ -94,6 +105,8 @@ pub(crate) struct Recovery {
     generation: u64,
     /// What the app was last told, until the first good frame.
     told: Option<Graphics>,
+    /// What the app is to hear, oldest first, until the shell takes it.
+    news: Vec<Graphics>,
 }
 
 impl Recovery {
@@ -103,6 +116,7 @@ impl Recovery {
         self.generation
     }
 
+    #[cfg(test)]
     /// Whether the device is lost and no new one has drawn yet.
     pub(crate) fn lost(&self) -> bool {
         self.lost
@@ -113,11 +127,35 @@ impl Recovery {
         self.next_try.filter(|_| self.lost)
     }
 
+    /// Before a frame at `now`: `lost_now` says wgpu's callback reported a
+    /// loss since the last frame. Draw, skip while the next try is not due,
+    /// or make a new device first.
+    pub(crate) fn before_frame(&mut self, lost_now: bool, now: Instant) -> Before {
+        if lost_now {
+            self.device_lost();
+        }
+        if !self.lost {
+            Before::Draw
+        } else if self.rebuild_due(now) {
+            Before::Remake
+        } else {
+            Before::Skip
+        }
+    }
+
+    /// A try at `now` to make a new device ended, `made` or not. Returns
+    /// whether the frame can be drawn on it.
+    pub(crate) fn remade(&mut self, made: bool, now: Instant) -> bool {
+        self.rebuilt(made, now);
+        made
+    }
+
     /// A frame failed with `error`: what to do next. A surface lost again
     /// right after it was set up, or the third failed frame in a row, is a
-    /// lost device. A timeout is skipped and not counted.
+    /// lost device, which the app hears of. A timeout is skipped and not
+    /// counted.
     pub(crate) fn frame_failed(&mut self, error: FrameError) -> Step {
-        match error {
+        let step = match error {
             FrameError::Outdated => Step::Reconfigure,
             FrameError::Lost if !self.reconfigured => {
                 self.reconfigured = true;
@@ -133,16 +171,25 @@ impl Recovery {
                     Step::Skip
                 }
             }
+        };
+        if step == Step::Rebuild {
+            self.device_lost();
         }
+        step
     }
 
     /// The device is lost: by wgpu's callback, or by [`Step::Rebuild`].
-    /// Returns what to tell the app, the first time.
-    pub(crate) fn device_lost(&mut self) -> Option<Graphics> {
+    /// The app hears it the first time.
+    pub(crate) fn device_lost(&mut self) {
         self.lost = true;
         self.failed = 0;
         self.reconfigured = false;
-        self.tell(Graphics::Restarting)
+        self.tell(Graphics::Restarting);
+    }
+
+    /// What the app is to hear since the last call, oldest first.
+    pub(crate) fn take_news(&mut self) -> Vec<Graphics> {
+        std::mem::take(&mut self.news)
     }
 
     /// Whether a new device should be made now, at `now`.
@@ -152,28 +199,30 @@ impl Recovery {
 
     /// A try to make a new device at `now` ended, `made` or not. A new
     /// device moves the generation on; a failed try waits longer for the
-    /// next. Returns what to tell the app.
-    pub(crate) fn rebuilt(&mut self, made: bool, now: Instant) -> Option<Graphics> {
+    /// next, and the app hears of the first.
+    pub(crate) fn rebuilt(&mut self, made: bool, now: Instant) {
         if made {
             self.generation += 1;
             self.tries = 0;
             self.next_try = None;
-            return None;
+            return;
         }
         self.tries += 1;
         self.next_try = Some(now + retry_wait(self.tries));
-        self.tell(Graphics::Failed)
+        self.tell(Graphics::Failed);
     }
 
-    /// A frame was shown. Returns what to tell the app: that graphics are
-    /// back, when it had heard they were not.
-    pub(crate) fn frame_shown(&mut self) -> Option<Graphics> {
+    /// A frame was shown. The app hears that graphics are back, when it had
+    /// heard they were not.
+    pub(crate) fn frame_shown(&mut self) {
         self.failed = 0;
         self.reconfigured = false;
         self.lost = false;
         self.tries = 0;
         self.next_try = None;
-        self.told.take().map(|_| Graphics::Restored)
+        if self.told.take().is_some() {
+            self.news.push(Graphics::Restored);
+        }
     }
 
     /// The note the window's title carries now, if any.
@@ -185,13 +234,12 @@ impl Recovery {
         }
     }
 
-    /// Records that the app is told `news`, if it was not already.
-    fn tell(&mut self, news: Graphics) -> Option<Graphics> {
-        if self.told == Some(news) {
-            return None;
+    /// Tells the app `news`, if it was not told already.
+    fn tell(&mut self, news: Graphics) {
+        if self.told != Some(news) {
+            self.told = Some(news);
+            self.news.push(news);
         }
-        self.told = Some(news);
-        Some(news)
     }
 }
 

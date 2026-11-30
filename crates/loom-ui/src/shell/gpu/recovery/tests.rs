@@ -25,7 +25,8 @@ fn a_surface_lost_again_right_after_setup_is_a_lost_device() {
 
     let mut recovery = Recovery::default();
     assert_eq!(recovery.frame_failed(FrameError::Lost), Step::Reconfigure);
-    assert_eq!(recovery.frame_shown(), None, "nothing was said");
+    recovery.frame_shown();
+    assert!(recovery.take_news().is_empty(), "nothing was said");
     assert_eq!(recovery.frame_failed(FrameError::Lost), Step::Reconfigure);
 }
 
@@ -47,6 +48,7 @@ fn the_third_failed_frame_in_a_row_is_a_lost_device_and_timeouts_never_count() {
     recovery.frame_failed(FrameError::Other);
     recovery.frame_failed(FrameError::Other);
     recovery.frame_shown();
+    assert!(recovery.take_news().is_empty());
     assert_eq!(
         recovery.frame_failed(FrameError::Other),
         Step::Skip,
@@ -61,22 +63,42 @@ fn the_third_failed_frame_in_a_row_is_a_lost_device_and_timeouts_never_count() {
 fn a_new_device_moves_the_generation_on_and_its_first_frame_clears_the_note() {
     let now = Instant::now();
     let mut recovery = Recovery::default();
-    assert_eq!(recovery.device_lost(), Some(Graphics::Restarting));
-    assert_eq!(recovery.device_lost(), None, "told once");
+    assert_eq!(recovery.before_frame(false, now), Before::Draw, "nothing lost");
+    assert_eq!(
+        recovery.before_frame(true, now),
+        Before::Remake,
+        "wgpu said it was lost"
+    );
+    recovery.device_lost();
+    assert_eq!(recovery.take_news(), [Graphics::Restarting], "told once");
     assert_eq!(recovery.title_note(), Some(RESTARTING_NOTE));
-    assert!(recovery.rebuild_due(now));
-    assert_eq!(recovery.rebuilt(true, now), None);
+    assert!(recovery.remade(true, now));
     assert_eq!(recovery.generation(), 1);
     assert_eq!(recovery.title_note(), Some(RESTARTING_NOTE), "until a frame shows");
-    assert_eq!(recovery.frame_shown(), Some(Graphics::Restored));
+    recovery.frame_shown();
+    assert_eq!(recovery.take_news(), [Graphics::Restored]);
     assert_eq!(recovery.title_note(), None);
     assert!(!recovery.lost());
-    assert_eq!(recovery.frame_shown(), None, "said once");
+    assert_eq!(recovery.before_frame(false, now), Before::Draw);
+    recovery.frame_shown();
+    assert!(recovery.take_news().is_empty(), "said once");
+}
+
+/// A frame that fails into a lost device tells the app, and the next frame
+/// makes a new device at once.
+#[test]
+fn a_failed_frame_that_loses_the_device_remakes_it_next() {
+    let now = Instant::now();
+    let mut recovery = Recovery::default();
+    recovery.frame_failed(FrameError::Lost);
+    assert_eq!(recovery.frame_failed(FrameError::Lost), Step::Rebuild);
+    assert_eq!(recovery.take_news(), [Graphics::Restarting]);
+    assert_eq!(recovery.before_frame(false, now), Before::Remake);
 }
 
 /// A device that cannot be made is tried again after 1, 2, 4, 8, and 16
-/// seconds, then every 30. The app hears that it failed once, and the
-/// title says so.
+/// seconds, then every 30, and the frames between are skipped. The app
+/// hears that it failed once, and the title says so.
 #[test]
 fn a_device_that_cannot_be_made_is_tried_again_later_and_later() {
     let start = Instant::now();
@@ -85,22 +107,32 @@ fn a_device_that_cannot_be_made_is_tried_again_later_and_later() {
     let mut now = start;
     let mut waits = Vec::new();
     for attempt in 0..7 {
-        assert!(recovery.rebuild_due(now), "try {attempt} is due");
-        let told = recovery.rebuilt(false, now);
-        assert_eq!(told, (attempt == 0).then_some(Graphics::Failed));
+        assert_eq!(
+            recovery.before_frame(false, now),
+            Before::Remake,
+            "try {attempt} is due"
+        );
+        assert!(!recovery.remade(false, now));
         let next = recovery.next_try().expect("a next try");
-        assert!(
-            !recovery.rebuild_due(next - Duration::from_millis(1)),
+        assert_eq!(
+            recovery.before_frame(false, next - Duration::from_millis(1)),
+            Before::Skip,
             "not before its time"
         );
         waits.push((next - now).as_secs());
         now = next;
     }
     assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30]);
+    assert_eq!(
+        recovery.take_news(),
+        [Graphics::Restarting, Graphics::Failed],
+        "each once"
+    );
     assert_eq!(recovery.title_note(), Some(FAILED_NOTE));
     assert_eq!(recovery.generation(), 0, "no device was made");
-    assert_eq!(recovery.rebuilt(true, now), None);
-    assert_eq!(recovery.frame_shown(), Some(Graphics::Restored));
+    assert!(recovery.remade(true, now));
+    recovery.frame_shown();
+    assert_eq!(recovery.take_news(), [Graphics::Restored]);
     assert_eq!(recovery.next_try(), None);
 }
 

@@ -19,9 +19,8 @@
 use super::Frame;
 use super::pacing::Drawn;
 use crate::effect::Image;
-use crate::event::Graphics;
 use loom_ui_core::Size;
-use recovery::{FrameError, Recovery, Step};
+use recovery::{Before, FrameError, Recovery, Step};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -87,10 +86,9 @@ pub(crate) struct Gpu {
     /// Set by wgpu's device-lost callback, for a loss the shell did not
     /// cause.
     lost: Arc<AtomicBool>,
-    /// How drawing has failed lately, and when a new device is due.
-    recovery: Recovery,
-    /// What the app is to hear about its graphics, oldest first.
-    news: Vec<Graphics>,
+    /// How drawing has failed lately, when a new device is due, and what
+    /// the app is to hear of it.
+    pub(crate) recovery: Recovery,
 }
 
 /// The instance for every backend wgpu was built with, unless
@@ -199,7 +197,6 @@ impl Gpu {
             instance,
             lost,
             recovery: Recovery::default(),
-            news: Vec::new(),
         };
         gpu.configure();
         Ok(gpu)
@@ -235,17 +232,17 @@ impl Gpu {
         now: Instant,
         draw: impl FnOnce(&Frame<'_>),
     ) -> Drawn {
-        if self.lost.swap(false, Ordering::Acquire) {
-            self.news.extend(self.recovery.device_lost());
-        }
-        if self.recovery.lost() {
-            if !self.recovery.rebuild_due(now) {
-                return Drawn::Skipped;
-            }
-            let made = self.remake().is_ok();
-            self.news.extend(self.recovery.rebuilt(made, now));
-            if !made {
-                return Drawn::Skipped;
+        match self
+            .recovery
+            .before_frame(self.lost.swap(false, Ordering::Acquire), now)
+        {
+            Before::Draw => {}
+            Before::Skip => return Drawn::Skipped,
+            Before::Remake => {
+                let made = self.remake().is_ok();
+                if !self.recovery.remade(made, now) {
+                    return Drawn::Skipped;
+                }
             }
         }
         let size = window.inner_size();
@@ -260,10 +257,7 @@ impl Gpu {
                     return Drawn::Retry;
                 }
                 Step::Skip => return Drawn::Skipped,
-                Step::Rebuild => {
-                    self.news.extend(self.recovery.device_lost());
-                    return Drawn::Retry;
-                }
+                Step::Rebuild => return Drawn::Retry,
             },
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -279,7 +273,7 @@ impl Gpu {
         });
         window.pre_present_notify();
         texture.present();
-        self.news.extend(self.recovery.frame_shown());
+        self.recovery.frame_shown();
         Drawn::Shown
     }
 
@@ -306,27 +300,6 @@ impl Gpu {
         self.lost = lost;
         self.configure();
         Ok(())
-    }
-
-    /// What the app is to hear about its graphics since the last call,
-    /// oldest first.
-    pub fn take_news(&mut self) -> Vec<Graphics> {
-        std::mem::take(&mut self.news)
-    }
-
-    /// The note the window's title carries while graphics are not drawing.
-    pub fn title_note(&self) -> Option<&'static str> {
-        self.recovery.title_note()
-    }
-
-    /// When the next try to make a lost device is due, if one waits.
-    pub fn next_try(&self) -> Option<Instant> {
-        self.recovery.next_try()
-    }
-
-    /// Whether a lost device should be made again now, at `now`.
-    pub fn rebuild_due(&self, now: Instant) -> bool {
-        self.recovery.rebuild_due(now)
     }
 }
 

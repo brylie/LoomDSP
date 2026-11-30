@@ -200,3 +200,27 @@ fn a_capture_waits_for_the_first_frame() {
     assert_eq!(due_captures(true, &mut captures), [1, 2]);
     assert!(captures.is_empty());
 }
+
+/// The driver keeps the app's last title, so the note for lost graphics is
+/// added after it and taken away again, and a note that does not change
+/// sets nothing (ui-layer.md, section 2, rule 12).
+#[test]
+fn the_title_note_goes_after_the_apps_title() {
+    let mut driver = driver();
+    driver.window(&WindowSpec {
+        title: "Subtractive - LoomDSP".into(),
+        min_size: None,
+    });
+    assert_eq!(driver.title, "Subtractive - LoomDSP");
+    driver.title_note(Some(gpu::recovery::RESTARTING_NOTE));
+    assert_eq!(driver.note, Some(gpu::recovery::RESTARTING_NOTE));
+    driver.title_note(Some(gpu::recovery::RESTARTING_NOTE));
+    driver.title_note(None);
+    assert_eq!(driver.note, None);
+}
+
+/// A write answer is shown in debug output by name only.
+#[test]
+fn a_write_answer_debugs_by_name() {
+    assert_eq!(format!("{:?}", crate::Written::new(|_| {})), "Written");
+}

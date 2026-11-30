@@ -218,3 +218,22 @@ fn param_and_exposed_prefixes_name_one_kind() {
     let error = find(graph, h, svf, "exposed:cutoff").unwrap_err();
     assert!(error.contains("use `param:cutoff`"), "{error}");
 }
+
+/// Every display kind has its own word, and a control has none of a
+/// display's (ui-layer.md, section 4, rule 2).
+#[test]
+fn every_display_kind_has_its_word() {
+    let kinds = [
+        (WidgetKind::Light, "light"),
+        (WidgetKind::Readout { width: 3 }, "readout"),
+        (WidgetKind::Meter, "meter"),
+        (WidgetKind::Scope, "scope"),
+        (WidgetKind::LevelHistory, "level_history"),
+        (WidgetKind::Spectrum, "spectrum"),
+        (WidgetKind::XyScope { y: "y" }, "xy_scope"),
+        (WidgetKind::Knob, "control"),
+    ];
+    for (kind, word) in kinds {
+        assert_eq!(display_word(&kind), word, "{kind:?}");
+    }
+}
