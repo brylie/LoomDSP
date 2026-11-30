@@ -25,6 +25,9 @@ pub(crate) struct AppLayers {
     /// waits for one, so each step is drawn before the next (control
     /// channel, Pointer commands).
     stepped: bool,
+    /// The toolbar's widest set was measured and sent to the app
+    /// (`Message::ToolbarMeasured`), which happens once.
+    measured: bool,
 }
 
 impl AppLayers {
@@ -34,6 +37,7 @@ impl AppLayers {
             painter: None,
             text: RefCell::new(Typesetter::new()),
             stepped: false,
+            measured: false,
         }
     }
 }
@@ -73,11 +77,20 @@ impl Layers<App> for AppLayers {
         self.drawn(frame.capture);
     }
 
-    /// The control channel's scripted input, one step a report, each after
-    /// the last one's frame, as a pointer and a keyboard give theirs
-    /// (`pointer.rs`). A scripted press outside the cable jump list closes
-    /// it first, as a real one does.
+    /// The toolbar's measured width, once, and the control channel's
+    /// scripted input, one step a report, each after the last one's frame,
+    /// as a pointer and a keyboard give theirs (`pointer.rs`). A scripted
+    /// press outside the cable jump list closes it first, as a real one
+    /// does.
     fn report(&mut self, parts: Parts<'_, App>) -> Report {
+        // The window's minimum width follows the toolbar's widest set as
+        // this typesetter measures it, since system fonts differ
+        // (visual-system.md, Toolbar, the window's minimum size).
+        if !self.measured {
+            self.measured = true;
+            let width = parts.app.widest_toolbar(&mut *self.text.borrow_mut());
+            parts.waker.send(crate::Message::ToolbarMeasured(width));
+        }
         let input = if self.stepped {
             Vec::new()
         } else {

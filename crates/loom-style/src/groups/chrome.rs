@@ -200,8 +200,9 @@ crate::group! {
 crate::group! {
     /// The window's minimum size (visual-system.md, Toolbar).
     pub struct Window {
-        /// The narrowest the window gets: the toolbar's widest set of
-        /// buttons, inside a sub-patch, beside the title at its least.
+        /// The floor of the window's least width. The app measures the
+        /// toolbar's widest set of buttons, inside a sub-patch, beside the
+        /// title at its least, and takes the larger: system fonts differ.
         min_width: Size,
         /// The lowest the window gets: the toolbar, the breadcrumb, the
         /// stats bar, and some canvas.

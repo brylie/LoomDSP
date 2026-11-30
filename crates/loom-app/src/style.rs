@@ -101,8 +101,9 @@ pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
 /// cut, with all of it in its hover text.
 pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;
 
-/// The window's minimum size, at which the whole toolbar fits in one row
-/// inside a sub-patch (visual-system.md, Toolbar).
+/// The floor of the window's minimum size. The width the window keeps is
+/// the larger of this and the toolbar's measured widest set
+/// (`App::window`, visual-system.md, Toolbar).
 pub const WINDOW_MIN: loom_ui_core::Size =
     loom_ui_core::Size::new(DARK.chrome.window.min_width, DARK.chrome.window.min_height);
 

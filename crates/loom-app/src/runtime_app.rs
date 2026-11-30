@@ -233,10 +233,17 @@ impl loom_ui::App for App {
         (stop != self.focus).then(|| Message::FocusMoved(stop))
     }
 
+    /// The window's title and its minimum size: the token floor, widened
+    /// to the toolbar's widest set once that is measured, since system
+    /// fonts differ (visual-system.md, Toolbar, the window's minimum size).
     fn window(&self) -> WindowSpec {
+        let floor = crate::style::WINDOW_MIN;
         WindowSpec {
             title: self.title(),
-            min_size: Some(crate::style::WINDOW_MIN),
+            min_size: Some(loom_ui_core::Size::new(
+                self.toolbar_width.map_or(floor.width, |width| width.max(floor.width)),
+                floor.height,
+            )),
         }
     }
 

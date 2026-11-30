@@ -730,7 +730,8 @@ fn long_named() -> (crate::recovery::tests::TempDir, crate::ui_test::Ui) {
 #[test]
 fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
     let (_dir, mut ui) = long_named();
-    let min = crate::style::WINDOW_MIN;
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    assert!(min.width >= crate::style::WINDOW_MIN.width, "never under the floor");
     for inside in [false, true] {
         if inside {
             ui.send(crate::Message::OpenLevel(loom_patch::ModulePath::top(2)));
@@ -779,13 +780,16 @@ fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
 }
 
 /// The window cannot be made smaller than its minimum: the app gives the
-/// window that size as its least, and the window keeps to it.
+/// window the toolbar's measured width, never under the token floor, and
+/// the floor's height, as its least, and the window keeps to it.
 #[test]
 fn the_window_has_its_minimum_size() {
     let ui = crate::ui_test::Ui::open("subtractive.ron");
     let spec = loom_ui::App::window(ui.app());
-    assert_eq!(spec.min_size, Some(crate::style::WINDOW_MIN));
-    let min = crate::style::WINDOW_MIN;
-    let floor = crate::style::TOOLBAR_HEIGHT + crate::style::BREADCRUMB_HEIGHT + crate::style::STATS_BAR_HEIGHT;
-    assert!(min.height > floor, "room for the bars and some canvas");
+    let min = spec.min_size.expect("a minimum size");
+    let floor = crate::style::WINDOW_MIN;
+    assert_eq!(min.height, floor.height);
+    assert!(min.width >= floor.width, "the measured width, never under the floor");
+    let bars = crate::style::TOOLBAR_HEIGHT + crate::style::BREADCRUMB_HEIGHT + crate::style::STATS_BAR_HEIGHT;
+    assert!(min.height > bars, "room for the bars and some canvas");
 }

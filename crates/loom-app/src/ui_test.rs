@@ -427,6 +427,13 @@ impl Ui {
             copy: None,
             draws_asked: 0,
         };
+        // The window measures the toolbar's widest set with its typesetter
+        // before its first frame (`AppLayers::report`); the harness does the
+        // same with its own, so the first turn sets the window's minimum.
+        let width = ui.runtime.app().widest_toolbar(&mut *ui.text.borrow_mut());
+        ui.quiet.store(true, Ordering::SeqCst);
+        ui.runtime.waker().send(Message::ToolbarMeasured(width));
+        ui.quiet.store(false, Ordering::SeqCst);
         // The first turn builds the view and reads the first deadline, such
         // as the crash recovery question (autosave.md, Crash recovery); the
         // first frame places the canvas, which then frames the patch.
