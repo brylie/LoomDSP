@@ -760,7 +760,7 @@ impl CanvasRenderer {
     ///
     /// Each kind of data uploads only when its own key changes: the scene
     /// by its generation, the controls and the traces by theirs, each with
-    /// the style ([`BuildKey`], [`needs_upload`]), and the
+    /// the style (`BuildKey`, `needs_upload`), and the
     /// overlay when its bytes differ. Pan and zoom write only the globals
     /// (ADR-0010).
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &CanvasFrame, target: Target) {

@@ -9,7 +9,7 @@
 //! (FR-PANEL-06).
 //!
 //! - Every token has a path and a kind, and [`Style::visit`] walks them all
-//!   ([`group`] says how a group is written).
+//!   ([`mod@group`] says how a group is written).
 //! - A colour made from other tokens is a named function on [`Style`]
 //!   ([`colours`]), never a mix written where it is drawn.
 //! - [`measure`] holds the WCAG contrast ratio, CIE76 ΔE, and the

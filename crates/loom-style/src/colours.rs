@@ -1,6 +1,6 @@
 //! Colours made from tokens: each a named function on [`Style`], whose
 //! factor is a token or a live value (visual-system.md, How the definition
-//! is built). [`mix`] is private to this crate, so no code outside it can
+//! is built). `mix` is private to this crate, so no code outside it can
 //! write a mix where a colour is drawn; the compiler enforces it.
 
 use crate::Style;

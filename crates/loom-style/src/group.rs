@@ -1,4 +1,4 @@
-//! How a group of tokens is written: one declarative macro, [`group!`],
+//! How a group of tokens is written: one declarative macro, [`group!`](crate::group!),
 //! gives each group its struct and the visitor that walks it, from one
 //! list of fields, so no field can be added without both
 //! (visual-system.md, How the definition is built).
@@ -145,7 +145,7 @@ impl std::fmt::Display for Path {
 /// The function [`Group::visit_in`] calls once for each token.
 pub type Visitor<'a> = dyn FnMut(&Path, Kind, Value) + 'a;
 
-/// A group of tokens: a struct [`group!`] wrote.
+/// A group of tokens: a struct [`group!`](crate::group!) wrote.
 pub trait Group {
     /// How many tokens the group holds, list items and nested groups'
     /// tokens counted one by one. The field count test compares it with the
