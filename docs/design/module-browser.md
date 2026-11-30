@@ -3,7 +3,7 @@
 A searchable list of module types that adds the chosen module to the canvas, where the user is looking. It is for everyone who builds a patch, and fastest for users who know what they want.
 
 - **Kind:** living specification.
-- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups). The family icon in place of the swatch is Agreed at the M2.5 plan sign-off ([#944](https://github.com/brylie/LoomDSP/issues/944)).
+- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups). The family icon in place of the swatch is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30): a built-in sub-patch's row takes the sub-patch's icon too, and a slot's row, which has no family, keeps the icon's room empty.
 - **Decision behind it:** [ADR-0010](../adr/0010-own-patch-canvas.md) (fast insertion on our own canvas).
 - **Use case and requirements:** FR-CANVAS-03, FR-CANVAS-06, NFR-UX-01, NFR-UX-05.
 - **Prior art:** many node editors open a search box at the pointer when you press a key on the canvas, and add the chosen node there. We use the idea, not any product's layout or wording.
@@ -124,7 +124,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)
 - [ ] The highlighted module's description is shown, and changes as the highlight moves. (manual)
 - [ ] One add is one undo step, and opening or closing the browser adds none. (test)
-- [ ] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's row shows the sub-patch icon; each row's accessible name includes the family word (`ui.a11y_tree()` test).
+- [x] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's row shows the sub-patch icon; each row's accessible name includes the family word (`ui.a11y_tree()` test).
 
 ## Out of scope
 

@@ -12,8 +12,9 @@ crate::group! {
 }
 
 crate::group! {
-    /// The eight swatch colours. Until #944 makes headers neutral, each
-    /// family's header reads one, in `Family::ALL` order.
+    /// The eight swatch colours, the user colours of FR-CANVAS-07. Since
+    /// #944 no header reads one: headers are neutral, and a family shows
+    /// by its icon.
     pub struct SwatchBase {
         /// Red.
         red: Colour,

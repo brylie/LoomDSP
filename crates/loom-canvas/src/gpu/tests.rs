@@ -579,3 +579,118 @@ fn every_header_is_neutral() {
     assert_eq!(sources, interface, "the same for every family");
     assert!(sources.iter().all(|fill| *fill == packed(style.surfaces.header)));
 }
+
+/// Every icon's coverage at `side` physical pixels, with a margin of four
+/// pixels on each side, and the stroke at its width.
+fn icon_cover(icon: loom_style::Icon, side: u32, margin: u32) -> Vec<u8> {
+    let (stroke, fill) = icon;
+    loom_ui::paint::icon_coverage(
+        loom_ui::paint::VectorIcon { stroke, fill },
+        loom_style::Icons::GRID,
+        side,
+        loom_style::DARK.icons.stroke,
+        margin,
+    )
+}
+
+/// The nine family icons, the sub-patch's among them.
+fn family_icons() -> Vec<(&'static str, loom_style::Icon)> {
+    let icons = &loom_style::DARK.icons;
+    vec![
+        ("sources", icons.sources),
+        ("filters_and_effects", icons.filters_and_effects),
+        ("modulation", icons.modulation),
+        ("time_and_rhythm", icons.time_and_rhythm),
+        ("notes_and_pitch", icons.notes_and_pitch),
+        ("logic_and_math", icons.logic_and_math),
+        ("level_and_routing", icons.level_and_routing),
+        ("interface", icons.interface),
+        ("sub_patch", icons.sub_patch),
+    ]
+}
+
+/// Every icon, the triangles included, covers part of its box and nothing
+/// outside it, at 12 and 16 px (visual-system.md, How an icon is drawn).
+#[test]
+fn every_icon_covers_its_box_and_nothing_outside() {
+    let icons = &loom_style::DARK.icons;
+    let mut all = family_icons();
+    all.extend([("warning", icons.warning), ("error", icons.error)]);
+    let margin = 4;
+    for (name, icon) in all {
+        for side in [12, 16] {
+            let across = side + 2 * margin;
+            let cover = icon_cover(icon, side, margin);
+            let mut inside = 0u32;
+            for y in 0..across {
+                for x in 0..across {
+                    let value = cover[(y * across + x) as usize];
+                    let within = (margin..margin + side).contains(&x) && (margin..margin + side).contains(&y);
+                    if within {
+                        inside += u32::from(value > 0);
+                    } else {
+                        assert_eq!(value, 0, "{name} at {side} px reaches ({x}, {y})");
+                    }
+                }
+            }
+            assert!(inside > side, "{name} at {side} px covers part of its box: {inside}");
+        }
+    }
+}
+
+/// The nine family icons are told apart by shape alone: all take the one
+/// icon colour, and at 12 and 16 px no two have the same coverage, and each
+/// pair differs in at least 15% of the pixels either covers (intersection
+/// over union under 0.85; criterion 954).
+#[test]
+fn the_nine_family_icons_differ_by_shape() {
+    for side in [12, 16] {
+        let covers: Vec<_> = family_icons()
+            .into_iter()
+            .map(|(name, icon)| (name, icon_cover(icon, side, 0)))
+            .collect();
+        for (i, (a, first)) in covers.iter().enumerate() {
+            for (b, second) in &covers[i + 1..] {
+                assert_ne!(first, second, "{a} and {b} at {side} px");
+                let (mut both, mut either) = (0u32, 0u32);
+                for (p, q) in first.iter().zip(second) {
+                    both += u32::from(*p > 127 && *q > 127);
+                    either += u32::from(*p > 127 || *q > 127);
+                }
+                let iou = both as f32 / either.max(1) as f32;
+                assert!(iou < 0.85, "{a} and {b} at {side} px: {iou:.2}");
+            }
+        }
+    }
+}
+
+/// The warning's outline triangle and the error's filled one rasterise to
+/// different coverage at 12 and 16 px, and the error's mark is a hole in
+/// its fill: no coverage at the bar's centre, inside the triangle
+/// (criterion 955; the fill is by the even-odd rule).
+#[test]
+fn the_triangles_differ_and_the_errors_mark_is_a_hole() {
+    let icons = &loom_style::DARK.icons;
+    for side in [12u32, 16] {
+        let warning = icon_cover(icons.warning, side, 0);
+        let error = icon_cover(icons.error, side, 0);
+        assert_ne!(warning, error, "{side} px");
+        let filled = |cover: &[u8]| cover.iter().filter(|v| **v > 127).count();
+        assert!(filled(&error) > filled(&warning), "the error is filled at {side} px");
+        // The bar runs from y 6 to 9.5 on the 16 grid, 1.5 wide about x 8.
+        // At 12 and 16 px it is about a pixel wide and lands across two
+        // pixels, so each shows the hole as a dip well under the fill.
+        let scale = side as f32 / loom_style::Icons::GRID;
+        let at = |x: f32, y: f32| error[((y * scale) as u32 * side + (x * scale) as u32) as usize];
+        let bar = at(7.6, 7.75).min(at(8.4, 7.75));
+        assert!(bar < 128, "the mark shows as a hole at {side} px: {bar}");
+        assert!(at(8.0, 12.5) > 191, "the triangle is filled below it at {side} px");
+    }
+    // At three times the 16 px size the bar spans whole pixels, and its
+    // centre has no coverage at all.
+    let side = 48u32;
+    let error = icon_cover(icons.error, side, 0);
+    let scale = side as f32 / loom_style::Icons::GRID;
+    let centre = error[((7.75 * scale) as u32 * side + (8.0 * scale) as u32) as usize];
+    assert_eq!(centre, 0, "the mark's centre is empty");
+}
