@@ -219,6 +219,21 @@ fn param_and_exposed_prefixes_name_one_kind() {
     assert!(error.contains("use `param:cutoff`"), "{error}");
 }
 
+/// A kinded display name keeps a colon in its bound name: only a number
+/// at the end is a count.
+#[test]
+fn a_kinded_name_counts_only_a_number_at_the_end() {
+    let (app, _, meter) = patch();
+    let graph = app.session.controller.graph();
+    let h = &app.session.hierarchy;
+    let history = find(graph, h, meter, "display:level_history:out").unwrap();
+    assert_eq!(find(graph, h, meter, "display:level_history:out:1"), Ok(history));
+    assert!(
+        find(graph, h, meter, "display:level_history:o:ut").is_err(),
+        "`o:ut` is one name, which no display binds"
+    );
+}
+
 /// Every display kind has its own word, and a control has none of a
 /// display's (ui-layer.md, section 4, rule 2).
 #[test]

@@ -2184,9 +2184,6 @@ impl<A: App> Runtime<A> {
         let mut updates = 0;
         redraw |= self.run_batch(batch, now, driver, &mut updates);
         redraw |= self.settle_customs(now, driver, &mut updates);
-        if updates > 0 {
-            self.panels.fields.behind = true;
-        }
         // An element that asked for a frame gets one, once, whatever else
         // the turn did.
         redraw |= self.customs.take_redraw();
@@ -2211,6 +2208,11 @@ impl<A: App> Runtime<A> {
             redraw |= self.settle_customs(now, driver, &mut updates);
         }
         self.counts.updates += updates as u64;
+        // Any update this turn, the notice's included, may have changed a
+        // field's text, which the field takes at the next layout.
+        if updates > 0 {
+            self.panels.fields.behind = true;
+        }
 
         // 4. What changed.
         // Taken first, so any rebuild uses up a stale view. A select's list

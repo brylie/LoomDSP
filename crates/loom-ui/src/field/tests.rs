@@ -422,6 +422,23 @@ fn a_cut_answer_never_overwrites_text_the_app_set_meanwhile() {
     assert_eq!(harness.runtime().field_text(&name()), Some("xyz"));
 }
 
+/// Text the notice of a caret move sets, with no other update in its
+/// turn, wins over a paste that answers before the next layout.
+#[test]
+fn a_paste_never_overwrites_text_a_notice_set() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    harness.send(Message::TextOnNotice("xyz".to_owned()));
+    harness.lay_out(&mut text);
+    let later = harness.runtime().test_paste(name());
+    harness.step(key_in(Key::Home, Modifiers::NONE, None));
+    assert_eq!(harness.app().text, "xyz", "the notice set it");
+    later.give(crate::ClipboardText::Text("p".to_owned()));
+    harness.step(DriverEvent::Woken);
+    assert_eq!(harness.app().text, "xyz", "the paste waits for a layout");
+}
+
 /// A field that is gone, or that focus left, when its cut's answer comes
 /// takes nothing: its text stays when it comes back.
 #[test]
@@ -632,6 +649,8 @@ enum Message {
     ReturnAndFocusAllThenKeep,
     /// The next notice selects all of the field's text.
     SelectOnNotice,
+    /// The next notice sets the app's text.
+    TextOnNotice(String),
     /// Focus the first UI ID, then the second, in one update.
     FocusTwice(UiId, UiId),
     /// What a field reports to a screen reader changed, with the text the
@@ -668,6 +687,9 @@ struct Form {
     /// The next notice that the field's reported text changed selects all
     /// of it, from the notice's own update.
     select_on_notice: bool,
+    /// The next notice sets the app's text to this, from the notice's own
+    /// update.
+    text_on_notice: Option<String>,
     /// Every key pressed that reached the app's shortcuts: nothing took it.
     unclaimed: std::cell::RefCell<Vec<Key>>,
 }
@@ -692,6 +714,9 @@ impl App for Form {
             Message::Changed(text) => {
                 self.log.push("changed".to_owned());
                 self.noticed.push(text);
+                if let Some(text) = self.text_on_notice.take() {
+                    self.text = text;
+                }
                 if self.select_on_notice {
                     self.select_on_notice = false;
                     return Effects::focus_and_select_all(name());
@@ -704,6 +729,7 @@ impl App for Form {
                 return Effects::focus_and_select_all(name());
             }
             Message::SelectOnNotice => self.select_on_notice = true,
+            Message::TextOnNotice(text) => self.text_on_notice = Some(text),
             Message::ReturnAndFocusAllThenKeep => {
                 self.removed = false;
                 return Effects::focus_and_select_all(name()).and(Effects::focus(name()));
@@ -2480,6 +2506,8 @@ fn a_paste_during_a_composition_goes_in_after_it() {
     harness.step(ime_in(preedit("に")));
     assert_eq!(harness.runtime().focused(), Some(&name()), "focus stays on the field");
     asked.give(crate::ClipboardText::Text("x".to_owned()));
+    // The answer waits for the layout after the composition's turn.
+    harness.lay_out(&mut text);
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut text);
     assert_eq!(harness.runtime().focused(), Some(&name()));
@@ -2621,6 +2649,7 @@ fn a_paste_during_a_composition_over_a_selection_replaces_it() {
     let asked = harness.runtime().test_paste(name());
     harness.step(ime_in(preedit("に")));
     asked.give(crate::ClipboardText::Text("x".to_owned()));
+    harness.lay_out(&mut text);
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut text);
     assert_eq!(harness.app().text, "にx");

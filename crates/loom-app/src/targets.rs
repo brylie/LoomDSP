@@ -91,11 +91,15 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
         // `KIND:NAME` names a display of that kind, and `KIND:NAME:N` the
-        // Nth of that kind on one name.
+        // Nth of that kind on one name. Only a number at the end is a
+        // count, so a bound name with a colon in it stays whole.
         let kinded = name.split_once(':').and_then(|(word, rest)| {
-            let (plain, nth) = match rest.split_once(':') {
-                Some((plain, count)) => (plain, count.parse::<usize>().ok()?.checked_sub(1)?),
-                None => (rest, 0),
+            let (plain, nth) = match rest
+                .rsplit_once(':')
+                .map(|(plain, count)| (plain, count.parse::<usize>()))
+            {
+                Some((plain, Ok(count))) => (plain, count.checked_sub(1)?),
+                _ => (rest, 0),
             };
             let index = (0..widgets.len())
                 .filter(|&i| {
