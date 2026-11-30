@@ -300,6 +300,69 @@ pub struct PortRow {
     /// "To SVF In and Scope In.", or for an unpatched input what it reads,
     /// "Not connected, reads 0." (visual-system.md, The inspector).
     pub connects: String,
+    /// Its jack, drawn first on its line as on the tile: its type's shape
+    /// and colour, filled when patched and hollow when not.
+    pub jack: JackView,
+}
+
+/// A port's jack as the inspector draws it (visual-system.md, The
+/// inspector, Ports).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct JackView {
+    /// Its shape's name: `circle`, `diamond`, `pill`, `square`, or
+    /// `phase_ring`.
+    pub shape: &'static str,
+    /// Filled when the port is patched.
+    pub filled: bool,
+    /// Its colour as `#RRGGBB`: its signal's, or Phase's tint on a raised
+    /// fill.
+    pub colour: String,
+    /// The shape, for drawing.
+    #[serde(skip)]
+    pub kind: loom_style::JackShape,
+    /// The signal, for drawing.
+    #[serde(skip)]
+    pub role: loom_style::SignalRole,
+}
+
+impl JackView {
+    /// The jack of a port carrying `signal`, `patched` or not, on a panel
+    /// fill, or a raised one when `raised`.
+    pub(crate) fn new(signal: loom_core::SignalType, patched: bool, raised: bool) -> Self {
+        let kind = crate::scene::signal_shape(signal);
+        let role = crate::scene::signal_role(signal);
+        Self {
+            shape: jack_shape_name(kind),
+            filled: patched,
+            colour: crate::snapshot::colour_text(jack_colour(role, raised)),
+            kind,
+            role,
+        }
+    }
+}
+
+/// The name of a jack's shape, as the snapshot gives it.
+fn jack_shape_name(shape: loom_style::JackShape) -> &'static str {
+    match shape {
+        loom_style::JackShape::Circle => "circle",
+        loom_style::JackShape::Diamond => "diamond",
+        loom_style::JackShape::Pill => "pill",
+        loom_style::JackShape::Square => "square",
+        loom_style::JackShape::PhaseRing => "phase_ring",
+    }
+}
+
+/// A jack's colour in the inspector: its signal's, and on a raised fill
+/// Phase's own tint, since the Phase colour is under 3:1 there; a role
+/// colour under its floor takes its own tint, never another hue
+/// (visual-system.md, The inspector, On a raised fill).
+pub(crate) fn jack_colour(role: loom_style::SignalRole, raised: bool) -> loom_ui_core::Color {
+    let style = crate::canvas::canvas_style();
+    if raised && role == loom_style::SignalRole::Phase {
+        style.roles.phase_text
+    } else {
+        style.signal(role)
+    }
 }
 
 /// One parameter.
@@ -1265,6 +1328,7 @@ impl App {
                     };
                     let mut connects =
                         crate::outline::port_neighbours(&self.session.patch_map.structure, reference, true);
+                    let patched = connects != "Not connected";
                     if !output && connects == "Not connected" {
                         connects = format!("Not connected, reads {}", p.default.text());
                     }
@@ -1275,6 +1339,8 @@ impl App {
                         description: format!("{} Usually {min} to {max}.", p.description),
                         details,
                         connects,
+                        // The inspector's port lines sit on the panel fill.
+                        jack: JackView::new(p.signal, patched, false),
                     }
                 })
                 .collect(),

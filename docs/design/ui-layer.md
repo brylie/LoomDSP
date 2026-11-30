@@ -726,6 +726,8 @@ The role follows the widget that is drawn, as widgets follow the kind of value (
     - **One tinted quad.** The glyph stage draws it in the colour it is given, on whole physical pixels, centred on its square. On the canvas it is painted through `Painter::icon` (`IconRun`), in the world's units scaled by the zoom, as text is.
     - **In a panel it is `Element::icon(look, size)`:** a fixed square with no node. An icon always sits beside the word it stands for, such as a family's name or `Warning:`, and a screen reader reads that word, so the icon is decorative, as WAI-ARIA's `presentation` role makes an image whose meaning the text beside it already gives (WAI-ARIA 1.2, `presentation`; WCAG 2.2, SC 1.1.1 for decorative images). An icon that stood alone would need a name, and none does.
 
+    - **A drawing is the host's own boxes,** `Element::drawing(quads, width, height)`: a fixed box in which each `Quad` is painted from the box's top left corner, turned by its `angle` (the shape stage already turns a box, as the canvas's diamond jack is turned). It has no node either. The inspector draws each port's jack with it, from the same boxes the canvas draws (`loom_style::Style::jack_boxes`), so one definition gives every jack its shape and size.
+
    *Why:* an icon is small and drawn many times, as letters are. Rasterising it once into the atlas and drawing it with the glyph stage costs one quad, and keeps it sharp at every scale.
 
 ## 9. Custom elements

@@ -249,6 +249,8 @@ pub(crate) struct Record {
     pub(crate) glyph: Option<crate::select::Glyph>,
     /// For an icon: how it is drawn.
     pub(crate) icon: Option<crate::element::IconLook>,
+    /// For a drawing: its boxes, from its top left corner.
+    pub(crate) drawing: Option<Vec<crate::paint::Quad>>,
     /// For a custom element: its kind ([`Element::custom`]).
     pub(crate) custom: Option<crate::CustomKind>,
     /// For a link inside a rich text: its bytes in its parent's text. It
@@ -1059,6 +1061,10 @@ impl Layout {
             Kind::Icon(look) => Some(look),
             _ => None,
         };
+        let drawing = match &element.kind {
+            Kind::Drawing(quads) => Some(quads.clone()),
+            _ => None,
+        };
         let custom = match element.kind {
             Kind::Custom(kind) => Some(kind),
             _ => None,
@@ -1262,6 +1268,7 @@ impl Layout {
             select,
             glyph,
             icon,
+            drawing,
             custom,
             inline: None,
             words: Vec::new(),
@@ -1374,6 +1381,7 @@ impl Layout {
             select: None,
             glyph: None,
             icon: None,
+            drawing: None,
             custom: None,
             inline: Some(link.range),
             words: Vec::new(),
@@ -1462,7 +1470,8 @@ fn style(element: &Element, around: Parent) -> Style {
         | Kind::Slider(_)
         | Kind::CheckMark { .. }
         | Kind::Glyph(_)
-        | Kind::Icon(_) => {}
+        | Kind::Icon(_)
+        | Kind::Drawing(_) => {}
     }
     if element.wrap {
         style.flex_wrap = FlexWrap::Wrap;

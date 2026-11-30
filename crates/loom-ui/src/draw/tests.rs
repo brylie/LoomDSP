@@ -1000,3 +1000,23 @@ fn an_icon_element_paints_its_icon_in_its_square() {
         (look.icon, 16.0, 1.5, look.colour)
     );
 }
+
+/// A drawing paints the host's boxes from its own top left corner, each
+/// turned as it says, and has no node.
+#[test]
+fn a_drawing_paints_its_boxes_from_its_corner() {
+    let diamond = crate::paint::Quad::filled(rect(2.0, 2.0, 8.0, 8.0), Color::WHITE, 1.0).turned(0.5);
+    let drawing = Element::drawing(vec![diamond], 12.0, 12.0).key("jack");
+    assert!(drawing.access.is_none(), "no node of its own");
+    let row = Element::row([Element::space(Length::Fixed(20.0), Length::Fixed(12.0)), drawing]);
+    let painted = painted(row, Point::ORIGIN);
+    let quad = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Quad(quad) if quad.fill == Color::WHITE => Some(*quad),
+            _ => None,
+        })
+        .expect("the box is painted");
+    assert_eq!(quad.rect, rect(22.0, 2.0, 8.0, 8.0), "placed from the drawing's corner");
+    assert_eq!(quad.angle, 0.5, "turned as it says");
+}

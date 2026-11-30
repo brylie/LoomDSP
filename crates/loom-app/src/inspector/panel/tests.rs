@@ -1524,3 +1524,111 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
     assert_eq!(triangle.rect.width, crate::style::ICON_ROW);
     assert!(triangle.rect.x + triangle.rect.width <= line.x, "before the word");
 }
+
+/// Each port's line starts with its jack, drawn as on the tile: its
+/// type's shape and colour, filled when patched and hollow when not, from
+/// the same boxes the canvas draws (`Style::jack_boxes`), so one
+/// definition gives every jack its shape and size; Phase keeps its hand
+/// (visual-system.md, The inspector, Ports; criterion 960).
+#[test]
+fn each_port_line_starts_with_its_jack() {
+    let style = crate::canvas::canvas_style();
+    // Saw: Pitch (a pill, patched), Phase (the ring with its hand,
+    // unpatched), Out (a circle, patched). Envelope 5: Out (a diamond).
+    for (module, expected) in [
+        (
+            3,
+            vec![
+                ("Pitch", "pill", true),
+                ("Phase", "phase_ring", false),
+                ("Out", "circle", true),
+            ],
+        ),
+        (5, vec![("Out", "diamond", true)]),
+    ] {
+        let mut ui = Ui::open("subtractive.ron");
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![module])));
+        ui.redraw();
+        let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
+            panic!("a module's inspector");
+        };
+        let painted = ui.painted(loom_ui::Layer::Panels);
+        for (label, shape, filled) in expected {
+            let port = rows
+                .ports
+                .iter()
+                .find(|p| p.label == label)
+                .unwrap_or_else(|| panic!("{label}"));
+            assert_eq!((port.jack.shape, port.jack.filled), (shape, filled), "{label}");
+            let colour = style.signal(port.jack.role);
+            assert_eq!(port.jack.colour, crate::snapshot::colour_text(colour), "{label}");
+            // The painted boxes before the label are the canvas's boxes for
+            // the same jack, placed at the drawing's centre.
+            let line = ui
+                .runtime()
+                .bounds(&ids::panel(module).with("port").with(port.direction).with(label))
+                .unwrap_or_else(|| panic!("{label}'s line"));
+            let quads: Vec<_> = painted
+                .iter()
+                .filter_map(|piece| match piece {
+                    loom_ui::paint::testing::Painted::Quad(quad) if quad.border == colour || quad.fill == colour => {
+                        Some(*quad)
+                    }
+                    loom_ui::paint::testing::Painted::Quad(quad)
+                        if shape == "phase_ring" && quad.border_width == 0.0 && quad.fill == colour =>
+                    {
+                        Some(*quad)
+                    }
+                    _ => None,
+                })
+                .filter(|quad| line.contains(quad.rect.center()))
+                .collect();
+            let jack = quads
+                .first()
+                .copied()
+                .unwrap_or_else(|| panic!("{label}'s jack in {line:?}"));
+            let centre = jack.rect.center();
+            let want = style.jack_boxes(port.jack.kind, centre, colour, filled, crate::style::PANEL_FILL);
+            assert_eq!(jack.rect, want[0].rect, "{label}: the box");
+            assert_eq!((jack.radius, jack.angle), (want[0].radius, want[0].angle), "{label}");
+            assert_eq!(jack.border_width, want[0].border_width, "{label}");
+            assert_eq!(jack.fill, want[0].fill, "{label}: filled when patched");
+            if shape == "phase_ring" {
+                assert_eq!(want.len(), 2, "Phase has its hand");
+                assert!(quads.iter().any(|quad| quad.rect == want[1].rect), "{label}: its hand");
+            }
+        }
+    }
+}
+
+/// On a raised fill a Phase jack takes its tint, since the Phase colour is
+/// under 3:1 there, and every other jack keeps its signal's colour; each
+/// jack in the inspector is at least 3:1 on the fill it sits on
+/// (visual-system.md, The inspector, On a raised fill).
+#[test]
+fn a_phase_jack_takes_its_tint_on_a_raised_fill() {
+    use loom_style::SignalRole;
+    use loom_style::measure::contrast_ratio;
+    let style = crate::canvas::canvas_style();
+    assert_eq!(
+        crate::inspector::jack_colour(SignalRole::Phase, true),
+        style.roles.phase_text
+    );
+    assert_eq!(
+        crate::inspector::jack_colour(SignalRole::Phase, false),
+        style.roles.phase
+    );
+    for role in [
+        SignalRole::Audio,
+        SignalRole::Modulation,
+        SignalRole::Pitch,
+        SignalRole::Gate,
+        SignalRole::Phase,
+    ] {
+        assert_eq!(crate::inspector::jack_colour(role, false), style.signal(role));
+        for (raised, ground) in [(false, crate::style::PANEL_FILL), (true, crate::style::RAISED)] {
+            let ratio = contrast_ratio(crate::inspector::jack_colour(role, raised), ground);
+            assert!(ratio >= 3.0, "{role:?} on {ground:?}: {ratio:.2}");
+        }
+    }
+}

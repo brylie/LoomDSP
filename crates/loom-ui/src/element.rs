@@ -363,6 +363,8 @@ pub(crate) enum Kind {
     Glyph(crate::select::Glyph),
     /// A vector icon ([`Element::icon`]).
     Icon(IconLook),
+    /// Boxes the host draws ([`Element::drawing`]).
+    Drawing(Vec<crate::paint::Quad>),
     /// Empty space.
     Space,
     /// The place of another panel, named by its key.
@@ -908,6 +910,17 @@ impl Element {
         Self::new(Kind::Icon(look), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
+    }
+
+    /// A fixed box `width` by `height` logical pixels in which `quads` are
+    /// painted, each placed from the box's top left corner, turned as it
+    /// says: a mark the host draws from its own shapes, such as a jack
+    /// (ui-layer.md, section 8, rule 11). It has no node: the words beside
+    /// it say what it shows.
+    pub fn drawing(quads: Vec<crate::paint::Quad>, width: f32, height: f32) -> Self {
+        Self::new(Kind::Drawing(quads), Vec::new())
+            .width(Length::Fixed(width))
+            .height(Length::Fixed(height))
     }
 
     /// A drawn mark, `size` square.

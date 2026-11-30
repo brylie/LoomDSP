@@ -165,11 +165,16 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         let words = format!("{} {}: {}. {}", port.direction, port.label, port.details, port.connects);
         let line = col([
             Element::row([
+                // The jack first, as on the tile, with no node: the label
+                // and the details say its type.
+                jack(&port.jack, style::PANEL_FILL),
                 Element::text(port.label, style::SMALL_TEXT)
                     .colour(looks.text)
                     .width(Length::FILL),
                 Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
             ])
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
             .width(Length::FILL),
             // Where it connects, as the canvas hover says it.
             small(&port.connects, looks.quiet),
@@ -862,6 +867,45 @@ fn body(words: &str, colour: Color) -> Element {
         .colour(colour)
         .wrap()
         .width(Length::FILL)
+}
+
+/// A port's jack, drawn from the same boxes the tile draws
+/// (`Style::jack_boxes`, the `canvas.jack` tokens), centred in a box as
+/// wide as the widest jack reaches, on `ground`, the fill it sits on.
+pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Color) -> Element {
+    let style = crate::canvas::canvas_style();
+    let side = jack_box_side();
+    let colour = crate::inspector::jack_colour(view.role, false);
+    let quads = style
+        .jack_boxes(
+            view.kind,
+            loom_ui_core::Point::new(side * 0.5, side * 0.5),
+            colour,
+            view.filled,
+            ground,
+        )
+        .into_iter()
+        .map(|part| loom_ui::paint::Quad {
+            rect: part.rect,
+            fill: part.fill,
+            border: part.border,
+            border_width: part.border_width,
+            radius: part.radius,
+            angle: part.angle,
+        })
+        .collect();
+    Element::drawing(quads, side, side)
+}
+
+/// The side of the box a jack is drawn in: twice the farthest any jack
+/// reaches from its centre, so every jack's line lines up.
+pub(in crate::inspector) fn jack_box_side() -> f32 {
+    let style = crate::canvas::canvas_style();
+    loom_style::JackShape::ALL
+        .into_iter()
+        .map(|shape| 2.0 * style.jack_reach(shape))
+        .fold(0.0, f32::max)
+        .ceil()
 }
 
 /// A warning's line under the field it is about: the word `Warning:` and

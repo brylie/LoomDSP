@@ -28,36 +28,11 @@ pub(crate) const CABLE_MIN_PX: f32 = 1.2;
 /// colour on a hollow jack and the tile's on a filled one. The diamond is a
 /// square turned a quarter of a half turn.
 pub(crate) fn jack(centre: Point, shape: PortShape, colour: Color, patched: bool, style: &Style) -> Vec<Shape> {
-    let tokens = &style.canvas.jack;
-    let (width, height) = match shape {
-        PortShape::Diamond => (style.diamond_side(), style.diamond_side()),
-        _ => style.jack_size(shape),
-    };
-    let rect = Rect::new(
-        Point::new(centre.x - width * 0.5, centre.y - height * 0.5),
-        Size::new(width, height),
-    );
-    let fill = if patched { colour } else { Color::TRANSPARENT };
-    let (radius, angle) = match shape {
-        PortShape::Circle | PortShape::PhaseRing => (width * 0.5, 0.0),
-        PortShape::Pill => (width.min(height) * 0.5, 0.0),
-        PortShape::Square => (tokens.corner, 0.0),
-        PortShape::Diamond => (tokens.corner, std::f32::consts::FRAC_PI_4),
-    };
-    let mut boxes = vec![Shape::new(rect, radius, fill, colour, tokens.stroke).turned(angle)];
-    if shape == PortShape::PhaseRing {
-        // From half the hand's width below the centre to the outline's
-        // inner edge above it.
-        let top = centre.y - (height * 0.5 - tokens.stroke);
-        let bottom = centre.y + tokens.hand * 0.5;
-        let hand = Rect::new(
-            Point::new(centre.x - tokens.hand * 0.5, top),
-            Size::new(tokens.hand, bottom - top),
-        );
-        let ink = if patched { style.surfaces.tile } else { colour };
-        boxes.push(Shape::new(hand, tokens.hand * 0.5, ink, Color::TRANSPARENT, 0.0));
-    }
-    boxes
+    style
+        .jack_boxes(shape, centre, colour, patched, style.surfaces.tile)
+        .into_iter()
+        .map(|part| Shape::new(part.rect, part.radius, part.fill, part.border, part.border_width).turned(part.angle))
+        .collect()
 }
 
 /// Part of a ring, for knobs. Its quad covers only the ring, so the

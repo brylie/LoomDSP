@@ -508,6 +508,14 @@ impl Layout {
             if let Some(glyph) = record.glyph {
                 paint_glyph(bounds, glyph, painter, style);
             }
+            if let Some(quads) = &record.drawing {
+                for quad in quads {
+                    let mut quad = *quad;
+                    quad.rect.x += bounds.x;
+                    quad.rect.y += bounds.y;
+                    painter.quad(quad);
+                }
+            }
             if let Some(look) = record.icon {
                 painter.icon(&crate::paint::IconRun {
                     icon: look.icon,
