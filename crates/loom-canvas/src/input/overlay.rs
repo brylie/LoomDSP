@@ -1,7 +1,7 @@
 //! What to draw on top of the GPU scene: the overlay of outlines, drag feedback, and modulation lines, as plain shapes.
 
 use super::*;
-use crate::gpu::TILE_RADIUS;
+use crate::gpu::{TILE_EDGE, TILE_RADIUS};
 
 mod marks;
 
@@ -211,13 +211,16 @@ impl CanvasModel<'_> {
         self.modulation_lines(state, lines, &mut overlay);
 
         // A selected tile's edge turns white, its token's width on screen,
-        // over the tile's own edge; the tile is not rebuilt.
+        // over the tile's own edge; the tile is not rebuilt. Close up, the
+        // tile's edge is wider on screen than the token, so the white takes
+        // its width and no grey shows inside it.
+        let selected_edge = (p.canvas.selection.edge * px).max(TILE_EDGE);
         for id in self.selection {
             if let Some(module) = self.scene.module(*id) {
                 overlay.shapes.push(marks::ring(
                     module.bounds(),
                     TILE_RADIUS,
-                    p.canvas.selection.edge * px,
+                    selected_edge,
                     p.roles.selection,
                 ));
             }
@@ -243,7 +246,9 @@ impl CanvasModel<'_> {
         if let Some(Hit::Port(port)) = state.hover
             && let (Some(centre), Some(view)) = (self.scene.port_position(port), self.scene.port(port))
         {
-            let r = p.hover_ring(view.shape) * 0.5;
+            // The activity ring is world sized; the hover ring's gap and
+            // width are screen pixels, so the gap stays 2 px when zoomed out.
+            let r = p.activity_ring(view.shape) * 0.5 + (p.canvas.hover_ring.gap + p.canvas.hover_ring.width) * px;
             let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
             overlay.shapes.push(marks::ring(
                 rect,

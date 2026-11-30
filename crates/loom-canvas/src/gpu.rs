@@ -15,6 +15,8 @@ use loom_ui_core::{Color, Point, Rect, Size};
 
 /// Corner radius of tiles, in world units.
 pub(crate) const TILE_RADIUS: f32 = 5.0;
+/// Width of a tile's edge, in world units.
+pub(crate) const TILE_EDGE: f32 = 1.0;
 /// Cable width, in world units.
 pub(crate) const CABLE_WIDTH: f32 = 2.4;
 /// Thinnest a cable is drawn, in physical pixels.
@@ -331,7 +333,7 @@ impl Geometry {
                 } else {
                     style.surfaces.tile_edge
                 },
-                1.0,
+                TILE_EDGE,
             ));
             if module.unknown {
                 let dash: f32 = 6.0;

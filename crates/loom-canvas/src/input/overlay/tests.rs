@@ -135,6 +135,15 @@ fn a_selected_tile_has_a_white_edge_at_every_zoom() {
         assert_eq!(rect_of(&edges[0]), scene.module(1).unwrap().bounds());
         assert_eq!(edges[0].fill()[3], 0.0, "an edge, not a fill");
     }
+    // Close up, the tile's own edge is wider on screen than the token, and
+    // the white covers it whole, so no grey band shows inside it.
+    let close = model.overlay(&at(crate::camera::MAX_ZOOM), &LinesCache::default());
+    let edges = ringed(&close, DARK.roles.selection);
+    assert_eq!(edges[0].border_width(), crate::gpu::TILE_EDGE);
+    assert!(
+        edges[0].border_width() > DARK.canvas.selection.edge / crate::camera::MAX_ZOOM,
+        "wider than the token alone"
+    );
     let white = packed(DARK.roles.selection);
     let controls = crate::controls::ControlGeometry::build(&scene, &PanelValues::new(), &DARK);
     assert!(
@@ -422,7 +431,8 @@ fn the_grip_and_the_marquee_take_their_marks() {
 }
 
 /// Hover keeps a ring round the port outside where its activity ring sits,
-/// sized by the jack's shape, its token's width on screen.
+/// sized by the jack's shape: its gap and its width are its tokens' on
+/// screen at every zoom.
 #[test]
 fn the_hover_ring_sits_outside_the_activity_ring() {
     let scene = pair();
@@ -441,8 +451,11 @@ fn the_hover_ring_sits_outside_the_activity_ring() {
         let overlay = model.overlay(&state, &LinesCache::default());
         let rings = ringed(&overlay, DARK.canvas.port_hover);
         assert_eq!(rings.len(), 1);
-        assert!((rect_of(&rings[0]).width - DARK.hover_ring(PortShape::Circle)).abs() < 1e-4);
-        assert!(on_screen(rings[0].border_width(), zoom, DARK.canvas.hover_ring.width));
+        let width = rings[0].border_width();
+        assert!(on_screen(width, zoom, DARK.canvas.hover_ring.width), "at {zoom}");
+        // From the activity ring's outer edge to the hover ring's inner edge.
+        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle) * 0.5;
+        assert!(on_screen(gap, zoom, DARK.canvas.hover_ring.gap), "gap at {zoom}");
     }
 }
 
