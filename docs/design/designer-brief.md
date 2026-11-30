@@ -3,25 +3,28 @@
 What a UI designer needs on day one with LoomDSP: where the tokens are, which decisions bind a design, how we measure accessibility, and what the renderer can and cannot do. This page only links. The documents it links are the source, so when one changes, this page needs no edit.
 
 - **Kind:** living guide.
-- **Status:** Agreed, 2026-11-27.
+- **Status:** Agreed, 2026-11-27. The M2.5 homes of the tokens, the floors, and the zoom and motion lines are Agreed at the M2.5 plan sign-off (2026-11-30).
 - **Why it exists:** the [UI redesign canvas](../research/2026-11-ui-redesign.md) was first drawn with placeholder colours, seven signal types, and text under our smallest size, because none of this was in one place. Two review rounds then carried it to the designer by hand.
 
 ## Design in our tokens
 
-Propose a change as a token diff, by name, not as new values in a mockup.
+Propose a change as a token diff, by name, not as new values in a mockup. A token's name is its path in the style definition, such as `roles.audio` or `surfaces.tile` ([visual system, How the definition is built](visual-system.md#how-the-definition-is-built)).
 
-| What | Where |
-|---|---|
-| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/loom-canvas/src/theme.rs` |
-| App colours, text sizes, button roles | `crates/loom-app/src/style.rs` |
-| Signal colours | `SignalType::colour` in `crates/loom-core/src/signal.rs` |
-| Port shapes | `signal_shape` in `crates/loom-app/src/scene.rs` |
-| The rules for all of them, with measured contrast | [Visual system](visual-system.md): type scale, button roles, role tokens, palette tokens, [signal colours and shapes](visual-system.md#signal-colours-and-shapes), [module anatomy](visual-system.md#module-anatomy) |
-| Module faces | [Module faces](module-faces.md) |
+| What | Where today | With M2.5 ([#942](https://github.com/brylie/LoomDSP/issues/942), Agreed at the plan sign-off) |
+|---|---|---|
+| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/loom-canvas/src/theme.rs` | `crates/loom-style`: the `surfaces`, `roles`, `canvas`, and `swatches` groups |
+| App colours, text sizes, button roles | `crates/loom-app/src/style.rs` | `crates/loom-style`: the `chrome`, `type_scale`, and `buttons` groups; `style.rs` keeps names for them |
+| Signal colours | `SignalType::colour` in `crates/loom-core/src/signal.rs` | `roles` in `crates/loom-style`, by role name; the app maps a signal type to its role ([ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)) |
+| Port shapes | `signal_shape` in `crates/loom-app/src/scene.rs` | The same, with each shape's size a token under `canvas.jack` ([#943](https://github.com/brylie/LoomDSP/issues/943)) |
+| Family icons | None | `icons` in `crates/loom-style` ([#944](https://github.com/brylie/LoomDSP/issues/944)) |
+| The rules for all of them, with measured contrast | [Visual system](visual-system.md): type scale, button roles, role tokens, palette tokens, [the style definition](visual-system.md#the-style-definition) and its floors, [signal colours and shapes](visual-system.md#signal-colours-and-shapes), [module anatomy](visual-system.md#module-anatomy) | The same page |
+| Module faces | [Module faces](module-faces.md) | The same page |
 
-The text sizes are five: `SMALL` 11, `BODY` 12, `CONTROL` 13, `HEADING` 15, `TITLE` 18. The app's panels use nothing smaller than 11 px. On canvas tiles the same floor is planned for 100% zoom ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md), after #683); today tile port labels are 9 units and badges 7.
+The text sizes are five: `SMALL` 11, `BODY` 12, `CONTROL` 13, `HEADING` 15, `TITLE` 18. The app's panels use nothing smaller than 11 px. Today tile port labels are 9 units and badges 7. With M2.5 ([#945](https://github.com/brylie/LoomDSP/issues/945)) tiles take the same 11 px floor at 100% zoom ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md)), and a patch opens at a default zoom of about 82% ([visual system, Default zoom](visual-system.md#default-zoom)).
 
-**Planned, not built:** a JSON export of the tokens, with a CI check that keeps it in sync with the code, for design tools. It is code, so it waits for M3.
+**Floors.** Every accessibility floor (text size, contrast, ΔE, mark width, jack and target sizes, the focus ring) is a test over the style definition with M2.5, so a restyle may change any token, and CI refuses one that breaks a floor ([visual system, The style definition](visual-system.md#the-style-definition); NFR-UX-08).
+
+**Not built yet:** a JSON export of every token, with a CI check that keeps it in step with the code, and a gallery of every widget, jack state, button role, and face. They are M2.5 work ([#949](https://github.com/brylie/LoomDSP/issues/949); [visual system, Token export and gallery](visual-system.md#token-export-and-gallery)). Once the export is built, it is the place to read values from.
 
 ## Signals
 
@@ -53,6 +56,8 @@ The [module catalogue](../product/module-catalogue.md) lists every planned modul
 - [ADR-0043](../adr/0043-unpatched-means-normalled.md): an unpatched input reads its default; an empty slot passes through.
 - [ADR-0052](../adr/0052-signal-colour-and-shape.md): colour for signals and state, not families; jack shapes.
 - [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md): one module anatomy and twelve face archetypes.
+- [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md): one style definition in its own crate, `loom-style`; a signal type's colour is a role there.
+- [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md): a face handle answers the arrow keys as its knob twin does, Shift finer.
 
 ## Keys
 
@@ -66,7 +71,8 @@ The keyboard rules and their reasons are in [UI layer](ui-layer.md), section 6. 
 - **Colour is never the only cue** (NFR-UX-03): every role also has a shape, a pattern, or a word.
 - **Colour difference:** every pair of role colours at least ΔE 14, by CIE76, in normal vision and in protanopia, deuteranopia, and tritanopia, simulated by Machado, Oliveira and Fernandes (2009) at severity 1 in linear sRGB. Measure against the colours the code draws on (the tile is `#2B2E35`), not against a mockup's fills.
 - **Screen readers:** every control has a name and a value in its units; live values reach a screen reader at most every 250 ms, and never through a live region ([UI layer](ui-layer.md), section 7, rule 7).
-- **Motion:** anything that moves can be stopped, and each face has a reduced-motion form (SC 2.2.2, 2.3.3; [module faces](module-faces.md)).
+- **Motion:** anything that moves can be stopped, and each face has a reduced-motion form (SC 2.2.2, 2.3.3; [module faces](module-faces.md)). With M2.5, reduced motion follows the system's setting, with Follow system, On, and Off in Preferences ([preferences](preferences.md#reduced-motion)). With it on, trigger lights hold for 250 ms, and the scope, the level history, the XY Scope, and the Spectrum widget and face show still snapshots, refreshed once a second and labelled with their age ([module faces](module-faces.md#reduced-motion)). Draw each moving part's reduced-motion form beside it.
+- **Zoom:** the size floors hold at 100% zoom. A patch opens a little farther out, about 82%, and Cmd+0 gives 100% ([visual system, Default zoom](visual-system.md#default-zoom)). Measure a design at 100%.
 - **Keyboard:** everything a pointer can do, a key can do (NFR-UX-01). Where a key or a role is in doubt, follow the WAI-ARIA Authoring Practices pattern.
 
 ## Product principles
@@ -86,4 +92,4 @@ The [roadmap](../product/roadmap.md) says what each milestone builds. M3, "Livin
 
 ## Wanted
 
-Explainers in [`docs/learn/`](../learn/README.md), suggested by the design canvas and not yet written: phase drawn as a ring, arithmetic as geometry, and a template for reference cards (an idea, a picture, its theory, and cited sources).
+Explainers in [`docs/learn/`](../learn/README.md), suggested by the design canvas and not yet written: phase drawn as a ring, arithmetic as geometry, and a template for reference cards (an idea, a picture, its theory, and cited sources). Three more are planned with M2.5: colour roles and colour vision (with [#942](https://github.com/brylie/LoomDSP/issues/942)), reading a module face, and reduced motion (both with [#946](https://github.com/brylie/LoomDSP/issues/946)).

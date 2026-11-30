@@ -3,7 +3,7 @@
 A searchable list of module types that adds the chosen module to the canvas, where the user is looking. It is for everyone who builds a patch, and fastest for users who know what they want.
 
 - **Kind:** living specification.
-- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups).
+- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups). The family icon in place of the swatch is Agreed at the M2.5 plan sign-off ([#944](https://github.com/brylie/LoomDSP/issues/944)).
 - **Decision behind it:** [ADR-0010](../adr/0010-own-patch-canvas.md) (fast insertion on our own canvas).
 - **Use case and requirements:** FR-CANVAS-03, FR-CANVAS-06, NFR-UX-01, NFR-UX-05.
 - **Prior art:** many node editors open a search box at the pointer when you press a key on the canvas, and add the chosen node there. We use the idea, not any product's layout or wording.
@@ -37,7 +37,7 @@ The browser is a small floating panel: a search field on top, a list of matches 
 
 ### Searching
 
-- Each module shows its **name** and a small swatch of its **family** colour with the family name ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)). The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
+- Each module shows its **name** and a small swatch of its **family** colour with the family name ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)). **With M2.5** ([#944](https://github.com/brylie/LoomDSP/issues/944); [ADR-0052](../adr/0052-signal-colour-and-shape.md)): no family has a colour, so the swatch goes, and the row shows its family's icon, 12 px, before the name, with the family word beside it ([visual system, Family icons](visual-system.md#family-icons)). A library item's row shows the sub-patch icon. The row's accessible name holds the family word, so the icon is never the only cue. The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
 - The highlighted row is a lifted grey with an orange outline, so its quieter text stays readable (at least 4.5:1, tested).
 - An empty search lists every module by family, in the family order of the [visual system](visual-system.md#module-families), then by name.
 - Typing filters the list. A module matches when every word of the query is found in its name, ID, category, family, or description, ignoring case. Example: `osc saw` matches `loom.osc.saw`; `filter` matches every module in the Filter category.
@@ -124,6 +124,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)
 - [ ] The highlighted module's description is shown, and changes as the highlight moves. (manual)
 - [ ] One add is one undo step, and opening or closing the browser adds none. (test)
+- [ ] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's row shows the sub-patch icon; each row's accessible name includes the family word (`ui.a11y_tree()` test).
 
 ## Out of scope
 

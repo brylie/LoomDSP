@@ -3,12 +3,12 @@
 The shared sizes, button roles, and quiet chrome that every view of the desktop app uses, so the app looks like one instrument and the controls a performer plays stand out.
 
 - **Kind:** living specification.
-- **Status:** The M1 visual system is implemented (2026-11-01). [Module shapes and playing state](#module-shapes-and-playing-state) records the agreed design direction (2026-11-19). [Signal colours and shapes](#signal-colours-and-shapes) and [Module anatomy](#module-anatomy) are Agreed (2026-11-27) and **wait for implementation after #683**; until then the app draws the family headers and signal colours of [Module families](#module-families).
-- **Decision behind it:** [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language; themes are global), [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md) (module families and a shared palette), [ADR-0052](../adr/0052-signal-colour-and-shape.md) (signal colour and shape; supersedes ADR-0029's family header colours), [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes; the faces are specified in [module faces](module-faces.md)).
-- **Use case and requirements:** FR-PANEL-06 (global themes), NFR-UX-01 (keyboard and focus), NFR-UX-03 (colour is never the only signal).
-- **Background:** the [M1 UX audit](../research/2026-11-p1-ux-audit.md), findings 4, 11, 13, and 17.
-- **Issues:** [#454](https://github.com/brylie/LoomDSP/issues/454). Category colours and the palette: [#459](https://github.com/brylie/LoomDSP/issues/459). Tabs: [#456](https://github.com/brylie/LoomDSP/issues/456).
-- **Code:** `crates/loom-app/src/style.rs` (tokens and button roles), `Family` in `crates/loom-core/src/descriptor.rs`, the family colours in `crates/loom-canvas/src/theme.rs`, `crates/loom-canvas/src/controls.rs` (knob start cap), `crates/loom-app/src/stats_bar.rs` (the stats bar).
+- **Status:** The M1 visual system is implemented (2026-11-01). [Module shapes and playing state](#module-shapes-and-playing-state) records the agreed design direction (2026-11-19). [Signal colours and shapes](#signal-colours-and-shapes) and [Module anatomy](#module-anatomy) are Agreed (2026-11-27) and are built in M2.5 (#942 to #945); until then the app draws the family header colours and the signal colours of today's code. **Agreed at the M2.5 plan sign-off** (2026-11-30): [The style definition](#the-style-definition), [Surfaces](#surfaces), [Jacks](#jacks), [Selection and focus](#selection-and-focus), [Marks on controls](#marks-on-controls), the tile layout in [Module anatomy](#module-anatomy), [Level of detail](#level-of-detail), [Default zoom](#default-zoom), [Module families](#module-families) with its family icons, [The inspector](#the-inspector), [Token export and gallery](#token-export-and-gallery), [One reference](#one-reference), [Checklist for a new module](#checklist-for-a-new-module), the pointer targets in [Module anatomy](#module-anatomy), the window's minimum size under [Toolbar](#toolbar), the face's message kind and the shared warning and error colour in [Status messages](#status-messages), the Pairs drawn side by side of [Signal colours and shapes](#signal-colours-and-shapes), the new [Knobs](#knobs) text, rule 5 of Signal colours and shapes, item 1 of Module anatomy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: [How the definition is built](#how-the-definition-is-built), [The literal rule](#the-literal-rule), [How a jack is drawn](#how-a-jack-is-drawn) with the port row's marks, how selection and focus are drawn, the icons' path data and drawing with the warning and error triangles, the rings' sizes on screen at every zoom, the port row's one box, the GPU upload key, the text roles in the floors, how the level-of-detail step is chosen and the caches it keys, the zoom keys in [Default zoom](#default-zoom), the warning text tint in the role table, and how the token export and the gallery are written and kept. Questions still open are under [Open points](#open-points).
+- **Decision behind it:** [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language; themes are global), [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md) (module families and a shared palette), [ADR-0052](../adr/0052-signal-colour-and-shape.md) (signal colour and shape; supersedes ADR-0029's family header colours), [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes; the faces are specified in [module faces](module-faces.md)), [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md) (one style definition in its own crate), [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) (a face handle steps as its knob twin).
+- **Use case and requirements:** FR-PANEL-06 (global themes), FR-SIG-02 (a colour and a shape per signal type), FR-CANVAS-11 (level of detail), NFR-UX-01 (keyboard and focus), NFR-UX-03 (colour is never the only cue), NFR-UX-08 (accessibility floors), NFR-OSS-09 (one style definition), NFR-OSS-10 (token export and gallery).
+- **Background:** the [M1 UX audit](../research/2026-11-p1-ux-audit.md), findings 4, 11, 13, and 17; the [UX audit round 2](../research/2026-11-p1-ux-audit-2.md), whose findings [#495](https://github.com/brylie/LoomDSP/issues/495) gathers. The explainer [Colour roles and colour vision](../learn/colour-roles-and-colour-vision.md) (planned, written with [#942](https://github.com/brylie/LoomDSP/issues/942)): why each signal has a colour and a shape, ΔE, and the colour-vision simulations.
+- **Issues:** [#454](https://github.com/brylie/LoomDSP/issues/454). Category colours and the palette: [#459](https://github.com/brylie/LoomDSP/issues/459). Tabs: [#456](https://github.com/brylie/LoomDSP/issues/456). The M2.5 design system: [#942](https://github.com/brylie/LoomDSP/issues/942) (the style definition), [#943](https://github.com/brylie/LoomDSP/issues/943) (jacks and selection), [#944](https://github.com/brylie/LoomDSP/issues/944) (neutral headers and family icons), [#945](https://github.com/brylie/LoomDSP/issues/945) (tile anatomy and the default zoom), [#948](https://github.com/brylie/LoomDSP/issues/948) (the chrome), [#949](https://github.com/brylie/LoomDSP/issues/949) (the reference, export, and gallery); faces are in [module faces](module-faces.md).
+- **Code:** `crates/loom-app/src/style.rs` (tokens and button roles), `Family` in `crates/loom-core/src/descriptor.rs`, the family colours in `crates/loom-canvas/src/theme.rs`, `crates/loom-canvas/src/controls.rs` (knob start cap), `crates/loom-app/src/stats_bar.rs` (the stats bar). With M2.5: `crates/loom-style` holds the definition, and `theme.rs` goes ([How the definition is built](#how-the-definition-is-built)).
 
 ## Goal
 
@@ -32,6 +32,186 @@ Each view of the app picked its own text sizes and button styles. The app set ei
 
 **Implementation scope.** Envelope, LFO and Ladder already have calculated, read-only previews. Direct parameter handles remain an open widget design. The current polyphony rules give displays voice 1. A future per-voice activity view needs an agreed change to those rules, including how it reports stage and level, handles coincident voices, and reads bounded telemetry without waking an idle or hidden panel. The studies illustrate those choices for review. [Shape previews](panel-widgets.md#read-only-shape-preview) · [Polyphony, rule 9](polyphony.md) · [Telemetry](telemetry.md)
 
+### The style definition
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#942](https://github.com/brylie/LoomDSP/issues/942), [#948](https://github.com/brylie/LoomDSP/issues/948), [#949](https://github.com/brylie/LoomDSP/issues/949)).
+
+Every colour, text size, spacing, radius, stroke width, and tile metric that the app and the canvas draw is a token in one style definition. The code that lays out and draws reads the tokens and holds no value of its own. A restyle changes token values, and no other code (NFR-OSS-09). *Why:* a designer can change the look without a refactor, and a new module or view gets the design system by default.
+
+**What a restyle can change:** the value of any token.
+
+**What a restyle cannot change:**
+
+- **What a colour means.** Each role keeps its meaning ([Signal colours and shapes](#signal-colours-and-shapes)). A restyle may choose another Audio colour, but it cannot give a signal colour to a family or make a knob white.
+- **Behaviour.** Gestures and timings are not style: a knob's drag throw (at least 200 px for its whole range), Shift-drag 10 times finer, double-click to reset, and the arrow keys' steps ([panel widgets](panel-widgets.md#shared-rules)). They stay apart from the tokens, each with its reason.
+- **The floors.**
+
+**The floors.** A floor is a test over the definition, not a fixed value. A restyle may change any token, and CI refuses a definition that breaks a floor (NFR-UX-08). Sizes are logical pixels on screen at 100% zoom. A patch opens at a [default zoom](#default-zoom) below 100%, where the canvas's sizes are under these floors on screen; that section says why, what holds there instead, and that Cmd+0 (Ctrl+0) gives 100%.
+
+| Floor | Value | Why |
+|---|---|---|
+| Text size | 11 px, the `SMALL` token, in the app and on a tile | The smallest size of the type scale (ADR-0053) |
+| Text contrast | 4.5:1 against what it is drawn on | WCAG 2.2, SC 1.4.3 |
+| Mark contrast | 3:1 against what it is drawn on: the canvas, the tile, and the face well; on the app's panels, every pair the panels' test lists ([Palette tokens](#palette-tokens)) | WCAG 2.2, SC 1.4.11 |
+| Role colours apart | ΔE 14 (CIE76) between every pair of role colours, in normal vision and in protanopia, deuteranopia, and tritanopia | [Signal colours and shapes](#signal-colours-and-shapes), rule 7 |
+| Mark width | 1.5 px, for every line that is a mark (below) | A thinner line is hard to see for a player with low vision |
+| Jack | At its outside edge: the circle 12 px across, the diamond 13 px tip to tip, the pill 8 × 14 px, the square 11 px on a side. Each is a number of its own in the floors, never read from the jack's size token, so a restyle can grow a jack but not shrink it under these ([How a jack is drawn](#how-a-jack-is-drawn)) | [Jacks](#jacks) |
+| Activity ring gap | 2 px between a jack and its ring, where the gap is smallest | The ring reads as a mark of its own, not as the jack's edge |
+| Port row | 26 px high, and the whole row is the port's pointer target | WCAG 2.2, SC 2.5.8, asks for 24 px ([Module anatomy](#module-anatomy)) |
+| Handle target | 24 px | WCAG 2.2, SC 2.5.8 |
+| Focus ring | 2 px wide, with a 2 px gap | [UI layer](ui-layer.md), section 6 |
+| A face's size | Each face kind's minimum size ([module faces](module-faces.md#a-face-on-a-tile)) | Smaller, the picture cannot be read, so the face shows its spoken line as text |
+
+**Which lines are marks.** A line is a mark if a player needs it to find, read, or operate something (the designer's rule, E6), and a mark is at least 1.5 px wide: the tile's edge, an off check box's edge, a text field's border, the knob's ring, and both hover marks ([Jacks](#jacks)). Today the tile's edge, the check box's edge, and the field's border are 1 px; each becomes 1.5 px, kind Stroke, with the issue that brings it into the definition: the tile's edge with [#945](https://github.com/brylie/LoomDSP/issues/945), the check box and the fields with [#948](https://github.com/brylie/LoomDSP/issues/948) ([How the definition is built](#how-the-definition-is-built) lists every one). A line that only divides space, such as a menu's border, a tag's border, or a rule between sections, may stay 1 px. *Why:* the floor protects what a player relies on, and a divider is not that.
+
+**Decoration.** A decoration token, such as the face well or the knob body, sits under what carries meaning and never carries meaning alone, as the slider's track does today ([Palette tokens](#palette-tokens)). A line that is not a fill and is under about 1.1:1 against what it sits on is not drawn. *Why:* nobody can see it, so it promises a meaning it cannot give.
+
+#### How the definition is built
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md), Accepted; [#942](https://github.com/brylie/LoomDSP/issues/942)).
+
+**Its home is `crates/loom-style`.** Its one dependency is `loom-ui-core`, for `Color` and `Weight`. It builds for `wasm32-unknown-unknown`, and the wasm build task in `mise.toml` builds it. `loom-canvas` and `loom-app` depend on it. `loom-ui` does not: it is a general toolkit and takes every look from its host ([UI layer](ui-layer.md), section 1). `loom-ui-core` keeps no dependency.
+
+**One value.** `loom_style::Style` is plain data: `Debug`, `Clone`, and `PartialEq`, and not `Copy`, because it is a few kilobytes. `loom_style::DARK` is today's theme, a `const`. A second theme is a second value of the same type (FR-PANEL-06), and no code changes for it. `DARK` is written as one file per group (`loom-style/src/dark/roles.rs`, `surfaces.rs`, `canvas.rs`, `chrome.rs`, `buttons.rs`, `faces.rs`, `icons.rs`, and so on), each assembled into the one `const`, so the issues that fill different groups (#943 the canvas group, #948 the chrome and buttons groups) never edit the same file, whether they are built one after another, as the plan builds them, or side by side. The groups, by what reads them:
+
+| Group | Holds | Filled by |
+|---|---|---|
+| `roles` | The twelve role colours of [Signal colours and shapes](#signal-colours-and-shapes), by role name (`audio`, `modulation`, `pitch`, `gate`, `phase`, `value`, `assignment`, `focus`, `selection`, `warning`, `light_on`, `light_off`), and the two text tints: `phase_text` (`#C3A6EA`), Phase's, and `warning_text` (`#F09090`), the warning red's, for a warning's or an error's text on a tile or a raised fill | #942 |
+| `surfaces` | The canvas's neutral surfaces of [Surfaces](#surfaces) (`canvas`, `tile`, `tile_edge`, `header`, `face_well`, `knob_body`, `canvas_dot`), the controls' fills and edges (`control_body`, `control_track`, `control_edge`), and the canvas's text (`text`, `text_dim`) | #942; `header`, `knob_body`, and `canvas_dot` are first drawn by #944 and #943 |
+| `canvas` | The canvas's own marks (`title_bar`, `text_bar`, `marquee`, `learn_armed`, `drop_target`, `part_focus`, `grip`, `port_hover` until #945, `cable_dim`, `veil`, `clock_mark_mix`, `assignment_off_alpha`), and its metrics: grid and its dots, header, port row and its hover and focus marks, jack and activity ring, the selected edge, the marks on controls, the controls' and the tile's radii, text sizes, level-of-detail thresholds | Colours #942; metrics #943 (jacks, the activity ring, the selected edge, the marks on controls, the controls' radii) and #945 (the tile, its radius, the port row and its marks, text sizes, level of detail) |
+| `chrome` | The window's palette of [Palette tokens](#palette-tokens) and [Overlays](#overlays), and its metrics: bar heights, paddings, radii, spacings, rules, scroll bars, and the focus ring's width and gap (`chrome.focus.width`, `chrome.focus.gap`), which the canvas reads too | Colours and the focus ring's two tokens #942, since the focus ring's floor lands there; the other metrics #948 |
+| `buttons` | The four role tables of [Role tokens](#role-tokens): each state's fill and text | #942 |
+| `swatches` | The 8 user colours of FR-CANVAS-07 and the mix that makes their tints | #942 |
+| `type_scale` | `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
+| `faces` | Each face kind's size, stroke, and marks | #946, #947 |
+| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), their colour, stroke, and sizes | #944 |
+
+**Every token has a path and a kind.** One declarative macro in `loom-style` defines each group's struct and a visitor for it together, so a field cannot be added without both. `Style::visit` calls a function once for every token with its path, its kind, and its value. The path is the group and the field, joined by dots: `roles.audio`, `surfaces.tile`, `canvas.jack.circle`. A nested group adds a part. A field that holds a list gives each item a path of its own, by its name where the list names its items (`swatches.base.red`, `icons.sources`) and by its index otherwise (`canvas.marquee_dash.0`), so the walk, the floors, and the export reach every item, and the field count test counts items. The kinds:
+
+| Kind | What it is | Value |
+|---|---|---|
+| Colour | A colour, with its alpha | `Color` |
+| Size | A length at 100% zoom, in logical pixels or world units: a text size, a height, an offset, a blur | `f32` |
+| Spacing | Room between two things, or inside one: padding, a gap | `f32` |
+| Radius | A corner radius | `f32` |
+| Stroke | The width of a line that is a mark, which carries meaning: a jack's edge, the activity ring, a focus ring, an icon's line | `f32` |
+| Rule | The width of a line that only separates, such as a panel's border or a divider | `f32` |
+| Ratio | A number with no unit: an opacity, a mix, a line height | `f32` |
+| Angle | An angle, in radians, such as a knob's sweep | `f32` |
+| Weight | A text weight | `Weight` |
+| Icon | An icon's path data | two `&'static str` |
+
+Tests walk every token, and the token export of [#949](https://github.com/brylie/LoomDSP/issues/949) writes the same walk to its file. *Why a declarative macro and not a derive:* a derive needs a procedural macro crate, which would be the crate's second dependency, and a `macro_rules!` list is enough to give each field a path.
+
+**A colour made from tokens is a named function in `loom-style`, whose factor is a token or a live value.** The swatch tints (each swatch mixed halfway to white, `swatches.tint_mix`), a card's fill (`chrome.raised` at `chrome.card_alpha`), and the veil over a control that is out of use, such as one in an empty slot (`surfaces.tile` at the `canvas.veil` alpha) are functions such as `Style::swatches`, never a mix or an alpha written where the colour is drawn. Where the factor moves with the patch, the function takes it as an argument: a light's fill between `light_off` and `light_on` at its brightness, a meter's colour at its level, a scope trace fading with its age (`Style::light`, `Style::meter`, and the like). The mix itself (`mix` in `loom-canvas/src/controls.rs` today) moves to `loom-style`, so no code outside it builds a colour.
+
+**Where today's values go.** Every colour has one path, so two values that share a name today do not collide. No value changes in #942 unless the role table changes it.
+
+| Today | Goes to |
+|---|---|
+| `Palette::background`, `tile`, `tile_border` | `surfaces.canvas`, `surfaces.tile`, `surfaces.tile_edge` |
+| `Palette::text`, `text_dim` (`#ECEEF2`, `#9AA0AD`) | `surfaces.text`, `surfaces.text_dim` |
+| `Palette::title_bar`, `text_bar`, `marquee` | `canvas.title_bar`, `canvas.text_bar`, `canvas.marquee` |
+| `Palette::selection` | `roles.selection`, so it turns white, where it marks a selection: a selected tile's outline, the marquee's edge, and the outline while a tile is resized. Two readers mark a control and take tokens of their own, so no control turns white: MIDI learn's armed outline (`canvas.learn_armed`) and the picked part inside a range (`canvas.part_focus`). #942 keeps today's orange in both; #943 gives them the values of [Marks on controls](#marks-on-controls) |
+| `Palette::hover` (white) | Two rings: round the port under the pointer (`canvas.port_hover`, today's white ring until #945 moves hover to the port's row and removes the token, [Jacks](#jacks)) and round a control that would take a dragged output as an assignment (`canvas.drop_target`: white in #942, as today; the dashed orange ring of [Marks on controls](#marks-on-controls) from #943) |
+| `Palette::control_track`, `control_edge`, `control_body` | `surfaces.control_track`, `surfaces.control_edge`, `surfaces.control_body` (`#3A3E47`, unchanged: the raised body of a toggle, a radio button, a number box, a select box, and the typed value field). From #943 the knob and the XY pad take `surfaces.knob_body`, and the patch map's fill takes `surfaces.face_well` (E9; [Surfaces](#surfaces)) |
+| `Palette::control_value`, `modulation`, `focus`, `warning`, `light_on`, `light_off` | `roles.value`, `roles.assignment`, `roles.focus`, `roles.warning`, `roles.light_on`, `roles.light_off`. One reader of `focus` is no focus: the grip that resizes a tile, filled in focus blue, takes `canvas.grip`: today's blue in #942, 1.5 px strokes in `#888E9A` from #943 ([Marks on controls](#marks-on-controls)) |
+| `Palette::families` | `swatches.base`. Until #944 makes headers neutral, a header reads its family's swatch |
+| `SignalType::colour` | `roles.audio`, `roles.modulation`, `roles.pitch`, `roles.gate`, `roles.phase`, at the role table's new values. The function is removed (ADR-0054) |
+| `style.rs`: `PANEL_FILL`, `TEXT` (`#E6E8EE`), `QUIET`, `ACCENT`, `RAISED`, `EDGE`, `ERROR_TEXT`, `SCRIM`, `HELP_SCRIM`, `MENU_SHADOW` | `chrome.panel_fill`, `chrome.text`, `chrome.quiet`, `chrome.accent`, `chrome.raised`, `chrome.edge`, `chrome.error_text`, `chrome.scrim`, `chrome.help_scrim`, `chrome.menu_shadow` (its colour, offset, and blur) |
+| `style.rs`: `WARNING_TEXT` (`#F5A623`) | `chrome.warning_text` until #948, so no colour stays outside the definition in #942 and no value changes. #948 removes the token: a warning then takes `chrome.error_text`, its word, and an outline triangle (designer, 2026-11-30, F2; [Status messages](#status-messages)) |
+| The inspector's word on a raised row, and a warning's or an error's text on a tile (new) | `roles.warning_text`, `#F09090`: `chrome.error_text` mixed a quarter of the way to white, the warning red's text tint, as `roles.phase_text` is Phase's ([Signal colours and shapes](#signal-colours-and-shapes)) |
+| `style.rs`: `SELECTION` (`#7A5520`, behind selected text) | `chrome.text_selection`, apart from `roles.selection` |
+| `style.rs`: `FIELD_EDGE`, `CONTROL_EDGE`, `SCROLLBAR_THUMB` (each `QUIET`) | Names in `style.rs` for `chrome.quiet`, as today |
+| `style.rs`: `CARD_FILL`, `CARD_BORDER` | `Style::card_fill` and `card_border`, from `chrome.raised` and `chrome.edge` at `chrome.card_alpha` |
+| `style.rs`: `PRIMARY`, `SECONDARY`, `DANGER`, `PLAIN` | `buttons.primary`, `buttons.secondary`, `buttons.danger`, `buttons.plain` |
+| `style.rs`: `SMALL` to `TITLE`, `SWITCH`, `LINE_HEIGHT` | `type_scale` |
+| `HintStyle::default` in `loom-ui` | Removed. The app fills the hover box from `chrome` |
+| The grid dot in `canvas.wgsl` (white at 9%, `GRID_SPACING` 24 units apart, a radius of 0.9 px, fading out below 8 px apart on screen) | `surfaces.canvas_dot`, `canvas.grid_dot_spacing`, `canvas.grid_dot_radius`, and `canvas.grid_dot_fade`, given to the grid's pipeline as its one instance, as the background fill's colour is. #942 does this, with today's values, so no dot moves. The radius and the fade are numbers inside the shader's arithmetic today (`0.9 * g.scale`, `8.0 * g.scale`), which the literal rule cannot see, so they are named here. The shader's `TAU` is a number of geometry, not of style, and goes on the behaviour list |
+| The clock mark's colour (`clock_mark_colour` in `loom-canvas`: the family accent mixed halfway to dim text, at 80% alpha) | `Style::clock_mark(accent)`, with `canvas.clock_mark_mix` (0.5) and `canvas.clock_mark_alpha` (0.8), kind Ratio, in #942. #944 replaces it with `surfaces.text_dim` and removes both tokens ([What stays of the family colours](#what-stays-of-the-family-colours)) |
+| A turned-off assignment's colour (the modulation colour at 40% of its alpha, in the canvas's overlay) | `Style::assignment_off()`, with `canvas.assignment_off_alpha` (0.4, kind Ratio) |
+| `CABLE_OPACITY` (0.4, how far cables out of focus dim) | `canvas.cable_dim`, kind Ratio |
+| The family accent's mix toward the text in `loom-canvas/src/controls.rs` (`mix(module.accent, palette.text, 0.55)`: the meter bar from zero and the shape preview's line) | `Style::family_tint(accent)`, with `canvas.family_tint_mix` (0.55, kind Ratio), in #942; #944 removes both, when those readers take `Style::meter` and their signal colour ([What stays of the family colours](#what-stays-of-the-family-colours)) |
+| The scope trace's two mixes in `loom-canvas/src/trace.rs` (`mix(light_on, text, 0.5)` and `mix(light_off, light_on, 0.7)`) | `Style::trace_bright()` and `Style::trace_dim()`, with `canvas.trace_bright_mix` (0.5) and `canvas.trace_dim_mix` (0.7), kind Ratio, in #942. `loom-style`'s `mix` is `pub(crate)`, so no code outside the crate can write a mix where a colour is drawn, and the compiler enforces it |
+
+`#262B32` is the designer's value for the dots (D2). It is not what the shader draws today, white at 9% over the canvas, so the dots change when #943 sets `surfaces.canvas_dot` to it, with the knob body, the other quiet surface #943 brings in.
+
+**How the canvas reads it.** `CanvasModel::style(&'a Style)` replaces `CanvasModel::palette`, and the canvas reads every colour and metric from that borrow. Its draw key compares the style by value, as it compares `Palette` today, so a new style draws a frame. Today only the draw key does: the geometry cache keys on the scene's generation alone, and the control and trace caches on generations, so a new palette would draw a frame but reach no built tile, port, cable, knob, or trace.
+
+**A new style reaches the GPU.** Each cached build, the geometry, the controls, the traces, and the modulation lines (`LinesCache`, the assignment lines in the modulation colour, keyed today on the scene, the overlay, the pin, the hover, the selection, and the matrix line), has a build key that holds what it was built from, the style included (by value, or by a number that changes whenever the style does), beside the generations it keys on today. A cache rebuilds when its key differs. Each build carries its key to the renderer, and the renderer uploads a build when its key differs from the key of what it holds, not when the scene's generation alone differs, as today. Whether a build uploads is a pure function of the two keys, so it is tested with no GPU: the same key uploads nothing, a new generation uploads, and a new style with the same generations uploads. Pan, and a zoom within one level-of-detail step, still change neither key and write only the globals (ADR-0010).
+
+**The scene carries roles, not colours.** A colour in the scene would be fixed when the app built it, so a new style could not reach it without a new scene. So the scene's views name a role, and the canvas turns the role into a colour from its style when it builds its GPU data: a port's `PortView::colour` and a cable's `CableView::colour_from` and `colour_to` become a `SignalRole` (Audio, Modulation, Pitch, Gate, Phase), a `loom-style` type that `Style::signal(role)` turns into its colour, and `ModuleView::accent` goes with #944. The app maps a `SignalType` to its `SignalRole` (`signal_role` in `loom-app/src/scene.rs`, in place of `signal_colour`, ADR-0054). A test builds one scene, draws it with `DARK` and with a copy of `DARK` whose role, knob, and trace colours differ, and checks that the ports, cables, knobs, traces, and assignment lines take the copy's colours and that the GPU data was uploaded again for the second.
+
+**How the app reads it.** `style.rs` keeps the functions that build `loom-ui` looks (`focus_ring`, `check_look`, `scroll`, `select`, the dialog, field, link, row, and floating panel looks, the role tables), and every value in them comes from `loom_style::DARK`. Its constants stay as names for the definition's fields, such as `pub const SMALL: f32 = loom_style::DARK.type_scale.small;`, so call sites do not change. While there is one theme, the chrome reads the compiled `DARK`; the canvas already reads a borrowed style, so a theme chosen at run time reaches it with no change. `loom-ui`'s looks (`RingStyle`, `CheckLook`, `ScrollStyle`, `SelectStyle`, `HintStyle`, `Padding`, `ShadowStyle`) stay `loom-ui` types: `loom-style` holds their numbers, and `style.rs` builds them.
+
+**The measures are library code.** `loom_style::measure` holds the WCAG 2.2 contrast ratio (today `loom_canvas::contrast_ratio`), CIE76 ΔE in CIE Lab, and the colour-vision simulations (Machado 2009, severity 1, in linear sRGB), which are test code in `loom-canvas` today. Tests and the export use the same functions.
+
+**The floors are data and tests.** `loom_style::floors` lists every floor of the table above: the tokens it binds (by path or by kind), its bound, the surfaces a colour is checked on, and its reason. No theme holds a floor, so no restyle can lower one. Each floor's test walks the definition and fails on any token that breaks it. Each bound is a number of its own in `floors`, never read from a theme's token: the jack's are the circle at least 12 px across, the diamond 13 tip to tip, the pill 8 × 14, and the square 11 on a side, so a test that compared a jack with its own token could not pass a smaller jack.
+
+**Which roles are text.** The text contrast floor reads a list in `floors` of the roles drawn as text, each with the token its text takes: the editable value (`roles.value`, a value beside its control and in the inspector), Phase (`roles.phase_text`), and the warning (`roles.warning_text` on a tile or a raised fill, `chrome.error_text` on the app's panels). `roles.value`, `roles.phase_text`, and `roles.warning_text` are each checked at 4.5:1 on the canvas, the tile, and the face well; `chrome.error_text` is checked on the app's panels only, where the panels' pair test lists it, since it is 4.43:1 on the tile and a tile takes the tint. The other roles are marks only, checked at 3:1. Light off is never text: at 3.28:1 on the tile it is a mark, the ring of an unlit lamp, and it has no tint. A role joins the list in the change that first draws it as text, with its tint where it is under 4.5:1, and the gallery's check ([Token export and gallery](#token-export-and-gallery)) fails on a text run drawn in a role colour that the list does not name. A floor's test lands with the issue that first makes it true, because today's values break some:
+
+| Floor | Its test lands with |
+|---|---|
+| Text contrast, mark contrast, role colours apart, the focus ring | #942 |
+| Jack, activity ring gap, mark width | #943 |
+| Text size on a tile, port row | #945, which brings `LABEL_SIZE` (9 today) and `ROW` (16) to 11 and 26 |
+| A face's size, handle target | #946 |
+
+The text size floor in the app's own widgets already holds and is tested by `the_type_scale_holds` in #942. The mark width floor applies to tokens of kind Stroke only: a rule, such as a menu's 1 px border, only separates, and is kind Rule. By the designer's rule (E6, open point 17), these widths are kind Stroke and move to 1.5 px with the issue that brings each into the definition: the tile's edge (`surfaces.tile_edge`'s width, `canvas.tile.edge`, #945), an off check box's edge (`CHECK_BORDER`, #948), a text field's border (`chrome.field.border`, #948), the knob's ring (`RING_WIDTH` in `controls.rs`, `canvas.knob.ring`, #943), the row's hover outline and the jacks-only hover ring (`canvas.row_hover.width`, `canvas.hover_ring.width`, #945, which brings hover to the port's row), and every other line in [Marks on controls](#marks-on-controls). These stay kind Rule, at 1 px: a menu's border (`MENU_BORDER`), a tag's border (`TAG_BORDER`), the panels' rules (`RULE`), and a floating panel's border. A new line is a Stroke unless it only divides space, and its token says which.
+
+**The swatch tests move with the swatches.** The tests that each swatch has 4.5:1 with its text, that the swatches are ΔE 14 apart in four visions, and that each is ΔE 15 from the five reserved colours, move from `loom-canvas/src/theme/tests.rs` to `loom-style`, over `swatches`, with the same reserved colours: `roles.value`, `roles.assignment`, `roles.light_on`, `roles.focus`, and `roles.warning`. So the [Module families criteria](#acceptance-criteria) stay true. The test that a header uses its family's colour goes with #944.
+
+#### The literal rule
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#942](https://github.com/brylie/LoomDSP/issues/942), [#948](https://github.com/brylie/LoomDSP/issues/948), [#949](https://github.com/brylie/LoomDSP/issues/949)).
+
+One test, `no_style_is_written_outside_the_definition`, reads the non-test sources of `loom-app`, `loom-canvas`, and `loom-ui`: every `.rs` and `.wgsl` file under each crate's `src`, leaving out `tests.rs`, files ending in `_tests.rs`, and files under a `tests` folder. It replaces `sizes_come_only_from_this_module` and lives beside it, in `loom-app/src/style/tests.rs`. *Why in `loom-app`:* the local check runs a crate's tests when that crate or one it depends on changes (ADR-0051), and `loom-app` is the one crate that depends on all three. In `loom-style`, a change to `loom-ui` alone would not run it. `loom-app/src/style.rs` is read too, more strictly: it names the definition's fields and builds looks from them, so every number in it counts, in any call, constant, or expression, not only the kinds below. The chrome's metrics stay in it until #948 moves them, so it is on the ratchet list under #948 with the count of every number it holds, and once #948 removes that entry the test refuses any number in it.
+
+**It proves it read the code.** The test fails if it found no `.rs` file under a crate's `src`, or no `.wgsl` file under `loom-canvas`'s, so a moved folder or a wrong path cannot make it pass by reading nothing. The scanner is a function of its own, with tests over small fixture strings: each refusal below catches its fixture, each allowed form passes (a token read, `Color::TRANSPARENT`, a 0 in a size argument, a constant built from another, a name on the behaviour list), and a call that rustfmt breaks over two lines is still caught.
+
+The test refuses:
+
+- **A colour built anywhere.** `Color::rgb`, `rgba`, `rgb8`, `rgba8`, a `hex(` call, `Color::WHITE`, `Color::BLACK`, and a `Color { .. }` or `wgpu::Color { .. }` literal with a number in a field. `Color::TRANSPARENT` is allowed: it paints nothing. A `Color { a: .., ..token }` is refused too: its alpha is a token, through a named function in `loom-style`. In a `.wgsl` file, a `vec4<f32>(` whose four arguments are all numbers is a colour written in the shader: a shader takes its colours from its instances or its globals.
+- **A size in a call that takes one.** A number as the first argument of `.size(`, `text_size(`, `.radius(`, `.border(`, `.padding(`, `.spacing(`, `.min_width(`, `.min_height(`, `.max_width(`, `.max_height(`, or `Length::Fixed(`, on the call's line or, when rustfmt breaks it, the next. The colour of a `.border(width, colour)` is checked as a colour. The canvas's own constructors that take a size are on the same list, with the place of each size: `Shape::new` (its radius and its border width, as in `Shape::new(track, 1.5, ..)` in `controls.rs` today), `ArcShape::new` (its radius and thickness), and `Segment::new` and `Segment::with_width` (the width). A 0 is allowed in any of them, as `Color::TRANSPARENT` is: it draws no corner and no border.
+- **A size in a struct's field.** A floating-point number, one written with a decimal point, given to a field whose name says a size, in a struct literal: `radius`, `width`, `height`, `size`, `text_size`, `line_height`, `border_width`, `offset`, `gap`, `spacing`, `dash`, `blur`, `min_width`, `max_width`, `padding`, `padding_x`, `padding_y`, and a `Padding`'s `top`, `right`, `bottom`, and `left`, such as `Quad { radius: 4.0, .. }`, which the canvas's typed value field writes today (`input/paint.rs`). These are the names that the three crates give sizes in struct literals today (2026-11-30: `style.rs`, `hint.rs`, the canvas's `input/paint.rs` and `input/map.rs`, `patch_map.rs`, `runtime_app.rs`); a new field that holds a size takes one of them, or joins the list in the change that adds it. A 0 or 0.0 is allowed, as above. A whole number is not read: the same names hold grid units and counts, such as a widget view's `width: 10` in grid units in `loom-app/src/scene.rs`, which are the panel's layout, not style. A non-style float in such a field, should one appear, goes on the behaviour list by file and field, as a constant does.
+- **A number constant.** A `const` or `static` of type `f32` or `f64`, in Rust or in WGSL, whose value starts with a number or a minus sign and a number. A constant built from another constant, such as `KNOB_RADIUS + 1.5`, is not refused by this rule, and a constant on the behaviour list is allowed.
+
+**Behaviour constants are not style.** The test lists each by name, with its reason beside it, and a restyle cannot change them ([The style definition](#the-style-definition)). They fall in these kinds, for example: gestures (the knob drag throw `MIN_THROW`, 200 px; the arrow steps `ARROW_SHARE` and `ARROW_SHARE_FINE`; the fine drag `FINE_DRAG`; wheel lines `WHEEL_LINES`), hit slop (`CLICK_SLOP`, `DOUBLE_CLICK_SLOP`), the camera (`MIN_ZOOM`, `MAX_ZOOM`, the framing and reveal margins `FRAME_MARGIN` and `REVEAL_MARGIN`), measuring and signal thresholds (the activity threshold, meter ballistics, the spectrum's analysis), rendering details (the glyph atlas's subpixel `BINS`), and number tolerances (`SAME_POSITION`). `loom-app` alone holds about 50 number constants outside `style.rs` today, most of them measuring or timing; #942 sorts each into the definition, the behaviour list, or the ratchet, and the test holds the full list. Timings are `Duration`s, which the rule does not read. A new behaviour constant joins the list in the change that adds it, with its reason. **Each entry is a file and a name** (`loom-canvas/src/camera.rs`, `MIN_ZOOM`), so a name allowed in one file does not let a constant of the same name through in another, and an entry whose file no longer holds a constant of that name fails the test, so the list cannot keep a name that moved or went. *Why by name:* a name with its reason in one list is reviewed when it is added; a pattern would let a size in a constant's clothes through.
+
+**What the test does not see.** A number inside an expression, such as `radius * 0.3` or `circle(centre, 6.5, ..)`, is arithmetic to the test, which cannot tell a halving from a size. Review catches those, and each issue that brings a part's metrics into the definition replaces them. So the test proves that no colour, no style call, and no number constant holds a style value outside the definition; it does not prove that no number in arithmetic does.
+
+**The ratchet.** A list in the test names the files still allowed size literals (every literal the rule refuses other than a colour: the size calls, the struct fields named for a size, and the number constants) when #942 lands. Its files include `loom-app/src/outline/panel.rs`, beside the field sites the struct-field rule names. A field whose value is arithmetic, such as `width: 2.0 * radius`, is not refused: it is an expression, as the rule says under What the test does not see. Colours have no entry: they leave all three crates in #942 (its "Done when"). Each later issue removes its files: the jack and port files and the controls' radii with #943, the tile layout, its radius, and text with #945, the face files with #946 and #947, and the chrome's files with #948, `loom-ui`'s widget sizes among them (`element.rs` with its check box and radio sizes), since they move into the looks the host fills. `loom-ui`'s `paint/` holds no style literal (its one number constant, the glyph atlas's `BINS`, is on the behaviour list), so it has no ratchet entry. #944 writes `loom-ui`'s icon element in `element.rs` and `paint/` after #948, and adds no literal to either: its sizes are the host's tokens.
+
+- **Every entry has an owner and a count:** the file, the issue that empties it, and how many literals it holds. #942 writes the list in one block per issue, so no two issues edit the same lines. A file with literals that names no issue fails the test, so no file is left for nobody.
+- **The count is exact.** The test counts the literals in each listed file and fails unless the count is the one written. A lower count means the change removed literals and must lower the entry in the same change, and an entry at 0 fails until it is removed.
+- **A count never rises, checked against the base.** The test alone cannot see a change that adds a literal and raises its entry together. So a CI step walks the first-parent history of the pushed range (`git rev-list --first-parent <base>..HEAD`) and compares each of those commits with its first parent: it fails, naming the commit and the file, on an entry whose count is higher than the parent's, or that the parent's list does not have, when the parent has a list. CI checks out the pull request's head commit with its whole history and takes the pull request's base commit as `<base>`, since a one-commit checkout of the merge would see only `main` as the parent and pass every entry; and each issue joins the integration branch as a merge commit of its own (`--no-ff`). The first-parent walk is what makes it right on an integration branch: each issue lands as one merge commit on it, so the check compares the branch after each merge with the branch before, and the working commits inside an issue's own branch, which are not on that walk, are free to move counts while the issue is built. The commit that first writes the list has a parent with no list, so it allows every entry. **A new file never joins the list:** a file an issue adds holds no literal from its first commit, so the faces' new files of #946 and #947 have no entry. *Why:* each issue only empties files, so a rise is always a mistake, and the step makes it a failure a reviewer sees rather than a number in a diff.
+- **The size calls include the canvas's constructors** above, so the jack, tile, and control files that build `Shape`s are counted, not only those that call `.size(`.
+
+#949 deletes the empty list.
+
+`loom-ui`'s example programs are hosts that do not use LoomDSP, outside `src`; they write their own looks and the test does not read them.
+
+### Surfaces
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#942](https://github.com/brylie/LoomDSP/issues/942)).
+
+The canvas's neutral surfaces. Ratios are by the WCAG 2.2 formula.
+
+| Surface | Colour | What it is | Contrast |
+|---|---|---|---|
+| Canvas | `#1C1E23` | The background behind the tiles | |
+| Tile | `#2B2E35` | A tile's body | |
+| Tile edge | `#777D88` | The line round a tile | 3.28 on the tile, 4.03 on the canvas |
+| Face well | `#22252B` | The area a face draws in; decoration | 1.13 on the tile |
+| Knob body | `#262A31` | A knob's body, under its arc and pointer; decoration | 1.06 on the tile |
+| Canvas dot | `#262B32` | The dots of the canvas grid; decoration | 1.17 on the canvas |
+
+- **The edge separates tiles.** It is what a player with low vision sees between one tile and the next. A shadow under a tile only adds depth. *Why:* an edge under 3:1 would leave that player with tiles that run into each other.
+- **Every role colour keeps at least its tile figure on the face well,** because the well is darker than the tile. Phase, the lowest, is 3.48:1 there.
+- **Not drawn:** a border round the face well (1.06:1), a divider under the header (1.00:1), and a border round a header badge. A header badge, such as POLY, is plain `SMALL` text. The modulation badge beside an output keeps its pill ([modulation](modulation.md#seeing-assignments)).
+- **The header's fill is the tile's own,** `#2B2E35`, the same for every family (rule 6 of Signal colours and shapes): the header is a row of the tile, set apart by its place, its icon, and its name.
+- **Raised and recessed bodies.** A control a player presses or types into has a raised body in `control_body` (`#3A3E47`): a toggle, a radio button, a number box, a select box, and the typed value field. A control a player turns or drags has a recessed body in the knob body colour: a knob and an XY pad. The patch map's fill is the face well. *Why:* the body tells the hand what the control wants before the eye reads it.
+
 ### Type scale
 
 The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, status bar) use five text sizes, in logical pixels:
@@ -46,7 +226,7 @@ The app's own widgets (toolbar, inspector, matrix, browser, help, dialogs, statu
 
 The markers of toggles, checkboxes, and radio buttons take one size from the same module (`SWITCH`, 14), so no size is written inline. Help's Markdown notes use the same scale: body 12, first-level headings 18, second- and third-level 15, code 11.
 
-The canvas keeps its own text sizes in world units (`TITLE_SIZE`, `LABEL_SIZE` in `loom-canvas`), because tile text grows and shrinks with zoom.
+The canvas keeps its own text sizes in world units (`TITLE_SIZE`, `LABEL_SIZE` in `loom-canvas`), because tile text grows and shrinks with zoom. With M2.5 they are the tokens under `canvas.text`, read through the style definition ([How the definition is built](#how-the-definition-is-built)).
 
 ### Button roles
 
@@ -103,15 +283,17 @@ Check boxes take one look, `style::check_look`, which every `loom-ui` check box 
 
 | Part | Token | Contrast (WCAG 2.2, SC 1.4.11) |
 |---|---|---|
-| An off box's 1 px edge | `CONTROL_EDGE` (the quiet colour) | 3:1 or more against both panels |
+| An off box's 1 px edge; 1.5 px with M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)), since it is a mark ([The style definition](#the-style-definition)) | `CONTROL_EDGE` (the quiet colour) | 3:1 or more against both panels |
 | An on box's fill and border | the canvas's control value colour | 3:1 or more against both panels |
 | An on box's check mark | the canvas background, dark | 3:1 or more against the fill |
 | The focus ring around either | `focus_ring()` | 3:1 or more against both panels |
 
 `style::tests::the_check_box_look_meets_contrast` checks each pair. The browser
 uses family tints inside its rows, where both the plain and selected fills are
-dark. Tile edges, inactive knob tracks, and unlit light markers keep at least
-3:1 against their adjacent canvas or control fills.
+dark; with M2.5 ([#944](https://github.com/brylie/LoomDSP/issues/944))
+it shows each row's family as its icon instead ([Family icons](#family-icons)).
+Tile edges, inactive knob tracks, and unlit light markers keep at least 3:1
+against their adjacent canvas or control fills.
 
 ### Toolbar
 
@@ -129,9 +311,15 @@ No toolbar button is primary unless a mode is on (MIDI learn while learning). Pa
 
 Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 
+**The window's minimum size** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). The window has a minimum width and height, tokens in `chrome`. At the minimum width the whole toolbar fits in its one row with its widest set of buttons, inside a sub-patch, where Save to library joins the File group; a test checks it there and at the top level. The minimum height leaves room for the toolbar, the breadcrumb, the status bar, and some canvas. So no toolbar button is ever cut, and Panic shows at every size the window can take. *Why:* with no minimum, a narrow window cuts the toolbar from the right: at 800 × 600 Undo, Redo, MIDI learn, and Preferences go, and at 640 × 480 Hold note and Panic too, so a player using the pointer loses the control that silences the patch.
+
 ### Knobs
 
-A knob's value arc always shows a short orange start cap, even at its minimum. The cap is the first 4% of the arc's sweep. The white pointer dot still marks the exact value, so the knob's position never depends on colour (NFR-UX-03).
+**Status:** the start cap is implemented. The pointer line and the knob body are **Agreed at the M2.5 plan sign-off** ([#943](https://github.com/brylie/LoomDSP/issues/943)).
+
+A knob is a body in the knob body colour, a value arc in the editable-value orange (`control_value`), and an orange pointer line that marks the exact value, at 7.11:1 on the body. No part of a knob is white: white outlines a selection (rule 5 of Signal colours and shapes). The value arc always shows a short orange start cap, even at its minimum. The cap is the first 4% of the arc's sweep. The pointer's angle marks the value, so the knob's position never depends on colour (NFR-UX-03).
+
+**How it is drawn**. The body is a circle in `surfaces.knob_body`, the recessed body that the knob and the XY pad read; the controls a player presses or types into keep `surfaces.control_body`, and the patch map's fill is `surfaces.face_well` (E9; [Surfaces](#surfaces)). The range is an arc in `surfaces.control_edge`, the value an arc in `roles.value` over it, both the canvas's arc stage. The pointer is a box 2 px wide in `roles.value`, from near the centre to the body's edge, turned to the value's angle with the shape stage's angle (`Shape::turned`, [How a jack is drawn](#how-a-jack-is-drawn)), so no shader changes. Its sizes are tokens under `canvas.knob`. The pointer is part of the control buffer, so turning a knob rebuilds no tile.
 
 ### Cable widths
 
@@ -144,7 +332,7 @@ one-sample delay, and the signal colours continue to show the port types.
 
 ### Signal colours and shapes
 
-**Status:** Agreed, 2026-11-27 ([ADR-0052](../adr/0052-signal-colour-and-shape.md)). **Waiting for implementation after #683.** Until then the app draws the colours and shapes of today's code. Measurements: [UI redesign research](../research/2026-11-ui-redesign.md#the-colour-roles-measured).
+**Status:** Agreed, 2026-11-27 ([ADR-0052](../adr/0052-signal-colour-and-shape.md)). Built in M2.5 ([#942](https://github.com/brylie/LoomDSP/issues/942), [#943](https://github.com/brylie/LoomDSP/issues/943), [#944](https://github.com/brylie/LoomDSP/issues/944)); until then the app draws the colours and shapes of today's code. Rule 5's last sentence is Agreed at the M2.5 plan sign-off. Measurements: [UI redesign research](../research/2026-11-ui-redesign.md#the-colour-roles-measured).
 
 Colour belongs to signals and to state, never to a module's family. Every role has one colour and a second cue that is not colour (NFR-UX-03).
 
@@ -159,7 +347,7 @@ Colour belongs to signals and to state, never to a module's family. Every role h
 | Modulation assignment | `modulation` | `#E86AC8` (unchanged) | an arc outside the value arc | 5.82 / 4.74 |
 | Focus | `focus` | `#6CB4F0` (unchanged) | 2 px ring, 2 px offset | 7.48 / 6.10 |
 | Selection | `selection` (`#F5A623`) | `#F4F6F8` | an outline around the whole module or cable | 15.39 / 12.55 |
-| Warning | `warning` | `#E04F4F` (unchanged) | an icon and a word | 4.29 / 3.50 |
+| Warning | `warning` | `#E04F4F` (unchanged); text in `ERROR_TEXT` `#EB6B6B` on the app's panels, and in the tint `#F09090` on a tile or a raised fill | an icon and a word | 4.29 / 3.50 (`ERROR_TEXT` 5.44 / 4.43; tint 7.22 / 5.89) |
 | Light on, light off | `light_on`, `light_off` | `#7CE08A`, `#777D88` (unchanged) | filled lamp, ring-only lamp; light on is also the ring of a port carrying signal | 10.23 / 8.34, 4.03 / 3.28 |
 
 Rules:
@@ -168,22 +356,158 @@ Rules:
 2. **Jack shapes.** Audio is a circle, Modulation a diamond, Pitch a pill, Gate a square, and Phase a ring with a hand. A cable's width already shows how many voices it carries (Cable widths), so a jack takes no ring for voices: a ring around a jack means only that the port carries signal (rule 9).
 3. **Unpatched jacks are hollow, patched jacks filled.** Every jack's ring is at least 3:1 against the tile.
 4. **Pink marks only a parameter being modulated:** the arc on a knob, the band on a face. It never colours a cable.
-5. **White has two meanings, never on one element.** Inside a face it marks what is happening now. As an outline around a module or cable it marks the selection. A face never draws a white outline. The port under the cursor keeps its white `hover` fill, which is neither.
+5. **White has two meanings, never on one element.** Inside a face it marks what is happening now. As an outline around a module or cable it marks the selection. A face never draws a white outline. No knob or handle is white, and a jack never fills white under the pointer: hover shows on the port's row ([Jacks](#jacks)).
 6. **Headers are neutral.** A module's family shows by its name, a family icon, and its section in the module browser.
 7. **Measured.** Every pair of role colours is at least ΔE 14 (CIE76) apart in normal vision and in protanopia, deuteranopia, and tritanopia (Machado 2009, severity 1, linear sRGB); the smallest today is 15.5. Every role colour drawn as a mark is at least 3:1 on the canvas and the tile, and text in a role colour at least 4.5:1, through a tint where needed.
 
 8. **Orange is a handle or an editable value.** On a face, only what can be dragged or typed is orange (`control_value`).
 9. **A patched port carrying signal has a ring in `light_on` green** (8.34:1 on the tile), measured as [panels](panels.md#signal-activity-on-ports) measures activity today: an output by its own signal, an input by the output that feeds it. An unpatched input reads its normal (ADR-0043) and shows no ring (Brylie's decision, 2026-11-28), even when the normal moves, such as a bar phase; its hover text names the normal.
 
+**Pairs drawn side by side** (designer, 2026-11-30, F9). Many role pairs are close in lightness, such as Modulation and Pitch (1.01:1) or the value orange and the focus blue (1.10:1), so in greyscale only a shape or a line tells them apart. With the role table's values, 27 of the 66 pairs of the twelve role colours have a luminance ratio under 1.5:1 (WCAG 2.2's formula). Every one is in this table, with where the two meet and the cue that tells them apart there:
+
+| Pairs (luminance ratio) | Where they meet | The cue that is not hue |
+|---|---|---|
+| Modulation and Pitch (1.01), Audio and Gate (1.13) | Jacks in one tile, cables that cross | The jack's shape (rule 2) at each end of a cable; a port's hover text names its type |
+| Audio and light on (1.07), Gate and light on (1.21) | A patched jack and its activity ring | The ring is a line 2 px outside the jack, the jack a fill or an outline of its own shape |
+| Phase and light off (1.07) | A Phase jack beside an unlit lamp | The lamp is a plain round ring; the Phase jack has its hand |
+| Pitch and editable value (1.29), Modulation and editable value (1.30), Audio and editable value (1.33), Gate and editable value (1.499) | A jack or a cable beside a knob; the response curve, in the Audio colour, with its orange handle | The value is a knob's arc and pointer, or a face's handle, a round mark on the curve; a signal is a jack of its own shape, a cable's strip, or a curve's line |
+| Pitch and focus (1.17), Modulation and focus (1.18), Audio and focus (1.46) | A focused port row beside its jack; a focused tile among cables | The focus ring is a box with corners and a gap round what it marks, and stops 2 px short of the jack's activity ring; a jack is its own shape, a cable a strip |
+| Modulation and assignment (1.09), Pitch and assignment (1.10) | A modulation badge beside an output's jack; an assignment's line over cables | An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip |
+| Phase and warning (1.14), Modulation and warning (1.47), Pitch and warning (1.49) | A warning on a tile beside its jacks and cables | The warning's icon and word |
+| Gate and selection (1.25), Audio and selection (1.41) | A selected cable inside its white edge; a selected tile's edge beside its jacks | The selection is an outline on both sides of the cable or round the tile; the cable is the strip inside it, and a jack is a shape of its own on the edge |
+| Editable value and focus (1.10) | The picked part of a range beside its other handle; a focused knob | The picked part's 1.5 px ring ([Marks on controls](#marks-on-controls)); the focus ring is a ring with a gap, the value a fill or an arc |
+| Editable value and light on (1.24) | A knob beside a lit lamp | The lamp is a filled circle; the value is an arc and a pointer |
+| Editable value and assignment (1.41) | A knob's value arc and its assignment arc | The assignment arc sits outside the value arc (rule 4) |
+| Assignment and focus (1.29) | A focused knob with an assignment | The focus ring is a closed box with a gap round the whole control; the assignment is an arc over its depth only, outside the value arc |
+| Assignment and warning (1.36) | A modulated knob whose value field refuses its text; an inspector row with a warning beside a modulation line | The warning's word, its border round the field or the row, and in the inspector its icon; the assignment is an arc or a line |
+| Assignment and light off (1.44) | A modulated knob beside an unlit lamp | The lamp is a closed ring; the assignment is an arc over the depth only |
+| Focus and light on (1.37) | A focused port row beside its jack's activity ring | The focus ring is a box with corners round the label, 2 px clear of the activity ring, which is a circle round the jack |
+| Selection and focus (2.06, over 1.5 but close) | A selected, focused tile | The selection is the element's edge, the focus a ring with a gap outside it ([Selection and focus](#selection-and-focus)) |
+| Warning and light off (1.06) | A warning beside an unlit lamp | The warning's icon and word |
+
+A test computes the luminance ratio of every pair of role colours from the definition, and fails on a pair under 1.5:1 that this table does not name; the table's pairs are data beside the test, each with its cue. So a restyle that brings a new pair under 1.5:1 fails until its row is written, and a new place where two roles meet joins its row in the change that draws it.
+
 *Why:* audio and warning shared a red, Pitch sat beside the value orange, and family headers competed with cables for the same hues. A player asks first what a cable carries, and the family is easy to find by name.
+
+### Jacks
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943): the jack, its fill, and its activity ring; [#945](https://github.com/brylie/LoomDSP/issues/945): the port row's marks, the jacks-only hover ring and its target, and where the activity ring drops, since the rows and the steps are #945's). #943 draws the jacks in today's 16-unit rows, where the activity rings of two neighbouring ports, 19 to 22.6 px across, can touch or overlap; #945's 26 px rows give each its room, at least 3.4 px between two square ports' rings. Until #945, hover keeps today's ring round the port, drawn 2 px outside the jack's activity ring (its radius from `Style::hover_ring`), so it never sits inside the new ring. A port of an unknown module, whose descriptor is missing, has no type: it draws the circle, hollow, in `surfaces.text_dim`, so it reads as none of the five types. The patch map's assignment lines take `roles.assignment`, as the canvas's do, not the Modulation signal colour.
+
+A jack is drawn at its shape's own size at 100% zoom, measured at its outside edge, stroke included: 12 px for the circle ([How a jack is drawn](#how-a-jack-is-drawn)). It shows three things, and only these:
+
+| What | Cue |
+|---|---|
+| Signal type | Its colour and shape (rule 2) |
+| Patched | Filled; an unpatched jack is hollow (rule 3) |
+| Carrying signal | The activity ring: a 1.5 px circle in `light_on`, 2 px outside the jack where the gap is smallest, so 19 px across round a circle and wider round the other shapes (rule 9) |
+
+- **Hover and keyboard focus belong to the port's row,** the 26 px row that is the port's pointer target ([Module anatomy](#module-anatomy)), never to the jack. *Why:* five states on one 12 px mark cannot be read at a glance, and the row has room for two more.
+- **Hover** outlines the row with a 1.5 px line in `control_edge` (4.13:1 on the tile) and brightens the port's label to `surfaces.text` (`#ECEEF2`): the text colour, not the selection white, `roles.selection` (`#F4F6F8`) (designer, 2026-11-30, F3). The jack does not change, and no background lightens. *Why:* a hollow jack that filled white under the pointer would read as patched, and white means only "now" and "selected".
+- **Keyboard focus** is the focus ring, drawn inside the row's bounds, 2 px in from its edge, so it never covers the row above or below; the label brightens to `surfaces.text` as on hover. With hover too, the hover outline sits 1.5 px inside the ring (designer, 2026-11-30, F1). The ring goes round the port's label and stops short of the jack's activity ring, so the jack keeps its own marks: its fill, its shape, and its activity ring are never crossed by the focus ring (navigator, 2026-11-30; [open point 20](#open-points)). *Why:* inside a 26 px row the ring leaves 18 px clear, and an activity ring is 19 to 22.6 px across, so a ring round the whole row would cross it. The ring is still the outermost mark of what it marks, the row ([Selection and focus](#selection-and-focus)). *Why:* port rows touch, so a ring outside one would draw over its neighbour.
+- **The words match the marks.** A port's accessible name and its hover text say its type, whether it is patched, and, for an unpatched input, what it reads (its normal, ADR-0043). So a screen reader gets the facts the jack shows.
+- **Hover in the header-and-jacks step,** where the row is not drawn, is a 1.5 px ring in `control_edge`, 2 px outside where the activity ring sits. Its outer edge is the pointer target there: 26 px across round a circle, 27 round a diamond, 28 round a pill, and 29.6 round a square, which the designer rounds to 30 ([How a jack is drawn](#how-a-jack-is-drawn)). No hover mark is white: white means only "now" and "selected" (rule 5).
+- **Zooming out,** the activity ring is the first mark a jack drops: it is not drawn at the header-and-jacks step ([Level of detail](#level-of-detail)).
+
+#### How a jack is drawn
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943); the jacks-only hover ring, the port row's marks, and the pointer targets at the header-and-jacks step with [#945](https://github.com/brylie/LoomDSP/issues/945)). Sizes from the designer's round 2 (E3, E4, E1; JacksIcons, redrawn 2026-11-29).
+
+Every size is at 100% zoom and **measured at the outside edge, stroke included** (E3). Each shape's size is a token of its own under `canvas.jack`, beside the jack's stroke (`canvas.jack.stroke`, 2 px). The canvas's shape stage draws a box's border inside the box, so each box below is the jack's outside size.
+
+| Jack | Outside size (token) | Drawn with the canvas's shape stage | Farthest outside point from the centre |
+|---|---|---|---|
+| Audio | A circle 12 px across (`canvas.jack.circle`) | A box 12 × 12, radius 6 | 6 |
+| Modulation | A diamond 13 px from tip to tip (`canvas.jack.diamond`) | A square 9.8 px on a side, radius 1, turned 45°, so its tips are 13 px apart | 6.5 |
+| Pitch | A pill 8 px wide and 14 px high (`canvas.jack.pill`) | A box 8 × 14, radius 4 | 7 |
+| Gate | A square 11 px on a side (`canvas.jack.square`) | A box 11 × 11, radius 1 | 7.78, the corner of the 11 px square, taken as sharp so the ring never comes closer |
+| Phase | The circle, and a hand (`canvas.jack.hand`) | The Audio box, and a box 2 px wide, radius 1, from 1 px below the centre to the outline's inner edge, 4 px above it | 6 |
+
+**The rings are worked out, not stored** (E4, E1). Each follows from the jack's farthest outside point `r` and two tokens per ring, so a restyle that changes a jack moves its rings with it, and no ring size can drift from its jack:
+
+- **The activity ring** has an outer diameter of 2 × (`r` + `canvas.ring.gap` + `canvas.ring.width`), with the gap 2 px and the ring 1.5 px. So the gap is 2 px where it is smallest, whatever the shape: 19 px round a circle and the phase ring, 20 round a diamond, 21 round a pill, 22.6 round a square. It is a box of that size with no fill, a radius of half its size, and a 1.5 px border in `light_on`.
+- **The jacks-only hover ring**, at the header-and-jacks step, sits `canvas.hover_ring.gap` (2 px) outside where the activity ring is, and is `canvas.hover_ring.width` (1.5 px) wide in `surfaces.control_edge`: its outer diameter is the activity ring's plus 7 px. So it is 26 px round a circle, 27 round a diamond, 28 round a pill, and 29.6 round a square, which the designer gives as 30. Its outer edge is the port's pointer target at that step. These sizes are logical pixels at 100% zoom, as every floor is; on screen the target shrinks with the zoom, and what holds then is below. The ring's width stays 1.5 px on screen at every zoom ([Selection and focus](#selection-and-focus), On screen at every zoom). It is drawn only under the pointer, from the overlay buffer.
+- `Style::activity_ring(shape)` and `Style::hover_ring(shape)` in `loom-style` give these sizes, and the floors' tests read them: the gap at least 2 px, and the ring 1.5 px, for every shape.
+
+**The port row's marks** ([#945](https://github.com/brylie/LoomDSP/issues/945); designer, F1 and F3, 2026-11-30). A port's row is its side's half of the tile's 26 px row: an input's runs from the tile's left edge, where its jack sits, to the tile's middle, and an output's from the middle to the right edge, so an input and the output beside it in one row each have a row of their own. All three marks are boxes with no fill, from the overlay buffer, so hover and focus never rebuild a tile, and **all three take one box, worked out by one formula** (navigator, 2026-11-30, from the designer's F1 and open point 20):
+
+- **Across the row,** from 2 px below the row's top to 2 px above its bottom.
+- **Along the row,** from the outer edge of the jack's activity ring plus 2 px, `canvas.ring.gap`, to the row's far edge less 2 px: for an input, from the jack's centre plus the activity ring's radius plus 2 to the tile's middle less 2; for an output, the same, mirrored. The activity ring's outer edge is worked out from the jack's shape ([the rings](#how-a-jack-is-drawn), above) whether or not the ring is drawn, so the box does not move when a signal starts or stops.
+- **The label stays inside the box.** A port label that grows inward into empty space on its row ([panels](panels.md#labels-and-hover-text)) stops at the focus ring's inner edge, 4 px short of the tile's middle, in place of today's "never past the middle of the tile", so no mark crosses its text.
+
+| Mark | Where | Tokens |
+|---|---|---|
+| Focus ring | The box: its outer edge on the box, 2 px wide, drawn inward, in `roles.focus`, with the row's corners less 2 | `chrome.focus.width`, `chrome.focus.gap` (the same tokens as every focus ring) |
+| Hover outline | The same box, 1.5 px wide, drawn inward, in `surfaces.control_edge` | `canvas.row_hover.width` (1.5, Stroke) |
+| Hover outline with focus | 1.5 px inside the focus ring's inner edge: the box less 3.5 px on every side | `canvas.row_hover.width` |
+
+So a focused row keeps 18 px clear inside its ring, 26 less 2 × (2 + 2), and 12 px inside the hover outline when both show, 26 less 2 × (5.5 + 1.5), for an 11 px label. The label brightens to `surfaces.text` under hover and under focus; the jack does not change. Neither mark crosses the jack's activity ring: the box starts 2 px past it, so the ring goes round the label, and the jack keeps its own marks (navigator, 2026-11-30; [open point 20](#open-points), settled). The designer's board draws the ring the row's full width with the jack over it; this formula keeps the jack clear, and the designer sees it in the send-back screenshots. A test draws a focused and hovered row for every jack shape, carrying and not, input and output, and checks each mark's box against the formula, within 0.5 px.
+
+- **Hollow and filled.** A hollow jack is the box with no fill and a 2 px border in its type's colour; a filled jack fills it in that colour. The Phase hand is the type's colour on a hollow jack and the tile's colour on a filled one, as the board draws it.
+- **No new shader stage.** The shape stage in `loom_ui::paint::SHADER` (`paint.wgsl`) already turns a box about its centre: its fourth parameter is an angle, which painted line segments use today (`Shape::segment` in `loom-ui/src/paint/plan.rs`). So the diamond needs only a public way to build a turned box (`Shape::turned`), and every jack is one or two instanced boxes whose fragment shader runs only inside their own quads. Nothing new runs over the whole window, and `canvas.wgsl` does not change for the jacks.
+- **Where it is drawn.** The jack is part of the scene's geometry, rebuilt when the scene changes; patched and unpatched change only with cables. The activity ring and the hover ring are drawn from the overlay buffer, as the activity marker is today, so a port starting or stopping a signal, or the pointer moving, never rebuilds tiles ([panels](panels.md#signal-activity-on-ports)).
+
+**Pointer targets on screen at the header-and-jacks step.** The targets above are logical pixels at 100% zoom, as every floor is. But that step exists only farther out than the Reduced step, where port labels are under 7.5 px on screen, so below 7.5/11 of 100% (about 68%), and the targets scale with the zoom: a 26 px ring is under 18 px on screen there, and shrinks as the canvas zooms out. What holds at that step:
+
+- **The equivalent exception of WCAG 2.2, SC 2.5.8 (Target Size, Minimum) applies:** the same function is available another way that meets the criterion. Every port is reached without the pointer: a screen reader's Focus and the canvas's keys reach a port's node, the outline's connection rows and `[` and `]` follow cables port to port, the cable picker (C) makes a cable from the keyboard ([canvas accessibility](canvas-accessibility.md#patching-by-keyboard-agreed-524)), and the patch map finds any module. Zooming in to the default zoom brings back the port rows, their labels, and their marks, and Cmd+0 gives 100%, where a row is 26 px ([Default zoom](#default-zoom)).
+- **Today's on-screen minimum stays:** a port's hit radius is never under 7 screen pixels, 14 across, at any zoom, and never more than a quarter of a tile's width, so the middle of a small tile still grabs the tile (`hit_radius` in `loom-canvas/src/input.rs`: `PORT_HIT_RADIUS.max(7.0 / zoom).min(TILE_WIDTH * 0.25)`). With M2.5 the hit area at that step is the larger of the hover ring's outer edge and that minimum; the 7 px becomes a behaviour constant on the literal rule's list, since it is how far a press reaches, not a look.
+
+### Selection and focus
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)).
+
+- **Selection is the element's own edge,** drawn 2 px wide in selection white: a selected tile's edge turns white, and a selected cable is outlined in white along its length.
+- **Focus is a 2 px ring in focus blue, with a 2 px gap outside the element's edge.** When the element is also selected, the ring sits outside the white edge. A tile shows it in M2.5. A cable takes no keyboard focus in M2.5, so its ring is specified here for when cables become focus stops, which is outside M2.5.
+- **Focus is always the outermost mark of what it marks,** and never draws over a neighbour (designer, 2026-11-30, F1). Nothing of that element is drawn outside its focus ring. Where the element touches its neighbours, as a port row does, the ring goes inside the element's bounds ([Jacks](#jacks)).
+
+*Why:* the selection white and the focus blue are only 2.06:1 apart, so they must differ by place as well as by colour. A player who sees neither colour well still tells them apart: the edge is on the element, and the ring is outside it.
+
+**How they are drawn**.
+
+- **A tile.** The tile's own edge, drawn with the tile in the scene's geometry, is in `tile_edge`, 1 px until #945 makes it 1.5 px (`canvas.tile.edge`, kind Stroke, a mark), and becomes 2 px in `roles.selection` while the tile is selected. Selection changes only the selection, never the scene, so the selected edge is drawn from the overlay buffer over the tile's edge, as the selection outline is today (`input/overlay.rs`), and no tile is rebuilt. The focus ring is a box with no fill and a 2 px border in `roles.focus`, 2 px outside the tile's outer edge, with corners that follow the tile's: radius the tile's plus 4.
+- **A cable.** A selected cable is drawn over wider strips of the same curve, in the overlay: the focus ring's blue (only when focused), then a strip in the canvas colour for the gap, then the white edge, then the cable itself on top. Each is the cable strip the canvas already draws, wider than the one above it by twice its own width. The white edge is `canvas.selection.edge`, 2 px on each side of the cable, the same one token as a tile's selected edge (E5); the gap and the ring are the focus tokens, 2 px each. So the white strip is the cable's width plus 4, the gap's strip plus 8, and the ring's strip plus 12.
+- **The widths are tokens:** `canvas.selection.edge` (2 px, kind Stroke, one token for tiles and cables, E5) and `chrome.focus.width` and `chrome.focus.gap`, which the floors bind (focus ring 2 px with a 2 px gap). The canvas and the runtime's ring read the same two focus tokens (UI layer, section 6, rule 3).
+- **On screen at every zoom** (accessibility, plan review round 2). The canvas's rings and edges keep their token's width in screen pixels at every zoom, as the marquee's border does today (its width is the token over the zoom), so zooming out never thins them under their floor: a tile's focus ring and its selected edge, a cable's white edge and its gap and ring strips, the port row's focus ring and hover outlines, a face's and a handle's focus ring ([module faces](module-faces.md#a-face-as-a-focus-stop)), the picked part's ring, the armed and drop-target outlines, and the jacks-only hover ring. Every one of them is drawn from the overlay buffer, which is built for every frame drawn, as today's focus ring, selection outline, picked part's outline, armed outline, and drop target are (`input/overlay.rs`), and a face's and a handle's ring join them there. So a width that follows the zoom changes no build key of the geometry, the controls, or the traces, and zooming still rebuilds no tile. A ring's gap and inset are screen pixels too, so the selection's edge and the focus ring stay apart by the same 2 px at every zoom, which is the cue between them that is not colour. A ring drawn inside a part keeps inside it: when the part on screen is too small for its inset and its width, the inset gives way first, down to 0, and a part less than twice the ring's width across on screen is drawn over whole by its ring. With today's tokens that happens only far out, at the header-and-jacks step, where only the focused tile draws its parts (Level of detail): a port row under 8 px on screen, below about 31% zoom. The tile's own edge and a cable's stroke are drawn with the scene, at their world size, and keep the minimums they have today ([Cable widths](#cable-widths)). *Why:* WCAG 2.2, SC 2.4.7 asks that focus be seen at every zoom a player can choose, and a 2 px ring drawn at `MIN_ZOOM` in world units would be 0.2 px.
+- **Where it is tested**. At `MIN_ZOOM`, at the default zoom, and at 100%, each of these marks measures its token's width in screen pixels, within 0.1 px, on the canvas frame's instance data; at `MIN_ZOOM` a focused tile's ring keeps its 2 px gap, and a focused port row's ring stays inside its row ([#943](https://github.com/brylie/LoomDSP/issues/943) for the tile, the cable, and the marks on controls; [#945](https://github.com/brylie/LoomDSP/issues/945) for the port row's marks and the hover ring; [#946](https://github.com/brylie/LoomDSP/issues/946) for a face's).
+- **When each shows.** A tile the keyboard reached is selected and focused, since a selected tile holds the canvas's keys ([UI layer](ui-layer.md), section 6, rule 1): it shows the white edge and the blue ring. A tile selected by the pointer shows the edge and no ring, as `:focus-visible` works ([UI layer](ui-layer.md), section 6, rule 3). A cable takes no keyboard focus today: the keys follow ports and modules, and a cable is followed with `[` and `]` from a port ([canvas accessibility](canvas-accessibility.md)). So a cable's ring has no state to show in M2.5; it is drawn as above when cables become focus stops, a change of its own with its keys (Decisions).
+- **One ring at a time, on what has the focus.** "Outermost" is per element: the ring is outside the marks of the element it marks, not of everything around it. While a part of a tile has the focus (a port row, a control, the face, or a handle), the part draws the ring and the tile draws none, though it stays selected and keeps its white edge. *Why:* two blue rings, one round the tile and one round its knob, would leave a keyboard player asking which one the keys move. The tile's ring comes back when focus returns to the tile itself, such as after Escape from a control.
+
+### Marks on controls
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)).
+
+A few marks on a control say what a press, a drop, or the keys will act on. Each takes the colour of that meaning: orange is what a press or a drop edits, blue is where the keys act, and white is the selection only.
+
+| Mark | Look |
+|---|---|
+| A control armed in MIDI learn | A 2 px outline in the editable-value orange |
+| A control that would take a dragged output | A 2 px ring in the editable-value orange, with a 2 px gap |
+| The picked part of a range, which the keys move | Filled in focus blue (4.81:1 on `control_body`), with a 1.5 px ring in `surfaces.text` (`#ECEEF2`), the text colour, not the selection white, round it (designer, 2026-11-30, F9) |
+| A tile's resize grip | 1.5 px strokes in `control_edge` |
+| The marquee, the box a drag draws to select | Selection white at 8%, with a 1.5 px dashed white border |
+
+The values are tokens of their own ([How the definition is built](#how-the-definition-is-built)). The designer's values (E7):
+
+| Mark | Tokens | Drawn as |
+|---|---|---|
+| MIDI learn armed | `canvas.learn_armed` (`#F5A623`), `canvas.learn_armed_width` (2, Stroke) | A box with no fill and a 2 px border round the control's focus-ring shape, from the overlay buffer |
+| Drop target | `canvas.drop_target` (`#F5A623`), its width (2, Stroke), its gap (2), and its dash (`canvas.drop_target_dash`, 4 on, 3 off) | A dashed ring 2 px outside the control, where the focus ring would sit (navigator, 2026-11-29) |
+| Picked part of a range | `canvas.part_focus` (`#6CB4F0`), `canvas.part_focus_ring` (`#ECEEF2`, the value of `surfaces.text`), `canvas.part_focus_ring_width` (1.5, Stroke) | The part's handle or band filled in `part_focus`, 4.81:1 on `control_body`, with a box with no fill and a 1.5 px border in `part_focus_ring` round it, 9.22:1 on `control_body` (F9) |
+| Resize grip | `canvas.grip` (`#888E9A`), its width (1.5, Stroke) | Two short diagonal strokes in the tile's corner, as turned boxes |
+| Marquee | `canvas.marquee` (`#F4F6F8` at 8%), its border (`#F4F6F8`, 1.5, Stroke), its dash (4 on, 3 off) | A filled box with a dashed border |
+
+- **The drop target is dashed** (navigator, 2026-11-29). It sits where the focus ring sits, 2 px outside the control, and the two would differ by colour alone, orange against blue, which NFR-UX-03 forbids. A dash, 4 on and 3 off as the marquee's, is a cue that is not colour. *Why:* a keyboard user with a focused control who drags an output to it sees both marks in the same place.
+- **The picked part has a ring as well as its blue** (designer, 2026-11-30, F9). The other parts of a range are orange handles, and blue and orange can sit close in lightness, so the ring is a cue that is not hue.
+- **Two marks side by side never differ by hue alone** (designer, 2026-11-30, F9). Where two role colours can be drawn next to each other and their luminance ratio is under 1.5:1, so they look alike in greyscale, the spec names the shape or line cue that tells them apart, and a test checks every such pair. *Why:* a player who sees no colour, or a stage light that washes colour out, still sees lightness, shape, and line.
+- **The marquee's fill is an area a drag draws, not a mark,** so ADR-0052's "a selection never fills a mark" holds: no jack, control, or tile is filled white.
+- **Dashes** are drawn as short turned boxes along the outline, built once per frame of the drag from the overlay buffer, like the marquee today; no new shader stage. The dash length and gap are tokens of kind Size.
 
 ### Module anatomy
 
-**Status:** Agreed, 2026-11-27 ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md)). **Waiting for implementation after #683.**
+**Status:** Agreed, 2026-11-27 ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md)). Built in M2.5 ([#944](https://github.com/brylie/LoomDSP/issues/944), [#945](https://github.com/brylie/LoomDSP/issues/945)). The badge wording of item 1 is Agreed at the M2.5 plan sign-off.
 
 Every module tile has, from top to bottom:
 
-1. **The header, which is the handle:** a family icon, the name, the family word, and badges such as POLY. A click or Enter selects; a drag moves. Its fill is neutral.
+1. **The header, which is the handle:** a family icon, the name, the family word, and badges such as POLY, as plain `SMALL` text with no border. A click or Enter selects; a drag moves. Its fill is neutral.
 2. **Inputs on the left edge, outputs on the right.** Each port is a labelled row, and the whole row, at least 26 px high, is its pointer target (WCAG 2.2, SC 2.5.8).
 3. **The face,** one of the archetypes in [module faces](module-faces.md).
 4. **The controls,** in one knob style, with values in display units (ADR-0016).
@@ -199,29 +523,162 @@ Buttons on and around a module take the [button roles](#button-roles):
 | Danger | Panic only |
 | Plain | Icon buttons: Undo, Redo, Rename, add an output |
 
+**The layout** ([#945](https://github.com/brylie/LoomDSP/issues/945)). Under the header come as many 26 px port rows as the side with more ports has, inputs on the left and outputs on the right of each row. Under them the panel takes the tile's full width, with the face on its top rows and the controls under it. The tile is as wide as the wider of its panel and its two port label columns, rounded up to whole grid units. A keyboard and a screen reader meet the parts in the same order: the header, the ports, the face, the controls ([module faces](module-faces.md#a-face-as-a-focus-stop)).
+
+**Pointer targets** ([#945](https://github.com/brylie/LoomDSP/issues/945); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 2). The minimum is 24 × 24 px at 100% zoom, WCAG 2.2, SC 2.5.8's figure: a port's row, each control, each piece of a control that takes its own press (a range's handles, a radio's options, a segment), a face's handle, a modulation badge, and the resize grip. A target's hit area may be larger than its mark, so a toggle or a select box keeps its look and takes its press over its grid area. *Why:* a performer on a trackpad in a dark room misses a small target, and a larger mark would crowd the tile.
+
+- **A test reports every target's hit size at 100% zoom,** for every built-in module, and fails on one under 24 px that the list below does not name.
+- **Exceptions,** each with its reason, and each only where SC 2.5.8's spacing exception holds: a 24 px circle on the target's centre meets no other target. Small today, so #945 either grows each one's hit area to 24 px or lists it here with its measured size and reason: the resize grip (4.8 px) and the modulation badge (9 px high). A new exception joins this list in the change that makes it.
+- **A knob's two rings take separate presses.** The value ring and the depth ring outside it, the modulation arc a drag uses to set an assignment's depth ([modulation](modulation.md)), have hit bands that do not overlap, so one press never moves both. *Why:* the two rings are about 4 px apart, so a press meant for one can land on the other.
+- Below 100% zoom the targets shrink with the canvas; what holds there is in [Default zoom](#default-zoom).
+
 Segmented choices, such as Wrap or Fold, are toggle groups with a pressed state, not buttons. The design canvas made Delete module a danger button. It stays secondary, by rule 3 and rule 4: red is kept for Panic, so a performer finds it at a glance, and deleting a module is undone like any edit.
+
+### Level of detail
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#945](https://github.com/brylie/LoomDSP/issues/945); FR-CANVAS-11).
+
+A tile draws in three steps as the canvas zooms out. The thresholds are sizes on screen, so they hold whatever size a tile has in world units.
+
+| Step | When | What a tile draws |
+|---|---|---|
+| Full | At the [default zoom](#default-zoom) and closer | Everything: the face in full, the controls, labels, values, and jacks with their activity rings |
+| Reduced | Farther out than the default zoom, while port labels are at least 7.5 px on screen | The controls, labels, values, and jacks. The face shows only its main mark (the curve, the ring, or the line) and redraws only on change |
+| Header and jacks | Farther out, where port labels would be under 7.5 px | The header (its family icon and the module name) and the jacks only, with their shape and fill. No activity ring |
+
+*Why:* close up a player reads values and watches a face; zoomed out they read which modules are there and how they connect. Dropping detail in steps keeps a large patch readable and cheap to draw.
+
+**The focused tile draws at Full, at every step** (designer, 2026-11-30, F4). A tile that holds the keyboard focus, or whose part does, draws everything, whatever the zoom, so its focused part and its focus ring always show (WCAG 2.2, SC 2.4.7 and 2.4.11). Focus is never on something that is not drawn. The pan that brings a focused part into view does not change ([UI layer](ui-layer.md), section 6, rule 14).
+
+At the header-and-jacks step a tile draws no face ([module faces](module-faces.md), rule 7; ADR-0053; FR-CANVAS-11). A patch too large to fit at the default zoom opens in the Reduced step, with its faces reduced.
+
+**How the step is chosen** ([#945](https://github.com/brylie/LoomDSP/issues/945)). The step is a function of the zoom, as `detail` in `loom-canvas/src/input.rs` is today. Its edges are zooms, each worked out once from two tokens, a size on screen over the size at 100%, and the zoom is compared with them directly, with no rounding:
+
+| Step | Port labels on screen | Its edge, as a zoom | Tokens |
+|---|---|---|---|
+| Full | 9 px or more | `canvas.detail.full` / `canvas.text.label` = 9/11, about 81.8% | `canvas.detail.full` (9) |
+| Reduced | 7.5 px or more | `canvas.detail.reduced` / `canvas.text.label` = 7.5/11, about 68.2% | `canvas.detail.reduced` (7.5), today's `LABEL_MIN_PX` |
+| Header and jacks | under 7.5 px | below 7.5/11 | |
+
+The title's edge (`canvas.detail.title` / the title's size, 6.5/13 = 50%) and the icon's (`canvas.detail.icon` / `icons.header`, 8/16 = 50%) are worked out the same way. `Style::detail_zooms()` in `loom-style` gives the four, and the canvas, the camera's framing, the frame budget, and the export read them there. *Why zooms and not rounded sizes:* today `detail` rounds the label's size to the nearest half pixel, so with 11 px labels Full would start at about 79.5% and Reduced at about 65.9%, not at 9/11 and 7.5/11, and the default zoom and the Full step would be two numbers that only nearly agree.
+
+- **The default zoom is derived, not a token:** it is the Full edge itself, `canvas.detail.full` over `canvas.text.label`, the same expression, so a patch opens at Full by construction. A restyle that changes the label size moves the default zoom with it, and the Full step still starts there. A test checks that the default zoom is at Full, and one wheel step out (a factor of 1.15) is at Reduced.
+- **The focused tile is chosen apart** (F4). Every tile takes the step of the zoom, except the tile that holds the focus or whose part does, which takes Full. Today `input/frame.rs` picks one step for the whole canvas each frame (whether controls, traces, and bars are drawn); it picks per tile instead, leaving out of each tile's draw what its step does not draw. **Every cache whose content depends on the step keys on the step and on the focused tile:** the controls (drawn at Full and Reduced, and at the header-and-jacks step for the focused tile alone), the traces (today's `full`), the text bars, and the faces' still pictures. Today the controls' cache keys on the generations alone and is left out when zoomed far out, and the bars are worked out each frame from the canvas's one step. So a focus move rebuilds only those caches, and only while the canvas is farther out than Full, where the focused tile's step differs from the others'. A test moves the focus from one tile to another at the Reduced step, where the newly focused tile draws its face in full and the one it left its main mark, and at the header-and-jacks step, where the newly focused tile draws its controls, traces, and text and the one it left drops them; a second frame with nothing changed rebuilds no cache. **What the focused tile reads follows its own step too,** not only what it draws: its lights' and displays' subscriptions (`visible_lights` today returns none at the far step), its face's probes, its trace detail, its activity marks, and the presses its parts take (the clip meter's), so a focused tile at the header-and-jacks step shows live values that move. A test at the header-and-jacks step checks that a focused tile's light follows its display value.
+- **The steps replace today's three** (`Close`, `Middle`, `Far`). Today's middle step, which draws control shapes with no text, goes: in the Reduced step labels are still readable, so controls draw in full with their text, and in the header-and-jacks step no control is drawn. The title keeps its own rule in every step: drawn as text while it is at least `canvas.detail.title` (6.5 px, today's `TITLE_MIN_PX`) on screen, and as a bar below.
+- **A face asks the step** before it draws: its full picture at Full, its main mark at Reduced, nothing at Header and jacks ([module faces](module-faces.md#a-face-as-a-panel-widget)). The frame budget's "farther out than the default zoom" is the Reduced step and beyond ([UI layer](ui-layer.md), section 3, rule 9).
+
+### Default zoom
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#945](https://github.com/brylie/LoomDSP/issues/945)).
+
+Tiles grow by about 11/9 in world units, so their text meets the 11 px floor at 100% zoom ([Module anatomy](#module-anatomy)). A patch opens at a default zoom of about 9/11 (82%), where a tile is about as large on screen as an 11/9-smaller tile is at 100%.
+
+**A patch opens below the floors.** The canvas's floors are sizes at 100% zoom ([The style definition](#the-style-definition)). At the default zoom everything on a tile is drawn at 9/11 of its size: port labels at 9 px instead of 11, a port row 21.3 px high instead of 26, a handle's target 19.6 px instead of 24, the circle jack 9.8 px instead of 12. The rings and edges that mark focus, selection, and hover are the exception: they keep their width on screen at every zoom ([Selection and focus](#selection-and-focus), On screen at every zoom). Contrast and ΔE do not change with zoom, so those floors hold at every zoom. *Why open there* (ADR-0053, Brylie, 2026-11-27): it keeps modules compact on screen (principle 9). A patch that opened at 100% would show about a third less of itself, since (9/11)² is about 0.67. The floors make 100% readable, and the default zoom keeps the overview.
+
+- **Cmd+0 (Ctrl+0) goes to 100%,** where every floor holds, from the keyboard as from the pointer. It is one key, so a player who needs the floors gets them at once. There is no first-run hint for it in M2.5; the Keyboard shortcuts help page lists it.
+- **At every zoom below 100%, WCAG 2.2, SC 2.5.8's equivalent exception applies:** what a small target does is also reached another way that meets the criterion, the keyboard and a screen reader. On a tile, Tab moves through its controls and its face, the arrows move a focused control or handle, and Enter types a value ([panel widgets](panel-widgets.md#shared-rules)); a screen reader's Focus, Increment, Decrement, and SetValue reach every port, control, and handle node. Between tiles, the outline's connection rows and `[` and `]` follow cables port to port, the cable picker (C) makes a cable, and the patch map finds any module ([canvas accessibility](canvas-accessibility.md)). The same holds at the header-and-jacks step ([How a jack is drawn](#how-a-jack-is-drawn)).
+- **Opening a patch fits it on screen, as [panels](panels.md#level-of-detail-68) describes,** with the default zoom in the place of 100%: it never zooms in past the default zoom, and never out past the zoom where port labels are 7.5 px on screen.
+- **The default zoom does not follow the interface scale,** because the interface scale preference ([#525](https://github.com/brylie/LoomDSP/issues/525)) is not built ([Out of scope](#out-of-scope)). With it, a player who needs larger text would start at 100% or closer.
+
+**Zoom from the keyboard** ([#945](https://github.com/brylie/LoomDSP/issues/945); navigator, 2026-11-30). The equivalent exception above rests on the keyboard, so the canvas's zoom keys work whenever the canvas holds the keyboard focus (the canvas itself, a tile, a port, a control, a face, or a handle), wherever the pointer is, as well as while the pointer is over the canvas. Today Cmd+0, Home, and F act only while the pointer is over the canvas (`loom-canvas/src/input/handle.rs`), and no key zooms in or out. The keys are an addition to [#945](https://github.com/brylie/LoomDSP/issues/945) for SC 2.5.8: the issue's own text does not ask for them.
+
+- **From a focused toolbar button too.** Cmd+0, Cmd+=, and Cmd+- also work while a toolbar button holds the focus, as the app's other Cmd shortcuts do, so a player who has just pressed a toolbar button can zoom without going back to the canvas. Home and F do not: Home moves to the toolbar's first button there ([UI layer](ui-layer.md), section 6, the toolbar), and F is a canvas key.
+
+| Keys | What they do |
+|---|---|
+| Cmd+0 (Ctrl+0) | Zoom to 100% |
+| Cmd+= or Cmd++ (Ctrl+= or Ctrl++) | Zoom in by one wheel step |
+| Cmd+- (Ctrl+-) | Zoom out by one wheel step |
+| Home, or F | Frame the patch: fit every tile in the visible canvas ([panels](panels.md#level-of-detail-68), Explicit framing) |
+
+- **Matched by the character typed,** so `=` and `+` both zoom in, with or without Shift, on a layout where `+` needs Shift, and the number pad's `+` and `-` do the same. Cmd+= and Cmd+- need no number pad, and F frames on a keyboard with no Home key. F and Home frame only with no Cmd or Ctrl held, so Cmd+F stays free for find.
+- **One step is the wheel's,** a factor of 1.15, named once as a behaviour constant (`ZOOM_STEP`) that the wheel and the keys share, clamped to `MIN_ZOOM` and `MAX_ZOOM` as every zoom is.
+- **Where the zoom holds still.** While the pointer is over the canvas, the point under it, as for the wheel and for Cmd+0 today. Otherwise the centre of the tile that holds the focus or whose part does, and the centre of the view when no tile does. *Why:* a keyboard player's tile stays where they are looking.
+- **The keys are free** (checked against the code, 2026-11-30). The app's and the canvas's Cmd shortcuts are Z, Y, N, O, S, G, C, X, D, V, A, the comma, Enter, the full stop (Panic), and the slash (help) (`loom-app/src/lib.rs`, `shortcut.rs`, `question.rs`, `subscriptions.rs`, `panic.rs`, and `loom-canvas/src/input/handle.rs`), and none is `0`, `=`, `+`, or `-`; Cmd+0 is the canvas's own today. The canvas starts typing a value on `-` only with no modifier (`open_typed_field`), so Cmd+- never opens a value field. Home is taken only by an open value field, which keeps every key, by a scroll container that holds the focus (`scroll_change` in `loom-ui/src/runtime.rs`), and by the panels that are not the canvas (the toolbar, the outline, the matrix, a menu, the tabs), each only while it has the focus, which the canvas then does not.
+- **The Keyboard shortcuts help page lists them,** each with what it does.
 
 ### Module families
 
-Every module belongs to one of eight families ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)). Its tile header takes the family's colour, and the module browser lists modules by family.
+**Status:** The families are implemented ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)). Neutral headers and the family icons are **Agreed at the M2.5 plan sign-off** ([ADR-0052](../adr/0052-signal-colour-and-shape.md), rule 6 above; [#944](https://github.com/brylie/LoomDSP/issues/944)).
 
-ADR-0052 replaces the header colours: once it is built, headers are neutral and the families keep their names, their browser sections, and the 16 swatches below for user colours (FR-CANVAS-07). The table describes the app as it is built today.
+Every module belongs to one of eight families. The module browser lists modules by family. A tile's header is neutral, the same fill for every family: a family shows by its icon, its name, and its section in the browser. No family has a colour on the canvas.
 
-| Family | Colour | Echoes | Built-in modules |
-|---|---|---|---|
-| Sources | `#62222C` red | audio | Sine, Saw, Pulse, Triangle, Noise |
-| Filters and effects | `#324553` slate | | SVF, Ladder, One-Pole, Delay Line, All-Pass |
-| Modulation | `#38589F` blue | modulation | Envelope, LFO, Sample and Hold |
-| Time and rhythm | `#463172` violet | phase | Transport, Clock, Clock Divide, Phase, Phase Scale, Phase Trigger, Phase Wrap and Fold |
-| Notes and pitch | `#624222` brown | pitch | Pitch Constant |
-| Logic and math | `#716A28` olive | gate | Add, Subtract, Multiply, Divide, Constant, Convert, Compare, Logic, Memory |
-| Level and routing | `#2A7947` green | | Amplifier, Clamp, Level Constant, Scale, Slew, Mixer, Crossfade, Join, Split, 1-Sample Delay |
-| Interface | `#606676` grey | | Audio In, Audio Out, MIDI Note, MIDI Controller, Level Meter, Scope, Button |
+| Family | Icon | Built-in modules |
+|---|---|---|
+| Sources | A wave | Sine, Saw, Pulse, Triangle, Noise |
+| Filters and effects | A falling curve | SVF, Ladder, One-Pole, EQ, Crossover, Dynamics, Delay Line, All-Pass |
+| Modulation | A contour | Envelope, LFO, Random, Sample and Hold |
+| Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Chance, Euclidean Rhythm, Phase, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Trigger, Phase Wrap and Fold |
+| Notes and pitch | A note | Pitch Constant |
+| Logic and math | A plus and a minus | Add, Subtract, Multiply, Divide, Constant, Convert, Compare, Logic, Memory |
+| Level and routing | Two faders | Amplifier, Clamp, Level Constant, Scale, Slew, Mixer, Crossfade, Join, Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |
+| Interface | A plug | Audio In, Audio Out, MIDI Note, MIDI Controller, Level Meter, Scope, Spectrum, XY Scope, Button, Macro, Patch Input, Patch Output |
 
-- **The palette** holds these 8 colours and a lighter tint of each, 16 swatches in all. A tint is its colour mixed halfway to white and takes dark text. FR-CANVAS-07 will offer the same 16 when users colour modules and groups.
+#### Family icons
+
+- **Our own drawings** (ADR-0018). Each draws what its family does, and they are told apart by shape alone.
+- **One colour,** `#C5CBD3`, at 8.32:1 on the tile. Strokes are 1.5 px with round ends, on a 16 px grid, and stay 1.5 px when the icon is drawn at 12 px. An icon is made of lines, curves, and arcs only, with no fill gradient.
+- **Where a player meets them:** on a tile's header at 16 px, before the module name; in each module browser row at 12 px, before the name; and in the app's help overlay, beside the family name ([help pages](help-pages.md#help-in-the-app)). The generated pages in `docs/modules/` name the family in words only, with no icon image (navigator, 2026-11-30).
+- **Zoomed out, the icon stays** at every [level-of-detail](#level-of-detail) step, the header-and-jacks step included, while it is at least 8 px across on screen (`canvas.detail.icon`, a token), beside the module name (Decisions). A 16 px icon is 8 px at 50% zoom, the zoom where a 13 px name turns to a bar at 6.5 px, so with these tokens the two go together. *Why:* zoomed out, a player reads which modules are there, and the icon's shape is the last cue to their family that stays readable.
+- **An icon is never the only cue.** The family word is beside it, or in the accessible name: the header's hover text names the family, a browser row's accessible name includes it, and help prints it.
+- **A sub-patch tile has an icon of its own:** a box inside a box, because a sub-patch opens. It shows on the sub-patch's header and on its rows in the module browser's library.
+- A tenth icon, for a Systems family, is drawn only if that family is accepted ([Out of scope](#out-of-scope)).
+
+**The icons' path data** ([#944](https://github.com/brylie/LoomDSP/issues/944)). Our own drawings, by the designer for LoomDSP (JacksIcons board, 2026-11-29). Each is SVG path data on a 16-unit grid, with `0 0` at the top left: a stroke path, drawn 1.5 px wide with round caps and joins, and a fill path, filled in the same colour. They are tokens of kind Icon in `icons`, by name. Each `Family` carries its icon's name (`Family::icon`, such as `"sources"`), as ADR-0052's Consequences ask, and `loom-style` holds the drawing under that name: the engine core keeps a name and no path data, and `Style::icon(name)` finds the drawing. A test checks that every family's name, and the sub-patch's, has an icon. A sub-patch has no family, so the app names `sub_patch` itself.
+
+| Token | Stroke | Fill |
+|---|---|---|
+| `icons.sources` | `M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8` | |
+| `icons.filters_and_effects` | `M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5` | |
+| `icons.modulation` | `M1.5 14L4.5 2.5L8 8.5H11L14.5 14` | |
+| `icons.time_and_rhythm` | `M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5` | |
+| `icons.notes_and_pitch` | `M8 12.5V2.5C10 3.5 12.5 4 12.5 7` | `M3 12.5a2.5 2 0 1 0 5 0a2.5 2 0 1 0 -5 0Z` |
+| `icons.logic_and_math` | `M2 5.5H7M4.5 3V8M9 11.5H14` | |
+| `icons.level_and_routing` | `M5 2V14M11 2V14M3.25 10.5H6.75M9.25 5H12.75` | |
+| `icons.interface` | `M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5` | |
+| `icons.sub_patch` | `M1.75 1.75H14.25V14.25H1.75ZM5.5 5.5H10.5V10.5H5.5Z` | |
+
+The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Stroke), `icons.header` (16) and `icons.row` (12), the sizes they are drawn at.
+
+**The warning and error triangles** ([#944](https://github.com/brylie/LoomDSP/issues/944); designer, F2, and the SvfSpec board's path, 2026-11-30). Two more tokens of kind Icon in `icons`, on the same 16-unit grid and by the same rules: our own drawings, made of lines and arcs, with the 1.5 px round stroke. They are not family icons, so they take no family's place and are not among the nine that must differ by shape; they are drawn in the colour of the text they mark, `chrome.error_text` ([Status messages](#status-messages), [The inspector](#the-inspector)), not in `icons.colour`.
+
+| Token | Stroke | Fill |
+|---|---|---|
+| `icons.warning`, an outline triangle and its mark | `M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25` | |
+| `icons.error`, the same triangle filled, its mark cut out | `M8 1.75L14.5 13.5H1.5Z` | `M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z` |
+
+- **The error's mark is cut out of its fill,** not drawn over it in another colour. An icon is one coverage image tinted one colour (below), and the triangles sit on the status bar and the inspector, whose fills are the panels', not the tile's, so a mark in a second colour could not be built and would match no background. The fill path holds the triangle and, inside it, the mark's two closed shapes, the same bar and dot that the warning's stroke draws, each 1.5 px wide with round ends. **A fill path is filled by the even-odd rule,** so a closed shape inside another is a hole: the mark shows the background through the filled triangle. The stroke path outlines the triangle as the warning's does, so both icons have the same outer edge and round corners. The rule changes nothing for the family icons: the one fill among them, the note's head, is a single shape.
+- **Where they are drawn:** before the word `Warning:` or `Error:` in the status bar, and before a warning's or an error's word in the inspector, at `icons.row` (12 px), the size of a browser row's icon, beside 12 px text.
+- **Tests:** the icon tests below run over these two as well; the two rasterise to different coverage at 12 px and 16 px; the error's coverage at the mark's centre is empty, inside the triangle; and both lie inside their 16-unit box.
+
+**How an icon is drawn.**
+
+- **Path data only.** An icon uses the commands M, L, H, V, C, S, A, and Z, absolute or relative: lines, cubic curves, and arcs. A test in `loom-style` refuses any other letter, and a test in `loom-canvas` rasterises every icon and checks that it covers part of its box and nothing outside it.
+- **Rasterised once, into the glyph atlas.** `loom-ui`'s painting gains a vector icon: two path strings, the grid they are drawn on, and a stroke width, with no patch words. The atlas rasterises it with `zeno`, which `swash` already uses for glyph outlines and exports as `swash::zeno`, so no dependency is added: `zeno` reads SVG path data, arcs included, and strokes with round caps and joins. The stroke and the fill, the fill by the even-odd rule, are drawn into one 8-bit coverage image at the icon's size in physical pixels, and the image is packed into the atlas's coverage page, as a glyph is. Its key is the icon, its size in physical pixels, and its stroke width, so an icon is rasterised once for each size and scale and kept while it is drawn, as glyphs are.
+- **Tinted like text.** The glyph stage draws it, in the colour it is given, on whole physical pixels. So an icon costs one quad, like a letter.
+- **The stroke keeps its width.** The path is scaled from its 16-unit grid to the size it is drawn at, and the stroke is 1.5 logical pixels at every size, so the 12 px icon is not thinner than the 16 px one.
+- **Where it is painted.** On a tile, the canvas paints the header's icon into its paint list, in world units (16 at 100% zoom), beside the title. It has its own edge: it is drawn while it is at least `canvas.detail.icon` (8 px) across on screen, at every level-of-detail step, and left out below, whatever the title does (navigator, call 11). With today's tokens that edge is 50% zoom, the same zoom where the 13 px title becomes a bar at 6.5 px, so the two go together; a restyle that changes either size moves its edge alone ([How the step is chosen](#level-of-detail)).
+- **Its data is built in.** An icon's path data is a `&'static str` in `loom-style`, compiled into the program. No icon is read from a file, a patch, or the network, so the path parser only ever reads our own drawings, and the test that refuses other letters runs over every one of them. In the module browser and in help, an icon is an element of `loom-ui` with a fixed size and no node of its own: the row's or the heading's accessible name holds the family word.
+
+#### What stays of the family colours
+
+- **The palette** holds 8 colours and a lighter tint of each, 16 swatches in all, for the user colours of FR-CANVAS-07. A tint is its colour mixed halfway to white and takes dark text. No swatch is drawn on a header or in the browser.
+
+  | Swatch | Colour |
+  |---|---|
+  | Red | `#62222C` |
+  | Slate | `#324553` |
+  | Blue | `#38589F` |
+  | Violet | `#463172` |
+  | Brown | `#624222` |
+  | Olive | `#716A28` |
+  | Green | `#2A7947` |
+  | Grey | `#606676` |
+
 - **Reserved colours** are not in the palette: orange for editable values, pink for modulation, light green for lights, the focus blue, and the warning red.
-- **The family name** shows in the header's hover text, in each module browser row beside a swatch of its colour, and in help. Headers carry no other mark.
+- **The family name** shows in the header as the family word, in the header's hover text, in each module browser row beside the family icon, and in help.
 - **The category** stays as a finer label. Search matches it, and help shows it.
+- **No family colour is left anywhere** ([#944](https://github.com/brylie/LoomDSP/issues/944)). Besides the header, the family colour (`ModuleView::accent`) reaches five places today, and each loses it with the header: a meter bar on a display value that runs from zero, the accent mixed toward the text (`controls.rs`; [panel widgets](panel-widgets.md), Meter on a display value), which takes an ordinary meter bar's colour, `Style::meter`, so a meter has one look; the clock mark on a transport input, the accent mixed halfway to dim text ([panels](panels.md#clock-mark-on-transport-inputs)); the line of a read-only shape preview, the accent mixed toward the text ([panel widgets](panel-widgets.md#read-only-shape-preview)); the patch map's tiles (`input/map.rs`); and the swatch on a module browser row, which the icon replaces. What each takes instead: the clock mark is drawn in dim text (5.18:1 on the tile), as two hands with no ring, since the ring with a hand is the Phase jack; a shape preview's line takes the signal colour of the output it describes; and the patch map's tiles take the tile colour with its edge. Nothing takes a family colour. `ModuleView::accent` and `family_colour` go when the last one does.
 
 ### Status bar
 
@@ -234,13 +691,16 @@ ADR-0052 replaces the header colours: once it is built, headers are neutral and 
 
 MIDI shows a count, such as "MIDI: 2 inputs" or "MIDI: no inputs". Its hover text lists the input names. The fixed items come first. The kept problem and the status message share the remaining width. Each is cut, not wrapped, and its hover text shows all of it.
 
+**A fixed item's severity** ([#948](https://github.com/brylie/LoomDSP/issues/948) and [#944](https://github.com/brylie/LoomDSP/issues/944); navigator, 2026-11-30, extending the designer's F2 to the fixed items). Load, input underruns, output clipping, silenced bad samples, and a recent dropout count each take a tone: Warning (load from 70%, underruns, clipping) or Alarm (load from 90%, silenced bad samples, a dropout count in the 10 seconds after it grows). Both tones draw in `chrome.error_text`, as F2 makes warnings and errors share one colour, and they differ by more than colour: an Alarm item is bold; from #944 a Warning item carries the outline triangle and an Alarm item the filled one; and each item's accessible value adds its severity in a word : load at Warning "high" and at Alarm "overloaded" ("load 78%, high"; "load 95%, overloaded"); input underruns and output clipping "warning"; silenced bad samples and a recent dropout count "alarm". Below its Warning threshold an item is plain text. *Why:* with `WARNING_TEXT` gone, colour alone could no longer tell 75% load from 95% (NFR-UX-03).
+
 ### Status messages
 
 **Status:** Agreed, M2 ([#493](https://github.com/brylie/LoomDSP/issues/493), 2026-11-03). Severity follows NFR-UX-03: a word as well as a colour.
 
-- **Three severities.** Info has no label. A warning shows `Warning:` and an error shows `Error:`, each in its own colour. The snapshot reports them as `info`, `warning`, and `error`.
+- **Three severities.** Info has no label. A warning shows `Warning:` and an error shows `Error:`, each in its own colour. The snapshot reports them as `info`, `warning`, and `error`. **With M2.5** ([#948](https://github.com/brylie/LoomDSP/issues/948), and the two triangles, `icons.warning` and `icons.error`, with [#944](https://github.com/brylie/LoomDSP/issues/944)'s icon element; designer, 2026-11-30, F2), a warning and an error share one colour, `ERROR_TEXT`, and differ by word and icon: a warning shows the word `Warning:` and an outline triangle, and an error shows `Error:` in bold and a filled triangle. A player reads the severity from the word first, then from the icon's weight, and only then from colour. `WARNING_TEXT`, today's orange, goes. *Why:* orange means one thing on every control and message, a value a player can edit, so a warning in orange would read as something to turn (a meter's middle zone, which is a level, takes `canvas.meter_mid`, a token of its own at today's value, so a restyle can split it from `roles.value`); and a severity that rests on the word and the icon holds for a player who sees no colour.
+- **A face's whole state is a message of its own kind** ([#946](https://github.com/brylie/LoomDSP/issues/946)). S on a focused face posts it ([module faces](module-faces.md#reading-a-faces-whole-state)). It has no label and no severity colour, it is never kept, and it goes at the next message or after 10 s. Unlike info, a screen reader speaks it: the status bar reports it as a status (`Role::Status`), with a new node for each press, so a second press is spoken too. The snapshot reports it as `reading` ([module faces](module-faces.md#reading-a-faces-whole-state), How it is built). *Why:* the player asked for it with a key, so it must be heard, and it is not a problem, so it never takes the kept problem's slot.
 - **What each one means.** A kept error is a problem that stays true after the moment passes and that the player must act on, or that lost their work. A refused gesture or a problem that fixed itself is a warning. Info and most warnings show as the latest message only. *Why:* if every failed gesture stayed until dismissed, a performer would be clicking × on stage.
-- **Kept warnings.** A staged graph commit keeps a waiting message until the engine takes the edit. A lost autosave also stays on screen. It stays true and leaves the player's work at risk, so it stays on screen. But nothing is wrong until a crash, so it reads as a warning, never as a red error, and nothing interrupts playing. *Why:* autosave is a safety net, and on stage other things can matter more than a full disk.
+- **Kept warnings.** A staged graph commit keeps a waiting message until the engine takes the edit. A lost autosave also stays on screen. It stays true and leaves the player's work at risk, so it stays on screen. But nothing is wrong until a crash, so it reads as a warning, never as an error, and nothing interrupts playing. *Why:* autosave is a safety net, and on stage other things can matter more than a full disk.
 - **An error is also the latest message.** So `status` always holds what happened last, and a failed control command replies with its own text. The kept error field appears only when the newest kept error is not the latest message, so the same text never shows twice.
 - **One kept problem per cause.** The bar shows the most severe, then the newest. Its hover text lists the others. *Why:* with one slot, a failed save could hide a lost device, and a later warning must not hide an error.
 
@@ -272,8 +732,8 @@ Kept problems survive opening another patch, except as the table says.
 | `FIELD_EDGE` | The border of a text field, a select, a browser's search and Author fields, the open right-column tab, and the Outline's chosen row, and a switch's track while off: `QUIET` | `rgb(0.66, 0.69, 0.75)` | 7.12 on `PANEL_FILL` (3 needed, SC 1.4.11) |
 | `CARD_FILL`, `CARD_BORDER` | A modulation card's fill and border | `RAISED` and `EDGE` at 50% | |
 | `SELECTION` | The fill behind selected text in a field, and behind an inspector row lit as a drop target: a dark, muted amber | `#7A5520` | `TEXT` on it 5.45 (4.5 needed) |
-| `ERROR_TEXT` | An error in the stats bar, and the 2 px outline of a refused field | `#EB6B6B` | 5.06 on `PANEL_FILL` |
-| `WARNING_TEXT` | A warning in the stats bar | `#F5A623` | 7.65 on `PANEL_FILL` |
+| `ERROR_TEXT` | An error in the stats bar, and the outline of a refused field (`INVALID_BORDER`). With M2.5 (F2), a warning in the stats bar too ([Status messages](#status-messages)) | `#EB6B6B` | 5.06 on `PANEL_FILL` |
+| `WARNING_TEXT` | A warning in the stats bar. With M2.5 (F2, [#948](https://github.com/brylie/LoomDSP/issues/948)) it goes: a warning takes `ERROR_TEXT`, its word, and an outline triangle | `#F5A623` | 7.65 on `PANEL_FILL` |
 
 `RAISED` and `EDGE` are fixed shades beside the app's palette. Their values were recorded by printing what the running app used, as exact `f32`s, not derived from another toolkit's palette code (ADR-0018), so no pixel moved: window captures of 23 views were byte-identical before and after. Where a value is "about" a hex colour, `style.rs` holds the exact one.
 
@@ -283,7 +743,7 @@ Kept problems survive opening another patch, except as the table says.
 
 ### Overlays
 
-**Status:** Implemented, M2 (Agreed by Brylie, 2026-11-20). Each look is built from tokens in `style.rs`, so every overlay reads the same values. A look in capitals with no token of its own (`MENU_PANEL`, `BROWSER_FIELD`, `SWATCH`, `TAG`, `MENU_ITEM`) is the name `style.rs` cites for the tokens its row lists.
+**Status:** Implemented, M2 (Agreed by Brylie, 2026-11-20). Each look is built from tokens in `style.rs`, so every overlay reads the same values. A look in capitals with no token of its own (`MENU_PANEL`, `BROWSER_FIELD`, `TAG`, `MENU_ITEM`) is the name `style.rs` cites for the tokens its row lists.
 
 | Look | What it is | Value |
 |---|---|---|
@@ -293,33 +753,133 @@ Kept problems survive opening another patch, except as the table says.
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
 | `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | 560 by 720 logical pixels at most |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
-| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside | `PANEL_FILL` with a 1 px `FIELD_EDGE` border, radius 2 |
-| `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)) |
-| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`) | `RAISED` with a 1 px `FIELD_EDGE` border, radius 4 |
-| `SWATCH` | The 8 px family swatch beside a module browser row's name, radius 2 (`SWATCH_RADIUS`) | 8 px square, radius 2 |
+| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside. With M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)) the border is 1.5 px, `chrome.field.border`, kind Stroke, since it is a mark ([The style definition](#the-style-definition)) | `PANEL_FILL` with a 1 px `FIELD_EDGE` border, radius 2 |
+| `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)). With M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)) a field's border is 1.5 px, so the refused border becomes 3 px, twice it, and the width alone still says the text is refused (navigator, 2026-11-30; [open point 21](#open-points)) |
+| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`). With M2.5 the border is 1.5 px, as `FIELD`'s | `RAISED` with a 1 px `FIELD_EDGE` border, radius 4 |
+| Family icon | The family icon beside a module browser row's name | 12 px, in the icon colour `#C5CBD3` ([Family icons](#family-icons)) |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
 | `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | No 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |
 
 *Why:* tokens give every dialog, menu, and later popover one source for its look.
 
+### The inspector
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#948](https://github.com/brylie/LoomDSP/issues/948); the ports' jacks and the warning triangles with [#944](https://github.com/brylie/LoomDSP/issues/944), Divide's Reset counts with [#947](https://github.com/brylie/LoomDSP/issues/947)). This section says what the inspector shows; where each part sits stays with [#457](https://github.com/brylie/LoomDSP/issues/457).
+
+For a selected module, the inspector shows signals and states in the role colours, each with its second cue, as the tile does:
+
+- **Ports.** Each port's row starts with its jack, drawn as on the tile: its type's colour and shape, hollow when unpatched and filled when patched. Then come its label, its type and range, and where it connects: the module and port at the other end of each cable, or, for an unpatched input, what it reads.
+- **Values** are in the editable-value orange, as on the tile.
+- **Divide's Reset counts,** a button that resets its two counts, as the meter's Reset clip does ([module faces, Divide near zero](module-faces.md#divide-near-zero)). It comes with Divide's face, in [#947](https://github.com/brylie/LoomDSP/issues/947), not with the rest of this section.
+- **Modulation.** A parameter that something modulates shows a pink line for each source, a cable into its input or an assignment, and the row says in words which one it is.
+- **One "Add modulation…" button for the module,** at the end of the parameter list, in place of one under every parameter ([#495](https://github.com/brylie/LoomDSP/issues/495), Part 3; Decisions). It opens the assignment chooser for a parameter the player picks, with the sources listed as today ([modulation](modulation.md)). It is an ordinary button, a Tab stop that Enter and Space press. Nothing in the inspector appears only on hover. *Why:* a button under every parameter makes the inspector about twice as tall as its parameters, and a button shown only on hover cannot be reached from the keyboard (WCAG 2.2, SC 2.1.1) or on a touch screen. Dropping an output on a parameter's row still makes an assignment to that parameter.
+
+**The assignment chooser** ([#948](https://github.com/brylie/LoomDSP/issues/948)). One chooser, opened in the inspector under the button, with two lists, one above the other:
+
+1. **The parameter list:** the module's parameters that take a new assignment, in the inspector's order. They are the rows an output can be dropped on today: a parameter that shapes the graph, such as a voice count, is not listed, and nor is one whose control on the panel takes no modulation. On a sub-patch's tile, the list is its surface's rows, and the sources come from the tile's level ([sub-patches](sub-patches.md)). Each entry is the parameter's label, with its number of assignments when it has any ("Cutoff, 2 assignments").
+2. **The source list:** every output at the current patch level, as [modulation](modulation.md) lists them, for the parameter chosen above. An output that already drives that parameter is listed greyed, said as unavailable, and cannot be picked.
+
+- **Which parameter is chosen when it opens.** The parameter of the inspector row that last had the keyboard focus, or that the player last edited, pressed, or dropped on, while this module was selected. With none, the first in the list. *Why:* a player who has just turned Cutoff and then presses the button means Cutoff, and the chooser saves them finding it again.
+- **Cancel is the button itself.** While the chooser is open, the button reads Cancel, as today's does, and pressing it closes the chooser with no change. There is no second Cancel, and one chooser is open at a time.
+- **Keys.** Each list is a listbox, as the APG's [Listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) pattern describes, with one stop. Opening the chooser puts the focus on the parameter list. Tab moves from Cancel to the parameter list and then to the source list, and Shift+Tab back. Up and Down move the choice inside a list, and in the parameter list the source list follows it at once. Enter or Space on a source that can be picked, or a click on it, makes the assignment. Escape closes the chooser with no change, from anywhere in it.
+- **After a pick,** the chooser closes and the new assignment's card shows under its parameter's row, as after a drop; the focus goes to that card's depth slider, since the depth is what a player sets next. After Escape or Cancel, the focus is on the button, which reads Add modulation… again.
+- **When nothing can be picked:** when every output at this level already drives the chosen parameter, the source list says so above the greyed outputs: "Every output here already modulates Cutoff.", with the parameter's label. The parameter list still moves, so the player can choose another.
+- **A warning** shows as an outline triangle, a word, and a red border, never as colour alone (an error, as in the status bar, has a filled triangle and its word in bold), all three in `ERROR_TEXT` (5.06:1 on `PANEL_FILL`), the warning red's own tint (the word and the border with #948, the triangles with #944's icon element): the warning red itself is 3.99:1 there, under the 4.5:1 that the word needs. On a highlighted row, `ERROR_TEXT` is 3.54:1 on `RAISED`: enough for the icon and the border, not for the word. So there the word takes the warning red's text tint, `roles.warning_text`, `#F09090`: `ERROR_TEXT` mixed a quarter of the way to white, 4.70:1 on `RAISED`, 6.72:1 on `PANEL_FILL`, 5.89:1 on the tile, and 7.22:1 on the canvas, with a little room over 4.5:1 (navigator, by the designer's E12 rule, 2026-11-29 and 2026-11-30; [open point 19](#open-points)). It is a role tint, beside Phase's, and the same tint is a warning's or an error's text on a tile, where `ERROR_TEXT` is 4.43:1. The panels' pair test (`every_colour_pair_the_app_draws_meets_its_minimum`) lists the word in `roles.warning_text` on `RAISED` at 4.5:1, beside the icon and the border in `ERROR_TEXT` on `RAISED` at 3:1.
+- **On a raised fill,** a Phase jack takes its tint `#C3A6EA` (5.15:1 on `RAISED`), because the Phase colour is 2.46:1 there. **A role colour under its floor switches to its own tint, never to another hue,** so it keeps its meaning.
+
+*Why:* a player who learns the jack's shapes on the canvas reads the inspector with no second key, and a player who cannot tell the colours apart still has the shape, the fill, and the words.
+
+### Token export and gallery
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#949](https://github.com/brylie/LoomDSP/issues/949)). How the gallery is compared is decided for M2.5 (Brylie, 2026-11-29; [open point 8](#open-points)); [#213](https://github.com/brylie/LoomDSP/issues/213) stays open for the wider question. Its views at 200% wait on the interface scale ([#525](https://github.com/brylie/LoomDSP/issues/525)).
+
+**The export.** The code writes every token to one JSON file that a design tool reads, and CI checks that the file is current (NFR-OSS-10). For each token it gives:
+
+- its path and its value;
+- the role it plays;
+- the surfaces it is checked on, and its floor;
+- its measured contrast on each of those surfaces;
+- its nearest role colour, with the ΔE and the vision in which that distance is smallest.
+
+It also gives the on-screen thresholds of the [level-of-detail](#level-of-detail) steps, the jack and activity ring sizes for each signal type, the sizes of the selection edge and the focus ring, and the motion limits: the faces' frame rate and how reduced motion steps ([module faces](module-faces.md)).
+
+The contrast and colour-difference tests read the tokens the export reads, through the same walk (`Style::visit`), so the figures a designer sees in the file are the figures CI checks.
+
+**How the file is written and checked**.
+
+- **One fixed path:** `docs/design/style-tokens.json`, in the repository, beside this page. The code that writes it takes no path from an argument, a variable, or a file, so nothing can point it elsewhere.
+- **Written only on purpose,** as reference renders are: `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style` writes it, and a person commits it.
+- **Checked in memory.** A `loom-style` test builds the JSON from `DARK` in memory and compares it with the committed file, byte for byte, and fails with the first path that differs. It never writes, so CI, which never sets `LOOM_UPDATE_TOKENS`, cannot change the file it checks. The JSON's keys are in the walk's order and its numbers in one fixed format, so the same definition gives the same bytes on every platform.
+
+**How the gallery runs in CI**.
+
+- **A fixed text measure.** Each view lays out with a `TextMeasure` of the gallery's own, which gives every character of a style a fixed advance and line height, never the system's font. So every box laid out around text sits in the same place on every platform, and the paint lists and the canvas's instance data compare as [below](#token-export-and-gallery) says; text runs are still compared by their text and style alone, as Brylie decided (B1, below). The PNG captures use the real fonts, since people look at them.
+- **Repository fixtures only.** Every view is built from files in the repository (the gallery's own patches beside the test widgets patch) and the built-in modules, with a preferences file the gallery writes itself in a temporary folder, its "Your name" fixed to `Gallery`, so nothing from the machine that runs it, no user's name, path, or device, reaches a picture or a paint list.
+- **Short-lived artifacts.** The PNG captures are uploaded with a retention of 7 days. The upload step runs with no secrets in its environment and with a read-only token, so a pull request from a fork uploads pictures and nothing else.
+
+**The gallery** is a set of pictures that the app's own code draws, so a change that moves a mark by accident shows in review (NFR-OSS-10). It holds:
+
+- every widget, and every button role in each of its states;
+- one tile for each face kind that is built, and each face's reduced-motion form;
+- one tile at each level-of-detail step;
+- the jack states: each signal type hollow and filled, with and without the activity ring, on a hovered row and on a focused row;
+- selection and focus, alone and together, on a tile, and a selected cable (a cable takes no keyboard focus in M2.5, [Selection and focus](#selection-and-focus));
+- a patch of three tiles with cables and a modulation assignment;
+- the inspector for a selected module.
+
+Each view also shows in protanopia, deuteranopia, and tritanopia simulations. A view of something not built yet, such as a larger view or a front panel, joins the gallery with the work that builds it. The [test widgets patch](../../examples/dev/test-widgets.ron) is where it starts.
+
+**How CI compares the gallery** (Brylie, 2026-11-29, extended on 2026-11-30; the plan's question B1). Each view's gate is what it draws, as plain data, in two parts:
+
+- **The panels' paint list:** the boxes, colours, and text runs with their styles that the panels record when they paint, through `loom_ui::paint`'s recording painter (`testing::Recorder`). The canvas's own text, its titles, labels, and values, is in its paint list too, and is recorded the same way.
+- **The canvas frame's instance data:** most of what the canvas draws is not in a paint list. Its tiles, jacks, cables, knobs, faces' curves and rings, traces, and the overlay's rings and edges are instances its GPU pipelines draw (ADR-0010), so the gallery records, for each canvas view, the frame the renderer would be given: the scene's shapes and cables, the controls' arcs, shapes, and lines, the traces' segments and fills, the overlay's shapes and cables, and the text bars, each as its list of plain numbers and colours. It needs no GPU: the gallery builds the frame, as `CanvasInput::frame` does for the window, and never uploads it.
+
+Both are plain data and need no GPU, so they gate on every CI job, the same on every system. **Numbers compare equal within 1/64 of a logical pixel**, and colours within one step of 8 bits a channel, so the last bits of a logarithm or a sine, which may differ between platforms' maths libraries, never fail a run, while any move a player could see does: a fixture whose one jack is moved by 1 px fails its view, and the same fixture unmoved passes (a test of the gate itself). Text runs are compared by their text and style, and their positions are left out, because the system font differs from one platform to another; boxes laid out around text use the fixed text measure above. A stored reference is updated on purpose, as reference renders are. Over every view's text runs, the gallery also checks that a run drawn in a role colour takes a token the floors' list of text roles names ([How the definition is built](#how-the-definition-is-built)), so light off, or a role under 4.5:1 with no tint, never becomes text unseen. Linux CI also captures each view as a PNG with its software renderer, and attaches the images to the run as artifacts for people to look at; they are never compared. *Why:* pixel captures differ by GPU, driver, and font, so a pixel gate would fail on changes nobody made, while the paint list and the instance data change only when what is drawn changes. A gate on the paint list alone would miss a moved jack, a wrong cable colour, or a thinner ring, which are instance data.
+
+### One reference
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#949](https://github.com/brylie/LoomDSP/issues/949)).
+
+This page is the reference for the design system: its tokens, roles, surfaces, jacks, anatomy, level of detail, icons, and rules, each with its reason. Faces are specified in [module faces](module-faces.md), which this page links and which follows the same tokens. A designer or a contributor needs no ADR and no research note to apply the design: every rule of [ADR-0052](../adr/0052-signal-colour-and-shape.md), [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md), [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md), and [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) that a design must follow is written here or in module faces, and the ADRs keep only the decision and its reasons. *Why:* an ADR is frozen once accepted, so a rule that lived only there could not change with the code, and a research note is evidence, not a rule.
+
+How it is checked: before #949 merges, each numbered rule and each Consequences line of those four ADRs is traced to the section here or in module faces that states it, and the pull request lists the trace. A line with no home is written in, not left.
+
+### Checklist for a new module
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#949](https://github.com/brylie/LoomDSP/issues/949)). Not built yet: the issue form and the contributor guide do not ask these today.
+
+A new module gets the design system by default if its author answers these before drawing anything. The new-module issue form (`.github/ISSUE_TEMPLATE/module.yml`) asks each one, and [CONTRIBUTING.md](../../CONTRIBUTING.md#adding-a-module) lists them:
+
+1. **Its anatomy.** Header, ports, face, controls, in that order ([Module anatomy](#module-anatomy)): which ports, with their signal types, and which controls.
+2. **Its face archetype,** chosen as [module faces](module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
+3. **Its traits and family,** from its [catalogue](../product/module-catalogue.md) entry; the family gives its icon ([Family icons](#family-icons)).
+4. **Its spoken line, written first:** what a screen reader hears from its face, name first ([module faces](module-faces.md), rule 2).
+5. **Every handle's keyboard path:** its knob twin and its keys, which are the twin's ([module faces](module-faces.md), rule 1).
+6. **Its reduced-motion form:** what steps, and what becomes a still picture or text ([module faces](module-faces.md), rule 3).
+7. **Its tokens:** the existing tokens it uses, and any new one, by path, with its kind and the floor it meets ([How the definition is built](#how-the-definition-is-built)). No value is written in its code ([The literal rule](#the-literal-rule)).
+
+*Why:* the spoken line, the keys, and the reduced-motion form are the parts a module most often gets late or never, and each is cheaper to write before the picture than to fit to it after.
+
 ## Rules
 
-1. **Sizes and colours come only from the token module.** No `.size(N)`, `text_size(N)`, `.radius(N)`, or `.border(N, ...)` literal appears in `crates/loom-app/src`, in any folder, outside `style.rs` and test files, and no `loom-ui` element's `.background(...)` or `.colour(...)` builds a colour inline; a test checks the sources. *Why:* five named sizes are easy to keep consistent, and a future theme (FR-PANEL-06) changes them in one place.
+1. **Sizes and colours come only from the token module.** No `.size(N)`, `text_size(N)`, `.radius(N)`, or `.border(N, ...)` literal appears in `crates/loom-app/src`, in any folder, outside `style.rs` and test files, and no `loom-ui` element's `.background(...)` or `.colour(...)` builds a colour inline; a test checks the sources. *Why:* five named sizes are easy to keep consistent, and a future theme (FR-PANEL-06) changes them in one place. **Agreed at the M2.5 plan sign-off:** the rule becomes [the literal rule](#the-literal-rule) over `loom-app`, `loom-canvas`, and `loom-ui`, with the definition in `crates/loom-style` as the one place values are written.
 2. **One primary button per view, at most.** *Why:* orange is the colour of values a user can change on the canvas. When every button is orange, nothing stands out and the chrome competes with the knobs.
 3. **Panic is danger red.** *Why:* it is the one emergency control. On a dark stage it must be found at a glance, without reading.
 4. **Secondary is the default.** A new button is secondary unless this spec gives it another role. *Why:* a quiet default keeps the chrome calm as the app grows.
 5. **A knob at its minimum still shows orange.** *Why:* a knob with an empty arc looked switched off, though it is live and playable.
 6. **The status bar shows performer information by default.** Developer tools appear only when the app starts with a developer or measuring flag. *Why:* the bar sits under a performer's eyes, and the frame meter is for checking the app, not for playing.
 7. **The status bar never pushes an item off the window.** Long lists become counts with the detail in hover text. *Why:* with two controllers plugged in, the list of MIDI inputs pushed the feedback-loop status off the right edge.
+8. **A restyle changes token values, never what a colour means, a behaviour, or a floor** ([The style definition](#the-style-definition)). *Why:* the look can change in one place while every player keeps what they rely on.
+9. **A decoration never carries meaning alone.** *Why:* the face well, the knob body, and the grid dots are close to their surfaces on purpose, so a player who cannot see them must lose nothing.
+10. **Focus is the outermost mark of what it marks, and never draws over a neighbour.** *Why:* a keyboard player looks for one ring, and nothing drawn outside it may hide or crowd it.
 
 ## Acceptance criteria
 
 Module families:
 
 - [x] Every module declares a family in its descriptor; one without a family does not compile.
-- [x] Every family colour has at least 4.5:1 contrast with the header text, and every tint at least 4.5:1 with the dark text (test in `theme.rs`).
-- [x] Every pair of family colours is at least ΔE 14 (CIE76) apart in normal vision and in protanopia, deuteranopia, and tritanopia simulation (Machado 2009, severity 1), and every swatch is at least ΔE 15 from every reserved colour (test in `theme.rs`).
-- [x] A tile's header uses its family's colour (test).
+- [x] Every swatch colour has at least 4.5:1 contrast with light text, and every tint at least 4.5:1 with the dark text (test).
+- [x] Every pair of the 8 base swatch colours (the former family colours) is at least ΔE 14 (CIE76) apart in normal vision and in protanopia, deuteranopia, and tritanopia simulation (Machado 2009, severity 1), and every one of the 16 swatches is at least ΔE 15 from every reserved colour (test; it moves to `loom-style` with M2.5).
 - [x] With an empty search, the browser lists modules by family in the order above, then by name; each row shows its family; searching a family or category name finds its modules (headless test).
 - [x] Hovering a tile's header shows the module's family and description (test), and help shows the family.
 
@@ -338,17 +898,75 @@ The rest:
 - [x] With four MIDI inputs, input drift, `Learning`, a long kept error, a long status message, and both output warnings, every item fits at 1280 px wide (headless `Ui` test).
 - [x] Disabled Hold note and Recent have hover text that says why (test on what the view passes to its tooltips, because the `Ui` harness does not reach them).
 
-Signal colours and shapes, and module anatomy (ADR-0052, ADR-0053; after #683):
+Signal colours and shapes, and module anatomy (ADR-0052, ADR-0053; built in M2.5):
 
-- [ ] `SignalType::colour` returns the colours of the role table, a different one for each type (test).
-- [ ] Every pair of the twelve role colours is at least ΔE 14 in all four visions (test in `theme.rs`, replacing the family pair test).
-- [ ] Every role colour is at least 3:1 on the canvas and the tile, and the Phase tint 4.5:1 (test in `theme.rs`).
+- [ ] The style definition gives each signal type the colour of its role in the role table, a different one for each type: the app's mapping from `SignalType` to `roles` (test). `SignalType::colour` is removed ([open point 1](#open-points), settled; [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)).
+- [ ] Every pair of the twelve role colours is at least ΔE 14 in all four visions (test, replacing the family pair test for headers).
+- [ ] Every role colour is at least 3:1 on the canvas, the tile, and the face well, and the canvas text token of every role on the floors' list of text roles (`roles.value`, `roles.phase_text`, and `roles.warning_text`) is at least 4.5:1 on each, with `chrome.error_text` checked on the app's panels only; light off is not on the list (test over `floors`).
 - [ ] Ports draw the shape of rule 2 for their type, hollow when unpatched and filled when patched (test on the scene).
+- [ ] Every pair of the twelve role colours whose luminance ratio is under 1.5:1, 27 with today's values, has its row and its shape or line cue in [Pairs drawn side by side](#signal-colours-and-shapes); a copy of `DARK` that brings another pair under 1.5:1 fails until its row is written (test computing every pair from the definition; F9).
 - [ ] A tile's header is neutral, whatever its family (test, replacing the family header test); the family still shows in the header's hover text, the browser, and help.
 - [ ] A selected module or cable has a white outline, and no knob or handle is white (test on the scene).
 - [ ] Each port row is at least 26 px high at 100% zoom and is the port's pointer target (headless `Ui` test).
 - [ ] At 100% zoom no text on a tile is smaller than `SMALL`, and a patch opens at a default zoom where tiles are about as large on screen as before (test over the canvas text sizes and the camera).
 - [ ] A patched port that carries signal shows a `light_on` ring, and an unpatched input shows none (test on the scene; panels.md, Signal activity on ports).
+
+The style definition, jacks, families, and the inspector:
+
+- [ ] Every floor of [The style definition](#the-style-definition) is a test over the definition, and a definition that breaks one fails it (test), each landing with the issue the floors' table names ([How the definition is built](#how-the-definition-is-built)).
+- [ ] Every token has a path and a kind, and `Style::visit` reaches every field of every group (test: a count of the fields per group against the visit).
+- [ ] `loom-style` builds for `wasm32-unknown-unknown` and depends on `loom-ui-core` alone; `loom-ui` does not depend on it (the wasm build task, and a test over the `Cargo.toml` files).
+- [ ] Outside the style definition, the sources of `loom-app`, `loom-canvas`, and `loom-ui` hold none of what [the literal rule](#the-literal-rule) refuses: a colour built anywhere, a number in a call that takes a size, or a number constant not on the behaviour list (a number inside arithmetic is left to review); its ratchet list is empty and deleted by #949 (test over the sources, in `loom-app`).
+- [ ] The literal test counts every number in `style.rs`, and refuses any once #948 removes its ratchet entry; fails when it read no `.rs` file of a crate or no `.wgsl` file of `loom-canvas`; passes and fails its fixture strings as [the literal rule](#the-literal-rule) lists; fails on a behaviour entry whose file has no constant of that name; refuses a number in a struct literal's field named for a size, as `Quad { radius: 4.0, .. }`; and fails on a ratchet entry with no issue, or whose count differs from the file's (tests in `loom-app/src/style/tests.rs`). The CI step walks the first-parent history of the pushed range and fails on a commit whose ratchet entry is higher than its first parent's, or that its first parent's list does not have, when that parent has a list (a test of the step over a fixture history: a commit inside a merged issue branch that raises a count is not on the first-parent walk and is skipped, and a merge commit that raises one fails). The clock mark's colour, a turned-off assignment's alpha, and `CABLE_OPACITY` are in the definition from #942 (test over the sources).
+- [ ] With one scene, a copy of `DARK` with other role, knob, and trace colours changes the ports', cables', knobs', and traces' colours, and the GPU data is uploaded again; the scene's ports and cables hold a `SignalRole`, never a colour (test in `loom-canvas`).
+- [ ] Whether a build uploads is a pure function of the key it holds and the key it is given: the same key uploads nothing, a new generation uploads, and a new style with the same generations uploads, for the geometry, the controls, and the traces alike (test with no GPU, [#942](https://github.com/brylie/LoomDSP/issues/942)).
+- [ ] The tile's edge, an off check box's edge, and a text field's border are 1.5 px tokens of kind Stroke, each from the issue the floors' table names (test over the definition).
+- [ ] Each jack is drawn at its shape's size, measured at its outside edge, and its activity ring is a 1.5 px circle at least 2 px from the jack where the gap is smallest, for every shape, in today's 16-unit rows ([#943](https://github.com/brylie/LoomDSP/issues/943); test on the scene).
+- [ ] Hovering a port outlines its row with a 1.5 px line and leaves its jack as it was, hollow or filled; at the header-and-jacks step, hover is a 1.5 px ring whose outer edge is the pointer target, 26, 27, 28, or 29.6 px across by shape at 100% zoom, each within 0.5 px (the designer's 30 for the square is 29.6 rounded); no hover mark is white ([#945](https://github.com/brylie/LoomDSP/issues/945); test on the scene; headless `Ui` test for the target).
+- [ ] A hovered or focused port's label is drawn in `surfaces.text`, never in `roles.selection`; a focused port row's ring, and its hover outline alone, take the one box of [The port row's marks](#how-a-jack-is-drawn): 2 px in from the row's top and bottom, from the jack's activity ring's outer edge plus 2 px to the row's far edge less 2, mirrored for an output, whether or not the activity ring is drawn; with hover too, the hover outline lies 1.5 px inside the ring; so no mark covers a neighbouring row, the port beside it in its row, or a jack's marks (test on the scene, each box within 0.5 px, for every jack shape, input and output, carrying and not; [#945](https://github.com/brylie/LoomDSP/issues/945); F1, F3, open point 20).
+- [ ] A tile that holds the focus, or whose part does, draws at Full detail at every zoom, with its focus ring (test on the scene at three zooms; F4).
+- [ ] At the header-and-jacks step no activity ring is drawn ([#945](https://github.com/brylie/LoomDSP/issues/945), with the steps; test on the scene).
+- [ ] At `MIN_ZOOM`, at the default zoom, and at 100%, a tile's focus ring and its selected edge, a selected cable's edge, the picked part's ring, and the armed and drop-target outlines ([#943](https://github.com/brylie/LoomDSP/issues/943)), the port row's ring and hover outlines and the jacks-only hover ring ([#945](https://github.com/brylie/LoomDSP/issues/945)), and a face's and a handle's ring ([#946](https://github.com/brylie/LoomDSP/issues/946)) are each their token's width in screen pixels, within 0.1 px; their gaps are their tokens' too; and a ring drawn inside a part stays inside it, at `MIN_ZOOM` as at 100% (test on the canvas frame's instance data; [Selection and focus](#selection-and-focus), On screen at every zoom).
+- [ ] Every cache whose content depends on the level-of-detail step keys on the step and the focused tile: moving the focus between two tiles at the Reduced and the header-and-jacks steps redraws what each tile's step draws, and a frame with nothing changed rebuilds no cache ([#945](https://github.com/brylie/LoomDSP/issues/945); test on the canvas frame).
+- [ ] Every line that is a mark, as [The style definition](#the-style-definition) lists them, is at least 1.5 px wide (test over the definition).
+- [ ] Each mark on a control takes the look of [Marks on controls](#marks-on-controls), and the clock mark is two hands with no ring, in dim text (test on the scene).
+- [ ] Every tile lays out as [Module anatomy](#module-anatomy) says: the header, the port rows, then the panel at full width with the face above the controls (test over every built-in module), and the accessibility tree and Tab meet its parts in the same order: the header, the ports, the face, the controls (`ui.a11y_tree()` test).
+- [ ] A test reports the hit size of every pointer target on every built-in tile at 100% zoom, and none is under 24 × 24 px unless [Module anatomy](#module-anatomy) lists it as an exception, with its reason; a knob's value ring and depth ring cannot both be hit by one press (test over the canvas's hit areas; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 2).
+- [ ] Cmd+0 (Ctrl+0) gives 100% zoom from the keyboard, wherever the pointer is; Cmd+= and Cmd++ zoom in and Cmd+- zooms out by one wheel step; Home and F frame the patch; each works while the pointer is over the canvas and while the canvas, a tile, a port, a control, a face, or a handle holds the keyboard focus with the pointer elsewhere; Cmd+0, Cmd+=, and Cmd+- also work while a toolbar button holds the focus, and Home there still moves to the toolbar's first button; off the canvas, the focused tile's centre stays in place, or the view's centre when no tile holds the focus; an open value field keeps these keys (headless `Ui` test).
+- [ ] The Keyboard shortcuts help page lists Cmd+0, Cmd+= and Cmd++, Cmd+-, Home, and F, each with what it does ([Zoom from the keyboard](#default-zoom); test over the page's text).
+- [ ] The Full edge is the default zoom exactly, and the Reduced, title, and icon edges are the zooms of [How the step is chosen](#level-of-detail), with no rounding: the default zoom is at Full, and one wheel step out is at Reduced (test on the camera and the step).
+- [ ] The token export is written only with `LOOM_UPDATE_TOKENS=1`, to `docs/design/style-tokens.json` alone, and the check compares it in memory; the gallery's views lay out with the fixed text measure and read only repository files, with "Your name" fixed (tests).
+- [ ] A port's accessible name and hover text say its type, whether it is patched, and what an unpatched input reads (`ui.a11y_tree()` test).
+- [ ] On a tile that is both selected and focused, the white edge is on the tile and the focus ring 2 px outside it; a selected cable has its white edge (test on the scene).
+- [ ] While a part of a tile has the focus, that part draws the one focus ring and the tile draws none; Escape back to the tile brings its ring back (test on the scene).
+- [ ] A knob draws an orange pointer line on the knob body, and no part of a knob is white (test on the control geometry).
+- [ ] Every family has its icon on tiles, in the browser, and in the app's help overlay (the generated `docs/modules` pages keep the family word and no icon), and a sub-patch tile has its own; each icon is at least 3:1 on the header; the accessible names of a tile and of a browser row include the family word (test; `ui.a11y_tree()` test).
+- [ ] The nine family icons are told apart by shape alone: all take the one icon colour, and no two rasterise to the same coverage at 12 px or at 16 px (test).
+- [ ] `icons.warning` and `icons.error` rasterise to different coverage at 12 px and 16 px, the error's mark is a hole in its filled triangle (no coverage at the mark's centre), fill paths are filled by the even-odd rule, and both lie inside their box ([#944](https://github.com/brylie/LoomDSP/issues/944); test).
+- [ ] At the header-and-jacks step a tile draws its family icon while the icon is at least `canvas.detail.icon` across on screen, and none below it (test on the scene at a zoom on each side of the threshold).
+- [ ] At each level-of-detail step a tile draws what its row says, switching at the on-screen thresholds (test on the scene at three zooms).
+- [ ] Opening a patch never zooms in past the default zoom, or out past the zoom where port labels are 7.5 px on screen (test on the camera).
+- [ ] The inspector says where each port connects, and shows a warning's word and border in `ERROR_TEXT`, the word in `roles.warning_text` on a highlighted row ([#948](https://github.com/brylie/LoomDSP/issues/948); `App::ui_snapshot()` test).
+- [ ] The inspector draws each port's jack in its type's colour and shape, a Phase jack in its tint on a raised fill, and a warning's outline triangle, or an error's filled one, before its word ([#944](https://github.com/brylie/LoomDSP/issues/944); `App::ui_snapshot()` test).
+- [ ] A warning in the status bar shows an outline triangle and an error a filled one, both `icons.warning` and `icons.error` drawn by the icon element in `ERROR_TEXT`, before the word ([#944](https://github.com/brylie/LoomDSP/issues/944); `App::ui_snapshot()` test; F2).
+- [ ] The token export is current (CI check), and CI compares each gallery view's recorded panel paint list and, for a canvas view, its frame's instance data (the scene's shapes and cables, the controls, the traces, the overlay, and the text bars) with their stored references, numbers equal within 1/64 px and colours within one 8-bit step, text positions left out; a fixture whose one jack moves by 1 px fails its view, and the unmoved fixture passes; the PNG captures from Linux CI are attached as artifacts and never compared (CI check; a test of the gate).
+- [ ] A text run that the gallery's views draw in a role colour takes a token on the floors' list of text roles (test over the gallery's paint lists).
+- [ ] The gallery holds every view [Token export and gallery](#token-export-and-gallery) lists, the focus ring, the selection edge, and each built face's reduced-motion form among them, each also in the three colour-vision simulations (test over the gallery's list of views).
+- [ ] The contrast and ΔE tests read the same tokens as the export, through `Style::visit` (test).
+- [ ] Every numbered rule and Consequences line of ADR-0052, ADR-0053, ADR-0054, and ADR-0055 that a design must follow is stated in this page or in module faces ([One reference](#one-reference); a check listed in #949's pull request, with the trace).
+- [ ] The new-module issue form and CONTRIBUTING.md ask every question of the [checklist for a new module](#checklist-for-a-new-module) (a test that reads both `.github/ISSUE_TEMPLATE/module.yml` and `CONTRIBUTING.md` for each item, and fails on either one that leaves one out).
+
+The chrome ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3; Agreed at the M2.5 plan sign-off):
+
+- [ ] The chrome's spacings, paddings, and radii, and `loom-ui`'s widget sizes (`element.rs` among them), are tokens in the style definition, and the literal rule refuses a new literal of each (test over the sources). The canvas's radii come with [#943](https://github.com/brylie/LoomDSP/issues/943) (the controls') and [#945](https://github.com/brylie/LoomDSP/issues/945) (the tile's), each in its ratchet block.
+- [ ] The status bar's severity colours and the right column's width are tokens, and no source writes either as a number (test over the sources).
+- [ ] A warning in the status bar shows `Warning:` and an error `Error:` in bold, both in `ERROR_TEXT`; no status text is orange, and `WARNING_TEXT` is gone (`App::ui_snapshot()` test and test over the sources; F2). The triangles come with #944's icon element (above), so until #944 the word stands alone.
+- [ ] Each fixed item in its tone differs from plain text by more than colour, and load's Warning (75%) differs from its Alarm (95%) by more than colour: an Alarm item is bold, and each item's accessible value names its severity in a word; from #944 each also carries its triangle (`App::ui_snapshot()` and `ui.a11y_tree()` tests; [Status bar](#status-bar)).
+- [ ] After the tile growth, no example patch has two tiles that overlap (test over every example patch; [Module anatomy](#module-anatomy), #945).
+- [ ] At the window's minimum size the whole toolbar shows in one row, Panic included, at the top level and inside a sub-patch with Save to library; the window cannot be made smaller (headless `Ui` test).
+- [ ] Envelope's Level light sits beside the shape it reports, and no light sits in the column of a knob below it ([panel widgets](panel-widgets.md#read-only-shape-preview); test over the descriptor's panel).
+- [ ] The inspector has one "Add modulation…" button per module, at the end of the parameter list, which opens the assignment chooser for a parameter the player picks; it is a Tab stop, and nothing in the inspector shows only on hover (headless `Ui` test).
+- [ ] The assignment chooser opens with the parameter of the row that last had the focus or was last edited chosen, or the first with none; it lists only parameters that take a new assignment; it opens with the focus on the parameter list, the button reading Cancel; Tab moves from Cancel to the parameter list to the source list, Up and Down move inside a list, and the source list follows the chosen parameter; Enter on a source makes the assignment and puts the focus on its depth slider; a greyed source cannot be picked; with every output already on the parameter, the list says "Every output here already modulates" and the parameter's label; Escape, or Cancel, closes it with no change and the focus on the button (headless `Ui` test; `ui.a11y_tree()` test for the two listboxes).
 
 Colour pairs ([#463](https://github.com/brylie/LoomDSP/issues/463)):
 
@@ -368,6 +986,66 @@ Role tokens:
 |---|---|---|
 | An unpatched input whose normal moves (Brylie, 2026-11-28) | No activity ring; its hover text names the normal. The ring is for patched ports, measured as panels.md measures activity | Signal colours and shapes, rule 9; panels.md, Signal activity on ports |
 | Saved positions when tiles grow (Brylie, 2026-11-28) | The pull request that grows the tiles rewrites the repository's example and test patches once. The loader never scales positions, so a patch does not grow on save and reopen | Module anatomy |
+| The tile edge (designer, 2026-11-29) | Keep the code's neutral surfaces: the edge, at 3.28:1 on the tile and 4.03:1 on the canvas, separates tiles, and a shadow only adds depth | Surfaces |
+| The quiet surfaces (designer, 2026-11-29) | The face well, the knob body, and the canvas dots are decoration tokens. The well's border, the header divider, and the header badge's border are dropped, and badges are plain text | Surfaces |
+| What a restyle can change (designer, 2026-11-29) | Any token. Floors are tests over the definition. A restyle cannot change what a colour means or the behaviour constants | The style definition |
+| A jack's states (designer, 2026-11-29) | 12 px; it shows type, patched, and signal only. Hover and focus belong to the 26 px row | Jacks |
+| Selection with focus (designer, 2026-11-29) | Selection is the element's own 2 px white edge; focus is the 2 px blue ring with a 2 px gap outside it, always outermost | Selection and focus |
+| The knob pointer (designer, 2026-11-29) | An orange line on the knob body; no part of a knob is white | Knobs |
+| Family icons (designer, 2026-11-29) | Eight icons of our own, one colour, 1.5 px strokes on a 16 px grid, and a ninth for a sub-patch | Module families |
+| Level of detail (designer, 2026-11-29) | Three steps: everything; the face reduced to its main mark; the header and jacks only | Level of detail |
+| The inspector (designer, 2026-11-29) | Ports as jacks with where they connect; values orange; a pink line per modulation source; a warning as icon, word, and border | The inspector |
+| The export and the gallery (designer, 2026-11-29) | What each token carries, and which views the gallery holds | Token export and gallery |
+| Hover marks (designer, 2026-11-29) | 1.5 px in `control_edge`; at the header-and-jacks step a ring whose outer edge is the target, 26 to 29.6 px by shape (the designer's 30 for the square, rounded); sizes are logical pixels at 100% zoom; no hover mark is white | Jacks |
+| The activity ring when zoomed out (designer, 2026-11-29) | Dropped at the header-and-jacks step | Jacks, Level of detail |
+| Jack sizes (designer, 2026-11-29) | Measured at the outside edge, each shape its own size; the ring's gap measured where smallest | Jacks, How a jack is drawn |
+| A cable's selected edge (designer, 2026-11-29) | 2 px, as a tile's | Selection and focus |
+| Which lines are marks (designer, 2026-11-29) | A line a player needs to find, read, or operate something; a divider may stay 1 px | The style definition |
+| Marks on controls (designer, 2026-11-29) | Orange for what a press or drop edits, blue for where the keys act, white for the selection only | Marks on controls |
+| The header's fill (designer, 2026-11-29) | The tile's own colour: the header is a row of the tile | Surfaces |
+| Control bodies (designer, 2026-11-29) | Raised for press or type, recessed (the knob body) for turn or drag; the patch map on the face well | Surfaces |
+| What replaces the family colour (designer, 2026-11-29) | The clock mark in dim text, as two hands with no ring; preview lines in their signal colour; map tiles in the tile colour | What stays of the family colours |
+| A role colour under its floor (designer, 2026-11-29) | Its own tint, never another hue; the inspector's warning in `ERROR_TEXT` | The inspector |
+| A warning's word on a raised row (navigator, by the designer's E12 rule, 2026-11-29) | The word takes the warning red's text tint (`#F09090`, 4.70:1 on `RAISED`); the icon and the border keep `ERROR_TEXT` | The inspector |
+| Warning text on a tile, and the tint's home (navigator, 2026-11-30) | `ERROR_TEXT` is 4.43:1 on the tile, so a warning's or an error's text on a tile or a raised fill takes the tint `#F09090` (5.89:1 on the tile); it is a role tint, `roles.warning_text`, beside `roles.phase_text` | How the definition is built, Signal colours and shapes, The inspector |
+| `WARNING_TEXT` until #948 (architecture, by the designer's F2, 2026-11-30) | `chrome.warning_text` holds today's orange from #942, so no colour stays outside the definition and no value changes there; #948 removes it | How the definition is built |
+| The scene's colours (architecture, plan review, 2026-11-30) | The scene names a signal role, and the canvas turns it into a colour from its style, so a new style reaches built tiles | How the definition is built |
+| The literal rule's gaps (architecture, plan review, 2026-11-30) | Every number in `style.rs` counted, and refused once #948 empties it; a scan that read nothing fails; fixture tests; behaviour entries by file and name, a stale one fails; the canvas's constructors on the size-call list; an owner and an exact count per ratchet file | The literal rule |
+| Level-of-detail edges (architecture, plan review, 2026-11-30) | Zooms worked out from tokens and compared with no rounding; the default zoom is the Full edge itself | Level of detail |
+| Zoom from the keyboard (navigator, 2026-11-30; keys checked by architecture) | Cmd+0, Cmd+= and Cmd++, Cmd+-, Home, and F act whenever the canvas holds the keyboard focus; one step is the wheel's 1.15; the zoom holds the focused tile still when the pointer is elsewhere | Default zoom |
+| The token export's file and the gallery's runs (architecture, plan review, 2026-11-30) | One fixed path, written only on purpose and compared in memory; gallery views from repository fixtures only, laid out with a fixed text measure | Token export and gallery |
+| The drop target ring (navigator, 2026-11-29) | Dashed, 4 on and 3 off, so it differs from the focus ring in the same place by more than colour (NFR-UX-03) | Marks on controls |
+| Jack and ring geometry (designer, E3, E4, E1, 2026-11-29) | Sizes at the outside edge; the rings worked out from the farthest point, 2 px gap, 1.5 px width; at the header-and-jacks step, WCAG 2.2 SC 2.5.8's equivalent exception and today's 7 px hit minimum | How a jack is drawn |
+| The tile layout (designer, 2026-11-29) | Port rows under the header, then the panel at full width, face above controls | Module anatomy |
+| Where each port connects, in the inspector (navigator, 2026-11-29) | Built in #948, from the patch map's model | The inspector |
+| What the literal test promises (navigator, 2026-11-29) | What the literal rule lists; numbers inside arithmetic are left to review. NFR-OSS-09 says the same | The literal rule, Acceptance criteria |
+| A focused cable (navigator, 2026-11-29) | No cable takes keyboard focus in M2.5. The criterion tests a selected and focused tile and a selected cable; the cable's ring is specified for when cables become focus stops | Selection and focus |
+| The inspector's modulation button (navigator's call 1, 2026-11-29; settled by the designer, 2026-11-30, F6) | One "Add modulation…" per module, at the end of the parameter list, opening the chooser for a chosen parameter; nothing appears only on hover | The inspector |
+| The assignment chooser's flow (product owner, plan review round 2, 2026-11-30) | One chooser: a parameter list, then a source list, each a listbox; the last focused or edited row's parameter chosen when it opens; Tab between the lists, Up and Down inside one; after a pick the focus goes to the new depth slider; an empty state when every output already drives the parameter | The inspector |
+| Zoom keys from the toolbar (product owner, plan review round 2, 2026-11-30) | Cmd+0, Cmd+=, and Cmd+- also work from a focused toolbar button; Home and F stay the toolbar's and the canvas's own | Default zoom |
+| The family icon zoomed out (navigator, call 11, 2026-11-29) | It stays at every step while it is at least 8 px on screen (`canvas.detail.icon`), as the designer's SvfSpec board draws | Family icons |
+| Below 100% zoom (navigator, call 15, 2026-11-29) | The default zoom stays as ADR-0053 decided; the spec says the floors are at 100%, why a patch opens below them, that Cmd+0 gives 100%, and that SC 2.5.8's equivalent exception holds at every zoom below 100% | Default zoom |
+| Pointer targets on a tile (product owner, for #495 Part 2, 2026-11-30) | 24 × 24 px at 100% zoom, SC 2.5.8's figure, as hit areas that may be larger than their marks; the grip and the badge grow or are listed with reasons; a knob's two rings take separate presses | Module anatomy |
+| The window's minimum size (navigator, plan review, 2026-11-29) | A minimum width at which the whole toolbar fits inside a sub-patch, so Panic always shows | Toolbar |
+| The square's hover ring (navigator, plan review, 2026-11-29) | 29.6 px by the formula; the designer's 30 is that, rounded; tests allow 0.5 px | Jacks |
+| A face's whole state in the status bar (navigator, call 13, 2026-11-29) | A message of its own kind, spoken as a status, gone at the next message or after 10 s | Status messages |
+| The port row's ring against the jack (navigator, 2026-11-30; open point 20) | The focus ring goes round the label and stops short of the jack's activity ring; the jack keeps its own marks | Jacks |
+| A refused field's border (navigator, 2026-11-30; open point 21) | `INVALID_BORDER` 3 px, twice the 1.5 px field border | Overlays |
+| A port row's focus ring (designer, 2026-11-30, F1) | Inside the row, 2 px in; with hover, the hover outline 1.5 px inside the ring; focus is the outermost mark of what it marks and never draws over a neighbour | Jacks, Selection and focus |
+| Warning and error colours (designer, 2026-11-30, F2) | Both `ERROR_TEXT`; a warning's word and an outline triangle, an error's bold word and a filled triangle; `WARNING_TEXT` goes with #948 | Status messages, Palette tokens |
+| A hovered or focused port label (designer, 2026-11-30, F3) | `#ECEEF2` (`surfaces.text`): the text colour, not the selection white | Jacks |
+| Focus at a distance (designer, 2026-11-30, F4) | The focused tile draws at Full detail at every step | Level of detail |
+| The picked part of a range, and pairs by hue (designer, 2026-11-30, F9) | Blue plus a 1.5 px ring in `#ECEEF2`, the text colour, not the selection white; two marks that differ only in hue at equal lightness also differ in shape or line, checked as role pairs under 1.5:1 | Marks on controls, Signal colours and shapes |
+| The port row's marks in one box (navigator and architecture, plan review round 2, 2026-11-30) | A port's row is its side's half of the tile's row; the focus ring and the hover outline take one box, 2 px in across the row and from the activity ring's outer edge plus 2 px to the row's far edge less 2, mirrored for outputs; with both, the outline 1.5 px inside the ring | How a jack is drawn |
+| Rings at every zoom (accessibility, plan review round 2, 2026-11-30) | Rings and edges, and their gaps and insets, keep their token's size in screen pixels at every zoom; a ring inside a part too small for it gives up its inset first, then covers the part; tested at `MIN_ZOOM` | Selection and focus |
+| A new style reaches the GPU (architecture, plan review round 2, 2026-11-30) | Each cached build carries a build key that includes the style, and the renderer uploads when the key differs, a pure function tested with no GPU | How the definition is built |
+| Which pairs need a cue (accessibility, plan review round 2, 2026-11-30) | Every role pair under 1.5:1, computed by the test, has its row; 27 today | Signal colours and shapes |
+| Which roles are text (product owner and architecture, plan review round 2, 2026-11-30) | A list in `floors`: the editable value, Phase's tint, and the warning's tint and `chrome.error_text`; light off is never text; the gallery fails on a text run in a role colour not on the list | How the definition is built |
+| The warning and error icons (product owner, plan review round 2, from the designer's SvfSpec path, 2026-11-30) | `icons.warning`, the outline triangle and its mark, and `icons.error`, the same triangle filled with the mark cut out by the even-odd rule, drawn in `chrome.error_text` at 12 px | Family icons |
+| What the gallery compares (Brylie, B1 extended, 2026-11-30) | The panels' paint list and the canvas frame's instance data, numbers equal within 1/64 px and colours within one 8-bit step, so a 1 px move fails and platform maths does not | Token export and gallery |
+| The literal rule's last gaps (architecture, plan review round 2, 2026-11-30) | Struct fields named for a size are refused; the clock mark's colour, a turned-off assignment's alpha, and `CABLE_OPACITY` move into the definition in #942; a CI step fails on a ratchet entry that rose; in plan review round 3 the step became a first-parent walk, each merge commit against the branch before it, so working commits inside an issue's branch are free and a new file never joins the list | The literal rule |
+| Where the step and the focus key the caches (architecture, plan review round 2, 2026-11-30) | Every cache whose content depends on the step keys on the step and the focused tile | Level of detail |
+| Where the definition lives (the plan's questions B3 and B2; Brylie, 2026-11-29; ADR-0054) | `crates/loom-style`, depending on `loom-ui-core` alone; the canvas and the app read it, `loom-ui` takes every look from its host; the literal test lives in `loom-app` | How the definition is built, The literal rule |
 
 ## Out of scope
 
@@ -375,7 +1053,32 @@ Role tokens:
 - The inspector, help, and browser layouts: [#457](https://github.com/brylie/LoomDSP/issues/457), which uses these tokens.
 - Light theme and user themes: FR-PANEL-06, M3.
 - Canvas text sizes, which scale with zoom, except the 11 px floor of [Module anatomy](#module-anatomy).
+- Interface scale ([#525](https://github.com/brylie/LoomDSP/issues/525)), with the default zoom that follows it, so a player who needs larger text starts at 100% or closer, and the gallery's views at 200%.
+- A tenth family icon, for a Systems family, unless that family is accepted.
+- Fonts: the app keeps the system's UI font.
 
 ## Open points
 
-None.
+Each is for the M2.5 plan sign-off, with a recommendation. A point marked Settled keeps its number, because other specs link to points by number.
+
+1. **Where a signal type's colour lives** (the plan's question B2). Settled (Brylie, 2026-11-29): `SignalType::colour` is removed; the style definition holds the five signal colours by role name, and the app maps a signal type to its role ([ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md); [How the definition is built](#how-the-definition-is-built); the first criterion of [Acceptance criteria](#acceptance-criteria)).
+2. **Hover marks and the 1.5 px floor.** Settled (designer, 2026-11-29): both 1.5 px in `control_edge`; the jacks-only target is the ring's outer edge, 26 to 29.6 px by shape, which the designer rounds to 30 ([Jacks](#jacks); Decisions).
+3. **When the activity ring drops.** Settled (designer, 2026-11-29): at the header-and-jacks step ([Level of detail](#level-of-detail); Decisions).
+4. **The header's fill.** Settled (designer, 2026-11-29): the tile's own `#2B2E35` ([Surfaces](#surfaces); Decisions).
+5. **Where each port connects, in the inspector.** Settled (navigator, 2026-11-29): built in [#948](https://github.com/brylie/LoomDSP/issues/948), from the patch map's model ([The inspector](#the-inspector); Decisions).
+6. **Marks on a highlighted inspector row.** Settled (designer, 2026-11-29): Phase takes its tint; the warning takes `ERROR_TEXT` ([The inspector](#the-inspector); Decisions). The word on a raised row is point 19.
+7. **Level of detail and the default zoom against panels.md and panel widgets.** [Level of detail](#level-of-detail) and [Default zoom](#default-zoom) differ from what is implemented: the two Level of detail tables in [panels](panels.md#level-of-detail) and [panels, module panels](panels.md#level-of-detail-68) keep widget shapes at middle zoom, their framing rule fits a patch between 83% and 100%, and [panel widgets](panel-widgets.md#shared-rules), rule 9, gives every widget a middle-zoom shape. Settled at the M2.5 plan sign-off (Brylie, 2026-11-30): those sections change with this one, to the three steps and the default zoom here, in [panels](panels.md#level-of-detail) (both tables and the framing rule) and [panel widgets](panel-widgets.md#shared-rules), rule 9, each built by #945.
+8. **How the gallery is compared** (the plan's question B1). Settled (Brylie, 2026-11-29, extended on 2026-11-30), for M2.5: CI compares the panels' recorded paint list and the canvas frame's instance data, numbers equal within 1/64 px, with text positions left out, and PNG captures are artifacts for people ([Token export and gallery](#token-export-and-gallery)). [#213](https://github.com/brylie/LoomDSP/issues/213) stays open for the wider question.
+9. **A jack's size, and the ring's gap at the corners.** Settled (designer, 2026-11-29): sizes at the outside edge, the gap measured where smallest ([How a jack is drawn](#how-a-jack-is-drawn); Decisions).
+10. **The knob body and the other controls' body.** Settled (designer, 2026-11-29): raised for press or type, recessed for turn or drag ([Surfaces](#surfaces); Decisions).
+11. **What takes the family colour's place.** Settled (designer, 2026-11-29): as recommended ([What stays of the family colours](#what-stays-of-the-family-colours); Decisions).
+12. **Marks on a control that read a role colour today.** Settled (designer, 2026-11-29): [Marks on controls](#marks-on-controls) (Decisions).
+13. **The clock mark beside a Phase jack.** Settled (designer, 2026-11-29): two hands, no ring ([What stays of the family colours](#what-stays-of-the-family-colours); Decisions).
+14. **What the literal test can prove.** Settled (navigator, 2026-11-29): NFR-OSS-09 and the criterion promise what [the literal rule](#the-literal-rule) refuses; numbers inside arithmetic are left to review (Decisions).
+15. **A focused cable.** Settled (navigator, 2026-11-29): no cable takes keyboard focus in M2.5 ([Selection and focus](#selection-and-focus); Decisions).
+16. **The width of a cable's selected edge.** Settled (designer, 2026-11-29): 2 px, as a tile's ([Selection and focus](#selection-and-focus); Decisions).
+17. **Which lines are marks.** Settled (designer, 2026-11-29): as recommended ([The style definition](#the-style-definition); Decisions).
+18. **The tile's layout under the anatomy.** Settled (designer, 2026-11-29): as recommended ([Module anatomy](#module-anatomy); Decisions).
+19. **A warning's word on a highlighted inspector row.** Settled (navigator, by the designer's E12 rule, 2026-11-29): a role colour under its floor switches to its own tint, never another hue, so on a raised fill the word takes the warning red's text tint, `roles.warning_text` (`#F09090`), and the icon and the border keep `ERROR_TEXT` ([The inspector](#the-inspector); Decisions). The same tint is a warning's or an error's text on a tile (navigator, 2026-11-30).
+20. **A port row's focus ring against the activity ring.** Settled (navigator, 2026-11-30): option (a), as recommended below; the ring goes round the label and stops short of the jack's activity ring, and the jack keeps its own marks ([Jacks](#jacks); Decisions). The designer sees it in the send-back screenshots. The question: F1 puts the focus ring inside the 26 px row, its outer edge 2 px in and 2 px wide, which leaves 18 px clear inside it, and with hover the hover outline 1.5 px inside the ring, which leaves 12 px. The activity ring is 19 px across round a circle, 20 round a diamond, 21 round a pill, and 22.6 round a square (E4), so on a focused port that carries signal the two rings cross where the jack sits, whichever edge of the row the jack is on. This spec reads "1.5 px inside the ring" as a 1.5 px gap; if the designer meant the outline drawn just inside the ring with no gap, it leaves 15 px. A taller row would not help, because the jack sits at the row's end, where the ring's side passes 2 to 4 px in. *Options:* (a) the focus ring goes round the row's label only, so the jack and its activity ring stay outside it; (b) the activity ring is not drawn while its row has focus, since the focus ring is the outermost mark there. *Recommendation:* (a): the ring still marks the row, and every mark keeps its meaning.
+21. **A refused field's border.** Settled (navigator, 2026-11-30): `INVALID_BORDER` is 3 px, twice the 1.5 px field border, as recommended below ([Overlays](#overlays); Decisions). The question: `INVALID_BORDER` is 2 px, "twice a rule", so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)). When a field's border becomes a 1.5 px mark, 2 px is a step of 0.5 px, which few players can see. *Recommendation:* 3 px, twice the field's border, so the width alone still says the text is refused.

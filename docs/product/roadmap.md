@@ -4,13 +4,14 @@ The roadmap is split into phases. Each phase ends with something usable and has 
 
 ## Overview
 
-Phases are numbered M0 to M4, to match the GitHub milestones. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
+Phases are numbered M0 to M4, to match the GitHub milestones, with one short phase, M2.5, between M2 and M3. P0 to P2 are issue priorities, so they are kept for that. Accepted ADRs, research snapshots, and benchmark reports are frozen records, so they still say P0 to P4 for the same phases.
 
 | Phase | Name | Main outcome |
 |---|---|---|
 | M0 | Engine foundations | Headless engine that plays a patch file with live MIDI |
 | M1 | Desktop patcher and live basics | Build and play a synth from primitives, with MIDI controllers |
 | M2 | Encapsulation and polyphony | Sub-patches, polyphony, roles and slots, patch metadata, our own UI layer |
+| M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
 | M3 | Living systems | Ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects |
 | M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
@@ -93,7 +94,7 @@ Exit criteria:
 
 **Goal:** complex instruments stay manageable.
 
-M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes LoomDSP ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Every scope line below is built, except the UI layer, which is finishing.
+M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes LoomDSP ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Every scope line below is built.
 
 Scope:
 - Sub-patches, nesting, exposed parameters, and a user library with linked and copied items (FR-ENCAP-01 to 07, [specification](../design/sub-patches.md)).
@@ -105,15 +106,44 @@ Scope:
 - How notes travel on cables (OQ-16): decided as per-voice signals in [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), so M3 builds note effects on a settled model. No spike was needed.
 - The catalogue's built M2 module types, among them Dynamics, EQ, Crossover, Euclidean rhythm, Random, Chance, Selector, and the voice modules, with their algorithms in `loom-dsp` ([ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md)).
 - Patch authors, tags, and licence, and a browser for the user's own patches that filters by them (FR-FILE-08 to 10, FR-SHARE-06, ADR-0023, [specification](../design/patch-metadata.md)).
-- Our own UI layer on winit, wgpu, and AccessKit ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). The app runs on it alone; the final checks (P8) close #683.
+- Our own UI layer on winit, wgpu, and AccessKit ([ADR-0041](../adr/0041-own-ui-layer.md), [#683](https://github.com/brylie/LoomDSP/issues/683)). The app runs on it alone; the final checks (P8) closed #683.
 
 Exit criteria:
 - [x] A selection collapses into a sub-patch that nests, exposes parameters, and saves to the user library ([sub-patches specification](../design/sub-patches.md), [#51](https://github.com/brylie/LoomDSP/issues/51)).
 - [x] An 8-voice polysynth built from primitives plays, matches its reference render, and has its NFR-PERF-01 benchmark ([`examples/patches/polysynth.ron`](../../examples/patches/polysynth.ron), [#677](https://github.com/brylie/LoomDSP/issues/677), [#787](https://github.com/brylie/LoomDSP/issues/787)).
 - [x] Swapping the part in a slot of the built-in Synth voice or Effect chain keeps its cables and values, with no click ([#700](https://github.com/brylie/LoomDSP/issues/700), [#768](https://github.com/brylie/LoomDSP/issues/768)).
 - [x] The Your patches browser finds the user's patches by author, tag, and licence (FR-SHARE-06, [patch metadata specification](../design/patch-metadata.md)).
-- [ ] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
+- [x] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget.
+
+## M2.5. Design system
+
+**Goal:** apply the design system of [ADR-0052](../adr/0052-signal-colour-and-shape.md) and [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) to the app and the built modules, and make it one style definition that CI enforces, so M3's modules inherit it.
+
+A short phase, added on 2026-11-28. Started on 2026-11-29, when the UI layer migration ([#683](https://github.com/brylie/LoomDSP/issues/683)) closed, because every part of it draws through that layer. Issues are in the [M2.5 milestone](https://github.com/brylie/LoomDSP/milestone/6). Specifications: [visual system](../design/visual-system.md) and [module faces](../design/module-faces.md).
+
+Scope:
+- One style definition for every colour, size, spacing, radius, stroke width, and tile metric, with the twelve role colours of ADR-0052 under their role names, and a test that keeps literals out of the app, the canvas, and the UI layer (NFR-OSS-09, FR-PANEL-06, [#942](https://github.com/brylie/LoomDSP/issues/942)).
+- Jacks: a shape for each signal type, hollow when unpatched and filled when patched, a ring when a patched port carries signal, and a white selection outline that stays apart from the focus ring (FR-SIG-02, NFR-UX-03, [#943](https://github.com/brylie/LoomDSP/issues/943)).
+- Neutral tile headers, with an icon of our own for each family, and the warning and error triangles of the status bar and the inspector, drawn with the same icon element (NFR-UX-03, [#944](https://github.com/brylie/LoomDSP/issues/944)).
+- One tile anatomy, with text at least 11 px and port rows at least 26 px at 100% zoom, and a default zoom that keeps tiles about as large on screen as before (NFR-UX-08, FR-CANVAS-09, FR-CANVAS-11, [#945](https://github.com/brylie/LoomDSP/issues/945)).
+- The first faces: the response curve, then the number line and the phase ring, each readable by a screen reader and with a reduced-motion form, and the reduced-motion preference (FR-CANVAS-14, NFR-UX-06, NFR-UX-09, [#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947)). If the phase runs long, [#947](https://github.com/brylie/LoomDSP/issues/947) moves to M3: it adds faces and changes no foundation.
+- The app's chrome on the style definition: toolbar, breadcrumb, inspector, browser, help, overlays, and status bar ([#948](https://github.com/brylie/LoomDSP/issues/948)).
+- The design system written down and kept true: one reference page, a token export, a gallery that CI compares, and a checklist for a new module (NFR-OSS-10, [#949](https://github.com/brylie/LoomDSP/issues/949)).
+
+Not in this phase: per-voice display data ([#950](https://github.com/brylie/LoomDSP/issues/950)), the other nine faces ([#951](https://github.com/brylie/LoomDSP/issues/951)), the Curve module's docked editor, a light theme (FR-PANEL-06, M3), and interface scale ([#525](https://github.com/brylie/LoomDSP/issues/525)).
+
+Exit criteria:
+- [ ] Outside the style definition, the sources of the app, the canvas, and the UI layer hold none of what the visual system's literal rule refuses: a colour built anywhere, a number in a call that takes a size, or a number constant not on its behaviour list (NFR-OSS-09). A test fails on one; a number inside arithmetic is left to review.
+- [ ] Every accessibility floor of NFR-UX-08 is a test over the style definition.
+- [ ] Ports draw their type's shape, hollow or filled, with the activity ring; headers are neutral, with a family icon on tiles, in the browser, and in the app's help overlay; a warning shows an outline triangle and an error a filled one, in the status bar and the inspector.
+- [ ] A selected tile or cable shows a 2 px white edge, and a focused tile a blue focus ring 2 px outside it, so selection and focus differ by place as well as colour.
+- [ ] At 100% zoom no text on a tile is under 11 px and every port row is at least 26 px; every example patch opens with no overlapping tiles.
+- [ ] The response curve face passes every criterion of [module faces](../design/module-faces.md#acceptance-criteria), and so do the number line and phase ring unless #947 moved to M3.
+- [ ] Reduced motion follows the system's setting, Preferences offers Follow system, On, and Off, and with it on nothing on the canvas sweeps, scrolls, or flashes: the faces built and the marks that follow modulation step, trigger lights hold for 250 ms, and the scope, the Level Meter's level history, the XY Scope, and the Spectrum widget and face show still snapshots labelled with their age (NFR-UX-09).
+- [ ] The chrome reads the style definition and #495's Part 3 is done: spacing and radius tokens, the severity colours and the right column's width as tokens, a minimum window size at which the whole toolbar fits with Panic in it, the Envelope light beside what it reports, and one modulation button per module in the inspector ([#948](https://github.com/brylie/LoomDSP/issues/948)).
+- [ ] The token export and the gallery run in CI, and the visual system holds the whole design system, with no part only in an ADR or a research note.
+- [ ] The new-module issue form and CONTRIBUTING.md ask every question of the visual system's checklist for a new module, so a new module starts from its anatomy, face, traits and family, spoken line, keys, reduced-motion form, and tokens ([#949](https://github.com/brylie/LoomDSP/issues/949)).
 
 ## M3. Living systems
 
@@ -212,7 +242,7 @@ Scope if yes: browser app and open-from-URL (FR-APP-02, 05), WAM2 export (FR-WAM
 
 How we keep the work visible and open to contributors:
 
-- **GitHub Project board** with one milestone per phase (M0 to M4), plus a "Later" milestone for deferred work.
+- **GitHub Project board** with one milestone per phase (M0 to M4, and M2.5), plus a "Later" milestone for deferred work.
 - **Issues reference requirement IDs** (for example "Implements FR-MIDI-02"). This links code to the reason it exists.
 - **Labels:**
   - Type: `bug`, `feature`, `docs`, `research`, `adr`.

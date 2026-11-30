@@ -3,7 +3,7 @@
 The baseline set of panel widgets that LoomDSP modules, sub-patches, and front panels share, so each kind of interaction has one common way to work.
 
 - **Kind:** living specification.
-- **Status:** Agreed, M2. The plan and its open points were settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/LoomDSP/issues/278)); see [Settled in review](#settled-in-review). The [read-only shape preview](#read-only-shape-preview) and the [select list](#select-list) are Implemented. The widgets that exist today (knob, toggle, radio buttons, button, light, meter) are specified and Implemented in [panels.md](panels.md#module-panels-on-tiles-m1). Sizes marked "starting size" may be tuned while building, against the estimated label widths ([#120](https://github.com/brylie/LoomDSP/issues/120)), without a spec change.
+- **Status:** Agreed, M2. The plan and its open points were settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/LoomDSP/issues/278)); see [Settled in review](#settled-in-review). The [read-only shape preview](#read-only-shape-preview) and the [select list](#select-list) are Implemented. The widgets that exist today (knob, toggle, radio buttons, button, light, meter) are specified and Implemented in [panels.md](panels.md#module-panels-on-tiles-m1). Sizes marked "starting size" may be tuned while building, against the estimated label widths ([#120](https://github.com/brylie/LoomDSP/issues/120)), without a spec change. **Agreed at the M2.5 plan sign-off** (2026-11-30): the [face](#face) widget, the new rule 9, and the M2.5 changes marked in [Read-only shape preview](#read-only-shape-preview), [Bindings](#bindings), and [Open points](#open-points).
 - **Decision behind it:** [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) (widgets follow the kind of value, and structured data has shared kinds with one editor each). Builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) (modules carry their own panel).
 - **Use case and requirements:** UC2, UC3. FR-PANEL-02, FR-PANEL-03, FR-PANEL-04, FR-LIB-02, FR-LIB-12, FR-LIB-16, FR-LIB-17, FR-LIB-18, FR-LIB-19, FR-LIB-29, FR-MOD-04, FR-VIS-02, FR-VIS-03, NFR-UX-01, NFR-UX-02, NFR-UX-03.
 - **Builds on:** [panels.md](panels.md) (widgets, layout, interaction, level of detail, redraw), [modulation.md](modulation.md) (range arcs, dots, live value), [telemetry.md](telemetry.md) (probes), [port and parameter text](port-and-parameter-text.md) (labels and descriptions).
@@ -26,11 +26,11 @@ The panels spec already lists a widget set ([panels.md, Widgets](panels.md#widge
 **Status:** Agreed and implemented for Envelope, LFO, and Ladder. This is the parameter-driven display slice of the Curve widget. It does not edit curve data.
 
 - A module can declare a pure sampler on a display widget. The sampler takes its current parameter values and a horizontal position from 0 to 1, and returns a vertical position from 0 to 1. The app samples it on the control thread when panel values change. The canvas draws those values from its separate control buffer. No drawing or allocation runs on the audio thread.
-- The preview is 5 grid units high and sits above the related controls. It uses the width declared by the panel. Modules without a useful result have no preview and no reserved gap. Its bounded surface, caption, and lightened module-category tint mark it as a display; orange remains the editable-value colour. It has no handles or editing pointer, and a drag on it moves the tile.
-- Envelope puts the shape first, at the full panel width, then a row with the Mode segmented control and the live Level light, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time.
+- The preview is 5 grid units high and sits above the related controls. It uses the width declared by the panel. Modules without a useful result have no preview and no reserved gap. Its bounded surface, caption, and lightened module-category tint mark it as a display; orange remains the editable-value colour. **With M2.5** ([#944](https://github.com/brylie/LoomDSP/issues/944)): no family has a colour, so the line loses its tint; it takes the signal colour of the output it describes, as a face's curve does, so Envelope's and LFO's contours are the Modulation colour (designer, 2026-11-29; the visual system's [open point 11](visual-system.md#open-points), settled). It has no handles or editing pointer, and a drag on it moves the tile.
+- Envelope puts the shape first, at the full panel width, then a row with the Mode segmented control and the live Level light, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. **With M2.5** ([#948](https://github.com/brylie/LoomDSP/issues/948); [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3): the Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape narrowed to leave it room. The Mode row then holds Mode alone, and no light sits in a knob's column above it. *Why:* above the Curve knob, the light and the knob read as one control.
 - LFO shows one cycle of the selected shape. Rate and sync change playback, not the shape of that cycle.
-- Ladder shows its small-signal low-pass response from 20 Hz to 20 kHz on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The preview is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
-- At middle zoom the shape remains visible without a readable caption; at far zoom the panel is hidden by the existing level-of-detail rules. No separate timer runs for these static shapes.
+- Ladder shows its small-signal low-pass response from 20 Hz to 20 kHz (**with M2.5**, [#946](https://github.com/brylie/LoomDSP/issues/946): drawn by its response curve [face](#face) instead, which keeps this model; the preview goes) on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The preview is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
+- At middle zoom the shape remains visible without a readable caption; at far zoom the panel is hidden by the existing level-of-detail rules. No separate timer runs for these static shapes. **With M2.5**: rule 9's steps, so the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step.
 - Knobs remain the default control for a single ranged parameter on built-in module tiles. A fader needs a specific task, such as comparing mixer levels or a user-arranged performance panel. The [fader](#fader) section does not change that default.
 
 The [larger view](#larger-view), stored-curve editing ([Curve](#curve)), and [faders](#fader) are agreed in their own sections. Handles bound to parameters are deferred ([Open points](#open-points)).
@@ -58,6 +58,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Level history | An output | Yes | M2 |
 | | Spectrum | An output | Yes | M2 |
 | Shapes and data | Curve | Curve data, or a shape the module computes from its parameters | Read-only shape preview only | M3 |
+| Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | No | M2.5 |
 | | Step grid | Pattern data. Drawn as rows, a ring, or keys | No | M3 |
 | | Waveform | Buffer data, with markers bound to parameters. Whole, or as the frames of a wavetable | No | M3 |
 | Static | Label | Text written in the panel | No | M3 |
@@ -75,6 +76,7 @@ Today a widget binds to a parameter, a display value, or one output (panels.md, 
 | One parameter | Knob, fader, number, toggle, radio, select list, button | No | Choice names for whole-number parameters ([#160](https://github.com/brylie/LoomDSP/issues/160), [#99](https://github.com/brylie/LoomDSP/issues/99)), so the select list and radio buttons can show words. |
 | Two parameters | XY pad, range | Yes | Two names on one widget. The registry checks both. A range's two parameters must have the same range and mapping, because they share one track. |
 | Parameter as a marker | Waveform (start, end, loop points). Later: handles on a curve. | Yes | A widget part bound to a parameter, drawn on a data view. |
+| Parameter as a handle | Face (M2.5) | Yes | A handle on a face, with one axis or two, each bound to a parameter that also has a one-number widget on the same panel, its twin ([Face](#face)). |
 | Display value | Light, readout, meter | No | A label, a unit, and a range for each display value ([#118](https://github.com/brylie/LoomDSP/issues/118)), so a readout can format it and a meter can scale it. |
 | One output | Meter, scope, spectrum | No | Probes, as today. |
 | Two outputs | XY scope | Yes | A **paired probe**: one telemetry stream that carries both outputs' samples from the same block. See [XY scope](#xy-scope). |
@@ -131,7 +133,7 @@ These rules hold for every widget. Each widget section below says only what diff
 6. **Displays never change the sound.** Reading display values, probes, or data never changes output (AGENTS.md rule 3). Editors change the sound only through parameters and module data, and every edit is one undo step per gesture.
 7. **Draw only what changes, only when seen.** Live widgets (lights, readouts, meters, scopes, playheads) get data only while on screen at a zoom where they are drawn, and wake the UI only when what they draw changes. Data views (curve, step grid, waveform) build their GPU data when the data changes, never per frame (ADR-0010, panels.md, Redraw).
 8. **Colour is never the only signal.** States that colour shows (on and off, modulated, playing step, clipping) also differ by shape, fill, or position (NFR-UX-03). *Why:* colour vision deficiency is common, and stage light changes colours.
-9. **Every widget has a middle-zoom shape.** At middle zoom, text becomes bars and each widget keeps a simple shape that still shows its state. Far out, widgets are not drawn (panels.md, Level of detail).
+9. **Every widget has a middle-zoom shape.** At middle zoom, text becomes bars and each widget keeps a simple shape that still shows its state. Far out, widgets are not drawn (panels.md, Level of detail). **With M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945)) this rule reads: **Every widget follows the three level-of-detail steps** ([visual system](visual-system.md#level-of-detail)). At the Full and Reduced steps a widget draws in full, with its text, because port labels are still readable there; a face draws its full picture at Full and only its main mark at Reduced. At the header-and-jacks step no widget is drawn. So no widget needs a shape of its own for a middle zoom: the middle step that drew shapes with no text goes. A display widget whose picture moves (a scope, a meter) still simplifies at the Reduced step, as today's middle zoom does (a scope becomes its level). *Why:* where labels can be read, a control with its text costs little more than its shape, and where they cannot, a player reads which modules there are and how they connect, not their values.
 10. **One-number widgets take typed values.** See [Typing a value](#typing-a-value).
 11. **Data editors open a larger view.** See [Larger view](#larger-view).
 
@@ -484,6 +486,22 @@ A buffer drawn as its outline, with markers for where a module reads.
 - **Middle zoom:** the outline only.
 - **Size (starting size):** at least 9 × 4, resizable.
 
+## Faces
+
+### Face
+
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947); ADR-0053). What each face draws, its spoken line, and its reduced-motion form are in [module faces](module-faces.md); this section is the widget.
+
+A face is a picture of what the module does with its settings and signals: one of the twelve archetypes of ADR-0053. It is a widget like the others (ADR-0013's one panel model): it sits on the panel's grid and fills its area, so a tile, a sub-patch's derived panel, and later a front panel show it with no second system.
+
+- **Binds to:** the parameters its handles edit (through `Widget::handles()`: a face is not a control, so a lookup of the control for a parameter finds its twin, [module faces](module-faces.md#a-face-as-a-panel-widget)), the display values it shows, and the pure functions its archetype needs from the module (such as a filter's magnitude at a frequency), which run on the control thread when a parameter changes, as a shape preview's sampler does. Never on the audio thread.
+- **Handles.** A handle edits one parameter along each of its axes, one or two. Each axis's parameter has a one-number widget on the same panel, its **twin** (rule 1 of [module faces](module-faces.md)). A drag on a handle moves its parameters through their mappings, as a drag on the twin does, Shift 10 times finer (rule 1 above); a drag elsewhere on the face moves the tile, as on any display. Double-click on a handle resets its parameters to their defaults (rule 1). The arrow keys move a focused handle exactly as they move its twin: `arrow_step` in `loom-canvas/src/controls.rs`, called with the twin's widget kind for each axis ([ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md)). Its pointer target is at least 24 px across ([visual system](visual-system.md#the-style-definition), the floors).
+- **Modulation** on a handle's parameter shows as the face's band or line in the modulation assignment colour (`roles.assignment`, pink; not the Modulation signal colour), never on the handle itself (rule 3's marker row; [module faces](module-faces.md), rule 4).
+- **Typing a value:** none on the face. A handle takes no typed value; its twin does (rule 10), so there is one field for each parameter.
+- **Level of detail:** rule 9. Under its kind's minimum size it shows its spoken line as text ([module faces](module-faces.md#a-face-on-a-tile)).
+- **Screen reader and keys:** [module faces](module-faces.md#a-face-as-a-panel-widget).
+- **Size:** each archetype's minimum, at 100% zoom ([module faces](module-faces.md#a-face-on-a-tile)); the tile's layout gives it at least that.
+
 ## Static
 
 ### Label
@@ -546,7 +564,7 @@ Every widget is done when this checklist passes for it, written as tests as for 
 - [ ] Keyboard use reaches every part, with a visible focus ring (rule 4, NFR-UX-01).
 - [ ] Modulation shows as rule 3 says, tested on the geometry.
 - [ ] The UI snapshot (`App::ui_snapshot`) reports the widget, its value as text, and its world place, so the control channel can find it.
-- [ ] Middle and far zoom follow rule 9.
+- [ ] Middle and far zoom follow rule 9 (with M2.5: the three steps of rule 9's new text).
 - [ ] Nothing redraws while nothing it shows changes (rule 7).
 - [ ] The test modules from [#208](https://github.com/brylie/LoomDSP/issues/208) gain the widget.
 
@@ -592,7 +610,7 @@ Settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/Loom
 
 Deferred on purpose, each with the moment it will be decided:
 
-- **Handles bound to parameters on a curve.** An ADSR shape could have handles that set its times and levels directly. Decide after the read-only shape preview has been used for a while.
+- **Handles bound to parameters on a curve.** An ADSR shape could have handles that set its times and levels directly. Decide after the read-only shape preview has been used for a while. **With M2.5**: handles bound to parameters are a [face](#face)'s, on the response curve first ([module faces](module-faces.md)); an ADSR's handles come with the transfer curve face, which is not in M2.5, so this point stays open for the curve widget until then.
 - **Matrix as data or as parameters.** Decide in the matrix module's own spec (MT-ROUTE-04).
 - **Tunings with more than 64 notes per octave.** Wait until someone asks.
 - **A stereo mode on the spectrum** that shows both sides. For now it shows their mean. Decide when someone needs to compare the sides.
