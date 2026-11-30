@@ -225,6 +225,16 @@ impl Fields {
         state.finish_cut(cut, now, fonts, layouts)
     }
 
+    /// Cancels the field `id`'s composition over a selection, if one is
+    /// open, as the window losing the keys does. Returns whether what it
+    /// shows changed.
+    pub(crate) fn cancel_over_selection(&mut self, id: &UiId) -> bool {
+        let (Some(state), Some((fonts, layouts))) = (self.states.get_mut(id), self.contexts.as_mut()) else {
+            return false;
+        };
+        state.cancel_over_selection(fonts, layouts)
+    }
+
     /// Gives the input method's `event` to the field `id`, at `now`.
     pub(crate) fn ime(&mut self, id: &UiId, event: &ImeEvent, now: Instant) -> KeyUse {
         let (Some(state), Some((fonts, layouts))) = (self.states.get_mut(id), self.contexts.as_mut()) else {
@@ -241,7 +251,9 @@ impl Fields {
         let (Some(state), Some((fonts, layouts))) = (self.states.get_mut(id), self.contexts.as_mut()) else {
             return false;
         };
-        let edited = state.finish_composing(now, fonts, layouts);
+        // One over a selection is cancelled, so the selected text stays;
+        // any other is kept as text.
+        let edited = !state.cancel_over_selection(fonts, layouts) && state.finish_composing(now, fonts, layouts);
         state.forget_steps();
         edited
     }
@@ -417,6 +429,10 @@ pub(crate) struct FieldState {
     /// The latest cut waiting for the clipboard's answer, with the text and
     /// selection when it was asked for.
     cut: Option<(u64, Snapshot)>,
+    /// The text and selection a composition that started over a selection
+    /// replaced on screen: what the app still holds, and what a cancel
+    /// brings back (section 8, rule 4).
+    composed_over: Option<Snapshot>,
 }
 
 impl std::fmt::Debug for FieldState {
@@ -501,6 +517,7 @@ impl FieldState {
             opened: None,
             cuts: 0,
             cut: None,
+            composed_over: None,
             run_before: None,
             scroll: 0.0,
             width: 0.0,
@@ -579,8 +596,18 @@ impl FieldState {
     /// The text without what the input method is composing: what the app
     /// holds, what an edit sends, and what undo keeps. The same as
     /// [`text`](Self::text) while nothing is composed.
+    /// While a composition over a selection is open, the text before it
+    /// began: the app hears nothing until it commits.
     pub(crate) fn committed(&self) -> String {
+        if let Some(over) = &self.composed_over {
+            return over.text.clone();
+        }
         self.editor.text().chars().collect()
+    }
+
+    /// Whether a composition that started over a selection is open.
+    pub(crate) fn composing_over_selection(&self) -> bool {
+        self.composed_over.is_some()
     }
 
     /// Whether the input method is composing text in it.
@@ -623,35 +650,30 @@ impl FieldState {
                 // Composing ends the typing run, so the commit is a step
                 // of its own.
                 self.run = None;
-                // A composition that starts over a selection replaces it,
-                // as the platforms show it. The editor would take the
-                // selected text out of the committed text with no word to
-                // the app, so the field deletes it first, as an edit of its
-                // own: the app hears it, undo brings it back, and the
-                // composition then starts at the caret.
+                // A composition that starts over a selection shows in its
+                // place, but the original text and selection are kept until
+                // it ends: a commit replaces them as one undo step, and a
+                // cancel brings them back (Brylie's decision, 2026-11-29).
                 if !self.composing() && !self.editor.raw_selection().is_collapsed() {
-                    self.step(None, now, false);
+                    self.composed_over = Some(self.snapshot());
                     self.editor.driver(fonts, layouts).delete_selection();
-                    if let Some(snapshot) = self.opened.take() {
-                        if self.undo.len() == UNDO_STEPS {
-                            self.undo.remove(0);
-                        }
-                        self.undo.push(snapshot);
-                        self.redo.clear();
-                    }
-                    self.run_before = None;
-                    self.run = None;
                 }
                 let cursor = cursor.filter(|(start, end)| {
                     start <= end && *end <= text.len() && text.is_char_boundary(*start) && text.is_char_boundary(*end)
                 });
                 self.editor.driver(fonts, layouts).set_compose(text, cursor);
             }
-            ImeEvent::Preedit { .. } => self.editor.driver(fonts, layouts).clear_compose(),
+            // An empty preedit ends the composition: one over a selection
+            // brings the selection back, so a commit that follows replaces
+            // it, and a cancel leaves it as it was.
+            ImeEvent::Preedit { .. } => self.cancel_composing(fonts, layouts),
             ImeEvent::Commit(text) => {
-                self.editor.driver(fonts, layouts).clear_compose();
+                self.cancel_composing(fonts, layouts);
                 self.commit_text(text, now, fonts, layouts);
             }
+            // Turned off mid-composition: one over a selection is
+            // cancelled, any other kept as text.
+            ImeEvent::Disabled if self.composing_over_selection() => self.cancel_composing(fonts, layouts),
             ImeEvent::Disabled => {
                 self.finish_composing(now, fonts, layouts);
             }
@@ -673,11 +695,36 @@ impl FieldState {
             return false;
         };
         let text = self.text()[range].to_owned();
-        self.editor.driver(fonts, layouts).clear_compose();
+        // Over a selection, the preedit goes in place of it, as one step
+        // back to the original.
+        self.cancel_composing(fonts, layouts);
         self.commit_text(&text, now, fonts, layouts);
         self.editor.refresh_layout(fonts, layouts);
         self.keep_caret();
         !text.is_empty()
+    }
+
+    /// Ends a composition in progress, dropping what it composed. One that
+    /// started over a selection brings the original text and selection
+    /// back, so the app hears no edit and undo has no step.
+    fn cancel_composing(&mut self, fonts: &mut FontContext, layouts: &mut LayoutContext<()>) {
+        self.editor.driver(fonts, layouts).clear_compose();
+        if let Some(over) = self.composed_over.take() {
+            self.restore(over, fonts, layouts);
+        }
+    }
+
+    /// Cancels a composition that started over a selection, as focus
+    /// leaving or the window losing the keys does (section 8, rule 4).
+    /// Returns whether what it shows changed.
+    pub(crate) fn cancel_over_selection(&mut self, fonts: &mut FontContext, layouts: &mut LayoutContext<()>) -> bool {
+        if !self.composing_over_selection() {
+            return false;
+        }
+        self.cancel_composing(fonts, layouts);
+        self.editor.refresh_layout(fonts, layouts);
+        self.keep_caret();
+        true
     }
 
     /// Puts `text` in at the selection as one undo step of its own, made
@@ -1202,6 +1249,9 @@ impl FieldState {
         // A cut still waiting when focus leaves keeps its text: the user
         // moved on, as a paste that comes late does not go in either.
         self.cut = None;
+        // Text the app set replaces what a composition over a selection
+        // kept: there is nothing left to bring back.
+        self.composed_over = None;
         self.undo.clear();
         self.redo.clear();
         self.run = None;

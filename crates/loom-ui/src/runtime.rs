@@ -2544,6 +2544,11 @@ impl<A: App> Runtime<A> {
                     // pointer ends it (section 5, rule 16).
                     self.panels().cancel_capture();
                     redraw = self.end_pointer_holds();
+                    // A composition over a selection is cancelled, so the
+                    // selected text stays (section 8, rule 4).
+                    if let Some(id) = self.focus.id().cloned() {
+                        redraw |= self.panels.fields.cancel_over_selection(&id);
+                    }
                 }
             }
             WindowEvent::Hidden(true) => {
