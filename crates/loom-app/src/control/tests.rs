@@ -1571,8 +1571,10 @@ fn a_search_answers_locate_and_refuses_a_missing_screenshot_target() {
     };
     let answer = ask(&mut ui, "4:cutoff", AfterSearch::Locate).unwrap().unwrap();
     assert!(answer["width"].as_f64().unwrap() > 0.0);
+    // A folder of its own, so no test writes into the crate.
+    let dir = TempDir::new("control-locate-shot");
     let then = AfterSearch::Screenshot {
-        path: PathBuf::from("unused.png"),
+        path: dir.join("unused.png"),
         margin: 4.0,
     };
     let error = ask(&mut ui, "4:nope", then.clone()).unwrap().unwrap_err();
