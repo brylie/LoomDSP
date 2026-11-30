@@ -4914,3 +4914,104 @@ fn canvas_parts_under_help_do_nothing() {
     assert_eq!(shown(&ui), before, "nothing behind help changed");
     assert!(ui.app().overlays.help.is_some(), "help is still open");
 }
+
+/// A port's accessible name is its label and what it is, its type and side
+/// ("In, audio input"); its description still names the far end, or says
+/// it is not connected and, for an input, what it reads; and its hover text
+/// says the same in one line ("Audio input. Not connected, reads 0."), so a
+/// screen reader and the pointer get the facts the jack's shape and fill
+/// show (canvas-accessibility.md, rule 20; visual-system.md, Jacks).
+#[test]
+fn a_port_says_its_type_and_whether_it_is_connected() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.redraw();
+    let scene = ui.app().session.scene.clone();
+    let (phase, pitch, normal) = {
+        let graph = ui.app().session.controller.graph();
+        let spec = graph.node(loom_core::ModuleId(3)).unwrap().descriptor;
+        let phase = spec.inputs.iter().position(|p| p.name == "phase").unwrap();
+        let pitch = spec.inputs.iter().position(|p| p.name == "pitch").unwrap();
+        (phase, pitch, spec.inputs[phase].default.text())
+    };
+    let tree = ui.a11y_tree();
+    let saw = scene.module(3).unwrap();
+    let svf = scene.module(4).unwrap();
+
+    let node = |module: u32, side: &str, name: &str| tree.node_by_id(&tile_id(module).with(side).with(name));
+    let svf_in = node(4, "input", "in");
+    assert_eq!(
+        svf_in.name(),
+        Some(format!("{}, audio input", svf.inputs[0].label).as_str())
+    );
+    assert_eq!(
+        node(4, "output", "lowpass").name(),
+        Some(format!("{}, audio output", svf.outputs[0].label).as_str())
+    );
+    let saw_phase = node(3, "input", "phase");
+    assert_eq!(
+        saw_phase.name(),
+        Some(format!("{}, phase input", saw.inputs[phase].label).as_str())
+    );
+    assert!(
+        saw_phase
+            .description()
+            .is_some_and(|d| d.starts_with("Not connected") && d.contains(&normal)),
+        "{:?}",
+        saw_phase.description()
+    );
+
+    assert_eq!(
+        saw.inputs[phase].hover.connection.as_deref(),
+        Some(format!("Phase input. Not connected, reads {normal}.").as_str())
+    );
+    assert_eq!(
+        saw.inputs[pitch].hover.connection.as_deref(),
+        Some("Pitch input. Connected.")
+    );
+    assert_eq!(
+        svf.outputs[0].hover.connection.as_deref(),
+        Some("Audio output. Connected.")
+    );
+    let notch = svf
+        .outputs
+        .iter()
+        .position(|p| p.label.eq_ignore_ascii_case("notch"))
+        .unwrap();
+    assert_eq!(
+        svf.outputs[notch].hover.connection.as_deref(),
+        Some("Audio output. Not connected.")
+    );
+}
+
+/// A tile reached by the keys shows the focus ring outside its white edge:
+/// the canvas is told the tile while the canvas holds the focus. A press on
+/// the canvas makes the selection the pointer's, and the ring goes; a key
+/// brings it back (visual-system.md, Selection and focus, When each shows).
+#[test]
+fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::SelectByKey(4)));
+    ui.focus(&canvas_id());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus());
+    assert_eq!(ui.app().focused_tile(), Some(4), "the keys reached it");
+
+    let knob = ui.control(4, "cutoff");
+    ui.move_to(knob);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(
+        ui.app().focused_tile(),
+        None,
+        "a press makes the selection the pointer's"
+    );
+
+    ui.send(Message::Canvas(CanvasEvent::SelectByKey(4)));
+    ui.redraw();
+    assert_eq!(ui.app().focused_tile(), Some(4), "a key brings it back");
+    ui.send(Message::Canvas(CanvasEvent::SelectByKey(3)));
+    ui.redraw();
+    assert_eq!(ui.app().focused_tile(), Some(3), "it follows the keys");
+}

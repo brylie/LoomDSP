@@ -47,5 +47,154 @@ crate::group! {
         /// scale of 1, when they start to fade, and the distance over which
         /// they fade out.
         grid_dot_fade: Size,
+        /// A jack's sizes at its outside edge, stroke included.
+        jack: (Jack),
+        /// The activity ring round a jack carrying signal.
+        ring: (Ring),
+        /// The ring round the port under the pointer, outside the activity
+        /// ring (until #945 moves hover to the port's row).
+        hover_ring: (Ring),
+        /// A selected tile's or cable's edge.
+        selection: (Selection),
+        /// The width of a control's outline while MIDI learn has it armed.
+        learn_armed_width: Stroke,
+        /// The width of the ring round every control MIDI learn can arm, in
+        /// the focus colour, while learn is on.
+        learn_ready_width: Stroke,
+        /// The width of the dashed ring round a control that would take a
+        /// dragged output.
+        drop_target_width: Stroke,
+        /// The room between that ring and the control.
+        drop_target_gap: Spacing,
+        /// That ring's dash and the space after it.
+        drop_target_dash: [Size; 2],
+        /// The ring round the picked part of a range.
+        part_focus_ring: Colour,
+        /// That ring's width.
+        part_focus_ring_width: Stroke,
+        /// The width of the resize grip's strokes.
+        grip_width: Stroke,
+        /// The marquee's dashed edge.
+        marquee_edge: Colour,
+        /// That edge's width.
+        marquee_edge_width: Stroke,
+        /// That edge's dash and the space after it.
+        marquee_dash: [Size; 2],
+        /// A knob's parts.
+        knob: (Knob),
+        /// The small marks on the other controls.
+        controls: (Controls),
+        /// The patch map's panel and its miniature.
+        map: (Map),
+    }
+}
+
+crate::group! {
+    /// The patch map in the canvas's corner (canvas-accessibility.md, The
+    /// patch map).
+    pub struct Map {
+        /// The panel's corners.
+        radius: Radius,
+        /// The panel's border.
+        border: Rule,
+        /// A miniature tile's corners.
+        tile_radius: Radius,
+        /// The mark on a module in a feedback loop, on a side.
+        loop_mark: Size,
+        /// The border of the box that shows the canvas's view.
+        view_edge: Rule,
+        /// A line between two modules.
+        line: Size,
+        /// A line that carries stereo.
+        stereo_line: Size,
+        /// A modulation line's dash.
+        dash: Size,
+        /// A turned-off modulation line's dot.
+        off_dash: Size,
+        /// The line height of a miniature tile's name, as a multiple of
+        /// its size.
+        line_height: Ratio,
+    }
+}
+
+crate::group! {
+    /// A jack's outside sizes, at 100% zoom (visual-system.md, How a jack
+    /// is drawn).
+    pub struct Jack {
+        /// The circle (Audio, and Phase's ring), across.
+        circle: Size,
+        /// The diamond (Modulation), tip to tip.
+        diamond: Size,
+        /// The pill (Pitch), wide and high.
+        pill: [Size; 2],
+        /// The square (Gate), on a side.
+        square: Size,
+        /// The hollow jack's outline.
+        stroke: Stroke,
+        /// The width of Phase's hand.
+        hand: Stroke,
+        /// The corners of the diamond, the square, and the hand.
+        corner: Radius,
+    }
+}
+
+crate::group! {
+    /// A ring worked out from a jack's farthest outside point: the room
+    /// before it and its width.
+    pub struct Ring {
+        /// The room between what it rings and the ring, where smallest.
+        gap: Spacing,
+        /// Its width.
+        width: Stroke,
+    }
+}
+
+crate::group! {
+    /// The selection's edge (visual-system.md, Selection and focus).
+    pub struct Selection {
+        /// Its width, on a tile and on each side of a cable.
+        edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A knob's parts (visual-system.md, Knobs).
+    pub struct Knob {
+        /// Where its arcs start, clockwise from the top.
+        start: Angle,
+        /// How far its arcs sweep.
+        sweep: Angle,
+        /// The radius of its range and value arcs.
+        radius: Size,
+        /// Their thickness.
+        arc: Stroke,
+        /// The least of the value arc drawn, as a share of the sweep.
+        start_cap: Ratio,
+        /// The radius of its body.
+        body: Size,
+        /// The width of its pointer.
+        pointer: Stroke,
+        /// How far from the centre its pointer starts.
+        pointer_from: Size,
+        /// The radius of its modulation range arc.
+        range_radius: Size,
+        /// That arc's thickness.
+        range_arc: Stroke,
+        /// The width of the ring shown when every assignment is off.
+        ring: Stroke,
+    }
+}
+
+crate::group! {
+    /// The small marks on controls.
+    pub struct Controls {
+        /// The live value's dot.
+        live_dot: Size,
+        /// The modulation dot.
+        modulation_dot: Size,
+        /// An XY pad's point.
+        xy_point: Size,
+        /// An XY pad's modulation bars.
+        xy_bar: Stroke,
     }
 }

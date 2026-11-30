@@ -193,7 +193,7 @@ The test refuses:
 
 ### Surfaces
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#942](https://github.com/brylie/LoomDSP/issues/942)). Implemented with #942 (2026-11-30): every surface is a token of `surfaces`, and a test pins the figures below. The header is first drawn by #944, the face well by #946, and the knob body by #943, when `canvas_dot` also takes `#262B32`.
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#942](https://github.com/brylie/LoomDSP/issues/942)). Implemented with #942 (2026-11-30): every surface is a token of `surfaces`, and a test pins the figures below. The knob body (the knob and the XY pad), the canvas's dots (`#262B32`), and the patch map's fill in the face well are drawn since #943; the header is first drawn by #944, and a face's well by #946.
 
 The canvas's neutral surfaces. Ratios are by the WCAG 2.2 formula.
 
@@ -315,7 +315,7 @@ Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one ent
 
 ### Knobs
 
-**Status:** the start cap is implemented. The pointer line and the knob body are **Agreed at the M2.5 plan sign-off** ([#943](https://github.com/brylie/LoomDSP/issues/943)).
+**Status:** the start cap is implemented. The pointer line and the knob body are Agreed at the M2.5 plan sign-off and Implemented with [#943](https://github.com/brylie/LoomDSP/issues/943) (2026-11-30): a knob's metrics are the `canvas.knob` tokens.
 
 A knob is a body in the knob body colour, a value arc in the editable-value orange (`control_value`), and an orange pointer line that marks the exact value, at 7.11:1 on the body. No part of a knob is white: white outlines a selection (rule 5 of Signal colours and shapes). The value arc always shows a short orange start cap, even at its minimum. The cap is the first 4% of the arc's sweep. The pointer's angle marks the value, so the knob's position never depends on colour (NFR-UX-03).
 
@@ -391,7 +391,7 @@ A test computes the luminance ratio of every pair of role colours from the defin
 
 ### Jacks
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943): the jack, its fill, and its activity ring; [#945](https://github.com/brylie/LoomDSP/issues/945): the port row's marks, the jacks-only hover ring and its target, and where the activity ring drops, since the rows and the steps are #945's). #943 draws the jacks in today's 16-unit rows, where the activity rings of two neighbouring ports, 19 to 22.6 px across, can touch or overlap; #945's 26 px rows give each its room, at least 3.4 px between two square ports' rings. Until #945, hover keeps today's ring round the port, drawn 2 px outside the jack's activity ring (its radius from `Style::hover_ring`), so it never sits inside the new ring. A port of an unknown module, whose descriptor is missing, has no type: it draws the circle, hollow, in `surfaces.text_dim`, so it reads as none of the five types. The patch map's assignment lines take `roles.assignment`, as the canvas's do, not the Modulation signal colour.
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943): the jack, its fill, and its activity ring; [#945](https://github.com/brylie/LoomDSP/issues/945): the port row's marks, the jacks-only hover ring and its target, and where the activity ring drops, since the rows and the steps are #945's). #943's part is Implemented (2026-11-30), with the port's words: its accessible name and its hover text say its type and whether it is connected. #943 draws the jacks in today's 16-unit rows, where the activity rings of two neighbouring ports, 19 to 22.6 px across, can touch or overlap; #945's 26 px rows give each its room, at least 3.4 px between two square ports' rings. Until #945, hover keeps today's ring round the port, drawn 2 px outside the jack's activity ring (its radius from `Style::hover_ring`), so it never sits inside the new ring. A port of an unknown module, whose descriptor is missing, has no type: it draws the circle, hollow, in `surfaces.text_dim`, so it reads as none of the five types. The patch map's assignment lines take `roles.assignment`, as the canvas's do, not the Modulation signal colour.
 
 A jack is drawn at its shape's own size at 100% zoom, measured at its outside edge, stroke included: 12 px for the circle ([How a jack is drawn](#how-a-jack-is-drawn)). It shows three things, and only these:
 
@@ -410,7 +410,7 @@ A jack is drawn at its shape's own size at 100% zoom, measured at its outside ed
 
 #### How a jack is drawn
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943); the jacks-only hover ring, the port row's marks, and the pointer targets at the header-and-jacks step with [#945](https://github.com/brylie/LoomDSP/issues/945)). Sizes from the designer's round 2 (E3, E4, E1; JacksIcons, redrawn 2026-11-29).
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943); the jacks-only hover ring, the port row's marks, and the pointer targets at the header-and-jacks step with [#945](https://github.com/brylie/LoomDSP/issues/945)). The jacks and the activity ring are Implemented with #943 (2026-11-30): `Style::jack_size`, `Style::activity_ring`, and `Style::hover_ring` in `loom-style`, the jacks in the scene's geometry (`gpu.rs`), and the ring in the overlay. Sizes from the designer's round 2 (E3, E4, E1; JacksIcons, redrawn 2026-11-29).
 
 Every size is at 100% zoom and **measured at the outside edge, stroke included** (E3). Each shape's size is a token of its own under `canvas.jack`, beside the jack's stroke (`canvas.jack.stroke`, 2 px). The canvas's shape stage draws a box's border inside the box, so each box below is the jack's outside size.
 
@@ -453,7 +453,7 @@ So a focused row keeps 18 px clear inside its ring, 26 less 2 × (2 + 2), and 12
 
 ### Selection and focus
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)).
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)). The canvas's part is Implemented with #943 (2026-11-30): the white edge on a selected tile, the edge on a selected cable (drawn for the cables the app names; no gesture selects a cable in M2.5), the tile's focus ring for a tile the keys or a screen reader reached (`CanvasModel::focused_tile`), and every ring and edge at its token's width on screen.
 
 - **Selection is the element's own edge,** drawn 2 px wide in selection white: a selected tile's edge turns white, and a selected cable is outlined in white along its length.
 - **Focus is a 2 px ring in focus blue, with a 2 px gap outside the element's edge.** When the element is also selected, the ring sits outside the white edge. A tile shows it in M2.5. A cable takes no keyboard focus in M2.5, so its ring is specified here for when cables become focus stops, which is outside M2.5.
@@ -473,7 +473,7 @@ So a focused row keeps 18 px clear inside its ring, 26 less 2 × (2 + 2), and 12
 
 ### Marks on controls
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)).
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#943](https://github.com/brylie/LoomDSP/issues/943), [#948](https://github.com/brylie/LoomDSP/issues/948)). The canvas's marks are Implemented with #943 (2026-11-30). MIDI learn's ring round every control it can arm, in the focus blue while learn is on, is a mark too: `canvas.learn_ready_width`, 1.5 px, at its width on screen.
 
 A few marks on a control say what a press, a drop, or the keys will act on. Each takes the colour of that meaning: orange is what a press or a drop edits, blue is where the keys act, and white is the selection only.
 
@@ -903,13 +903,13 @@ Signal colours and shapes, and module anatomy (ADR-0052, ADR-0053; built in M2.5
 - [x] The style definition gives each signal type the colour of its role in the role table, a different one for each type: the app's mapping from `SignalType` to `roles` (test). `SignalType::colour` is removed ([open point 1](#open-points), settled; [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)).
 - [x] Every pair of the twelve role colours is at least ΔE 14 in all four visions (test, replacing the family pair test for headers).
 - [x] Every role colour is at least 3:1 on the canvas, the tile, and the face well, and the canvas text token of every role on the floors' list of text roles (`roles.value`, `roles.phase_text`, and `roles.warning_text`) is at least 4.5:1 on each, with `chrome.error_text` checked on the app's panels only; light off is not on the list (test over `floors`).
-- [ ] Ports draw the shape of rule 2 for their type, hollow when unpatched and filled when patched (test on the scene).
+- [x] Ports draw the shape of rule 2 for their type, hollow when unpatched and filled when patched (test on the scene).
 - [x] Every pair of the twelve role colours whose luminance ratio is under 1.5:1, 27 with today's values, has its row and its shape or line cue in [Pairs drawn side by side](#signal-colours-and-shapes); a copy of `DARK` that brings another pair under 1.5:1 fails until its row is written (test computing every pair from the definition; F9).
 - [ ] A tile's header is neutral, whatever its family (test, replacing the family header test); the family still shows in the header's hover text, the browser, and help.
-- [ ] A selected module or cable has a white outline, and no knob or handle is white (test on the scene).
+- [x] A selected module or cable has a white outline, and no knob or handle is white (test on the scene; the cable's edge is drawn for the cables the app names; no gesture selects a cable in M2.5).
 - [ ] Each port row is at least 26 px high at 100% zoom and is the port's pointer target (headless `Ui` test).
 - [ ] At 100% zoom no text on a tile is smaller than `SMALL`, and a patch opens at a default zoom where tiles are about as large on screen as before (test over the canvas text sizes and the camera).
-- [ ] A patched port that carries signal shows a `light_on` ring, and an unpatched input shows none (test on the scene; panels.md, Signal activity on ports).
+- [x] A patched port that carries signal shows a `light_on` ring, and an unpatched input shows none (test on the scene; panels.md, Signal activity on ports).
 
 The style definition, jacks, families, and the inspector:
 
@@ -921,7 +921,7 @@ The style definition, jacks, families, and the inspector:
 - [x] With one scene, a copy of `DARK` with other role, knob, and trace colours changes the ports', cables', knobs', and traces' colours, and the GPU data is uploaded again; the scene's ports and cables hold a `SignalRole`, never a colour (test in `loom-canvas`).
 - [x] Whether a build uploads is a pure function of the key it holds and the key it is given: the same key uploads nothing, a new generation uploads, and a new style with the same generations uploads, for the geometry, the controls, and the traces alike (test with no GPU, [#942](https://github.com/brylie/LoomDSP/issues/942)).
 - [ ] The tile's edge, an off check box's edge, and a text field's border are 1.5 px tokens of kind Stroke, each from the issue the floors' table names (test over the definition).
-- [ ] Each jack is drawn at its shape's size, measured at its outside edge, and its activity ring is a 1.5 px circle at least 2 px from the jack where the gap is smallest, for every shape, in today's 16-unit rows ([#943](https://github.com/brylie/LoomDSP/issues/943); test on the scene).
+- [x] Each jack is drawn at its shape's size, measured at its outside edge, and its activity ring is a 1.5 px circle at least 2 px from the jack where the gap is smallest, for every shape, in today's 16-unit rows ([#943](https://github.com/brylie/LoomDSP/issues/943); test on the scene).
 - [ ] Hovering a port outlines its row with a 1.5 px line and leaves its jack as it was, hollow or filled; at the header-and-jacks step, hover is a 1.5 px ring whose outer edge is the pointer target, 26, 27, 28, or 29.6 px across by shape at 100% zoom, each within 0.5 px (the designer's 30 for the square is 29.6 rounded); no hover mark is white ([#945](https://github.com/brylie/LoomDSP/issues/945); test on the scene; headless `Ui` test for the target).
 - [ ] A hovered or focused port's label is drawn in `surfaces.text`, never in `roles.selection`; a focused port row's ring, and its hover outline alone, take the one box of [The port row's marks](#how-a-jack-is-drawn): 2 px in from the row's top and bottom, from the jack's activity ring's outer edge plus 2 px to the row's far edge less 2, mirrored for an output, whether or not the activity ring is drawn; with hover too, the hover outline lies 1.5 px inside the ring; so no mark covers a neighbouring row, the port beside it in its row, or a jack's marks (test on the scene, each box within 0.5 px, for every jack shape, input and output, carrying and not; [#945](https://github.com/brylie/LoomDSP/issues/945); F1, F3, open point 20).
 - [ ] A tile that holds the focus, or whose part does, draws at Full detail at every zoom, with its focus ring (test on the scene at three zooms; F4).
@@ -936,10 +936,10 @@ The style definition, jacks, families, and the inspector:
 - [ ] The Keyboard shortcuts help page lists Cmd+0, Cmd+= and Cmd++, Cmd+-, Home, and F, each with what it does ([Zoom from the keyboard](#default-zoom); test over the page's text).
 - [ ] The Full edge is the default zoom exactly, and the Reduced, title, and icon edges are the zooms of [How the step is chosen](#level-of-detail), with no rounding: the default zoom is at Full, and one wheel step out is at Reduced (test on the camera and the step).
 - [ ] The token export is written only with `LOOM_UPDATE_TOKENS=1`, to `docs/design/style-tokens.json` alone, and the check compares it in memory; the gallery's views lay out with the fixed text measure and read only repository files, with "Your name" fixed (tests).
-- [ ] A port's accessible name and hover text say its type, whether it is patched, and what an unpatched input reads (`ui.a11y_tree()` test).
-- [ ] On a tile that is both selected and focused, the white edge is on the tile and the focus ring 2 px outside it; a selected cable has its white edge (test on the scene).
-- [ ] While a part of a tile has the focus, that part draws the one focus ring and the tile draws none; Escape back to the tile brings its ring back (test on the scene).
-- [ ] A knob draws an orange pointer line on the knob body, and no part of a knob is white (test on the control geometry).
+- [x] A port's accessible name and hover text say its type, whether it is patched, and what an unpatched input reads (`ui.a11y_tree()` test).
+- [x] On a tile that is both selected and focused, the white edge is on the tile and the focus ring 2 px outside it; a selected cable has its white edge (test on the scene; drawn for the cables the app names; no gesture selects a cable in M2.5).
+- [x] While a part of a tile has the focus, that part draws the one focus ring and the tile draws none; Escape back to the tile brings its ring back (test on the scene).
+- [x] A knob draws an orange pointer line on the knob body, and no part of a knob is white (test on the control geometry).
 - [ ] Every family has its icon on tiles, in the browser, and in the app's help overlay (the generated `docs/modules` pages keep the family word and no icon), and a sub-patch tile has its own; each icon is at least 3:1 on the header; the accessible names of a tile and of a browser row include the family word (test; `ui.a11y_tree()` test).
 - [ ] The nine family icons are told apart by shape alone: all take the one icon colour, and no two rasterise to the same coverage at 12 px or at 16 px (test).
 - [ ] `icons.warning` and `icons.error` rasterise to different coverage at 12 px and 16 px, the error's mark is a hole in its filled triangle (no coverage at the mark's centre), fill paths are filled by the even-odd rule, and both lie inside their box ([#944](https://github.com/brylie/LoomDSP/issues/944); test).

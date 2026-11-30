@@ -246,7 +246,14 @@ impl crate::App {
                             (tile.id, output, index),
                             tree::PortNode {
                                 id,
-                                label: port.label.clone(),
+                                // The name is the label and what the port
+                                // is: "Out, audio output" (canvas
+                                // accessibility, rule 20).
+                                label: format!(
+                                    "{}, {}",
+                                    port.label,
+                                    crate::scene::port_kind((!view.unknown).then_some(port.signal), output)
+                                ),
                                 description,
                                 centre,
                                 controls,
@@ -634,6 +641,11 @@ impl crate::App {
                 .flatten();
             if !self.canvas_has_focus() && (first.is_some() || self.canvas_has_a_part()) {
                 self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
+            }
+            // A screen reader's Focus counts as the keyboard: the tile it
+            // selects shows the focus ring.
+            if first.is_some() {
+                self.session.keyboard_tile = first;
             }
             return first
                 .map(|module| crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])))

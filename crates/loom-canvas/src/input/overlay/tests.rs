@@ -1,0 +1,447 @@
+//! The overlay's marks (visual-system.md, Jacks, Selection and focus, and
+//! Marks on controls): their colours, their sizes, and their widths on
+//! screen at every zoom.
+
+use super::super::focus::{FocusMode, FocusState, RangePart};
+use super::*;
+use crate::camera::{Camera, MIN_ZOOM};
+use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, WidgetView};
+use loom_style::{DARK, SignalRole};
+use loom_ui::paint::packed;
+
+/// The zooms the widths are checked at: the farthest out, the zoom a patch
+/// opens at (`READABLE_ZOOM`, until #945 sets the default zoom), and 100%.
+const ZOOMS: [f32; 3] = [MIN_ZOOM, READABLE_ZOOM, 1.0];
+
+/// A port of `shape`, carrying `role`.
+fn port(shape: PortShape, role: SignalRole) -> PortView {
+    PortView {
+        label: "p".into(),
+        hover: crate::scene::HoverText::default(),
+        signal: role,
+        shape,
+        badge: 0,
+        follows_transport: None,
+    }
+}
+
+/// A tile at `x` with one input and one output of `shape`, and `widgets`.
+fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleView {
+    ModuleView {
+        size: None,
+        unknown: false,
+        id,
+        title: "Tile".into(),
+        hover: crate::scene::HoverText::default(),
+        accent: Color::BLACK,
+        position: Point::new(x, 0.0),
+        inputs: vec![port(shape, SignalRole::Audio)],
+        outputs: vec![port(shape, SignalRole::Audio)],
+        panel: PanelView {
+            width: 9,
+            height: 3,
+            widgets,
+        },
+    }
+}
+
+/// A widget of `kind` at the panel's left.
+fn widget(kind: WidgetViewKind) -> WidgetView {
+    WidgetView {
+        kind,
+        x: 0,
+        y: 0,
+        label: "w".into(),
+        hover: crate::scene::HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+    }
+}
+
+/// A cable from tile `from`'s output to tile `to`'s input.
+fn cable(from: u32, to: u32) -> CableView {
+    CableView {
+        from: (from, 0),
+        to: (to, 0),
+        signal_from: SignalRole::Audio,
+        signal_to: SignalRole::Audio,
+        width: crate::CableWidth::Mono,
+        delayed: false,
+    }
+}
+
+/// Two tiles with a knob each, joined by one cable.
+fn pair() -> Scene {
+    let knob = || vec![widget(WidgetViewKind::Knob { steps: 0 })];
+    Scene::new(
+        vec![
+            tile(1, 0.0, PortShape::Circle, knob()),
+            tile(2, 300.0, PortShape::Circle, knob()),
+        ],
+        vec![cable(1, 2)],
+    )
+}
+
+/// The canvas held at `zoom`.
+fn at(zoom: f32) -> CanvasInput {
+    CanvasInput {
+        camera: Camera {
+            origin: Point::ORIGIN,
+            zoom,
+        },
+        ..CanvasInput::default()
+    }
+}
+
+/// The overlay's shapes whose border is `colour`.
+fn ringed(overlay: &Overlay, colour: Color) -> Vec<Shape> {
+    let colour = packed(colour);
+    overlay
+        .shapes
+        .iter()
+        .copied()
+        .filter(|s| s.border() == colour)
+        .collect()
+}
+
+/// A shape's box as a `Rect`.
+fn rect_of(shape: &Shape) -> Rect {
+    let [x, y, w, h] = shape.rect();
+    Rect::new(Point::new(x, y), Size::new(w, h))
+}
+
+/// True when `got`, a width in world units at `zoom`, is `token` screen
+/// pixels within 0.1 px.
+fn on_screen(got: f32, zoom: f32, token: f32) -> bool {
+    (got * zoom - token).abs() < 0.1
+}
+
+/// A selected tile's edge turns white, its token's width on screen at every
+/// zoom, round the tile's own bounds; and no control or jack is white.
+#[test]
+fn a_selected_tile_has_a_white_edge_at_every_zoom() {
+    let scene = pair();
+    let selection = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &selection);
+    for zoom in ZOOMS {
+        let overlay = model.overlay(&at(zoom), &LinesCache::default());
+        let edges = ringed(&overlay, DARK.roles.selection);
+        assert_eq!(edges.len(), 1, "one edge at {zoom}");
+        assert!(
+            on_screen(edges[0].border_width(), zoom, DARK.canvas.selection.edge),
+            "at {zoom}"
+        );
+        assert_eq!(rect_of(&edges[0]), scene.module(1).unwrap().bounds());
+        assert_eq!(edges[0].fill()[3], 0.0, "an edge, not a fill");
+    }
+    let white = packed(DARK.roles.selection);
+    let controls = crate::controls::ControlGeometry::build(&scene, &PanelValues::new(), &DARK);
+    assert!(
+        controls.shapes.iter().all(|s| s.fill() != white && s.border() != white),
+        "no knob is white"
+    );
+    let geometry = crate::gpu::Geometry::build(&scene, &DARK);
+    assert!(geometry.shapes.iter().all(|s| s.fill() != white), "no jack fills white");
+}
+
+/// A tile the keyboard reached shows the focus ring outside its white edge,
+/// with the gap between, each its token's width on screen at every zoom; a
+/// tile the pointer selected shows the edge and no ring; and while a
+/// control on the tile has the focus, the tile draws no ring.
+#[test]
+fn a_key_focused_tile_has_its_ring_outside_the_edge() {
+    let scene = pair();
+    let selection = BTreeSet::from([1]);
+    let bounds = scene.module(1).unwrap().bounds();
+    let focus = &DARK.chrome.focus;
+    for zoom in ZOOMS {
+        let model = CanvasModel::new(&scene, &selection).focused_tile(Some(1));
+        let overlay = model.overlay(&at(zoom), &LinesCache::default());
+        let rings = ringed(&overlay, DARK.roles.focus);
+        assert_eq!(rings.len(), 1, "at {zoom}");
+        let ring = rect_of(&rings[0]);
+        assert!(
+            on_screen(rings[0].border_width(), zoom, focus.width),
+            "its width at {zoom}"
+        );
+        // The ring's inner edge is the gap outside the white edge's outer
+        // edge, the tile's bounds, in screen pixels.
+        let inner = ring.x + rings[0].border_width();
+        assert!(on_screen(bounds.x - inner, zoom, focus.gap), "its gap at {zoom}");
+        assert!(on_screen(
+            bounds.y - (ring.y + rings[0].border_width()),
+            zoom,
+            focus.gap
+        ));
+    }
+    let clicked = CanvasModel::new(&scene, &selection);
+    let overlay = clicked.overlay(&at(1.0), &LinesCache::default());
+    assert!(
+        ringed(&overlay, DARK.roles.focus).is_empty(),
+        "a clicked tile has no ring"
+    );
+
+    let model = CanvasModel::new(&scene, &selection).focused_tile(Some(1));
+    let state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..at(1.0)
+    };
+    let overlay = model.overlay(&state, &LinesCache::default());
+    let rings = ringed(&overlay, DARK.roles.focus);
+    assert_eq!(rings.len(), 1, "one ring at a time: the knob's");
+    assert!(
+        rect_of(&rings[0]).width < bounds.width,
+        "the ring is the knob's, not the tile's"
+    );
+}
+
+/// A control's keyboard focus ring is the focus ring's width on screen at
+/// every zoom.
+#[test]
+fn a_control_focus_ring_keeps_its_width() {
+    let scene = pair();
+    let selection = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &selection);
+    for zoom in ZOOMS {
+        let state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..at(zoom)
+        };
+        let overlay = model.overlay(&state, &LinesCache::default());
+        let rings = ringed(&overlay, DARK.roles.focus);
+        assert_eq!(rings.len(), 1);
+        assert!(
+            on_screen(rings[0].border_width(), zoom, DARK.chrome.focus.width),
+            "at {zoom}"
+        );
+    }
+}
+
+/// A port carrying signal has its activity ring at both ends of its cable:
+/// a ring with no fill in light on, its token's width, sized by its jack's
+/// shape so its gap is 2 px where smallest; an unconnected input never has
+/// one, whatever its normal does.
+#[test]
+fn a_carrying_port_has_its_ring_and_an_unconnected_input_none() {
+    for shape in PortShape::ALL {
+        let scene = Scene::new(
+            vec![
+                tile(1, 0.0, shape, Vec::new()),
+                tile(2, 300.0, shape, Vec::new()),
+                tile(3, 600.0, shape, Vec::new()),
+            ],
+            vec![cable(1, 2)],
+        );
+        let none = BTreeSet::new();
+        let model = CanvasModel::new(&scene, &none).activity([(1, 0), (3, 0)]);
+        let overlay = model.overlay(&at(1.0), &LinesCache::default());
+        let rings = ringed(&overlay, DARK.roles.light_on);
+        assert_eq!(
+            rings.len(),
+            2,
+            "{shape:?}: both ends of the cable, and not tile 3's unconnected output"
+        );
+        for ring in &rings {
+            let r = rect_of(ring);
+            assert!((r.width - DARK.activity_ring(shape)).abs() < 1e-4, "{shape:?}");
+            assert_eq!(ring.border_width(), DARK.canvas.ring.width);
+            assert_eq!(ring.fill()[3], 0.0);
+        }
+        let input = scene
+            .port_position(PortRef {
+                module: 3,
+                output: false,
+                index: 0,
+            })
+            .unwrap();
+        assert!(
+            rings.iter().all(|ring| rect_of(ring).center() != input),
+            "{shape:?}: the unconnected input has no ring"
+        );
+    }
+}
+
+/// A selected cable has the white edge on each side of it, over a strip in
+/// the canvas's colour for the focus ring's gap, each its token's width on
+/// screen at every zoom, and the cable itself on top.
+#[test]
+fn a_selected_cable_has_a_white_edge_at_every_zoom() {
+    let scene = pair();
+    let none = BTreeSet::new();
+    let cables = [0];
+    let model = CanvasModel::new(&scene, &none).selected_cables(&cables);
+    for zoom in ZOOMS {
+        let overlay = model.overlay(&at(zoom), &LinesCache::default());
+        let colour = |c: &Cable| c.colours().0;
+        let white = overlay
+            .cables
+            .iter()
+            .find(|c| colour(c) == packed(DARK.roles.selection))
+            .unwrap();
+        let gap = overlay
+            .cables
+            .iter()
+            .find(|c| colour(c) == packed(DARK.surfaces.canvas))
+            .unwrap();
+        let line = overlay.cables.last().unwrap();
+        assert_eq!(colour(line), packed(DARK.roles.audio), "the cable on top");
+        let screen = |c: &Cable| c.widths().0 * zoom;
+        let cable_on_screen = (line.widths().0 * zoom).max(line.widths().1);
+        let edge = DARK.canvas.selection.edge;
+        assert!(
+            (screen(white) - cable_on_screen - 2.0 * edge).abs() < 0.1,
+            "the white edge at {zoom}"
+        );
+        assert!(
+            (screen(gap) - screen(white) - 2.0 * DARK.chrome.focus.gap).abs() < 0.1,
+            "the gap at {zoom}"
+        );
+    }
+    let unselected = CanvasModel::new(&scene, &none).overlay(&at(1.0), &LinesCache::default());
+    assert!(
+        unselected.cables.is_empty(),
+        "no gesture selects a cable: none is drawn selected"
+    );
+}
+
+/// MIDI learn's armed outline and the other controls' learnable rings keep
+/// their tokens' widths and colours on screen at every zoom.
+#[test]
+fn learn_marks_keep_their_width() {
+    let scene = pair();
+    let none = BTreeSet::new();
+    let learn = LearnView {
+        armed: Some((1, 0)),
+        ..LearnView::default()
+    };
+    let model = CanvasModel::new(&scene, &none).learn(Some(&learn));
+    for zoom in ZOOMS {
+        let visible = Rect::new(Point::new(-1000.0, -1000.0), Size::new(4000.0, 4000.0));
+        let overlay = model.overlay_in(&at(zoom), &LinesCache::default(), visible);
+        let armed = ringed(&overlay, DARK.canvas.learn_armed);
+        assert_eq!(armed.len(), 1);
+        assert!(
+            on_screen(armed[0].border_width(), zoom, DARK.canvas.learn_armed_width),
+            "at {zoom}"
+        );
+        let ready = ringed(&overlay, DARK.roles.focus);
+        assert_eq!(ready.len(), 1, "tile 2's knob");
+        assert!(
+            on_screen(ready[0].border_width(), zoom, DARK.canvas.learn_ready_width),
+            "at {zoom}"
+        );
+    }
+}
+
+/// The picked part of a range is filled in the focus blue and ringed in
+/// the text colour, its ring the token's width on screen at every zoom and
+/// never white.
+#[test]
+fn the_picked_part_is_blue_with_a_ring() {
+    let range = widget(WidgetViewKind::Range {
+        vertical: false,
+        parts: Box::default(),
+    });
+    let scene = Scene::new(vec![tile(1, 0.0, PortShape::Circle, vec![range])], Vec::new());
+    let selection = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &selection);
+    for zoom in ZOOMS {
+        let state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::RangePart(RangePart { part: 0, grab: None })),
+            ..at(zoom)
+        };
+        let overlay = model.overlay(&state, &LinesCache::default());
+        let blue = packed(DARK.canvas.part_focus);
+        assert!(
+            overlay.shapes.iter().any(|s| s.fill() == blue),
+            "filled in the focus blue"
+        );
+        let rings = ringed(&overlay, DARK.canvas.part_focus_ring);
+        assert_eq!(rings.len(), 1);
+        assert!(
+            on_screen(rings[0].border_width(), zoom, DARK.canvas.part_focus_ring_width),
+            "at {zoom}"
+        );
+        assert_ne!(
+            DARK.canvas.part_focus_ring, DARK.roles.selection,
+            "not the selection white"
+        );
+    }
+}
+
+/// The resize grip is two strokes in its colour, its token's width on
+/// screen; the marquee is selection white at 8% with a dashed white edge.
+#[test]
+fn the_grip_and_the_marquee_take_their_marks() {
+    // A scope's tile grows, so it has a grip.
+    let scope = tile(1, 0.0, PortShape::Circle, vec![widget(WidgetViewKind::Scope)]);
+    let scene = Scene::new(vec![scope], Vec::new());
+    assert!(scene.module(1).unwrap().is_growable());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    for zoom in ZOOMS {
+        let overlay = model.overlay(&at(zoom), &LinesCache::default());
+        let grip: Vec<_> = overlay
+            .shapes
+            .iter()
+            .filter(|s| s.fill() == packed(DARK.canvas.grip))
+            .collect();
+        assert_eq!(grip.len(), 2, "two strokes at {zoom}");
+        assert!(
+            grip.iter()
+                .all(|s| on_screen(s.rect()[3], zoom, DARK.canvas.grip_width))
+        );
+        assert!(grip.iter().all(|s| s.angle() != 0.0), "diagonal");
+    }
+    let state = CanvasInput {
+        interaction: Interaction::Selecting {
+            start: Point::ORIGIN,
+            current: Point::new(100.0, 60.0),
+            base: BTreeSet::new(),
+        },
+        ..at(1.0)
+    };
+    let overlay = model.overlay(&state, &LinesCache::default());
+    assert!(
+        overlay.shapes.iter().any(|s| s.fill() == packed(DARK.canvas.marquee)),
+        "the fill"
+    );
+    let dashes: Vec<_> = overlay
+        .shapes
+        .iter()
+        .filter(|s| s.fill() == packed(DARK.canvas.marquee_edge))
+        .collect();
+    assert!(dashes.len() > 8, "a dashed edge");
+    let [on, _] = DARK.canvas.marquee_dash;
+    assert!(
+        dashes.iter().all(|d| d.rect()[2].max(d.rect()[3]) <= on + 1e-4),
+        "dashes {on} long"
+    );
+    assert_eq!(DARK.canvas.marquee.a, 0.08);
+}
+
+/// Hover keeps a ring round the port outside where its activity ring sits,
+/// sized by the jack's shape, its token's width on screen.
+#[test]
+fn the_hover_ring_sits_outside_the_activity_ring() {
+    let scene = pair();
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let port = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    for zoom in ZOOMS {
+        let state = CanvasInput {
+            hover: Some(Hit::Port(port)),
+            ..at(zoom)
+        };
+        let overlay = model.overlay(&state, &LinesCache::default());
+        let rings = ringed(&overlay, DARK.canvas.port_hover);
+        assert_eq!(rings.len(), 1);
+        assert!((rect_of(&rings[0]).width - DARK.hover_ring(PortShape::Circle)).abs() < 1e-4);
+        assert!(on_screen(rings[0].border_width(), zoom, DARK.canvas.hover_ring.width));
+    }
+}

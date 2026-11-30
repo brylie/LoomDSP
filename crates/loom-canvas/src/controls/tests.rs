@@ -81,7 +81,6 @@ fn a_dimmed_knob_and_fader_show_no_value() {
         ControlGeometry::build(&scene, &values, &style)
     };
     let value = packed(style.roles.value);
-    let text = packed(style.surfaces.text);
     let shown = build(false);
     assert!(
         shown.arcs.iter().any(|a| a.colour() == value),
@@ -95,8 +94,10 @@ fn a_dimmed_knob_and_fader_show_no_value() {
     let dimmed = build(true);
     assert_eq!(dimmed.arcs.len(), 1, "only the knob's track");
     assert!(dimmed.arcs.iter().all(|a| a.colour() != value));
-    assert!(dimmed.shapes.iter().all(|s| s.fill() != value), "no fader fill");
-    assert!(dimmed.shapes.iter().all(|s| s.fill() != text), "no knob pointer");
+    assert!(
+        dimmed.shapes.iter().all(|s| s.fill() != value),
+        "no fader fill and no knob pointer"
+    );
     // The pointer, the fill, and the handle go; a veil goes over each.
     let veil = packed(Color {
         a: 0.6,
@@ -903,4 +904,63 @@ fn an_option_is_where_a_click_finds_it() {
         assert_eq!(segment_at(rect, 3, bounds.center()), Some(index));
     }
     assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0), None);
+}
+
+/// A knob is a recessed body in the knob body colour, its range arc in the
+/// control edge, its value arc and an orange pointer at the value's angle,
+/// turned from the top; no part of it is white (visual-system.md, Knobs).
+#[test]
+fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
+    let scene = scene_with(vec![(WidgetViewKind::Knob { steps: 0 }, 0)]);
+    let style = loom_style::DARK;
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            position: 0.5,
+            ..WidgetValue::default()
+        },
+    );
+    let built = ControlGeometry::build(&scene, &values, &style);
+    let knob = &style.canvas.knob;
+    let body = built
+        .shapes
+        .iter()
+        .find(|s| s.fill() == packed(style.surfaces.knob_body))
+        .unwrap();
+    assert_eq!(body.rect()[2], 2.0 * knob.body, "the body's size");
+    let pointer = built
+        .shapes
+        .iter()
+        .find(|s| s.fill() == packed(style.roles.value))
+        .unwrap();
+    assert_eq!(pointer.rect()[2], knob.pointer, "the pointer's width");
+    assert!(
+        (pointer.rect()[3] - (knob.body - knob.pointer_from)).abs() < 1e-4,
+        "to the body's edge"
+    );
+    assert!(
+        (pointer.angle() - (knob.start + knob.sweep * 0.5)).abs() < 1e-5,
+        "at the value's angle"
+    );
+    assert!(
+        built
+            .arcs
+            .iter()
+            .any(|a| a.colour() == packed(style.surfaces.control_edge)),
+        "the range"
+    );
+    assert!(
+        built.arcs.iter().any(|a| a.colour() == packed(style.roles.value)),
+        "the value"
+    );
+    for white in [style.roles.selection, style.surfaces.text] {
+        assert!(
+            built
+                .shapes
+                .iter()
+                .all(|s| s.fill() != packed(white) && s.border() != packed(white))
+        );
+    }
 }

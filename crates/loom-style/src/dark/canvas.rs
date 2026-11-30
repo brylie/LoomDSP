@@ -1,20 +1,18 @@
 //! The canvas's own marks and mixes.
 
 use super::{hex, hexa};
-use crate::Canvas;
+use crate::{Canvas, Controls, Jack, Knob, Map, Ring, Selection};
 use loom_ui_core::Color;
 
 /// The dark theme's canvas marks.
 pub(crate) const CANVAS: Canvas = Canvas {
     title_bar: hexa(0xECEEF2, 0.4),
     text_bar: hexa(0x9AA0AD, 0.3),
-    marquee: hexa(0xF5A623, 0.12),
-    // Today's orange; #943 gives the marks on controls their values.
+    marquee: hexa(0xF4F6F8, 0.08),
     learn_armed: hex(0xF5A623),
-    drop_target: Color::WHITE,
-    part_focus: hex(0xF5A623),
-    // Today's focus blue; #943 draws the grip in strokes.
-    grip: hex(0x6CB4F0),
+    drop_target: hex(0xF5A623),
+    part_focus: hex(0x6CB4F0),
+    grip: hex(0x888E9A),
     // Until #945 moves hover to the port's row.
     port_hover: Color::WHITE,
     cable_dim: 0.4,
@@ -28,4 +26,58 @@ pub(crate) const CANVAS: Canvas = Canvas {
     grid_dot_spacing: 24.0,
     grid_dot_radius: 0.9,
     grid_dot_fade: 8.0,
+    jack: Jack {
+        circle: 12.0,
+        diamond: 13.0,
+        pill: [8.0, 14.0],
+        square: 11.0,
+        stroke: 2.0,
+        hand: 2.0,
+        corner: 1.0,
+    },
+    ring: Ring { gap: 2.0, width: 1.5 },
+    hover_ring: Ring { gap: 2.0, width: 1.5 },
+    selection: Selection { edge: 2.0 },
+    learn_armed_width: 2.0,
+    learn_ready_width: 1.5,
+    drop_target_width: 2.0,
+    drop_target_gap: 2.0,
+    drop_target_dash: [4.0, 3.0],
+    part_focus_ring: hex(0xECEEF2),
+    part_focus_ring_width: 1.5,
+    grip_width: 1.5,
+    marquee_edge: hex(0xF4F6F8),
+    marquee_edge_width: 1.5,
+    marquee_dash: [4.0, 3.0],
+    knob: Knob {
+        start: -0.75 * std::f32::consts::PI,
+        sweep: 1.5 * std::f32::consts::PI,
+        radius: 9.0,
+        arc: 2.5,
+        start_cap: 0.04,
+        body: 6.5,
+        pointer: 2.0,
+        pointer_from: 1.0,
+        range_radius: 11.75,
+        range_arc: 1.5,
+        ring: 1.5,
+    },
+    controls: Controls {
+        live_dot: 2.25,
+        modulation_dot: 2.5,
+        xy_point: 4.0,
+        xy_bar: 2.0,
+    },
+    map: Map {
+        radius: 4.0,
+        border: 1.0,
+        tile_radius: 1.0,
+        loop_mark: 4.0,
+        view_edge: 1.0,
+        line: 1.25,
+        stereo_line: 2.0,
+        dash: 4.0,
+        off_dash: 1.0,
+        line_height: 1.1,
+    },
 };

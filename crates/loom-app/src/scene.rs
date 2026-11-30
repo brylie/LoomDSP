@@ -36,12 +36,72 @@ pub fn signal_role(signal: SignalType) -> SignalRole {
     }
 }
 
-/// Marker shape for a signal type. Pitch and gate are square, so they differ
-/// from audio and modulation by shape as well as colour (NFR-UX-03).
-fn signal_shape(signal: SignalType) -> PortShape {
+/// The jack shape of a signal type (ADR-0052, rule 2): Audio a circle,
+/// Modulation a diamond, Pitch a pill, Gate a square, and Phase a ring with
+/// a hand, so each type differs by shape as well as colour (NFR-UX-03).
+pub(crate) fn signal_shape(signal: SignalType) -> PortShape {
     match signal {
-        SignalType::Pitch | SignalType::Gate => PortShape::Square,
-        SignalType::Audio | SignalType::Modulation | SignalType::Phase => PortShape::Round,
+        SignalType::Audio => PortShape::Circle,
+        SignalType::Modulation => PortShape::Diamond,
+        SignalType::Pitch => PortShape::Pill,
+        SignalType::Gate => PortShape::Square,
+        SignalType::Phase => PortShape::PhaseRing,
+    }
+}
+
+/// A signal role's word, as a port's name and hover text say it.
+pub(crate) fn role_word(role: SignalRole) -> &'static str {
+    match role {
+        SignalRole::Audio => "audio",
+        SignalRole::Modulation => "modulation",
+        SignalRole::Pitch => "pitch",
+        SignalRole::Gate => "gate",
+        SignalRole::Phase => "phase",
+    }
+}
+
+/// What a port is, in words: its type and its side, such as "audio
+/// input", or only its side when its module is unknown and it has no type.
+pub(crate) fn port_kind(role: Option<SignalRole>, output: bool) -> String {
+    let side = if output { "output" } else { "input" };
+    match role {
+        Some(role) => format!("{} {side}", role_word(role)),
+        None => side.to_string(),
+    }
+}
+
+/// Gives every port its connection line: its type and side, whether a
+/// cable reaches it, and for an unconnected input of a known module what it
+/// reads, its normal (ADR-0043): "Audio input. Not connected, reads 0." So
+/// the hover text says what the jack's shape and fill show
+/// (visual-system.md, Jacks).
+fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph: &loom_core::Graph) {
+    let connected: BTreeSet<(u32, bool, usize)> = cables
+        .iter()
+        .flat_map(|c| [(c.from.0, true, c.from.1), (c.to.0, false, c.to.1)])
+        .collect();
+    for module in modules {
+        let node = graph.node(ModuleId(module.id));
+        let unknown = module.unknown;
+        for (output, ports) in [(false, &mut module.inputs), (true, &mut module.outputs)] {
+            for (index, port) in ports.iter_mut().enumerate() {
+                let role = (!unknown).then_some(port.signal);
+                let kind = port_kind(role, output);
+                let mut kind = kind[..1].to_uppercase() + &kind[1..];
+                kind.push('.');
+                let line = if connected.contains(&(module.id, output, index)) {
+                    format!("{kind} Connected.")
+                } else {
+                    let normal = (!output)
+                        .then(|| node.and_then(|n| n.descriptor.inputs.get(index)))
+                        .flatten()
+                        .map(|spec| format!(", reads {}", spec.default.text()))
+                        .unwrap_or_default();
+                    format!("{kind} Not connected{normal}.")
+                };
+                port.hover.connection = Some(line);
+            }
+        }
     }
 }
 
@@ -1139,7 +1199,7 @@ pub fn build_with_clock(
                     label: name.to_string(),
                     hover: HoverText::new(name, "Not known to this version of LoomDSP", name),
                     signal: signal_role(SignalType::Modulation),
-                    shape: PortShape::Round,
+                    shape: PortShape::Circle,
                     badge: 0,
                     follows_transport: None,
                 };
@@ -1170,6 +1230,7 @@ pub fn build_with_clock(
                     description: format!("{}. {}", d.family.label(), d.description),
                     name: Some(d.id.to_string()),
                     note: None,
+                    connection: None,
                 },
                 position: positions.get(&id.0).map_or(Point::ORIGIN, |&(x, y)| Point::new(x, y)),
                 inputs,
@@ -1264,6 +1325,7 @@ pub fn build_with_clock(
                         description: format!("Sub-patch. {name} is a patch inside this one. Double-click to open it."),
                         name: Some(loom_patch::SUBPATCH_KIND.to_string()),
                         note: None,
+                        connection: None,
                     },
                     accent: structure,
                     position: place(id),
@@ -1316,6 +1378,7 @@ pub fn build_with_clock(
                         ),
                         name: Some(direction.kind().to_string()),
                         note: None,
+                        connection: None,
                     },
                     accent: d.map_or(structure, |d| family_colour(d.family)),
                     position: place(id),
@@ -1409,6 +1472,7 @@ pub fn build_with_clock(
                         },
                         name: Some(state.role.kind()),
                         note: None,
+                        connection: None,
                     },
                     accent: part_node.map_or(structure, |node| family_colour(node.descriptor.family)),
                     position: place(id),
@@ -1474,7 +1538,7 @@ pub fn build_with_clock(
             Tile::Module => None,
         }
     };
-    let cables = level_cables
+    let cables: Vec<CableView> = level_cables
         .into_iter()
         .filter_map(|cable| {
             let (from_id, from_index, from_signal) = port_of(&cable.from, false)?;
@@ -1551,6 +1615,7 @@ pub fn build_with_clock(
                 .collect::<Vec<_>>()
         })
         .collect();
+    describe_connections(&mut modules, &cables, graph);
     Scene::new(modules, cables)
         .with_modulations(modulations)
         .with_non_live_controls(non_live)

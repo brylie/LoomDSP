@@ -44,7 +44,7 @@ fn module(id: u32, x: f32) -> ModuleView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
         signal: loom_style::SignalRole::Audio,
-        shape: PortShape::Round,
+        shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
     };
@@ -322,6 +322,7 @@ fn the_header_hovers_with_the_module_family() {
         description: "Sources. A test module.".into(),
         name: Some("test.module".into()),
         note: None,
+        connection: None,
     };
     let tile = m.bounds();
     let scene = Scene::new(vec![m], Vec::new());
@@ -580,8 +581,11 @@ fn chain() -> Scene {
 }
 
 /// Activity fills both ends of a cable without changing cable geometry.
+/// A port carrying signal shows its activity ring from the overlay, at
+/// both ends of its cable: a ring with no fill in light on, so filled can
+/// mean patched (visual-system.md, rule 9).
 #[test]
-fn activity_fills_connected_ports_from_overlay() {
+fn activity_rings_connected_ports_from_overlay() {
     let scene = chain();
     let selection = BTreeSet::new();
     let idle = CanvasModel::new(&scene, &selection);
@@ -591,7 +595,10 @@ fn activity_fills_connected_ports_from_overlay() {
     let after = active.overlay(&state, &LinesCache::default());
     assert_eq!(after.cables.len(), before.cables.len());
     assert_eq!(after.shapes.len(), before.shapes.len() + 2);
-    assert!(after.shapes.iter().take(2).all(|shape| shape.fill()[3] > 0.0));
+    let green = loom_ui::paint::packed(loom_style::DARK.roles.light_on);
+    let rings: Vec<_> = after.shapes.iter().filter(|shape| shape.border() == green).collect();
+    assert_eq!(rings.len(), 2, "one ring at each end");
+    assert!(rings.iter().all(|ring| ring.fill()[3] == 0.0), "a ring, not a fill");
 }
 
 #[test]
@@ -2767,11 +2774,7 @@ fn dropping_an_output_on_a_control_assigns_it() {
     }));
     let (events, on_light) = drop_on(&canvas, &scene, 1);
     assert_eq!(events, vec![CanvasEvent::AssignCancel, CanvasEvent::GestureEnd]);
-    assert_eq!(
-        on_knob,
-        on_light + 1,
-        "only a control that takes the drop is highlighted"
-    );
+    assert!(on_knob > on_light, "only a control that takes the drop is highlighted");
 }
 
 /// In MIDI learn mode a drop on a control makes no assignment, and
@@ -2899,7 +2902,10 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
         &canvas.still_state(Still { drag: None, ..wiring }, Instant::now()),
         &LinesCache::default(),
     );
-    assert_eq!(overlay.shapes.len(), resting.shapes.len() + 1, "the drop highlight");
+    assert!(
+        overlay.shapes.len() > resting.shapes.len(),
+        "the drop highlight's dashes"
+    );
 
     // A cable pulled off an input assigns nothing on a drop, so the
     // control is not highlighted.

@@ -250,17 +250,17 @@ impl CanvasModel<'_> {
         painter.begin_layer(project.area);
         painter.quad(Quad {
             rect: project.area,
-            fill: self.style.surfaces.control_body,
+            fill: self.style.surfaces.face_well,
             border: self.style.surfaces.control_track,
-            border_width: 1.0,
-            radius: 4.0,
+            border_width: self.style.canvas.map.border,
+            radius: self.style.canvas.map.radius,
         });
         let mut cache = state.map_artwork.borrow_mut();
         let generation = (map.generation, self.scene.generation(), self.scene.overlay_generation());
         let style = TextStyle {
             size: map.text_size,
             weight: Weight::Regular,
-            line_height: 1.1,
+            line_height: self.style.canvas.map.line_height,
         };
         if cache.as_ref().is_none_or(|art| {
             art.generation != generation
@@ -295,7 +295,7 @@ impl CanvasModel<'_> {
             rect: view,
             fill: Color::TRANSPARENT,
             border: self.style.surfaces.text,
-            border_width: 1.0,
+            border_width: self.style.canvas.map.view_edge,
             radius: 0.0,
         });
         painter.end_layer();
@@ -325,12 +325,13 @@ impl CanvasModel<'_> {
         }
         for tile in self.scene.modules() {
             let rect = project.rect(tile.bounds());
-            boxes.push(Quad::filled(rect, tile.accent, 1.0));
+            let tokens = &self.style.canvas.map;
+            boxes.push(Quad::filled(rect, tile.accent, tokens.tile_radius));
             if map.graph.loops.contains(&tile.id) {
                 boxes.push(Quad::filled(
-                    Rect::new(rect.position(), Size::new(4.0, 4.0)),
+                    Rect::new(rect.position(), Size::new(tokens.loop_mark, tokens.loop_mark)),
                     self.style.surfaces.text,
-                    1.0,
+                    tokens.tile_radius,
                 ));
             }
             if rect.height >= style.size && rect.width > 4.0 {

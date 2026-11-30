@@ -17,17 +17,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Width of a result preview's curve, in world units.
 const PREVIEW_WIDTH: f32 = 1.5;
 
-/// A knob's ring starts here, in radians clockwise from the top.
-pub(crate) const KNOB_START: f32 = -0.75 * std::f32::consts::PI;
+/// A knob's ring starts here, in radians clockwise from the top. The
+/// knob's metrics are the style definition's (`canvas.knob`); hit testing
+/// and drawing read the same tokens here, so a press lands where a knob is
+/// drawn.
+pub(crate) const KNOB_START: f32 = loom_style::DARK.canvas.knob.start;
 /// A knob's ring spans this angle.
-pub(crate) const KNOB_SWEEP: f32 = 1.5 * std::f32::consts::PI;
+pub(crate) const KNOB_SWEEP: f32 = loom_style::DARK.canvas.knob.sweep;
 /// Radius of a knob's ring, in world units.
-const KNOB_RADIUS: f32 = 9.0;
+const KNOB_RADIUS: f32 = loom_style::DARK.canvas.knob.radius;
 /// The least of a knob's value arc that is drawn, as a share of its sweep.
-/// The white pointer still marks the exact value.
-const KNOB_START_CAP: f32 = 0.04;
+/// The orange pointer still marks the exact value.
+const KNOB_START_CAP: f32 = loom_style::DARK.canvas.knob.start_cap;
 /// Radius of a knob's modulation range arc: just outside its ring.
-const RANGE_RADIUS: f32 = 11.75;
+const RANGE_RADIUS: f32 = loom_style::DARK.canvas.knob.range_radius;
 /// A knob's focus ring reaches this far left, right, and up from its centre:
 /// the ring's border lies just outside the range arc.
 const KNOB_FOCUS_HALF_WIDTH: f32 = 15.0;
@@ -41,12 +44,12 @@ const KNOB_FOCUS_CORNER: f32 = 10.0;
 pub(crate) const RANGE_RING_INNER: f32 = KNOB_RADIUS + 1.5;
 pub(crate) const RANGE_RING_OUTER: f32 = RANGE_RADIUS + 3.0;
 /// Radius of the live value dot on a knob's range arc.
-const LIVE_RADIUS: f32 = 2.25;
+const LIVE_RADIUS: f32 = loom_style::DARK.canvas.controls.live_dot;
 /// Radius of the modulation dot, and of the ring shown when every
 /// assignment is off.
-const DOT_RADIUS: f32 = 2.5;
-/// Line width of that ring. It is drawn at least one pixel wide at any zoom.
-const RING_WIDTH: f32 = 1.0;
+const DOT_RADIUS: f32 = loom_style::DARK.canvas.controls.modulation_dot;
+/// Line width of that ring, a mark: at least 1.5 px.
+const RING_WIDTH: f32 = loom_style::DARK.canvas.knob.ring;
 
 /// The fewest screen pixels for a number control's full range.
 const MIN_THROW: f32 = 200.0;
@@ -55,9 +58,9 @@ const MIN_PIXELS_PER_STEP: f32 = 4.0;
 /// How far an XY pad's modulation bars sit outside its square.
 const XY_BAR_AWAY: f32 = 3.5;
 /// The width of those bars.
-const XY_BAR_WIDTH: f32 = 2.0;
+const XY_BAR_WIDTH: f32 = loom_style::DARK.canvas.controls.xy_bar;
 /// Radius of an XY pad's point.
-const XY_POINT_RADIUS: f32 = 4.0;
+const XY_POINT_RADIUS: f32 = loom_style::DARK.canvas.controls.xy_point;
 /// A horizontal range's track centre, below the top of its second row: room
 /// for a bar above and below the handles.
 const RANGE_ACROSS: f32 = 5.0;
@@ -315,12 +318,13 @@ impl ControlGeometry {
                     WidgetViewKind::Knob { .. } => {
                         let centre = knob_centre(rect);
                         let t = position.clamp(0.0, 1.0);
+                        let knob = &style.canvas.knob;
                         arcs.push(ArcShape::new(
                             centre,
-                            KNOB_RADIUS,
-                            2.5,
-                            KNOB_START,
-                            KNOB_SWEEP,
+                            knob.radius,
+                            knob.arc,
+                            knob.start,
+                            knob.sweep,
                             style.surfaces.control_edge,
                         ));
                         // At least a short cap, so a knob at its minimum
@@ -328,20 +332,20 @@ impl ControlGeometry {
                         if !dimmed {
                             arcs.push(ArcShape::new(
                                 centre,
-                                KNOB_RADIUS,
-                                2.5,
-                                KNOB_START,
-                                KNOB_SWEEP * t.max(KNOB_START_CAP),
+                                knob.radius,
+                                knob.arc,
+                                knob.start,
+                                knob.sweep * t.max(knob.start_cap),
                                 style.roles.value,
                             ));
                         }
                         if let ModulationMark::Range { low, high } = modulation {
                             arcs.push(ArcShape::new(
                                 centre,
-                                RANGE_RADIUS,
-                                1.5,
-                                KNOB_START + KNOB_SWEEP * low,
-                                KNOB_SWEEP * (high - low),
+                                knob.range_radius,
+                                knob.range_arc,
+                                knob.start + knob.sweep * low,
+                                knob.sweep * (high - low),
                                 style.roles.assignment,
                             ));
                         }
@@ -351,17 +355,19 @@ impl ControlGeometry {
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
                             shapes.push(ghost_mark(live_dot_centre(centre, ghost), style));
                         }
+                        // The body, recessed, and an orange pointer from near
+                        // the centre to the body's edge at the value's angle:
+                        // the angle marks the value, so its place never
+                        // rests on colour (visual-system.md, Knobs).
                         shapes.push(circle(
                             centre,
-                            6.5,
-                            style.surfaces.control_body,
-                            style.surfaces.tile_edge,
-                            1.0,
+                            knob.body,
+                            style.surfaces.knob_body,
+                            Color::TRANSPARENT,
+                            0.0,
                         ));
                         if !dimmed {
-                            let angle = KNOB_START + KNOB_SWEEP * t;
-                            let tip = Point::new(centre.x + 4.0 * angle.sin(), centre.y - 4.0 * angle.cos());
-                            shapes.push(circle(tip, 1.5, style.surfaces.text, Color::TRANSPARENT, 0.0));
+                            shapes.push(knob_pointer(centre, knob.start + knob.sweep * t, style));
                         }
                     }
                     WidgetViewKind::Fader { vertical, .. } => {
@@ -418,10 +424,12 @@ impl ControlGeometry {
                             position.clamp(0.0, 1.0),
                             second.map_or(0.0, |s| s.position.clamp(0.0, 1.0)),
                         );
+                        // A control a player drags has a recessed body, as a
+                        // knob does (visual-system.md, Surfaces).
                         shapes.push(Shape::new(
                             area,
                             3.0,
-                            style.surfaces.control_body,
+                            style.surfaces.knob_body,
                             style.surfaces.control_edge,
                             1.0,
                         ));
@@ -1593,6 +1601,21 @@ pub(crate) fn segment_at(rect: Rect, count: usize, point: Point) -> Option<usize
 pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {
     let row = ((point.y - rect.y) / GRID).floor() as isize - 1;
     (row >= 0 && (row as usize) < options).then_some(row as usize)
+}
+
+/// A knob's pointer at `angle`, clockwise from the top: a box
+/// `canvas.knob.pointer` wide from `pointer_from` out to the body's edge,
+/// turned to the angle, in the value orange.
+pub(crate) fn knob_pointer(centre: Point, angle: f32, style: &Style) -> Shape {
+    let knob = &style.canvas.knob;
+    let length = knob.body - knob.pointer_from;
+    let middle = knob.pointer_from + length * 0.5;
+    let at = Point::new(centre.x + middle * angle.sin(), centre.y - middle * angle.cos());
+    let rect = Rect::new(
+        Point::new(at.x - knob.pointer * 0.5, at.y - length * 0.5),
+        Size::new(knob.pointer, length),
+    );
+    Shape::new(rect, knob.pointer * 0.5, style.roles.value, Color::TRANSPARENT, 0.0).turned(angle)
 }
 
 fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: f32) -> Shape {

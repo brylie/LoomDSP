@@ -356,6 +356,11 @@ impl Custom<App> for CanvasElement {
         for event in reaction.events {
             out.send(Message::Canvas(event));
         }
+        // A press on the canvas is the pointer's: a tile it selects shows
+        // its edge and no focus ring.
+        if press && reaction.taken {
+            out.send(Message::CanvasPressed);
+        }
         if reaction.redraw {
             out.redraw();
         }
@@ -654,11 +659,23 @@ impl App {
         })
     }
 
+    /// The tile the keyboard focus is on: the one selected tile, reached by
+    /// a key or a screen reader, while the canvas holds the runtime's focus
+    /// and no port of it is followed. A control on it that has the focus
+    /// takes the ring itself (one ring at a time), which the canvas sees.
+    pub(crate) fn focused_tile(&self) -> Option<u32> {
+        let tile = self.session.keyboard_tile?;
+        let mut selected = self.session.selection.iter();
+        let only = matches!((selected.next(), selected.next()), (Some(&id), None) if id == tile);
+        (only && self.canvas_has_focus() && self.session.outline.focus_port.is_none()).then_some(tile)
+    }
+
     /// The canvas's model: what it shows now, built from the app's state.
     pub(crate) fn canvas_model(&self) -> CanvasModel<'_> {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
         let mut model = CanvasModel::new(&self.session.scene, &self.session.selection)
+            .focused_tile(self.focused_tile())
             .display_scale(self.window_scale)
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())

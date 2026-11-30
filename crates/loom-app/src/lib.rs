@@ -501,6 +501,9 @@ enum Message {
     /// node focuses it (`canvas::CanvasElement::focus_inner`; ui-layer.md,
     /// section 9, rule 6).
     FocusCanvasPart(loom_ui_core::UiId),
+    /// The pointer pressed on the canvas, which took the press: the tile
+    /// it selects is the pointer's, so it shows no focus ring.
+    CanvasPressed,
     /// Up, Down, Home, or End in the cable picker's list, which takes
     /// them before its scroll: the highlight and the focus move to item
     /// `to` (row 3d).
@@ -856,6 +859,7 @@ impl Message {
             | Self::MenuMove { .. }
             | Self::FocusStep { .. }
             | Self::FocusCanvasPart(_)
+            | Self::CanvasPressed
             | Self::SliderReleased
             | Self::Matrix(_)
             | Self::Preferences(_)
@@ -1857,6 +1861,7 @@ impl App {
             }
             Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
             Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
+            Message::CanvasPressed => self.session.keyboard_tile = None,
             Message::MenuMove { to } => self.menu_move(to),
             Message::ToolbarFocus(stop) => self.toolbar_focus(stop),
             Message::Canvas(CanvasEvent::Paste { world }) => {
@@ -2207,6 +2212,7 @@ impl App {
             | Message::ToolbarFocus(_)
             | Message::MenuTab { .. }
             | Message::FocusCanvasPart(_)
+            | Message::CanvasPressed
             | Message::MenuMove { .. }
             | Message::FocusStep { .. }
             | Message::FocusMoved(_)

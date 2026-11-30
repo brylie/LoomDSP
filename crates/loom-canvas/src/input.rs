@@ -102,6 +102,11 @@ type TypedCheck<'a> = Box<dyn Fn(u32, usize, &str) -> Result<(), String> + 'a>;
 pub struct CanvasModel<'a> {
     pub(crate) scene: &'a Scene,
     selection: &'a BTreeSet<u32>,
+    /// The cables drawn selected, by index in the scene. See
+    /// [`CanvasModel::selected_cables`].
+    selected_cables: &'a [usize],
+    /// The tile the keyboard focus is on. See [`CanvasModel::focused_tile`].
+    focused_tile: Option<u32>,
     pub(crate) values: Option<&'a PanelValues>,
     pub(crate) traces: Option<&'a ScopeTraces>,
     /// Outputs that currently carry a signal; their cable inputs follow.
@@ -153,6 +158,8 @@ pub struct CanvasModel<'a> {
 pub struct DrawKey {
     scene: (u64, u64),
     selection: Vec<u32>,
+    selected_cables: Vec<usize>,
+    focused_tile: Option<u32>,
     values: Option<u64>,
     traces: Option<u64>,
     activity: Vec<(u32, usize)>,
@@ -365,6 +372,8 @@ impl<'a> CanvasModel<'a> {
         Self {
             scene,
             selection,
+            selected_cables: &[],
+            focused_tile: None,
             values: None,
             traces: None,
             activity: Vec::new(),
@@ -400,6 +409,8 @@ impl<'a> CanvasModel<'a> {
         let Self {
             scene,
             selection,
+            selected_cables,
+            focused_tile,
             values,
             traces,
             activity,
@@ -427,6 +438,8 @@ impl<'a> CanvasModel<'a> {
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
             selection: selection.iter().copied().collect(),
+            selected_cables: selected_cables.to_vec(),
+            focused_tile: *focused_tile,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
             activity: activity.clone(),
@@ -540,6 +553,24 @@ impl<'a> CanvasModel<'a> {
     /// Sets live port activity without changing the scene's GPU geometry.
     pub fn activity(mut self, outputs: impl IntoIterator<Item = (u32, usize)>) -> Self {
         self.activity = outputs.into_iter().collect();
+        self
+    }
+
+    /// The cables drawn selected, by their index in the scene: each with a
+    /// white edge along its length (visual-system.md, Selection and focus).
+    /// No gesture selects a cable in M2.5, so the app names none.
+    pub fn selected_cables(mut self, cables: &'a [usize]) -> Self {
+        self.selected_cables = cables;
+        self
+    }
+
+    /// The tile the keyboard focus is on, which draws the focus ring
+    /// outside its white edge. The app sets it when a key or a screen
+    /// reader reached the one selected tile, and clears it on a pointer
+    /// press, so a tile selected by the pointer shows its edge and no ring
+    /// (visual-system.md, Selection and focus, When each shows).
+    pub fn focused_tile(mut self, tile: Option<u32>) -> Self {
+        self.focused_tile = tile;
         self
     }
 

@@ -64,6 +64,11 @@ pub(crate) struct PatchSession {
     /// Saved tile dimensions in grid units, keyed by module ID.
     pub(crate) sizes: BTreeMap<u32, (u8, u8)>,
     pub(crate) selection: BTreeSet<u32>,
+    /// The tile a key or a screen reader selected, which shows the focus
+    /// ring outside its white edge while it holds the canvas's keys; a
+    /// pointer press on the canvas clears it (visual-system.md, Selection
+    /// and focus, When each shows).
+    pub(crate) keyboard_tile: Option<u32>,
     /// The patch's file, title, and saved state.
     pub(crate) document: document::Document,
     /// Patch info's fields being typed in (`docs/design/patch-metadata.md`).
@@ -255,6 +260,7 @@ impl PatchSession {
             unknown_positions,
             sizes,
             selection: BTreeSet::new(),
+            keyboard_tile: None,
             document: document::Document::new(info, file, stamp, notes),
             patch_info: patch_info::State::new(&Metadata::default()),
             edits: edits::Edits::default(),

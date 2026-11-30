@@ -78,15 +78,10 @@ impl TransportSignal {
     }
 }
 
-/// How a port marker is drawn. Shape is a second cue next to colour, so
-/// signal types do not rely on colour alone (NFR-UX-03).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PortShape {
-    /// A circle.
-    Round,
-    /// A square with slightly rounded corners.
-    Square,
-}
+/// How a port's jack is drawn: the second cue of its signal type, after its
+/// colour, so signal types do not rely on colour alone (NFR-UX-03,
+/// ADR-0052, rule 2). The style gives each shape its sizes.
+pub use loom_style::JackShape as PortShape;
 
 /// The extra text that shows when the pointer rests on a port or control
 /// (panels.md, Labels and hover text). Its first line is the label.
@@ -102,6 +97,11 @@ pub struct HoverText {
     /// or what a surface control moves inside ("Controls Filter › Cutoff")
     /// (sub-patches.md, Exposing).
     pub note: Option<String>,
+    /// On a port: what it carries and whether it is connected, and for an
+    /// unconnected input what it reads ("Audio input. Not connected, reads
+    /// 0."), so the words match the jack's shape and fill
+    /// (visual-system.md, Jacks).
+    pub connection: Option<String>,
 }
 
 impl HoverText {
@@ -113,6 +113,7 @@ impl HoverText {
             description: description.to_string(),
             name: (!name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
             note: None,
+            connection: None,
         }
     }
 }
@@ -981,6 +982,15 @@ impl Scene {
     /// One module by ID.
     pub fn module(&self, id: u32) -> Option<&ModuleView> {
         self.index.get(&id).map(|&i| &self.modules[i])
+    }
+
+    /// Every port a cable touches, as (module, output, index): the patched
+    /// ports, which draw their jacks filled (ADR-0052, rule 3).
+    pub fn patched_ports(&self) -> std::collections::HashSet<(u32, bool, usize)> {
+        self.cables
+            .iter()
+            .flat_map(|cable| [(cable.from.0, true, cable.from.1), (cable.to.0, false, cable.to.1)])
+            .collect()
     }
 
     /// Moves modules by a world offset.

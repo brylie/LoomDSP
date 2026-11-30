@@ -207,3 +207,18 @@ fn layers_map_to_their_steps_past_a_layer_clipped_away() {
     assert_eq!(plan.layer_steps[list.layer_count()], 3);
     assert_eq!(plan.steps.len(), 3);
 }
+
+/// A turned box keeps its place, size, colours, and radius and carries its
+/// angle to the shape stage, which turns it about its centre; a box built
+/// plainly is not turned.
+#[test]
+fn a_turned_box_carries_its_angle() {
+    let rect = Rect::new(Point::new(1.0, 2.0), Size::new(9.8, 9.8));
+    let plain = Shape::new(rect, 1.0, Color::WHITE, Color::BLACK, 2.0);
+    assert_eq!(plain.angle(), 0.0);
+    let turned = plain.turned(std::f32::consts::FRAC_PI_4);
+    assert_eq!(turned.angle(), std::f32::consts::FRAC_PI_4);
+    assert_eq!(turned.rect(), plain.rect());
+    assert_eq!((turned.fill(), turned.border()), (plain.fill(), plain.border()));
+    assert_eq!((turned.radius(), turned.border_width()), (1.0, 2.0));
+}

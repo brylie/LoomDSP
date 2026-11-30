@@ -441,6 +441,10 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
+        // What a port carries and whether it is connected.
+        if let Some(connection) = &hover.connection {
+            lines.push(line(connection, HOVER_TEXT_PX, self.style.surfaces.text, regular));
+        }
         // What a control stands for across a sub-patch boundary
         // (sub-patches.md, Exposing).
         if let Some(note) = &hover.note {

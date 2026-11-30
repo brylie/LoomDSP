@@ -2,7 +2,7 @@
 
 use crate::camera::Camera;
 use crate::controls::ControlGeometry;
-use crate::scene::{CLOCK_MARK_RADIUS, ModuleView, PORT_RADIUS, PortShape, Scene};
+use crate::scene::{CLOCK_MARK_RADIUS, ModuleView, PortShape, Scene};
 use crate::stats::{self, Counter};
 use crate::tile_text::{self, TextKind};
 use crate::trace::{Segment, TraceGeometry};
@@ -14,23 +14,48 @@ use loom_ui::paint::{
 use loom_ui_core::{Color, Point, Rect, Size};
 
 /// Corner radius of tiles, in world units.
-const TILE_RADIUS: f32 = 5.0;
+pub(crate) const TILE_RADIUS: f32 = 5.0;
 /// Cable width, in world units.
 pub(crate) const CABLE_WIDTH: f32 = 2.4;
 /// Thinnest a cable is drawn, in physical pixels.
 pub(crate) const CABLE_MIN_PX: f32 = 1.2;
 
-/// A circle or square port marker centred on a point.
-fn marker(centre: Point, radius: f32, shape: PortShape, fill: Color, border: Color, border_width: f32) -> Shape {
-    let rect = Rect::new(
-        Point::new(centre.x - radius, centre.y - radius),
-        Size::new(radius * 2.0, radius * 2.0),
-    );
-    let corner = match shape {
-        PortShape::Round => radius,
-        PortShape::Square => radius * 0.3,
+/// The boxes of a jack at `centre` (visual-system.md, How a jack is drawn):
+/// its shape's box at its outside size, stroke included, with a border in
+/// `colour`, filled in it when `patched`; and Phase's hand, in the jack's
+/// colour on a hollow jack and the tile's on a filled one. The diamond is a
+/// square turned a quarter of a half turn.
+pub(crate) fn jack(centre: Point, shape: PortShape, colour: Color, patched: bool, style: &Style) -> Vec<Shape> {
+    let tokens = &style.canvas.jack;
+    let (width, height) = match shape {
+        PortShape::Diamond => (style.diamond_side(), style.diamond_side()),
+        _ => style.jack_size(shape),
     };
-    Shape::new(rect, corner, fill, border, border_width)
+    let rect = Rect::new(
+        Point::new(centre.x - width * 0.5, centre.y - height * 0.5),
+        Size::new(width, height),
+    );
+    let fill = if patched { colour } else { Color::TRANSPARENT };
+    let (radius, angle) = match shape {
+        PortShape::Circle | PortShape::PhaseRing => (width * 0.5, 0.0),
+        PortShape::Pill => (width.min(height) * 0.5, 0.0),
+        PortShape::Square => (tokens.corner, 0.0),
+        PortShape::Diamond => (tokens.corner, std::f32::consts::FRAC_PI_4),
+    };
+    let mut boxes = vec![Shape::new(rect, radius, fill, colour, tokens.stroke).turned(angle)];
+    if shape == PortShape::PhaseRing {
+        // From half the hand's width below the centre to the outline's
+        // inner edge above it.
+        let top = centre.y - (height * 0.5 - tokens.stroke);
+        let bottom = centre.y + tokens.hand * 0.5;
+        let hand = Rect::new(
+            Point::new(centre.x - tokens.hand * 0.5, top),
+            Size::new(tokens.hand, bottom - top),
+        );
+        let ink = if patched { style.surfaces.tile } else { colour };
+        boxes.push(Shape::new(hand, tokens.hand * 0.5, ink, Color::TRANSPARENT, 0.0));
+    }
+    boxes
 }
 
 /// Part of a ring, for knobs. Its quad covers only the ring, so the
@@ -118,6 +143,31 @@ impl Cable {
         self.params[0] *= 0.5;
         self.params[2] *= 0.5;
         self
+    }
+
+    /// The same curve drawn `extra` logical pixels wider on screen, `extra`
+    /// split between its two sides, at `zoom` on a display of `scale`
+    /// physical pixels per logical one: a strip under a selected cable.
+    pub(crate) fn widened(mut self, extra: f32, zoom: f32, scale: f32) -> Self {
+        let on_screen = (self.params[0] * zoom).max(self.params[2] / scale.max(f32::MIN_POSITIVE));
+        self.params[0] = (on_screen + extra) / zoom;
+        self.params[2] = 0.0;
+        self
+    }
+
+    /// The same curve as a solid strip in `colour`, with no dash.
+    pub(crate) fn solid(mut self, colour: Color) -> Self {
+        self.colour_from = packed(colour);
+        self.colour_to = packed(colour);
+        self.params[1] = 0.0;
+        self
+    }
+
+    /// The width in world units, and the thinnest it is drawn, in physical
+    /// pixels.
+    #[cfg(test)]
+    pub fn widths(&self) -> (f32, f32) {
+        (self.params[0], self.params[2])
     }
 
     /// Draws the cable at full opacity, in front of the tiles.
@@ -259,6 +309,7 @@ impl Geometry {
             ));
         }
 
+        let patched = scene.patched_ports();
         let ports: usize = scene.modules().iter().map(|m| m.inputs.len() + m.outputs.len()).sum();
         let mut shapes = Vec::with_capacity(scene.modules().len() * 3 + ports);
         let mut markers = Vec::with_capacity(ports);
@@ -328,17 +379,18 @@ impl Geometry {
                         .enumerate()
                         .map(|(i, p)| (module.output_position(i), p, true, i)),
                 );
-            for (centre, port, _, _) in module_ports {
-                // Activity fills connected ports from a separate buffer.
-                // The scene's marker remains an outline while silent.
-                markers.push(marker(
-                    centre,
-                    PORT_RADIUS,
-                    port.shape,
-                    style.surfaces.tile,
-                    style.signal(port.signal),
-                    1.6,
-                ));
+            for (centre, port, output, index) in module_ports {
+                // Filled when patched, hollow when not: whether a port is
+                // patched comes from its cables, so it changes only with
+                // them. A port of an unknown module has no type: a hollow
+                // circle in dim text (visual-system.md, Jacks).
+                let patched = patched.contains(&(module.id, output, index));
+                let drawn = if module.unknown {
+                    jack(centre, PortShape::Circle, style.surfaces.text_dim, false, style)
+                } else {
+                    jack(centre, port.shape, style.signal(port.signal), patched, style)
+                };
+                markers.extend(drawn);
             }
             // Assignment count badges sit with the markers, over the
             // cables. Their numbers are text.
