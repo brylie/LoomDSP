@@ -18,7 +18,7 @@
 
 use crate::element::{Element, Length};
 use crate::layout::Layout;
-use loom_ui_core::{Color, Point, Rect, Size, TextMeasure, TextStyle, UiId, Weight};
+use loom_ui_core::{Color, Point, Rect, Size, TextMeasure, TextStyle, UiId};
 
 /// How hover text looks: the app fills it from its style tokens
 /// ([`App::hint_style`](crate::App::hint_style)), as it fills
@@ -43,28 +43,6 @@ pub struct HintStyle {
     pub max_width: f32,
     /// The room between the box and its element.
     pub gap: f32,
-}
-
-impl Default for HintStyle {
-    /// Dark grey on light grey, 12 px text, 6 px padding, at most 480 wide:
-    /// readable, so an app that sets nothing still shows its hover text.
-    fn default() -> Self {
-        Self {
-            text: TextStyle {
-                size: 12.0,
-                line_height: 1.3,
-                weight: Weight::Regular,
-            },
-            colour: Color::rgb(0.1, 0.1, 0.1),
-            background: Color::rgb(0.95, 0.95, 0.95),
-            border: Color::rgb(0.6, 0.6, 0.6),
-            border_width: 1.0,
-            radius: 4.0,
-            padding: 6.0,
-            max_width: 480.0,
-            gap: 2.0,
-        }
-    }
 }
 
 /// What the runtime keeps between frames to choose the hover text. Which

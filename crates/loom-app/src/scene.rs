@@ -11,6 +11,7 @@ use loom_core::{
     SignalType, WidgetKind,
 };
 use loom_patch::{Direction, End, Hierarchy, ModulePath, Tile};
+use loom_style::SignalRole;
 use loom_ui_core::{Color, Point};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -21,10 +22,18 @@ const SHAPE_SEGMENTS: usize = 128;
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
 
-/// Port and cable colour for a signal type (ADR-0007).
-pub fn signal_colour(signal: SignalType) -> Color {
-    let [r, g, b] = signal.colour();
-    Color::rgb8(r, g, b)
+/// The role of a signal type (ADR-0007, ADR-0052): the scene's ports and
+/// cables hold it, and the canvas draws it in the role's colour from the
+/// style definition (ADR-0054). A trigger is a Gate port and a level a
+/// Modulation port, so five types make five roles.
+pub fn signal_role(signal: SignalType) -> SignalRole {
+    match signal {
+        SignalType::Audio => SignalRole::Audio,
+        SignalType::Modulation => SignalRole::Modulation,
+        SignalType::Pitch => SignalRole::Pitch,
+        SignalType::Gate => SignalRole::Gate,
+        SignalType::Phase => SignalRole::Phase,
+    }
 }
 
 /// Marker shape for a signal type. Pitch and gate are square, so they differ
@@ -39,7 +48,7 @@ fn signal_shape(signal: SignalType) -> PortShape {
 /// Header colour of a module's family, from the shared palette
 /// (ADR-0029, visual-system.md, Module families).
 pub fn family_colour(family: loom_core::Family) -> Color {
-    loom_canvas::Palette::default().families[family.index()]
+    loom_style::DARK.swatch(family.index())
 }
 
 fn port_view(spec: &PortSpec, width: loom_core::Width) -> PortView {
@@ -53,7 +62,7 @@ fn port_view(spec: &PortSpec, width: loom_core::Width) -> PortView {
     PortView {
         label: spec.label.to_string(),
         hover,
-        colour: signal_colour(spec.signal),
+        signal: signal_role(spec.signal),
         shape: signal_shape(spec.signal),
         badge: 0,
         follows_transport: None,
@@ -1129,7 +1138,7 @@ pub fn build_with_clock(
                 let port = |name: &str| PortView {
                     label: name.to_string(),
                     hover: HoverText::new(name, "Not known to this version of LoomDSP", name),
-                    colour: signal_colour(SignalType::Modulation),
+                    signal: signal_role(SignalType::Modulation),
                     shape: PortShape::Round,
                     badge: 0,
                     follows_transport: None,
@@ -1221,7 +1230,7 @@ pub fn build_with_clock(
     let tile_port = |name: &str, signal: SignalType, description: &str| PortView {
         label: name.to_string(),
         hover: HoverText::new(name, description, name),
-        colour: signal_colour(signal),
+        signal: signal_role(signal),
         shape: signal_shape(signal),
         badge: 0,
         follows_transport: None,
@@ -1337,7 +1346,7 @@ pub fn build_with_clock(
                 let role_port = |port: &loom_core::RolePort, into: bool| PortView {
                     label: port.label.to_string(),
                     hover: HoverText::new(port.label, port.description, port.name),
-                    colour: signal_colour(port.signal),
+                    signal: signal_role(port.signal),
                     shape: signal_shape(port.signal),
                     badge: if into {
                         0
@@ -1488,8 +1497,8 @@ pub fn build_with_clock(
             Some(CableView {
                 from: (from_id, from_index),
                 to: (to_id, to_index),
-                colour_from: signal_colour(from_signal),
-                colour_to: signal_colour(to_signal),
+                signal_from: signal_role(from_signal),
+                signal_to: signal_role(to_signal),
                 width: {
                     let width = width_from(&cable.from);
                     match (width.voices > 1, width.sides == 2) {

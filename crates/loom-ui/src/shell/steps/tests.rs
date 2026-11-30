@@ -21,6 +21,10 @@ struct Counter {
 }
 
 impl App for Counter {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = u32;
 
     fn update(&mut self, message: u32, _cx: &Context<'_, u32>) -> Effects<u32> {

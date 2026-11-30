@@ -103,6 +103,26 @@ struct Example {
 }
 
 impl App for Example {
+    /// This example is a host of its own, not LoomDSP, so it writes its own
+    /// hover text look: dark text on a light box.
+    fn hint_style(&self) -> loom_ui::HintStyle {
+        loom_ui::HintStyle {
+            text: loom_ui_core::TextStyle {
+                size: 12.0,
+                line_height: 1.3,
+                weight: loom_ui_core::Weight::Regular,
+            },
+            colour: loom_ui_core::Color::rgb(0.1, 0.1, 0.1),
+            background: loom_ui_core::Color::rgb(0.95, 0.95, 0.95),
+            border: loom_ui_core::Color::rgb(0.6, 0.6, 0.6),
+            border_width: 1.0,
+            radius: 4.0,
+            padding: 6.0,
+            max_width: 480.0,
+            gap: 2.0,
+        }
+    }
+
     type Message = Message;
 
     fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {

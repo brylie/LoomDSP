@@ -1,0 +1,167 @@
+use super::*;
+use std::collections::BTreeMap;
+
+/// Every token's path, kind, and value, in the order the walk meets them.
+fn tokens(style: &Style) -> Vec<(String, Kind, Value)> {
+    let mut all = Vec::new();
+    style.visit(|path, kind, value| all.push((path.to_string(), kind, value)));
+    all
+}
+
+/// The walk reaches every token of every group: the count of tokens under
+/// each group's path equals the count the macro gives the group, an empty
+/// group included, and the whole walk equals the style's count.
+#[test]
+fn the_walk_reaches_every_field_of_every_group() {
+    let mut walked: BTreeMap<String, usize> = BTreeMap::new();
+    for (path, _, _) in tokens(&DARK) {
+        let group = path.split('.').next().unwrap().to_owned();
+        *walked.entry(group).or_default() += 1;
+    }
+    let expected = [
+        ("roles", Roles::LEAVES),
+        ("surfaces", Surfaces::LEAVES),
+        ("canvas", Canvas::LEAVES),
+        ("chrome", Chrome::LEAVES),
+        ("buttons", Buttons::LEAVES),
+        ("swatches", Swatches::LEAVES),
+        ("type_scale", TypeScale::LEAVES),
+        ("faces", Faces::LEAVES),
+        ("icons", Icons::LEAVES),
+    ];
+    for (group, leaves) in expected {
+        assert_eq!(walked.get(group).copied().unwrap_or(0), leaves, "{group}");
+    }
+    assert_eq!(tokens(&DARK).len(), Style::LEAVES);
+    assert_eq!(Faces::LEAVES, 0, "an empty group has no token");
+    assert_eq!(walked.get("faces"), None, "and the walk meets none");
+}
+
+/// Each token has one path, made of its group and field joined by dots,
+/// and the kinds of a few known tokens are as the visual system lists.
+#[test]
+fn every_token_has_one_path_and_a_kind() {
+    let all = tokens(&DARK);
+    let mut seen = std::collections::BTreeSet::new();
+    for (path, _, _) in &all {
+        assert!(seen.insert(path.clone()), "{path} twice");
+        assert!(!path.is_empty() && !path.contains(".."), "{path}");
+    }
+    let kind = |want: &str| all.iter().find(|(p, _, _)| p == want).map(|(_, k, _)| *k);
+    assert_eq!(kind("roles.audio"), Some(Kind::Colour));
+    assert_eq!(kind("surfaces.tile"), Some(Kind::Colour));
+    assert_eq!(kind("type_scale.small"), Some(Kind::Size));
+    assert_eq!(kind("type_scale.line_height"), Some(Kind::Ratio));
+    assert_eq!(kind("chrome.focus.width"), Some(Kind::Stroke));
+    assert_eq!(kind("chrome.focus.gap"), Some(Kind::Spacing));
+    assert_eq!(kind("swatches.base.red"), Some(Kind::Colour));
+    assert_eq!(kind("buttons.plain.normal.fill"), Some(Kind::Colour));
+    assert_eq!(kind("canvas.cable_dim"), Some(Kind::Ratio));
+}
+
+/// The fingerprint is the same for equal styles and moves when any one
+/// token does, a colour or a number.
+#[test]
+fn the_fingerprint_moves_with_any_token() {
+    assert_eq!(DARK.fingerprint(), DARK.clone().fingerprint());
+    let mut colour = DARK;
+    colour.roles.audio.r = 0.0;
+    let mut number = DARK;
+    number.canvas.cable_dim = 0.5;
+    let mut deep = DARK;
+    deep.buttons.plain.off.text.b = 0.0;
+    for changed in [colour, number, deep] {
+        assert_ne!(changed.fingerprint(), DARK.fingerprint());
+    }
+}
+
+/// `Style::default` is the dark theme.
+#[test]
+fn the_default_style_is_dark() {
+    assert_eq!(Style::default(), DARK);
+}
+
+/// Every dependency a `Cargo.toml` names, in any dependency table: plain,
+/// build, dev, or a target's, as `name = ...` lines or as a
+/// `[dependencies.<name>]` table of their own.
+fn dependencies_in(manifest: &str) -> Vec<String> {
+    let mut table = String::new();
+    let mut names = Vec::new();
+    for line in manifest.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix('[') {
+            table = rest.trim_end_matches(']').trim().to_owned();
+            // `[dependencies.loom-ui]` or `[target.'cfg(unix)'.dependencies.loom-ui]`.
+            for kind in ["dependencies.", "build-dependencies.", "dev-dependencies."] {
+                if let Some((_, name)) = table.split_once(kind) {
+                    names.push(name.to_owned());
+                }
+            }
+            continue;
+        }
+        let in_list = ["dependencies", "build-dependencies", "dev-dependencies"]
+            .iter()
+            .any(|kind| table == *kind || table.ends_with(&format!(".{kind}")));
+        if in_list {
+            let name = line.split(['=', '.', ' ']).next().unwrap().trim().to_owned();
+            names.push(name);
+        }
+    }
+    names
+}
+
+/// The dependencies a crate's `Cargo.toml` names.
+fn dependencies(crate_dir: &str) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(crate_dir)
+        .join("Cargo.toml");
+    dependencies_in(&std::fs::read_to_string(&path).expect("a Cargo.toml"))
+}
+
+/// `loom-style` depends on `loom-ui-core` alone, so it builds for the web,
+/// and the canvas and the app read it. That `loom-ui` does not depend on it
+/// is checked in `loom-ui`'s own purity test, which a change to `loom-ui`'s
+/// manifest runs (ADR-0051).
+#[test]
+fn the_definition_depends_on_loom_ui_core_alone() {
+    assert_eq!(dependencies("loom-style"), ["loom-ui-core"]);
+    assert!(!dependencies("loom-ui-core").iter().any(|d| d == "loom-style"));
+    assert!(dependencies("loom-canvas").iter().any(|d| d == "loom-style"));
+    assert!(dependencies("loom-app").iter().any(|d| d == "loom-style"));
+}
+
+/// The manifest reader finds a dependency in every table that can hold
+/// one, so a dependency cannot hide in a target table or a table of its
+/// own.
+#[test]
+fn every_dependency_table_is_read() {
+    let manifest = "\
+[package]
+name = \"x\"
+
+[dependencies]
+loom-ui-core.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = \"0.2\"
+
+[dependencies.loom-style]
+workspace = true
+
+[dev-dependencies]
+naga = { version = \"27\" }
+
+[build-dependencies]
+cc = \"1\"
+
+[lints]
+workspace = true
+";
+    assert_eq!(
+        dependencies_in(manifest),
+        ["loom-ui-core", "libc", "loom-style", "naga", "cc"]
+    );
+}

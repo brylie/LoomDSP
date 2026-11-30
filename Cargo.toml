@@ -13,6 +13,7 @@ members = [
     "crates/loom-cli",
     "crates/loom-ui-core",
     "crates/loom-ui",
+    "crates/loom-style",
     "crates/loom-canvas",
     "crates/loom-app",
 ]
@@ -45,6 +46,7 @@ loom-ui-core = { path = "crates/loom-ui-core", version = "0.1.0" }
 # pulls in no window toolkit. The app turns `shell` on.
 loom-ui = { path = "crates/loom-ui", version = "0.1.0", default-features = false }
 loom-canvas = { path = "crates/loom-canvas", version = "0.1.0" }
+loom-style = { path = "crates/loom-style", version = "0.1.0" }
 
 rtrb = "0.4"
 thiserror = "2"

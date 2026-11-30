@@ -2974,7 +2974,7 @@ fn rgba8(c: loom_ui_core::Color) -> [u8; 4] {
 
 /// The canvas background as RGB.
 fn canvas_background() -> [u8; 3] {
-    let c = rgba8(loom_canvas::Palette::default().background);
+    let c = rgba8(loom_style::DARK.surfaces.canvas);
     [c[0], c[1], c[2]]
 }
 

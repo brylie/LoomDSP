@@ -893,7 +893,7 @@ fn inside(at: Point, area: Rect) -> Point {
 
 /// A family tint that stays distinct on the browser's normal and highlighted rows.
 pub(crate) fn family_swatch(family: Family) -> loom_ui_core::Color {
-    loom_canvas::Palette::default().family_tint(family.index())
+    loom_style::DARK.swatch_tint(family.index())
 }
 
 pub(crate) mod access;

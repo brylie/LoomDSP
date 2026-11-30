@@ -386,6 +386,10 @@ impl Notes {
 }
 
 impl App for Notes {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Note;
 
     fn update(&mut self, message: Note, cx: &Context<'_, Note>) -> Effects<Note> {

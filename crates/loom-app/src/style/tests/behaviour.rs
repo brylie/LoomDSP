@@ -1,0 +1,242 @@
+//! The behaviour list (visual-system.md, The literal rule): the number
+//! constants in `loom-app`, `loom-canvas`, and `loom-ui` that are not
+//! style, each by its file and its name, with the reason a restyle cannot
+//! change it. Gestures, hit slop, the camera, measuring and signal
+//! thresholds, patch geometry in grid units, rendering details, and number
+//! tolerances are behaviour.
+//!
+//! A new behaviour constant joins in the change that adds it, with its
+//! reason, in its issue's block. An entry whose file no longer holds a
+//! constant of that name fails the literal test, so no name can linger
+//! after it moved or went.
+
+/// One behaviour constant: its file from the repository's root, its name,
+/// and why it is not style.
+pub(super) struct Behaviour {
+    /// The file that holds it.
+    pub(super) file: &'static str,
+    /// The constant's name.
+    pub(super) name: &'static str,
+    /// Why a restyle cannot change it.
+    pub(super) reason: &'static str,
+}
+
+/// An entry of the list.
+const fn behaviour(file: &'static str, name: &'static str, reason: &'static str) -> Behaviour {
+    Behaviour { file, name, reason }
+}
+
+/// Every behaviour constant, in blocks by the issue that listed it.
+pub(super) const BEHAVIOUR: &[Behaviour] = &[
+    // #942: the list as the literal rule found the code.
+    behaviour(
+        "crates/loom-app/src/bench.rs",
+        "MAX_SECONDS",
+        "the longest benchmark run, a guard against a typo",
+    ),
+    behaviour(
+        "crates/loom-app/src/clip.rs",
+        "CLIP",
+        "the level that would clip at the output: measuring",
+    ),
+    behaviour(
+        "crates/loom-app/src/clip.rs",
+        "STEP_RATIO",
+        "how far a peak rises before the UI hears of it: measuring",
+    ),
+    behaviour(
+        "crates/loom-app/src/clipboard.rs",
+        "DUPLICATE_OFFSET",
+        "where a duplicate lands, in grid units: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/layout.rs",
+        "COLUMN_GAP",
+        "the automatic layout's room for cables, in grid units: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/layout.rs",
+        "GAP",
+        "the automatic layout's room between tiles, in grid units: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/live.rs",
+        "FLOOR_DB",
+        "the meters' floor: meter ballistics",
+    ),
+    behaviour(
+        "crates/loom-app/src/live.rs",
+        "RELEASE_PER_SECOND",
+        "how fast a meter falls: meter ballistics",
+    ),
+    behaviour(
+        "crates/loom-app/src/modes.rs",
+        "MEMBER_SPACING",
+        "where a row's members are placed in a patch: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/modulation.rs",
+        "DEFAULT_DEPTH",
+        "a new assignment's depth: what the patch does",
+    ),
+    behaviour(
+        "crates/loom-app/src/monitor.rs",
+        "ACTIVITY_THRESHOLD",
+        "the level a port counts as carrying signal: measuring",
+    ),
+    behaviour(
+        "crates/loom-app/src/monitor.rs",
+        "SCOPE_TOLERANCE",
+        "when a scope trace counts as unchanged: a number tolerance",
+    ),
+    behaviour(
+        "crates/loom-app/src/param.rs",
+        "FINE_SPAN",
+        "how fine a fine edit steps: a gesture",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "LOW_HZ",
+        "the spectrum's analysis range",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "HIGH_HZ",
+        "the spectrum's analysis range",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "FLOOR_DB",
+        "the spectrum's analysis floor",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "FALL_DB_PER_SECOND",
+        "how fast the spectrum falls: its ballistics",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "HOLD_SECONDS",
+        "how long a spectrum's peak holds: its ballistics",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "TILT_DB_PER_OCTAVE",
+        "the spectrum's analysis tilt",
+    ),
+    behaviour(
+        "crates/loom-app/src/spectrum.rs",
+        "TILT_PIVOT_HZ",
+        "the spectrum's analysis tilt",
+    ),
+    behaviour(
+        "crates/loom-app/src/xy.rs",
+        "LONGEST",
+        "the longest history an XY scope keeps: measuring",
+    ),
+    behaviour(
+        "crates/loom-app/src/xy.rs",
+        "STEPS",
+        "how finely an XY point is rounded, so a still signal draws the same trace: a number tolerance",
+    ),
+    behaviour(
+        "crates/loom-app/src/xy.rs",
+        "LARGEST",
+        "a finite value off every range: a number limit",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/camera.rs",
+        "MIN_ZOOM",
+        "the camera's zoom range",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/camera.rs",
+        "MAX_ZOOM",
+        "the camera's zoom range",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/camera.rs",
+        "FRAME_MARGIN",
+        "the room the camera keeps round a framed patch",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/camera.rs",
+        "REVEAL_MARGIN",
+        "the room the camera keeps round a part it reveals",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/canvas.wgsl",
+        "TAU",
+        "a number of geometry, not of style",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "MIN_THROW",
+        "a knob's drag throw for its whole range: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "MIN_PIXELS_PER_STEP",
+        "how far a drag moves a stepped control one step: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "ARROW_SHARE",
+        "an arrow key's step: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "ARROW_SHARE_FINE",
+        "a fine arrow key's step: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "DOUBLE_CLICK_SLOP",
+        "how far a double click may wander: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "CLICK_SLOP",
+        "how far a click may wander before it is a drag: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/paint.rs",
+        "BADGE_REACH",
+        "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/tile_text.rs",
+        "TOUCH",
+        "how far a shape may reach into text before it counts as overlapping: a number tolerance",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/trace.rs",
+        "SEAM",
+        "how far a history's column overlaps the next, so no seam shows: a rendering detail",
+    ),
+    behaviour(
+        "crates/loom-ui/src/paint/atlas.rs",
+        "BINS",
+        "the glyph atlas's subpixel positions: a rendering detail",
+    ),
+    behaviour(
+        "crates/loom-ui/src/pointer.rs",
+        "WHEEL_LINES",
+        "how far one wheel step scrolls: a gesture",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider.rs",
+        "DOUBLE_CLICK_SLOP",
+        "how far a double click may wander: hit slop",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider.rs",
+        "FINE_DRAG",
+        "how much finer a fine drag is: a gesture",
+    ),
+    behaviour(
+        "crates/loom-ui/src/slider.rs",
+        "SAME_POSITION",
+        "when two pointer positions count as one: a number tolerance",
+    ),
+];

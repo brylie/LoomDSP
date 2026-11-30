@@ -12,9 +12,9 @@ Propose a change as a token diff, by name, not as new values in a mockup. A toke
 
 | What | Where today | With M2.5 ([#942](https://github.com/brylie/LoomDSP/issues/942), Agreed at the plan sign-off) |
 |---|---|---|
-| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/loom-canvas/src/theme.rs` | `crates/loom-style`: the `surfaces`, `roles`, `canvas`, and `swatches` groups |
-| App colours, text sizes, button roles | `crates/loom-app/src/style.rs` | `crates/loom-style`: the `chrome`, `type_scale`, and `buttons` groups; `style.rs` keeps names for them |
-| Signal colours | `SignalType::colour` in `crates/loom-core/src/signal.rs` | `roles` in `crates/loom-style`, by role name; the app maps a signal type to its role ([ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)) |
+| Canvas colours: tile, text, value orange, modulation pink, lights, focus, warning, the 16 swatches | `crates/loom-style`: the `surfaces`, `roles`, `canvas`, and `swatches` groups, values under `src/dark/` | Done with #942 |
+| App colours, text sizes, button roles | `crates/loom-style`: the `chrome`, `type_scale`, and `buttons` groups; `crates/loom-app/src/style.rs` keeps names for them, and the chrome's other sizes until #948 | Colours and text sizes done with #942; the chrome's sizes with [#948](https://github.com/brylie/LoomDSP/issues/948) |
+| Signal colours | `roles` in `crates/loom-style`, by role name; the app maps a signal type to its role (`signal_role`, [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md)) | Done with #942 |
 | Port shapes | `signal_shape` in `crates/loom-app/src/scene.rs` | The same, with each shape's size a token under `canvas.jack` ([#943](https://github.com/brylie/LoomDSP/issues/943)) |
 | Family icons | None | `icons` in `crates/loom-style` ([#944](https://github.com/brylie/LoomDSP/issues/944)) |
 | The rules for all of them, with measured contrast | [Visual system](visual-system.md): type scale, button roles, role tokens, palette tokens, [the style definition](visual-system.md#the-style-definition) and its floors, [signal colours and shapes](visual-system.md#signal-colours-and-shapes), [module anatomy](visual-system.md#module-anatomy) | The same page |

@@ -547,8 +547,8 @@ impl CustomGpu<App> for CanvasElement {
             .drag
             .get_or_insert_with(|| CanvasRenderer::new(gpu.device, gpu.format));
         let relative = |point: Point| Point::new(point.x / line.zoom, point.y / line.zoom);
-        let cable =
-            loom_canvas::Cable::new(relative(line.start), relative(line.at), line.colour, line.colour, false).focused();
+        let colour = app.canvas_model().drawn_style().signal(line.signal);
+        let cable = loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, colour, false).focused();
         renderer.prepare_cable(gpu.device, gpu.queue, cable, line.zoom, gpu.target);
     }
 
@@ -570,7 +570,9 @@ impl CustomGpu<App> for CanvasElement {
 pub(crate) struct DragLine {
     pub(crate) start: Point,
     pub(crate) at: Point,
-    pub(crate) colour: loom_ui_core::Color,
+    /// The signal the dragged output carries, drawn in its colour from
+    /// the style the canvas draws with.
+    pub(crate) signal: loom_style::SignalRole,
     pub(crate) zoom: f32,
 }
 
@@ -647,7 +649,7 @@ impl App {
         Some(DragLine {
             start: drag.start,
             at,
-            colour: port.colour,
+            signal: port.signal,
             zoom: drag.zoom,
         })
     }

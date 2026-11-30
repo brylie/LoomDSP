@@ -39,7 +39,7 @@ fn scene(widgets: Vec<WidgetView>) -> Scene {
     let port = |label: &str| PortView {
         label: label.into(),
         hover: HoverText::default(),
-        colour: Color::WHITE,
+        signal: loom_style::SignalRole::Audio,
         shape: PortShape::Round,
         badge: 0,
         follows_transport: None,
@@ -206,7 +206,7 @@ fn a_focused_knob_paints_its_value_for_its_caption() {
             _ => None,
         })
         .unwrap();
-    assert_eq!(value.colour, model.palette.text);
+    assert_eq!(value.colour, model.style.surfaces.text);
 }
 
 /// A focused knob that went inert, such as one bound to a slot whose part
@@ -334,7 +334,7 @@ fn a_typed_field_paints_its_box_text_caret_and_reason_in_order() {
         panic!("the field and the reason's box");
     };
     assert_eq!(field.border_width, 2.0);
-    assert_eq!(field.border, model.palette.warning);
+    assert_eq!(field.border, model.style.roles.warning);
     assert_eq!(layer[5].as_text(), Some("Not a number"));
     assert!(reason.rect.y > field.rect.y, "the reason is under the field");
 }

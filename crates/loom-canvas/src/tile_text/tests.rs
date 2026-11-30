@@ -6,7 +6,7 @@ fn port(label: &str) -> PortView {
     PortView {
         label: label.into(),
         hover: HoverText::default(),
-        colour: Color::WHITE,
+        signal: loom_style::SignalRole::Audio,
         shape: PortShape::Round,
         badge: 0,
         follows_transport: None,

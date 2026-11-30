@@ -7,8 +7,8 @@
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, Scene, WidgetViewKind};
-use crate::theme::Palette;
 use crate::trace::Segment;
+use loom_style::{MeterZone, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
@@ -274,8 +274,8 @@ impl PanelValues {
 /// GPU instances for every widget in a scene.
 #[derive(Debug, Default)]
 pub(crate) struct ControlGeometry {
-    /// The scene and value generations this was built from.
-    pub key: (u64, u64),
+    /// The scene and value generations and the style this was built from.
+    pub key: crate::gpu::BuildKey,
     /// Knob rings, drawn first.
     pub arcs: Vec<ArcShape>,
     /// Knob bodies and pointers, toggles, radio buttons, and lights.
@@ -286,7 +286,9 @@ pub(crate) struct ControlGeometry {
 }
 
 impl ControlGeometry {
-    pub fn build(scene: &Scene, values: &PanelValues, palette: &Palette) -> Self {
+    pub fn build<'s>(scene: &Scene, values: &PanelValues, style: impl Into<crate::gpu::Styled<'s>>) -> Self {
+        let styled = style.into();
+        let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::ControlBuilds);
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
@@ -303,11 +305,11 @@ impl ControlGeometry {
                 let modulation = values
                     .get(module.id, index)
                     .map_or(ModulationMark::None, |v| v.modulation);
-                if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, palette) {
+                if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, style) {
                     shapes.push(dot);
                 }
                 if widget.exposed {
-                    shapes.push(exposed_mark(rect, palette));
+                    shapes.push(exposed_mark(rect, style));
                 }
                 match &widget.kind {
                     WidgetViewKind::Knob { .. } => {
@@ -319,7 +321,7 @@ impl ControlGeometry {
                             2.5,
                             KNOB_START,
                             KNOB_SWEEP,
-                            palette.control_edge,
+                            style.surfaces.control_edge,
                         ));
                         // At least a short cap, so a knob at its minimum
                         // still reads as live (visual-system.md, Knobs).
@@ -330,7 +332,7 @@ impl ControlGeometry {
                                 2.5,
                                 KNOB_START,
                                 KNOB_SWEEP * t.max(KNOB_START_CAP),
-                                palette.control_value,
+                                style.roles.value,
                             ));
                         }
                         if let ModulationMark::Range { low, high } = modulation {
@@ -340,52 +342,70 @@ impl ControlGeometry {
                                 1.5,
                                 KNOB_START + KNOB_SWEEP * low,
                                 KNOB_SWEEP * (high - low),
-                                palette.modulation,
+                                style.roles.assignment,
                             ));
                         }
                         if let Some(live) = values.get(module.id, index).and_then(|v| v.live) {
-                            shapes.push(live_dot(centre, live, palette));
+                            shapes.push(live_dot(centre, live, style));
                         }
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
-                            shapes.push(ghost_mark(live_dot_centre(centre, ghost), palette));
+                            shapes.push(ghost_mark(live_dot_centre(centre, ghost), style));
                         }
-                        shapes.push(circle(centre, 6.5, palette.control_body, palette.tile_border, 1.0));
+                        shapes.push(circle(
+                            centre,
+                            6.5,
+                            style.surfaces.control_body,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                         if !dimmed {
                             let angle = KNOB_START + KNOB_SWEEP * t;
                             let tip = Point::new(centre.x + 4.0 * angle.sin(), centre.y - 4.0 * angle.cos());
-                            shapes.push(circle(tip, 1.5, palette.text, Color::TRANSPARENT, 0.0));
+                            shapes.push(circle(tip, 1.5, style.surfaces.text, Color::TRANSPARENT, 0.0));
                         }
                     }
                     WidgetViewKind::Fader { vertical, .. } => {
                         let t = position.clamp(0.0, 1.0);
                         let track = fader_track(rect, *vertical);
-                        shapes.push(Shape::new(track, 1.5, palette.control_edge, Color::TRANSPARENT, 0.0));
+                        shapes.push(Shape::new(
+                            track,
+                            1.5,
+                            style.surfaces.control_edge,
+                            Color::TRANSPARENT,
+                            0.0,
+                        ));
                         if !dimmed {
                             let filled = fader_span(track, *vertical, 0.0, t.max(KNOB_START_CAP));
-                            shapes.push(Shape::new(filled, 1.5, palette.control_value, Color::TRANSPARENT, 0.0));
+                            shapes.push(Shape::new(filled, 1.5, style.roles.value, Color::TRANSPARENT, 0.0));
                         }
                         if let ModulationMark::Range { low, high } = modulation {
                             shapes.push(Shape::new(
                                 fader_bar(rect, *vertical, low, high),
                                 1.0,
-                                palette.modulation,
+                                style.roles.assignment,
                                 Color::TRANSPARENT,
                                 0.0,
                             ));
                         }
                         if let Some(live) = values.get(module.id, index).and_then(|v| v.live) {
                             let at = fader_bar_point(rect, *vertical, live);
-                            shapes.push(circle(at, LIVE_RADIUS, palette.modulation, palette.text, 0.8));
+                            shapes.push(circle(
+                                at,
+                                LIVE_RADIUS,
+                                style.roles.assignment,
+                                style.surfaces.text,
+                                0.8,
+                            ));
                         }
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
-                            shapes.push(ghost_mark(fader_bar_point(rect, *vertical, ghost), palette));
+                            shapes.push(ghost_mark(fader_bar_point(rect, *vertical, ghost), style));
                         }
                         if !dimmed {
                             shapes.push(Shape::new(
                                 fader_handle(rect, *vertical, t),
                                 2.0,
-                                palette.control_body,
-                                palette.text,
+                                style.surfaces.control_body,
+                                style.surfaces.text,
                                 1.0,
                             ));
                         }
@@ -398,7 +418,13 @@ impl ControlGeometry {
                             position.clamp(0.0, 1.0),
                             second.map_or(0.0, |s| s.position.clamp(0.0, 1.0)),
                         );
-                        shapes.push(Shape::new(area, 3.0, palette.control_body, palette.control_edge, 1.0));
+                        shapes.push(Shape::new(
+                            area,
+                            3.0,
+                            style.surfaces.control_body,
+                            style.surfaces.control_edge,
+                            1.0,
+                        ));
                         let marks = [
                             (ControlPart::Main, modulation),
                             (
@@ -411,14 +437,14 @@ impl ControlGeometry {
                                 ModulationMark::Range { low, high } => shapes.push(Shape::new(
                                     xy_bar(area, part, low, high),
                                     1.0,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     Color::TRANSPARENT,
                                     0.0,
                                 )),
                                 ModulationMark::Dot => shapes.push(circle(
                                     xy_edge_point(area, part, 0.5),
                                     DOT_RADIUS,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     Color::TRANSPARENT,
                                     0.0,
                                 )),
@@ -426,7 +452,7 @@ impl ControlGeometry {
                                     xy_edge_point(area, part, 0.5),
                                     DOT_RADIUS,
                                     Color::TRANSPARENT,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     RING_WIDTH,
                                 )),
                                 ModulationMark::None => {}
@@ -435,13 +461,19 @@ impl ControlGeometry {
                         let live = (value.and_then(|v| v.live), second.and_then(|s| s.live));
                         if live.0.is_some() || live.1.is_some() {
                             let at = xy_point(area, live.0.unwrap_or(x), live.1.unwrap_or(y));
-                            shapes.push(circle(at, XY_POINT_RADIUS, Color::TRANSPARENT, palette.modulation, 1.2));
+                            shapes.push(circle(
+                                at,
+                                XY_POINT_RADIUS,
+                                Color::TRANSPARENT,
+                                style.roles.assignment,
+                                1.2,
+                            ));
                         }
                         shapes.push(circle(
                             xy_point(area, x, y),
                             XY_POINT_RADIUS,
-                            palette.control_value,
-                            palette.text,
+                            style.roles.value,
+                            style.surfaces.text,
                             1.0,
                         ));
                     }
@@ -452,11 +484,17 @@ impl ControlGeometry {
                         let low = position.clamp(0.0, 1.0);
                         let high = second.map_or(0.0, |s| s.position.clamp(0.0, 1.0));
                         let track = range_track(rect, vertical);
-                        shapes.push(Shape::new(track, 1.5, palette.control_edge, Color::TRANSPARENT, 0.0));
+                        shapes.push(Shape::new(
+                            track,
+                            1.5,
+                            style.surfaces.control_edge,
+                            Color::TRANSPARENT,
+                            0.0,
+                        ));
                         shapes.push(Shape::new(
                             fader_span(track, vertical, low.min(high), low.max(high)),
                             1.5,
-                            palette.control_value,
+                            style.roles.value,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -475,18 +513,22 @@ impl ControlGeometry {
                                 ModulationMark::Range { low, high } => shapes.push(Shape::new(
                                     range_bar(rect, vertical, part, low, high),
                                     1.0,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     Color::TRANSPARENT,
                                     0.0,
                                 )),
-                                ModulationMark::Dot => {
-                                    shapes.push(circle(centre, DOT_RADIUS, palette.modulation, Color::TRANSPARENT, 0.0))
-                                }
+                                ModulationMark::Dot => shapes.push(circle(
+                                    centre,
+                                    DOT_RADIUS,
+                                    style.roles.assignment,
+                                    Color::TRANSPARENT,
+                                    0.0,
+                                )),
                                 ModulationMark::Ring => shapes.push(circle(
                                     centre,
                                     DOT_RADIUS,
                                     Color::TRANSPARENT,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     RING_WIDTH,
                                 )),
                                 ModulationMark::None => {}
@@ -495,7 +537,7 @@ impl ControlGeometry {
                                 shapes.push(Shape::new(
                                     range_live_line(rect, vertical, live),
                                     0.0,
-                                    palette.modulation,
+                                    style.roles.assignment,
                                     Color::TRANSPARENT,
                                     0.0,
                                 ));
@@ -505,8 +547,8 @@ impl ControlGeometry {
                             shapes.push(Shape::new(
                                 range_handle(rect, vertical, at),
                                 2.0,
-                                palette.control_body,
-                                palette.text,
+                                style.surfaces.control_body,
+                                style.surfaces.text,
                                 1.0,
                             ));
                         }
@@ -515,17 +557,17 @@ impl ControlGeometry {
                         let on = position > 0.5;
                         let track = toggle_track(rect);
                         let fill = if on {
-                            palette.control_value
+                            style.roles.value
                         } else {
-                            palette.control_track
+                            style.surfaces.control_track
                         };
-                        let edge = if on { fill } else { palette.control_edge };
+                        let edge = if on { fill } else { style.surfaces.control_edge };
                         shapes.push(Shape::new(track, 5.5, fill, edge, 1.0));
                         let x = if on { track.x + track.width - 5.5 } else { track.x + 5.5 };
                         shapes.push(circle(
                             Point::new(x, track.y + 5.5),
                             4.0,
-                            if on { palette.background } else { palette.text },
+                            if on { style.surfaces.canvas } else { style.surfaces.text },
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -535,26 +577,26 @@ impl ControlGeometry {
                         for i in 0..options.len() {
                             let centre = radio_centre(rect, i);
                             let fill = if i == chosen {
-                                palette.control_value
+                                style.roles.value
                             } else {
-                                palette.tile
+                                style.surfaces.tile
                             };
-                            shapes.push(circle(centre, 3.5, fill, palette.control_edge, 1.2));
+                            shapes.push(circle(centre, 3.5, fill, style.surfaces.control_edge, 1.2));
                         }
                     }
                     WidgetViewKind::Segmented { options, .. } => {
                         let chosen = position.round() as usize;
                         for i in 0..options.len() {
                             let fill = if i == chosen {
-                                palette.control_value
+                                style.roles.value
                             } else {
-                                palette.control_body
+                                style.surfaces.control_body
                             };
                             shapes.push(Shape::new(
                                 segment_rect(rect, i, options.len()),
                                 3.0,
                                 fill,
-                                palette.control_edge,
+                                style.surfaces.control_edge,
                                 1.0,
                             ));
                         }
@@ -563,8 +605,8 @@ impl ControlGeometry {
                         shapes.push(Shape::new(
                             number_box(rect),
                             4.0,
-                            palette.control_body,
-                            palette.control_edge,
+                            style.surfaces.control_body,
+                            style.surfaces.control_edge,
                             1.0,
                         ));
                     }
@@ -573,8 +615,8 @@ impl ControlGeometry {
                         shapes.push(Shape::new(
                             number_box(rect),
                             3.0,
-                            palette.tile,
-                            palette.tile_border,
+                            style.surfaces.tile,
+                            style.surfaces.tile_edge,
                             1.0,
                         ));
                     }
@@ -583,8 +625,8 @@ impl ControlGeometry {
                         shapes.push(Shape::new(
                             box_rect,
                             4.0,
-                            palette.control_body,
-                            palette.control_edge,
+                            style.surfaces.control_body,
+                            style.surfaces.control_edge,
                             1.0,
                         ));
                         let arrow_x = box_rect.x + box_rect.width - 9.0;
@@ -595,7 +637,7 @@ impl ControlGeometry {
                                     Size::new(width, 1.4),
                                 ),
                                 0.5,
-                                palette.text_dim,
+                                style.surfaces.text_dim,
                                 Color::TRANSPARENT,
                                 0.0,
                             ));
@@ -603,17 +645,17 @@ impl ControlGeometry {
                     }
                     WidgetViewKind::Light => {
                         let b = position.clamp(0.0, 1.0);
-                        let fill = mix(palette.light_off, palette.light_on, b);
-                        shapes.push(circle(light_centre(rect), 5.0, fill, palette.tile_border, 1.0));
+                        let fill = style.light(b);
+                        shapes.push(circle(light_centre(rect), 5.0, fill, style.surfaces.tile_edge, 1.0));
                     }
                     WidgetViewKind::Button => {
                         let on = position > 0.5;
                         let fill = if on {
-                            palette.control_value
+                            style.roles.value
                         } else {
-                            palette.control_track
+                            style.surfaces.control_track
                         };
-                        let edge = if on { fill } else { palette.control_edge };
+                        let edge = if on { fill } else { style.surfaces.control_edge };
                         shapes.push(Shape::new(button_body(rect), 6.0, fill, edge, 1.0));
                     }
                     WidgetViewKind::Scope => {
@@ -621,39 +663,69 @@ impl ControlGeometry {
                         // own buffer (`trace.rs`), so a new trace never
                         // rebuilds these.
                         let area = crate::trace::trace_area(rect);
-                        shapes.push(Shape::new(area, 3.0, palette.background, palette.tile_border, 1.0));
+                        shapes.push(Shape::new(
+                            area,
+                            3.0,
+                            style.surfaces.canvas,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                         // The zero line: thick enough to see at 100% zoom, so
                         // a signal's offset can be judged.
                         let centre = Rect::new(Point::new(area.x, area.center_y() - 0.5), Size::new(area.width, 1.0));
-                        shapes.push(Shape::new(centre, 0.0, palette.tile_border, Color::TRANSPARENT, 0.0));
+                        shapes.push(Shape::new(
+                            centre,
+                            0.0,
+                            style.surfaces.tile_edge,
+                            Color::TRANSPARENT,
+                            0.0,
+                        ));
                     }
                     WidgetViewKind::XyScope => {
                         // The frame and a faint cross at 0. The trace has its
                         // own buffer.
                         let area = crate::trace::xy_scope_area(rect);
-                        shapes.push(Shape::new(area, 3.0, palette.background, palette.tile_border, 1.0));
+                        shapes.push(Shape::new(
+                            area,
+                            3.0,
+                            style.surfaces.canvas,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                         let across = Rect::new(Point::new(area.x, area.center_y() - 0.5), Size::new(area.width, 1.0));
                         let up = Rect::new(Point::new(area.center_x() - 0.5, area.y), Size::new(1.0, area.height));
                         for line in [across, up] {
-                            shapes.push(Shape::new(line, 0.0, palette.tile_border, Color::TRANSPARENT, 0.0));
+                            shapes.push(Shape::new(line, 0.0, style.surfaces.tile_edge, Color::TRANSPARENT, 0.0));
                         }
                     }
                     WidgetViewKind::LevelHistory | WidgetViewKind::Spectrum => {
                         // The frame. What it shows has its own buffer.
                         let area = crate::trace::trace_area(rect);
-                        shapes.push(Shape::new(area, 3.0, palette.background, palette.tile_border, 1.0));
+                        shapes.push(Shape::new(
+                            area,
+                            3.0,
+                            style.surfaces.canvas,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                     }
                     WidgetViewKind::Meter { zero, .. } if *zero > 0.0 => {
                         // A value that runs down from 0 draws from there.
                         let track = meter_track(rect, false);
-                        shapes.push(Shape::new(track, 2.0, palette.light_off, palette.tile_border, 1.0));
+                        shapes.push(Shape::new(
+                            track,
+                            2.0,
+                            style.roles.light_off,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                         let (low, high) = (position.clamp(0.0, 1.0).min(*zero), position.clamp(0.0, 1.0).max(*zero));
                         if high > low {
                             let bar = Rect::new(
                                 Point::new(track.x, track.y + track.height * (1.0 - high)),
                                 Size::new(track.width, track.height * (high - low)),
                             );
-                            let colour = mix(module.accent, palette.text, 0.55);
+                            let colour = style.family_tint(module.accent);
                             shapes.push(Shape::new(bar, 2.0, colour, Color::TRANSPARENT, 0.0));
                         }
                     }
@@ -665,9 +737,9 @@ impl ControlGeometry {
                             let centre = Point::new(rect.center_x(), rect.y + CLIP_ROW * 0.5);
                             if values.get(module.id, index).is_some_and(|value| value.clip) {
                                 let lit = Rect::new(Point::new(centre.x - 4.0, centre.y - 4.0), Size::new(8.0, 8.0));
-                                shapes.push(Shape::new(lit, 1.0, palette.warning, Color::TRANSPARENT, 0.0));
+                                shapes.push(Shape::new(lit, 1.0, style.roles.warning, Color::TRANSPARENT, 0.0));
                             } else {
-                                shapes.push(circle(centre, 3.5, Color::TRANSPARENT, palette.tile_border, 1.0));
+                                shapes.push(circle(centre, 3.5, Color::TRANSPARENT, style.surfaces.tile_edge, 1.0));
                             }
                         }
                         let right = values.get(module.id, index).and_then(|value| value.right);
@@ -686,7 +758,13 @@ impl ControlGeometry {
                             }),
                         );
                         for (track, rms, peak) in channels {
-                            shapes.push(Shape::new(track, 2.0, palette.light_off, palette.tile_border, 1.0));
+                            shapes.push(Shape::new(
+                                track,
+                                2.0,
+                                style.roles.light_off,
+                                style.surfaces.tile_edge,
+                                1.0,
+                            ));
                             let rms = rms.clamp(0.0, 1.0);
                             if rms > 0.0 {
                                 let height = track.height * rms;
@@ -694,32 +772,32 @@ impl ControlGeometry {
                                     Point::new(track.x, track.y + track.height - height),
                                     Size::new(track.width, height),
                                 );
-                                shapes.push(Shape::new(
-                                    bar,
-                                    2.0,
-                                    meter_colour(rms, palette),
-                                    Color::TRANSPARENT,
-                                    0.0,
-                                ));
+                                shapes.push(Shape::new(bar, 2.0, meter_colour(rms, style), Color::TRANSPARENT, 0.0));
                             }
                             // The peak never shows below the RMS bar.
                             let peak = peak.clamp(rms, 1.0);
                             if peak > 0.0 {
                                 let y = track.y + track.height * (1.0 - peak);
                                 let line = Rect::new(Point::new(track.x, y - 0.75), Size::new(track.width, 1.5));
-                                shapes.push(Shape::new(line, 0.0, palette.text, Color::TRANSPARENT, 0.0));
+                                shapes.push(Shape::new(line, 0.0, style.surfaces.text, Color::TRANSPARENT, 0.0));
                             }
                         }
                     }
                     WidgetViewKind::Shape { .. } => {
                         // The category tint marks this as a result display;
                         // orange remains the shared editable-value colour.
-                        let line_colour = mix(module.accent, palette.text, 0.55);
+                        let line_colour = style.family_tint(module.accent);
                         let plot = Rect::new(
                             Point::new(rect.x + 4.0, rect.y + 3.0),
                             Size::new(rect.width - 8.0, rect.height - GRID - 7.0),
                         );
-                        shapes.push(Shape::new(plot, 3.0, palette.tile, palette.tile_border, 1.0));
+                        shapes.push(Shape::new(
+                            plot,
+                            3.0,
+                            style.surfaces.tile,
+                            style.surfaces.tile_edge,
+                            1.0,
+                        ));
                         let samples = values.get(module.id, index).map_or(&[][..], |v| v.shape.as_slice());
                         lines.extend(preview_line(plot, samples, line_colour));
                     }
@@ -737,13 +815,13 @@ impl ControlGeometry {
                     continue;
                 };
                 if values.get(module.id, index).is_some_and(|v| v.dimmed) {
-                    let veil = Color { a: 0.6, ..palette.tile };
+                    let veil = style.veil();
                     shapes.push(Shape::new(rect, 2.0, veil, Color::TRANSPARENT, 0.0));
                 }
             }
         }
         Self {
-            key: (scene.generation(), values.generation()),
+            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), false, style_key),
             arcs,
             shapes,
             lines,
@@ -771,12 +849,12 @@ fn preview_line(plot: Rect, samples: &[f32], colour: Color) -> impl Iterator<Ite
 
 /// The live value dot: on the range arc, at the knob angle of `position`.
 /// A light outline keeps it apart from the arc under it.
-fn live_dot(centre: Point, position: f32, palette: &Palette) -> Shape {
+fn live_dot(centre: Point, position: f32, style: &Style) -> Shape {
     circle(
         live_dot_centre(centre, position),
         LIVE_RADIUS,
-        palette.modulation,
-        palette.text,
+        style.roles.assignment,
+        style.surfaces.text,
         0.8,
     )
 }
@@ -790,14 +868,14 @@ const EXPOSED_SIDE: f32 = 4.0;
 /// (sub-patches.md, Exposing). It differs from the round modulation dot
 /// and the hollow ghost ring by shape, so colour need not tell them apart
 /// (NFR-UX-03).
-pub(crate) fn exposed_mark(rect: Rect, palette: &Palette) -> Shape {
+pub(crate) fn exposed_mark(rect: Rect, style: &Style) -> Shape {
     Shape::new(
         Rect::new(
             Point::new(rect.x + 1.5, rect.y + 1.5),
             Size::new(EXPOSED_SIDE, EXPOSED_SIDE),
         ),
         0.8,
-        palette.text_dim,
+        style.surfaces.text_dim,
         Color::TRANSPARENT,
         0.0,
     )
@@ -806,8 +884,8 @@ pub(crate) fn exposed_mark(rect: Rect, palette: &Palette) -> Shape {
 /// A hollow ring at `centre`: where a waiting pickup's hardware stands. It
 /// differs from the filled live value dot by shape, so colour need not tell
 /// them apart.
-fn ghost_mark(centre: Point, palette: &Palette) -> Shape {
-    circle(centre, LIVE_RADIUS, Color::TRANSPARENT, palette.text, RING_WIDTH)
+fn ghost_mark(centre: Point, style: &Style) -> Shape {
+    circle(centre, LIVE_RADIUS, Color::TRANSPARENT, style.surfaces.text, RING_WIDTH)
 }
 
 /// Where the live value dot of a knob centred at `centre` goes.
@@ -821,7 +899,7 @@ fn live_dot_centre(centre: Point, position: f32) -> Point {
 
 /// The modulation dot of a control, if it shows one. A knob shows it only
 /// when it has no range arc to draw.
-fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, palette: &Palette) -> Option<Shape> {
+fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style: &Style) -> Option<Shape> {
     let centre = modulation_dot_centre(kind, rect);
     match (kind, mark) {
         (_, ModulationMark::None)
@@ -844,12 +922,16 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, palet
             centre,
             DOT_RADIUS,
             Color::TRANSPARENT,
-            palette.modulation,
+            style.roles.assignment,
             RING_WIDTH,
         )),
-        (_, ModulationMark::Range { .. } | ModulationMark::Dot) => {
-            Some(circle(centre, DOT_RADIUS, palette.modulation, Color::TRANSPARENT, 0.0))
-        }
+        (_, ModulationMark::Range { .. } | ModulationMark::Dot) => Some(circle(
+            centre,
+            DOT_RADIUS,
+            style.roles.assignment,
+            Color::TRANSPARENT,
+            0.0,
+        )),
     }
 }
 
@@ -930,14 +1012,15 @@ fn level_of_db(db: f32) -> f32 {
 
 /// Green below -12 dB, amber up to -3 dB, red above (panels.md, Meter
 /// widget).
-pub(crate) fn meter_colour(level: f32, palette: &Palette) -> Color {
-    if level < level_of_db(-12.0) {
-        palette.light_on
+pub(crate) fn meter_colour(level: f32, style: &Style) -> Color {
+    let zone = if level < level_of_db(-12.0) {
+        MeterZone::Low
     } else if level < level_of_db(-3.0) {
-        palette.control_value
+        MeterZone::Middle
     } else {
-        palette.warning
-    }
+        MeterZone::High
+    };
+    style.meter(zone)
 }
 
 /// The keyboard focus ring of a control, and its corner radius: around the
@@ -1518,15 +1601,6 @@ fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: 
         Size::new(radius * 2.0, radius * 2.0),
     );
     Shape::new(rect, radius, fill, border, border_width)
-}
-
-pub(crate) fn mix(a: Color, b: Color, t: f32) -> Color {
-    Color::rgba(
-        a.r + (b.r - a.r) * t,
-        a.g + (b.g - a.g) * t,
-        a.b + (b.b - a.b) * t,
-        a.a + (b.a - a.a) * t,
-    )
 }
 
 /// How a drag on a number control turns pointer movement into a new value:

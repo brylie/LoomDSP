@@ -536,6 +536,10 @@ struct Form {
 }
 
 impl App for Form {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Message;
 
     fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {

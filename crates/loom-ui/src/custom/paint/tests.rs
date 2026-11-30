@@ -48,6 +48,10 @@ struct Meters {
 }
 
 impl App for Meters {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, _message: (), _cx: &Context<'_, ()>) -> Effects<()> {

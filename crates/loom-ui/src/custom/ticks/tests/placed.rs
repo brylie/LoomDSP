@@ -75,6 +75,10 @@ struct Waves {
 }
 
 impl App for Waves {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Msg;
 
     fn update(&mut self, message: Msg, _cx: &Context<'_, Msg>) -> Effects<Msg> {

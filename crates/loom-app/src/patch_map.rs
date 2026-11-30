@@ -3,7 +3,6 @@
 use loom_canvas::{PortRef, Scene};
 use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, ModuleRole, OutputRef, SignalType};
 use loom_patch::{Direction, Hierarchy, ModulePath, Tile};
-use loom_ui_core::Color;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A tile's identity and the words used to describe it.
@@ -29,9 +28,11 @@ pub(crate) struct PortInfo {
 pub(crate) struct Cable {
     pub(crate) from: PortRef,
     pub(crate) to: PortRef,
-    pub(crate) colour: Color,
     pub(crate) stereo: bool,
     pub(crate) signal: SignalType,
+    /// The role the canvas draws the cable in, its source end's: the map's
+    /// line takes the same, so the two always match.
+    pub(crate) role: loom_style::SignalRole,
 }
 
 /// An assignment in the level, including switched-off assignments.
@@ -250,9 +251,9 @@ impl PatchMap {
                 Cable {
                     from,
                     to: port(wire.to.0, wire.to.1, false),
-                    colour: wire.colour_from,
                     stereo,
                     signal,
+                    role: wire.signal_from,
                 }
             })
             .collect();
@@ -324,7 +325,7 @@ impl PatchMap {
             let line = lines.entry(key).or_insert(loom_canvas::MapLine {
                 from: key.0,
                 to: key.1,
-                colour: wire.colour,
+                kind: loom_canvas::MapLineKind::Signal(wire.role),
                 width,
                 dash: 0.0,
             });
@@ -336,7 +337,7 @@ impl PatchMap {
                 .chain(structure.modulations.iter().map(|assignment| loom_canvas::MapLine {
                     from: assignment.from.module,
                     to: assignment.to,
-                    colour: crate::scene::signal_colour(loom_core::SignalType::Modulation),
+                    kind: loom_canvas::MapLineKind::Assignment,
                     width: 1.25,
                     dash: if assignment.enabled { 4.0 } else { 1.0 },
                 }))

@@ -61,7 +61,7 @@ fn the_box_sits_above_its_element_or_below_it() {
     let window = Size::new(300.0, 200.0);
     let style = HintStyle {
         text: STYLE,
-        ..HintStyle::default()
+        ..crate::app::tests::hint_style()
     };
     let id = UiId::panel("p").with("one");
     let low = Rect::new(Point::new(10.0, 150.0), Size::new(40.0, 20.0));
@@ -150,6 +150,10 @@ fn button(key: &str, hover: Option<&str>) -> Element {
 }
 
 impl App for Hints {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Message;
 
     fn update(&mut self, message: Message, _cx: &Context<'_, Message>) -> Effects<Message> {

@@ -195,10 +195,9 @@ pub trait App: 'static {
     }
 
     /// How hover text looks (ui-layer.md, section 5, rule 11), from the
-    /// app's style tokens. The default is plain and readable.
-    fn hint_style(&self) -> crate::HintStyle {
-        crate::HintStyle::default()
-    }
+    /// app's style tokens. There is no default: `loom-ui` is a general
+    /// toolkit and takes every look from its host (ADR-0054).
+    fn hint_style(&self) -> crate::HintStyle;
 
     /// The message for a move of the runtime's keyboard focus, if the app
     /// wants to know: to rebuild its accessibility tree, which reports the
@@ -557,4 +556,4 @@ impl<'a, M> Context<'a, M> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

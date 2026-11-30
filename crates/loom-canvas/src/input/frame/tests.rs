@@ -60,7 +60,7 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let close = at_zoom(&model, 1.0).frame(&model, size, &FrameCache::default());
     assert_eq!(close.camera.origin, Point::new(3.0, 4.0));
     assert_eq!(close.camera.zoom, 1.0);
-    assert_eq!(close.cable_dim, CABLE_OPACITY);
+    assert_eq!(close.cable_dim, loom_style::DARK.canvas.cable_dim);
     assert!(close.controls.is_some());
     assert!(close.traces.is_none(), "the model has no traces");
     assert!(close.bars.is_empty(), "text is drawn, so no bars stand in for it");
@@ -186,4 +186,175 @@ fn traces_rebuild_on_a_new_trace_and_on_a_change_of_detail() {
     );
     let moved = frame(&traces, 0.7).traces.expect("still drawn");
     assert!(!Arc::ptr_eq(&middle, &moved), "a new trace rebuilds");
+}
+
+/// Two tiles joined by an audio cable: an oscillator with a knob whose
+/// output modulates the second tile, and a scope on the second.
+fn restyle_scene() -> Scene {
+    use crate::scene::{PortShape, PortView};
+    let port = || PortView {
+        label: "p".into(),
+        hover: HoverText::default(),
+        signal: loom_style::SignalRole::Audio,
+        shape: PortShape::Round,
+        badge: 0,
+        follows_transport: None,
+    };
+    let widget = |kind| WidgetView {
+        kind,
+        x: 0,
+        y: 0,
+        label: "w".into(),
+        hover: HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+    };
+    let tile = |id: u32, x: f32, kind| ModuleView {
+        size: None,
+        unknown: false,
+        id,
+        title: "Tile".into(),
+        hover: HoverText::default(),
+        accent: Color::BLACK,
+        position: Point::new(x, 0.0),
+        inputs: vec![port()],
+        outputs: vec![port()],
+        panel: PanelView {
+            width: 9,
+            height: 5,
+            widgets: vec![widget(kind)],
+        },
+    };
+    let cable = crate::scene::CableView {
+        from: (1, 0),
+        to: (2, 0),
+        signal_from: loom_style::SignalRole::Audio,
+        signal_to: loom_style::SignalRole::Audio,
+        width: crate::scene::CableWidth::default(),
+        delayed: false,
+    };
+    Scene::new(
+        vec![
+            tile(1, 0.0, WidgetViewKind::Knob { steps: 0 }),
+            tile(2, 400.0, WidgetViewKind::Scope),
+        ],
+        vec![cable],
+    )
+    .with_modulations(vec![crate::scene::ModulationView {
+        id: 1,
+        from: (1, 0),
+        to: 2,
+        widget: None,
+        enabled: true,
+    }])
+}
+
+/// One scene drawn with the dark theme, then with a copy whose role, knob,
+/// and trace colours differ: the ports, cables, knobs, traces, and
+/// assignment lines take the copy's colours, though the scene did not
+/// change, and each build's key says to upload it again. The scene holds
+/// roles, never colours, so it needs no rebuild of its own (visual-system.md,
+/// The scene carries roles, not colours; A new style reaches the GPU).
+#[test]
+fn a_new_style_reaches_every_build() {
+    use crate::gpu::needs_upload;
+    use crate::trace::{ScopeTraces, Trace};
+    use loom_ui::paint::packed;
+
+    let scene = restyle_scene();
+    let selection = BTreeSet::from([1]);
+    let mut traces = ScopeTraces::new();
+    traces.set(
+        2,
+        0,
+        Trace {
+            points: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 0.0]],
+            second: Vec::new(),
+            level: 0.5,
+            ..Default::default()
+        },
+    );
+    let values = PanelValues::new();
+    let dark = loom_style::DARK;
+    let mut other = dark.clone();
+    other.roles.audio = Color::rgb8(0x20, 0x90, 0x20);
+    other.roles.value = Color::rgb8(0x90, 0x20, 0x90);
+    other.roles.assignment = Color::rgb8(0x20, 0x20, 0x90);
+    other.roles.light_on = Color::rgb8(0x90, 0x90, 0x20);
+    other.surfaces.text = Color::rgb8(0xA0, 0xB0, 0xC0);
+
+    let cache = FrameCache::default();
+    let frame_with = |style: &loom_style::Style| {
+        let model = CanvasModel::new(&scene, &selection)
+            .values(&values)
+            .traces(&traces)
+            .style(style);
+        at_zoom(&model, 1.0).frame(&model, Size::new(1200.0, 800.0), &cache)
+    };
+    let first = frame_with(&dark);
+    let second = frame_with(&other);
+
+    // Every build has a new key, so the renderer uploads each again.
+    assert!(
+        needs_upload(Some(first.geometry.key), second.geometry.key),
+        "the scene's geometry"
+    );
+    let (c1, c2) = (first.controls.as_ref().unwrap(), second.controls.as_ref().unwrap());
+    assert!(needs_upload(Some(c1.key), c2.key), "the controls");
+    let (t1, t2) = (first.traces.as_ref().unwrap(), second.traces.as_ref().unwrap());
+    assert!(needs_upload(Some(t1.key), t2.key), "the traces");
+    assert_eq!(
+        first.geometry.key.generations, second.geometry.key.generations,
+        "the scene is the same"
+    );
+
+    // The ports and the cable take the copy's audio colour.
+    let audio = packed(other.roles.audio);
+    assert!(second.geometry.shapes.iter().any(|s| s.border() == audio), "a port");
+    assert!(!first.geometry.shapes.iter().any(|s| s.border() == audio));
+    assert!(
+        second.geometry.cables.iter().any(|c| c.colours() == (audio, audio)),
+        "the cable"
+    );
+    // The knob's value arc takes the copy's value colour.
+    let value = packed(other.roles.value);
+    assert!(c2.arcs.iter().any(|a| a.colour() == value), "the knob");
+    assert!(!c1.arcs.iter().any(|a| a.colour() == value));
+    // The scope's trace takes the copy's light on.
+    let trace = packed(other.roles.light_on);
+    assert!(t2.segments.iter().any(|s| s.colour() == trace), "the trace");
+    assert!(!t1.segments.iter().any(|s| s.colour() == trace));
+    // The assignment line, over the selected source, takes the copy's
+    // assignment colour.
+    let assignment = packed(other.roles.assignment);
+    assert!(
+        second
+            .overlay
+            .cables
+            .iter()
+            .any(|c| c.colours() == (assignment, assignment)),
+        "the assignment line"
+    );
+    assert!(
+        !first
+            .overlay
+            .cables
+            .iter()
+            .any(|c| c.colours() == (assignment, assignment))
+    );
+}
+
+/// The scene's ports and cables hold a signal role, never a colour: the
+/// same scene drawn with two styles gives two colours for one port.
+#[test]
+fn the_scene_holds_roles_not_colours() {
+    let scene = restyle_scene();
+    let port = &scene.modules()[0].outputs[0];
+    assert_eq!(port.signal, loom_style::SignalRole::Audio);
+    let cable = &scene.cables()[0];
+    assert_eq!(
+        (cable.signal_from, cable.signal_to),
+        (loom_style::SignalRole::Audio, loom_style::SignalRole::Audio)
+    );
 }

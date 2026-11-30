@@ -225,12 +225,13 @@ Every pull request runs these jobs. All must pass before merging: the main branc
 | Coverage | All tests on Linux (run with [nextest](https://nexte.st)) with line coverage, at least the minimum, then the doc tests and the benchmark build. Sends coverage and test results to Codecov, and coverage to GitHub | `mise run coverage` |
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
-| WebAssembly | Engine crates build for `wasm32-unknown-unknown` | `mise run wasm` |
+| WebAssembly | Engine crates and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |
 | ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
+| Style ratchet | No merge raises the literal rule's ratchet, the files still allowed size literals ([visual system](docs/design/visual-system.md#the-literal-rule)): it walks the pull request's first-parent history and compares each commit's `crates/loom-app/src/style/ratchet.txt` with its parent's. The literal test itself, `no_style_is_written_outside_the_definition`, runs with `loom-app`'s tests | `mise run style-ratchet` |
 | UI runtime without a toolkit | `loom-ui` builds and passes its tests without its window shell, so the runtime needs no window toolkit | `mise run ui-no-toolkit` |
 
 To change a check, change its task in `mise.toml`. The hooks and CI both pick it up.
@@ -347,7 +348,8 @@ Start from the module's entry in the [module catalogue](docs/product/module-cata
 
 The canvas (`crates/loom-canvas`) must stay fast on high-resolution displays. Its cost should follow the number of things drawn, not the number of pixels. So:
 
-- Do not rebuild GPU data every frame. It is rebuilt only when the scene's generation changes; pan and zoom change one uniform.
+- Do not rebuild GPU data every frame. It is rebuilt only when the scene's generation or the style changes; pan and zoom change one uniform.
+- Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too; the files that still hold sizes are on the ratchet list (`crates/loom-app/src/style/ratchet.txt`), whose counts only fall. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three.
 - Do not add shaders that run over the whole window for each shape.
 - In `canvas.wgsl`, avoid names that are reserved in Metal or HLSL (`half`, `in`, `out`, `sample`, and others). The `shader_names` test checks the list.
 

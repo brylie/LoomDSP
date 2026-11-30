@@ -1110,3 +1110,44 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
         }
     }
 }
+
+/// Each signal type maps to its role, and through the style definition to
+/// the role table's colour, a different one for each type (visual-system.md,
+/// Signal colours and shapes; ADR-0054). `SignalType::colour` is gone: the
+/// colours live in the definition alone.
+#[test]
+fn each_signal_type_takes_its_role_colour() {
+    use loom_style::{DARK, SignalRole};
+    let expected = [
+        (SignalType::Audio, SignalRole::Audio, DARK.roles.audio),
+        (SignalType::Modulation, SignalRole::Modulation, DARK.roles.modulation),
+        (SignalType::Pitch, SignalRole::Pitch, DARK.roles.pitch),
+        (SignalType::Gate, SignalRole::Gate, DARK.roles.gate),
+        (SignalType::Phase, SignalRole::Phase, DARK.roles.phase),
+    ];
+    for (signal, role, colour) in expected {
+        assert_eq!(signal_role(signal), role, "{signal:?}");
+        assert_eq!(DARK.signal(signal_role(signal)), colour, "{signal:?}");
+    }
+    let hex = |c: Color| {
+        let byte = |v: f32| (v * 255.0).round() as u8;
+        [byte(c.r), byte(c.g), byte(c.b)]
+    };
+    let colours: Vec<[u8; 3]> = expected.iter().map(|(_, _, c)| hex(*c)).collect();
+    assert_eq!(
+        colours,
+        [
+            [0x35, 0xE6, 0xF5],
+            [0x83, 0x99, 0xFF],
+            [0xEC, 0x85, 0x4D],
+            [0xF6, 0xDE, 0x5F],
+            [0x91, 0x54, 0xF2]
+        ],
+        "the role table's values"
+    );
+    for (i, a) in colours.iter().enumerate() {
+        for b in &colours[i + 1..] {
+            assert_ne!(a, b, "each type its own colour");
+        }
+    }
+}

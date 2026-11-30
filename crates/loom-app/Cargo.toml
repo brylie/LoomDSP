@@ -47,6 +47,8 @@ loom-modules = { workspace = true, features = ["test-modules"] }
 loom-patch.workspace = true
 loom-host-desktop.workspace = true
 loom-canvas.workspace = true
+# The one style definition (ADR-0054): `style.rs` names its fields.
+loom-style.workspace = true
 loom-ui-core.workspace = true
 loom-ui = { workspace = true, features = ["shell"] }
 # The app draws its own frames: the window's, its captures, and the

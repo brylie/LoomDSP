@@ -236,23 +236,32 @@ fn fs_trace(v: TraceOut) -> @location(0) vec4<f32> {
 }
 
 // ---------------------------------------------------------------------------
-// Background dot grid. One full-size quad with very cheap shading.
+// Background dot grid. One full-size quad with very cheap shading. Its
+// one instance comes from the style definition: the dots' colour, then
+// their spacing in world units, their radius, and the on-screen spacing
+// below which they fade, both in pixels at a display scale of 1.
 
 struct GridOut {
     @builtin(position) position: vec4<f32>,
     @location(0) world: vec2<f32>,
+    @location(1) colour: vec4<f32>,
+    @location(2) dots: vec4<f32>,
 };
 
 @vertex
-fn vs_grid(@builtin(vertex_index) vi: u32) -> GridOut {
+fn vs_grid(
+    @builtin(vertex_index) vi: u32,
+    @location(0) colour: vec4<f32>,
+    @location(1) dots: vec4<f32>,
+) -> GridOut {
     let corner = vec2<f32>(f32(vi & 1u), f32(vi >> 1u));
     var result: GridOut;
     result.position = vec4<f32>(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0);
     result.world = g.origin + corner * g.size / g.zoom;
+    result.colour = colour;
+    result.dots = dots;
     return result;
 }
-
-const GRID_SPACING: f32 = 24.0;
 
 // The canvas background, drawn first, on a full-size quad. One instance:
 // the canvas's place in the target in physical pixels (x, y, width,
@@ -302,18 +311,20 @@ fn fs_fill(v: FillOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_grid(v: GridOut) -> @location(0) vec4<f32> {
     let px = px_per_world();
-    let spacing_px = GRID_SPACING * px;
+    let spacing = v.dots.x;
+    let spacing_px = spacing * px;
     // Fade the dots out as they get dense, instead of drawing noise.
-    let fade = clamp((spacing_px - 8.0 * g.scale) / (8.0 * g.scale), 0.0, 1.0);
+    let fade_px = v.dots.z * g.scale;
+    let fade = clamp((spacing_px - fade_px) / fade_px, 0.0, 1.0);
     if (fade <= 0.0) {
         discard;
     }
-    let cell = (v.world / GRID_SPACING - round(v.world / GRID_SPACING)) * spacing_px;
+    let cell = (v.world / spacing - round(v.world / spacing)) * spacing_px;
     let d = length(cell);
-    let radius = 0.9 * g.scale;
+    let radius = v.dots.y * g.scale;
     let coverage = clamp(radius + 0.5 - d, 0.0, 1.0) * fade;
     if (coverage <= 0.0) {
         discard;
     }
-    return premultiply(vec4<f32>(1.0, 1.0, 1.0, 0.09), coverage);
+    return premultiply(v.colour, coverage);
 }

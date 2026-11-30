@@ -16,7 +16,7 @@ fn port() -> PortView {
     PortView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
-        colour: Color::WHITE,
+        signal: loom_style::SignalRole::Audio,
         shape: PortShape::Round,
         badge: 0,
         follows_transport: None,
@@ -94,8 +94,8 @@ fn builds_one_instance_per_item() {
             CableView {
                 from: (1, 0),
                 to: (2, 1),
-                colour_from: Color::WHITE,
-                colour_to: Color::WHITE,
+                signal_from: loom_style::SignalRole::Audio,
+                signal_to: loom_style::SignalRole::Audio,
                 width: crate::CableWidth::Mono,
                 delayed: false,
             },
@@ -103,14 +103,14 @@ fn builds_one_instance_per_item() {
             CableView {
                 from: (1, 5),
                 to: (2, 0),
-                colour_from: Color::WHITE,
-                colour_to: Color::WHITE,
+                signal_from: loom_style::SignalRole::Audio,
+                signal_to: loom_style::SignalRole::Audio,
                 width: crate::CableWidth::Mono,
                 delayed: false,
             },
         ],
     );
-    let geometry = Geometry::build(&scene, &Palette::default());
+    let geometry = Geometry::build(&scene, &loom_style::DARK);
     assert_eq!(geometry.cables.len(), 1);
     // Three shapes per tile, one bar per port label (the titles are
     // empty, so they have none), and one marker per port.
@@ -121,7 +121,7 @@ fn builds_one_instance_per_item() {
         (0, 6, 0)
     );
     assert_eq!(geometry.markers(), 2 * 3 + 6);
-    assert_eq!(geometry.generation, scene.generation());
+    assert_eq!(geometry.key.generations[0], scene.generation());
 }
 
 /// An output that drives assignments gets one badge pill, drawn with
@@ -142,7 +142,7 @@ fn a_badge_is_one_shape_with_the_markers() {
     };
     let mut badged = plain.clone();
     badged.outputs[1].badge = 3;
-    let shapes = |m: ModuleView| Geometry::build(&Scene::new(vec![m], vec![]), &Palette::default());
+    let shapes = |m: ModuleView| Geometry::build(&Scene::new(vec![m], vec![]), &loom_style::DARK);
     let (before, after) = (shapes(plain), shapes(badged));
     assert_eq!(after.shapes.len(), before.shapes.len() + 1);
     assert_eq!(after.markers(), before.markers());
@@ -175,8 +175,8 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
             }],
         },
     };
-    let palette = Palette::default();
-    let geometry = Geometry::build(&Scene::new(vec![module], Vec::new()), &palette);
+    let style = loom_style::DARK;
+    let geometry = Geometry::build(&Scene::new(vec![module], Vec::new()), &style);
     assert_eq!(
         (geometry.caption_bars, geometry.port_bars, geometry.title_bars),
         (1, 2, 1)
@@ -187,8 +187,8 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
             .map(|s| s.fill())
             .collect()
     };
-    let label = packed(palette.text_bar);
-    let title = packed(palette.title_bar);
+    let label = packed(style.canvas.text_bar);
+    let title = packed(style.canvas.title_bar);
     // Close up: all text is drawn, so no bars.
     assert!(geometry.bars(false, false).is_empty());
     // Middle: the caption and both port labels, not the title.
@@ -217,8 +217,8 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
         outputs: vec![port()],
         panel: Default::default(),
     };
-    let palette = Palette::default();
-    let build = |m: ModuleView| Geometry::build(&Scene::new(vec![m], Vec::new()), &palette);
+    let style = loom_style::DARK;
+    let build = |m: ModuleView| Geometry::build(&Scene::new(vec![m], Vec::new()), &style);
     let plain = build(module(vec![port(), port()]));
     let marked = build(module(vec![port(), followed]));
     assert_eq!((plain.clock_marks, plain.clock_dots), (0, 0));
@@ -278,7 +278,7 @@ fn a_box_text_bar_has_its_own_range() {
         })],
     };
     let scene = Scene::new(vec![view], Vec::new());
-    let geometry = Geometry::build(&scene, &Palette::default());
+    let geometry = Geometry::build(&scene, &loom_style::DARK);
     assert_eq!(geometry.value_bars, 1);
     assert_eq!(geometry.caption_bars, 1, "the caption has its own");
     let middle = geometry.value_bars(true);
@@ -303,13 +303,77 @@ fn installed_cable_widths_and_delay_dash_share_the_gpu_instance() {
         let cable = CableView {
             from: (1, 0),
             to: (2, 0),
-            colour_from: Color::WHITE,
-            colour_to: Color::WHITE,
+            signal_from: loom_style::SignalRole::Audio,
+            signal_to: loom_style::SignalRole::Audio,
             width,
             delayed: true,
         };
-        let installed = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable);
+        let installed = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable, &loom_style::DARK);
         assert_eq!(installed.params, [CABLE_WIDTH * scale, 1.0, CABLE_MIN_PX * scale, 0.0]);
         assert_eq!(installed.focused().params[..3], installed.params[..3]);
     }
+}
+
+/// Whether a build uploads is a pure function of the key the renderer holds
+/// and the key it is given: the same key uploads nothing, a new generation
+/// uploads, and a new style with the same generations uploads, for the
+/// scene's geometry, the controls, and the traces alike (visual-system.md,
+/// A new style reaches the GPU).
+#[test]
+fn a_build_uploads_when_its_key_differs() {
+    let style = loom_style::DARK.fingerprint();
+    let mut other = loom_style::DARK;
+    other.roles.audio = Color::WHITE;
+    let other = other.fingerprint();
+    for (name, held) in [
+        ("geometry", BuildKey::new(4, 0, false, style)),
+        ("controls", BuildKey::new(4, 9, false, style)),
+        ("traces", BuildKey::new(4, 9, true, style)),
+    ] {
+        assert!(needs_upload(None, held), "{name}: the first build uploads");
+        assert!(!needs_upload(Some(held), held), "{name}: the same key uploads nothing");
+        let newer = BuildKey {
+            generations: [held.generations[0] + 1, held.generations[1]],
+            ..held
+        };
+        assert!(needs_upload(Some(held), newer), "{name}: a new scene uploads");
+        let values = BuildKey {
+            generations: [held.generations[0], held.generations[1] + 1],
+            ..held
+        };
+        assert!(needs_upload(Some(held), values), "{name}: new values or traces upload");
+        let restyled = BuildKey { style: other, ..held };
+        assert!(needs_upload(Some(held), restyled), "{name}: a new style uploads");
+    }
+    let flat = BuildKey::new(4, 9, false, style);
+    assert!(
+        needs_upload(Some(flat), BuildKey { full: true, ..flat }),
+        "a full trace uploads over a flat one"
+    );
+}
+
+/// The grid's one instance comes from the style: its dots' colour, spacing,
+/// radius, and fade, so no number of style is left in the shader.
+#[test]
+fn the_grid_takes_its_dots_from_the_style() {
+    let style = loom_style::DARK;
+    let grid = GridDots::of(&style);
+    assert_eq!(grid.colour, packed(style.surfaces.canvas_dot));
+    assert_eq!(grid.dots[..3], [24.0, 0.9, 8.0], "today's grid, so no dot moves");
+    let mut other = style.clone();
+    other.canvas.grid_dot_spacing = 32.0;
+    assert_ne!(GridDots::of(&other), grid);
+}
+
+/// A build's key carries the style's fingerprint as the model took it, so
+/// the build and the cache that compares it read one number; a plain
+/// `&Style` takes its own fingerprint.
+#[test]
+fn a_build_keys_on_the_fingerprint_it_is_given() {
+    let scene = Scene::new(Vec::new(), Vec::new());
+    let style = loom_style::DARK;
+    let given = Geometry::build(&scene, Styled::with_key(&style, 42));
+    assert_eq!(given.key.style, 42);
+    let taken = Geometry::build(&scene, &style);
+    assert_eq!(taken.key.style, style.fingerprint());
 }

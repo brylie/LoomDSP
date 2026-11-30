@@ -4,7 +4,7 @@ fn port(label: &str) -> PortView {
     PortView {
         label: label.into(),
         hover: HoverText::default(),
-        colour: Color::WHITE,
+        signal: loom_style::SignalRole::Audio,
         shape: PortShape::Round,
         badge: 0,
         follows_transport: None,
@@ -339,8 +339,8 @@ fn hits_cables_where_they_are_drawn() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        colour_from: Color::WHITE,
-        colour_to: Color::WHITE,
+        signal_from: loom_style::SignalRole::Audio,
+        signal_to: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -364,8 +364,8 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
         vec![CableView {
             from: (1, 0),
             to: (2, 0),
-            colour_from: Color::WHITE,
-            colour_to: Color::WHITE,
+            signal_from: loom_style::SignalRole::Audio,
+            signal_to: loom_style::SignalRole::Audio,
             width: crate::CableWidth::StereoBundle,
             delayed: false,
         }],

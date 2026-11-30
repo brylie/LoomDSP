@@ -8,7 +8,6 @@
 //! still scope costs nothing per frame.
 
 use crate::scene::{Scene, WidgetViewKind};
-use crate::theme::Palette;
 use bytemuck::{Pod, Zeroable};
 use loom_ui::paint::{Shape, packed};
 use loom_ui_core::{Color, Point, Rect, Size};
@@ -143,6 +142,12 @@ impl Segment {
         }
     }
 
+    /// The colour, packed as the GPU reads it.
+    #[cfg(test)]
+    pub fn colour(&self) -> [f32; 4] {
+        self.colour
+    }
+
     /// The two ends in world units.
     #[cfg(test)]
     pub fn ends(&self) -> (Point, Point) {
@@ -189,9 +194,10 @@ pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind) -> Rect {
 /// GPU instances for every scope trace in a scene.
 #[derive(Debug, Default)]
 pub(crate) struct TraceGeometry {
-    /// The scene and trace generations this was built from, and whether
-    /// the full traces were drawn (close zoom) or flat lines (middle).
-    pub key: (u64, u64, bool),
+    /// The scene and trace generations this was built from, whether the
+    /// full traces were drawn (close zoom) or flat lines (middle), and the
+    /// style.
+    pub key: crate::gpu::BuildKey,
     /// Every trace's pieces.
     pub segments: Vec<Segment>,
     /// Every filled shape under a trace, such as a level history's columns.
@@ -203,7 +209,14 @@ impl TraceGeometry {
     /// Builds the traces. Close up, each is a line through its points.
     /// At the middle zoom, `full` is false: each is a flat line across the
     /// frame's centre, as bright as its level.
-    pub fn build(scene: &Scene, traces: &ScopeTraces, full: bool, palette: &Palette) -> Self {
+    pub fn build<'s>(
+        scene: &Scene,
+        traces: &ScopeTraces,
+        full: bool,
+        style: impl Into<crate::gpu::Styled<'s>>,
+    ) -> Self {
+        let styled = style.into();
+        let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::TraceBuilds);
         let mut segments = Vec::new();
         let mut fills = Vec::new();
@@ -224,7 +237,7 @@ impl TraceGeometry {
                 };
                 // The lighter line: a level history's peak, or a spectrum's hold.
                 let second_line = || {
-                    let colour = crate::controls::mix(palette.light_on, palette.text, 0.5);
+                    let colour = style.trace_bright();
                     trace
                         .second
                         .windows(2)
@@ -236,7 +249,7 @@ impl TraceGeometry {
                     for dy in [arm, -arm] {
                         let from = Point::new(centre.x - arm, centre.y - dy);
                         let to = Point::new(centre.x + arm, centre.y + dy);
-                        segments.push(Segment::new(from, to, palette.text, area));
+                        segments.push(Segment::new(from, to, style.surfaces.text, area));
                     }
                 } else if widget.kind == WidgetViewKind::LevelHistory {
                     // One flat column per point, because a capsule has a
@@ -246,7 +259,7 @@ impl TraceGeometry {
                         _ => 0.0,
                     };
                     let column = area.width * step;
-                    let colour = crate::controls::mix(palette.light_off, palette.light_on, 0.7);
+                    let colour = style.trace_dim();
                     for &point in &trace.points {
                         let top = at(point);
                         let height = area.y + area.height - top.y;
@@ -265,19 +278,19 @@ impl TraceGeometry {
                     // Older points fade, so the newest part is brightest. The
                     // app sends one point at the middle zoom, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
-                        segments.push(Segment::new(at(*only), at(*only), palette.light_on, area));
+                        segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area));
                     }
                     let last = trace.points.len().saturating_sub(2).max(1) as f32;
                     segments.extend(trace.points.windows(2).enumerate().map(|(i, pair)| {
                         let age = XY_FADEST + (1.0 - XY_FADEST) * i as f32 / last;
-                        let colour = crate::controls::mix(palette.background, palette.light_on, age);
+                        let colour = style.trace_fade(age);
                         Segment::new(at(pair[0]), at(pair[1]), colour, area)
                     }));
                 } else if widget.kind == WidgetViewKind::Spectrum {
                     if full {
                         for x in SPECTRUM_GRID {
                             let (top, bottom) = (at([x, 1.0]), at([x, -1.0]));
-                            segments.push(Segment::new(top, bottom, palette.tile_border, area));
+                            segments.push(Segment::new(top, bottom, style.surfaces.tile_edge, area));
                         }
                         segments.extend(second_line());
                     }
@@ -285,23 +298,23 @@ impl TraceGeometry {
                         trace
                             .points
                             .windows(2)
-                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), palette.light_on, area)),
+                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area)),
                     );
                 } else if full {
                     segments.extend(
                         trace
                             .points
                             .windows(2)
-                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), palette.light_on, area)),
+                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area)),
                     );
                 } else if trace.level > 0.0 {
-                    let colour = crate::controls::mix(palette.light_off, palette.light_on, trace.level.clamp(0.0, 1.0));
+                    let colour = style.light(trace.level.clamp(0.0, 1.0));
                     segments.push(Segment::new(at([0.0, 0.0]), at([1.0, 0.0]), colour, area));
                 }
             }
         }
         Self {
-            key: (scene.generation(), traces.generation(), full),
+            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), full, style_key),
             segments,
             fills,
         }
