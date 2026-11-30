@@ -53,13 +53,13 @@ fn backdrop_panel() -> UiId {
 }
 
 /// The width of the label column beside a list or a field.
-const LABEL_WIDTH: f32 = 100.0;
+const LABEL_WIDTH: f32 = crate::style::PANELS.settings_label;
 
 /// The width of the box.
-const WIDTH: f32 = 560.0;
+const WIDTH: f32 = crate::style::PANELS.settings_width;
 
 /// The most the box grows to, as before.
-const MAX_HEIGHT: f32 = 720.0;
+const MAX_HEIGHT: f32 = crate::style::PANELS.settings_height;
 
 /// Everything the panel shows, so the runtime builds it again only when
 /// this changes.
@@ -268,17 +268,27 @@ fn build_contents(panel: &Panel) -> Element {
 
     body.push(heading("Output safety"));
     let radios = model.safety.iter().map(|mode| {
-        Element::radio(mode.label, style::CONTROL_TEXT, mode.chosen)
+        Element::radio(mode.label, style::CONTROL_TEXT, mode.chosen, style::RADIO_MARK)
             .note(mode.note, style::BODY_TEXT)
             .key(mode.key)
     });
-    body.push(Element::radio_group("Output safety", radios).spacing(6.0).key("safety"));
+    body.push(
+        Element::radio_group("Output safety", radios)
+            .spacing(style::SPACE_GAP)
+            .key("safety"),
+    );
     body.extend(model.safety_notes.iter().map(|line| note(line, looks)));
     body.push(rule());
 
     body.push(
         Element::row([
-            Element::checkbox("Show signal activity on ports", style::CONTROL_TEXT, model.activity).key("activity"),
+            Element::checkbox(
+                "Show signal activity on ports",
+                style::CONTROL_TEXT,
+                model.activity,
+                style::CHECK_MARK,
+            )
+            .key("activity"),
             Element::space(Length::FILL, Length::Shrink),
             Element::text("Patch map", style::BODY_TEXT).colour(looks.text),
             Element::select(Select::new(
@@ -289,7 +299,7 @@ fn build_contents(panel: &Panel) -> Element {
             ))
             .key("patch_map"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center)
         .width(Length::FILL),
     );
@@ -312,7 +322,7 @@ fn build_contents(panel: &Panel) -> Element {
             button("learn", if model.panic.learning { "Cancel" } else { "Learn" }, true),
             button("clear", "Clear", model.panic.can_clear),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center)
         .width(Length::FILL)
         .key("panic")
@@ -324,9 +334,9 @@ fn build_contents(panel: &Panel) -> Element {
     body.push(heading("New patches"));
     body.push(labelled(
         "Your name",
-        Element::field(model.author.clone(), style::CONTROL_TEXT)
+        Element::field(model.author.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Added as author of new patches", looks.quiet)
-            .padding(loom_ui::Padding::symmetric(4.0, 6.0))
+            .padding(loom_ui::Padding::symmetric(style::SPACE_SMALL, style::SPACE_GAP))
             // A text field's look, an outline on the panel, not a
             // select's raised fill.
             .border(looks.select.border_width, style::FIELD.border)
@@ -352,7 +362,7 @@ fn build_contents(panel: &Panel) -> Element {
                 .width(Length::FILL),
             button("choose", "Choose", true),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center)
         .width(Length::FILL)
         .key("licence")
@@ -364,9 +374,9 @@ fn build_contents(panel: &Panel) -> Element {
     ));
 
     let content = Element::column(body)
-        .spacing(12.0)
+        .spacing(style::SPACE_GROUP)
         // Its side margins match beside the scrollbar's kept gutter.
-        .padding(style::scroll_padding(0.0, 12.0))
+        .padding(style::scroll_padding(0.0, style::SPACE_GROUP))
         .width(Length::FILL);
     // The scroll keys reach it from Close too, which is above it, as in
     // help (section 5, rule 12).
@@ -378,8 +388,8 @@ fn build_contents(panel: &Panel) -> Element {
         .width(Length::FILL)
         .access(Access::new(Role::ScrollView, "Preferences"));
     let dialog = Element::column([title, scroll])
-        .spacing(12.0)
-        .padding(16.0)
+        .spacing(style::SPACE_GROUP)
+        .padding(style::SPACE_SECTION)
         .width(Length::Fixed(WIDTH))
         .max_height(MAX_HEIGHT)
         .min_height(0.0)
@@ -389,7 +399,7 @@ fn build_contents(panel: &Panel) -> Element {
     Element::column([dialog])
         .width(Length::FILL)
         .height(Length::FILL)
-        .padding(30.0)
+        .padding(style::DIALOG_MARGIN)
         .align_x(Align::Center)
         .align_y(Align::Center)
 }
@@ -404,22 +414,36 @@ fn parts(parts: &[Part], looks: Looks) -> Vec<Element> {
     let mut outputs = Vec::new();
     let flush = |out: &mut Vec<Element>, inputs: &mut Vec<Element>, outputs: &mut Vec<Element>| {
         if !inputs.is_empty() {
-            out.push(Element::column(std::mem::take(inputs)).spacing(6.0).key("midi"));
+            out.push(
+                Element::column(std::mem::take(inputs))
+                    .spacing(style::SPACE_GAP)
+                    .key("midi"),
+            );
         }
         if !outputs.is_empty() {
-            out.push(Element::column(std::mem::take(outputs)).spacing(6.0).key("midi-output"));
+            out.push(
+                Element::column(std::mem::take(outputs))
+                    .spacing(style::SPACE_GAP)
+                    .key("midi-output"),
+            );
         }
     };
     for part in parts {
         match part {
             Part::Midi { name, on, id } => {
                 let key = id.keys().last().cloned().unwrap_or_else(|| IdKey::from(name.as_str()));
-                inputs.push(Element::checkbox(name.clone(), style::CONTROL_TEXT, *on).key(key));
+                inputs.push(Element::checkbox(name.clone(), style::CONTROL_TEXT, *on, style::CHECK_MARK).key(key));
             }
             Part::SendClock { name, on } => {
                 flush(&mut out, &mut inputs, &mut Vec::new());
                 outputs.push(
-                    Element::checkbox(format!("Send clock to {name}"), style::CONTROL_TEXT, *on).key(name.as_str()),
+                    Element::checkbox(
+                        format!("Send clock to {name}"),
+                        style::CONTROL_TEXT,
+                        *on,
+                        style::CHECK_MARK,
+                    )
+                    .key(name.as_str()),
                 );
             }
             Part::Picks(picks) => {
@@ -445,7 +469,7 @@ fn list(picks: &Picks, looks: Looks) -> Element {
     let select = Element::select(select).key(picks.key).width(Length::FILL);
     let control = if picks.key == "device" {
         Element::row([select, button("refresh", "Refresh", true)])
-            .spacing(8.0)
+            .spacing(style::SPACE_ROW)
             .align_y(Align::Center)
             .width(Length::FILL)
     } else {
@@ -462,7 +486,7 @@ fn labelled(label: &'static str, control: Element, looks: Looks) -> Element {
             .width(Length::Fixed(LABEL_WIDTH)),
         control,
     ])
-    .spacing(8.0)
+    .spacing(style::SPACE_ROW)
     .align_y(Align::Center)
     .width(Length::FILL)
 }

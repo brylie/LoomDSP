@@ -11,7 +11,6 @@
 
 use super::*;
 use crate::controls::PanelValues;
-use crate::hover::{HOVER_PADDING, HOVER_TEXT_PX};
 use crate::scene::BADGE_TEXT_SIZE;
 use loom_ui::paint::{Align, Painter, Quad, TextPainter, TextRun, TextStyle, Vertical, Weight};
 
@@ -397,7 +396,7 @@ impl CanvasModel<'_> {
             HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
             HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) => None,
         };
-        let inner = crate::hover::text_width(bounds.width);
+        let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
         // in that size. The text, its style, its room, and its colour.
         let mut line = |content, size: f32, colour: Color, weight: Weight| {
@@ -417,11 +416,16 @@ impl CanvasModel<'_> {
         // value line (port-and-parameter-text.md, Display values).
         let regular = Weight::Regular;
         let title = if value.is_some() { Weight::Bold } else { regular };
-        let mut lines = vec![line(label, HOVER_TEXT_PX, self.style.surfaces.text, title)];
+        let mut lines = vec![line(
+            label,
+            self.style.canvas.hover.text,
+            self.style.surfaces.text,
+            title,
+        )];
         if !hover.description.is_empty() {
             lines.push(line(
                 &hover.description,
-                HOVER_TEXT_PX,
+                self.style.canvas.hover.text,
                 self.style.surfaces.text_dim,
                 regular,
             ));
@@ -436,38 +440,61 @@ impl CanvasModel<'_> {
         {
             lines.push(line(
                 "Enter to type a value",
-                HOVER_TEXT_PX,
+                self.style.canvas.hover.text,
                 self.style.surfaces.text_dim,
                 regular,
             ));
         }
         // What a port carries and whether it is connected.
         if let Some(connection) = &hover.connection {
-            lines.push(line(connection, HOVER_TEXT_PX, self.style.surfaces.text, regular));
+            lines.push(line(
+                connection,
+                self.style.canvas.hover.text,
+                self.style.surfaces.text,
+                regular,
+            ));
         }
         // What a control stands for across a sub-patch boundary
         // (sub-patches.md, Exposing).
         if let Some(note) = &hover.note {
-            lines.push(line(note, HOVER_TEXT_PX, self.style.surfaces.text_dim, regular));
+            lines.push(line(
+                note,
+                self.style.canvas.hover.text,
+                self.style.surfaces.text_dim,
+                regular,
+            ));
         }
         if let Some(signal) = follows {
             lines.push(line(
                 signal.hover_line(),
-                HOVER_TEXT_PX,
+                self.style.canvas.hover.text,
                 self.style.surfaces.text,
                 regular,
             ));
         }
         if let Some(value) = value {
-            lines.push(line(value, HOVER_TEXT_PX, self.style.surfaces.text, regular));
+            lines.push(line(
+                value,
+                self.style.canvas.hover.text,
+                self.style.surfaces.text,
+                regular,
+            ));
         }
         if let Some(name) = &hover.name {
-            lines.push(line(name, HOVER_TEXT_PX - 1.0, self.style.surfaces.text_dim, regular));
+            lines.push(line(
+                name,
+                self.style.canvas.hover.text - 1.0,
+                self.style.surfaces.text_dim,
+                regular,
+            ));
         }
         const LINE_GAP: f32 = 3.0;
         let width = lines.iter().map(|line| line.2.width).fold(0.0, f32::max);
         let height = lines.iter().map(|line| line.2.height).sum::<f32>() + LINE_GAP * (lines.len() - 1) as f32;
-        let size = Size::new(width + 2.0 * HOVER_PADDING, height + 2.0 * HOVER_PADDING);
+        let size = Size::new(
+            width + 2.0 * self.style.canvas.hover.padding,
+            height + 2.0 * self.style.canvas.hover.padding,
+        );
 
         let zoom = state.camera.zoom;
         let corner = state.camera.to_screen(world.position());
@@ -475,7 +502,7 @@ impl CanvasModel<'_> {
             Point::new(bounds.x + corner.x, bounds.y + corner.y),
             world.size() * zoom,
         );
-        let at = crate::hover::place(size, anchor, bounds);
+        let at = crate::hover::place(size, anchor, bounds, self.style);
         painter.begin_layer(bounds);
         painter.quad(Quad {
             rect: Rect::new(at, size),
@@ -484,11 +511,11 @@ impl CanvasModel<'_> {
             border_width: 1.0,
             radius: 4.0,
         });
-        let mut y = at.y + HOVER_PADDING;
+        let mut y = at.y + self.style.canvas.hover.padding;
         for (text, style, room, colour) in lines {
             painter.text(&TextRun {
                 text,
-                anchor: Point::new(at.x + HOVER_PADDING, y),
+                anchor: Point::new(at.x + self.style.canvas.hover.padding, y),
                 bounds: room,
                 align: Align::Left,
                 vertical: Vertical::Top,

@@ -169,7 +169,7 @@ fn no_save_dialog() -> bool {
 }
 
 /// After a save stopped on `field`'s draft: the focus is on the field, its
-/// node gives the reason, the status line says "Not saved", and the draft
+/// node gives the reason, the status line says "Patch not saved", and the draft
 /// is kept.
 fn assert_refused(ui: &mut Ui, field: &UiId, kind: Draft) {
     let _ = ui.redraw();
@@ -185,7 +185,7 @@ fn assert_refused(ui: &mut Ui, field: &UiId, kind: Draft) {
         "{kind:?}: its node gives the reason"
     );
     let status = ui.app().alerts.status().to_string();
-    assert!(status.starts_with("Not saved: "), "{kind:?}: {status}");
+    assert!(status.starts_with("Patch not saved: "), "{kind:?}: {status}");
     assert!(ui.app().has_draft(), "{kind:?}: the draft is kept");
 }
 
@@ -414,4 +414,49 @@ fn no_draft_commits_nothing() {
     assert_eq!(ui.app_mut().commit_drafts(), Ok(()));
     assert_eq!(ui.app().current_patch(), before);
     assert!(!ui.app().unsaved());
+}
+
+/// A refused value's reason is said in one place: while the field shows
+/// its warning line, a status a screen reader says as it appears, the
+/// status line says only "Patch not saved: fix Cutoff first"; once the field is left and
+/// its line is gone, the status line carries the reason (visual-system.md,
+/// The inspector, a warning; review item 6).
+#[test]
+fn a_refused_values_reason_is_said_in_one_place() {
+    let mut ui = clean();
+    let field = type_draft(&mut ui, Draft::Value, Text::Bad);
+    ui.send(Message::File(FileAction::Save));
+    assert_refused(&mut ui, &field, Draft::Value);
+    let reason = ui
+        .app()
+        .session
+        .value_draft
+        .as_ref()
+        .and_then(|draft| draft.draft.error().map(str::to_string))
+        .expect("a reason");
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Patch not saved: fix Cutoff first",
+        "no reason in the status line"
+    );
+    let warnings = |ui: &mut Ui| {
+        let tree = ui.a11y_tree();
+        tree.parts_under(&UiId::panel("inspector"))
+            .into_iter()
+            .filter(|id| tree.node_by_id(id).role() == accesskit::Role::Status)
+            .filter_map(|id| tree.node_by_id(&id).value().map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        warnings(&mut ui),
+        vec![format!("Warning: {reason}")],
+        "the line is a status"
+    );
+
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.value_draft.is_none(), "leaving drops the bad text");
+    assert!(warnings(&mut ui).is_empty(), "the line is gone");
+    let status = ui.app().alerts.status().to_string();
+    assert!(status.ends_with(&reason), "the status line carries it now: {status}");
 }

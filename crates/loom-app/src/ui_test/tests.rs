@@ -608,7 +608,10 @@ fn mapping_options_rows_open_and_edit() {
         index: 0,
     }));
     ui.redraw();
-    assert!(ui.text("the low end of its range must be below the high end").is_some());
+    assert!(
+        ui.text("Warning: the low end of its range must be below the high end")
+            .is_some()
+    );
     let options = |ui: &Ui| {
         ui.app()
             .session
@@ -631,7 +634,7 @@ fn mapping_options_rows_open_and_edit() {
         index: 0,
     }));
     ui.redraw();
-    assert!(ui.text("Not a number").is_some());
+    assert!(ui.text("Warning: Not a number").is_some());
 
     // Good text applies on Enter, as one undo step.
     ui.send(Message::Learn(crate::learn::Message::MidiRangeText {
@@ -1321,8 +1324,14 @@ fn a_segment_click_changes_the_mode_and_hides_its_controls() {
     ui.app_mut().refresh();
     ui.step::<crate::ui_test::Input>(&[]);
     let tile = ui.app().session.scene.module(env.0).unwrap().clone();
-    let rect = tile.widget_bounds(1).expect("the mode segments");
-    let ad = loom_canvas::segment_centre(rect, 1, 2);
+    let mode = loom_modules::env::ENVELOPE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "mode")
+        .expect("Mode");
+    let rect = tile.widget_bounds(mode).expect("the mode segments");
+    let ad = loom_canvas::segment_centre(rect, 1, 2, crate::canvas::canvas_style());
     let at = ui.canvas().to_window(ad);
     ui.move_to(at);
     ui.press();
@@ -1684,9 +1693,12 @@ fn an_xy_pad_takes_a_drop_at_its_nearest_edge_and_marks_each_axis() {
             .depth
     };
     let before = (depth(&ui), param_value(&ui, id, "pad_x"));
-    let at = ui
-        .canvas()
-        .to_window(loom_canvas::xy_edge_point(area, loom_canvas::ControlPart::Main, 0.5));
+    let at = ui.canvas().to_window(loom_canvas::xy_edge_point(
+        area,
+        loom_canvas::ControlPart::Main,
+        0.5,
+        &loom_style::DARK,
+    ));
     ui.drag(at, Point::new(at.x + 20.0, at.y), 4);
     assert!(depth(&ui) > before.0, "the bar changes the depth");
     assert_eq!(param_value(&ui, id, "pad_x"), before.1, "and not the value");
@@ -2371,7 +2383,7 @@ fn the_inspector_takes_typed_values() {
     assert!(ui.app().session.value_draft.is_none());
 
     let _ = ui.app_mut().send(text("abc"));
-    assert_eq!(field(&ui).unwrap().error.as_deref(), Some("Not a number in Hz"));
+    assert_eq!(field(&ui).unwrap().error.as_deref(), Some("Type a number"));
     let _ = ui
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::ValueSubmit {

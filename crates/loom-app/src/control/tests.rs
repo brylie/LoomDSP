@@ -3573,7 +3573,7 @@ fn save_commits_a_draft_or_says_why_not() {
     let refused = dir.0.join("refused.ron");
     let line = serde_json::json!({ "cmd": "save", "path": refused }).to_string();
     let error = run(&mut app, &line).unwrap_err();
-    assert!(error.starts_with("Not saved: "), "{error}");
+    assert!(error.starts_with("Patch not saved: "), "{error}");
     assert!(!refused.exists(), "nothing written");
     assert!(app.session.value_draft.is_some(), "the draft is kept");
 }

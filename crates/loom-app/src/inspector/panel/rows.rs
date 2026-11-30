@@ -9,7 +9,7 @@
 
 use super::super::{
     AssignmentRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode, ParamRow, RangeRow,
-    SlotRows, SourceRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
+    SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -45,19 +45,19 @@ pub(super) struct Shown {
 const ESCAPE: [loom_ui_core::Key; 1] = [loom_ui_core::Key::Escape];
 
 /// The width of a parameter's value field.
-const VALUE_FIELD_WIDTH: f32 = 84.0;
+const VALUE_FIELD_WIDTH: f32 = style::PANELS.value_field;
 
 /// The width of a MIDI range field.
-const RANGE_FIELD_WIDTH: f32 = 72.0;
+const RANGE_FIELD_WIDTH: f32 = style::PANELS.range_field;
 
 /// The width of the MIDI mode and encoding selects.
-const MIDI_SELECT_WIDTH: f32 = 120.0;
+const MIDI_SELECT_WIDTH: f32 = style::PANELS.midi_select;
 
 /// The width of the Range select.
-const RANGE_SELECT_WIDTH: f32 = 96.0;
+const RANGE_SELECT_WIDTH: f32 = style::PANELS.range_select;
 
 /// The width of a modulation card's depth text.
-const DEPTH_TEXT_WIDTH: f32 = 40.0;
+const DEPTH_TEXT_WIDTH: f32 = style::PANELS.depth_text;
 
 /// A column whose children start at its left edge: a part
 /// that fills the width still fills it, and a button or a select that
@@ -102,18 +102,21 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
+    if let Some(add) = &m.add {
+        parts.push(super::chooser::view(add, looks));
+    }
     if !m.drives.is_empty() {
         parts.push(drives(&m.drives, looks));
     }
     if !m.ports.is_empty() {
         parts.push(ports(m, looks));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A column of rows keyed `key`, so each row's ID is `…/<key>/<name>`.
 fn rows_column(rows: impl IntoIterator<Item = Element>, key: &'static str) -> Element {
-    col(rows).spacing(6.0).width(Length::FILL).key(key)
+    col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(key)
 }
 
 /// **Drives**: one group per output, each line a button that selects its
@@ -128,7 +131,7 @@ fn drives(groups: &[DrivesGroup], looks: Looks) -> Element {
             lines.push(
                 Element::text(line.text.clone(), style::SMALL_TEXT)
                     .colour(colour)
-                    .padding(Padding::symmetric(2.0, 8.0))
+                    .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
                     .width(Length::FILL)
                     .looks(ButtonRole::Plain.looks())
                     .key(line.id.0)
@@ -137,10 +140,15 @@ fn drives(groups: &[DrivesGroup], looks: Looks) -> Element {
                     .access(Access::new(Role::Button, name).action(Action::Click)),
             );
         }
-        parts.push(col(lines).spacing(4.0).width(Length::FILL).key(group.output));
+        parts.push(
+            col(lines)
+                .spacing(style::SPACE_SMALL)
+                .width(Length::FILL)
+                .key(group.output),
+        );
     }
     col(parts)
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key("drives")
         .access(Access::new(Role::Group, "Drives"))
@@ -154,12 +162,17 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         if groups.last().is_none_or(|(direction, _)| *direction != port.direction) {
             groups.push((port.direction, Vec::new()));
         }
-        let words = format!("{} {}: {}", port.direction, port.label, port.details);
-        let line = Element::row([
-            Element::text(port.label, style::SMALL_TEXT)
-                .colour(looks.text)
-                .width(Length::FILL),
-            Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
+        let words = format!("{} {}: {}. {}", port.direction, port.label, port.details, port.connects);
+        let line = col([
+            Element::row([
+                Element::text(port.label, style::SMALL_TEXT)
+                    .colour(looks.text)
+                    .width(Length::FILL),
+                Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
+            ])
+            .width(Length::FILL),
+            // Where it connects, as the canvas hover says it.
+            small(&port.connects, looks.quiet),
         ])
         .width(Length::FILL)
         .hover_text(port.description.clone())
@@ -224,34 +237,29 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             step,
             control,
             assignments,
-            adding,
         } => {
             parts.push(head(label, p, own, looks));
             let ghost = p.mapping_options.as_ref().and_then(|row| row.ghost);
             let value = value_control(label, p, *position, *step, control, ghost, looks);
             parts.push(match &p.range {
                 Some(range) => Element::row([value, range_select(range, looks)])
-                    .spacing(6.0)
+                    .spacing(style::SPACE_GAP)
                     .align_y(Align::Center)
                     .width(Length::FILL),
                 None => value,
             });
-            if let Some(field) = p.field.as_ref().and_then(|field| field.error.clone()) {
-                parts.push(
-                    small(&field, looks.quiet)
-                        .key("field_error")
-                        .access(Access::label(field)),
-                );
+            if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
+                parts.push(warning(reason, false, looks.danger).key("field_error"));
             }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
             }
-            if p.accepts_drop || !assignments.is_empty() {
-                parts.extend(modulation(assignments, adding.as_deref(), p.accepts_drop, looks));
+            if !assignments.is_empty() {
+                parts.push(modulation(assignments, looks));
             }
         }
     }
-    let mut row = col(parts).spacing(2.0).width(Length::FILL);
+    let mut row = col(parts).spacing(style::SPACE_GAP).width(Length::FILL);
     // A dragged output over a row that takes it lights the row
     // (modulation.md); the row hears the pointer come and go.
     if p.accepts_drop {
@@ -290,7 +298,7 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     // The value sits at the right of the label line, as on every row
     // (#901), so the line never wraps it away.
     let line = Element::row(line)
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL);
     let exposures: Vec<(&ExposureRow, bool)> = own
@@ -308,11 +316,13 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     // it, and wrap: two surfaces, each with the name it is exposed as, can
     // be wider than the column on their own.
     let buttons = Element::row(buttons)
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .wrap()
         .key("expose");
-    Element::column([line, buttons]).spacing(2.0).width(Length::FILL)
+    Element::column([line, buttons])
+        .spacing(style::SPACE_TIGHT)
+        .width(Length::FILL)
 }
 
 /// The Expose or Unexpose button for its surface, keyed by that role, with
@@ -325,7 +335,7 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
         None => (label.clone(), None),
     };
     let button = Element::text(label, style::SMALL_TEXT)
-        .padding(Padding::all(1.0))
+        .padding(Padding::all(style::SPACE_HAIR))
         .looks(ButtonRole::Plain.looks())
         .key(key)
         .focusable()
@@ -333,7 +343,7 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
         .access(Access::new(Role::Button, name).action(Action::Click));
     match shown_name {
         Some(words) => Element::row([Element::text(words, style::SMALL_TEXT).colour(looks.quiet), button])
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center),
         None => button,
     }
@@ -345,15 +355,15 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
 fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> Element {
     let (border, width) = match &field.error {
         Some(_) => (looks.danger, style::INVALID_BORDER),
-        None => (looks.field.border, style::RULE),
+        None => (looks.field.border, style::FIELD_BORDER),
     };
     let mut access = Access::new(Role::TextInput, format!("{label} value"));
     if let Some(reason) = &field.error {
         access = access.description(reason.clone());
     }
-    let mut element = Element::field(field.text.clone(), style::BODY_TEXT)
+    let mut element = Element::field(field.text.clone(), style::BODY_TEXT, style::CARET_MARGIN)
         .placeholder(value.to_string(), looks.quiet)
-        .padding(Padding::all(1.0))
+        .padding(Padding::all(style::SPACE_HAIR))
         .background(looks.field.fill)
         .border(width, border)
         .radius(looks.field.radius)
@@ -391,7 +401,7 @@ fn value_control(
             // on the travel this row shows: the knob's, or the exposed
             // range on a sub-patch row (ui-layer.md, section 5, rule 16).
             let default = p.spec.normalize(p.spec.default).clamp(0.0, 1.0);
-            let slider = Slider::new(position).ghost(ghost).default(default);
+            let slider = Slider::new(position, style::SLIDER).ghost(ghost).default(default);
             let slider = if whole {
                 slider.key_step(step).fine_key_step(step).drag(Drag::Step(step))
             } else {
@@ -415,9 +425,12 @@ fn value_control(
         }
         ParamControl::Radio { choices, selected } => {
             let radios = choices.iter().enumerate().map(|(at, name)| {
-                Element::radio(*name, style::BODY_TEXT, at == *selected).key(choice_key(&p.spec, at, name))
+                Element::radio(*name, style::BODY_TEXT, at == *selected, style::RADIO_MARK)
+                    .key(choice_key(&p.spec, at, name))
             });
-            Element::radio_group(label, radios).spacing(3.0).key("value")
+            Element::radio_group(label, radios)
+                .spacing(style::SPACE_SMALL)
+                .key("value")
         }
         ParamControl::PickList { choices, selected } => {
             let options = choices.iter().map(ToString::to_string).collect();
@@ -502,7 +515,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     if p.mapping.is_some() {
         line.push(
             Element::text("Options", style::SMALL_TEXT)
-                .padding(Padding::all(1.0))
+                .padding(Padding::all(style::SPACE_HAIR))
                 .looks(ButtonRole::Plain.looks())
                 .key("options")
                 .focusable()
@@ -513,7 +526,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     }
     let mut parts = vec![
         Element::row(line)
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)
             .width(Length::FILL)
             .key("line")
@@ -522,7 +535,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     if let Some(row) = p.mapping_options.as_ref().filter(|row| row.open) {
         parts.push(settings(row, looks));
     }
-    col(parts).spacing(2.0).width(Length::FILL).key("midi")
+    col(parts).spacing(style::SPACE_TIGHT).width(Length::FILL).key("midi")
 }
 
 /// A mapping's settings (`<row>/midi/settings`): mode, then range and
@@ -532,7 +545,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
     let label = |words: &'static str| Element::text(words, style::SMALL_TEXT).colour(looks.quiet);
     let line = |parts: Vec<Element>| {
         Element::row(parts)
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)
             .width(Length::FILL)
     };
@@ -568,14 +581,14 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             let (border, width) = if bad {
                 (looks.danger, style::INVALID_BORDER)
             } else {
-                (looks.field.border, style::RULE)
+                (looks.field.border, style::FIELD_BORDER)
             };
             let mut access = Access::new(Role::TextInput, name);
             if let Some(reason) = &row.range_error {
                 access = access.description(reason.clone());
             }
-            Element::field(text.to_string(), style::SMALL_TEXT)
-                .padding(Padding::all(1.0))
+            Element::field(text.to_string(), style::SMALL_TEXT, style::CARET_MARGIN)
+                .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(width, border)
                 .radius(looks.field.radius)
@@ -592,13 +605,9 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             field(&row.high, "high", "MIDI range high"),
         ]));
         if let Some(reason) = &row.range_error {
-            parts.push(
-                small(reason, looks.quiet)
-                    .key("range_error")
-                    .access(Access::label(reason.clone())),
-            );
+            parts.push(warning(reason, false, looks.danger).key("range_error"));
         }
-        parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert).key("invert"));
+        parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert, style::CHECK_MARK).key("invert"));
     }
     if let Some(note) = &row.range_note {
         parts.push(
@@ -607,7 +616,10 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
                 .access(Access::label(note.clone())),
         );
     }
-    col(parts).spacing(2.0).width(Length::FILL).key("settings")
+    col(parts)
+        .spacing(style::SPACE_TIGHT)
+        .width(Length::FILL)
+        .key("settings")
 }
 
 /// A Relative mapping's encodings, in the order the select lists them.
@@ -617,82 +629,15 @@ pub(crate) const ENCODINGS: [MidiEncoding; 3] = [
     MidiEncoding::SignBit,
 ];
 
-/// A row's modulation: its assignments' cards (`<row>/assignment/<id>`),
-/// then, on a row that takes new ones, Add modulation and its sources
-/// (`<row>/modulation/…`).
-fn modulation(
-    assignments: &[AssignmentRow],
-    adding: Option<&[SourceRow]>,
-    allow_add: bool,
-    looks: Looks,
-) -> Vec<Element> {
-    let mut parts = Vec::new();
-    if !assignments.is_empty() {
-        let cards = assignments.iter().map(|a| card(a, looks));
-        parts.push(col(cards).spacing(6.0).width(Length::FILL).key("assignment"));
-    }
-    if !allow_add {
-        return parts;
-    }
-    let (words, name) = if adding.is_some() {
-        ("Cancel", "Cancel adding modulation")
-    } else {
-        ("+ Add modulation", "Add modulation")
-    };
-    let mut add = vec![
-        Element::text(words, style::SMALL_TEXT)
-            .padding(Padding::symmetric(2.0, 8.0))
-            .radius(ButtonRole::Secondary.tokens().radius)
-            .looks(ButtonRole::Secondary.looks())
-            .key("add")
-            .focusable()
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::Button, name).action(Action::Click)),
-    ];
-    if let Some(sources) = adding {
-        // One column per source module, keyed by it, holding its ports'
-        // buttons, so each is `…/source/<module>/<port>` once.
-        let mut modules: Vec<(u32, Vec<Element>)> = Vec::new();
-        for s in sources {
-            let module = s.source.module.0;
-            match modules.iter_mut().find(|(seen, _)| *seen == module) {
-                Some((_, buttons)) => buttons.push(source(s)),
-                None => modules.push((module, vec![source(s)])),
-            }
-        }
-        let columns = modules
-            .into_iter()
-            .map(|(module, buttons)| col(buttons).spacing(1.0).width(Length::FILL).key(module));
-        let column = col(columns).spacing(1.0).width(Length::FILL).key("source");
-        add.push(column.padding(Padding::symmetric(0.0, 8.0)));
-    }
-    parts.push(col(add).spacing(6.0).width(Length::FILL).key("modulation"));
-    parts
-}
-
-/// One source offered while adding a modulation
-/// (`<row>/modulation/source/<module>/<port>`); a source that cannot be
-/// used is turned off.
-fn source(s: &SourceRow) -> Element {
-    let role = ButtonRole::Secondary;
-    let access = Access::new(Role::Button, format!("Modulate from {}", s.name));
-    let access = if s.enabled {
-        access.action(Action::Click)
-    } else {
-        access.states(States {
-            disabled: true,
-            ..States::default()
-        })
-    };
-    Element::text(s.name.clone(), style::SMALL_TEXT)
-        .padding(Padding::symmetric(2.0, 6.0))
-        .radius(role.tokens().radius)
-        .looks(role.looks())
+/// A row's assignments' cards (`<row>/assignment/<id>`). New ones come
+/// from the tile's one **Add modulation…** chooser, at the end of its
+/// rows (`chooser.rs`).
+fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
+    let cards = assignments.iter().map(|a| card(a, looks));
+    col(cards)
+        .spacing(style::SPACE_GAP)
         .width(Length::FILL)
-        .key(s.source.port as u32)
-        .focusable()
-        .takes_first(ESCAPE)
-        .access(access)
+        .key("assignment")
 }
 
 /// One assignment's card, as the matrix's without its target line: On,
@@ -702,13 +647,13 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
     col([
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, a.enabled).key("on"),
+            Element::checkbox("On", style::SMALL_TEXT, a.enabled, style::CHECK_MARK).key("on"),
             Element::text(a.source.clone(), style::SMALL_TEXT)
                 .colour(looks.text)
                 .width(Length::FILL),
             remove("remove", "Remove modulation"),
         ])
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL),
         Element::select(Select::new("Polarity", polarities, at, looks.quiet_select))
@@ -716,7 +661,7 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
             .key("polarity"),
         Element::row([
             Element::slider(
-                Slider::new((a.depth + 1.0) / 2.0)
+                Slider::new((a.depth + 1.0) / 2.0, style::SLIDER)
                     .centred()
                     .key_step(0.005)
                     .fine_key_step(0.0005),
@@ -739,12 +684,12 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
                 .colour(looks.text)
                 .width(Length::Fixed(DEPTH_TEXT_WIDTH)),
         ])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL),
     ])
-    .spacing(2.0)
-    .padding(6.0)
+    .spacing(style::SPACE_TIGHT)
+    .padding(style::SPACE_GAP)
     .width(Length::FILL)
     .background(looks.card_fill)
     .border(style::RULE, looks.card_border)
@@ -766,11 +711,11 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
         body(ABOUT, looks.text).key("about").access(Access::label(ABOUT)),
         Element::text("Label", style::BODY_TEXT).colour(looks.text),
         Element::row([
-            Element::field(m.label.clone(), style::CONTROL_TEXT)
+            Element::field(m.label.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
                 .placeholder("Label", looks.quiet)
                 .padding(style::FIELD_PADDING)
                 .background(looks.field.fill)
-                .border(style::RULE, looks.field.border)
+                .border(style::FIELD_BORDER, looks.field.border)
                 .radius(looks.field.radius)
                 .width(Length::FILL)
                 .key("label")
@@ -778,7 +723,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
                 .access(Access::new(Role::TextInput, "Label")),
             button("apply", "Apply", "Apply label", ButtonRole::Secondary),
         ])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL),
     ];
@@ -787,7 +732,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
             let words = format!("{name}: {value}");
             body(&words, looks.text).key(name.as_str()).access(Access::label(words))
         });
-        parts.push(col(saved).spacing(6.0).width(Length::FILL).key("saved"));
+        parts.push(col(saved).spacing(style::SPACE_GAP).width(Length::FILL).key("saved"));
     }
     let (mut assignments, mut midi) = (Vec::new(), Vec::new());
     for link in &m.links {
@@ -810,15 +755,20 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
     }
     let mut links = Vec::new();
     if !assignments.is_empty() {
-        links.push(col(assignments).spacing(6.0).width(Length::FILL).key("assignment"));
+        links.push(
+            col(assignments)
+                .spacing(style::SPACE_GAP)
+                .width(Length::FILL)
+                .key("assignment"),
+        );
     }
     if !midi.is_empty() {
-        links.push(col(midi).spacing(6.0).width(Length::FILL).key("midi"));
+        links.push(col(midi).spacing(style::SPACE_GAP).width(Length::FILL).key("midi"));
     }
     if !links.is_empty() {
-        parts.push(col(links).spacing(6.0).width(Length::FILL).key("link"));
+        parts.push(col(links).spacing(style::SPACE_GAP).width(Length::FILL).key("link"));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A slot's inspector: its name, its role, the Part select, a note, the
@@ -843,7 +793,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
                 .width(Length::Shrink)
                 .key("part"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center),
     );
     if let Some(note) = &s.note {
@@ -857,7 +807,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
             others.extend(slot_rows(&s.other_params, shown));
             inside.push(
                 col(others)
-                    .spacing(6.0)
+                    .spacing(style::SPACE_GAP)
                     .width(Length::FILL)
                     .key("others")
                     .access(Access::new(Role::Group, heading)),
@@ -866,11 +816,14 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
         // The part's keys after the slot's: its descriptor ID, or
         // `subpatch` and its key, one column each.
         let depth = super::super::ids::panel(s.id).keys().len();
-        let mut element = col(inside).spacing(6.0).width(Length::FILL);
+        let mut element = col(inside).spacing(style::SPACE_GAP).width(Length::FILL);
         for key in under.keys()[depth..].iter().rev() {
             element = col([element.key(key.clone())]).width(Length::FILL);
         }
         parts.push(element);
+    }
+    if let Some(add) = &s.add {
+        parts.push(super::chooser::view(add, looks));
     }
     if s.part.is_some() {
         parts.push(button(
@@ -880,7 +833,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
             ButtonRole::Secondary,
         ));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A slot's rows, grouped by their kind key (`param`, `exposed`), each
@@ -899,7 +852,7 @@ fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
             .push(param_row(*module, label, row, None, shown));
     }
     out.into_iter()
-        .map(|(kind, rows)| col(rows).spacing(6.0).width(Length::FILL).key(kind))
+        .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind))
         .collect()
 }
 
@@ -909,6 +862,20 @@ fn body(words: &str, colour: Color) -> Element {
         .colour(colour)
         .wrap()
         .width(Length::FILL)
+}
+
+/// A warning's line under the field it is about: the word `Warning:` and
+/// its reason, so it reads without colour, beside the field's 3 px border
+/// (visual-system.md, The inspector). In the error colour on the panel; on
+/// a raised fill, where the error colour is under 4.5:1, in the warning
+/// red's text tint (`roles.warning_text`), never another hue. From #944 an
+/// outline triangle comes before the word.
+pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
+    let words = format!("Warning: {reason}");
+    let colour = if raised { style::WARNING_TINT } else { danger };
+    // A status, so a screen reader says the reason as it appears, as it
+    // does the status bar's (ui-layer.md, section 7).
+    small(&words, colour).access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
 }
 
 /// A line of small text in `colour`, wrapping to the column.
@@ -935,7 +902,7 @@ fn button(key: &'static str, label: &'static str, name: &str, role: ButtonRole) 
 /// what it removes (panels.md, The inspector).
 fn remove(key: &'static str, what: &'static str) -> Element {
     Element::text("×", style::CONTROL_TEXT)
-        .padding(Padding::symmetric(0.0, 6.0))
+        .padding(Padding::symmetric(0.0, style::SPACE_GAP))
         .looks(ButtonRole::Plain.looks())
         .hover_text(what)
         .key(key)
@@ -950,11 +917,11 @@ fn remove(key: &'static str, what: &'static str) -> Element {
 pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Shown) -> Element {
     let looks = shown.looks;
     let mut parts = vec![
-        Element::field(s.name.clone(), style::HEADING_TEXT)
+        Element::field(s.name.clone(), style::HEADING_TEXT, style::CARET_MARGIN)
             .placeholder("Sub-patch name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
             .key("name")
@@ -973,7 +940,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         })
         .collect();
     if !ports.is_empty() {
-        parts.push(col(ports).spacing(6.0).width(Length::FILL).key("ports"));
+        parts.push(col(ports).spacing(style::SPACE_GAP).width(Length::FILL).key("ports"));
     }
     parts.push(button_named(
         "open",
@@ -997,21 +964,24 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             param_row(exposed.module, &exposed.label, &exposed.row, own, shown)
         });
         parts.push(rows_column(rows, "exposed"));
+        if let Some(add) = &s.add {
+            parts.push(super::chooser::view(add, looks));
+        }
     }
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
     parts.push(
-        Element::text_area(authors, style::CONTROL_TEXT)
+        Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Author name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
             .key("authors")
             .takes_first(ESCAPE)
             .access(Access::new(Role::TextInput, "Authors, one per line")),
     );
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// The mode rows (sub-patches.md, The editor for modes): the Mode select;
@@ -1030,7 +1000,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                 .width(Length::Shrink)
                 .key("mode"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center),
     );
     if s.mode.has_members() {
@@ -1071,7 +1041,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                     true,
                 ),
             ])
-            .spacing(6.0)
+            .spacing(style::SPACE_GAP)
             .align_y(Align::Center)
             .width(Length::FILL)
             .key(member.id)
@@ -1080,7 +1050,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
         }
         parts.push(
             col(members)
-                .spacing(6.0)
+                .spacing(style::SPACE_GAP)
                 .width(Length::FILL)
                 .key("members")
                 .access(Access::new(Role::Group, "Members")),
@@ -1103,10 +1073,13 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                     .width(Length::Shrink)
                     .key("copies"),
             ])
-            .spacing(8.0)
+            .spacing(style::SPACE_ROW)
             .align_y(Align::Center),
         );
-        parts.push(Element::checkbox("Stereo spread", style::BODY_TEXT, s.stereo_spread).key("stereo_spread"));
+        parts.push(
+            Element::checkbox("Stereo spread", style::BODY_TEXT, s.stereo_spread, style::CHECK_MARK)
+                .key("stereo_spread"),
+        );
         if !s.spread.is_empty() {
             let mut spreads = vec![Element::text("Spread", style::BODY_TEXT).colour(looks.quiet)];
             for spread in &s.spread {
@@ -1116,31 +1089,35 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                 spreads.push(
                     Element::row([
                         Element::text(spread.name.clone(), style::BODY_TEXT).colour(looks.text),
-                        Element::slider(Slider::new(spread.amount).key_step(0.01).fine_key_step(0.001))
-                            .key(spread.name.as_str())
-                            .access(
-                                Access::new(Role::Slider, format!("Spread of {}", spread.name))
-                                    .description(percent.clone())
-                                    .value(Value::Number {
-                                        value: crate::modulation::percent_value(spread.amount),
-                                        min: 0.0,
-                                        max: 100.0,
-                                        step: Some(1.0),
-                                    })
-                                    .action(Action::Increment)
-                                    .action(Action::Decrement)
-                                    .action(Action::SetValue),
-                            ),
+                        Element::slider(
+                            Slider::new(spread.amount, style::SLIDER)
+                                .key_step(0.01)
+                                .fine_key_step(0.001),
+                        )
+                        .key(spread.name.as_str())
+                        .access(
+                            Access::new(Role::Slider, format!("Spread of {}", spread.name))
+                                .description(percent.clone())
+                                .value(Value::Number {
+                                    value: crate::modulation::percent_value(spread.amount),
+                                    min: 0.0,
+                                    max: 100.0,
+                                    step: Some(1.0),
+                                })
+                                .action(Action::Increment)
+                                .action(Action::Decrement)
+                                .action(Action::SetValue),
+                        ),
                         Element::text(percent, style::BODY_TEXT).colour(looks.text),
                     ])
-                    .spacing(8.0)
+                    .spacing(style::SPACE_ROW)
                     .align_y(Align::Center)
                     .width(Length::FILL),
                 );
             }
             // The heading has no node of its own; each slider says what it
             // spreads.
-            let column = col(spreads).spacing(6.0).width(Length::FILL).key("spread");
+            let column = col(spreads).spacing(style::SPACE_GAP).width(Length::FILL).key("spread");
             parts.push(column);
         }
     }

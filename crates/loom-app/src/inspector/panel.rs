@@ -100,8 +100,8 @@ impl App {
         };
         let mut small_select = crate::style::select();
         small_select.text = style::SMALL_TEXT;
-        small_select.padding_y = 1.0;
-        small_select.padding_x = 4.0;
+        small_select.padding_y = style::SPACE_HAIR;
+        small_select.padding_x = style::SPACE_SMALL;
         let mut quiet_select = small_select;
         quiet_select.background = Color::TRANSPARENT;
         quiet_select.border = Color::TRANSPARENT;
@@ -172,6 +172,11 @@ impl App {
         let KeyEvent::Pressed { key, .. } = key else {
             return None;
         };
+        // The chooser's keys come first, so Escape there closes it rather
+        // than giving the keys back to the canvas.
+        if let Some(message) = self.chooser_key(id, key) {
+            return Some(message);
+        }
         // Escape on any of the column's stops gives the keys back to the
         // canvas, as from the toolbar.
         if *key == Key::Escape && id.is_under(&inspector_id()) {
@@ -301,7 +306,7 @@ fn build(panel: &Panel) -> Element {
                 .wrap()
                 .width(Length::FILL),
             ])
-            .spacing(6.0)
+            .spacing(style::SPACE_GAP)
             .width(Length::FILL);
             return scroll(column, ids::panel(port.id).keys().last().cloned(), &port.name);
         }
@@ -336,7 +341,7 @@ fn build(panel: &Panel) -> Element {
 
 /// The room around the column's content, in logical pixels: on the right,
 /// the scrollbar's gutter takes most of it.
-const CONTENT_PADDING: f32 = 12.0;
+const CONTENT_PADDING: f32 = style::SPACE_GROUP;
 
 /// `content` in the column's scroll container, keyed `key`, padded by
 /// [`CONTENT_PADDING`], and filling the slot. The container keeps its scrollbar's
@@ -367,7 +372,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
         element
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
     };
@@ -377,10 +382,12 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
             .key("name")
             .access(Access::label(rows.name.clone())),
         quiet("Authors, one per line"),
-        field(Element::text_area(authors, style::CONTROL_TEXT).placeholder("Your name", looks.quiet))
-            .key("authors")
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::TextInput, "Authors, one per line")),
+        field(
+            Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN).placeholder("Your name", looks.quiet),
+        )
+        .key("authors")
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::TextInput, "Authors, one per line")),
         quiet("Tags"),
     ];
     // No row at all without tags, so the field sits under its label.
@@ -388,7 +395,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
         let chips = rows.tags.iter().map(|tag| chip(tag, looks));
         parts.push(
             Element::row(chips)
-                .spacing(4.0)
+                .spacing(style::SPACE_SMALL)
                 .wrap()
                 .width(Length::FILL)
                 .key("tag")
@@ -401,7 +408,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     // section 7, rule 23).
     let mut tags_access = Access::new(Role::TextInput, "Tags");
     let mut tags_field = field(
-        Element::field(rows.tag_draft.clone(), style::CONTROL_TEXT)
+        Element::field(rows.tag_draft.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Type a tag, then Enter or comma", looks.quiet),
     );
     if let Some(note) = &rows.tag_note {
@@ -410,11 +417,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     }
     parts.push(tags_field.key("tags").takes_first(ESCAPE).access(tags_access));
     if let Some(note) = &rows.tag_note {
-        parts.push(
-            small(note, looks.text)
-                .key("tag_note")
-                .access(Access::label(note.clone())),
-        );
+        parts.push(rows::warning(note, false, looks.danger).key("tag_note"));
     }
     parts.push(quiet("Licence"));
     parts.push(
@@ -426,7 +429,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
                 .access(Access::label(format!("Licence: {}", rows.licence))),
             button("choose_licence", "Choose", "Choose licence"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center)
         .width(Length::FILL),
     );
@@ -453,7 +456,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
         );
     }
     let info = Element::column(parts)
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .width(Length::FILL)
         .align_x(Align::Start);
     let hint = "Select a module to edit it.";
@@ -471,7 +474,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
             .access(Access::label(add)),
         button("shortcuts", "Keyboard shortcuts", "Keyboard shortcuts"),
     ])
-    .spacing(8.0)
+    .spacing(style::SPACE_ROW)
     .width(Length::FILL)
     .align_x(Align::Start)
 }
@@ -483,16 +486,16 @@ fn chip(tag: &str, looks: Looks) -> Element {
     Element::row([
         Element::text(tag, style::SMALL_TEXT).colour(looks.chip.text),
         Element::text("×", style::CONTROL_TEXT)
-            .padding(loom_ui::Padding::symmetric(0.0, 6.0))
+            .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_GAP))
             .looks(ButtonRole::Plain.looks())
             .hover_text(what.clone())
             .key("remove")
             .focusable()
             .access(Access::new(Role::Button, what).action(Action::Click)),
     ])
-    .spacing(2.0)
+    .spacing(style::SPACE_TIGHT)
     .align_y(Align::Center)
-    .padding(loom_ui::Padding::symmetric(0.0, 6.0))
+    .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_GAP))
     .background(looks.chip.fill)
     .radius(looks.chip.radius)
     .key(tag)
@@ -521,6 +524,7 @@ fn button(key: &'static str, label: &'static str, name: &'static str) -> Element
         .access(Access::new(Role::Button, name).action(Action::Click))
 }
 
+mod chooser;
 mod routes;
 pub(crate) mod rows;
 

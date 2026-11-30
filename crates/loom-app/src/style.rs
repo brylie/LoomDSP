@@ -3,9 +3,10 @@
 //! app reads it). Every colour and text size comes from
 //! [`loom_style::DARK`]: the constants here name its fields, so call sites
 //! read `style::TEXT` and a restyle changes the definition, not this file
-//! (ADR-0054, NFR-OSS-09). The chrome's own metrics, its heights, paddings,
-//! and radii, are still written here until #948 moves them into the
-//! definition.
+//! (ADR-0054, NFR-OSS-09). So are the chrome's metrics, its heights,
+//! paddings, radii, and the widget sizes it hands `loom-ui`: this file
+//! holds no number of its own, which the literal test checks
+//! (visual-system.md, The literal rule).
 //!
 //! The canvas keeps its own text sizes in world units, because tile text
 //! grows and shrinks with zoom.
@@ -30,44 +31,103 @@ pub const SWITCH: f32 = DARK.type_scale.switch;
 /// How high the stats bar is, in logical pixels: the bar and its slot in
 /// the root panel, so the two cannot disagree. Whole
 /// pixels, since the runtime's layout rounds to them (2026-11-17).
-pub const STATS_BAR_HEIGHT: f32 = 24.0;
+pub const STATS_BAR_HEIGHT: f32 = DARK.chrome.bars.stats;
 
 /// How high the toolbar is, its rule included, in logical pixels: the
 /// panel and its slot in the root panel. The rule is 1 px. Whole pixels,
 /// since the runtime's layout rounds to them.
-pub const TOOLBAR_HEIGHT: f32 = 40.0;
+pub const TOOLBAR_HEIGHT: f32 = DARK.chrome.bars.toolbar;
 
 /// How high the right column's row of tabs is, in logical pixels: the
 /// row, and the space the root panel leaves above the inspector's slot:
 /// a 13 px label at a line height of 1.3, with 4 px of padding in each tab
 /// and 6 px around the row, rounded to whole pixels.
-pub const RIGHT_TABS_HEIGHT: f32 = 37.0;
+pub const RIGHT_TABS_HEIGHT: f32 = DARK.chrome.bars.right_tabs;
 
 /// How wide the right column is, its inspector, matrix, and outline.
-pub const RIGHT_COLUMN_WIDTH: f32 = 280.0;
+pub const RIGHT_COLUMN_WIDTH: f32 = DARK.chrome.right_column;
 
 /// How high the breadcrumb is, its rule included, inside a sub-patch. At
 /// the top level it takes no height.
-pub const BREADCRUMB_HEIGHT: f32 = 32.0;
+pub const BREADCRUMB_HEIGHT: f32 = DARK.chrome.bars.breadcrumb;
 
 /// The room around a button's label: 5 above and below, 10 at the sides.
-pub const BUTTON_PADDING: loom_ui::Padding = loom_ui::Padding::symmetric(5.0, 10.0);
+pub const BUTTON_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.button.padding_y, DARK.chrome.button.padding_x);
 
 /// The space between buttons side by side: within a toolbar group, and
 /// between the breadcrumb's entries and their separators. At least the
 /// focus ring's reach (its offset and its width) plus a margin, so a ring
 /// never covers a neighbour's fill or its text (ui-layer.md, section 6,
 /// rule 3; `no_focus_ring_reaches_a_neighbour`).
-pub const BUTTON_SPACING: f32 = 6.0;
+pub const BUTTON_SPACING: f32 = DARK.chrome.button.spacing;
+
+/// The spacing scale (visual-system.md, The style definition, `chrome.space`):
+/// one pixel, between rows of buttons that touch.
+pub const SPACE_HAIR: f32 = DARK.chrome.space.hair;
+/// Between lines of one item.
+pub const SPACE_TIGHT: f32 = DARK.chrome.space.tight;
+/// Between parts of one row or one group.
+pub const SPACE_SMALL: f32 = DARK.chrome.space.small;
+/// The usual room between items.
+pub const SPACE_GAP: f32 = DARK.chrome.space.gap;
+/// Between groups in a column, and a row's side padding.
+pub const SPACE_ROW: f32 = DARK.chrome.space.row;
+/// Between sections of a panel, and a panel's own padding.
+pub const SPACE_GROUP: f32 = DARK.chrome.space.group;
+/// Inside a dialog.
+pub const SPACE_SECTION: f32 = DARK.chrome.space.section;
+
+/// The toolbar's room: above and below its row, and at its ends.
+pub const TOOLBAR_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.toolbar.padding_y, DARK.chrome.toolbar.padding_x);
+/// The room between the toolbar's groups of buttons.
+pub const TOOLBAR_GROUP_GAP: f32 = DARK.chrome.toolbar.group_gap;
+
+/// The stats bar's room: above and below its row, and at its ends.
+pub const STATS_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.stats.padding_y, DARK.chrome.stats.padding_x);
+/// The room between the stats bar's items.
+pub const STATS_SPACING: f32 = DARK.chrome.stats.spacing;
+/// The room between the audio item's parts.
+pub const STATS_AUDIO_GAP: f32 = DARK.chrome.stats.audio_gap;
+
+/// The least room between a dialog and the window's edge.
+pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;
+/// The room inside help's box.
+pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
+
+/// The least room the patch name keeps in the toolbar; a longer name is
+/// cut, with all of it in its hover text.
+pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;
+
+/// The floor of the window's minimum size. The width the window keeps is
+/// the larger of this and the toolbar's measured widest set
+/// (`App::window`, visual-system.md, Toolbar).
+pub const WINDOW_MIN: loom_ui_core::Size =
+    loom_ui_core::Size::new(DARK.chrome.window.min_width, DARK.chrome.window.min_height);
+
+/// The fixed sizes of the window's dialogs and panels (`chrome.panels`).
+pub const PANELS: loom_style::Panels = DARK.chrome.panels;
+
+/// The app's hover text box: its padding and its widest.
+pub const HINT: loom_style::Hint = DARK.chrome.hint;
 
 /// The width of a rule between parts of the window.
-pub const RULE: f32 = 1.0;
+pub const RULE: f32 = DARK.chrome.rule;
 
 /// The width of the danger outline on a field whose text is refused: a
 /// value field, the MIDI range pair, and the Tags field (panel-widgets.md,
-/// Typing a value). Twice a rule, so it reads without colour. It is drawn
-/// in [`ERROR_TEXT`], 5.06:1 on the panel (#463).
-pub const INVALID_BORDER: f32 = 2.0;
+/// Typing a value). Twice the field's border, so it reads without colour.
+/// It is drawn in [`ERROR_TEXT`], 5.06:1 on the panel (#463).
+pub const INVALID_BORDER: f32 = DARK.chrome.field.invalid;
+
+/// The width of a text field's border: a mark, since it is the field's
+/// only boundary (visual-system.md, Which lines are marks).
+pub const FIELD_BORDER: f32 = DARK.chrome.field.border;
+
+/// How far inside a text field's box its caret stays when its text slides.
+pub const CARET_MARGIN: f32 = DARK.chrome.field.caret_margin;
 
 /// The line height of the app's text, as a multiple of its size, for all
 /// text `loom-ui` draws.
@@ -80,6 +140,14 @@ pub const BODY_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     weight: loom_ui_core::Weight::Regular,
 };
 
+/// [`BODY`] text in bold, for `loom-ui` elements: a status bar item at its
+/// alarm, which differs from a warning by more than colour.
+pub const BODY_BOLD_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
+    size: BODY,
+    line_height: LINE_HEIGHT,
+    weight: loom_ui_core::Weight::Bold,
+};
+
 /// [`SMALL`] text, for `loom-ui` elements: details and IDs.
 pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: SMALL,
@@ -88,7 +156,7 @@ pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
 };
 
 /// Help's widest box, in logical pixels.
-pub const HELP_WIDTH: f32 = 720.0;
+pub const HELP_WIDTH: f32 = DARK.chrome.panels.help_width;
 
 /// [`CONTROL`] text, for `loom-ui` elements.
 pub const CONTROL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
@@ -109,68 +177,68 @@ pub const TITLE_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
 pub const SCRIM: loom_ui_core::Color = DARK.chrome.scrim;
 
 /// The corner radius of a dialog's box (visual-system.md, Overlays).
-pub const OVERLAY_RADIUS: f32 = 2.0;
+pub const OVERLAY_RADIUS: f32 = DARK.chrome.radius.overlay;
 
 /// The width of the question's box, in logical pixels.
-pub const QUESTION_WIDTH: f32 = 460.0;
+pub const QUESTION_WIDTH: f32 = DARK.chrome.panels.question_width;
 
 /// The width of the licence chooser's box, in logical pixels.
-pub const CHOOSER_WIDTH: f32 = 560.0;
+pub const CHOOSER_WIDTH: f32 = DARK.chrome.panels.chooser_width;
 
 /// The licence chooser's tallest box, in logical pixels.
 /// A shorter window shrinks it, and its body scrolls.
-pub const CHOOSER_HEIGHT: f32 = 720.0;
+pub const CHOOSER_HEIGHT: f32 = DARK.chrome.panels.chooser_height;
 
 /// The room between the radios of a group: more than two focus rings
 /// ([`focus_ring`], 4 each side), so no ring touches a neighbour's
 /// (ui-layer.md, section 6, rule 9).
-pub const RADIO_SPACING: f32 = 10.0;
+pub const RADIO_SPACING: f32 = DARK.chrome.radio.spacing;
 
 /// The room between an inspector port list's headings and its groups, in
 /// logical pixels.
-pub const PORT_SPACING: f32 = 2.0;
+pub const PORT_SPACING: f32 = DARK.chrome.space.tight;
 
 /// The room between two ports' lines in the inspector's port list, in
 /// logical pixels: about 18 px from one port to the next (#901).
-pub const PORT_LINE_SPACING: f32 = 4.0;
+pub const PORT_LINE_SPACING: f32 = DARK.chrome.space.small;
 
 /// The room above a port group's heading after the first, in logical
 /// pixels, so Inputs and Outputs read as two groups (#901).
-pub const PORT_GROUP_GAP: f32 = 8.0;
+pub const PORT_GROUP_GAP: f32 = DARK.chrome.space.row;
 
 /// How far a part that belongs to a radio sits in from the radio's mark,
 /// so it lines up with the radio's label: the mark's width, 14, and the
 /// gap after it, 6 (`loom-ui`'s `Element::radio`).
-pub const RADIO_INDENT: f32 = 20.0;
+pub const RADIO_INDENT: f32 = DARK.chrome.radio.indent;
 
 /// The room inside a text field around its text.
-pub const FIELD_PADDING: f32 = 5.0;
+pub const FIELD_PADDING: f32 = DARK.chrome.field.padding;
 
 /// The corner radius of a menu's box (visual-system.md, Overlays,
 /// `MENU_PANEL`).
-pub const MENU_RADIUS: f32 = 6.0;
+pub const MENU_RADIUS: f32 = DARK.chrome.radius.menu;
 
 /// The width of a menu's border (visual-system.md, Overlays,
 /// `MENU_PANEL`).
-pub const MENU_BORDER: f32 = 1.0;
+pub const MENU_BORDER: f32 = DARK.chrome.rule;
 
 /// The corner radius of a menu item (visual-system.md, Overlays,
 /// `MENU_ITEM`).
-pub const MENU_ITEM_RADIUS: f32 = 3.0;
+pub const MENU_ITEM_RADIUS: f32 = DARK.chrome.radius.menu_item;
 
 /// The corner radius of a browser's text field (visual-system.md,
 /// Overlays, `BROWSER_FIELD`).
-pub const FIELD_RADIUS: f32 = 4.0;
+pub const FIELD_RADIUS: f32 = DARK.chrome.radius.browser_field;
 
 /// The corner radius of a family swatch beside a module browser row's
 /// name (visual-system.md, Overlays, `SWATCH`).
-pub const SWATCH_RADIUS: f32 = 2.0;
+pub const SWATCH_RADIUS: f32 = DARK.chrome.radius.swatch;
 
 /// A Your patches tag's outline width and corner radius (visual-system.md,
 /// Overlays, `TAG`): the open-tab look while it filters.
-pub const TAG_BORDER: f32 = 1.0;
+pub const TAG_BORDER: f32 = DARK.chrome.rule;
 /// See [`TAG_BORDER`].
-pub const TAG_RADIUS: f32 = 4.0;
+pub const TAG_RADIUS: f32 = DARK.chrome.radius.tag;
 
 /// The shadow under a menu (visual-system.md, Overlays): black at 35%,
 /// 4 logical pixels down, with a 12 pixel blur.
@@ -235,8 +303,8 @@ pub const QUIET: loom_ui_core::Color = DARK.chrome.quiet;
 /// An unchecked switch's edge, and a choice's border on hover.
 pub const CONTROL_EDGE: loom_ui_core::Color = QUIET;
 
-/// How a check box looks (visual-system.md, Check boxes): off, a 1 px edge
-/// in [`CONTROL_EDGE`]; on, filled in the canvas's control value colour,
+/// How a check box looks (visual-system.md, Check boxes): off, a 1.5 px
+/// edge in [`CONTROL_EDGE`]; on, filled in the canvas's control value colour,
 /// with its mark in the canvas background, so a checked box reads as a set
 /// value, as #856 made it for #463's contrast. The runtime's boxes read it
 /// through `PanelStyle::check`; a test checks each pair for 3:1.
@@ -245,12 +313,47 @@ pub fn check_look() -> loom_ui::paint::CheckLook {
         edge: CONTROL_EDGE,
         fill: DARK.roles.value,
         mark: DARK.surfaces.canvas,
+        border: DARK.chrome.check.border,
+        radius: DARK.chrome.check.radius,
+        stroke: DARK.chrome.check.stroke,
     }
 }
 
-/// Status bar text for a warning, with the word `Warning:` beside it.
-pub const WARNING_TEXT: loom_ui_core::Color = DARK.chrome.warning_text;
-/// Status bar text for an error, with the word `Error:` beside it.
+/// A check box's size and the room beside it, for `Element::checkbox`.
+pub const CHECK_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
+    size: DARK.chrome.check.size,
+    gap: DARK.chrome.check.gap,
+};
+
+/// A radio's mark size and the room beside it, for `Element::radio`.
+pub const RADIO_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
+    size: DARK.chrome.radio.size,
+    gap: DARK.chrome.radio.gap,
+};
+
+/// A radio mark's ring and dot, for `PanelStyle::radio`.
+pub const RADIO_LOOK: loom_ui::paint::RadioLook = loom_ui::paint::RadioLook {
+    ring: DARK.chrome.radio.ring,
+    dot: DARK.chrome.radio.dot,
+};
+
+/// A slider's sizes, for `Slider::new` (ui-layer.md, section 5, rule 16).
+pub const SLIDER: loom_ui::SliderLook = loom_ui::SliderLook {
+    thumb: DARK.chrome.slider.thumb,
+    target: DARK.chrome.slider.target,
+    track: DARK.chrome.slider.track,
+    ghost: DARK.chrome.slider.ghost,
+    ghost_border: DARK.chrome.slider.ghost_border,
+};
+
+/// A warning's or an error's words on a raised fill or a tile, where
+/// [`ERROR_TEXT`] is under 4.5:1: the warning red's text tint,
+/// `roles.warning_text` (visual-system.md, The inspector).
+pub const WARNING_TINT: loom_ui_core::Color = DARK.roles.warning_text;
+
+/// Status bar text for a warning and for an error, which the word
+/// `Warning:` or `Error:`, an error's bold, and from #944 a triangle tell
+/// apart, never the colour alone (visual-system.md, Status messages).
 pub const ERROR_TEXT: loom_ui_core::Color = DARK.chrome.error_text;
 
 /// A button role's look in one state: its fill, or none, and its text
@@ -305,17 +408,17 @@ const fn role(tokens: loom_style::ButtonRole, radius: f32) -> RoleTokens {
 }
 
 /// Primary: the one main action of a view, or a mode that is on. Orange.
-pub const PRIMARY: RoleTokens = role(DARK.buttons.primary, 2.0);
+pub const PRIMARY: RoleTokens = role(DARK.buttons.primary, DARK.chrome.radius.button);
 
 /// Secondary: every other button, and the default. A lifted grey.
-pub const SECONDARY: RoleTokens = role(DARK.buttons.secondary, 2.0);
+pub const SECONDARY: RoleTokens = role(DARK.buttons.secondary, DARK.chrome.radius.button);
 
 /// Danger: Panic. Red.
-pub const DANGER: RoleTokens = role(DARK.buttons.danger, 2.0);
+pub const DANGER: RoleTokens = role(DARK.buttons.danger, DARK.chrome.radius.button);
 
 /// Plain: small inline actions, the × that removes a row, and the
 /// breadcrumb's entries. Text only, with a fill as feedback.
-pub const PLAIN: RoleTokens = role(DARK.buttons.plain, 0.0);
+pub const PLAIN: RoleTokens = role(DARK.buttons.plain, DARK.chrome.radius.plain);
 
 /// A button role (visual-system.md, Button roles).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -372,14 +475,14 @@ pub fn focus_ring() -> loom_ui::RingStyle {
 
 /// The width of a scroll container's thumb (ui-layer.md, section 5,
 /// rule 12).
-pub const SCROLLBAR_WIDTH: f32 = 6.0;
+pub const SCROLLBAR_WIDTH: f32 = DARK.chrome.scroll.width;
 
 /// The room between a scroll container's thumb and its edges.
-pub const SCROLLBAR_INSET: f32 = 2.0;
+pub const SCROLLBAR_INSET: f32 = DARK.chrome.scroll.inset;
 
 /// The radius of a scroll container's thumb: half its width, so its ends
 /// are round.
-pub const SCROLLBAR_RADIUS: f32 = 3.0;
+pub const SCROLLBAR_RADIUS: f32 = DARK.chrome.scroll.radius;
 
 /// The colour of a scroll container's thumb: the quiet text colour, which
 /// stands out at 3:1 or more against the panel it runs over, as no track is
@@ -391,8 +494,7 @@ pub const SCROLLBAR_THUMB: loom_ui_core::Color = QUIET;
 /// (ui-layer.md, section 5, rule 12). A container cuts its content's right
 /// padding by this, so its margins match (Brylie's decision, 2026-11-27).
 pub fn scroll_gutter() -> f32 {
-    let scroll = scroll();
-    scroll.width + 2.0 * scroll.inset
+    DARK.scroll_gutter()
 }
 
 /// The padding for content inside a scroll container: `vertical` above
@@ -402,7 +504,7 @@ pub fn scroll_gutter() -> f32 {
 pub fn scroll_padding(vertical: f32, horizontal: f32) -> loom_ui::Padding {
     loom_ui::Padding {
         top: vertical,
-        right: (horizontal - scroll_gutter()).max(0.0),
+        right: DARK.scroll_right(horizontal),
         bottom: vertical,
         left: horizontal,
     }
@@ -420,6 +522,8 @@ pub fn scroll() -> loom_ui::ScrollStyle {
         thumb: SCROLLBAR_THUMB,
         ring: ring.offset + ring.width,
         line: BODY_TEXT.size * BODY_TEXT.line_height,
+        min_thumb: DARK.chrome.scroll.min_thumb,
+        spare: DARK.chrome.scroll.spare,
     }
 }
 
@@ -427,18 +531,18 @@ pub fn scroll() -> loom_ui::ScrollStyle {
 /// (`tabs.rs`, `outline/panel.rs`). The open tab has a fill and a border;
 /// the others are plain dim text. Shape as well as colour tells them apart
 /// (NFR-UX-03).
-pub const TAB_RADIUS: f32 = 4.0;
+pub const TAB_RADIUS: f32 = DARK.chrome.radius.tab;
 
 /// The width of the open right-column tab's border.
-pub const TAB_BORDER: f32 = 1.0;
+pub const TAB_BORDER: f32 = DARK.chrome.rule;
 
 /// The radius of a modulation card's corners, in the inspector and the
 /// matrix.
-pub const CARD_RADIUS: f32 = 5.0;
+pub const CARD_RADIUS: f32 = DARK.chrome.radius.card;
 
 /// The radius of an inspector row's corners while a dragged output over it
 /// lights it.
-pub const DROP_ROW_RADIUS: f32 = 4.0;
+pub const DROP_ROW_RADIUS: f32 = DARK.chrome.radius.row;
 
 /// How a dialog over the canvas looks: help and Your patches. The
 /// [`RAISED`] fill with a corner of 2, a token so `loom-ui`'s panels take
@@ -458,7 +562,7 @@ pub struct DialogLook {
 pub const DIALOG: DialogLook = DialogLook {
     fill: RAISED,
     text: TEXT,
-    radius: 2.0,
+    radius: DARK.chrome.radius.overlay,
 };
 
 /// How a text field `loom-ui` draws looks: a box in the window's base
@@ -468,7 +572,7 @@ pub const DIALOG: DialogLook = DialogLook {
 pub struct FieldLook {
     /// The box's fill.
     pub fill: loom_ui_core::Color,
-    /// Its border, [`RULE`] wide.
+    /// Its border, [`FIELD_BORDER`] wide.
     pub border: loom_ui_core::Color,
     /// The radius of its corners.
     pub radius: f32,
@@ -479,7 +583,7 @@ pub struct FieldLook {
 pub const FIELD: FieldLook = FieldLook {
     fill: PANEL_FILL,
     border: FIELD_EDGE,
-    radius: 2.0,
+    radius: DARK.chrome.radius.field,
 };
 
 /// Help's backdrop: darker than the question's and Your patches'
@@ -526,8 +630,8 @@ pub const FLOATING_PANEL: FloatingLook = FloatingLook {
     fill: PANEL_FILL,
     text: TEXT,
     border: EDGE,
-    border_width: 1.0,
-    radius: 6.0,
+    border_width: DARK.chrome.rule,
+    radius: DARK.chrome.radius.menu,
 };
 
 /// How a browser's highlighted row looks: a lifted grey with a 1 px
@@ -550,8 +654,8 @@ pub struct RowLook {
 pub const HIGHLIGHTED_ROW: RowLook = RowLook {
     fill: RAISED,
     border: ACCENT,
-    border_width: 1.0,
-    radius: 4.0,
+    border_width: DARK.chrome.rule,
+    radius: DARK.chrome.radius.row,
 };
 
 /// How a select of the runtime's looks, and its open list (ui-layer.md,
@@ -568,16 +672,20 @@ pub fn select() -> loom_ui::SelectStyle {
         // is an outline on the panel (#901).
         background: RAISED,
         border: FIELD_EDGE,
-        border_width: 1.0,
-        radius: 2.0,
-        padding_x: 8.0,
-        padding_y: 4.0,
+        border_width: DARK.chrome.select.border,
+        radius: DARK.chrome.radius.field,
+        padding_x: DARK.chrome.select.padding_x,
+        padding_y: DARK.chrome.select.padding_y,
         mark: TEXT,
         list_background: FLOATING_PANEL.fill,
         list_border: FLOATING_PANEL.border,
         highlight: HIGHLIGHTED_ROW.fill,
         shadow: Some(MENU_SHADOW),
         scroll: scroll(),
+        mark_size: DARK.chrome.select.mark,
+        mark_gap: DARK.chrome.select.mark_gap,
+        row_padding_x: DARK.chrome.select.row_padding_x,
+        row_padding_y: DARK.chrome.select.row_padding_y,
     }
 }
 

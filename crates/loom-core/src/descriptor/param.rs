@@ -206,19 +206,15 @@ pub enum ParamMapping {
 pub const DEFAULT_DECIBEL_FLOOR: f32 = -60.0;
 
 /// Why typed text is not a value of a parameter. Its text is what the field
-/// shows, such as "Not a number in Hz".
+/// shows: "Type a number". It names no unit, since a descriptor holds only
+/// the unit's short form ("st", "Hz"), which many players do not read as a
+/// word, and the field shows the unit beside the value anyway.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NotANumber {
-    unit: &'static str,
-}
+pub struct NotANumber;
 
 impl std::fmt::Display for NotANumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.unit.is_empty() {
-            write!(f, "Not a number")
-        } else {
-            write!(f, "Not a number in {}", self.unit)
-        }
+        write!(f, "Type a number")
     }
 }
 
@@ -261,10 +257,10 @@ impl ParamSpec {
         if matches!(self.options.mapping, ParamMapping::Decibels { .. }) {
             return match parse_decibels(text) {
                 Some(gain) => Ok(self.clamp(gain) + 0.0),
-                None => Err(NotANumber { unit: "dB" }),
+                None => Err(NotANumber),
             };
         }
-        let bad = NotANumber { unit: self.unit };
+        let bad = NotANumber;
         let text = text.trim().replace(',', ".").to_lowercase();
         let unit = self.unit.to_lowercase();
         let number = match text.strip_suffix(unit.as_str()) {

@@ -258,6 +258,9 @@ pub struct Access {
     level: Option<usize>,
     /// It shows a live value, as a meter or a light (section 3, rule 7).
     live: bool,
+    /// Words a screen reader hears after a live text's value, and the
+    /// screen does not show ([`Access::value_suffix`]).
+    suffix: Option<String>,
 }
 
 /// A way an [`Access`] breaks section 7, rule 2.
@@ -321,6 +324,7 @@ impl Access {
             size: None,
             level: None,
             live: false,
+            suffix: None,
         }
     }
 
@@ -434,6 +438,23 @@ impl Access {
     pub fn live(mut self) -> Self {
         self.live = true;
         self
+    }
+
+    /// Words a screen reader hears after the value of a live text, which
+    /// the screen does not show, such as the severity of a reading the
+    /// screen marks by its weight: "load 95% (max 96%)" is heard as "load
+    /// 95% (max 96%), overloaded" (visual-system.md, Status bar). The
+    /// value is the live value table's, so the words follow each new
+    /// reading.
+    #[must_use]
+    pub fn value_suffix(mut self, words: impl Into<String>) -> Self {
+        self.suffix = Some(words.into());
+        self
+    }
+
+    /// The words heard after a live text's value ([`Access::value_suffix`]).
+    pub(crate) fn suffix(&self) -> Option<&str> {
+        self.suffix.as_deref()
     }
 
     /// True when it shows a live value ([`Access::live`]).

@@ -185,7 +185,7 @@ impl App for Drags {
                 }
                 children.push(Element::space(Length::Fixed(200.0), Length::Fixed(50.0)).key("label"));
                 children.push(
-                    Element::field("", STYLE)
+                    Element::field("", STYLE, 0.0)
                         .key("name")
                         .width(Length::Fixed(200.0))
                         .access(Access::new(Role::TextInput, "Name")),

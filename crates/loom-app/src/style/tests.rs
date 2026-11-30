@@ -377,8 +377,25 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             RAISED,
             Text,
         ),
-        ("a warning in the stats bar", WARNING_TEXT, PANEL_FILL, Text),
-        ("an error in the stats bar", ERROR_TEXT, PANEL_FILL, Text),
+        (
+            "a warning or an error in the stats bar, its bold word too",
+            ERROR_TEXT,
+            PANEL_FILL,
+            Text,
+        ),
+        (
+            "an inspector warning's word and reason on the panel",
+            ERROR_TEXT,
+            PANEL_FILL,
+            Text,
+        ),
+        (
+            "a warning's word on a raised fill: the warning red's tint",
+            WARNING_TINT,
+            RAISED,
+            Text,
+        ),
+        ("a refused field's border on a raised fill", ERROR_TEXT, RAISED, Mark),
         ("selected text in a field", TEXT, SELECTION, Text),
         ("a row's text while it is lit as a drop target", TEXT, SELECTION, Text),
         ("a text field's border, its only edge", FIELD.border, FIELD.fill, Mark),
@@ -862,5 +879,26 @@ fn the_arc_shape_is_built_only_as_arc_shape() {
                 "{path}: build an arc as `ArcShape::new(`"
             );
         }
+    }
+}
+
+/// The status bar's orange warning colour is gone (visual-system.md,
+/// Status messages; F2): no source of the drawing crates or of the style
+/// definition names `WARNING_TEXT` or the chrome's `warning_text`, so a
+/// warning takes the error colour and its word.
+#[test]
+fn the_warning_colour_is_gone() {
+    let mut files = Vec::new();
+    for krate in ["loom-app", "loom-canvas", "loom-ui", "loom-style"] {
+        sources_under(&repository().join("crates").join(krate).join("src"), &mut files);
+    }
+    assert!(files.len() > 50, "the scan read the sources");
+    for file in files {
+        let text = std::fs::read_to_string(repository().join(&file)).expect("a source file");
+        assert!(!text.contains("WARNING_TEXT"), "{file} names WARNING_TEXT");
+        assert!(
+            !text.contains("chrome.warning_text"),
+            "{file} names chrome.warning_text"
+        );
     }
 }

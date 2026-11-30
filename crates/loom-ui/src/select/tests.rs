@@ -29,6 +29,10 @@ pub(crate) const SELECT: SelectStyle = SelectStyle {
         blur: 6.0,
     }),
     scroll: crate::window::scroll::tests::SCROLL,
+    mark_size: 10.0,
+    mark_gap: 6.0,
+    row_padding_x: 8.0,
+    row_padding_y: 3.0,
 };
 
 /// No modifiers.

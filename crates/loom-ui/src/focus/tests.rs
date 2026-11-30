@@ -1092,7 +1092,7 @@ fn a_link_has_a_node_of_its_own() {
 /// its active descendant, laid out in a window.
 fn search(rows: &[&str], active: &str) -> crate::window::Window {
     let mut window = crate::window::Window::default();
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("search")
         .access(Access::new(Role::TextInput, "Search modules").active_descendant(id("browser", "list").with(active)));
     let options = rows.iter().enumerate().map(|(at, row)| {
@@ -1189,7 +1189,7 @@ fn positions_count_from_zero_with_the_size_on_the_list() {
 #[test]
 fn a_placeholder_is_the_fields_hint_not_its_value() {
     let mut window = crate::window::Window::default();
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("search")
         .placeholder("Search modules", loom_ui_core::Color::WHITE)
         .access(Access::new(Role::TextInput, "Search"));

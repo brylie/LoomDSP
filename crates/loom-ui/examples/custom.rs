@@ -118,6 +118,7 @@ impl App for Meters {
             padding: 6.0,
             max_width: 480.0,
             gap: 2.0,
+            margin: 4.0,
         }
     }
 
@@ -212,7 +213,11 @@ fn style() -> PanelStyle {
             edge: grey,
             fill: BAR,
             mark: Color::BLACK,
+            border: 1.0,
+            radius: 2.0,
+            stroke: 2.0,
         },
+        radio: loom_ui::paint::RadioLook { ring: 1.5, dot: 6.0 },
     }
 }
 

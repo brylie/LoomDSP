@@ -961,13 +961,14 @@ impl Scene {
     }
 
     /// Where a modulation line ends: on its control, or at the target's
-    /// title when the parameter has no control on the panel.
-    pub fn modulation_end(&self, modulation: &ModulationView) -> Option<Point> {
+    /// title when the parameter has no control on the panel. A knob's
+    /// centre is `style`'s.
+    pub fn modulation_end(&self, modulation: &ModulationView, style: &loom_style::Style) -> Option<Point> {
         let module = self.module(modulation.to)?;
         let control = modulation.widget.and_then(|w| {
             let rect = module.widget_bounds(w)?;
             Some(match module.panel.widgets[w].kind {
-                WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect),
+                WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect, style),
                 _ => rect.center(),
             })
         });

@@ -28,9 +28,16 @@ pub(crate) struct Refused {
 }
 
 impl Refused {
-    /// What the status line says: `Not saved: <field>: <reason>`.
+    /// What the status line says: `Patch not saved: fix <field> first`
+    /// while the window shows the field, whose warning line or note gives
+    /// the reason, so the reason is said in one place; `Patch not saved:
+    /// <field>. <reason>` when it does not (visual-system.md, The
+    /// inspector, a warning; files.md).
     pub(crate) fn status(&self) -> String {
-        format!("Not saved: {}: {}", self.label, self.reason)
+        match self.field {
+            Some(_) => format!("Patch not saved: fix {} first", self.label),
+            None => format!("Patch not saved: {}. {}", self.label, self.reason),
+        }
     }
 }
 

@@ -78,6 +78,11 @@ pub struct UiSnapshot {
     pub(crate) outline: Vec<crate::outline::Row>,
     /// The stats bar's audio numbers.
     pub stats: Stats,
+    /// The stats bar's fixed items as it draws them: each one's look and
+    /// the words a screen reader hears.
+    pub stats_items: Vec<StatsItem>,
+    /// How the status line is drawn: its colour, and the word in bold.
+    pub status_look: StatusLook,
     /// The pointer and what it is on, as the canvas last drew it. `None`
     /// with no window (`--dump-ui`) or without the control channel.
     pub pointer: Option<crate::pointer::PointerState>,
@@ -85,6 +90,40 @@ pub struct UiSnapshot {
     /// `None` while none is open, with no window (`--dump-ui`), or without the
     /// control channel.
     pub typed_field: Option<crate::pointer::TypedFieldState>,
+}
+
+/// One fixed item of the stats bar as it draws it (visual-system.md,
+/// Status bar, a fixed item's severity).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StatsItem {
+    /// Its fixed name, the last key of its UI ID, such as `load`.
+    pub name: &'static str,
+    /// The text it shows.
+    pub text: String,
+    /// Its tone, or none for the window's plain text.
+    pub severity: Option<crate::alerts::Severity>,
+    /// Its text's colour as `#RRGGBB`, when it has a tone.
+    pub colour: Option<String>,
+    /// It shows in bold: at Alarm.
+    pub bold: bool,
+    /// The word that ends what a screen reader hears, at Warning or Alarm.
+    pub word: Option<&'static str>,
+}
+
+/// How the status line draws its words (visual-system.md, Status
+/// messages).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StatusLook {
+    /// Its colour as `#RRGGBB`.
+    pub colour: String,
+    /// The word it shows in bold, if any: `Error:` on an error.
+    pub bold: Option<&'static str>,
+}
+
+/// A colour as `#RRGGBB`, for the snapshot.
+pub(crate) fn colour_text(colour: loom_ui_core::Color) -> String {
+    let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!("#{:02X}{:02X}{:02X}", byte(colour.r), byte(colour.g), byte(colour.b))
 }
 
 /// The stats bar's audio numbers, as the bar shows them (#234). Values
@@ -778,6 +817,29 @@ impl App {
                 Vec::new()
             },
             stats: self.stats_model(),
+            stats_items: self
+                .bars_model()
+                .items
+                .iter()
+                .map(|item| StatsItem {
+                    name: item.name,
+                    text: item.text.clone(),
+                    severity: item.tone,
+                    colour: item.tone.map(|tone| colour_text(crate::stats_bar::tone_colour(tone))),
+                    bold: item.bold(),
+                    word: item.severity_word(),
+                })
+                .collect(),
+            status_look: {
+                let severity = self.alerts.severity();
+                StatusLook {
+                    colour: colour_text(crate::stats_bar::tone_colour(severity)),
+                    bold: crate::stats_bar::bold_word(
+                        severity,
+                        &crate::alerts::labelled(severity, self.alerts.status()),
+                    ),
+                }
+            },
             pointer: self.pointer_state(),
             typed_field: self.typed_field_state(),
         }

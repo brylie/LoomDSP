@@ -24,7 +24,7 @@
 //!   the field or committing it clears both stacks.
 //! - **The keys follow section 6, rule 6** (see [`FieldState::key`]).
 //! - **A single-line field scrolls** so its caret stays inside its box,
-//!   with [`CARET_MARGIN`] to spare. A multi-line field wraps to its width
+//!   with the field's caret margin to spare. A multi-line field wraps to its width
 //!   and grows with its lines, so it never scrolls; the panel does
 //!   (section 8, rule 7).
 
@@ -37,10 +37,6 @@ use std::time::{Duration, Instant};
 /// A pause in typing this long ends the typing run, so the next letter
 /// starts a new undo step.
 pub(crate) const TYPING_PAUSE: Duration = Duration::from_millis(500);
-
-/// How far inside the box the caret stays when the field scrolls, in
-/// logical pixels.
-pub(crate) const CARET_MARGIN: f32 = 2.0;
 
 /// The most undo steps a field keeps. The oldest goes first.
 const UNDO_STEPS: usize = 100;
@@ -141,6 +137,8 @@ pub(crate) struct Seen<'a> {
     pub(crate) width: f32,
     /// How many lines it shows.
     pub(crate) lines: Lines,
+    /// How far inside its box its caret stays when it scrolls.
+    pub(crate) caret_margin: f32,
 }
 
 impl Fields {
@@ -166,15 +164,18 @@ impl Fields {
                         && state.style == field.style
                         && state.lines == field.lines
                         && state.width == field.width
+                        && state.caret_margin == field.caret_margin
                     {
                         continue;
                     }
                     let before = (*state.editor.raw_selection(), state.scroll.to_bits());
+                    state.caret_margin = field.caret_margin;
                     state.take(field.text, field.style, field.lines, field.width, fonts, layouts);
                     self.changed |= text || (*state.editor.raw_selection(), state.scroll.to_bits()) != before;
                 }
                 None => {
                     let mut state = FieldState::new(field.text, field.style, fonts, layouts);
+                    state.caret_margin = field.caret_margin;
                     state.take(field.text, field.style, field.lines, field.width, fonts, layouts);
                     self.states.insert(field.id.clone(), state);
                 }
@@ -436,6 +437,8 @@ pub(crate) struct FieldState {
     scroll: f32,
     /// The width its text shows in.
     width: f32,
+    /// How far inside its box the caret stays when it scrolls.
+    caret_margin: f32,
     /// How many lines it shows.
     lines: Lines,
     /// The latest cut waiting for the clipboard's answer, with the text and
@@ -532,6 +535,7 @@ impl FieldState {
             run_before: None,
             scroll: 0.0,
             width: 0.0,
+            caret_margin: 0.0,
             lines: Lines::One,
         }
     }
@@ -1647,9 +1651,10 @@ impl FieldState {
         }
     }
 
-    /// Slides the text so the caret stays [`CARET_MARGIN`] inside the box,
-    /// and no further than it must: a text that fits does not slide.
+    /// Slides the text so the caret stays its margin inside the box, and
+    /// no further than it must: a text that fits does not slide.
     fn keep_caret(&mut self) {
+        let margin = self.caret_margin;
         // A multi-line field wraps, so its caret is always inside its width.
         if self.lines == Lines::Many {
             self.scroll = 0.0;
@@ -1660,16 +1665,16 @@ impl FieldState {
         };
         let x = caret.x0 as f32;
         let width = self.width;
-        if width <= 2.0 * CARET_MARGIN {
+        if width <= 2.0 * margin {
             self.scroll = 0.0;
             return;
         }
-        if x - self.scroll > width - CARET_MARGIN {
-            self.scroll = x - width + CARET_MARGIN;
-        } else if x - self.scroll < CARET_MARGIN {
-            self.scroll = (x - CARET_MARGIN).max(0.0);
+        if x - self.scroll > width - margin {
+            self.scroll = x - width + margin;
+        } else if x - self.scroll < margin {
+            self.scroll = (x - margin).max(0.0);
         }
-        let most = (self.text_width() + CARET_MARGIN - width).max(0.0);
+        let most = (self.text_width() + margin - width).max(0.0);
         self.scroll = self.scroll.clamp(0.0, most);
     }
 }

@@ -4,6 +4,7 @@
 //! tested without a window.
 
 use crate::scene::PortRef;
+use loom_style::Style;
 use loom_ui_core::{Point, Rect, Size};
 use std::time::{Duration, Instant};
 
@@ -11,21 +12,6 @@ use std::time::{Duration, Instant};
 /// before its hover text shows. *Why:* while wiring, the pointer passes over
 /// many ports, and text that flashed up under every one would get in the way.
 pub const HOVER_DELAY: Duration = Duration::from_millis(500);
-
-/// Text size of hover text, in screen pixels, at any zoom. *Why:* at middle
-/// zoom tile text is too small to read, and hover text is what the user
-/// needs there.
-pub const HOVER_TEXT_PX: f32 = 12.0;
-
-/// Widest hover text, in screen pixels, padding included.
-pub const HOVER_MAX_WIDTH: f32 = 260.0;
-
-/// Padding inside the hover text box, in screen pixels.
-pub const HOVER_PADDING: f32 = 6.0;
-
-/// Space between the hover text and what it describes, and between it and
-/// the canvas edge, in screen pixels.
-const HOVER_GAP: f32 = 6.0;
 
 /// What hover text is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,37 +82,31 @@ impl HoverTimer {
 }
 
 /// Widest a line of hover text may be, in screen pixels, on a canvas
-/// `canvas_width` wide. Usually [`HOVER_MAX_WIDTH`] less padding, but less
-/// on a narrow canvas, so the box always fits beside the inspector and text
-/// wraps instead of being clipped.
-pub fn text_width(canvas_width: f32) -> f32 {
-    let room = HOVER_MAX_WIDTH.min(canvas_width - 2.0 * HOVER_GAP);
-    (room - 2.0 * HOVER_PADDING).max(1.0)
+/// `canvas_width` wide. Usually the style's widest box less its padding,
+/// but less on a narrow canvas, so the box always fits beside the inspector
+/// and text wraps instead of being clipped.
+pub fn text_width(canvas_width: f32, style: &Style) -> f32 {
+    let hover = &style.canvas.hover;
+    let room = hover.max_width.min(canvas_width - 2.0 * hover.gap);
+    (room - 2.0 * hover.padding).max(1.0)
 }
 
 /// Where a hover text box of `size` goes: centred above `anchor`, or below
 /// it when there is no room above, and always inside `bounds`. All in
 /// screen coordinates. Returns the box's top-left corner.
-pub fn place(size: Size, anchor: Rect, bounds: Rect) -> Point {
-    let above = anchor.y - HOVER_GAP - size.height;
-    let y = if above >= bounds.y + HOVER_GAP {
+pub fn place(size: Size, anchor: Rect, bounds: Rect, style: &Style) -> Point {
+    let gap = style.canvas.hover.gap;
+    let above = anchor.y - gap - size.height;
+    let y = if above >= bounds.y + gap {
         above
     } else {
-        anchor.y + anchor.height + HOVER_GAP
+        anchor.y + anchor.height + gap
     };
     let x = anchor.center_x() - size.width * 0.5;
     let clamp = |value: f32, low: f32, high: f32| value.min(high).max(low);
     Point::new(
-        clamp(
-            x,
-            bounds.x + HOVER_GAP,
-            bounds.x + bounds.width - HOVER_GAP - size.width,
-        ),
-        clamp(
-            y,
-            bounds.y + HOVER_GAP,
-            bounds.y + bounds.height - HOVER_GAP - size.height,
-        ),
+        clamp(x, bounds.x + gap, bounds.x + bounds.width - gap - size.width),
+        clamp(y, bounds.y + gap, bounds.y + bounds.height - gap - size.height),
     )
 }
 

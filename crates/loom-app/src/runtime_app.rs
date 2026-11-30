@@ -118,8 +118,9 @@ impl loom_ui::App for App {
         App::tab_from(self, from, next, back)
     }
 
-    /// Hover text: the raised fill (`style::RAISED`), a 2 px radius, 6 px
-    /// padding, at most 480 wide.
+    /// Hover text: the raised fill (`style::RAISED`), the overlay's radius,
+    /// and the hint's padding, widest, and room from the window's edges
+    /// (`chrome.hint`).
     fn hint_style(&self) -> loom_ui::HintStyle {
         loom_ui::HintStyle {
             text: crate::style::BODY_TEXT,
@@ -127,10 +128,11 @@ impl loom_ui::App for App {
             background: crate::style::RAISED,
             border: crate::style::RAISED,
             border_width: 0.0,
-            radius: 2.0,
-            padding: 6.0,
-            max_width: 480.0,
+            radius: crate::style::OVERLAY_RADIUS,
+            padding: crate::style::HINT.padding,
+            max_width: crate::style::HINT.max_width,
             gap: 0.0,
+            margin: crate::style::HINT.margin,
         }
     }
 
@@ -233,10 +235,17 @@ impl loom_ui::App for App {
         (stop != self.focus).then(|| Message::FocusMoved(stop))
     }
 
+    /// The window's title and its minimum size: the token floor, widened
+    /// to the toolbar's widest set once that is measured, since system
+    /// fonts differ (visual-system.md, Toolbar, the window's minimum size).
     fn window(&self) -> WindowSpec {
+        let floor = crate::style::WINDOW_MIN;
         WindowSpec {
             title: self.title(),
-            min_size: None,
+            min_size: Some(loom_ui_core::Size::new(
+                self.toolbar_width.map_or(floor.width, |width| width.max(floor.width)),
+                floor.height,
+            )),
         }
     }
 

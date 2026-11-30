@@ -7,17 +7,19 @@ use loom_core::ModuleDescriptor;
 use loom_ui_core::{Point, Rect, Size};
 
 /// Width of the menu.
-pub(crate) const WIDTH: f32 = 140.0;
+pub(crate) const WIDTH: f32 = crate::style::PANELS.probe_menu_width;
 /// Height of one item.
-const ITEM_HEIGHT: f32 = 26.0;
-const PADDING: f32 = 4.0;
-/// Height of the whole menu, for keeping it inside the canvas.
-const HEIGHT: f32 = 2.0 * PADDING + 2.0 * ITEM_HEIGHT;
+const ITEM_HEIGHT: f32 = crate::style::PANELS.menu_item;
+/// The room inside the menu, around its items.
+const PADDING: f32 = crate::style::SPACE_SMALL;
+/// Height of the whole menu, for keeping it inside the canvas: its two
+/// items and the padding above and below.
+const HEIGHT: f32 = PADDING + ITEM_HEIGHT + ITEM_HEIGHT + PADDING;
 
 /// How far right of the output the new module's corner goes.
-const GAP: f32 = 3.0 * GRID;
+const GAP: f32 = crate::style::PANELS.probe_gap_cells * GRID;
 /// How far down the new module moves while it overlaps a tile.
-const STEP: f32 = 2.0 * GRID;
+const STEP: f32 = crate::style::PANELS.probe_step_cells * GRID;
 
 /// What the menu adds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

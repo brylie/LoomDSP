@@ -946,7 +946,11 @@ fn ring_style() -> crate::paint::PanelStyle {
             edge: loom_ui_core::Color::rgb(0.6, 0.6, 0.6),
             fill: loom_ui_core::Color::rgb(0.3, 0.5, 0.9),
             mark: loom_ui_core::Color::rgb(0.1, 0.1, 0.1),
+            border: 1.0,
+            radius: 2.0,
+            stroke: 2.0,
         },
+        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
         ring: crate::focus::RingStyle {
             color: RING,
             width: 2.0,

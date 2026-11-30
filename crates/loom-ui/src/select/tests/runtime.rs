@@ -54,7 +54,7 @@ fn panel(version: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     }
     let options = options(if variant == 6 { 0 } else { variant });
     let select = Element::select(Select::new("Sample rate", options, chosen, SELECT)).key("rate");
-    let after = Element::field("", STYLE)
+    let after = Element::field("", STYLE, 0.0)
         .key("after")
         .access(Access::new(Role::TextInput, "After"));
     let room = Element::space(Length::Shrink, Length::Fixed(if variant == 6 { 30.0 } else { 0.0 }));

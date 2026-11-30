@@ -6,8 +6,8 @@
 use crate::style::{self, Role as ButtonRole};
 use crate::{App, FileAction, Message, learn, settings};
 use loom_ui::access::{Access, Action, Role, States, Value};
-use loom_ui::{Align, Element, Layer, Length, Padding, View};
-use loom_ui_core::{Color, UiId};
+use loom_ui::{Align, Element, Layer, Layout, Length, View};
+use loom_ui_core::{Color, Size, TextMeasure, UiId};
 use serde::Serialize;
 
 /// The toolbar's panel. Every button's UI ID is inside it.
@@ -261,6 +261,24 @@ pub(crate) fn role_of(button: &Button) -> ButtonRole {
 /// The toolbar: the patch name, then the buttons in their groups, with
 /// wider space between groups than inside them, and the rule under it.
 fn toolbar(panel: &Panel) -> Element {
+    Element::column([
+        row(panel, Length::FILL),
+        Element::space(Length::FILL, Length::Fixed(style::RULE)).background(panel.rule),
+    ])
+    .width(Length::FILL)
+    .height(Length::FILL)
+    // One stop with arrows inside, the WAI-ARIA toolbar pattern (Brylie's
+    // decision, 2026-11-19): horizontal, so a screen reader names Left and
+    // Right as its keys.
+    .panel_node(Access::new(Role::Toolbar, "Toolbar"))
+}
+
+/// The toolbar's row of the patch name and the button groups. `width` is
+/// [`Length::FILL`] in the window, where the space after the File group
+/// takes what is left, and [`Length::Shrink`] when the row is measured, so
+/// that space is nothing, the name is its least room, and the row is as
+/// wide as its parts need.
+fn row(panel: &Panel, width: Length) -> Element {
     let group = |which: Group| {
         Element::row(
             panel
@@ -273,30 +291,78 @@ fn toolbar(panel: &Panel) -> Element {
         .spacing(style::BUTTON_SPACING)
         .align_y(Align::Center)
     };
-    let row = Element::row([
-        Element::text(panel.title.clone(), style::HEADING_TEXT),
+    // The patch name gives way first: it shrinks to its least room and is
+    // cut, so no name can push a button out of the window, and its hover
+    // text and accessible name keep all of it (visual-system.md, Toolbar,
+    // the window's minimum size). Measured, it is that least room.
+    let title = if width == Length::Shrink {
+        Element::space(Length::Fixed(style::TITLE_MIN), Length::Shrink)
+    } else {
+        Element::row([Element::text(panel.title.clone(), style::HEADING_TEXT)])
+            .min_width(style::TITLE_MIN)
+            .clip()
+            .key("title")
+            .hover_text(panel.title.clone())
+            .access(loom_ui::access::Access::label(panel.title.clone()))
+    };
+    Element::row([
+        title,
         group(Group::File),
-        Element::space(Length::FILL, Length::Shrink),
+        Element::space(width, Length::Shrink),
         group(Group::Add),
         group(Group::Play),
         group(Group::Edit),
         group(Group::Setup),
     ])
-    .spacing(20.0)
-    .padding(Padding::symmetric(6.0, 10.0))
+    .spacing(style::TOOLBAR_GROUP_GAP)
+    .padding(style::TOOLBAR_PADDING)
     .align_y(Align::Center)
-    .width(Length::FILL)
-    .height(Length::FILL);
-    Element::column([
-        row,
-        Element::space(Length::FILL, Length::Fixed(style::RULE)).background(panel.rule),
-    ])
-    .width(Length::FILL)
+    .width(width)
     .height(Length::FILL)
-    // One stop with arrows inside, the WAI-ARIA toolbar pattern (Brylie's
-    // decision, 2026-11-19): horizontal, so a screen reader names Left and
-    // Right as its keys.
-    .panel_node(Access::new(Role::Toolbar, "Toolbar"))
+}
+
+impl App {
+    /// The least width the toolbar needs, measured with `text`, the
+    /// window's own typesetter: its widest set of buttons, as inside a
+    /// sub-patch, where Save to library joins the File group, and with
+    /// the longer of Hold note's two labels, beside the patch name at its
+    /// least room (visual-system.md, Toolbar, the window's minimum size).
+    pub(crate) fn widest_toolbar(&self, text: &mut dyn TextMeasure) -> f32 {
+        let mut model = self.toolbar_model();
+        if !model.buttons.iter().any(|button| button.name == "save_to_library") {
+            let after = model
+                .buttons
+                .iter()
+                .position(|button| button.name == "save_as")
+                .map_or(0, |at| at + 1);
+            model.buttons.insert(
+                after,
+                plain(
+                    "save_to_library",
+                    "toolbar/save_to_library",
+                    "Save to library",
+                    Group::File,
+                ),
+            );
+        }
+        if let Some(hold) = model.buttons.iter_mut().find(|button| button.name == "hold") {
+            let mut width = |label: &str| text.measure(label, style::CONTROL_TEXT, None).width;
+            if width("Release note") > width("Hold note") {
+                hold.label = "Release note";
+            } else {
+                hold.label = "Hold note";
+            }
+        }
+        let panel = Panel {
+            model,
+            title: String::new(),
+            rule: style::EDGE,
+        };
+        let mut layout = Layout::new(toolbar_id());
+        layout.rebuild(row(&panel, Length::Shrink));
+        layout.compute(Size::new(f32::INFINITY, style::TOOLBAR_HEIGHT), text);
+        layout.size().width
+    }
 }
 
 /// One button: its label in its role's looks, a focus stop while it is

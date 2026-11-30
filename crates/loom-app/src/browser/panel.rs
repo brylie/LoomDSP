@@ -37,7 +37,7 @@ const KEYS: [Key; 8] = [
 ];
 
 /// Width of a library item's menu.
-const MENU_WIDTH: f32 = 140.0;
+const MENU_WIDTH: f32 = crate::style::PANELS.browser_menu;
 
 /// The colours the browser is painted in, from the style tokens.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -294,13 +294,13 @@ fn build_contents(panel: &Panel) -> Element {
     if let Some(active) = &panel.active {
         access = access.active_descendant(active.clone());
     }
-    let search = Element::field(panel.query.clone(), style::CONTROL_TEXT)
+    let search = Element::field(panel.query.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .placeholder("Search modules", looks.quiet)
-        .padding(6.0)
+        .padding(style::SPACE_GAP)
         .width(Length::FILL)
         .height(Length::Fixed(INPUT_HEIGHT))
         .background(looks.field)
-        .border(style::RULE, style::FIELD_EDGE)
+        .border(style::FIELD_BORDER, style::FIELD_EDGE)
         .radius(style::FIELD_RADIUS)
         .key("search")
         .takes_first(KEYS)
@@ -311,7 +311,7 @@ fn build_contents(panel: &Panel) -> Element {
             .wrap()
             .key("empty")
             .access(Access::label(line))])
-        .padding(8.0)
+        .padding(style::SPACE_ROW)
         .width(Length::FILL)
         .height(Length::Fixed(LIST_HEIGHT))
         .key("list"),
@@ -324,7 +324,7 @@ fn build_contents(panel: &Panel) -> Element {
                 .wrap(),
             Element::text(about.detail.clone(), style::SMALL_TEXT).colour(looks.quiet),
         ])
-        .spacing(2.0)
+        .spacing(style::SPACE_TIGHT)
         .key("about")
         .access(Access::label(format!("{} {}", about.text, about.detail))),
         None => Element::column([]),
@@ -361,12 +361,13 @@ fn list(panel: &Panel) -> Element {
             _ => groups.push((row.group.clone(), vec![element])),
         }
     }
-    let column = Element::column(
-        groups
-            .into_iter()
-            .map(|(group, rows)| Element::column(rows).spacing(4.0).width(Length::FILL).key(group)),
-    )
-    .spacing(4.0)
+    let column = Element::column(groups.into_iter().map(|(group, rows)| {
+        Element::column(rows)
+            .spacing(style::SPACE_SMALL)
+            .width(Length::FILL)
+            .key(group)
+    }))
+    .spacing(style::SPACE_SMALL)
     .width(Length::FILL);
     Element::scroll(column, style::scroll())
         .key("list")
@@ -379,7 +380,7 @@ fn list(panel: &Panel) -> Element {
 /// One row: its name, its family's swatch, and its mark, so colour is never
 /// the only cue (ADR-0029).
 fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
-    let swatch = Element::space(Length::Fixed(8.0), Length::Fixed(8.0))
+    let swatch = Element::space(Length::Fixed(style::PANELS.swatch), Length::Fixed(style::PANELS.swatch))
         .background(row.swatch)
         .radius(style::SWATCH_RADIUS);
     let mut element = Element::row([
@@ -387,9 +388,9 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
         swatch,
         Element::text(row.mark, style::SMALL_TEXT).colour(looks.quiet),
     ])
-    .spacing(8.0)
+    .spacing(style::SPACE_ROW)
     .align_y(Align::Center)
-    .padding(loom_ui::Padding::symmetric(0.0, 8.0))
+    .padding(loom_ui::Padding::symmetric(0.0, style::SPACE_ROW))
     .width(Length::FILL)
     .height(Length::Fixed(ROW_HEIGHT));
     if row.highlighted {
@@ -449,7 +450,7 @@ fn build_menu_contents(menu: &MenuPanel) -> Element {
         .key("insert-linked")
         .access(Access::new(Role::MenuItem, INSERT_LINKED).action(Action::Click));
     Element::column([item])
-        .padding(4.0)
+        .padding(style::SPACE_SMALL)
         .width(Length::Fixed(MENU_WIDTH))
         .background(menu.fill)
         .border(style::MENU_BORDER, crate::style::QUIET)

@@ -20,10 +20,6 @@ use super::{Layout, Record};
 use crate::element::ScrollStyle;
 use loom_ui_core::{Point, Rect, Size, UiId};
 
-/// The shortest a thumb gets, in logical pixels, so a long content still
-/// has a thumb a pointer can grab.
-const MIN_THUMB: f32 = 24.0;
-
 /// How a scroll container is set up and how far it is scrolled.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct ScrollState {
@@ -83,7 +79,7 @@ impl Record {
 
     /// The column the thumb moves in, inside the gutter's inset, and the
     /// thumb's length: the viewport's share of the content, at least
-    /// [`MIN_THUMB`] where the track has room for it.
+    /// `ScrollStyle::min_thumb` where the track has room for it.
     fn track(&self) -> Option<(Rect, f32)> {
         let scroll = self.scroll?;
         let gutter = self.gutter()?;
@@ -98,7 +94,7 @@ impl Record {
         } else {
             1.0
         };
-        let length = (track.height * share).max(MIN_THUMB.min(track.height));
+        let length = (track.height * share).max(scroll.style.min_thumb.min(track.height));
         Some((track, length))
     }
 
@@ -228,7 +224,7 @@ impl Layout {
             let (Some(scroll), Some(view)) = (record.scroll, record.viewport()) else {
                 continue;
             };
-            let margin = scroll.style.ring + SPARE;
+            let margin = scroll.style.ring + scroll.style.spare;
             let (top, bottom) = (rect.y - margin, rect.y + rect.height + margin);
             let (view_top, view_bottom) = (view.y, view.y + view.height);
             let by = if top < view_top {
@@ -247,10 +243,6 @@ impl Layout {
         (rect, moved)
     }
 }
-
-/// The room past the ring that a focus move leaves in view (section 5,
-/// rule 12).
-const SPARE: f32 = 2.0;
 
 #[cfg(test)]
 mod tests;

@@ -323,6 +323,9 @@ enum Message {
     Canvas(CanvasEvent),
     /// The runtime has updated the window's scale.
     WindowRescaled,
+    /// The toolbar's widest set was measured with the window's typesetter:
+    /// the least width it needs (`App::widest_toolbar`).
+    ToolbarMeasured(f32),
     /// The toolbar asks for the module browser at the centre of the canvas.
     OpenBrowser,
     /// Picks a port in the cable menu, or disconnects its chosen input.
@@ -652,6 +655,7 @@ impl Message {
                 | Self::StartWatching
                 | Self::RetryCommit(_)
                 | Self::WindowRescaled
+                | Self::ToolbarMeasured(_)
                 // Only says a refused paste in the status line.
                 | Self::FieldPasteRefused
                 | Self::FieldCopyRefused
@@ -800,6 +804,7 @@ impl Message {
             | Self::StartWatching
             | Self::RetryCommit(_)
             | Self::WindowRescaled
+            | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
             | Self::FieldCopyRefused
@@ -1055,6 +1060,10 @@ struct App {
     /// The window's scale factor as last read from an update's context, for
     /// drawn display sizes and accessibility bounds in physical pixels.
     window_scale: f32,
+    /// The least width the toolbar's widest set needs, measured once with
+    /// the window's typesetter on the first layout (`ToolbarMeasured`).
+    /// The window's minimum width is the larger of it and the token floor.
+    toolbar_width: Option<f32>,
     /// The watcher threads that outlive a patch (`watching.rs`).
     watchers: watching::AppWatchers,
     /// What waits for a native dialog's answer (`dialogs.rs`). It belongs
@@ -1753,6 +1762,7 @@ impl App {
             _ => None,
         };
         self.apply_at(message, now);
+        self.follow_selection();
         if let Some(row) = drag_row {
             let allowed = !self.session.learn.is_on();
             self.session.gestures.hover_row(row, allowed);
@@ -2413,6 +2423,7 @@ impl App {
             Message::OpenBrowser => self.browser_key += 1,
             Message::Panic => self.panic(),
             Message::WindowRescaled => {}
+            Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),
             Message::HoldNote => {

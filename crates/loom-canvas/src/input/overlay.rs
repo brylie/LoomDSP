@@ -46,7 +46,7 @@ impl CanvasModel<'_> {
                     // the others a thinner ring in the focus blue, each its
                     // token's width on screen (visual-system.md, Marks on
                     // controls).
-                    let (ring, radius) = focus_ring(&view.kind, rect);
+                    let (ring, radius) = focus_ring(&view.kind, rect, self.style);
                     let (colour, width) = if learn.armed == Some((module.id, index)) {
                         (p.canvas.learn_armed, p.canvas.learn_armed_width)
                     } else {
@@ -268,7 +268,7 @@ impl CanvasModel<'_> {
             // to a slot whose part was just removed, gets no ring.
             && view.is_control()
         {
-            let (ring, radius) = focus_ring(&view.kind, rect);
+            let (ring, radius) = focus_ring(&view.kind, rect, self.style);
             overlay
                 .shapes
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
@@ -279,9 +279,9 @@ impl CanvasModel<'_> {
             if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
                 let at = |part| self.part_position(m.id, widget, part);
                 let part = match inside.part {
-                    0 => range_handle(rect, *vertical, at(ControlPart::Main)),
-                    2 => range_handle(rect, *vertical, at(ControlPart::Second)),
-                    _ => range_track(rect, *vertical),
+                    0 => range_handle(rect, *vertical, at(ControlPart::Main), self.style),
+                    2 => range_handle(rect, *vertical, at(ControlPart::Second), self.style),
+                    _ => range_track(rect, *vertical, self.style),
                 };
                 let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
                 let radius = part.width.min(part.height) * 0.5;
@@ -317,9 +317,9 @@ impl CanvasModel<'_> {
                         }
                         (WidgetViewKind::Range { vertical, .. }, Some(part)) => {
                             let at = self.part_position(module, widget, part);
-                            range_handle(rect, *vertical, at).expand(gap)
+                            range_handle(rect, *vertical, at, self.style).expand(gap)
                         }
-                        _ => focus_ring(&view.kind, rect).0,
+                        _ => focus_ring(&view.kind, rect, self.style).0,
                     };
                     let [on, off] = p.canvas.drop_target_dash;
                     overlay.shapes.extend(marks::dashed(
@@ -458,7 +458,8 @@ impl CanvasModel<'_> {
                 output: true,
                 index: m.from.1,
             };
-            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m)) else {
+            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m, self.style))
+            else {
                 continue;
             };
             let colour = if m.enabled {

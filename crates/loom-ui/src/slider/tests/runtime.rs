@@ -41,9 +41,21 @@ fn level_access(states: States) -> Access {
 
 /// A stop, then a slider at 0.5 with its default at 0.2.
 fn one(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
-    let slider = Element::slider(Slider::new(0.5).default(0.2))
-        .key("level")
-        .access(level_access(States::default()));
+    let slider = Element::slider(
+        Slider::new(
+            0.5,
+            crate::SliderLook {
+                thumb: 14.0,
+                target: 24.0,
+                track: 4.0,
+                ghost: 10.0,
+                ghost_border: 1.5,
+            },
+        )
+        .default(0.2),
+    )
+    .key("level")
+    .access(level_access(States::default()));
     list_panel(Element::column([stop("before"), slider]))
 }
 
@@ -53,9 +65,18 @@ fn off(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
         disabled: true,
         ..States::default()
     };
-    let slider = Element::slider(Slider::new(0.5))
-        .key("level")
-        .access(level_access(states));
+    let slider = Element::slider(Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    ))
+    .key("level")
+    .access(level_access(states));
     list_panel(Element::column([stop("before"), slider]))
 }
 

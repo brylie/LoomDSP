@@ -20,10 +20,16 @@ fn follow() -> UiId {
 
 /// A field, then a check box named "Follow tempo", on once it was clicked.
 fn panel(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("name")
         .access(Access::new(Role::TextInput, "Name"));
-    let checkbox = Element::checkbox("Follow tempo", STYLE, chosen == Some(&follow())).key("follow");
+    let checkbox = Element::checkbox(
+        "Follow tempo",
+        STYLE,
+        chosen == Some(&follow()),
+        crate::MarkSize { size: 14.0, gap: 6.0 },
+    )
+    .key("follow");
     list_panel(Element::column([field, checkbox]))
 }
 

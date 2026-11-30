@@ -427,6 +427,13 @@ impl Ui {
             copy: None,
             draws_asked: 0,
         };
+        // The window measures the toolbar's widest set with its typesetter
+        // before its first frame (`AppLayers::report`); the harness does the
+        // same with its own, so the first turn sets the window's minimum.
+        let width = ui.runtime.app().widest_toolbar(&mut *ui.text.borrow_mut());
+        ui.quiet.store(true, Ordering::SeqCst);
+        ui.runtime.waker().send(Message::ToolbarMeasured(width));
+        ui.quiet.store(false, Ordering::SeqCst);
         // The first turn builds the view and reads the first deadline, such
         // as the crash recovery question (autosave.md, Crash recovery); the
         // first frame places the canvas, which then frames the patch.
@@ -681,7 +688,9 @@ impl Ui {
         self.painted(layer)
             .iter()
             .filter_map(|painted| match painted {
-                Painted::Text { text, run } => {
+                // A run of rich text, such as an error's line with its bold
+                // word, is one text too.
+                Painted::Text { text, run } | Painted::Spans { text, run, .. } => {
                     let (w, h) = (run.bounds.width, run.bounds.height);
                     let x = match run.align {
                         Align::Left => run.anchor.x,
@@ -726,7 +735,7 @@ impl Ui {
     }
 
     /// What the runtime paints in `layer` now, as the window paints it.
-    fn painted(&mut self, layer: loom_ui::Layer) -> Vec<loom_ui::paint::testing::Painted> {
+    pub(crate) fn painted(&mut self, layer: loom_ui::Layer) -> Vec<loom_ui::paint::testing::Painted> {
         self.lay_out_panels();
         let style = crate::drawing::panel_style();
         let mut recorder = loom_ui::paint::testing::Recorder::default();

@@ -230,7 +230,7 @@ fn build_contents(panel: &Panel) -> Element {
     body.push(other(model, looks));
     body.push(rule(looks));
     body.push(result(&model.given, looks));
-    let content = Element::column(body).spacing(12.0).width(Length::FILL);
+    let content = Element::column(body).spacing(style::SPACE_GROUP).width(Length::FILL);
     let scroll = Element::scroll(content, style::scroll())
         .key("body")
         .height(Length::FILL)
@@ -251,8 +251,8 @@ fn build_contents(panel: &Panel) -> Element {
         scroll,
         buttons,
     ])
-    .spacing(12.0)
-    .padding(16.0)
+    .spacing(style::SPACE_GROUP)
+    .padding(style::SPACE_SECTION)
     .width(Length::Fixed(style::CHOOSER_WIDTH))
     .max_height(style::CHOOSER_HEIGHT)
     .min_height(0.0)
@@ -261,7 +261,7 @@ fn build_contents(panel: &Panel) -> Element {
     Element::column([dialog])
         .width(Length::FILL)
         .height(Length::FILL)
-        .padding(30.0)
+        .padding(style::DIALOG_MARGIN)
         .align_x(Align::Center)
         .align_y(Align::Center)
         .background(looks.scrim)
@@ -272,7 +272,7 @@ fn build_contents(panel: &Panel) -> Element {
 /// it, each with its explanation as its note.
 fn question(key: &'static str, heading: &'static str, picks: &[Pick], looks: Looks) -> Element {
     let radios = picks.iter().map(|pick| {
-        Element::radio(pick.label, style::CONTROL_TEXT, pick.chosen)
+        Element::radio(pick.label, style::CONTROL_TEXT, pick.chosen, style::RADIO_MARK)
             .note(pick.note, style::BODY_TEXT)
             .key(pick.key)
     });
@@ -282,20 +282,25 @@ fn question(key: &'static str, heading: &'static str, picks: &[Pick], looks: Loo
             .spacing(style::RADIO_SPACING)
             .key(key),
     ])
-    .spacing(4.0)
+    .spacing(style::SPACE_SMALL)
     .width(Length::FILL)
 }
 
 /// **Other**: its radio, alone in its group, and its field under it,
 /// indented to the radio's label.
 fn other(model: &Model, looks: Looks) -> Element {
-    let radio =
-        Element::radio("Other: any SPDX licence expression", style::CONTROL_TEXT, model.other).key("expression");
-    let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT)
+    let radio = Element::radio(
+        "Other: any SPDX licence expression",
+        style::CONTROL_TEXT,
+        model.other,
+        style::RADIO_MARK,
+    )
+    .key("expression");
+    let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .placeholder("For example MIT, or CC-BY-4.0 OR MIT", looks.quiet)
         .padding(style::FIELD_PADDING)
         .background(looks.field.fill)
-        .border(style::RULE, looks.field.border)
+        .border(style::FIELD_BORDER, looks.field.border)
         .radius(looks.field.radius)
         .width(Length::FILL)
         .key("other-text")
@@ -309,7 +314,7 @@ fn other(model: &Model, looks: Looks) -> Element {
             })
             .width(Length::FILL),
     ])
-    .spacing(4.0)
+    .spacing(style::SPACE_SMALL)
     .width(Length::FILL)
 }
 
@@ -343,7 +348,10 @@ fn result(given: &Given, looks: Looks) -> Element {
         style::SMALL_TEXT,
         looks.quiet,
     ));
-    Element::column(lines).spacing(2.0).key("result").width(Length::FILL)
+    Element::column(lines)
+        .spacing(style::SPACE_TIGHT)
+        .key("result")
+        .width(Length::FILL)
 }
 
 /// A thin rule across the body, between its parts.

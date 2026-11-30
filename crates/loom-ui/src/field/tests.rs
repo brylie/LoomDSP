@@ -10,7 +10,7 @@
 //! by word walks the shaped layout, and skip with none, as the
 //! typesetter's tests do.
 
-use super::{CARET_MARGIN, FieldEvent, FieldState, Lines, TYPING_PAUSE};
+use super::{FieldEvent, FieldState, Lines, TYPING_PAUSE};
 use crate::access::{Access, Role, States};
 use crate::app::{App, Context, WindowSpec};
 use crate::effect::Effects;
@@ -51,7 +51,11 @@ const PANEL: PanelStyle = PanelStyle {
         edge: Color::rgb(0.6, 0.6, 0.6),
         fill: Color::rgb(0.3, 0.5, 0.9),
         mark: Color::rgb(0.1, 0.1, 0.1),
+        border: 1.0,
+        radius: 2.0,
+        stroke: 2.0,
     },
+    radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
 };
 
 /// A field and the contexts it edits with.
@@ -64,6 +68,9 @@ struct Bench {
 
 /// A field showing `text` in a box `width` wide, with the caret at its end,
 /// or `None` on a machine with no font.
+/// How far inside its box the test fields keep their caret.
+const CARET_MARGIN: f32 = 2.0;
+
 fn field_in(text: &str, width: f32) -> Option<Bench> {
     let mut typesetter = Typesetter::new();
     if typesetter.measure("x", STYLE, None).width <= 0.0 {
@@ -72,6 +79,7 @@ fn field_in(text: &str, width: f32) -> Option<Bench> {
     }
     let (mut fonts, mut layouts) = editing_contexts();
     let mut field = FieldState::new(text, STYLE, &mut fonts, &mut layouts);
+    field.caret_margin = CARET_MARGIN;
     field.take(text, STYLE, Lines::One, width, &mut fonts, &mut layouts);
     Some(Bench {
         field,
@@ -807,7 +815,7 @@ fn form_panel((text, off, removed): &(String, bool, bool)) -> Element {
         disabled: *off,
         ..States::default()
     };
-    let field = Element::field(text.clone(), STYLE)
+    let field = Element::field(text.clone(), STYLE, 0.0)
         .key("name")
         .width(Length::Fixed(120.0))
         .access(Access::new(Role::TextInput, "Name").states(states));
@@ -1048,11 +1056,11 @@ fn a_field_is_a_stop_with_a_key_unless_turned_off() {
         ..States::default()
     };
     layout.rebuild(Element::row([
-        Element::field("", STYLE).access(Access::new(Role::TextInput, "Lost")),
-        Element::field("", STYLE)
+        Element::field("", STYLE, 0.0).access(Access::new(Role::TextInput, "Lost")),
+        Element::field("", STYLE, 0.0)
             .key("on")
             .access(Access::new(Role::TextInput, "On")),
-        Element::field("", STYLE)
+        Element::field("", STYLE, 0.0)
             .key("off")
             .access(Access::new(Role::TextInput, "Off").states(off)),
     ]));

@@ -189,15 +189,20 @@ impl App {
 /// The tree: its rows, indented by level, in a scroll keyed `list`.
 fn tree(panel: &Tree) -> Element {
     let rows = panel.rows.iter().map(|row| tree_row(panel, row));
-    Element::scroll(Element::column(rows).spacing(2.0).width(Length::FILL), style::scroll())
-        .key("list")
-        .takes_first(TREE_KEYS)
-        .width(Length::FILL)
-        .height(Length::FILL)
-        .min_height(0.0)
-        // A tree named "Outline", its visible rows flat under it, each with
-        // its level, place, and set size (section 7, rule 12).
-        .panel_node(Access::new(Role::Tree, "Outline"))
+    // Rows sit far enough apart that a row's focus ring does not reach
+    // the next (visual-system.md, Selection and focus).
+    Element::scroll(
+        Element::column(rows).spacing(style::SPACE_GAP).width(Length::FILL),
+        style::scroll(),
+    )
+    .key("list")
+    .takes_first(TREE_KEYS)
+    .width(Length::FILL)
+    .height(Length::FILL)
+    .min_height(0.0)
+    // A tree named "Outline", its visible rows flat under it, each with
+    // its level, place, and set size (section 7, rule 12).
+    .panel_node(Access::new(Role::Tree, "Outline"))
 }
 
 /// One row: a tree item, its mark, and its name, wrapped to the column's
@@ -222,12 +227,12 @@ fn tree_row(panel: &Tree, row: &Row) -> Element {
         access = access.description(row.description.clone());
     }
     let key = row.id.keys().last().cloned().expect("a row has a key");
-    let indent = 8.0 + (row.level.saturating_sub(1) as f32) * 12.0;
+    let indent = style::SPACE_ROW + (row.level.saturating_sub(1) as f32) * style::SPACE_GROUP;
     let element = Element::text(format!("{mark}{}", row.name), style::BODY_TEXT)
         .wrap()
         .padding(Padding {
-            top: 5.0,
-            bottom: 5.0,
+            top: style::SPACE_GAP,
+            bottom: style::SPACE_GAP,
             left: indent,
             right: indent,
         })
@@ -254,7 +259,7 @@ fn jumps(panel: &Jumps) -> Element {
         let chosen = index == panel.selected;
         Element::text(name.clone(), style::BODY_TEXT)
             .wrap()
-            .padding(Padding::symmetric(5.0, 8.0))
+            .padding(Padding::symmetric(style::SPACE_GAP, style::SPACE_ROW))
             .width(Length::FILL)
             .radius(style::TAB_RADIUS)
             .border(
@@ -276,7 +281,7 @@ fn jumps(panel: &Jumps) -> Element {
     Element::column([
         Element::text(panel.heading.clone(), style::HEADING_TEXT).colour(panel.looks.text),
         Element::scroll(
-            Element::column(options).spacing(2.0).width(Length::FILL),
+            Element::column(options).spacing(style::SPACE_TIGHT).width(Length::FILL),
             style::scroll(),
         )
         .key("list")
@@ -291,7 +296,7 @@ fn jumps(panel: &Jumps) -> Element {
         .height(Length::FILL)
         .min_height(0.0),
     ])
-    .spacing(6.0)
+    .spacing(style::SPACE_GAP)
     .width(Length::FILL)
     .height(Length::FILL)
 }

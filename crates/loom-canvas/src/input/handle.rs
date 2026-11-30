@@ -932,9 +932,10 @@ impl CanvasModel<'_> {
                         let vertical = *vertical;
                         let bounds = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
                         let high = self.part_position(module, widget, ControlPart::Second);
-                        let grab = bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world));
+                        let grab =
+                            bounds.and_then(|rect| RangeGrab::at(rect, vertical, position, high, world, self.style));
                         if let (Some(grab), Some(rect)) = (grab, bounds) {
-                            let drag = ValueDrag::range(rect, vertical, state.camera.zoom);
+                            let drag = ValueDrag::range(rect, vertical, state.camera.zoom, self.style);
                             self.begin(
                                 state,
                                 Interaction::Range {
@@ -1010,7 +1011,7 @@ impl CanvasModel<'_> {
                         .scene
                         .module(module)
                         .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world))
+                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world, self.style))
                         .map(|option| ChoiceClick::Set(module, widget, option as f32)),
                     Some(WidgetViewKind::Select { .. }) => Some(ChoiceClick::Open(module, widget)),
                     _ => None,

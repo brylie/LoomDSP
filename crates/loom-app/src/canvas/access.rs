@@ -383,7 +383,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
         Piece::Whole => None,
-        Piece::Option(index) => option_bounds(&detail.kind, core, index),
+        Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,
             core,

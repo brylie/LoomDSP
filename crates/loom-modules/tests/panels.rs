@@ -13,6 +13,58 @@ use crate::common;
 use common::*;
 use loom_core::{EngineParts, ModuleId, ProbeId, ProbeKind};
 
+/// A light sits beside what it reports, never just above a knob: no
+/// built-in panel has a light in the column of a knob right below it, at
+/// most a row between, where the two read as one control. Envelope's Level
+/// light shares the rows of the shape it reports (panels.md, Panel layout,
+/// rule 4; panel-widgets.md, Read-only shape preview).
+///
+/// The criterion first said no light may sit anywhere in a knob's column
+/// above it. That cannot hold for Envelope: its five knobs, each three
+/// columns wide, fill all 15 columns at row 7, so every place above them
+/// is in some knob's column. The rule is about a light directly above a
+/// knob reading as one control with it, so it checks just above (Brylie
+/// accepted the wording, 2026-11-30).
+#[test]
+fn no_light_sits_above_a_knob() {
+    use loom_core::WidgetKind;
+    for descriptor in loom_modules::ALL {
+        let widgets = descriptor.panel.widgets;
+        for light in widgets.iter().filter(|w| w.kind == WidgetKind::Light) {
+            let (width, height) = descriptor.widget_size(light);
+            let columns = light.x..light.x + width;
+            for knob in widgets.iter().filter(|w| w.kind == WidgetKind::Knob) {
+                let (knob_width, _) = descriptor.widget_size(knob);
+                let shares_a_column = columns.start < knob.x + knob_width && knob.x < columns.end;
+                let just_below = knob.y >= light.y + height && knob.y <= light.y + height + 1;
+                assert!(
+                    !(shares_a_column && just_below),
+                    "{}: the light {} sits above the knob {}",
+                    descriptor.id,
+                    light.bind(),
+                    knob.bind()
+                );
+            }
+        }
+    }
+    let envelope = loom_modules::ALL
+        .iter()
+        .find(|d| d.id == "loom.env.envelope")
+        .expect("Envelope");
+    let widgets = envelope.panel.widgets;
+    let shape = widgets
+        .iter()
+        .find(|w| matches!(w.kind, WidgetKind::Shape { .. }))
+        .expect("its shape");
+    let light = widgets.iter().find(|w| w.kind == WidgetKind::Light).expect("its light");
+    let (shape_width, shape_height) = envelope.widget_size(shape);
+    assert!(
+        light.y >= shape.y && light.y < shape.y + shape_height,
+        "in the shape's rows"
+    );
+    assert_eq!(light.x, shape.x + shape_width, "beside the shape, at its end");
+}
+
 /// Built-in tiles use knobs for single continuous values. A read-only shape
 /// or a named choice does not change that input grammar. Only the controls
 /// with a task for another widget differ: tempo, mixer levels, a crossfade, and

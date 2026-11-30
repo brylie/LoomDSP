@@ -70,7 +70,7 @@ fn pan_and_zoom_hide_and_wait_again() {
 #[test]
 fn hover_text_stays_inside_the_canvas_at_every_edge() {
     let bounds = Rect::new(Point::new(10.0, 20.0), Size::new(800.0, 600.0));
-    let size = Size::new(HOVER_MAX_WIDTH, 60.0);
+    let size = Size::new(loom_style::DARK.canvas.hover.max_width, 60.0);
     let inside = |at: Point| {
         at.x >= bounds.x
             && at.y >= bounds.y
@@ -85,23 +85,29 @@ fn hover_text_stays_inside_the_canvas_at_every_edge() {
         port(400.0, 618.0), // bottom edge
         port(12.0, 22.0),   // corner
     ] {
-        let at = place(size, anchor, bounds);
+        let at = place(size, anchor, bounds, &loom_style::DARK);
         assert!(inside(at), "{anchor:?} -> {at:?}");
     }
 }
 
 #[test]
 fn a_narrow_canvas_narrows_the_text_and_the_box_fits() {
-    assert_eq!(text_width(1_000.0), HOVER_MAX_WIDTH - 2.0 * HOVER_PADDING);
+    assert_eq!(
+        text_width(1_000.0, &loom_style::DARK),
+        loom_style::DARK.canvas.hover.max_width - 2.0 * loom_style::DARK.canvas.hover.padding
+    );
     let bounds = Rect::new(Point::new(0.0, 0.0), Size::new(150.0, 400.0));
-    let width = text_width(bounds.width) + 2.0 * HOVER_PADDING;
-    assert!(width <= bounds.width - 2.0 * HOVER_GAP, "{width}");
+    let width = text_width(bounds.width, &loom_style::DARK) + 2.0 * loom_style::DARK.canvas.hover.padding;
+    assert!(
+        width <= bounds.width - 2.0 * loom_style::DARK.canvas.hover.gap,
+        "{width}"
+    );
     let size = Size::new(width, 80.0);
     let anchor = Rect::new(Point::new(140.0, 200.0), Size::new(8.0, 8.0));
-    let at = place(size, anchor, bounds);
+    let at = place(size, anchor, bounds, &loom_style::DARK);
     assert!(at.x >= 0.0 && at.x + size.width <= bounds.width, "{at:?}");
     // Even a canvas too small for padding leaves a positive width.
-    assert!(text_width(4.0) > 0.0);
+    assert!(text_width(4.0, &loom_style::DARK) > 0.0);
 }
 
 #[test]
@@ -109,8 +115,11 @@ fn hover_text_sits_above_and_goes_below_near_the_top() {
     let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
     let size = Size::new(100.0, 40.0);
     let middle = Rect::new(Point::new(395.0, 295.0), Size::new(10.0, 10.0));
-    let at = place(size, middle, bounds);
-    assert_eq!(at, Point::new(350.0, 295.0 - HOVER_GAP - 40.0));
+    let at = place(size, middle, bounds, &loom_style::DARK);
+    assert_eq!(at, Point::new(350.0, 295.0 - loom_style::DARK.canvas.hover.gap - 40.0));
     let top = Rect::new(Point::new(395.0, 10.0), Size::new(10.0, 10.0));
-    assert_eq!(place(size, top, bounds).y, 20.0 + HOVER_GAP);
+    assert_eq!(
+        place(size, top, bounds, &loom_style::DARK).y,
+        20.0 + loom_style::DARK.canvas.hover.gap
+    );
 }

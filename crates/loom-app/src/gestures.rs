@@ -1,5 +1,5 @@
 //! Gestures in progress that edit modulation from the inspector and the
-//! canvas: the open **Add modulation** list, an output dragged onto an
+//! canvas: the open assignment chooser, an output dragged onto an
 //! inspector row, an arc drag that changes depth, and a placeholder label
 //! being typed. Spec: `docs/design/modulation.md`.
 //!
@@ -26,11 +26,50 @@ pub struct AssignDrag {
     pub zoom: f32,
 }
 
+/// The assignment chooser while it is open under a tile's **Add
+/// modulation…** button (visual-system.md, The inspector).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chooser {
+    /// The tile whose inspector it is open in.
+    pub tile: u32,
+    /// The chosen parameter, by its place in the chooser's parameter list.
+    pub param: usize,
+    /// The highlighted source, by its place in the source list.
+    pub source: usize,
+}
+
+/// What marked a row as edited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Edited {
+    /// The parameter `index` of `module` changed, from the inspector, a
+    /// knob on the tile, or an output dropped on its row.
+    Param(Param),
+    /// A part of this row was pressed, or an assignment was made on it.
+    Row(loom_ui_core::UiId),
+}
+
+/// The marks on the selected tile's inspector rows, which choose the
+/// parameter the assignment chooser opens on (visual-system.md, The
+/// inspector, the assignment chooser).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RowMarks {
+    /// The tile they were made on, the one selected alone then.
+    pub tile: Option<u32>,
+    /// The row last edited since the tile was selected.
+    pub edited: Option<Edited>,
+    /// The row that last had the keyboard focus. It counts only while no
+    /// row was edited since the tile was selected.
+    pub focused: Option<loom_ui_core::UiId>,
+}
+
 /// The modulation gestures in progress. At most one of each.
 #[derive(Debug, Default)]
 pub struct Gestures {
-    /// The parameter whose **Add modulation** list is open.
-    adding: Option<Param>,
+    /// The assignment chooser, while it is open.
+    chooser: Option<Chooser>,
+    /// The inspector rows of the selected tile that the chooser may open
+    /// on: the last one edited, and the last one that had the focus.
+    rows: RowMarks,
     /// The output being dragged toward the inspector.
     assign_drag: Option<AssignDrag>,
     /// The inspector row under that drag, if it can take it.
@@ -43,20 +82,47 @@ pub struct Gestures {
 }
 
 impl Gestures {
-    /// The parameter whose **Add modulation** list is open.
-    pub fn adding(&self) -> Option<Param> {
-        self.adding
+    /// The assignment chooser, while it is open.
+    pub fn chooser(&self) -> Option<Chooser> {
+        self.chooser
     }
 
-    /// Opens the **Add modulation** list of `param`, or closes it if it is
-    /// open.
-    pub fn toggle_adding(&mut self, param: Param) {
-        self.adding = (self.adding != Some(param)).then_some(param);
+    /// Opens the chooser, or moves what it has chosen.
+    pub fn set_chooser(&mut self, chooser: Chooser) {
+        self.chooser = Some(chooser);
     }
 
-    /// Closes the **Add modulation** list.
-    pub fn close_adding(&mut self) {
-        self.adding = None;
+    /// Closes the chooser.
+    pub fn close_chooser(&mut self) {
+        self.chooser = None;
+    }
+
+    /// The marks on the selected tile's rows, for the chooser to open on.
+    pub fn rows(&self) -> &RowMarks {
+        &self.rows
+    }
+
+    /// Starts the marks again when the selected tile is not the one they
+    /// were made on: nothing on a tile is edited until it is selected.
+    pub fn follow_selection(&mut self, tile: Option<u32>) {
+        if self.rows.tile != tile {
+            self.rows = RowMarks {
+                tile,
+                ..RowMarks::default()
+            };
+        }
+    }
+
+    /// Notes an edit on a row: its value changed, its control was pressed,
+    /// a knob on the tile turned it, or an output was dropped on it.
+    pub fn note_edit(&mut self, edit: Edited) {
+        self.rows.edited = Some(edit);
+    }
+
+    /// Notes that the row `row`, or a part inside it, took the keyboard
+    /// focus.
+    pub fn note_focus(&mut self, row: loom_ui_core::UiId) {
+        self.rows.focused = Some(row);
     }
 
     /// The output drag in progress.

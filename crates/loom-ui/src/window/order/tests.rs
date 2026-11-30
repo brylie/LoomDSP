@@ -33,7 +33,12 @@ fn radio(key: &str) -> UiId {
 /// A stop, the licence group with `chosen` chosen, and a field after it.
 fn licence(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let radios = RADIOS.iter().map(|(key, label)| {
-        let element = Element::radio(*label, STYLE, chosen == Some(&radio(key)));
+        let element = Element::radio(
+            *label,
+            STYLE,
+            chosen == Some(&radio(key)),
+            crate::MarkSize { size: 14.0, gap: 6.0 },
+        );
         let element = if *key == "apache" {
             element.note(NOTE, STYLE)
         } else {
@@ -42,7 +47,7 @@ fn licence(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
         element.key(*key)
     });
     let group = Element::radio_group("Licence", radios).key("licence").spacing(8.0);
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("name")
         .access(Access::new(Role::TextInput, "Name"));
     list_panel(Element::column([stop("before"), group, field]))
@@ -59,7 +64,13 @@ fn tall(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let radios = (0..8).map(|n| {
         let key = format!("r{n}");
         let chosen = chosen == Some(&id("rows").with("tall").with(key.as_str()));
-        Element::radio(format!("Choice {n}"), STYLE, chosen).key(key)
+        Element::radio(
+            format!("Choice {n}"),
+            STYLE,
+            chosen,
+            crate::MarkSize { size: 14.0, gap: 6.0 },
+        )
+        .key(key)
     });
     let group = Element::radio_group("Choices", radios).key("tall").spacing(8.0);
     list_panel(container("rows", 60.0, vec![group]))
@@ -287,9 +298,15 @@ fn a_select_shows_only_through_both_clips() {
 /// and a field after it, as the licence chooser's Other is built.
 fn lone(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let expression = id("other").with("expression");
-    let radio = Element::radio("Other: any expression", STYLE, chosen == Some(&expression)).key("expression");
+    let radio = Element::radio(
+        "Other: any expression",
+        STYLE,
+        chosen == Some(&expression),
+        crate::MarkSize { size: 14.0, gap: 6.0 },
+    )
+    .key("expression");
     let group = Element::radio_group("Other", [radio]).key("other");
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("text")
         .access(Access::new(Role::TextInput, "Expression"));
     list_panel(Element::column([stop("before"), group, field]))
@@ -378,14 +395,20 @@ fn in_a_group_of_one_the_arrows_do_not_choose_and_space_does() {
 fn with_its_other_radios_turned_off_the_arrows_do_not_choose() {
     fn build(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
         let off = |label: &str, key: &str| {
-            Element::radio(label, STYLE, false)
+            Element::radio(label, STYLE, false, crate::MarkSize { size: 14.0, gap: 6.0 })
                 .access(Access::new(Role::RadioButton, label).states(crate::access::States {
                     disabled: true,
                     ..crate::access::States::default()
                 }))
                 .key(key)
         };
-        let first = Element::radio("First", STYLE, chosen == Some(&radio("first"))).key("first");
+        let first = Element::radio(
+            "First",
+            STYLE,
+            chosen == Some(&radio("first")),
+            crate::MarkSize { size: 14.0, gap: 6.0 },
+        )
+        .key("first");
         let group = Element::radio_group("Licence", [first, off("Second", "second"), off("Third", "third")])
             .key("licence")
             .spacing(8.0);

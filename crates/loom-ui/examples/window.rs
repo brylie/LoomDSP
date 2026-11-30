@@ -85,6 +85,7 @@ impl App for Countdown {
             padding: 6.0,
             max_width: 480.0,
             gap: 2.0,
+            margin: 4.0,
         }
     }
 
@@ -253,7 +254,11 @@ impl Layers<Countdown> for Card {
                 edge: Color::rgb(0.6, 0.6, 0.6),
                 fill: Color::rgb(0.3, 0.5, 0.9),
                 mark: Color::rgb(0.1, 0.1, 0.1),
+                border: 1.0,
+                radius: 2.0,
+                stroke: 2.0,
             },
+            radio: loom_ui::paint::RadioLook { ring: 1.5, dot: 6.0 },
         };
         parts
             .panels

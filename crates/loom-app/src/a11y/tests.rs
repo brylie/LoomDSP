@@ -3754,10 +3754,9 @@ fn every_inspector_state_is_reported_with_named_parts() {
             .any(|item| item.id.to_string().ends_with("midi/settings/encoding")),
         "the Relative mode shows its encoding"
     );
-    ui.send(Message::Modulation(crate::modulation::Message::AddModulation {
-        module: 4,
-        index: cutoff,
-    }));
+    ui.send(Message::Modulation(crate::modulation::Message::Chooser(
+        crate::inspector::chooser::Message::Toggle { tile: 4 },
+    )));
     check(&mut ui, "adding", |m| matches!(m, Inspector::Module(_)));
 
     // Inside a sub-patch: a module with its expose buttons, a port tile,

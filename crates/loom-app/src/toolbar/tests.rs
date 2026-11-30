@@ -146,8 +146,8 @@ fn the_toolbar_nodes_match_the_snapshot() {
     assert_eq!(got, want);
 }
 
-/// The toolbar is a named, horizontal toolbar of buttons, the window's
-/// first child. Each
+/// The toolbar is a named, horizontal toolbar of the patch name's label
+/// and its buttons, the window's first child. Each
 /// button has its label, its hover text as the description, Click while
 /// it works, and Focus too, since the toolbar is `loom-ui`'s (ui-layer.md,
 /// section 7, rule 22, from row 2). A mode button says whether its mode is
@@ -166,7 +166,15 @@ fn the_toolbar_is_a_group_of_focusable_buttons() {
         "the window's first child"
     );
     let model = ui.app().toolbar_model();
-    assert_eq!(toolbar.children().len(), model.buttons.len());
+    // The patch name's label, then the buttons.
+    assert_eq!(toolbar.children().len(), model.buttons.len() + 1);
+    let title = tree.node_by_id(&toolbar_id().with("title"));
+    let name = ui.app().patch_name();
+    // A label says its words as its value (ui-layer.md, section 7).
+    assert!(
+        title.value().is_some_and(|shown| shown.ends_with(&name)),
+        "the whole name"
+    );
     let scale = f64::from(ui.runtime().window().scale);
     for button in &model.buttons {
         let id = toolbar_id().with(button.name);
@@ -606,4 +614,192 @@ fn hovering_the_toolbar_rebuilds_no_panel() {
     let after = ui.runtime().counts();
     assert!(after.turns > before.turns, "the moves reached the runtime");
     assert_eq!(after.panels_changed, before.panels_changed, "hover built no panel");
+}
+
+/// The UI IDs and bounds of the parts a player operates under `panel`:
+/// buttons, radios, check boxes, sliders, fields, selects, and options,
+/// as the accessibility tree names them and the runtime lays them out.
+fn operated_parts(ui: &mut crate::ui_test::Ui, panel: &UiId) -> Vec<(UiId, loom_ui_core::Rect)> {
+    use accesskit::Role;
+    let tree = ui.a11y_tree();
+    let mut parts: Vec<_> = tree
+        .parts_under(panel)
+        .into_iter()
+        .filter(|id| {
+            matches!(
+                tree.node_by_id(id).role(),
+                Role::Button
+                    | Role::RadioButton
+                    | Role::CheckBox
+                    | Role::Slider
+                    | Role::TextInput
+                    | Role::ComboBox
+                    | Role::ListBoxOption
+                    | Role::TreeItem
+            )
+        })
+        .filter_map(|id| ui.runtime().bounds(&id).map(|at| (id, at)))
+        .collect();
+    parts.sort_by_key(|part| part.0.to_string());
+    parts
+}
+
+/// No part's focus ring, its offset and its width outside the part,
+/// reaches the bounds of another part beside it. Parts that hold one
+/// another, such as a row and its button, are not neighbours.
+fn rings_reach_no_neighbour(parts: &[(UiId, loom_ui_core::Rect)], what: &str) {
+    let ring = crate::style::focus_ring();
+    let reach = ring.offset + ring.width;
+    let holds = |a: &loom_ui_core::Rect, b: &loom_ui_core::Rect| {
+        a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height
+    };
+    for (id, at) in parts {
+        let ringed = at.expand(reach);
+        for (other, there) in parts {
+            if other == id || holds(at, there) || holds(there, at) {
+                continue;
+            }
+            // A part just touching the ring's outer edge is not reached.
+            let overlap_x = ringed.x + ringed.width - there.x > 0.01 && there.x + there.width - ringed.x > 0.01;
+            let overlap_y = ringed.y + ringed.height - there.y > 0.01 && there.y + there.height - ringed.y > 0.01;
+            assert!(
+                !(overlap_x && overlap_y),
+                "{what}: {id}'s ring reaches {other}: {ringed:?} over {there:?}"
+            );
+        }
+    }
+}
+
+/// Every focus ring in the right column is clear of its neighbours, as the
+/// toolbar's are (`no_focus_ring_reaches_a_neighbour`): the inspector's
+/// parts, within a row and between rows, with Envelope's Mode as two
+/// radios and the SVF's rows each a value field over a slider; the
+/// matrix's own parts, its new assignment form, and each card's source,
+/// polarity, target, depth, and remove; and the outline's rows and jump
+/// options (visual-system.md, Selection and focus; #948, review item 2).
+#[test]
+fn no_focus_ring_reaches_a_neighbour_in_the_right_column() {
+    // The inspector: Envelope's radios, then the SVF's fields and sliders.
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    for module in [5, 4] {
+        ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));
+        ui.redraw();
+        let parts = operated_parts(&mut ui, &UiId::panel("inspector"));
+        assert!(
+            parts.iter().any(|(id, _)| id.to_string().ends_with("/value")),
+            "the value fields: {parts:?}"
+        );
+        rings_reach_no_neighbour(&parts, "inspector");
+    }
+
+    // The matrix with its cards and its new assignment form.
+    let mut ui = crate::ui_test::Ui::open("modulation.ron");
+    ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+        crate::matrix::Tab::Matrix,
+    )));
+    ui.send(crate::Message::Matrix(crate::matrix::Event::AddOpen));
+    ui.redraw();
+    let parts = operated_parts(&mut ui, &UiId::panel("matrix"));
+    assert!(
+        parts.iter().any(|(id, _)| id.to_string().ends_with("/create")),
+        "the form's buttons: {parts:?}"
+    );
+    assert!(
+        parts
+            .iter()
+            .any(|(id, _)| id.to_string().starts_with("matrix/assignment/")),
+        "the cards' parts: {parts:?}"
+    );
+    rings_reach_no_neighbour(&parts, "matrix");
+
+    // The outline's rows.
+    ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+        crate::matrix::Tab::Outline,
+    )));
+    ui.redraw();
+    let parts = operated_parts(&mut ui, &crate::outline::tree_id());
+    assert!(parts.len() > 2, "the outline's rows: {parts:?}");
+    rings_reach_no_neighbour(&parts, "outline");
+}
+
+/// The nested patch copied under a 200-character file name, so the
+/// toolbar's title is as long as a name gets, opened at the top level.
+fn long_named() -> (crate::recovery::tests::TempDir, crate::ui_test::Ui) {
+    let dir = crate::recovery::tests::TempDir::new("toolbar-min");
+    let path = dir.join(format!("{}.ron", "a".repeat(200)));
+    std::fs::copy(crate::ui_test::example_path("nested-subtractive.ron"), &path).expect("a copy");
+    let ui = crate::ui_test::Ui::open(path.to_str().expect("a path"));
+    (dir, ui)
+}
+
+/// At the window's minimum size the whole toolbar shows in one row,
+/// Panic included, at the top level and inside a sub-patch, where Save to
+/// library joins the File group, with a 200-character patch name: the name
+/// gives way, cut to its least room, and keeps all of itself in its hover
+/// text and its accessible name (visual-system.md, Toolbar).
+#[test]
+fn the_whole_toolbar_fits_at_the_windows_minimum_size() {
+    let (_dir, mut ui) = long_named();
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    assert!(min.width >= crate::style::WINDOW_MIN.width, "never under the floor");
+    for inside in [false, true] {
+        if inside {
+            ui.send(crate::Message::OpenLevel(loom_patch::ModulePath::top(2)));
+        }
+        ui.resize(min.width, min.height);
+        ui.redraw();
+        let buttons = ui.app().toolbar_model().buttons;
+        assert!(buttons.iter().any(|b| b.name == "panic"));
+        assert_eq!(
+            buttons.iter().any(|b| b.name == "save_to_library"),
+            inside,
+            "Save to library inside a sub-patch only"
+        );
+        for button in &buttons {
+            let at = ui
+                .runtime()
+                .bounds(&toolbar_id().with(button.name))
+                .unwrap_or_else(|| panic!("{} is laid out", button.name));
+            assert!(
+                at.x >= 0.0 && at.x + at.width <= min.width && at.y + at.height <= min.height,
+                "{} inside the window at {min:?}: {at:?}",
+                button.name
+            );
+        }
+        let title = ui.runtime().bounds(&toolbar_id().with("title")).expect("the title");
+        assert!(title.width >= crate::style::TITLE_MIN, "the name keeps its least room");
+        let shown = ui
+            .painted_texts(loom_ui::Layer::Panels)
+            .into_iter()
+            .find(|(text, _)| text.starts_with("aaaa"))
+            .expect("the name is painted");
+        assert!(shown.1.width > title.width, "and is cut: {:?} in {title:?}", shown.1);
+        let tree = ui.a11y_tree();
+        // A label says its words as its value (ui-layer.md, section 7).
+        let words = tree
+            .node_by_id(&toolbar_id().with("title"))
+            .value()
+            .unwrap_or_default()
+            .to_string();
+        assert!(
+            words.contains(&"a".repeat(200)),
+            "what a screen reader hears keeps all of it"
+        );
+    }
+    assert!(ui.app().title().contains(&"a".repeat(200)), "and the window's title");
+}
+
+/// The window cannot be made smaller than its minimum: the app gives the
+/// window the toolbar's measured width, never under the token floor, and
+/// the floor's height, as its least, and the window keeps to it.
+#[test]
+fn the_window_has_its_minimum_size() {
+    let ui = crate::ui_test::Ui::open("subtractive.ron");
+    let spec = loom_ui::App::window(ui.app());
+    let min = spec.min_size.expect("a minimum size");
+    let floor = crate::style::WINDOW_MIN;
+    assert_eq!(min.height, floor.height);
+    assert!(min.width >= floor.width, "the measured width, never under the floor");
+    let bars = crate::style::TOOLBAR_HEIGHT + crate::style::BREADCRUMB_HEIGHT + crate::style::STATS_BAR_HEIGHT;
+    assert!(min.height > bars, "room for the bars and some canvas");
 }

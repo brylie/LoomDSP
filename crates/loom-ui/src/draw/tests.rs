@@ -27,7 +27,11 @@ pub(crate) const PANEL: PanelStyle = PanelStyle {
         edge: Color::rgb(0.6, 0.6, 0.6),
         fill: Color::rgb(0.3, 0.5, 0.9),
         mark: Color::rgb(0.1, 0.1, 0.1),
+        border: 1.0,
+        radius: 2.0,
+        stroke: 2.0,
     },
+    radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
 };
 
 /// A red the tests set on boxes and text.
@@ -640,7 +644,7 @@ fn search_field(text: &str) -> Vec<Painted> {
 fn search_field_composing(text: &str, composing: Option<&str>) -> Vec<Painted> {
     use crate::access::{Access, Role};
     let mut window = Window::default();
-    let field = Element::field(text, STYLE)
+    let field = Element::field(text, STYLE, 0.0)
         .key("search")
         .width(Length::Fixed(200.0))
         .placeholder("Search modules", HINT)
@@ -740,7 +744,20 @@ fn slider(slider: crate::Slider, key: &str) -> Element {
 #[test]
 fn a_slider_paints_its_track_fill_and_thumb() {
     let painted = quads(&painted(
-        Element::column([slider(crate::Slider::new(0.25), "level")]).width(Length::FILL),
+        Element::column([slider(
+            crate::Slider::new(
+                0.25,
+                crate::SliderLook {
+                    thumb: 14.0,
+                    target: 24.0,
+                    track: 4.0,
+                    ghost: 10.0,
+                    ghost_border: 1.5,
+                },
+            ),
+            "level",
+        )])
+        .width(Length::FILL),
         Point::ORIGIN,
     ));
     // The thumb's centre travels from 7 to 193, inset by half the thumb so
@@ -760,13 +777,28 @@ fn a_slider_paints_its_track_fill_and_thumb() {
 #[test]
 fn a_centred_slider_fills_from_the_middle() {
     let painted = quads(&painted(
-        Element::column([slider(crate::Slider::new(0.25).centred(), "depth")]).width(Length::FILL),
+        Element::column([slider(
+            crate::Slider::new(
+                0.25,
+                crate::SliderLook {
+                    thumb: 14.0,
+                    target: 24.0,
+                    track: 4.0,
+                    ghost: 10.0,
+                    ghost_border: 1.5,
+                },
+            )
+            .centred(),
+            "depth",
+        )])
+        .width(Length::FILL),
         Point::ORIGIN,
     ));
     assert_eq!(painted[1].rect, rect(53.5, 10.0, 46.5, 4.0));
 }
 
-/// Section 5, rule 17: a check box paints a 14 px box with a 1 px border:
+/// Section 5, rule 17: a check box paints its box, 14 px with a 1 px
+/// border in this host's look:
 /// off, in its edge colour and empty; on, filled, with its check mark on
 /// the fill, in the mark's colour.
 #[test]
@@ -780,7 +812,10 @@ fn a_check_box_paints_its_box_and_its_mark_when_on() {
             })
             .collect::<Vec<_>>()
     };
-    let on = painted(Element::checkbox("Follow", STYLE, true).key("follow"), Point::ORIGIN);
+    let on = painted(
+        Element::checkbox("Follow", STYLE, true, crate::MarkSize { size: 14.0, gap: 6.0 }).key("follow"),
+        Point::ORIGIN,
+    );
     let boxes = quads(&on);
     assert_eq!(boxes[0].rect.size(), Size::new(14.0, 14.0));
     assert_eq!(
@@ -790,13 +825,63 @@ fn a_check_box_paints_its_box_and_its_mark_when_on() {
     let marks = segments(&on);
     assert_eq!(marks.len(), 2, "a tick of two strokes");
     assert!(marks.iter().all(|mark| mark.colour == PANEL.check.mark));
-    let off = painted(Element::checkbox("Follow", STYLE, false).key("follow"), Point::ORIGIN);
+    let off = painted(
+        Element::checkbox("Follow", STYLE, false, crate::MarkSize { size: 14.0, gap: 6.0 }).key("follow"),
+        Point::ORIGIN,
+    );
     assert!(segments(&off).is_empty(), "no mark when off");
     let off = quads(&off);
     assert_eq!(
         (off[0].fill, off[0].border, off[0].border_width),
         (Color::TRANSPARENT, PANEL.check.edge, 1.0)
     );
+}
+
+/// What `root` paints in `style`, laid out as [`painted`] lays it out.
+fn painted_in(root: Element, style: &PanelStyle) -> Vec<Painted> {
+    let layout = lay_out(root, 200.0, 100.0);
+    let mut recorder = Recorder::default();
+    layout.paint(
+        Point::ORIGIN,
+        rect(0.0, 0.0, 1000.0, 1000.0),
+        &mut recorder,
+        style,
+        None,
+        &mut crate::custom::NoCustoms,
+    );
+    recorder.painted
+}
+
+/// A check box and a radio take every size from their host: the box's and
+/// the mark's size from the `MarkSize` they are built with, and the box's
+/// edge, its radius, the tick's stroke, the radio's ring, and its dot from
+/// the panel style, so the runtime holds no size of its own
+/// (visual-system.md, The literal rule).
+#[test]
+fn a_check_box_and_a_radio_take_their_hosts_sizes() {
+    let mark = crate::MarkSize { size: 18.0, gap: 4.0 };
+    let mut style = PANEL;
+    style.check.border = 2.5;
+    style.check.radius = 3.0;
+    style.check.stroke = 3.5;
+    style.radio = crate::paint::RadioLook { ring: 2.25, dot: 8.0 };
+    let off = painted_in(Element::checkbox("Follow", STYLE, false, mark).key("follow"), &style);
+    let boxes = quads(&off);
+    assert_eq!(boxes[0].rect.size(), Size::new(18.0, 18.0));
+    assert_eq!((boxes[0].border_width, boxes[0].radius), (2.5, 3.0));
+    let on = painted_in(Element::checkbox("Follow", STYLE, true, mark).key("follow"), &style);
+    assert!(
+        on.iter()
+            .any(|piece| matches!(piece, Painted::Segment(s) if s.width == 3.5))
+    );
+    let radio = painted_in(
+        Element::radio_group("Mode", [Element::radio("One", STYLE, true, mark).key("one")]).key("mode"),
+        &style,
+    );
+    let marks = quads(&radio);
+    assert_eq!(marks[0].rect.size(), Size::new(18.0, 18.0));
+    assert_eq!(marks[0].border_width, 2.25);
+    assert_eq!(marks[1].rect.size(), Size::new(8.0, 8.0), "the dot");
 }
 
 /// Section 5, rule 18: a select paints its box from its style, its label,
@@ -829,7 +914,20 @@ fn a_select_paints_its_box_label_and_mark() {
 #[test]
 fn a_slider_paints_its_ghost_mark_where_the_thumb_would_be() {
     let shown = |ghost| {
-        let element = slider(crate::Slider::new(0.25).ghost(ghost), "level");
+        let element = slider(
+            crate::Slider::new(
+                0.25,
+                crate::SliderLook {
+                    thumb: 14.0,
+                    target: 24.0,
+                    track: 4.0,
+                    ghost: 10.0,
+                    ghost_border: 1.5,
+                },
+            )
+            .ghost(ghost),
+            "level",
+        );
         painted(Element::column([element]).width(Length::FILL), Point::ORIGIN)
     };
     let plain = quads(&shown(None));
@@ -841,4 +939,32 @@ fn a_slider_paints_its_ghost_mark_where_the_thumb_would_be() {
     assert_eq!(ring.rect.size(), Size::new(10.0, 10.0));
     // The thumb's centre travels from 7 to 193: at 0.75 it is at 146.5.
     assert!((ring.rect.x + 5.0 - 146.5).abs() < 1e-3, "{:?}", ring.rect);
+}
+
+/// A text made from pieces and kept on one line paints each piece's look,
+/// a bold word and the plain words after it, as one run that does not
+/// wrap, so a box narrower than it cuts it as a plain text is cut.
+#[test]
+fn a_one_line_rich_text_paints_its_bold_run_unwrapped() {
+    let line = Element::rich(
+        [
+            crate::Inline::new("Error:").bold(),
+            crate::Inline::new(" the patch did not save"),
+        ],
+        STYLE,
+    )
+    .rich_line();
+    let painted = painted(Element::column([line]).width(Length::FILL), Point::ORIGIN);
+    let (text, spans, run) = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Spans { text, spans, run } => Some((text.clone(), spans.clone(), *run)),
+            _ => None,
+        })
+        .expect("a run of spans");
+    assert_eq!(text, "Error: the patch did not save");
+    assert!(!run.wrap, "one line");
+    assert_eq!(spans[0].len, "Error:".len());
+    assert_eq!(spans[0].weight, loom_ui_core::Weight::Bold);
+    assert_eq!(spans[1].weight, loom_ui_core::Weight::Regular);
 }

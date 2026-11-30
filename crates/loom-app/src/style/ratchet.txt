@@ -2,8 +2,9 @@
 # rule). Each line names a file still allowed size literals when #942
 # landed: the issue that empties it, the file, and how many literals it
 # holds (size calls, struct fields named for a size, and number constants
-# not on the behaviour list; in style.rs, every number). Colours have no
-# entry: none is left outside the definition.
+# not on the behaviour list). `style.rs` holds no number since #948, so it
+# has no entry. Colours have no entry: none is left outside the
+# definition.
 #
 # The literal test fails unless each count is exact, so a change that
 # removes literals lowers its entry in the same change, and an entry at 0
@@ -37,36 +38,3 @@
 
 ## #946: the faces, which draw on the scope trace's segments
 946 crates/loom-canvas/src/trace.rs 5
-
-## #948: the chrome, and loom-ui's widget sizes
-948 crates/loom-app/src/breadcrumb.rs 1
-948 crates/loom-app/src/browser.rs 7
-948 crates/loom-app/src/browser/panel.rs 11
-948 crates/loom-app/src/help/panel.rs 8
-948 crates/loom-app/src/inspector/panel.rs 9
-948 crates/loom-app/src/inspector/panel/rows.rs 56
-948 crates/loom-app/src/licence_chooser/panel.rs 7
-948 crates/loom-app/src/matrix/panel.rs 19
-948 crates/loom-app/src/menus/panel.rs 7
-948 crates/loom-app/src/outline/panel.rs 6
-948 crates/loom-app/src/patches.rs 1
-948 crates/loom-app/src/patches/panel.rs 14
-948 crates/loom-app/src/probe_menu.rs 6
-948 crates/loom-app/src/question/panel.rs 2
-948 crates/loom-app/src/recent.rs 1
-948 crates/loom-app/src/runtime_app.rs 3
-948 crates/loom-app/src/settings/panel.rs 16
-948 crates/loom-app/src/stats_bar.rs 7
-948 crates/loom-app/src/style.rs 51
-948 crates/loom-app/src/tabs.rs 3
-948 crates/loom-app/src/toolbar.rs 2
-# controls.rs: #948 moves the meter's zones and the controls' remaining
-# sizes (the fader, range, select, and XY layout).
-948 crates/loom-canvas/src/controls.rs 40
-948 crates/loom-canvas/src/hover.rs 4
-948 crates/loom-ui/src/draw.rs 7
-948 crates/loom-ui/src/element.rs 4
-948 crates/loom-ui/src/field.rs 1
-948 crates/loom-ui/src/layout/scroll.rs 2
-948 crates/loom-ui/src/select.rs 4
-948 crates/loom-ui/src/slider.rs 3

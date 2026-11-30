@@ -1250,7 +1250,7 @@ fn a_fader_drag_keeps_its_cursor() {
         let selected = BTreeSet::from([1]);
         let canvas = CanvasModel::new(&scene, &selected).values(&values);
         let rect = scene.module(1).unwrap().widget_bounds(0).unwrap();
-        let at = crate::controls::fader_track(rect, vertical).center();
+        let at = crate::controls::fader_track(rect, vertical, &loom_style::DARK).center();
         let mut state = CanvasInput::default();
         drive(&canvas, &mut state, &click(PointerButton::Left), at);
         assert!(matches!(state.interaction, Interaction::Turning { .. }));
@@ -1269,7 +1269,7 @@ fn a_fader_drags_along_its_track_and_its_bar_drags_depth() {
         let selected = BTreeSet::from([1]);
         let canvas = CanvasModel::new(&scene, &selected).values(&values);
         let rect = scene.module(1).unwrap().widget_bounds(0).unwrap();
-        let at = crate::controls::fader_track(rect, vertical).center();
+        let at = crate::controls::fader_track(rect, vertical, &loom_style::DARK).center();
         let way = |d: f32| {
             if vertical {
                 Point::new(at.x, at.y - d)
@@ -1312,7 +1312,7 @@ fn a_fader_drags_along_its_track_and_its_bar_drags_depth() {
         drive(&canvas, &mut state, &released, across);
 
         // The bar drags depth.
-        let bar = crate::controls::fader_bar_point(rect, vertical, 0.5);
+        let bar = crate::controls::fader_bar_point(rect, vertical, 0.5, &loom_style::DARK);
         let on_bar = |d: f32| {
             if vertical {
                 Point::new(bar.x, bar.y - d)
@@ -1696,11 +1696,7 @@ fn bad_typed_text_blocks_enter_until_it_is_corrected() {
     let selected = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &selected)
         .values(&values)
-        .typed_check(|_, _, text| {
-            text.parse::<f32>()
-                .map(|_| ())
-                .map_err(|_| "Not a number in Hz".to_string())
-        });
+        .typed_check(|_, _, text| text.parse::<f32>().map(|_| ()).map_err(|_| "Type a number".to_string()));
     let at = scene.module(1).unwrap().bounds().center();
     let mut state = CanvasInput {
         focus: FocusState::at(1, 0, false, FocusMode::Browse),
@@ -1708,7 +1704,7 @@ fn bad_typed_text_blocks_enter_until_it_is_corrected() {
     };
     use Key;
     type_text(&canvas, &mut state, "1a", at);
-    assert_eq!(state.focus.typed().unwrap().draft.error(), Some("Not a number in Hz"));
+    assert_eq!(state.focus.typed().unwrap().draft.error(), Some("Type a number"));
     assert!(drive(&canvas, &mut state, &key_event(Key::Enter, true), at).is_empty());
     assert!(state.focus.typed().is_some(), "bad text keeps the field open");
     drive(&canvas, &mut state, &key_event(Key::Backspace, true), at);
@@ -2786,7 +2782,7 @@ fn dropping_an_output_on_a_control_assigns_it() {
 /// edge of the knob's focus ring, one dash for each step of dash and gap,
 /// the last cut short (visual-system.md, Marks on controls).
 fn knob_drop_dashes(rect: Rect, zoom: f32) -> usize {
-    let (ring, _) = crate::controls::focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect);
+    let (ring, _) = crate::controls::focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect, &loom_style::DARK);
     let [on, off] = loom_style::DARK.canvas.drop_target_dash;
     let step = (on + off) / zoom;
     let per_edge = |length: f32| (length / step).ceil() as usize;
@@ -3069,7 +3065,7 @@ fn dragging_the_range_ring_changes_depth() {
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    let centre = crate::controls::knob_centre(rect);
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
     let ring = Point::new(centre.x, centre.y - 12.0);
 
     let mut state = CanvasInput {
@@ -3344,7 +3340,7 @@ fn a_zero_length_arc_still_takes_a_depth_drag() {
     );
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap());
+    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap(), &loom_style::DARK);
     let mut state = CanvasInput::default();
     drive(
         &canvas,
@@ -3395,7 +3391,7 @@ fn an_unmodulated_knob_has_no_range_ring() {
     let values = PanelValues::new();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap());
+    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap(), &loom_style::DARK);
     // Beside the knob, inside its cell, where the ring would be.
     let ring = Point::new(centre.x + 12.0, centre.y);
     let mut state = CanvasInput::default();
@@ -3840,9 +3836,9 @@ fn hover_text_follows_the_part_under_the_pointer() {
     assert_eq!(label, "First");
 
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    let low = at(crate::controls::range_point(rect, false, 0.1));
+    let low = at(crate::controls::range_point(rect, false, 0.1, &loom_style::DARK));
     assert_eq!(canvas.hover_target(&low), Some(HoverTarget::Control(2, 0)));
-    let high = at(crate::controls::range_point(rect, false, 0.9));
+    let high = at(crate::controls::range_point(rect, false, 0.9, &loom_style::DARK));
     assert_eq!(canvas.hover_target(&high), Some(HoverTarget::Second(2, 0)));
 }
 
@@ -5150,7 +5146,7 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
     let mut wide = loom_style::DARK;
     wide.canvas.knob.range_radius = 15.0;
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    let centre = crate::controls::knob_centre(rect);
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
 
     let built = crate::controls::ControlGeometry::build(&scene, &values, &wide);
     let assignment = loom_ui::paint::packed(wide.roles.assignment);

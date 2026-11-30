@@ -359,8 +359,7 @@ fn window_text_meets_wcag_minimum_contrast() {
     let pairs = [
         ("theme text on background", crate::style::TEXT),
         ("quiet text on background", crate::style::QUIET),
-        ("warning text on background", crate::style::WARNING_TEXT),
-        ("alarm text on background", crate::style::ERROR_TEXT),
+        ("warning and alarm text on background", crate::style::ERROR_TEXT),
     ];
     for (name, text) in pairs {
         let ratio = loom_style::measure::contrast_ratio(text, crate::style::PANEL_FILL);
@@ -688,6 +687,19 @@ fn a_drop_on_a_toggle_or_radio_moves_one_step() {
     }
 }
 
+/// Opens the inspector's chooser of `tile` with the parameter `index` of
+/// that module chosen, as the button and a click on its option do.
+fn open_chooser_on(app: &mut App, tile: u32, index: usize) {
+    use crate::inspector::chooser::Message as Chooser;
+    let chooser = |message| Message::Modulation(crate::modulation::Message::Chooser(message));
+    let _ = app.send(chooser(Chooser::Toggle { tile }));
+    let param = app
+        .shown_add_modulation()
+        .and_then(|add| add.params.iter().position(|p| p.module == tile && p.index == index))
+        .expect("the parameter takes an assignment");
+    let _ = app.send(chooser(Chooser::Param { tile, param }));
+}
+
 /// **Add modulation** makes the same assignment as a drop, from a list
 /// of every output in module order, where outputs that already drive
 /// the parameter cannot be picked.
@@ -705,17 +717,15 @@ fn add_modulation_matches_a_drop() {
     sorted.sort();
     assert_eq!(sources, sorted, "module order, then port order");
 
-    let _ = app.send(Message::Modulation(crate::modulation::Message::AddModulation {
-        module: filter.0,
-        index: cutoff,
-    }));
-    assert_eq!(app.session.gestures.adding(), Some((filter.0, cutoff)));
+    let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(filter.0)));
+    open_chooser_on(&mut app, filter.0, cutoff);
+    assert!(app.session.gestures.chooser().is_some());
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source,
         module: filter.0,
         index: cutoff,
     }));
-    assert_eq!(app.session.gestures.adding(), None);
+    assert_eq!(app.session.gestures.chooser(), None);
     let picked = assignments(&app);
     assert!(modulation::exists(
         app.session.controller.graph(),
@@ -2361,10 +2371,7 @@ fn the_snapshot_shows_the_inspector_rows() {
         enabled: false,
     }));
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(filter.0)));
-    let _ = app.send(Message::Modulation(crate::modulation::Message::AddModulation {
-        module: filter.0,
-        index: cutoff,
-    }));
+    open_chooser_on(&mut app, filter.0, cutoff);
 
     let snapshot = app.ui_snapshot();
     assert_eq!(snapshot.undo.as_deref(), Some("change modulation"));
@@ -2374,10 +2381,7 @@ fn the_snapshot_shows_the_inspector_rows() {
     assert_eq!(rows.name, "SVF");
     let row = &rows.params[cutoff];
     assert_eq!(row.label, "Cutoff");
-    let inspector::ParamMode::Edit {
-        assignments, adding, ..
-    } = &row.mode
-    else {
+    let inspector::ParamMode::Edit { assignments, .. } = &row.mode else {
         panic!("not in learn mode");
     };
     let (env_out, sine_out) = ("Envelope: Out".to_string(), "Sine: Out".to_string());
@@ -2386,9 +2390,12 @@ fn the_snapshot_shows_the_inspector_rows() {
         .map(|a| (a.source.as_str(), a.depth_text.as_str(), a.enabled))
         .collect();
     assert_eq!(shown, vec![(&*env_out, "+25%", true), (&*sine_out, "+25%", false)]);
-    let pickable: Vec<_> = adding
+    let pickable: Vec<_> = rows
+        .add
         .as_ref()
-        .expect("Add modulation is open")
+        .and_then(|add| add.open.as_ref())
+        .expect("the chooser is open")
+        .sources
         .iter()
         .map(|s| (s.name.as_str(), s.enabled))
         .collect();

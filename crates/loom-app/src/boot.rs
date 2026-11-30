@@ -252,6 +252,7 @@ impl App {
             timers: crate::timers::Timers::default(),
             control_frame_asked: false,
             window_scale: 1.0,
+            toolbar_width: None,
             watchers: crate::watching::AppWatchers::default(),
             waiting: None,
             recovery_offer: None,

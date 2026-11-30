@@ -79,12 +79,16 @@ fn the_thumb_is_painted_after_its_clip_layer_ends() {
             edge: Color::rgb(0.6, 0.6, 0.6),
             fill: Color::rgb(0.3, 0.5, 0.9),
             mark: Color::rgb(0.1, 0.1, 0.1),
+            border: 1.0,
+            radius: 2.0,
+            stroke: 2.0,
         },
         ring: crate::focus::RingStyle {
             color: Color::WHITE,
             width: 2.0,
             offset: 2.0,
         },
+        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
     };
     let host = Rect::new(Point::ORIGIN, Size::new(1000.0, 1000.0));
     layout.paint(
