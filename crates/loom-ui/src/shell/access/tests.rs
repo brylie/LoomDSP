@@ -30,6 +30,11 @@ fn a_screen_reader_before_the_first_tree_gets_the_whole_tree_next() {
     assert!(shared.activate().is_none(), "nothing to hand over yet");
     let first = shared.hand_over(tree("whole"), Some(tree("changes")));
     assert_eq!(first.as_ref().and_then(label).as_deref(), Some("whole"));
+    assert_eq!(
+        shared.activate().as_ref().and_then(label).as_deref(),
+        Some("whole"),
+        "the whole tree handed over is kept too"
+    );
     let second = shared.hand_over(tree("whole 2"), Some(tree("changes 2")));
     assert_eq!(second.as_ref().and_then(label).as_deref(), Some("changes 2"));
 }
