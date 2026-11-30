@@ -358,8 +358,13 @@ impl Custom<App> for CanvasElement {
         }
         // A key the canvas takes moves its focus or its selection by the
         // keyboard: a selected tile shows the focus ring (`:focus-visible`).
-        // A pointer press clears it wherever it lands (`press_messages`).
-        if reaction.taken && matches!(event, CustomEvent::Key(_)) {
+        // A command shortcut it takes, such as paste, moves no focus, so the
+        // latest press still decides (visual-system.md, When each shows). A
+        // pointer press clears it wherever it lands (`press_messages`).
+        if reaction.taken
+            && let CustomEvent::Key(loom_ui_core::KeyEvent::Pressed { modifiers, .. }) = event
+            && !modifiers.shortcut()
+        {
             out.send(Message::InputKind { key: true });
         }
         if reaction.redraw {

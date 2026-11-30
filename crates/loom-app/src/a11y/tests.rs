@@ -5163,6 +5163,32 @@ fn escape_out_of_the_outline_shows_the_ring() {
     assert_eq!(ring_on(&ui), Some(4));
 }
 
+/// A selection an app shortcut makes after a pointer press shows no ring:
+/// paste selects the pasted tile, but moves no focus, so the pointer's
+/// press still decides (visual-system.md, When each shows).
+#[test]
+fn a_paste_after_a_pointer_select_shows_no_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    let selected: Vec<u32> = ui.app().session.selection.iter().copied().collect();
+    assert_eq!(selected.len(), 1);
+    assert_ne!(selected, vec![4], "the pasted tile is selected");
+    assert_eq!(ring_on(&ui), None);
+}
+
 /// Enter on the outline row of a tile with no controls takes the focus to
 /// the tile on the canvas by a key, so it shows the ring, though the row
 /// was picked with the pointer.
