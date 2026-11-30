@@ -89,15 +89,19 @@ fn params(add: &AddModulation, chosen: usize, looks: Looks) -> Element {
         .params
         .get(chosen)
         .map(|option| chooser::param_option_id(tile, &option.key));
-    list("param", "Parameter to modulate", options, count, active)
+    list("param", "Parameter", options, count, active, looks)
 }
 
 /// The source list: every output at this level, the highlighted one
-/// marked, and one that already drives the parameter greyed and said as
-/// unavailable (`…/modulation/source/<module>/<port>`).
+/// marked, and one that already drives the parameter greyed, said as
+/// unavailable, and described as "Already modulates <Param>"
+/// (`…/modulation/source/<module>/<port>`). A greyed option can be the
+/// highlighted one, and so is selected, as the APG's Listbox allows for a
+/// disabled option.
 fn sources(add: &AddModulation, open: &chooser::OpenChooser, looks: Looks) -> Element {
     let tile = add.tile;
     let count = open.sources.len();
+    let param = add.params.get(open.param).map_or("", |option| option.label.as_str());
     // One column per source module, keyed by it, so each option is
     // `…/source/<module>/<port>` once.
     let mut modules: Vec<(u32, Vec<Element>)> = Vec::new();
@@ -114,7 +118,7 @@ fn sources(add: &AddModulation, open: &chooser::OpenChooser, looks: Looks) -> El
         let access = if source.enabled {
             access.action(Action::Click)
         } else {
-            access
+            access.description(format!("Already modulates {param}"))
         };
         let option = row(&source.name, highlighted, source.enabled, looks)
             .key(source.source.port as u32)
@@ -135,29 +139,37 @@ fn sources(add: &AddModulation, open: &chooser::OpenChooser, looks: Looks) -> El
         .sources
         .get(open.highlight)
         .map(|source| chooser::source_option_id(tile, source.source));
-    list("source", "Source", columns, count, active)
+    list("source", "Source", columns, count, active, looks)
 }
 
-/// A list keyed `key`: one focus stop that takes the list's keys first, a
-/// listbox named `name` of `count` options, its highlighted one `active`.
+/// A list keyed `key` under its caption `name`: one focus stop that takes
+/// the list's keys first, a listbox named `name`, as its caption says, of
+/// `count` options, its highlighted one `active`.
 fn list(
     key: &'static str,
-    name: &str,
+    name: &'static str,
     options: impl IntoIterator<Item = Element>,
     count: usize,
     active: Option<loom_ui_core::UiId>,
+    looks: Looks,
 ) -> Element {
     let mut access = Access::new(Role::ListBox, name).size_of_set(count);
     if let Some(active) = active {
         access = access.active_descendant(active);
     }
-    Element::column(options)
+    let caption = Element::text(name, style::SMALL_TEXT)
+        .colour(looks.quiet)
+        .key(format!("{key}_caption"));
+    let list = Element::column(options)
         .spacing(style::SPACE_HAIR)
         .width(Length::FILL)
         .key(key)
         .focusable()
         .takes_first(chooser::LIST_KEYS)
-        .access(access)
+        .access(access);
+    Element::column([caption, list])
+        .spacing(style::SPACE_TIGHT)
+        .width(Length::FILL)
 }
 
 /// One option's row: its words, filled and outlined while it is the

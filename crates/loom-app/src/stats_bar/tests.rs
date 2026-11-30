@@ -822,6 +822,45 @@ fn the_output_warnings_say_their_severity() {
     }
 }
 
+/// The input's underruns are a warning and a growing dropout count an
+/// alarm: both in the error colour, the alarm bold, and each one's value
+/// ends with its word (visual-system.md, Status bar; criterion 969).
+#[test]
+fn the_underruns_warn_and_new_dropouts_alarm() {
+    let (_dir, mut ui) = playing("stats-dropouts");
+    let red = crate::snapshot::colour_text(style::ERROR_TEXT);
+    ui.app_mut().alerts.set_input_drift(Some((3, 1)));
+    ui.send(Message::Audio(crate::audio_watch::Event::Stats {
+        dropouts: 2,
+        at: std::time::Instant::now(),
+        peak: 0.1,
+        max: 0.1,
+        silenced: false,
+        clipped: false,
+    }));
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let find = |name: &str| snapshot.stats_items.iter().find(|item| item.name == name).cloned();
+    let input = find("input").expect("the underruns show");
+    let dropouts = find("dropouts").expect("the dropouts show");
+    assert_eq!(input.severity, Some(alerts::Severity::Warning));
+    assert_eq!(dropouts.severity, Some(alerts::Severity::Alarm));
+    for item in [&input, &dropouts] {
+        assert_eq!(item.colour.as_deref(), Some(red.as_str()), "{}", item.name);
+    }
+    assert_eq!((input.bold, input.word), (false, Some("warning")));
+    assert_eq!((dropouts.bold, dropouts.word), (true, Some("alarm")));
+    let tree = ui.a11y_tree();
+    for (name, word) in [("input", "warning"), ("dropouts", "alarm")] {
+        let value = tree
+            .node_by_id(&stats_id().with(name))
+            .value()
+            .unwrap_or_default()
+            .to_string();
+        assert!(value.ends_with(&format!(", {word}")), "{name}: {value}");
+    }
+}
+
 /// A warning in the status line reads `Warning:` and an error `Error:`,
 /// both in the error colour, and only the error's word is bold; no status
 /// text is orange (visual-system.md, Status messages; F2).

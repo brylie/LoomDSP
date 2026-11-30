@@ -295,16 +295,19 @@ impl App {
                 self.session.gestures.set_chooser(Chooser { tile, param, source: 0 });
                 self.reset_source_highlight();
                 self.effect(focus(param_list_id(tile)));
+                self.show_chosen(tile, false);
             }
             Message::Param { tile, param } => {
                 if let Some(chooser) = self.session.gestures.chooser().filter(|c| c.tile == tile) {
                     self.session.gestures.set_chooser(Chooser { param, ..chooser });
                     self.reset_source_highlight();
+                    self.show_chosen(tile, false);
                 }
             }
             Message::Source { tile, source } => {
                 if let Some(chooser) = self.session.gestures.chooser().filter(|c| c.tile == tile) {
                     self.session.gestures.set_chooser(Chooser { source, ..chooser });
+                    self.show_chosen(tile, true);
                 }
             }
             Message::Pick { tile, source } => self.pick_source(tile, source),
@@ -314,6 +317,29 @@ impl App {
                     self.effect(focus(button_id(tile)));
                 }
             }
+        }
+    }
+
+    /// Scrolls the inspector so the chosen parameter, or with `source` the
+    /// highlighted source, is on screen: the runtime does not scroll to a
+    /// list's active descendant, since that option never takes the focus
+    /// (WAI-ARIA APG, Listbox: the active option is kept in view).
+    fn show_chosen(&mut self, tile: u32, source: bool) {
+        let Some(add) = self.shown_add_modulation().filter(|add| add.tile == tile) else {
+            return;
+        };
+        let Some(open) = &add.open else { return };
+        let id = if source {
+            open.sources
+                .get(open.highlight)
+                .map(|row| source_option_id(tile, row.source))
+        } else {
+            add.params
+                .get(open.param)
+                .map(|option| param_option_id(tile, &option.key))
+        };
+        if let Some(id) = id {
+            self.effect(loom_ui::Effects::scroll_into_view(id));
         }
     }
 
@@ -429,7 +455,12 @@ impl App {
         let Some(chooser) = self.session.gestures.chooser() else {
             return;
         };
-        if alone != Some(chooser.tile) || self.session.learn.is_on() {
+        // A tile left with no row that takes an assignment has no button,
+        // so its chooser closes too.
+        if alone != Some(chooser.tile)
+            || self.session.learn.is_on()
+            || self.shown_add_modulation().is_none_or(|add| add.tile != chooser.tile)
+        {
             self.session.gestures.close_chooser();
         }
     }

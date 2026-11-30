@@ -351,7 +351,14 @@ fn a_greyed_source_cannot_be_picked_and_a_full_list_says_so() {
     );
     let tree = ui.a11y_tree();
     let first = source_option_id(4, open.sources[0].source);
-    assert!(tree.node_by_id(&first).is_disabled(), "said as unavailable");
+    let node = tree.node_by_id(&first);
+    assert!(node.is_disabled(), "said as unavailable");
+    assert_eq!(node.description(), Some("Already modulates Cutoff"), "and why");
+    let highlighted = tree.node_by_id(&source_option_id(4, open.sources[open.highlight].source));
+    assert!(
+        highlighted.is_disabled() && highlighted.is_selected(),
+        "a greyed option can be the highlighted one"
+    );
 }
 
 /// Escape closes the chooser with no change, from anywhere in it, and puts
@@ -406,6 +413,19 @@ fn the_two_lists_are_listboxes_of_options() {
     }
     let named = tree.node_by_id(&param_option_id(4, &options.params[0].key));
     assert_eq!(named.name(), Some(options.params[0].text().as_str()));
+    // Each list has a visible caption above it, the same words as its
+    // accessible label.
+    for (list, caption) in [(param_list_id(4), "Parameter"), (source_list_id(4), "Source")] {
+        assert_eq!(tree.node_by_id(&list).name(), Some(caption), "{list}");
+        let at = ui.runtime().bounds(&list).expect("the list");
+        let shown = ui
+            .text(caption)
+            .unwrap_or_else(|| panic!("the caption {caption} shows"));
+        assert!(
+            shown.y + shown.height <= at.y && shown.x >= at.x - 1.0,
+            "{caption} above its list: {shown:?} over {at:?}"
+        );
+    }
 }
 
 /// The chooser closes when its tile is no longer the one the inspector
@@ -491,5 +511,256 @@ fn a_sub_patch_chooser_takes_its_sources_from_the_tiles_level() {
             .iter()
             .all(|s| hierarchy.level_of(s.source.module) == level),
         "every source on the tile's level"
+    );
+    // A pick makes the assignment on the exposed parameter inside, and the
+    // boundary does not refuse it.
+    let chosen = rows_add(&ui).params[open.param].clone();
+    let source = open.sources[open.highlight].source;
+    assert!(open.sources[open.highlight].enabled);
+    ui.send(AppMessage::Modulation(crate::modulation::Message::Chooser(
+        Message::Pick {
+            tile,
+            source: open.highlight,
+        },
+    )));
+    assert!(
+        crate::modulation::exists(
+            ui.app().session.controller.graph(),
+            source,
+            ModuleId(chosen.module),
+            chosen.index
+        ),
+        "the assignment is made across the boundary"
+    );
+    let status = ui.app().alerts.status();
+    assert!(
+        status.contains(" modulates ") && !status.starts_with("Warning") && !status.starts_with("Error"),
+        "said as made, not refused: {status}"
+    );
+}
+
+/// The sub-patch tile's button and chooser.
+fn rows_add(ui: &Ui) -> AddModulation {
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("the sub-patch's inspector");
+    };
+    rows.add.expect("the surface takes assignments")
+}
+
+/// Space on the highlighted source picks it, as Enter does, and a click on
+/// a source picks that one (criterion 974).
+#[test]
+fn space_and_a_click_pick_a_source() {
+    let mut ui = svf();
+    click(&mut ui, &button_id(4));
+    tap(&mut ui, Key::Tab);
+    let open = add(&ui).open.expect("open");
+    let chosen = add(&ui).params[open.param].clone();
+    let spaced = open.sources[open.highlight].source;
+    tap(&mut ui, Key::Space);
+    let graph = ui.app().session.controller.graph();
+    assert!(
+        crate::modulation::exists(graph, spaced, ModuleId(chosen.module), chosen.index),
+        "Space picks"
+    );
+    assert!(add(&ui).open.is_none());
+
+    click(&mut ui, &button_id(4));
+    let open = add(&ui).open.expect("open again");
+    let chosen = add(&ui).params[open.param].clone();
+    // A source that can be picked, other than the highlighted one, and on
+    // screen to be clicked.
+    let row = open
+        .sources
+        .iter()
+        .enumerate()
+        .filter(|(at, row)| row.enabled && *at != open.highlight)
+        .map(|(_, row)| row)
+        .find(|row| {
+            let id = source_option_id(4, row.source);
+            ui.runtime()
+                .shown_bounds(&id)
+                .is_some_and(|shown| Some(shown) == ui.runtime().bounds(&id))
+        })
+        .expect("a source on screen that can be picked");
+    click(&mut ui, &source_option_id(4, row.source));
+    let graph = ui.app().session.controller.graph();
+    assert!(
+        crate::modulation::exists(graph, row.source, ModuleId(chosen.module), chosen.index),
+        "a click picks the source clicked"
+    );
+}
+
+/// Home and End go to the first and the last option of each list (WAI-ARIA
+/// APG, Listbox; criterion 974).
+#[test]
+fn home_and_end_go_to_the_ends_of_each_list() {
+    let mut ui = svf();
+    click(&mut ui, &button_id(4));
+    let count = add(&ui).params.len();
+    tap(&mut ui, Key::End);
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(count - 1));
+    tap(&mut ui, Key::Home);
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(0));
+    tap(&mut ui, Key::Tab);
+    let sources = add(&ui).open.expect("open").sources.len();
+    assert!(sources > 1, "more than one source");
+    tap(&mut ui, Key::End);
+    assert_eq!(add(&ui).open.map(|open| open.highlight), Some(sources - 1));
+    tap(&mut ui, Key::Home);
+    assert_eq!(add(&ui).open.map(|open| open.highlight), Some(0));
+}
+
+/// Tab moves forward from Cancel to the parameter list (criterion 974).
+#[test]
+fn tab_moves_from_cancel_to_the_parameter_list() {
+    let mut ui = svf();
+    click(&mut ui, &button_id(4));
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&button_id(4)), "Cancel");
+    tap(&mut ui, Key::Tab);
+    assert_eq!(ui.runtime().focused(), Some(&param_list_id(4)));
+}
+
+/// A parameter that shapes the graph, such as MIDI Note's voice count, has
+/// a row but is not in the chooser's list, since no assignment can reach
+/// it (criterion 974).
+#[test]
+fn a_graph_shaping_parameter_is_not_listed() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![1])));
+    ui.redraw();
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("MIDI Note's inspector");
+    };
+    let voices = rows
+        .params
+        .iter()
+        .find(|row| row.spec.name == "voices")
+        .expect("a Voices row");
+    assert!(voices.spec.options.shapes_graph);
+    let listed = rows.add.map(|add| add.params).unwrap_or_default();
+    assert!(
+        listed.iter().all(|p| p.index != voices.index),
+        "Voices is not offered: {listed:?}"
+    );
+}
+
+/// A slot whose part is a Ladder filter, with a noise source beside it.
+fn slot_patch() -> Ui {
+    let app = crate::tests::app_with_text(
+        r#"Patch(
+    version: 1,
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.noise@1"),
+        PatchModule(id: 2, kind: "loom.filter.ladder@1"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 4, kind: "loom.mod.lfo@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter@1", part: Some(2)))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (9, "in")),
+        PatchCable(from: (9, "out"), to: (3, "in")),
+    ],
+)"#,
+    );
+    let mut ui = Ui::with_app(app);
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![9])));
+    ui.redraw();
+    ui
+}
+
+/// The chooser in a slot's inspector lists its part's parameters, and a
+/// pick assigns the part's parameter (criterion 974).
+#[test]
+fn the_chooser_works_in_a_slots_inspector() {
+    let mut ui = slot_patch();
+    let Inspector::Slot(rows) = ui.app().inspector_model() else {
+        panic!("a slot's inspector");
+    };
+    let add = rows.add.expect("the part's rows take assignments");
+    assert_eq!(add.tile, 9);
+    click(&mut ui, &button_id(9));
+    tap(&mut ui, Key::Tab);
+    let Inspector::Slot(rows) = ui.app().inspector_model() else {
+        panic!("a slot's inspector");
+    };
+    let add = rows.add.expect("still there");
+    let open = add.open.expect("open");
+    let chosen = add.params[open.param].clone();
+    assert_eq!(chosen.module, 2, "the part's parameter");
+    let source = open.sources[open.highlight].source;
+    tap(&mut ui, Key::Enter);
+    assert!(crate::modulation::exists(
+        ui.app().session.controller.graph(),
+        source,
+        ModuleId(2),
+        chosen.index
+    ));
+}
+
+/// A chooser whose tile is left with no row that takes an assignment
+/// closes: the slot's part is taken out, and its rows with it (security
+/// review, `add_modulation`).
+#[test]
+fn the_chooser_closes_when_its_tile_has_no_rows_left() {
+    let mut ui = slot_patch();
+    click(&mut ui, &button_id(9));
+    assert!(ui.app().session.gestures.chooser().is_some());
+    ui.send(AppMessage::SwapSlot {
+        slot: 9,
+        to: crate::slots::SwapTarget::Empty,
+    });
+    ui.redraw();
+    assert!(ui.app().shown_add_modulation().is_none(), "no rows left");
+    assert!(ui.app().session.gestures.chooser().is_none(), "the chooser closed");
+}
+
+/// The highlighted source stays on screen: with 30 outputs the list runs
+/// below the inspector's fold, and End scrolls the column to the last
+/// source (WAI-ARIA APG, Listbox).
+#[test]
+fn the_highlighted_option_stays_on_screen() {
+    let saws: String = (10..40)
+        .map(|id| format!("        PatchModule(id: {id}, kind: \"loom.osc.saw@1\"),\n"))
+        .collect();
+    let app = crate::tests::app_with_text(&format!(
+        r#"Patch(
+    version: 1,
+    modules: [
+        PatchModule(id: 4, kind: "loom.filter.svf@1"),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+{saws}    ],
+    cables: [
+        PatchCable(from: (4, "lowpass"), to: (3, "in")),
+    ],
+)"#
+    ));
+    let mut ui = Ui::with_app(app);
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![4])));
+    ui.redraw();
+    click(&mut ui, &button_id(4));
+    tap(&mut ui, Key::Tab);
+    let open = add(&ui).open.expect("open");
+    assert!(open.sources.len() >= 30, "30 sources: {}", open.sources.len());
+    let last = source_option_id(4, open.sources[open.sources.len() - 1].source);
+    assert_ne!(
+        ui.runtime().shown_bounds(&last),
+        ui.runtime().bounds(&last),
+        "the last source starts below the fold"
+    );
+    tap(&mut ui, Key::End);
+    assert_eq!(
+        ui.runtime().shown_bounds(&last),
+        ui.runtime().bounds(&last),
+        "End scrolls it into view"
+    );
+    tap(&mut ui, Key::Home);
+    let first = source_option_id(4, open.sources[0].source);
+    assert_eq!(
+        ui.runtime().shown_bounds(&first),
+        ui.runtime().bounds(&first),
+        "Home scrolls back"
     );
 }
