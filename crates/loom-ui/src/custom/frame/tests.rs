@@ -86,7 +86,7 @@ impl App for Pads {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             let pad = |key| {
                 Element::custom(PAD)
                     .key(key)
@@ -107,7 +107,7 @@ impl App for Pads {
             ])
             .background(BACKGROUND)
         });
-        view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+        view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
             Element::space(Length::Fixed(30.0), Length::Fixed(30.0)).background(OVERLAY)
         });
     }

@@ -236,7 +236,8 @@ fn a_screen_reader_finds_voice_assigners_controls() {
     assert_eq!(voices.role(), Role::Slider);
     assert_eq!(voices.range(), Some((1.0, 16.0)));
     assert_eq!(
-        tree.node_by_id(&tile_id(assign).with("display").with("gate")).name(),
+        tree.node_by_id(&tile_id(assign).with("display").with("light").with("gate"))
+            .name(),
         Some("Gate")
     );
     assert!(!unison_on_tile(&mut ui, assign));

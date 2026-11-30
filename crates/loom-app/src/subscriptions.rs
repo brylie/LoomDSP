@@ -136,11 +136,29 @@ pub(crate) fn opens_help(key: Key, modifiers: loom_ui_core::Modifiers, text: Opt
 /// until the app has asked about unsaved work (files.md); a dropped file
 /// becomes a message, one per file, which the app collects for a moment;
 /// a new scale redraws.
+impl crate::App {
+    /// The window's graphics stopped, could not restart, or are back: a
+    /// kept warning, which a screen reader announces, says so until a new
+    /// device draws its first frame (ui-layer.md, section 2, rule 12).
+    pub(crate) fn graphics(&mut self, graphics: loom_ui::Graphics) {
+        use crate::alerts::{Cause, GRAPHICS_FAILED, GRAPHICS_RESTARTING};
+        match graphics {
+            loom_ui::Graphics::Restarting => self.alerts.warn_kept(Cause::Graphics, GRAPHICS_RESTARTING),
+            loom_ui::Graphics::Failed => self.alerts.warn_kept(Cause::Graphics, GRAPHICS_FAILED),
+            loom_ui::Graphics::Restored => {
+                self.alerts.clear(Cause::Graphics);
+            }
+        }
+    }
+}
+
+/// The app's message for a window event, if it has one.
 pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
     match event {
         loom_ui::WindowEvent::CloseRequested => Some(Message::File(FileAction::Close)),
         loom_ui::WindowEvent::FileDropped(path) => Some(Message::FileDropped(path.clone())),
         loom_ui::WindowEvent::ScaleChanged(_) => Some(Message::WindowRescaled),
+        loom_ui::WindowEvent::Graphics(graphics) => Some(Message::Graphics(*graphics)),
         _ => None,
     }
 }

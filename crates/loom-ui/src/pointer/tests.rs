@@ -109,7 +109,7 @@ impl App for Layers {
         view.panel_with(
             UiId::panel("bar"),
             Layer::Panels,
-            &(self.reports, self.no_a),
+            (self.reports, self.no_a),
             |&(reports, no_a)| {
                 let b = button("b", 40.0);
                 let b = if reports { b.reports_hover().context_menu() } else { b };
@@ -119,11 +119,11 @@ impl App for Layers {
         );
         if self.overlay {
             if self.padded {
-                view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+                view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                     Element::column([button("ok", 20.0)]).padding(30.0).opaque()
                 });
             } else {
-                view.panel_with(UiId::panel("menu"), Layer::Overlays, &self.off_item, |off| {
+                view.panel_with(UiId::panel("menu"), Layer::Overlays, self.off_item, |off| {
                     let item = if *off {
                         let states = crate::access::States {
                             disabled: true,
@@ -143,7 +143,7 @@ impl App for Layers {
             }
         }
         if self.stacked {
-            view.panel_with(UiId::panel("sub"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("sub"), Layer::Overlays, (), |_| {
                 Element::row([menu_item("subitem", 20.0)])
                     .placed(crate::element::Placement::At(Point::new(100.0, 50.0)))
                     .closes_on_press_outside()
@@ -1273,7 +1273,7 @@ impl App for Paragraph {
 
     fn view(&self, view: &mut View) {
         use crate::element::Inline;
-        view.panel_with(UiId::panel("help"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("help"), Layer::Panels, (), |_| {
             Element::rich(
                 [
                     Inline::new("See "),

@@ -128,8 +128,8 @@ impl App {
         let panel = self.help_model(&help.model, looks);
         // Two panels: the backdrop, a press on which closes help, then the
         // box over it, so the box's parts keep IDs under `help` alone.
-        view.panel_with(backdrop_panel(), Layer::Overlays, &looks.scrim, backdrop);
-        view.panel_with(help_id(), Layer::Overlays, &panel, build);
+        view.panel_with(backdrop_panel(), Layer::Overlays, looks.scrim, backdrop);
+        view.panel_with(help_id(), Layer::Overlays, panel, build);
     }
 
     /// Help's panel model for `model`.

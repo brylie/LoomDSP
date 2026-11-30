@@ -130,7 +130,7 @@ impl App for Meters {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("mixer"), Layer::Panels, &rounded(self.level), |&half| {
+        view.panel_with(UiId::panel("mixer"), Layer::Panels, rounded(self.level), |&half| {
             let db = half as f64 / 2.0;
             Element::custom(METER)
                 .key("meter")

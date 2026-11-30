@@ -256,14 +256,18 @@ fn widget_kinds_and_missing_names() {
         &tile_id(3),
         [
             (WidgetKey::Param, Some("gain".to_string())),
-            (WidgetKey::Display, Some("out".to_string())),
+            (WidgetKey::Display("meter"), Some("out".to_string())),
             (WidgetKey::Param, None),
         ],
     );
     ids.add_tile(9, &tile_id(9), [(WidgetKey::Exposed, Some("Cutoff".to_string()))]);
 
     assert_eq!(ids.get(3, 0), Some(&tile_id(3).with("param").with("gain")));
-    assert_eq!(ids.get(3, 1), Some(&tile_id(3).with("display").with("out")));
+    assert_eq!(
+        ids.get(3, 1),
+        Some(&tile_id(3).with("display").with("meter").with("out")),
+        "a display names its kind"
+    );
     assert_eq!(ids.get(3, 2), None);
     assert_eq!(ids.get(9, 0), Some(&tile_id(9).with("exposed").with("Cutoff")));
     assert_eq!(ids.get(3, 7), None, "no such widget");
@@ -312,19 +316,20 @@ fn kinds_come_from_the_panel_and_agree_with_locate() {
                 continue;
             }
             displays += 1;
-            // `11:display:out` or `11:display:out:2` for a display, however
-            // `locate` would write it: the name and the count must match.
+            // `display/meter/out` in the ID; `11:out`, `11:display:out`, or
+            // `11:display:level_history:out` for `locate`, as the kind is
+            // needed: the kind and the name must match.
             let located = targets::name(graph, hierarchy, Part::Display(tile.id, index)).unwrap();
-            let bound = name(&keys[1]);
-            match keys.get(2) {
-                Some(count) => {
-                    counted += 1;
-                    assert_eq!(located, format!("{}:display:{bound}:{}", tile.id, name(count)));
-                }
-                None => assert!(
+            let (word, bound) = (name(&keys[1]), name(&keys[2]));
+            assert_eq!(word, widget.kind, "the ID's kind word is the drawn kind");
+            assert!(keys.get(3).is_none(), "no counter on this patch: {id}");
+            if located == format!("{}:display:{word}:{bound}", tile.id) {
+                counted += 1;
+            } else {
+                assert!(
                     located == format!("{}:{bound}", tile.id) || located == format!("{}:display:{bound}", tile.id),
                     "{located} for {id}"
-                ),
+                );
             }
         }
     }
@@ -336,13 +341,14 @@ fn kinds_come_from_the_panel_and_agree_with_locate() {
     }
     assert!(
         counted > 0,
-        "a tile shows the same value twice, as a meter and its history do"
+        "a tile shows the same value twice, as a meter and its history do, and the kind tells them apart"
     );
 }
 
-/// Two widgets that show the same value get different IDs: the later ones
-/// are counted from 2. A parameter and a display of the same name differ by
-/// kind.
+/// Two widgets that show the same value get different IDs: displays of
+/// different kinds differ by their kind word, and later ones of the same
+/// kind are counted from 2. A parameter and a display of the same name
+/// differ by kind.
 #[test]
 fn widgets_bound_to_the_same_name_get_different_ids() {
     let mut ids = WidgetIds::default();
@@ -350,18 +356,22 @@ fn widgets_bound_to_the_same_name_get_different_ids() {
         11,
         &tile_id(11),
         [
-            (WidgetKey::Display, Some("out".to_string())),
-            (WidgetKey::Display, Some("out".to_string())),
-            (WidgetKey::Display, Some("out".to_string())),
+            (WidgetKey::Display("meter"), Some("out".to_string())),
+            (WidgetKey::Display("level_history"), Some("out".to_string())),
+            (WidgetKey::Display("meter"), Some("out".to_string())),
             (WidgetKey::Param, Some("out".to_string())),
         ],
     );
-    let display = tile_id(11).with("display").with("out");
-    assert_eq!(ids.get(11, 0), Some(&display));
-    assert_eq!(ids.get(11, 1), Some(&display.clone().with(2u32)));
-    assert_eq!(ids.get(11, 2), Some(&display.clone().with(3u32)));
+    let meter = tile_id(11).with("display").with("meter").with("out");
+    assert_eq!(ids.get(11, 0), Some(&meter));
+    assert_eq!(
+        ids.get(11, 1),
+        Some(&tile_id(11).with("display").with("level_history").with("out")),
+        "another kind needs no counter"
+    );
+    assert_eq!(ids.get(11, 2), Some(&meter.clone().with(2u32)));
     assert_eq!(ids.get(11, 3), Some(&tile_id(11).with("param").with("out")));
-    assert_eq!(ids.find(&display.with(2u32)), Some((11, 1)));
+    assert_eq!(ids.find(&meter.with(2u32)), Some((11, 2)));
 }
 
 /// The tree names each tile, and gives a knob the slider role, a number for

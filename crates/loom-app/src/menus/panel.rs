@@ -151,7 +151,7 @@ impl App {
             hover: crate::style::RAISED,
             text: crate::style::TEXT,
         };
-        view.panel_with(menu.id, Layer::Overlays, &panel, build);
+        view.panel_with(menu.id, Layer::Overlays, panel, build);
     }
 
     /// The open menu: the tile menu, the probe menu, or Recent, each the

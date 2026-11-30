@@ -8,8 +8,8 @@ How a user copies modules with their cables and modulation, pastes them into the
 - **Use case and requirements:** FR-CANVAS-05. Related: FR-FILE-05 (unknown modules, [#18](https://github.com/brylie/LoomDSP/issues/18)), NFR-UX-01 (keyboard, [#101](https://github.com/brylie/LoomDSP/issues/101)).
 - **Background:** none.
 - **Prior art:** every editor has copy, paste, and duplicate. The only conventions we use are the common shortcuts, and "paste lands at the pointer".
-- **Issues:** [#13](https://github.com/brylie/LoomDSP/issues/13).
-- **Code:** `crates/loom-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `loom-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, and `CanvasEvent::Paste` in `loom-canvas`.
+- **Issues:** [#13](https://github.com/brylie/LoomDSP/issues/13), [#840](https://github.com/brylie/LoomDSP/issues/840) (a write that fails).
+- **Code:** `crates/loom-app/src/clipboard.rs` (`Group`; tests in `clipboard/tests.rs` and, with sub-patch tiles, `library_tests.rs`), which reads and writes modules with `loom-patch`'s `resolve.rs` (`ResolvedModule`, as a patch loads) and inserts sub-patch tiles through `Hierarchy::insert`, the commands in `editing.rs`, the wait for the clipboard's answer in `clipboard_write.rs` (tests in `clipboard_write/tests.rs`), and `CanvasEvent::Paste` in `loom-canvas`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -35,12 +35,12 @@ How a user copies modules with their cables and modulation, pastes them into the
 | Action | Result |
 |---|---|
 | **Ctrl+C** (**Cmd+C** on macOS) | Copy the selection to the system clipboard as patch text. The patch does not change. |
-| **Ctrl+X** (**Cmd+X**) | Cut: copy, then delete the selection. One undo step. |
+| **Ctrl+X** (**Cmd+X**) | Cut: copy, then, once the clipboard took the text, delete what was copied. One undo step. |
 | **Ctrl+V** (**Cmd+V**) | Paste the clipboard into the patch. One undo step. |
 | **Ctrl+D** (**Cmd+D**) | Duplicate the selection in place. One undo step. The clipboard does not change. |
 
 - With nothing selected, copy, cut, and duplicate do nothing. The clipboard keeps what it had.
-- The status bar says what happened: **Copied 3 modules**, **Pasted Filter**, **Duplicated 2 modules**, or why nothing happened.
+- The status bar says what happened: **Copied 3 modules**, **Pasted Filter**, **Duplicated 2 modules**, or why nothing happened. Copy and cut say so once the clipboard took the text ([When the clipboard does not take the text](#when-the-clipboard-does-not-take-the-text)).
 - Copy is not an edit. It adds no undo step and does not mark the patch as changed.
 - While a drag or a held arrow key is in progress, cut, paste, and duplicate do nothing, as undo does. *Why:* the edit would join the gesture's step and get its name.
 
@@ -129,6 +129,22 @@ Nothing is added, no undo step is made, and the status bar says why, in these ca
 
 *Why the whole paste or nothing:* half a group, with some cables missing, is worse than none, and it would make a step that undo cannot describe. This is the same rule as undo ([undo](undo.md#rules), rule 10).
 
+### When the clipboard does not take the text
+
+A write to the system clipboard can fail: another app may hold it, or there may be none to reach ([UI layer](ui-layer.md), section 8, rule 2). The clipboard answers each write on a later turn, `Accepted` or `Refused`, and copy and cut wait for that answer:
+
+| Answer | Copy | Cut |
+|---|---|---|
+| Accepted | The status bar says **Copied 3 modules** | The modules it copied go, as one undo step, and the status bar says **Cut 3 modules** |
+| Refused | The status bar says **Couldn't copy to the clipboard** | Nothing goes, no undo step is made, the selection stays, and the status bar says **Couldn't copy to the clipboard, so nothing was cut** |
+
+- **A cut deletes what it copied,** never the selection at the time of the answer. If the patch changed, the shown level moved, or a drag is in progress when the answer comes, nothing goes, and the status bar says **Copied, not cut: the patch changed before the clipboard answered**. The clipboard holds the modules either way. *Why:* the user cut those modules, and the answer can come after they did more. Deleting into a changed patch could remove something they did not cut, or join their drag's undo step.
+- **Only the latest copy or cut acts.** A copy or cut while another waits replaces it, so an older answer does nothing but say a refusal.
+- **A refusal is always said,** even for a copy or cut another one replaced, or one asked for in a patch that is no longer open, so it never passes silently.
+- **An answer never reaches another patch.** The copy or cut that waits belongs to the open patch. New and Open replace it, so an answer that comes after them deletes nothing. A copy's text still pastes into the next patch: what the clipboard holds is patch text.
+
+*Why wait for the answer:* a cut that deleted first lost the modules whenever the write failed, and its message said it had worked (#840). Undo could bring them back only while that patch was open.
+
 ## Rules
 
 1. **Cut, paste, and duplicate are one undo step each.** They run inside one edit, so undo removes the whole group and redo brings it back with the same ids. Copy is not a step. Step names: **cut Filter** or **cut 3 modules**, **paste Filter** or **paste 3 modules**, **duplicate Filter** or **duplicate 3 modules**. *Why:* the user sees one action. The undo step is the difference before and after the edit, so no extra undo code is needed ([undo](undo.md#how-it-works)).
@@ -153,6 +169,8 @@ Nothing is added, no undo step is made, and the status bar says why, in these ca
 - [x] After a paste or duplicate, the new modules are selected and nothing else is.
 - [x] Undo removes the whole paste, redo brings it back with the same ids. The same for duplicate and cut.
 - [x] Cut copies, then deletes, as one undo step.
+- [x] A cut the clipboard refused keeps the modules and the selection, adds no undo step, and says why; a cut it took deletes exactly the group it copied, as one step; copy says it copied only after the clipboard took the text (`crates/loom-app/src/clipboard_write/tests.rs`).
+- [x] An answer that comes after the selection changed deletes the group that was cut, not the new selection; one that comes after the patch changed, or after New, deletes nothing; a copy still pastes into another patch (`clipboard_write/tests.rs`).
 - [x] Paste of a whole patch file adds its modules and cables and ignores its MIDI mappings.
 - [x] Paste of hand-edited text with a changed parameter value uses the new value.
 - [x] Paste of text that is not a patch, of an unknown parameter on a known module, or of too many modules adds nothing, adds no undo step, and says why in the status bar.

@@ -140,7 +140,7 @@ impl App for Shown {
 
     fn view(&self, view: &mut View) {
         for (key, layer, element) in (self.build)(self.version, self.chosen.as_ref()) {
-            view.panel_with(key, layer, &element, Element::clone);
+            view.panel_with(key, layer, element, Element::clone);
         }
     }
 

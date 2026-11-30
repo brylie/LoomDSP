@@ -58,6 +58,13 @@ pub(crate) struct PatchSession {
     pub(crate) level_key: u64,
     /// A full command queue left graph work for a later commit.
     pub(crate) retry_commit: Option<CommitRetry>,
+    /// The copy or cut waiting for the clipboard's answer
+    /// (`clipboard_write.rs`). It goes with the session, so an answer that
+    /// comes after New or Open finds nothing to act on.
+    pub(crate) clipboard_write: Option<crate::clipboard_write::PendingWrite>,
+    /// How many clipboard writes this session asked for: the latest one's
+    /// number.
+    pub(crate) clipboard_writes: u64,
     pub(crate) positions: BTreeMap<u32, (f32, f32)>,
     /// Original placeholder positions and their initial displayed positions.
     pub(crate) unknown_positions: UnknownPositions,
@@ -251,6 +258,8 @@ impl PatchSession {
             cameras: BTreeMap::new(),
             level_key: 0,
             retry_commit: None,
+            clipboard_write: None,
+            clipboard_writes: 0,
             positions,
             unknown_positions,
             sizes,

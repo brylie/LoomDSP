@@ -157,6 +157,17 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
     }
 }
 
+/// The word for the kind of the display widget at `widget` on `tile`
+/// (`targets::display_word`): `value` for one with no module's panel to
+/// read, which no sub-patch surface has today.
+pub fn display_word(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> &'static str {
+    let tile = part_tile(hierarchy, tile);
+    graph
+        .node(ModuleId(tile))
+        .and_then(|node| node.descriptor.panel.widgets.get(widget))
+        .map_or("value", |widget| crate::targets::display_word(&widget.kind))
+}
+
 /// A slot tile shows its part's panel, so a control on it is the part's:
 /// the part's id for a slot tile, else the tile itself (sub-patches.md,
 /// Slots).

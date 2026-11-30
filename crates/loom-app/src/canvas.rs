@@ -648,7 +648,7 @@ impl App {
             .into_iter()
             .find(|crumb| crumb.current)
             .map(|crumb| crumb.text);
-        view.panel_with(canvas_id(), Layer::Panels, &level, |level| {
+        view.panel_with(canvas_id(), Layer::Panels, level, |level| {
             // A focus stop that Tab passes over: Tab reaches the canvas as
             // the window's home, and a press, a screen reader's Focus, or a
             // focus effect focuses it (ui-layer.md, section 6, rule 2).

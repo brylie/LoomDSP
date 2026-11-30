@@ -105,6 +105,13 @@ impl App {
         unrun
     }
 
+    /// Answers the latest clipboard write with `written`, as a driver's
+    /// clipboard would on a later turn (`clipboard_write.rs`).
+    pub(crate) fn answer_write(&mut self, written: loom_ui::ClipboardWritten) {
+        let request = self.latest_write();
+        let _ = self.send(Message::ClipboardWritten { request, written });
+    }
+
     /// The messages posted outside an update, for the `Ui` harness to
     /// deliver as the next turn would.
     pub(crate) fn take_posted(&mut self) -> Vec<Message> {

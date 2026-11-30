@@ -144,8 +144,8 @@ impl App for Example {
 
     fn view(&self, view: &mut View) {
         // Drawn first, read last.
-        view.panel_with(UiId::panel("status"), Layer::Panels, &self.muted, status_bar);
-        view.panel_with(UiId::panel("toolbar"), Layer::Panels, &self.volume, toolbar);
+        view.panel_with(UiId::panel("status"), Layer::Panels, self.muted, status_bar);
+        view.panel_with(UiId::panel("toolbar"), Layer::Panels, self.volume, toolbar);
     }
 
     fn window(&self) -> WindowSpec {

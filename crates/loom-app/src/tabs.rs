@@ -94,7 +94,7 @@ impl App {
                 quiet: crate::style::QUIET,
             },
         };
-        view.panel_with(tabs_id(), Layer::Panels, &panel, build);
+        view.panel_with(tabs_id(), Layer::Panels, panel, build);
     }
 
     /// The tabs' one focus stop, the open tab, while nothing is open over

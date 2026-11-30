@@ -10,16 +10,36 @@
 //! `output:NAME` name a port whose name a parameter or an output also has:
 //! the SVF's `4:cutoff` is its knob, and `4:input:cutoff` its input.
 //! `badge:OUTPUT` names an output's assignment count badge, such as
-//! `5:badge:out`. Displays that show the same thing are counted: the Level
-//! Meter's `11:display:out` is its meter, and `11:display:out:2` its level
-//! history. `param:NAME` names a module's own parameter only, and
+//! `5:badge:out`. A display's kind tells apart displays that show the same
+//! thing: the Level Meter's `11:display:out` is its first display, its
+//! meter, and `11:display:level_history:out` its level history. Two
+//! displays of one kind on one name are counted: `display:meter:out:2`.
+//! `param:NAME` names a module's own parameter only, and
 //! `exposed:NAME` an item a sub-patch exposes on its tile, as the kinds
 //! of a UI ID name them (`docs/design/ui-layer.md`, section 4, rule 2).
 
 use loom_canvas::{ControlPart, PORT_HIT_RADIUS, PanelValues, PortRef, Scene};
 use loom_core::ModuleNames;
+use loom_core::WidgetKind;
 use loom_core::{Graph, ModuleId};
 use loom_patch::{Hierarchy, Tile};
+
+/// The word a display widget's kind has in its names and its UI ID, such
+/// as `meter` or `level_history` (ui-layer.md, section 4, rule 2).
+pub fn display_word(kind: &WidgetKind) -> &'static str {
+    match kind {
+        WidgetKind::Light => "light",
+        WidgetKind::Readout { .. } => "readout",
+        WidgetKind::Meter => "meter",
+        WidgetKind::Scope => "scope",
+        WidgetKind::LevelHistory => "level_history",
+        WidgetKind::Spectrum => "spectrum",
+        WidgetKind::XyScope { .. } => "xy_scope",
+        WidgetKind::Shape { .. } => "shape",
+        // A control is never a display: it has no display word.
+        _ => "control",
+    }
+}
 
 /// The prefix that names a light or a meter only.
 pub const DISPLAY_PREFIX: &str = "display:";
@@ -70,15 +90,25 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
-        // The second display on one name is `NAME:2`.
-        let counted = name.rsplit_once(':').and_then(|(plain, count)| {
-            let nth = count.parse::<usize>().ok()?.checked_sub(1)?;
+        // `KIND:NAME` names a display of that kind, and `KIND:NAME:N` the
+        // Nth of that kind on one name. Only a number at the end is a
+        // count, so a bound name with a colon in it stays whole.
+        let kinded = name.split_once(':').and_then(|(word, rest)| {
+            let (plain, nth) = match rest
+                .rsplit_once(':')
+                .map(|(plain, count)| (plain, count.parse::<usize>()))
+            {
+                Some((plain, Ok(count))) => (plain, count.checked_sub(1)?),
+                _ => (rest, 0),
+            };
             let index = (0..widgets.len())
-                .filter(|&i| !widgets[i].is_control() && widgets[i].binds(plain))
+                .filter(|&i| {
+                    !widgets[i].is_control() && display_word(&widgets[i].kind) == word && widgets[i].binds(plain)
+                })
                 .nth(nth)?;
             Some(Part::Display(module, index))
         });
-        return counted
+        return kinded
             .or_else(|| display(name))
             .ok_or_else(|| format!("module {module} ({}) has no light or meter `{name}`", descriptor.name));
     }
@@ -271,14 +301,26 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
         Part::Control(module, _) | Part::Second(module, _) | Part::Display(module, _) => module,
         Part::Port(port) | Part::Badge(port) => port.module,
     };
+    // A display after another on the same name is named by its kind, and
+    // counted only after another of its own kind.
     if let Part::Display(_, widget) = part {
         let widgets = graph.node(ModuleId(module))?.descriptor.panel.widgets;
-        let earlier = widgets[..widget]
-            .iter()
-            .filter(|w| !w.is_control() && w.binds(plain))
-            .count();
-        if earlier > 0 {
-            return Some(format!("{module}:{DISPLAY_PREFIX}{plain}:{}", earlier + 1));
+        let earlier = |same_kind: bool| {
+            widgets[..widget]
+                .iter()
+                .filter(|w| {
+                    !w.is_control()
+                        && w.binds(plain)
+                        && (!same_kind || display_word(&w.kind) == display_word(&widgets[widget].kind))
+                })
+                .count()
+        };
+        if earlier(false) > 0 {
+            let word = display_word(&widgets[widget].kind);
+            return Some(match earlier(true) {
+                0 => format!("{module}:{DISPLAY_PREFIX}{word}:{plain}"),
+                same => format!("{module}:{DISPLAY_PREFIX}{word}:{plain}:{}", same + 1),
+            });
         }
     }
     let prefix = match part {

@@ -136,7 +136,7 @@ impl App {
             drop_row: self.session.gestures.drop_row().filter(|_| dragging),
             part_authors,
         };
-        view.panel_with(inspector_id(), Layer::Panels, &panel, build);
+        view.panel_with(inspector_id(), Layer::Panels, panel, build);
     }
 
     /// The message for a click on a button of the inspector's, from the

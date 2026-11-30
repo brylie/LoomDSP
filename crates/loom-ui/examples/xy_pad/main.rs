@@ -144,7 +144,7 @@ impl App for XyApp {
 
     fn view(&self, view: &mut View) {
         let shown = (rounded(self.x), rounded(self.y));
-        view.panel_with(UiId::panel("main"), Layer::Panels, &shown, |&(x, y)| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, shown, |&(x, y)| {
             Element::column([
                 Element::text(format!("X {:.2}   Y {:.2}", x as f32 / 100.0, y as f32 / 100.0), LABEL),
                 Element::custom(PAD)

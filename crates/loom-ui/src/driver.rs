@@ -12,7 +12,7 @@
 //! next turn. A driver never calls `update`.
 
 use crate::app::WindowSpec;
-use crate::effect::{Choice, ClipboardText, FileRequest, Image, Job, NoGpu, Question, Reply};
+use crate::effect::{Choice, ClipboardText, ClipboardWritten, FileRequest, Image, Job, NoGpu, Question, Reply};
 use crate::waker::{Wake, Waker};
 use loom_ui_core::UiId;
 use std::path::PathBuf;
@@ -21,6 +21,10 @@ use std::sync::mpsc::Sender;
 /// One paste answer: the field that asked, the focus's move count when it
 /// asked, and the clipboard's text.
 pub(crate) type PasteAnswer = (UiId, u64, ClipboardText);
+
+/// One copy answer: the field that wrote, the number of its cut, if it was
+/// one, and what the write did.
+pub(crate) type CopyAnswer = (UiId, Option<u64>, ClipboardWritten);
 
 /// Where a driver answers a text field's paste: the clipboard's text goes
 /// back to the runtime, which puts it in that field on a later turn if the
@@ -62,13 +66,39 @@ impl std::fmt::Debug for Paste {
     }
 }
 
+/// Where a driver answers a clipboard write: whether the clipboard took the
+/// text (ui-layer.md, section 8, rule 2). The answer reaches the runtime on
+/// a later turn. Nothing waits on the system: the driver may answer at once
+/// or from another thread, and an answer dropped unanswered counts as
+/// nothing, so a driver answers every write it is given.
+pub struct Written(Box<dyn FnOnce(ClipboardWritten) + Send>);
+
+impl Written {
+    /// An answer that `give` carries to the runtime.
+    pub(crate) fn new(give: impl FnOnce(ClipboardWritten) + Send + 'static) -> Self {
+        Self(Box::new(give))
+    }
+
+    /// Answers with what the write did, and wakes the loop.
+    pub fn give(self, written: ClipboardWritten) {
+        (self.0)(written);
+    }
+}
+
+impl std::fmt::Debug for Written {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Written")
+    }
+}
+
 /// What the runtime asks of the thing that runs it.
 pub trait Driver<M> {
     /// Apply the window's title and limits. Called only when they changed.
     fn window(&mut self, spec: &WindowSpec);
 
-    /// Put `text` on the clipboard.
-    fn clipboard_write(&mut self, text: String);
+    /// Put `text` on the clipboard, and answer `written`, now or later,
+    /// with whether the clipboard took it.
+    fn clipboard_write(&mut self, text: String, written: Written);
 
     /// Read the clipboard, and send the reply's message through `waker`.
     fn clipboard_read(&mut self, reply: Reply<ClipboardText, M>, waker: &Waker<M>);

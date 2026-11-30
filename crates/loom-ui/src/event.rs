@@ -100,6 +100,21 @@ pub enum WindowEvent {
     CloseRequested,
     /// A file was dropped on the window.
     FileDropped(PathBuf),
+    /// The window's graphics stopped, could not restart, or are back
+    /// (ui-layer.md, section 2, rule 12). The patch and the audio carry on
+    /// throughout; the app says so in its status line.
+    Graphics(Graphics),
+}
+
+/// What happened to the window's graphics device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Graphics {
+    /// The device was lost, and a new one is being made.
+    Restarting,
+    /// A new device could not be made; the shell keeps trying.
+    Failed,
+    /// A new device drew its first frame.
+    Restored,
 }
 
 /// What the runtime knows about its window.

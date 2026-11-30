@@ -716,6 +716,7 @@ MIDI shows a count, such as "MIDI: 2 inputs" or "MIDI: no inputs". Its hover tex
 | File | A later successful save, open, or new patch. × allowed. |
 | Autosave (a warning) | Autosave works again. × allowed, and it does not come back until autosave recovers and fails again. Autosave that is off for the run has only the ×. |
 | Graph commit | A commit succeeds or another patch replaces this one. × allowed. A failed commit also reports separately when its undo history was lost. |
+| Graphics (a warning) | A new graphics device draws its first frame. No × button: while no device draws, the window's title says so too ([UI layer](ui-layer.md), section 2, rule 12). |
 | Other | × or a newer error of this kind. |
 
 Kept problems survive opening another patch, except as the table says.

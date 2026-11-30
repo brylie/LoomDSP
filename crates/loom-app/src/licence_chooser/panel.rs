@@ -95,7 +95,7 @@ impl App {
             model: chooser.model(),
             looks,
         };
-        view.panel_with(licence_id(), Layer::Overlays, &panel, build);
+        view.panel_with(licence_id(), Layer::Overlays, panel, build);
     }
 
     /// True while the chooser owns the input: open, with no help or

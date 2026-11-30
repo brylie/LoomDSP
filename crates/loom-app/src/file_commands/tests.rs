@@ -175,6 +175,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         cameras,
         level_key,
         retry_commit,
+        // Goes with the old patch, so a late answer acts on nothing.
+        clipboard_write,
+        clipboard_writes: _,
         positions,
         unknown_positions,
         sizes,
@@ -227,6 +230,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_eq!(patch_map.structure.tiles.len(), 1);
     assert!(!outline.active && !outline.has_jump());
     assert!(retry_commit.is_none());
+    assert!(clipboard_write.is_none());
     assert!(!positions.contains_key(&added.0));
     assert!(unknown_positions.is_empty());
     assert!(sizes.is_empty());

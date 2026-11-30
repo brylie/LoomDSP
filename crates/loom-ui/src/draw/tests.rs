@@ -204,11 +204,11 @@ fn window() -> Window {
         Element::text("menu", STYLE)
     }
     let mut view = View::new();
-    view.panel_with(panel("parent"), Layer::Panels, &0, parent);
-    view.panel_with(panel("child"), Layer::Panels, &0, child);
-    view.panel_with(panel("menu"), Layer::Overlays, &0, menu);
+    view.panel_with(panel("parent"), Layer::Panels, 0, parent);
+    view.panel_with(panel("child"), Layer::Panels, 0, child);
+    view.panel_with(panel("menu"), Layer::Overlays, 0, menu);
     let mut window = Window::default();
-    window.sync(view.built(None));
+    window.sync(view.built(&view.changes(None)));
     window.lay_out(Size::new(300.0, 200.0), &mut crate::layout::tests::Mono::default());
     window
 }
@@ -269,10 +269,10 @@ fn a_panel_is_hit_only_inside_its_slot() {
         Element::space(Length::Fixed(100.0), Length::Fixed(20.0)).key("wide")
     }
     let mut view = View::new();
-    view.panel_with(panel("parent"), Layer::Panels, &0, parent);
-    view.panel_with(panel("child"), Layer::Panels, &0, child);
+    view.panel_with(panel("parent"), Layer::Panels, 0, parent);
+    view.panel_with(panel("child"), Layer::Panels, 0, child);
     let mut window = Window::default();
-    window.sync(view.built(None));
+    window.sync(view.built(&view.changes(None)));
     window.lay_out(Size::new(300.0, 200.0), &mut crate::layout::tests::Mono::default());
     assert!(window.hit(Point::new(30.0, 10.0)).is_some(), "inside the slot");
     assert_eq!(
@@ -289,10 +289,10 @@ type TestPanel = (&'static str, Layer, fn(&u8) -> Element);
 fn window_of(panels: &[TestPanel]) -> Window {
     let mut view = View::new();
     for (key, layer, build) in panels {
-        view.panel_with(panel(key), *layer, &0, *build);
+        view.panel_with(panel(key), *layer, 0, *build);
     }
     let mut window = Window::default();
-    window.sync(view.built(None));
+    window.sync(view.built(&view.changes(None)));
     window.lay_out(Size::new(300.0, 200.0), &mut crate::layout::tests::Mono::default());
     window
 }

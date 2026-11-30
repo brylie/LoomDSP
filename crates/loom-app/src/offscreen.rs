@@ -36,7 +36,7 @@ impl Offscreen {
     pub(crate) fn new() -> Option<Self> {
         let (device, queue) = pollster::block_on(gpu())?;
         Some(Self {
-            painter: WindowPainter::new(&device, FORMAT),
+            painter: WindowPainter::new(&device, FORMAT, 0),
             canvas: CanvasRenderer::new(&device, FORMAT),
             device,
             queue,
@@ -64,6 +64,8 @@ impl Offscreen {
             size,
             scale,
             capture: true,
+            // One device for the harness's life.
+            generation: 0,
         };
         self.painter.draw(panels, text, &target);
         read_back(&self.device, &self.queue, &texture, extent)

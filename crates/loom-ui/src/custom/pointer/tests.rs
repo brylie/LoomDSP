@@ -172,7 +172,7 @@ impl App for Drags {
         view.panel_with(
             UiId::panel("main"),
             Layer::Panels,
-            &(self.pad, self.knob),
+            (self.pad, self.knob),
             |&(pad, knob)| {
                 let mut children = Vec::new();
                 if pad {
@@ -194,7 +194,7 @@ impl App for Drags {
             },
         );
         if self.overlay {
-            view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                 Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("box")
             });
         }

@@ -13,6 +13,7 @@ enum Ask {
     Shot,
     Shot2(bool),
     Copy,
+    Copied(bool),
 }
 
 /// An app that turns each message into one effect with an answer.
@@ -51,8 +52,10 @@ impl App for Probe {
                 |_| Ask::Copy,
             ),
             Ask::Shot => Effects::capture(|image| Ask::Shot2(image.is_ok())),
-            Ask::Copy => Effects::clipboard_write("copied"),
-            Ask::Opened(_) | Ask::Shot2(_) => Effects::none(),
+            Ask::Copy => Effects::clipboard_write("copied", |written| {
+                Ask::Copied(written == crate::ClipboardWritten::Accepted)
+            }),
+            Ask::Opened(_) | Ask::Shot2(_) | Ask::Copied(_) => Effects::none(),
         }
     }
 
@@ -115,6 +118,7 @@ fn answers_given_first_are_used_in_order() {
             Ask::Opened(None),
             Ask::Question,
             Ask::Copy,
+            Ask::Copied(true),
             Ask::Shot,
             Ask::Shot2(false),
         ]
@@ -124,6 +128,36 @@ fn answers_given_first_are_used_in_order() {
     assert_eq!(harness.driver().questions().len(), 1);
     assert_eq!(harness.driver().clipboard(), Some("copied"));
     assert!(!harness.driver().exited());
+}
+
+/// A write answers on a later turn: accepted, refused with the clipboard
+/// left as it was, or held until the test answers it.
+#[test]
+fn a_write_answers_as_the_test_says() {
+    let mut harness = harness();
+    harness.driver_mut().set_clipboard(Some("before".into()));
+    harness.driver_mut().refuse_writes(true);
+    harness.send(Ask::Copy);
+    assert_eq!(harness.app().seen, [Ask::Copy, Ask::Copied(false)]);
+    assert_eq!(
+        harness.driver().clipboard(),
+        Some("before"),
+        "a refused write changes nothing"
+    );
+
+    harness.driver_mut().refuse_writes(false);
+    harness.driver_mut().hold_writes(true);
+    harness.send(Ask::Copy);
+    assert_eq!(harness.app().seen.len(), 3, "no answer while held");
+    assert_eq!(harness.driver().clipboard(), Some("before"));
+    assert_eq!(harness.driver_mut().answer_writes(), 1);
+    let _ = harness.step(crate::DriverEvent::Woken);
+    assert_eq!(
+        harness.app().seen[3],
+        Ask::Copied(true),
+        "the answer comes on the next turn"
+    );
+    assert_eq!(harness.driver().clipboard(), Some("copied"));
 }
 
 /// The clock moves only when the test moves it, and a turn with nothing

@@ -138,3 +138,33 @@ fn a_live_dot_moves_only_while_its_knob_is_shown() {
         "shown again, the dot is where the LFO is now"
     );
 }
+
+/// Lost graphics are said in a kept warning with no dismiss button, which
+/// a screen reader hears even with no frame drawn; a failed restart says
+/// so in its place; and the first frame on a new device clears it, saying
+/// nothing more (ui-layer.md, section 2, rule 12). The patch is not
+/// touched.
+#[test]
+fn lost_graphics_are_said_until_a_new_device_draws() {
+    use crate::alerts::{Cause, GRAPHICS_FAILED, GRAPHICS_RESTARTING};
+    let mut app = crate::tests::app();
+    let nodes = app.session.controller.graph().nodes().count();
+    let message =
+        window_message(&loom_ui::WindowEvent::Graphics(loom_ui::Graphics::Restarting)).expect("graphics reach the app");
+    let _ = app.send(message);
+    assert_eq!(app.alerts.status(), GRAPHICS_RESTARTING);
+    let kept = app.alerts.top_kept().expect("kept");
+    assert_eq!(kept.cause, Cause::Graphics);
+    assert!(!kept.dismissible, "no dismiss button");
+    app.alerts.dismiss(Cause::Graphics);
+    assert!(app.alerts.top_kept().is_some(), "dismiss does nothing");
+
+    let _ = app.send(Message::Graphics(loom_ui::Graphics::Failed));
+    assert_eq!(app.alerts.status(), GRAPHICS_FAILED);
+    assert_eq!(app.alerts.kept().len(), 1, "in place of the first");
+
+    let _ = app.send(Message::Graphics(loom_ui::Graphics::Restored));
+    assert!(app.alerts.top_kept().is_none());
+    assert_eq!(app.alerts.status(), "", "nothing more is said");
+    assert_eq!(app.session.controller.graph().nodes().count(), nodes);
+}
