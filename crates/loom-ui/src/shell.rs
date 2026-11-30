@@ -755,8 +755,9 @@ impl<M: Send + 'static, S: Services<M>> Driver<M> for ShellDriver<M, S> {
         }
     }
 
-    fn clipboard_write(&mut self, text: String) {
-        self.clipboard.write(text);
+    /// Answered from the clipboard's thread, on a later turn.
+    fn clipboard_write(&mut self, text: String, written: crate::Written) {
+        self.clipboard.write(text, move |answer| written.give(answer));
     }
 
     /// Answered from the clipboard's thread, through the waker, on a later

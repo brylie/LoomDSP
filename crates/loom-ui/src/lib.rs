@@ -109,8 +109,8 @@ pub use custom::{
 #[cfg(feature = "gpu")]
 pub use custom::{CustomGpu, Gpu, GpuFrame, Pass};
 pub use draw::Panels;
-pub use driver::{Driver, Paste};
-pub use effect::{ClipboardText, Effect, Effects};
+pub use driver::{Driver, Paste, Written};
+pub use effect::{ClipboardText, ClipboardWritten, Effect, Effects};
 pub use element::{Align, Element, Inline, Length, Looks, Padding, Placement, ScrollStyle, ShadowStyle, StateLook};
 pub use event::{AccessEvent, DriverEvent, Ime, WindowEvent, WindowState};
 pub use field::FieldEvent;

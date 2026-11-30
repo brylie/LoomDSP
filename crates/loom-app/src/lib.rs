@@ -24,6 +24,7 @@ mod canvas_events;
 mod chrome;
 mod clip;
 mod clipboard;
+mod clipboard_write;
 mod clock;
 mod control;
 mod controls;
@@ -485,6 +486,15 @@ enum Message {
     /// the status line, never shown as an empty clipboard (ui-layer.md,
     /// section 8, rule 2).
     FieldPasteRefused,
+    /// A runtime text field's copy or cut could not write the clipboard:
+    /// said in the status line, and a cut kept its text.
+    FieldCopyRefused,
+    /// The clipboard answered a copy or cut of the patch's tiles: a cut
+    /// deletes only now, and only if it took the text (`clipboard_write.rs`).
+    ClipboardWritten {
+        request: clipboard_write::WriteRequest,
+        written: loom_ui::ClipboardWritten,
+    },
     /// Moves the runtime's focus to a toolbar button, or with `None` out of
     /// the toolbar and back to the canvas: the toolbar's arrow keys and
     /// Escape (ui-layer.md, section 6, rule 7). Posted for a turn of its
@@ -634,6 +644,7 @@ impl Message {
                 | Self::WindowRescaled
                 // Only says a refused paste in the status line.
                 | Self::FieldPasteRefused
+                | Self::FieldCopyRefused
         )
     }
 
@@ -780,6 +791,11 @@ impl Message {
             | Self::WindowRescaled
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
+            | Self::FieldCopyRefused
+            // A copy or cut asked for before the question: what it was
+            // asked for is already decided, as a dialog's answer is, and a
+            // refusal must never pass silently.
+            | Self::ClipboardWritten { .. }
             | Self::ControlFrame(_)
             | Self::Located { .. }
             | Self::Captured { .. }
@@ -1885,6 +1901,10 @@ impl App {
             Message::FieldPasteRefused => {
                 self.alerts.warn(crate::clipboard::COULD_NOT_READ.to_string());
             }
+            Message::FieldCopyRefused => {
+                self.alerts.warn(crate::clipboard_write::COULD_NOT_WRITE.to_string());
+            }
+            Message::ClipboardWritten { request, written } => self.clipboard_written(request, written),
             Message::WindowUnfocused => self.unfocused += 1,
             Message::PressedElsewhere => self.pressed_elsewhere += 1,
             Message::CanvasKey(key) => self.canvas_keys.push(key),
@@ -2199,6 +2219,8 @@ impl App {
             | Message::RetryCommit(_)
             | Message::ControlFrame(_)
             | Message::FieldPasteRefused
+            | Message::FieldCopyRefused
+            | Message::ClipboardWritten { .. }
             | Message::WindowUnfocused
             | Message::PressedElsewhere
             | Message::CanvasKey(_)

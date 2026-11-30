@@ -31,8 +31,8 @@ impl Driver<Message> for UiDriver {
         Driver::<Message>::window(&mut self.headless, spec);
     }
 
-    fn clipboard_write(&mut self, text: String) {
-        Driver::<Message>::clipboard_write(&mut self.headless, text);
+    fn clipboard_write(&mut self, text: String, written: loom_ui::Written) {
+        Driver::<Message>::clipboard_write(&mut self.headless, text, written);
     }
 
     fn clipboard_read(&mut self, reply: Reply<loom_ui::ClipboardText, Message>, waker: &Waker<Message>) {

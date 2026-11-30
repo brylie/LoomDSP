@@ -90,6 +90,17 @@ impl ClipboardText {
     }
 }
 
+/// What a clipboard write did (ui-layer.md, section 8, rule 2). A write
+/// the system did not take is [`Refused`](Self::Refused), so a cut keeps
+/// what it would have deleted and the app can say so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClipboardWritten {
+    /// The clipboard holds the text now.
+    Accepted,
+    /// The write could not complete: the clipboard holds what it held.
+    Refused,
+}
+
 /// Turns the answer to an effect into one of the app's messages.
 pub struct Reply<T, M>(Box<dyn FnOnce(T) -> M + Send>);
 
@@ -288,8 +299,15 @@ pub enum Effect<M> {
     FocusAsInput(UiId),
     /// Scroll so the element with this UI ID is in view.
     ScrollIntoView(UiId),
-    /// Put this text on the clipboard.
-    ClipboardWrite(String),
+    /// Put this text on the clipboard. The reply gets whether the
+    /// clipboard took it ([`ClipboardWritten`]), and its message arrives on
+    /// a later turn, so a cut deletes only what the clipboard holds.
+    ClipboardWrite {
+        /// The text to put on the clipboard.
+        text: String,
+        /// Makes the message from the write's answer.
+        reply: Reply<ClipboardWritten, M>,
+    },
     /// Read the clipboard. The reply gets what the read found
     /// ([`ClipboardText`]: its text, nothing, or a refusal), and its message
     /// arrives on the next turn. Reading is an effect, not a call inside
@@ -346,7 +364,7 @@ impl<M> Effect<M> {
         match self {
             Self::Focus { .. } | Self::FocusAsInput(_) => names::FOCUS,
             Self::ScrollIntoView(_) => names::SCROLL_INTO_VIEW,
-            Self::ClipboardWrite(_) => names::CLIPBOARD_WRITE,
+            Self::ClipboardWrite { .. } => names::CLIPBOARD_WRITE,
             Self::ClipboardRead(_) => names::CLIPBOARD_READ,
             Self::FileDialog { .. } => names::FILE_DIALOG,
             Self::Ask { .. } => names::ASK,
@@ -373,7 +391,7 @@ impl<M> fmt::Debug for Effect<M> {
                 .finish(),
             Self::FocusAsInput(id) => f.debug_tuple("FocusAsInput").field(id).finish(),
             Self::ScrollIntoView(id) => f.debug_tuple("ScrollIntoView").field(id).finish(),
-            Self::ClipboardWrite(text) => f.debug_tuple("ClipboardWrite").field(text).finish(),
+            Self::ClipboardWrite { text, .. } => f.debug_struct("ClipboardWrite").field("text", text).finish(),
             Self::ClipboardRead(_) => f.write_str("ClipboardRead"),
             Self::FileDialog { request, .. } => f.debug_struct("FileDialog").field("request", request).finish(),
             Self::Ask { question, .. } => f.debug_struct("Ask").field("question", question).finish(),
@@ -483,9 +501,16 @@ impl<M> Effects<M> {
         Self::one(Effect::ScrollIntoView(id))
     }
 
-    /// Put `text` on the clipboard.
-    pub fn clipboard_write(text: impl Into<String>) -> Self {
-        Self::one(Effect::ClipboardWrite(text.into()))
+    /// Put `text` on the clipboard, and make a message from whether the
+    /// clipboard took it.
+    pub fn clipboard_write(
+        text: impl Into<String>,
+        reply: impl FnOnce(ClipboardWritten) -> M + Send + 'static,
+    ) -> Self {
+        Self::one(Effect::ClipboardWrite {
+            text: text.into(),
+            reply: Reply::new(reply),
+        })
     }
 
     /// Read the clipboard, and make a message from what the read found.

@@ -863,11 +863,13 @@ impl App {
                 self.duplicate();
                 None
             }
-            Shortcut::Copy => self.copy(),
-            Shortcut::Cut => self.cut(),
+            Shortcut::Copy => self.copy().map(|text| (text, self.write_reply())),
+            Shortcut::Cut => self.cut().map(|text| (text, self.write_reply())),
         };
-        if let Some(text) = text {
-            self.effect(loom_ui::Effects::clipboard_write(text));
+        // The copy or cut waits for the clipboard's answer
+        // (`clipboard_write.rs`).
+        if let Some((text, reply)) = text {
+            self.effect(loom_ui::Effects::clipboard_write(text, reply));
         }
     }
 
@@ -892,14 +894,19 @@ impl App {
         Some(group)
     }
 
-    /// Copy: returns the patch text for the clipboard. Not an edit.
+    /// Copy: returns the patch text for the clipboard. Not an edit. It
+    /// says what it copied once the clipboard took the text
+    /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
         let group = self.selected_group("copy", false)?;
-        self.alerts.say(format!("Copied {}", group.describe()));
+        let said = format!("Copied {}", group.describe());
+        self.begin_write(crate::clipboard_write::Then::Say(said));
         Some(group.to_text())
     }
 
-    /// Cut: copy, then delete, as one step named "cut ...".
+    /// Cut: returns the patch text for the clipboard. Its tiles go, as one
+    /// step named "cut ...", once the clipboard took the text
+    /// (`clipboard_write.rs`), so a write that fails deletes nothing.
     pub(crate) fn cut(&mut self) -> Option<String> {
         // Like undo, these commands wait for a drag to finish.
         self.close_slider_gesture();
@@ -909,12 +916,12 @@ impl App {
         let group = self.selected_group("cut", false)?;
         // Only what the clipboard holds goes: a patch-wide module or a port
         // tile in the selection stays, since it was not copied.
-        let ids: Vec<u32> = group.ids().collect();
-        self.session.step_name = Some(format!("cut {}", group.describe()));
-        self.edit(|app| {
-            if app.delete_modules(&ids) {
-                app.alerts.say(format!("Cut {}", group.describe()));
-            }
+        self.begin_write(crate::clipboard_write::Then::Cut {
+            ids: group.ids().collect(),
+            revision: self.session.controller.revision(),
+            level: self.session.level.clone(),
+            step: format!("cut {}", group.describe()),
+            said: format!("Cut {}", group.describe()),
         });
         Some(group.to_text())
     }

@@ -282,7 +282,8 @@ fn delete_by_letter_and_by_word() {
 
 /// Select all, copy, and cut, by the platform's shortcut key. Copy and cut
 /// with nothing selected give the clipboard nothing, and cut changes
-/// nothing.
+/// nothing. A cut deletes its selection only once the clipboard took its
+/// text (section 8, rule 2).
 #[test]
 fn select_all_copy_and_cut() {
     for platform in PLATFORMS {
@@ -302,9 +303,126 @@ fn select_all_copy_and_cut() {
         assert_eq!(bench.text(), "abc");
         let cut = bench.hit(platform, Key::Character('x'), shortcut(platform, false));
         assert_eq!(cut.copy.as_deref(), Some("abc"));
-        assert!(cut.edited);
+        assert!(!cut.edited, "nothing goes before the clipboard answers");
+        assert_eq!(bench.text(), "abc");
+        let number = cut.cut.expect("a cut has a number");
+        let done = bench
+            .field
+            .finish_cut(number, bench.now, &mut bench.fonts, &mut bench.layouts);
+        assert!(done.edited);
         assert_eq!(bench.text(), "");
+        let again = bench
+            .field
+            .finish_cut(number, bench.now, &mut bench.fonts, &mut bench.layouts);
+        assert!(!again.edited, "one answer deletes once");
     }
+}
+
+/// The form with all of its text selected and cut, its write held until
+/// the test answers it.
+fn cut_all(harness: &mut Harness<Form>, text: &mut Typesetter) {
+    let platform = Platform::current();
+    harness.driver_mut().hold_writes(true);
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.lay_out(text);
+}
+
+/// Gives the held writes their answers, and runs the turn that hears them.
+fn answer_writes(harness: &mut Harness<Form>, text: &mut Typesetter) {
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(text);
+}
+
+/// A cut deletes its selection once the clipboard took the text, as one
+/// undo step, and the app hears the edit then.
+#[test]
+fn a_cut_deletes_once_the_clipboard_takes_it() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "abc", "kept while the write waits");
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "");
+    assert_eq!(harness.driver().clipboard(), Some("abc"));
+    harness.step(key_in(Key::Character('z'), shortcut(Platform::current(), false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "abc", "one undo step");
+}
+
+/// A copy or cut the clipboard refused keeps the text and the clipboard,
+/// and the app hears `CopyRefused` for each, to say so.
+#[test]
+fn a_refused_copy_or_cut_keeps_the_text_and_says_so() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    let platform = Platform::current();
+    harness.driver_mut().set_clipboard(Some("before".to_owned()));
+    harness.driver_mut().refuse_writes(true);
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('c'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "abc");
+    assert_eq!(harness.driver().clipboard(), Some("before"));
+    let refused = harness
+        .app()
+        .heard
+        .iter()
+        .filter(|event| **event == FieldEvent::CopyRefused);
+    assert_eq!(refused.count(), 2, "{:?}", harness.app().heard);
+}
+
+/// An answer that comes after the text changed, or for a cut a later cut
+/// replaced, deletes nothing: only the latest cut, on the text it was
+/// asked for, goes.
+#[test]
+fn a_late_cut_answer_deletes_nothing() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    let platform = Platform::current();
+    cut_all(&mut harness, &mut text);
+    harness.step(key_in(Key::Character('d'), Modifiers::NONE, Some("d")));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "d", "typing over the selection");
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "d", "the text changed since the cut");
+
+    cut_all(&mut harness, &mut text);
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "", "the second cut goes, once");
+    harness.step(key_in(Key::Character('z'), shortcut(platform, false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "d", "one undo step for both");
+}
+
+/// A field that is gone, or that focus left, when its cut's answer comes
+/// takes nothing: its text stays when it comes back.
+#[test]
+fn a_cut_whose_field_is_gone_deletes_nothing() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::Remove);
+    harness.lay_out(&mut text);
+    answer_writes(&mut harness, &mut text);
+    harness.send(Message::ReturnAndFocusAll);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.runtime().field_text(&name()), Some("abc"));
+
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::Focus(UiId::panel("form").with("ok")));
+    harness.lay_out(&mut text);
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "abc", "focus left before the answer");
 }
 
 /// A typing run is one undo step; a pause of [`TYPING_PAUSE`] or a space

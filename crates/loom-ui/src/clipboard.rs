@@ -22,7 +22,7 @@
 //! where it does not. A Wayland read goes through our own code, not
 //! `arboard`'s, so it ends at a deadline (`wayland.rs`, `pipe.rs`).
 
-use crate::effect::ClipboardText;
+use crate::effect::{ClipboardText, ClipboardWritten};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::Duration;
@@ -61,14 +61,14 @@ pub const MAX_TEXT: usize = 16 * 1024 * 1024;
 pub trait Backend: Send + 'static {
     /// The clipboard's text, nothing, or a refusal.
     fn get(&mut self) -> ClipboardText;
-    /// Puts `text` on the clipboard.
-    fn set(&mut self, text: String);
+    /// Puts `text` on the clipboard. Returns whether the clipboard took it.
+    fn set(&mut self, text: String) -> bool;
 }
 
 /// One job for the thread.
 enum Job {
-    /// Put this text on the clipboard.
-    Write(String),
+    /// Put this text on the clipboard, and say whether it took it.
+    Write(String, Box<dyn FnOnce(ClipboardWritten) + Send>),
     /// Read the clipboard, and give the answer to this.
     Read(Box<dyn FnOnce(ClipboardText) + Send>),
 }
@@ -101,7 +101,11 @@ impl Clipboard {
                 let mut reader = Reader::default();
                 for job in queue {
                     match job {
-                        Job::Write(text) => writer.get_or_insert_with(&mut open).set(text),
+                        Job::Write(text, answer) => answer(if writer.get_or_insert_with(&mut open).set(text) {
+                            ClipboardWritten::Accepted
+                        } else {
+                            ClipboardWritten::Refused
+                        }),
                         Job::Read(answer) => answer(reader.read(&mut open, BACKEND_READ_LIMIT)),
                     }
                 }
@@ -115,9 +119,13 @@ impl Clipboard {
         SYSTEM.get_or_init(|| Self::new(System::<Desktop>::default)).clone()
     }
 
-    /// Puts `text` on the clipboard, and does not wait.
-    pub fn write(&self, text: String) {
-        let _ = self.jobs.send(Job::Write(text));
+    /// Puts `text` on the clipboard, and does not wait: `answer` hears
+    /// whether the clipboard took it, on the clipboard's thread. With the
+    /// thread gone, it answers `Refused` at once.
+    pub fn write(&self, text: String, answer: impl FnOnce(ClipboardWritten) + Send + 'static) {
+        if let Err(mpsc::SendError(Job::Write(_, answer))) = self.jobs.send(Job::Write(text, Box::new(answer))) {
+            answer(ClipboardWritten::Refused);
+        }
     }
 
     /// Reads the clipboard, and gives the answer to `answer`, on the
@@ -222,12 +230,15 @@ impl<N: Native> Backend for System<N> {
         clipboard.get_text()
     }
 
-    fn set(&mut self, text: String) {
-        if let Some(clipboard) = self.open()
-            && clipboard.set_text(text).is_err()
-        {
+    fn set(&mut self, text: String) -> bool {
+        let Some(clipboard) = self.open() else {
+            return false;
+        };
+        let taken = clipboard.set_text(text).is_ok();
+        if !taken {
             self.clipboard = None;
         }
+        taken
     }
 }
 

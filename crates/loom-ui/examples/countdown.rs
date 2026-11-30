@@ -103,7 +103,7 @@ impl Driver<Message> for Terminal {
         println!("title: {}", spec.title);
     }
 
-    fn clipboard_write(&mut self, _text: String) {
+    fn clipboard_write(&mut self, _text: String, _written: loom_ui::Written) {
         unimplemented!("this example has no clipboard");
     }
 

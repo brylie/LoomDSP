@@ -30,8 +30,9 @@ impl crate::clipboard::Backend for Memory {
         ClipboardText::from_text(self.0.lock().unwrap().clone())
     }
 
-    fn set(&mut self, text: String) {
+    fn set(&mut self, text: String) -> bool {
         *self.0.lock().unwrap() = Some(text);
+        true
     }
 }
 
@@ -140,7 +141,17 @@ fn the_rest_goes_to_the_services() {
 fn the_clipboard_is_the_shells_own() {
     let (waker, inbox) = waker();
     let mut driver = driver();
-    driver.clipboard_write("osc".into());
+    let (written, took) = mpsc::channel();
+    driver.clipboard_write(
+        "osc".into(),
+        crate::Written::new(move |answer| {
+            let _ = written.send(answer);
+        }),
+    );
+    assert_eq!(
+        took.recv_timeout(std::time::Duration::from_secs(5)),
+        Ok(crate::ClipboardWritten::Accepted)
+    );
     driver.clipboard_read(
         Reply::new(|text: ClipboardText| u32::from(text == ClipboardText::Text("osc".into()))),
         &waker,

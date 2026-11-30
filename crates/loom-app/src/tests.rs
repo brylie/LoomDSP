@@ -1157,6 +1157,7 @@ fn a_paste_lands_at_the_snapped_point_is_selected_and_is_one_undo_step() {
     let mut app = app();
     let (sine, vca) = two_selected(&mut app);
     let text = app.copy().unwrap();
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.alerts.status(), "Copied 2 modules");
     assert!(app.session.edits.history.undo_step().is_none(), "copy is not an edit");
 
@@ -1208,6 +1209,12 @@ fn cut_copies_and_deletes_as_one_step() {
     let before = app.session.controller.graph().nodes().count();
     let text = app.cut().unwrap();
     assert!(text.contains("loom.osc.sine"));
+    assert_eq!(
+        app.session.controller.graph().nodes().count(),
+        before,
+        "nothing goes before the answer"
+    );
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.session.controller.graph().nodes().count(), before - 2);
     assert_eq!(step_name(&app).as_deref(), Some("cut 2 modules"));
     assert_eq!(app.session.edits.history.len(), 1);

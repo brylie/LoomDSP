@@ -86,6 +86,12 @@ pub enum FieldEvent {
     /// The runtime cannot show a status message itself, so the app does,
     /// and a screen reader announces it (ui-layer.md, section 8, rule 2).
     PasteRefused,
+    /// Its copy or cut could not write the clipboard
+    /// ([`ClipboardWritten::Refused`](crate::ClipboardWritten::Refused)): the
+    /// clipboard holds what it held, and a cut deleted nothing. The app
+    /// says so in the status line, as for a refused paste (section 8,
+    /// rule 2).
+    CopyRefused,
 }
 
 /// The fields of the window, by UI ID, with the contexts they edit with.
@@ -208,6 +214,15 @@ impl Fields {
             return KeyUse::default();
         };
         state.paste(text, now, fonts, layouts)
+    }
+
+    /// The clipboard took the text of the field `id`'s cut numbered
+    /// `cut`, at `now` ([`FieldState::finish_cut`]).
+    pub(crate) fn finish_cut(&mut self, id: &UiId, cut: u64, now: Instant) -> KeyUse {
+        let (Some(state), Some((fonts, layouts))) = (self.states.get_mut(id), self.contexts.as_mut()) else {
+            return KeyUse::default();
+        };
+        state.finish_cut(cut, now, fonts, layouts)
     }
 
     /// Gives the input method's `event` to the field `id`, at `now`.
@@ -340,6 +355,9 @@ pub(crate) struct KeyUse {
     pub(crate) committed: bool,
     /// Text for the clipboard, from copy or cut.
     pub(crate) copy: Option<String>,
+    /// The number of the cut the copy is, whose selection goes once the
+    /// clipboard took the text ([`FieldState::finish_cut`]).
+    pub(crate) cut: Option<u64>,
     /// The paste key: the runtime asks the driver for the clipboard, and
     /// the text goes in on a later turn.
     pub(crate) paste: bool,
@@ -369,7 +387,7 @@ struct Run {
 }
 
 /// A field's text and selection, for undo.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     text: String,
     selection: Selection,
@@ -394,6 +412,11 @@ pub(crate) struct FieldState {
     width: f32,
     /// How many lines it shows.
     lines: Lines,
+    /// How many cuts it has asked for: the latest one's number.
+    cuts: u64,
+    /// The latest cut waiting for the clipboard's answer, with the text and
+    /// selection when it was asked for.
+    cut: Option<(u64, Snapshot)>,
 }
 
 impl std::fmt::Debug for FieldState {
@@ -476,6 +499,8 @@ impl FieldState {
             redo: Vec::new(),
             run: None,
             opened: None,
+            cuts: 0,
+            cut: None,
             run_before: None,
             scroll: 0.0,
             width: 0.0,
@@ -675,6 +700,53 @@ impl FieldState {
         }
         self.run_before = None;
         self.run = None;
+    }
+
+    /// The clipboard took the text of the cut numbered `cut`, at `now`:
+    /// deletes its selection, as one undo step, if it is the field's
+    /// latest cut and its text and selection are as they were when it was
+    /// asked for. Otherwise it changes nothing, so a late answer never
+    /// deletes something the user did not cut. Returns what it did, as a
+    /// key's use.
+    pub(crate) fn finish_cut(
+        &mut self,
+        cut: u64,
+        now: Instant,
+        fonts: &mut FontContext,
+        layouts: &mut LayoutContext<()>,
+    ) -> KeyUse {
+        let Some((latest, asked)) = self.cut.take() else {
+            return KeyUse::default();
+        };
+        if latest != cut || self.composing() || asked != self.snapshot() {
+            self.cut = (latest != cut).then_some((latest, asked));
+            return KeyUse::default();
+        }
+        let before = self.reported();
+        let committed = self.committed();
+        self.step(None, now, false);
+        self.editor.driver(fonts, layouts).delete_selection();
+        self.keep_opened_step();
+        self.editor.refresh_layout(fonts, layouts);
+        self.keep_caret();
+        KeyUse {
+            taken: true,
+            edited: self.committed() != committed,
+            redraw: self.reported() != before,
+            ..KeyUse::default()
+        }
+    }
+
+    /// Keeps the undo step [`FieldState::step`] opened, as the latest one,
+    /// and clears redo.
+    fn keep_opened_step(&mut self) {
+        if let Some(snapshot) = self.opened.take() {
+            if self.undo.len() == UNDO_STEPS {
+                self.undo.remove(0);
+            }
+            self.undo.push(snapshot);
+            self.redo.clear();
+        }
     }
 
     /// The clipboard's `text`, pasted at the selection as one undo step,
@@ -1127,6 +1199,9 @@ impl FieldState {
 
     /// Ends the typing run and drops both undo stacks.
     pub(crate) fn forget_steps(&mut self) {
+        // A cut still waiting when focus leaves keeps its text: the user
+        // moved on, as a paste that comes late does not go in either.
+        self.cut = None;
         self.undo.clear();
         self.redo.clear();
         self.run = None;
@@ -1355,11 +1430,14 @@ impl FieldState {
             Key::Character(letter) if shortcut && !modifiers.alt => match letter.to_ascii_lowercase() {
                 'a' => self.moved(fonts, layouts, |driver| driver.select_all()),
                 'c' => out.copy = self.editor.selected_text().map(str::to_owned),
+                // A cut deletes nothing yet: its selection goes once the
+                // clipboard took the text (section 8, rule 2).
                 'x' => {
                     if let Some(cut) = self.editor.selected_text().map(str::to_owned) {
-                        self.step(None, now, false);
-                        self.editor.driver(fonts, layouts).delete_selection();
+                        self.cuts += 1;
+                        self.cut = Some((self.cuts, self.snapshot()));
                         out.copy = Some(cut);
+                        out.cut = Some(self.cuts);
                     }
                 }
                 'z' if shift => self.redo(fonts, layouts),

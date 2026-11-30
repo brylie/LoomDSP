@@ -8,6 +8,7 @@ enum Msg {
     Pressed(Choice),
     Captured(bool),
     Pasted(crate::ClipboardText),
+    Written(crate::ClipboardWritten),
     Done(u32),
     Drawn,
 }
@@ -52,7 +53,7 @@ fn effects_are_plain_values_a_test_can_read() {
         .and(Effects::focus_step(false))
         .and(Effects::focus_step(true))
         .and(Effects::scroll_into_view(field.clone()))
-        .and(Effects::clipboard_write("osc"))
+        .and(Effects::clipboard_write("osc", Msg::Written))
         .and(Effects::clipboard_read(Msg::Pasted))
         .and(Effects::file_dialog(save_request(), Msg::Picked))
         .and(Effects::ask(question(), Msg::Pressed))
@@ -88,7 +89,7 @@ fn effects_are_plain_values_a_test_can_read() {
         }
     ));
     assert!(matches!(&list[4], Effect::ScrollIntoView(id) if *id == field));
-    assert!(matches!(&list[5], Effect::ClipboardWrite(text) if text == "osc"));
+    assert!(matches!(&list[5], Effect::ClipboardWrite { text, .. } if text == "osc"));
     assert!(matches!(&list[6], Effect::ClipboardRead(_)));
     assert!(matches!(&list[7], Effect::FileDialog { request, .. } if *request == save_request()));
     assert!(matches!(&list[8], Effect::Ask { question: asked, .. } if *asked == question()));
@@ -105,7 +106,7 @@ fn effects_are_plain_values_a_test_can_read() {
 fn every_effect_has_its_stable_name() {
     let effects = Effects::focus(UiId::panel("a"))
         .and(Effects::scroll_into_view(UiId::panel("a")))
-        .and(Effects::clipboard_write(""))
+        .and(Effects::clipboard_write("", Msg::Written))
         .and(Effects::clipboard_read(Msg::Pasted))
         .and(Effects::file_dialog(save_request(), Msg::Picked))
         .and(Effects::ask(question(), Msg::Pressed))
@@ -235,7 +236,7 @@ fn effects_keep_their_order_however_they_are_built() {
 fn debug_output_names_each_effect() {
     let effects = Effects::focus(UiId::panel("a"))
         .and(Effects::scroll_into_view(UiId::panel("b")))
-        .and(Effects::clipboard_write("x"))
+        .and(Effects::clipboard_write("x", Msg::Written))
         .and(Effects::clipboard_read(Msg::Pasted))
         .and(Effects::file_dialog(save_request(), Msg::Picked))
         .and(Effects::ask(question(), Msg::Pressed))
@@ -248,7 +249,7 @@ fn debug_output_names_each_effect() {
     for part in [
         "Focus",
         "ScrollIntoView",
-        "ClipboardWrite(\"x\")",
+        "ClipboardWrite { text: \"x\" }",
         "ClipboardRead",
         "FileDialog",
         "Save patch",

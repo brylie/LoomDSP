@@ -32,7 +32,7 @@
 use crate::app::{App, Context, Deadline, TabStep, WindowSpec};
 use crate::draw::Panels;
 use crate::driver::Driver;
-use crate::driver::PasteAnswer;
+use crate::driver::{CopyAnswer, PasteAnswer};
 use crate::effect::{Effect, FocusTarget, Selection};
 use crate::event::{AccessEvent, DriverEvent, WindowEvent, WindowState};
 use crate::field::{FieldAction, FieldEvent};
@@ -191,6 +191,11 @@ pub struct Runtime<A: App> {
     paste_answers: (Sender<PasteAnswer>, Receiver<PasteAnswer>),
     /// Paste answers taken from the channel, put in on the next turn.
     pasted: VecDeque<PasteAnswer>,
+    /// Where a driver answers a field's copy or cut ([`crate::Written`]),
+    /// and those answers.
+    copy_answers: (Sender<CopyAnswer>, Receiver<CopyAnswer>),
+    /// Copy answers taken from the channel, acted on in the next turn.
+    copied: VecDeque<CopyAnswer>,
     /// The driver's wake function, for a paste's answer.
     wake: Wake,
     /// The custom elements' state, by UI ID (ui-layer.md, section 9).
@@ -230,6 +235,8 @@ impl<A: App> Runtime<A> {
             field_focus: None,
             paste_answers: mpsc::channel(),
             pasted: VecDeque::new(),
+            copy_answers: mpsc::channel(),
+            copied: VecDeque::new(),
             wake,
             customs: crate::custom::Customs::default(),
         }
@@ -1008,8 +1015,11 @@ impl<A: App> Runtime<A> {
             Event::Ime(ime) => self.panels.fields.ime(&id, ime, now),
             _ => return (false, false),
         };
+        // The field's copy or cut: the driver writes the clipboard, and a
+        // cut deletes on a later turn, once the clipboard took the text
+        // (section 8, rule 2).
         if let Some(text) = used.copy {
-            driver.clipboard_write(text);
+            driver.clipboard_write(text, self.copy_answer(id.clone(), used.cut));
         }
         // The field's own paste: the driver reads the clipboard, and the
         // text goes in on a later turn (section 8, rule 2).
@@ -1244,6 +1254,18 @@ impl<A: App> Runtime<A> {
             batch.extend(self.app.field_event(&field, &FieldEvent::Left));
         }
         self.field_focus = self.focus.id().cloned().filter(|id| self.panels.fields.has(id));
+    }
+
+    /// Where a driver answers the copy, or the cut numbered `cut`, of the
+    /// field `field`.
+    fn copy_answer(&self, field: UiId, cut: Option<u64>) -> crate::Written {
+        let answers = self.copy_answers.0.clone();
+        let wake = self.wake.clone();
+        crate::Written::new(move |written| {
+            if answers.send((field, cut, written)).is_ok() {
+                wake();
+            }
+        })
     }
 
     /// A paste answer for the field `field`, as a driver gets one, for a
@@ -1979,8 +2001,8 @@ impl<A: App> Runtime<A> {
         // So did a custom element's nodes, built again at a layout.
         let mut reported =
             self.panels.fields.take_changed() | self.panels.take_scrolled() | self.customs.take_nodes_reported();
-        // Paste answers that came since the last turn.
-        let changed = self.take_pastes(now, &mut batch);
+        // Paste and copy answers that came since the last turn.
+        let changed = self.take_pastes(now, &mut batch) | self.take_copies(now, &mut batch);
         redraw |= changed;
         reported |= changed;
 
@@ -2240,6 +2262,7 @@ impl<A: App> Runtime<A> {
                 && (!self.pending.is_empty()
                     || self.pending_focus.is_some()
                     || !self.pasted.is_empty()
+                    || !self.copied.is_empty()
                     || redraw_asked),
             frames: !self.exited && (self.app.animating() || custom.frames),
             deadline: if self.exited {
@@ -2410,6 +2433,41 @@ impl<A: App> Runtime<A> {
     fn drain_queue(&mut self) {
         self.pending.extend(self.queue.try_iter());
         self.pasted.extend(self.paste_answers.1.try_iter());
+        self.copied.extend(self.copy_answers.1.try_iter());
+    }
+
+    /// Acts on each copy answer drivers gave. A refused write reaches the
+    /// app as `CopyRefused`, so it is never unheard. An accepted cut
+    /// deletes its selection, as one undo step, only if it is the field's
+    /// latest cut and the field's text and selection have not changed
+    /// since; a field that is gone takes nothing (section 8, rule 2). An
+    /// edit reaches the app as `Edited`, in `batch`. Returns whether a
+    /// field changed what it shows.
+    fn take_copies(&mut self, now: Instant, batch: &mut Vec<A::Message>) -> bool {
+        self.copied.extend(self.copy_answers.1.try_iter());
+        let mut changed = false;
+        while let Some((field, cut, written)) = self.copied.pop_front() {
+            if written == crate::ClipboardWritten::Refused {
+                batch.extend(self.app.field_event(&field, &FieldEvent::CopyRefused));
+                continue;
+            }
+            let Some(cut) = cut else { continue };
+            let used = self.panels.fields.finish_cut(&field, cut, now);
+            changed |= used.redraw;
+            if used.redraw {
+                self.follow_caret(&field);
+            }
+            if used.edited {
+                let text = self
+                    .panels
+                    .fields
+                    .get(&field)
+                    .map(crate::field::FieldState::committed)
+                    .unwrap_or_default();
+                batch.extend(self.app.field_event(&field, &FieldEvent::Edited(text)));
+            }
+        }
+        changed
     }
 
     /// Puts each paste answer in its field, as one undo step, when that
@@ -2613,7 +2671,15 @@ impl<A: App> Runtime<A> {
                         redraw |= self.panels().reveal();
                     }
                 }
-                Effect::ClipboardWrite(text) => driver.clipboard_write(text),
+                Effect::ClipboardWrite { text, reply } => {
+                    let waker = self.waker.clone();
+                    driver.clipboard_write(
+                        text,
+                        crate::Written::new(move |written| {
+                            waker.send(reply.give(written));
+                        }),
+                    );
+                }
                 Effect::ClipboardRead(reply) => driver.clipboard_read(reply, &self.waker),
                 Effect::FileDialog { request, reply } => driver.file_dialog(request, reply, &self.waker),
                 Effect::Ask { question, reply } => driver.ask(question, reply, &self.waker),
