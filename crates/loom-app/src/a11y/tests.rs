@@ -4287,9 +4287,11 @@ fn one_change_in_preferences_sends_only_what_changed() {
     ui.reader_starts();
     let _ = sent(&mut ui);
     let on = ui.app().rig.store.saved().show_activity;
+    let last_sent = ui.app().alerts.status().to_string();
     let _ = ui
         .app_mut()
         .send(Message::Preferences(crate::settings::Message::Activity(!on)));
+    assert_ne!(ui.app().alerts.status(), last_sent, "the status line changed");
     let changes = sent(&mut ui);
     assert_eq!(changes.len(), 1, "one update: {changes:?}");
     let changes = &changes[0];
@@ -4306,7 +4308,7 @@ fn one_change_in_preferences_sends_only_what_changed() {
     for node in others {
         assert_eq!(node.role(), accesskit::Role::Status, "only the status line: {node:?}");
         assert!(node.is_hidden(), "{node:?}");
-        assert_ne!(node.value(), Some(ui.app().alerts.status()), "it keeps its last value");
+        assert_eq!(node.value(), Some(last_sent.as_str()), "it keeps its last value");
     }
 }
 

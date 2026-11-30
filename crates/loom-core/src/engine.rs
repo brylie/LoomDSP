@@ -749,6 +749,11 @@ impl Engine {
     }
 
     fn apply_commands(&mut self) {
+        // Taken before the queue: the controller sends its edits and then
+        // sets the request, so every edit sent before this press is in the
+        // queue now and applies first (panic.md, rule 1). A request set
+        // after this point waits for the next buffer, behind its edits.
+        let panic_requested = self.panic_request.swap(false, Ordering::Acquire);
         let mut drained = false;
         while let Ok(command) = self.commands.pop() {
             drained = true;
@@ -960,9 +965,8 @@ impl Engine {
         if drained {
             self.stats.command_drains.fetch_add(1, Ordering::Release);
         }
-        // After the queue, so edits sent before the press apply first, and
-        // in this buffer, as a command would (panic.md, rule 1).
-        if self.panic_request.swap(false, Ordering::Acquire) {
+        // After the queue, in this buffer, as a command would.
+        if panic_requested {
             self.start_panic();
         }
         // After the whole batch, so several changes act as one (rule 9).
