@@ -130,26 +130,11 @@ impl Style {
         }
     }
 
-    /// A clock mark's colour on a transport input: the module's `accent`
-    /// mixed toward the dim text by `canvas.clock_mark_mix`, at
-    /// `canvas.clock_mark_alpha` (panels.md, Clock mark on transport
-    /// inputs). #944 replaces it with the dim text.
-    pub fn clock_mark(&self, accent: Color) -> Color {
-        let mixed = mix(accent, self.surfaces.text_dim, self.canvas.clock_mark_mix);
-        with_alpha(mixed, self.canvas.clock_mark_alpha)
-    }
-
     /// A turned-off assignment's colour: the assignment colour at
     /// `canvas.assignment_off_alpha` of its alpha.
     pub fn assignment_off(&self) -> Color {
         let on = self.roles.assignment;
         with_alpha(on, on.a * self.canvas.assignment_off_alpha)
-    }
-
-    /// A family `accent` mixed toward the text by `canvas.family_tint_mix`:
-    /// a meter bar from zero and a shape preview's line. #944 removes it.
-    pub fn family_tint(&self, accent: Color) -> Color {
-        mix(accent, self.surfaces.text, self.canvas.family_tint_mix)
     }
 
     /// A scope's bright trace: light on mixed toward the text.

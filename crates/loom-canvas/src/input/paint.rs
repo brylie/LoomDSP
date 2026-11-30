@@ -55,6 +55,48 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// Paints each tile's header icon before its name, in `icons.colour`,
+    /// while the icon is at least `canvas.detail.icon` across on screen,
+    /// whatever the title does: zoomed out, its shape is the last cue to a
+    /// module's family that stays readable (visual-system.md, Family
+    /// icons, How an icon is drawn).
+    fn paint_header_icons(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn Painter) {
+        let zoom = state.camera.zoom;
+        if self.style.icons.header * zoom < self.style.canvas.detail.icon {
+            return;
+        }
+        let visible = state.camera.visible(bounds.size());
+        for module in self.scene.modules() {
+            let tile = module.bounds();
+            if !tile.intersects(visible) {
+                continue;
+            }
+            let (Some(name), Some(rect)) = (module.icon, tile_text::header_icon(module, self.style)) else {
+                continue;
+            };
+            let Some((stroke, fill)) = self.style.icon(name) else {
+                continue;
+            };
+            let at = state.camera.to_screen(rect.position());
+            let screen_tile = Rect::new(state.camera.to_screen(tile.position()), tile.size() * zoom);
+            let Some(clip) = Rect::new(
+                Point::new(bounds.x + screen_tile.x, bounds.y + screen_tile.y),
+                screen_tile.size(),
+            )
+            .intersection(bounds) else {
+                continue;
+            };
+            painter.icon(&loom_ui::paint::IconRun {
+                icon: loom_ui::paint::VectorIcon { stroke, fill },
+                grid: loom_style::Icons::GRID,
+                rect: Rect::new(Point::new(bounds.x + at.x, bounds.y + at.y), rect.size() * zoom),
+                stroke: self.style.icons.stroke,
+                colour: self.style.icons.colour,
+                clip,
+            });
+        }
+    }
+
     /// Paints the text on the tiles and in the badges, at the size the
     /// zoom gives it. Text too small to read is left out (panels.md, Level
     /// of detail).
@@ -63,6 +105,7 @@ impl CanvasModel<'_> {
         // Quantise sizes so zooming does not create a new text layout every
         // frame for every label.
         let quantise = |size: f32| (size * 2.0).round() / 2.0;
+        self.paint_header_icons(state, bounds, painter);
         let title_px = quantise(TITLE_SIZE * zoom);
         if title_px < TITLE_MIN_PX {
             return;

@@ -32,7 +32,7 @@ fn a_knob_reads_by_name_role_and_number() {
 
     // Two Envelope tiles: one found by its UI ID scopes the name inside it.
     let second = tree.node_by_id(&crate::a11y::tree::tile_id(7));
-    assert_eq!(second.name(), Some("Envelope 7"));
+    assert_eq!(second.name(), Some("Envelope 7, Modulation"));
     let attack = second.node("Attack").number().expect("a knob has a number");
     assert!((attack - 0.005).abs() < 1e-6, "the second envelope's Attack: {attack}");
     assert!(tree.names().iter().filter(|name| *name == "Attack").count() == 2);
@@ -52,7 +52,7 @@ fn a_name_that_repeats_panics_and_lists_the_matches() {
 #[should_panic(expected = r#"no shown node named "Wobble""#)]
 fn a_missing_name_panics() {
     let mut ui = Ui::open("subtractive.ron");
-    let _ = ui.a11y_tree().path(&["SVF", "Wobble"]);
+    let _ = ui.a11y_tree().path(&["SVF, Filters and effects", "Wobble"]);
 }
 
 /// Increment on a knob moves its parameter, and the tree reads the new
@@ -77,7 +77,7 @@ fn set_value_sets_a_knob_and_a_field() {
     let mut ui = Ui::open("subtractive.ron");
     ui.a11y_set_value(&cutoff_id(), 1000.0);
     assert_eq!(param(&ui, 4, "cutoff"), 1000.0);
-    ui.a11y_action("SVF", Action::Click);
+    ui.a11y_action("SVF, Filters and effects", Action::Click);
     ui.a11y_set_value("Cutoff value", "2000");
     assert_eq!(param(&ui, 4, "cutoff"), 2000.0);
 }
@@ -102,7 +102,7 @@ fn nothing_inside_a_covered_tile_is_found() {
     ui.a11y_action("Add module", Action::Click);
     let tree = ui.a11y_tree();
     let tile = tree.node_by_id(&crate::a11y::tree::tile_id(4));
-    assert_eq!(tile.name(), Some("SVF"));
+    assert_eq!(tile.name(), Some("SVF, Filters and effects"));
     assert!(tile.children().is_empty(), "the tile's knobs are covered too");
 }
 
@@ -111,6 +111,28 @@ fn nothing_inside_a_covered_tile_is_found() {
 #[test]
 fn show_context_menu_opens_a_tiles_menu() {
     let mut ui = Ui::open("subtractive.ron");
-    ui.a11y_action("SVF", Action::ShowContextMenu);
+    ui.a11y_action("SVF, Filters and effects", Action::ShowContextMenu);
     assert_eq!(ui.app().overlays.tile_menu().map(|(module, _)| module), Some(4));
+}
+
+/// A tile's accessible name ends with its family word, since the header's
+/// icon is decorative and has no node: "SVF, Filters and effects"; a
+/// sub-patch's says "Sub-patch" (visual-system.md, Family icons;
+/// criterion 953).
+#[test]
+fn a_tiles_name_says_its_family() {
+    let mut ui = Ui::open("subtractive.ron");
+    let tree = ui.a11y_tree();
+    let svf = tree.node_by_id(&crate::a11y::tree::tile_id(4));
+    assert_eq!(svf.name(), Some("SVF, Filters and effects"));
+    let saw = tree.node_by_id(&crate::a11y::tree::tile_id(3));
+    assert_eq!(saw.name(), Some("Saw, Sources"));
+    let mut nested = Ui::open("nested-subtractive.ron");
+    let tree = nested.a11y_tree();
+    let sub = tree.node_by_id(&crate::a11y::tree::tile_id(2));
+    assert!(
+        sub.name().is_some_and(|name| name.ends_with(", Sub-patch")),
+        "{:?}",
+        sub.name()
+    );
 }

@@ -241,7 +241,7 @@ fn no_built_in_radio_option_is_cut() {
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
-            accent: family_colour(d.family),
+            icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d
                 .inputs
@@ -283,8 +283,10 @@ fn every_select_choice_fits_its_box() {
     }
 }
 
-/// A tile's header takes its family's colour, and its hover text names
-/// the family first and the type ID as the name (ADR-0029).
+/// A tile's header names its family's icon, not a colour, and its hover
+/// text names the family first and the type ID as the name (ADR-0029,
+/// ADR-0052; the header's fill is the same for every family, which the
+/// canvas's `every_header_is_neutral` checks).
 #[test]
 fn headers_show_their_family() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
@@ -299,7 +301,7 @@ fn headers_show_their_family() {
     }
     let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
     for (tile, (kind, family)) in scene.modules().iter().zip(cases) {
-        assert_eq!(tile.accent, family_colour(family), "{kind}");
+        assert_eq!(tile.icon, Some(family.icon()), "{kind}");
         assert!(
             tile.hover.description.starts_with(&format!("{}. ", family.label())),
             "{kind}"
@@ -323,7 +325,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
-            accent: family_colour(d.family),
+            icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d
                 .inputs
@@ -1135,7 +1137,7 @@ fn each_signal_type_takes_its_role_colour() {
         assert_eq!(signal_role(signal), role, "{signal:?}");
         assert_eq!(DARK.signal(signal_role(signal)), colour, "{signal:?}");
     }
-    let hex = |c: Color| {
+    let hex = |c: loom_ui_core::Color| {
         let byte = |v: f32| (v * 255.0).round() as u8;
         [byte(c.r), byte(c.g), byte(c.b)]
     };

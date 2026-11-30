@@ -56,7 +56,7 @@ fn scene_with_ports(widgets: Vec<WidgetView>, hover: HoverText) -> Scene {
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
-            accent: Color::BLACK,
+            icon: None,
             position: Point::new(40.0, 40.0),
             inputs: vec![port("in")],
             outputs: vec![port("out")],
@@ -592,4 +592,75 @@ fn the_canvas_painter_measures_inside_a_layer_without_a_borrow_clash() {
     assert!(!list.is_empty());
     // The text is free again once painting ends.
     assert!(text.try_borrow_mut().is_ok());
+}
+
+/// A tile's family icon is painted before its name, in the icon colour,
+/// with the 1.5 px stroke at every zoom; while it is at least
+/// `canvas.detail.icon` across on screen, and not below, whatever the
+/// title does (visual-system.md, Family icons; criterion 956's own edge).
+#[test]
+fn the_header_icon_shows_before_the_name_down_to_its_edge() {
+    let style = loom_style::DARK;
+    let mut scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let module = scene.modules()[0].clone();
+    scene = Scene::new(
+        vec![ModuleView {
+            icon: Some("sources"),
+            ..module
+        }],
+        Vec::new(),
+    );
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let at = |zoom: f32| {
+        let input = still(
+            &model,
+            Still {
+                camera: Camera {
+                    origin: Point::ORIGIN,
+                    zoom,
+                },
+                ..Still::default()
+            },
+        );
+        painted(&model, &input)
+    };
+    let edge = style.canvas.detail.icon / style.icons.header;
+    let close = at(1.0);
+    let icons: Vec<_> = close
+        .painted
+        .iter()
+        .filter_map(|piece| match piece {
+            Painted::Icon(run) => Some(*run),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(icons.len(), 1, "one icon on the header");
+    let icon = icons[0];
+    assert_eq!(icon.icon.stroke, style.icons.sources.0);
+    assert_eq!(icon.colour, style.icons.colour);
+    assert_eq!(icon.stroke, style.icons.stroke);
+    assert_eq!(icon.rect.width, style.icons.header, "16 at 100% zoom");
+    let title = close
+        .painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Text { text, run } if text == "Osc" => Some(*run),
+            _ => None,
+        })
+        .expect("the title");
+    assert!(
+        icon.rect.x + icon.rect.width < title.anchor.x,
+        "before the name: {icon:?} {title:?}"
+    );
+    let just_above = at(edge * 1.01);
+    assert!(
+        just_above.painted.iter().any(|p| matches!(p, Painted::Icon(_))),
+        "at its edge"
+    );
+    let below = at(edge * 0.99);
+    assert!(
+        !below.painted.iter().any(|p| matches!(p, Painted::Icon(_))),
+        "under its edge"
+    );
 }

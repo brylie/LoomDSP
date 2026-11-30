@@ -1,7 +1,7 @@
 //! The canvas's own marks and mixes.
 
 use super::{hex, hexa};
-use crate::{Canvas, Controls, FocusShape, Hover, Jack, Knob, Map, Ring, Selection};
+use crate::{Canvas, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map, Ring, Selection};
 use loom_ui_core::Color;
 
 /// The dark theme's canvas marks.
@@ -18,10 +18,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
     port_hover: Color::WHITE,
     cable_dim: 0.4,
     veil: 0.6,
-    clock_mark_mix: 0.5,
-    clock_mark_alpha: 0.8,
     assignment_off_alpha: 0.4,
-    family_tint_mix: 0.55,
     trace_bright_mix: 0.5,
     trace_dim_mix: 0.7,
     grid_dot_spacing: 24.0,
@@ -70,6 +67,15 @@ pub(crate) const CANVAS: Canvas = Canvas {
         range_press_outside: 3.0,
         lift: 1.0,
     },
+    clock_mark: ClockMark {
+        long: 3.5,
+        short: 2.5,
+        hand: 1.5,
+        dot: 2.1,
+    },
+    detail: Detail { icon: 8.0 },
+    header_pad: 7.0,
+    header_icon_gap: 4.0,
     controls: Controls {
         live_dot: 2.25,
         modulation_dot: 2.5,
@@ -156,6 +162,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         radius: 4.0,
         border: 1.0,
         tile_radius: 1.0,
+        tile_edge: 1.0,
         loop_mark: 4.0,
         view_edge: 1.0,
         line: 1.25,

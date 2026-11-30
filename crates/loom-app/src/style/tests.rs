@@ -852,7 +852,6 @@ fn the_canvas_mixes_live_in_the_definition() {
     }
     let style = loom_style::DARK;
     assert_eq!(style.canvas.cable_dim, 0.4);
-    assert_eq!(style.canvas.clock_mark_alpha, 0.8);
     assert_eq!(style.canvas.assignment_off_alpha, 0.4);
 }
 

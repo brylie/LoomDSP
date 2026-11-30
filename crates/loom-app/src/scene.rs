@@ -12,7 +12,7 @@ use loom_core::{
 };
 use loom_patch::{Direction, End, Hierarchy, ModulePath, Tile};
 use loom_style::SignalRole;
-use loom_ui_core::{Color, Point};
+use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Segments across a result preview. About one world unit per segment on a
@@ -105,10 +105,21 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
     }
 }
 
-/// Header colour of a module's family, from the shared palette
-/// (ADR-0029, visual-system.md, Module families).
-pub fn family_colour(family: loom_core::Family) -> Color {
-    crate::canvas::canvas_style().swatch(family.index())
+/// The name of the sub-patch's icon, a box inside a box: a sub-patch has
+/// no family, so the app names it (visual-system.md, Family icons).
+pub const SUB_PATCH_ICON: &str = "sub_patch";
+
+/// The word for the family an icon stands for: the family's name, or
+/// "Sub-patch". The word a screen reader hears beside the icon, which is
+/// decorative (visual-system.md, Family icons).
+pub fn family_word(icon: &str) -> Option<&'static str> {
+    if icon == SUB_PATCH_ICON {
+        return Some("Sub-patch");
+    }
+    loom_core::Family::ALL
+        .into_iter()
+        .find(|family| family.icon() == icon)
+        .map(loom_core::Family::label)
 }
 
 fn port_view(spec: &PortSpec, width: loom_core::Width) -> PortView {
@@ -197,7 +208,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
-                WidgetKind::Shape { width, .. } => WidgetViewKind::Shape { width },
+                WidgetKind::Shape { width, .. } => WidgetViewKind::Shape {
+                    width,
+                    signal: d
+                        .outputs
+                        .iter()
+                        .find(|port| port.name == w.bind())
+                        .map(|port| signal_role(port.signal)),
+                },
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, spec.as_ref())
@@ -1223,7 +1241,8 @@ pub fn build_with_clock(
                 } else {
                     names.module(id)
                 },
-                accent: family_colour(d.family),
+                // A module missing from this build has no family to show.
+                icon: node.unknown.is_none().then(|| d.family.icon()),
                 // The header's hover text: family first, so colour is
                 // never the only cue (ADR-0029), and the type ID as the name.
                 hover: loom_canvas::HoverText {
@@ -1311,7 +1330,6 @@ pub fn build_with_clock(
         port
     };
     let place = |id: ModuleId| positions.get(&id.0).map_or(Point::ORIGIN, |&(x, y)| Point::new(x, y));
-    let structure = family_colour(loom_core::Family::Interface);
     for (id, tile) in hierarchy.structural_tiles(level) {
         let lid = hierarchy.path_of(id).last();
         let view = match tile {
@@ -1327,7 +1345,7 @@ pub fn build_with_clock(
                         note: None,
                         connection: None,
                     },
-                    accent: structure,
+                    icon: Some(SUB_PATCH_ICON),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -1380,7 +1398,7 @@ pub fn build_with_clock(
                         note: None,
                         connection: None,
                     },
-                    accent: d.map_or(structure, |d| family_colour(d.family)),
+                    icon: Some(d.map_or(loom_core::Family::Interface, |d| d.family).icon()),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -1474,7 +1492,9 @@ pub fn build_with_clock(
                         note: None,
                         connection: None,
                     },
-                    accent: part_node.map_or(structure, |node| family_colour(node.descriptor.family)),
+                    // A filled slot shows its part's family; an empty one
+                    // has none to show.
+                    icon: part_node.map(|node| node.descriptor.family.icon()),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,

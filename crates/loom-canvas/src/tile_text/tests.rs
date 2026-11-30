@@ -1,6 +1,5 @@
 use super::*;
 use crate::scene::{HoverText, PanelView, PortShape, PortView, Scene, WidgetView};
-use loom_ui_core::Color;
 
 fn port(label: &str) -> PortView {
     PortView {
@@ -33,7 +32,7 @@ fn module() -> ModuleView {
         id: 1,
         title: "Filter".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(24.0, 36.0),
         inputs: vec![port("In"), port("Cutoff")],
         outputs: vec![port("Lowpass"), port("Bandpass")],

@@ -82,18 +82,33 @@ impl TextItem<'_> {
     }
 }
 
+/// Where a tile's header icon goes, in world units: before the module
+/// name, centred on the header, `icons.header` across at 100% zoom. `None`
+/// for a tile with no icon (visual-system.md, Family icons).
+pub fn header_icon(module: &ModuleView, style: &Style) -> Option<Rect> {
+    module.icon?;
+    let tile = module.bounds();
+    let side = style.icons.header;
+    Some(Rect::new(
+        Point::new(tile.x + style.canvas.header_pad, tile.y + (HEADER - side) * 0.5),
+        Size::new(side, side),
+    ))
+}
+
 /// Calls `f` with every piece of text on a module's tile, in drawing order:
 /// title, port labels, then panel text.
 pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(TextItem<'a>)) {
     let tile = module.bounds();
-    let pad = 7.0;
+    let pad = style.canvas.header_pad;
+    // The name follows the header's icon, when the tile has one.
+    let before = header_icon(module, style).map_or(0.0, |icon| icon.width + style.canvas.header_icon_gap);
     f(TextItem {
         kind: TextKind::Title,
         content: Cow::Borrowed(&module.title),
-        anchor: Point::new(tile.x + pad, tile.y + HEADER * 0.5),
+        anchor: Point::new(tile.x + pad + before, tile.y + HEADER * 0.5),
         align: Align::Left,
         size: TITLE_SIZE,
-        width: module.width() - 2.0 * pad,
+        width: module.width() - 2.0 * pad - before,
     });
 
     if module.unknown {

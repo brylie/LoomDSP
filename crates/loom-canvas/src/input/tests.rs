@@ -54,7 +54,7 @@ fn module(id: u32, x: f32) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
         outputs: vec![port()],
@@ -4764,6 +4764,42 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
     };
     assert_eq!(paint(&graph, 1), 1);
     assert_eq!(paint(&MapGraph::default(), 2), 0);
+}
+
+/// The map's miniature tiles take the tile colour with its edge, the same
+/// for every family: no family has a colour (visual-system.md, What stays
+/// of the family colours).
+#[test]
+fn the_maps_tiles_take_the_tile_colour_and_its_edge() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let style = loom_style::DARK;
+    let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], Vec::new());
+    let selection = BTreeSet::new();
+    let state = CanvasInput::default();
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let graph = MapGraph::default();
+    let mut recorder = Recorder::default();
+    let mut model = CanvasModel::new(&scene, &selection);
+    model.map = Some(MapView {
+        graph: &graph,
+        generation: 1,
+        auto: false,
+        text_size: 12.0,
+    });
+    model.paint_map(&state, bounds, &mut recorder);
+    let tiles: Vec<_> = recorder
+        .painted
+        .iter()
+        .filter_map(|piece| match piece {
+            Painted::Quad(quad) if quad.fill == style.surfaces.tile => Some(*quad),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tiles.len(), 2, "one per tile");
+    for tile in tiles {
+        assert_eq!(tile.border, style.surfaces.tile_edge);
+        assert_eq!(tile.border_width, style.canvas.map.tile_edge);
+    }
 }
 
 /// The measuring animation runs on animation frames: each frame moves the

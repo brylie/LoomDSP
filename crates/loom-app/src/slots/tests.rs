@@ -909,7 +909,10 @@ fn swapping_a_part_makes_its_controls_new_elements() {
         let (tile_node, tile_built) = update
             .nodes
             .iter()
-            .find(|(_, n)| n.role() == accesskit::Role::Group && n.label() == Some(tile.title.as_str()))
+            .find(|(_, n)| {
+                n.role() == accesskit::Role::Group
+                    && n.label().is_some_and(|label| label.starts_with(tile.title.as_str()))
+            })
             .expect("the slot tile's node");
         let index = (0..tile.widgets.len())
             .find(|i| ids.get(slot, *i).is_some_and(|id| id.to_string().ends_with("/cutoff")))

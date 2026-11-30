@@ -19,9 +19,9 @@
 # Each line: <issue> <path> <count>
 
 ## #945: the tile, its text, its rows, and the level of detail
-# gpu.rs: #944 lowers it (the header); #945 moves the tile's radius, its
+# gpu.rs: #944 lowered it (the clock mark); #945 moves the tile's radius, its
 # edge, and the cable widths.
-945 crates/loom-canvas/src/gpu.rs 5
+945 crates/loom-canvas/src/gpu.rs 4
 # input.rs: the level-of-detail thresholds and the select popup's sizes.
 945 crates/loom-canvas/src/input.rs 4
 # input/overlay.rs: #945 moves the port row's marks and what is left: the

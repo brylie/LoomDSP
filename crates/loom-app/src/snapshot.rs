@@ -225,6 +225,13 @@ impl From<loom_ui_core::Rect> for Rect {
 pub struct Tile {
     pub id: u32,
     pub title: String,
+    /// The icon on its header (`icons.<name>`), and the family word it
+    /// stands for, which the tile's accessible name ends with. Left out
+    /// for a tile with no family (visual-system.md, Family icons).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<&'static str>,
     /// What a screen reader says of the tile beyond its title: a slot's
     /// hover description, such as `Slot for Filter. No part. …`, so an
     /// empty slot's note is not only in pointer hover text (sub-patches.md,
@@ -675,6 +682,8 @@ impl App {
                 Tile {
                     id: m.id,
                     title: m.title.clone(),
+                    icon: m.icon,
+                    family: m.icon.and_then(crate::scene::family_word),
                     description: self
                         .session
                         .hierarchy

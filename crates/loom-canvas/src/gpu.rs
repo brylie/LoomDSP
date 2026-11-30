@@ -2,7 +2,7 @@
 
 use crate::camera::Camera;
 use crate::controls::ControlGeometry;
-use crate::scene::{CLOCK_MARK_RADIUS, ModuleView, PortShape, Scene};
+use crate::scene::{ModuleView, PortShape, Scene};
 use crate::stats::{self, Counter};
 use crate::tile_text::{self, TextKind};
 use crate::trace::{Segment, TraceGeometry};
@@ -367,14 +367,17 @@ impl Geometry {
                 }
             }
             // Header: a rounded strip, then a square strip over its lower
-            // half so only the top corners are round.
+            // half so only the top corners are round. Its fill is neutral,
+            // the same for every family: a family shows by its icon and
+            // name (visual-system.md, Module families).
             let header = Rect::new(module.position, Size::new(module.width(), crate::scene::HEADER));
-            shapes.push(Shape::new(header, TILE_RADIUS, module.accent, Color::TRANSPARENT, 0.0));
+            let fill = style.surfaces.header;
+            shapes.push(Shape::new(header, TILE_RADIUS, fill, Color::TRANSPARENT, 0.0));
             let lower = Rect::new(
                 Point::new(header.x, header.y + header.height * 0.5),
                 Size::new(header.width, header.height * 0.5),
             );
-            shapes.push(Shape::new(lower, 0.0, module.accent, Color::TRANSPARENT, 0.0));
+            shapes.push(Shape::new(lower, 0.0, fill, Color::TRANSPARENT, 0.0));
 
             let module_ports = module
                 .inputs
@@ -503,30 +506,30 @@ impl Geometry {
 }
 
 /// Adds the clock mark of each input of `module` that follows the
-/// transport: a ring with two short hands to `marks`, and the plain dot
-/// that stands in for it at middle zoom to `dots`.
+/// transport: two hands from its centre, with no ring, to `marks`, since
+/// the ring with a hand is the Phase jack; and the plain dot that stands
+/// in for it at middle zoom to `dots`. Both in the dim text, which no
+/// family colours (visual-system.md, What stays of the family colours).
 fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>, dots: &mut Vec<Shape>) {
-    let colour = style.clock_mark(module.accent);
-    let r = CLOCK_MARK_RADIUS;
+    let colour = style.surfaces.text_dim;
+    let mark = &style.canvas.clock_mark;
+    let half = mark.hand * 0.5;
     for index in 0..module.inputs.len() {
         let Some(c) = module.clock_mark_centre(index) else {
             continue;
         };
-        let ring = Rect::new(Point::new(c.x - r, c.y - r), Size::new(2.0 * r, 2.0 * r));
-        marks.push(Shape::new(ring, r, Color::TRANSPARENT, colour, 1.0));
-        // Hands from the centre: a long one up, a short one to the right.
-        let hand = 0.9;
+        // A long hand up and a short one to the right, round at their ends.
         let up = Rect::new(
-            Point::new(c.x - hand * 0.5, c.y - r * 0.7),
-            Size::new(hand, r * 0.7 + hand * 0.5),
+            Point::new(c.x - half, c.y - mark.long),
+            Size::new(mark.hand, mark.long + half),
         );
         let right = Rect::new(
-            Point::new(c.x - hand * 0.5, c.y - hand * 0.5),
-            Size::new(r * 0.5 + hand * 0.5, hand),
+            Point::new(c.x - half, c.y - half),
+            Size::new(mark.short + half, mark.hand),
         );
-        marks.push(Shape::new(up, hand * 0.5, colour, Color::TRANSPARENT, 0.0));
-        marks.push(Shape::new(right, hand * 0.5, colour, Color::TRANSPARENT, 0.0));
-        let d = r * 0.6;
+        marks.push(Shape::new(up, half, colour, Color::TRANSPARENT, 0.0));
+        marks.push(Shape::new(right, half, colour, Color::TRANSPARENT, 0.0));
+        let d = mark.dot;
         let dot = Rect::new(Point::new(c.x - d, c.y - d), Size::new(2.0 * d, 2.0 * d));
         dots.push(Shape::new(dot, d, colour, Color::TRANSPARENT, 0.0));
     }

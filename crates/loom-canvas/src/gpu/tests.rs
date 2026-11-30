@@ -82,7 +82,7 @@ fn builds_one_instance_per_item() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(), port()],
         outputs: vec![port()],
@@ -134,7 +134,7 @@ fn a_badge_is_one_shape_with_the_markers() {
         id: 1,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: vec![],
         outputs: vec![port(), port()],
@@ -156,7 +156,7 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
         id: 1,
         title: "Saw".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: vec![port()],
         outputs: vec![port()],
@@ -211,7 +211,7 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
         id: 1,
         title: "LFO".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::rgb8(0x5A, 0x4A, 0x82),
+        icon: Some("modulation"),
         position: Point::ORIGIN,
         inputs,
         outputs: vec![port()],
@@ -222,14 +222,23 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
     let plain = build(module(vec![port(), port()]));
     let marked = build(module(vec![port(), followed]));
     assert_eq!((plain.clock_marks, plain.clock_dots), (0, 0));
-    assert_eq!((marked.clock_marks, marked.clock_dots), (3, 1));
-    assert_eq!(marked.shapes.len(), plain.shapes.len() + 4);
-    // Close up: only the mark's three shapes, a ring first.
+    assert_eq!((marked.clock_marks, marked.clock_dots), (2, 1));
+    assert_eq!(marked.shapes.len(), plain.shapes.len() + 3);
+    // Close up: only the mark's two hands, filled in the dim text, with
+    // no ring, since the ring with a hand is the Phase jack (criterion
+    // 942), and at least a mark wide.
     let close = marked.bars(false, false);
-    assert_eq!(close.len(), 3);
+    assert_eq!(close.len(), 2);
+    for hand in &marked.shapes[close.start as usize..close.end as usize] {
+        assert_eq!(hand.fill(), packed(style.surfaces.text_dim));
+        assert_eq!(hand.border_width(), 0.0, "no ring");
+        let [_, _, w, h] = hand.rect();
+        assert!(
+            w.min(h) >= loom_style::floors::MARK_WIDTH - 0.01,
+            "a hand is a mark: {w} by {h}"
+        );
+    }
     let ring = &marked.shapes[close.start as usize];
-    assert_eq!(ring.fill(), packed(Color::TRANSPARENT));
-    assert!(ring.border_width() > 0.0);
     // Middle: the dot, then the same bars as without the mark.
     let middle = marked.bars(true, false);
     assert_eq!(middle.len(), plain.bars(true, false).len() + 1);
@@ -261,7 +270,7 @@ fn a_box_text_bar_has_its_own_range() {
         id: 1,
         title: "M".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: Vec::new(),
         outputs: Vec::new(),
@@ -480,7 +489,7 @@ fn the_scene_draws_patched_jacks_filled() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![shaped(PortShape::Diamond, loom_style::SignalRole::Modulation)],
         outputs: vec![shaped(PortShape::Pill, loom_style::SignalRole::Pitch)],
@@ -535,4 +544,38 @@ fn the_scene_draws_patched_jacks_filled() {
     assert_eq!(unknown.fill()[3], 0.0);
     assert_eq!(unknown.rect()[2], style.canvas.jack.circle);
     assert_eq!(unknown.angle(), 0.0, "a circle");
+}
+
+/// Every header has the same neutral fill, whatever its family: the
+/// header's two shapes take `surfaces.header` for a Sources tile and an
+/// Interface tile alike (rule 6 of Signal colours and shapes; criterion
+/// "A tile's header is neutral").
+#[test]
+fn every_header_is_neutral() {
+    let style = loom_style::DARK;
+    let module = |id, icon| ModuleView {
+        size: None,
+        unknown: false,
+        id,
+        title: "Tile".into(),
+        hover: crate::scene::HoverText::default(),
+        icon,
+        position: Point::new(id as f32 * 300.0, 0.0),
+        inputs: vec![port()],
+        outputs: vec![port()],
+        panel: Default::default(),
+    };
+    let geometry = |icon| Geometry::build(&Scene::new(vec![module(1, icon)], Vec::new()), &style);
+    let fills = |g: &Geometry| -> Vec<[f32; 4]> {
+        g.shapes
+            .iter()
+            .filter(|shape| shape.rect()[1] == 0.0 && shape.rect()[3] <= crate::scene::HEADER)
+            .map(Shape::fill)
+            .collect()
+    };
+    let sources = fills(&geometry(Some("sources")));
+    let interface = fills(&geometry(Some("interface")));
+    assert!(!sources.is_empty(), "the header is drawn");
+    assert_eq!(sources, interface, "the same for every family");
+    assert!(sources.iter().all(|fill| *fill == packed(style.surfaces.header)));
 }
