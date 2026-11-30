@@ -315,6 +315,7 @@ pub fn world_bounds(scene: &Scene, values: &PanelValues, part: Part) -> Result<l
                 rect,
                 values.part_position(module, widget, control),
                 control,
+                crate::canvas::canvas_style(),
             )
         })
     {

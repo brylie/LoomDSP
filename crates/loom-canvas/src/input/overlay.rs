@@ -307,7 +307,9 @@ impl CanvasModel<'_> {
                     let part = state.cursor.map(|world| self.drop_part(module, widget, world));
                     let gap = p.canvas.drop_target_gap * px;
                     let ring = match (&view.kind, part) {
-                        (WidgetViewKind::XyPad { .. }, Some(part)) => xy_edge_ring(xy_area(rect), part).expand(gap),
+                        (WidgetViewKind::XyPad { .. }, Some(part)) => {
+                            xy_edge_ring(xy_area(rect, p), part, p).expand(gap)
+                        }
                         (WidgetViewKind::Range { vertical, .. }, Some(part)) => {
                             let at = self.part_position(module, widget, part);
                             range_handle(rect, *vertical, at).expand(gap)

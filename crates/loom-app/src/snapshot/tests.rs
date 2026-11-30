@@ -50,11 +50,11 @@ fn a_dump_shows_the_focused_value_in_place_of_the_caption() {
         .find(|(_, w)| w.label == "Cutoff")
         .unwrap();
     let module = app.session.scene.module(4).unwrap();
-    loom_canvas::for_each_tile_text(module, |item| {
+    loom_canvas::for_each_tile_text(module, &loom_style::DARK, |item| {
         if item.kind == TextKind::Caption(index) {
             assert_eq!(
                 cutoff.shown.as_deref(),
-                Some(item.fit_value(module, &cutoff.text).as_ref())
+                Some(item.fit_value(module, &loom_style::DARK, &cutoff.text).as_ref())
             );
         }
     });

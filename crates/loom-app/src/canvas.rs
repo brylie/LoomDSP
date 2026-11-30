@@ -569,6 +569,14 @@ impl CustomGpu<App> for CanvasElement {
     }
 }
 
+/// The style the canvas draws with, which the app's own reads of the
+/// canvas's geometry (where a part of a control is, for a screen reader or
+/// a script) take too, so they land where the canvas draws. While there is
+/// one theme it is the compiled dark one, the canvas model's default.
+pub(crate) fn canvas_style() -> &'static loom_style::Style {
+    &loom_style::DARK
+}
+
 /// The cable an output drag shows across the window: from its port to the
 /// pointer, in window logical pixels, with the canvas's zoom.
 #[derive(Debug, Clone, Copy)]

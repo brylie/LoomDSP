@@ -384,10 +384,22 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let found = match piece {
         Piece::Whole => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index),
-        Piece::Main => part_bounds(&detail.kind, core, widget.position, ControlPart::Main),
+        Piece::Main => part_bounds(
+            &detail.kind,
+            core,
+            widget.position,
+            ControlPart::Main,
+            crate::canvas::canvas_style(),
+        ),
         Piece::Second => {
             let position = widget.second.as_ref().map_or(0.0, |second| second.position);
-            part_bounds(&detail.kind, core, position, ControlPart::Second)
+            part_bounds(
+                &detail.kind,
+                core,
+                position,
+                ControlPart::Second,
+                crate::canvas::canvas_style(),
+            )
         }
     }?;
     Some(WorldRect {

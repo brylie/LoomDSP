@@ -321,16 +321,13 @@ impl PatchMap {
         let mut lines = BTreeMap::<_, loom_canvas::MapLine>::new();
         for wire in &structure.cables {
             let key = (wire.from.module, wire.to.module);
-            let map = &loom_style::DARK.canvas.map;
-            let width = if wire.stereo { map.stereo_line } else { map.line };
             let line = lines.entry(key).or_insert(loom_canvas::MapLine {
                 from: key.0,
                 to: key.1,
                 kind: loom_canvas::MapLineKind::Signal(wire.role),
-                width,
-                dash: 0.0,
+                stereo: false,
             });
-            line.width = line.width.max(width);
+            line.stereo |= wire.stereo;
         }
         let drawing = loom_canvas::MapGraph {
             lines: lines
@@ -338,13 +335,10 @@ impl PatchMap {
                 .chain(structure.modulations.iter().map(|assignment| loom_canvas::MapLine {
                     from: assignment.from.module,
                     to: assignment.to,
-                    kind: loom_canvas::MapLineKind::Assignment,
-                    width: loom_style::DARK.canvas.map.line,
-                    dash: if assignment.enabled {
-                        loom_style::DARK.canvas.map.dash
-                    } else {
-                        loom_style::DARK.canvas.map.off_dash
+                    kind: loom_canvas::MapLineKind::Assignment {
+                        enabled: assignment.enabled,
                     },
+                    stereo: false,
                 }))
                 .collect(),
             loops: structure

@@ -105,7 +105,9 @@ impl CanvasModel<'_> {
     pub(super) fn depth_scale(&self, module: u32, widget: usize, part: ControlPart, zoom: f32) -> ValueDrag {
         let rect = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
         match (self.widget_kind(module, widget), rect) {
-            (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => ValueDrag::xy_axis(xy_area(rect), part, zoom),
+            (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => {
+                ValueDrag::xy_axis(xy_area(rect, self.style), part, zoom)
+            }
             _ => self.value_drag(module, widget, zoom),
         }
     }
@@ -115,7 +117,7 @@ impl CanvasModel<'_> {
     pub(super) fn drop_part(&self, module: u32, widget: usize, world: Point) -> ControlPart {
         let rect = self.scene.module(module).and_then(|m| m.widget_bounds(widget));
         match (self.widget_kind(module, widget), rect) {
-            (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => xy_nearest_edge(xy_area(rect), world),
+            (Some(WidgetViewKind::XyPad { .. }), Some(rect)) => xy_nearest_edge(xy_area(rect, self.style), world),
             (Some(WidgetViewKind::Range { vertical, .. }), Some(rect)) => {
                 let (low, high) = (
                     self.part_position(module, widget, ControlPart::Main),
@@ -281,14 +283,14 @@ impl CanvasModel<'_> {
             WidgetViewKind::Knob { .. } => {
                 let d = world - crate::controls::knob_centre(rect);
                 let distance = (d.x * d.x + d.y * d.y).sqrt();
-                (crate::controls::RANGE_RING_INNER..=crate::controls::RANGE_RING_OUTER)
+                crate::controls::range_ring_reach(self.style)
                     .contains(&distance)
                     .then_some(ControlPart::Main)
             }
             WidgetViewKind::Fader { vertical, .. } => {
                 crate::controls::on_fader_bar(rect, *vertical, world).then_some(ControlPart::Main)
             }
-            WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect), world),
+            WidgetViewKind::XyPad { .. } => xy_bar_at(xy_area(rect, self.style), world),
             WidgetViewKind::Range { vertical, .. } => range_bar_at(rect, *vertical, world),
             _ => None,
         }?;

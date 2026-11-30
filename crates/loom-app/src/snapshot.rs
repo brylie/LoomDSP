@@ -391,8 +391,8 @@ impl Cut {
 /// the tile.
 fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<&loom_canvas::LearnView>) -> Cut {
     let mut cut = Cut(Vec::new());
-    loom_canvas::for_each_tile_text(module, |item| {
-        if let Some(shown) = item.caption_replacement(module, active, learn) {
+    loom_canvas::for_each_tile_text(module, &loom_style::DARK, |item| {
+        if let Some(shown) = item.caption_replacement(module, &loom_style::DARK, active, learn) {
             cut.0.push((item.kind, shown.into_owned()));
             return;
         }

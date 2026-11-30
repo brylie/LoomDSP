@@ -10,6 +10,7 @@
 
 use crate::controls::{fader_drawn, knob_centre, knob_drawn, light_centre, number_box, radio_centre, select_box};
 use crate::scene::{CLOCK_MARK_SPACE, GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
+use loom_style::Style;
 use loom_ui::paint::Align;
 use loom_ui_core::{Point, Rect, Size};
 use std::borrow::Cow;
@@ -83,7 +84,7 @@ impl TextItem<'_> {
 
 /// Calls `f` with every piece of text on a module's tile, in drawing order:
 /// title, port labels, then panel text.
-pub fn for_each<'a>(module: &'a ModuleView, mut f: impl FnMut(TextItem<'a>)) {
+pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(TextItem<'a>)) {
     let tile = module.bounds();
     let pad = 7.0;
     f(TextItem {
@@ -111,7 +112,7 @@ pub fn for_each<'a>(module: &'a ModuleView, mut f: impl FnMut(TextItem<'a>)) {
 
     // What the panel draws, so labels can grow only into empty space on
     // their line (panels.md, Labels and hover text; #455).
-    let panel = panel_boxes(module);
+    let panel = panel_boxes(module, style);
 
     let label_width = module.label_width();
     let ports = module
@@ -297,6 +298,7 @@ impl TextItem<'_> {
     pub fn caption_replacement<'text>(
         &self,
         module: &ModuleView,
+        style: &Style,
         active: Option<(usize, &'text str)>,
         learn: Option<&'text crate::LearnView>,
     ) -> Option<Cow<'text, str>> {
@@ -305,17 +307,17 @@ impl TextItem<'_> {
         }
         let (index, value) = active?;
         if self.kind == TextKind::Caption(index) && module.panel.widgets[index].value_replaces_caption() {
-            return Some(self.fit_value(module, value));
+            return Some(self.fit_value(module, style, value));
         }
         None
     }
 
     /// Fits a value to its caption's space. The final positions of other
     /// labels may differ from their panel cells, so use the drawn bounds.
-    pub fn fit_value<'text>(&self, module: &ModuleView, text: &'text str) -> Cow<'text, str> {
+    pub fn fit_value<'text>(&self, module: &ModuleView, style: &Style, text: &'text str) -> Cow<'text, str> {
         let caption = self.bounds();
         let mut width = self.width;
-        for_each(module, |other| {
+        for_each(module, style, |other| {
             if other.kind == self.kind {
                 return;
             }
@@ -374,14 +376,14 @@ struct PanelBox {
 
 /// What every widget on a module's panel draws: its control or display,
 /// its caption, and its radio options.
-fn panel_boxes(module: &ModuleView) -> Vec<PanelBox> {
+fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
     let mut boxes = Vec::new();
     for (owner, widget) in module.panel.widgets.iter().enumerate() {
         let Some(rect) = module.widget_bounds(owner) else {
             continue;
         };
         let drawn = match &widget.kind {
-            WidgetViewKind::Knob { .. } => knob_drawn(rect),
+            WidgetViewKind::Knob { .. } => knob_drawn(rect, style),
             WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical),
             WidgetViewKind::XyPad { .. } => fader_drawn(rect, true),
             WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical),
@@ -480,7 +482,7 @@ const TOUCH: f32 = 1.0;
 /// The port whose label is under a world point. Text is drawn above every
 /// tile, so a label can show over a tile that overlaps its own. Every tile
 /// under the point is searched, topmost first.
-pub fn port_label_at(scene: &crate::scene::Scene, point: Point) -> Option<PortRef> {
+pub fn port_label_at(scene: &crate::scene::Scene, style: &Style, point: Point) -> Option<PortRef> {
     scene
         .modules()
         .iter()
@@ -488,7 +490,7 @@ pub fn port_label_at(scene: &crate::scene::Scene, point: Point) -> Option<PortRe
         .filter(|module| module.bounds().contains(point))
         .find_map(|module| {
             let mut found = None;
-            for_each(module, |item| {
+            for_each(module, style, |item| {
                 if let TextKind::Port(port) = item.kind
                     && item.bounds().contains(point)
                 {

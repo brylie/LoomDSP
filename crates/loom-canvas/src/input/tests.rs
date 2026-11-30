@@ -238,7 +238,7 @@ fn a_control_focused_by_keyboard_has_a_ring_clear_of_its_caption() {
     let ring = overlay.shapes.last().unwrap().rect();
     let module = &scene.modules()[0];
     let mut caption = None;
-    tile_text::for_each(module, |item| {
+    tile_text::for_each(module, &loom_style::DARK, |item| {
         if item.kind == TextKind::Caption(0) {
             caption = Some(item.bounds());
         }
@@ -301,7 +301,7 @@ fn hover_text_is_about_the_port_or_control_under_the_pointer() {
     assert_eq!(canvas.hover_target(&on(Hit::Nothing)), None);
     // On a port's label: the port's hover text (#92).
     let mut label = None;
-    tile_text::for_each(&scene.modules()[0], |item| {
+    tile_text::for_each(&scene.modules()[0], &loom_style::DARK, |item| {
         if item.kind == TextKind::Port(port) {
             label = Some(item.bounds().center());
         }
@@ -356,7 +356,7 @@ fn a_port_label_over_a_header_hovers_as_the_port() {
     let mut below = module(1, 0.0);
     below.panel = panel();
     let mut label = None;
-    tile_text::for_each(&below, |item| {
+    tile_text::for_each(&below, &loom_style::DARK, |item| {
         if item.kind == TextKind::Port(port) {
             label = Some(item.bounds().center());
         }
@@ -389,7 +389,7 @@ fn a_port_label_over_a_light_hovers_as_the_port() {
     };
     let below = module(1, 0.0);
     let mut label = None;
-    tile_text::for_each(&below, |item| {
+    tile_text::for_each(&below, &loom_style::DARK, |item| {
         if item.kind == TextKind::Port(port) {
             label = Some(item.bounds().center());
         }
@@ -3346,7 +3346,7 @@ fn the_range_ring_shows_the_resize_cursor_above_the_cell() {
     let (scene, values) = modulated_scene();
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
     // On the ring, just above the cell: the hit test finds the tile.
-    let (centre, distance) = crate::controls::knob_range_ring(rect);
+    let (centre, distance) = crate::controls::knob_range_ring(rect, &loom_style::DARK);
     let above = Point::new(centre.x, centre.y - distance);
     assert!(above.y < rect.y, "the point should be above the cell");
     let none = BTreeSet::new();
@@ -3811,7 +3811,7 @@ fn hover_text_follows_the_part_under_the_pointer() {
         ..CanvasInput::default()
     };
 
-    let area = xy_area(scene.module(1).unwrap().widget_bounds(0).unwrap());
+    let area = xy_area(scene.module(1).unwrap().widget_bounds(0).unwrap(), &loom_style::DARK);
     let bottom = at(Point::new(area.center_x(), area.y + area.height - 2.0));
     assert_eq!(canvas.hover_target(&bottom), Some(HoverTarget::Control(1, 0)));
     let left = at(Point::new(area.x + 2.0, area.center_y()));
@@ -4727,9 +4727,8 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
         lines: vec![MapLine {
             from: 1,
             to: 2,
-            width: 1.0,
             kind: MapLineKind::Signal(loom_style::SignalRole::Audio),
-            dash: 0.0,
+            stereo: false,
         }],
         ..MapGraph::default()
     };
@@ -5110,4 +5109,65 @@ fn a_press_moves_no_camera_and_a_key_does() {
         "{tabbed:?}"
     );
     assert_ne!(state.camera.origin, origin);
+}
+
+/// A knob's sizes come from the one style the canvas draws with, for the
+/// drawing and for the hit test alike: with a copy of the dark theme whose
+/// range arc is farther out, the arc and the live dot move out together,
+/// and a press on the new arc drags depth while a press on the old one does
+/// not.
+#[test]
+fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
+    let (scene, mut values) = modulated_scene();
+    values.set(
+        2,
+        0,
+        crate::controls::WidgetValue {
+            position: 0.5,
+            modulation: crate::controls::ModulationMark::Range { low: 0.5, high: 0.75 },
+            live: Some(0.6),
+            ..Default::default()
+        },
+    );
+    let mut wide = loom_style::DARK;
+    wide.canvas.knob.range_radius = 15.0;
+    let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    let centre = crate::controls::knob_centre(rect);
+
+    let built = crate::controls::ControlGeometry::build(&scene, &values, &wide);
+    let assignment = loom_ui::paint::packed(wide.roles.assignment);
+    let dot = built
+        .shapes
+        .iter()
+        .find(|s| s.fill() == assignment)
+        .expect("the live dot");
+    let [x, y, w, h] = dot.rect();
+    let d = Point::new(x + w * 0.5, y + h * 0.5) - centre;
+    let from_centre = d.x.hypot(d.y);
+    assert!(
+        (from_centre - 15.0).abs() < 1e-3,
+        "the live dot is on the new arc: {from_centre}"
+    );
+
+    // Just outside the new arc: inside its hit band, and past the dark
+    // theme's.
+    let none = BTreeSet::new();
+    let past = Point::new(centre.x + 17.0, centre.y);
+    let restyled = CanvasModel::new(&scene, &none).values(&values).style(&wide);
+    let dark = CanvasModel::new(&scene, &none).values(&values);
+    assert_eq!(
+        restyled.range_ring_part(2, 0, past),
+        Some(ControlPart::Main),
+        "the new arc takes depth"
+    );
+    assert_eq!(
+        dark.range_ring_part(2, 0, past),
+        None,
+        "the dark theme's arc ends before it"
+    );
+    let (_, reach) = crate::controls::knob_range_ring(rect, &wide);
+    assert!(
+        reach > loom_style::DARK.canvas.knob.range_radius,
+        "scripts aim at the new arc too"
+    );
 }

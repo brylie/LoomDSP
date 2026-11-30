@@ -10,8 +10,7 @@ fn lines_use_one_mark_per_solid_line_or_dash() {
         from: 1,
         to: 2,
         kind: MapLineKind::Signal(loom_style::SignalRole::Audio),
-        width: 1.25,
-        dash: 0.0,
+        stereo: false,
     };
     line_marks(&mut marks, start, end, line, &loom_style::DARK);
     assert_eq!(
@@ -19,13 +18,17 @@ fn lines_use_one_mark_per_solid_line_or_dash() {
         [Segment {
             from: start,
             to: end,
-            width: 1.25,
+            width: loom_style::DARK.canvas.map.line,
             colour: loom_style::DARK.roles.audio
         }]
     );
 
     marks.clear();
-    line_marks(&mut marks, start, end, MapLine { dash: 4.0, ..line }, &loom_style::DARK);
+    let assignment = MapLine {
+        kind: MapLineKind::Assignment { enabled: true },
+        ..line
+    };
+    line_marks(&mut marks, start, end, assignment, &loom_style::DARK);
     assert_eq!(marks.len(), 2);
     assert_eq!(marks[0].from, start);
     assert_eq!(marks[1].to, end);

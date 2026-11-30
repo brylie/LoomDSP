@@ -90,7 +90,7 @@ impl CanvasModel<'_> {
             let active = active
                 .filter(|(id, _)| *id == module.id)
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
-            tile_text::for_each(module, |item| {
+            tile_text::for_each(module, self.style, |item| {
                 let (size, colour) = match item.kind {
                     TextKind::Title => (title_px, self.style.surfaces.text),
                     _ if !show_labels => return,
@@ -141,7 +141,7 @@ impl CanvasModel<'_> {
                     }
                     _ => (label_px, self.style.surfaces.text_dim),
                 };
-                let substitute = item.caption_replacement(module, active, self.learn);
+                let substitute = item.caption_replacement(module, self.style, active, self.learn);
                 painter.text(&one_line(
                     substitute.as_deref().unwrap_or(&item.content),
                     size,

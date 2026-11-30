@@ -177,6 +177,13 @@ impl Cable {
     }
 }
 
+/// The boxes the canvas draws for `scene`'s tiles, jacks, and bars in
+/// `style`, as plain values: what a host's tests and the gallery read to
+/// check a jack's shape, size, and fill without a GPU.
+pub fn scene_shapes(scene: &Scene, style: &Style) -> Vec<Shape> {
+    Geometry::build(scene, style).shapes
+}
+
 /// What a cached build was made from: the generations it keys on and the
 /// style that coloured it (visual-system.md, A new style reaches the GPU).
 /// A cache rebuilds, and the renderer uploads, when its key differs, so a
@@ -418,7 +425,7 @@ impl Geometry {
 
         let (mut captions, mut labels, mut titles, mut values) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for module in scene.modules() {
-            tile_text::for_each(module, |item| {
+            tile_text::for_each(module, style, |item| {
                 let bar = item.bar();
                 if bar.width <= 0.0 {
                     return;

@@ -255,7 +255,7 @@ fn no_built_in_radio_option_is_cut() {
                 .collect(),
             panel: panel_view(d),
         };
-        loom_canvas::for_each_tile_text(&module, |item| {
+        loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
             if matches!(item.kind, loom_canvas::TextKind::Option(..)) {
                 checked += 1;
                 assert!(!item.content.ends_with('…'), "{}: {} is cut", d.id, item.content);
@@ -338,7 +338,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             panel: panel_view(d),
         };
         let mut boxes: Vec<(String, loom_ui_core::Rect)> = Vec::new();
-        loom_canvas::for_each_tile_text(&module, |item| {
+        loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
             if item.content.ends_with('…') {
                 problems.push(format!("{}: {} is cut", d.id, item.content));
             }
@@ -360,7 +360,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             }
             boxes.push((item.content.to_string(), text));
         });
-        loom_canvas::for_each_tile_text(&module, |mut item| {
+        loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |mut item| {
             let loom_canvas::TextKind::Caption(index) = item.kind else {
                 return;
             };
@@ -371,7 +371,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             let caption = item.bounds();
             // An unusually long value exercises the full available width
             // regardless of the parameter's default or a user-defined range.
-            item.content = item.fit_value(&module, "100000000000.0 kHz");
+            item.content = item.fit_value(&module, &loom_style::DARK, "100000000000.0 kHz");
             let value = item.bounds();
             for (name, bounds) in boxes.iter().filter(|(_, bounds)| *bounds != caption) {
                 if value
@@ -1149,5 +1149,96 @@ fn each_signal_type_takes_its_role_colour() {
         for b in &colours[i + 1..] {
             assert_ne!(a, b, "each type its own colour");
         }
+    }
+}
+
+/// Each signal type takes rule 2's jack shape: Audio a circle, Modulation a
+/// diamond, Pitch a pill, Gate a square, and Phase a ring with a hand
+/// (visual-system.md, Signal colours and shapes).
+#[test]
+fn each_signal_type_takes_its_jack_shape() {
+    for (signal, shape) in [
+        (SignalType::Audio, PortShape::Circle),
+        (SignalType::Modulation, PortShape::Diamond),
+        (SignalType::Pitch, PortShape::Pill),
+        (SignalType::Gate, PortShape::Square),
+        (SignalType::Phase, PortShape::PhaseRing),
+    ] {
+        assert_eq!(signal_shape(signal), shape, "{signal:?}");
+    }
+}
+
+/// Every port of an example patch's scene has the shape of its descriptor's
+/// signal type, so a swapped mapping or a port built another way shows; a
+/// port of an unknown module is drawn as a hollow circle in dim text, the
+/// shape and colour of no type (visual-system.md, Jacks).
+#[test]
+fn every_port_draws_its_types_shape() {
+    let mut app = crate::ui_test::open_app("polysynth.ron");
+    let missing = ModuleId(100);
+    app.session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: BTreeMap::new(),
+                ranges: BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    app.commit();
+    let scene = &app.session.scene;
+    let graph = app.session.controller.graph();
+    let mut seen = BTreeSet::new();
+    for module in scene.modules() {
+        let Some(node) = graph.node(ModuleId(module.id)).filter(|_| !module.unknown) else {
+            continue;
+        };
+        let sides = [
+            (
+                &module.inputs,
+                node.descriptor.inputs.iter().map(|p| p.signal).collect::<Vec<_>>(),
+            ),
+            (
+                &module.outputs,
+                node.descriptor.outputs.iter().map(|p| p.signal).collect(),
+            ),
+        ];
+        for (ports, signals) in sides {
+            for (port, signal) in ports.iter().zip(signals) {
+                assert_eq!(port.shape, signal_shape(signal), "module {} {}", module.id, port.label);
+                seen.insert(format!("{:?}", port.shape));
+            }
+        }
+    }
+    assert_eq!(seen.len(), 5, "the patch shows every shape: {seen:?}");
+
+    let style = loom_style::DARK;
+    let unknown = scene.module(missing.0).expect("the unknown module's tile");
+    assert!(unknown.unknown);
+    let geometry = loom_canvas::scene_shapes(scene, &style);
+    for output in [false, true] {
+        let centre = scene
+            .port_position(loom_canvas::PortRef {
+                module: missing.0,
+                output,
+                index: 0,
+            })
+            .unwrap();
+        let jack = geometry
+            .iter()
+            .find(|s| {
+                let [x, y, w, h] = s.rect();
+                (x + w * 0.5 - centre.x).abs() < 1e-3 && (y + h * 0.5 - centre.y).abs() < 1e-3
+            })
+            .expect("a jack at the port");
+        assert_eq!(jack.border(), loom_ui::paint::packed(style.surfaces.text_dim));
+        assert_eq!(jack.fill()[3], 0.0, "hollow");
+        assert_eq!(jack.rect()[2], style.canvas.jack.circle, "a circle's size");
+        assert_eq!(jack.radius(), style.canvas.jack.circle * 0.5, "round");
     }
 }
