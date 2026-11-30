@@ -643,10 +643,8 @@ impl crate::App {
                 self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
             }
             // A screen reader's Focus counts as the keyboard: the tile it
-            // selects shows the focus ring.
-            if first.is_some() {
-                self.focus_by_key = true;
-            }
+            // selects, or the one already selected, shows the focus ring.
+            self.focus_by_key = true;
             return first
                 .map(|module| crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])))
                 .into_iter()

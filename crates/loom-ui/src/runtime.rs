@@ -2550,6 +2550,7 @@ impl<A: App> Runtime<A> {
             customs: Some(&self.customs),
             ids: Some(&self.access.ids),
             focus_waits: self.focus.wanted.is_some(),
+            by_key: self.focus.by_key,
         };
         let effects = self.app.update(message, &cx);
         let mut redraw = false;

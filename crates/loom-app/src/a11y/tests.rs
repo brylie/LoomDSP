@@ -5071,8 +5071,24 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), None, "a pointer selection shows no ring");
 
-    // Enter goes into the tile's controls, Escape comes back: keys.
-    ui.tap(Key::Enter, Modifiers::default());
+    // A press on the SVF's first knob gives it the focus by the pointer:
+    // still no ring. Escape then comes back to the tile, a key: the ring.
+    let knob = ui
+        .app()
+        .session
+        .scene
+        .module(4)
+        .unwrap()
+        .widget_bounds(0)
+        .unwrap()
+        .center();
+    let at = ui.canvas().to_window(knob);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(!ui.app().focus_by_key, "the knob was reached by the pointer");
+    assert_eq!(ring_on(&ui), None);
     ui.tap(Key::Escape, Modifiers::default());
     ui.redraw();
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
@@ -5099,6 +5115,132 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
         "a pointer press anywhere makes it the pointer's"
     );
     assert_eq!(ring_on(&ui), None);
+}
+
+/// Selects the SVF with a pointer press on its header, then gives the focus
+/// to its outline row with another press: the selection and the focus are
+/// both the pointer's, and the focus is outside the canvas.
+fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert!(!ui.app().canvas_has_focus(), "the row has the focus");
+    assert!(!ui.app().focus_by_key);
+    assert_eq!(ring_on(ui), None);
+}
+
+/// Escape from an outline row the pointer picked brings the focus back to
+/// the canvas by a key, so the tile shows the ring (visual-system.md,
+/// When each shows).
+#[test]
+fn escape_out_of_the_outline_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    select_svf_then_press_its_outline_row(&mut ui);
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Escape goes back to the canvas");
+    assert_eq!(ring_on(&ui), Some(4));
+}
+
+/// Enter on the outline row of a tile with no controls takes the focus to
+/// the tile on the canvas by a key, so it shows the ring, though the row
+/// was picked with the pointer.
+#[test]
+fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let (bare, title) = ui
+        .app()
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find(|tile| tile.panel.widgets.iter().all(|w| !w.is_control()))
+        .map(|tile| (tile.id, tile.title.clone()))
+        .expect("a tile with no controls");
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with(&format!("▸ {title}")))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the tile");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(!ui.app().canvas_has_focus(), "the row has the focus");
+    assert!(!ui.app().focus_by_key);
+    ui.tap(Key::Enter, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Enter goes to the tile");
+    assert_eq!(
+        ui.app().session.selection.iter().copied().collect::<Vec<_>>(),
+        vec![bare]
+    );
+    assert_eq!(ring_on(&ui), Some(bare));
+}
+
+/// A tile the pointer selected, then Tab into the canvas from a toolbar
+/// button: the tile Tab selects there shows the ring. Tab into the canvas
+/// selects a tile in reading order, a selection by key, so this held
+/// before the canvas read how its focus came too; it guards the path.
+#[test]
+fn tab_into_the_canvas_after_a_pointer_select_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    select_svf_then_press_its_outline_row(&mut ui);
+    let mut before = None;
+    for _ in 0..40 {
+        if ui.app().canvas_has_focus() {
+            break;
+        }
+        before = ui.app().focus.clone();
+        ui.tap(Key::Tab, Modifiers::default());
+        ui.redraw();
+    }
+    assert!(ui.app().canvas_has_focus(), "Tab reaches the canvas");
+    let before = before.expect("a stop before the canvas");
+    assert!(
+        before.is_under(&UiId::panel("toolbar")),
+        "from a toolbar button: {before:?}"
+    );
+    let selected = ui.app().session.selection.iter().copied().next();
+    assert!(selected.is_some());
+    assert_eq!(ring_on(&ui), selected, "from {before:?}");
+}
+
+/// A screen reader's Focus on the canvas shows the ring on the tile already
+/// selected, as on one it selects: the selection here came from the
+/// pointer, and the focus from outside the canvas.
+#[test]
+fn a_screen_reader_focus_shows_the_ring_on_a_selected_tile() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    select_svf_then_press_its_outline_row(&mut ui);
+    ui.a11y_action(&canvas_id(), Action::Focus);
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4));
 }
 
 /// A screen reader's Focus on the canvas, and its Click on a tile, count as

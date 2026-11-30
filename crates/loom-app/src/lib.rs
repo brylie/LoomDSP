@@ -1908,6 +1908,12 @@ impl App {
             Message::PressedElsewhere => self.pressed_elsewhere += 1,
             Message::CanvasKey(key) => self.canvas_keys.push(key),
             Message::FocusMoved(focus) => {
+                // Focus the keys bring to the canvas shows the tile's ring,
+                // from wherever it came: Escape out of the outline, Tab in
+                // from the toolbar (visual-system.md, When each shows).
+                if self.window_now.by_key && focus.as_ref() == Some(&crate::canvas::canvas_id()) {
+                    self.focus_by_key = true;
+                }
                 self.focus_moved(focus);
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps
