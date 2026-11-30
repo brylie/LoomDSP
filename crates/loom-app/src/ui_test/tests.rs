@@ -1321,7 +1321,13 @@ fn a_segment_click_changes_the_mode_and_hides_its_controls() {
     ui.app_mut().refresh();
     ui.step::<crate::ui_test::Input>(&[]);
     let tile = ui.app().session.scene.module(env.0).unwrap().clone();
-    let rect = tile.widget_bounds(1).expect("the mode segments");
+    let mode = loom_modules::env::ENVELOPE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "mode")
+        .expect("Mode");
+    let rect = tile.widget_bounds(mode).expect("the mode segments");
     let ad = loom_canvas::segment_centre(rect, 1, 2);
     let at = ui.canvas().to_window(ad);
     ui.move_to(at);

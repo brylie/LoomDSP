@@ -111,9 +111,14 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         15,
         10,
         &[
-            Widget::shape(0, 0, 15, "out", "Shape", |params, x, _| envelope_preview(params, x)),
+            // The Level light sits beside the contour whose level it shows,
+            // at the end of the shape's row, and the shape leaves it room;
+            // above the Curve knob it read as one control with it
+            // (panel-widgets.md, Read-only shape preview; panels.md, Panel
+            // layout, rule 4).
+            Widget::shape(0, 0, 12, "out", "Shape", |params, x, _| envelope_preview(params, x)),
+            Widget::light(12, 0, "level"),
             Widget::segmented(0, 5, 6, "mode"),
-            Widget::light(12, 5, "level"),
             Widget::knob(0, 7, "attack"),
             Widget::knob(3, 7, "decay"),
             Widget::knob(6, 7, "sustain"),

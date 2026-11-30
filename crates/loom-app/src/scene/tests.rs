@@ -519,7 +519,13 @@ fn envelope_preview_follows_parameter_edits() {
     let panel = panel_view(&loom_modules::env::ENVELOPE);
     assert_eq!(panel.widgets[0].label, "Shape");
     assert!(!panel.widgets[0].is_control());
-    assert!(matches!(panel.widgets[1].kind, WidgetViewKind::Segmented { .. }));
+    let mode = loom_modules::env::ENVELOPE
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.bind() == "mode")
+        .expect("Mode");
+    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Segmented { .. }));
     let still_generation = values.generation();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
     assert_eq!(
