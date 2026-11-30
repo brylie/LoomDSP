@@ -5241,6 +5241,69 @@ fn a_paste_into_an_unfocused_canvas_shows_no_ring() {
     assert_eq!(ring_on(&ui), None);
 }
 
+/// Escape out of the outline with no tile selected leaves nothing focused,
+/// and the canvas takes no keys. A pointer press then decides, even one on
+/// a label that moves no focus: a paste after it shows no ring, though the
+/// Escape left a stop by a key.
+#[test]
+fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    let canvas = ui.canvas();
+    let empty = Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0);
+    ui.move_to(empty);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty());
+
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty(), "a row press selects nothing");
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert_eq!(ui.app().focus, None, "with no tile, the canvas takes no keys");
+
+    // A press on a label that is no stop moves no focus, so only the press
+    // itself can say the pointer decides now.
+    let label = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text == "10 modules, 10 cables")
+        .map(|(_, rect)| rect)
+        .expect("the stats bar's counts");
+    ui.move_to(label.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "the pasted tile");
+    assert_eq!(ring_on(&ui), None);
+}
+
 /// Escape from an inspector field the pointer picked takes the focus back
 /// to the canvas by a key, so the selected tile shows the ring: the field
 /// drops the focus, and the canvas takes it on a later turn.

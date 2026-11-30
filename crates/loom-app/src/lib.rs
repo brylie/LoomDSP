@@ -1879,7 +1879,14 @@ impl App {
             }
             Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
             Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
-            Message::InputKind { key } => self.focus_by_key = key,
+            Message::InputKind { key } => {
+                self.focus_by_key = key;
+                // A pointer press decides from now on, so a stop a key left
+                // earlier no longer counts.
+                if !key {
+                    self.focus_left_by_key = false;
+                }
+            }
             Message::MenuMove { to } => self.menu_move(to),
             Message::ToolbarFocus(stop) => self.toolbar_focus(stop),
             Message::Canvas(CanvasEvent::Paste { world }) => {
