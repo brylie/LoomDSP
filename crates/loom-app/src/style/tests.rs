@@ -4,7 +4,7 @@
 /// more (WCAG 1.4.3).
 #[test]
 fn quiet_text_meets_contrast() {
-    use loom_canvas::{MIN_TEXT_CONTRAST, contrast_ratio};
+    use loom_style::{floors::TEXT_CONTRAST as MIN_TEXT_CONTRAST, measure::contrast_ratio};
     let secondary = super::QUIET;
     let highlight = super::HIGHLIGHTED_ROW.fill;
     // A closed tab's title is quiet text (`tabs.rs`).
@@ -25,8 +25,8 @@ fn quiet_text_meets_contrast() {
 /// Marks that identify a control are readable on both panels and cards.
 #[test]
 fn active_control_marks_and_family_tints_meet_contrast() {
-    use loom_canvas::{Palette, contrast_ratio};
-    let canvas = Palette::default();
+    use loom_style::measure::contrast_ratio;
+    let canvas = loom_style::DARK;
     for fill in [super::PANEL_FILL, super::RAISED] {
         for family in loom_core::Family::ALL {
             assert!(
@@ -36,16 +36,16 @@ fn active_control_marks_and_family_tints_meet_contrast() {
         }
     }
     for (mark, fill) in [
-        (canvas.tile_border, canvas.background),
-        (canvas.control_edge, canvas.control_body),
-        (canvas.control_edge, canvas.tile),
-        (canvas.background, canvas.control_value),
-        (canvas.light_off, canvas.tile),
-        (canvas.focus, canvas.tile),
+        (canvas.surfaces.tile_edge, canvas.surfaces.canvas),
+        (canvas.surfaces.control_edge, canvas.surfaces.control_body),
+        (canvas.surfaces.control_edge, canvas.surfaces.tile),
+        (canvas.surfaces.canvas, canvas.roles.value),
+        (canvas.roles.light_off, canvas.surfaces.tile),
+        (canvas.roles.focus, canvas.surfaces.tile),
     ] {
         assert!(contrast_ratio(mark, fill) >= 3.0, "{mark:?} on {fill:?}");
     }
-    assert!(contrast_ratio(canvas.text, canvas.control_track) >= loom_canvas::MIN_TEXT_CONTRAST);
+    assert!(contrast_ratio(canvas.surfaces.text, canvas.surfaces.control_track) >= loom_style::floors::TEXT_CONTRAST);
 }
 
 /// The check box look the runtime reads (`check_look`) meets 3:1 on both
@@ -54,7 +54,7 @@ fn active_control_marks_and_family_tints_meet_contrast() {
 /// either against the panel.
 #[test]
 fn the_check_box_look_meets_contrast() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let look = super::check_look();
     let ring = super::focus_ring().color;
     assert!(contrast_ratio(look.mark, look.fill) >= 3.0, "the mark on the fill");
@@ -190,7 +190,7 @@ e.border(style::EDGE, style::LINE)
 /// 2.2, 1.4.11 and 2.4.13), and is at least 2 logical pixels wide.
 #[test]
 fn the_focus_ring_stands_out() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let ring = super::focus_ring();
     assert!(ring.width >= 2.0, "{} px", ring.width);
     for (name, fill) in [
@@ -220,7 +220,7 @@ fn the_focus_ring_stands_out() {
 /// section 5, rule 12).
 #[test]
 fn the_scrollbar_thumb_stands_out_against_the_panel() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let scroll = super::scroll();
     assert_eq!((scroll.width, scroll.inset, scroll.radius), (6.0, 2.0, 3.0));
     let ratio = contrast_ratio(scroll.thumb, super::PANEL_FILL);
@@ -240,7 +240,7 @@ fn a_scroll_container_keeps_room_for_the_ring() {
 /// more (1.4.11; ui-layer.md, section 6, rule 9).
 #[test]
 fn a_radio_note_and_mark_read_against_the_panel() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let panel = super::PANEL_FILL;
     let style = crate::drawing::panel_style();
     let note = contrast_ratio(style.quiet, panel);
@@ -281,13 +281,13 @@ fn sizes_come_only_from_this_module() {
 /// `the_focus_ring_stands_out`.
 #[test]
 fn canvas_menu_contrast() {
-    use loom_canvas::{MIN_TEXT_CONTRAST, Palette, contrast_ratio};
+    use loom_style::{floors::TEXT_CONTRAST as MIN_TEXT_CONTRAST, measure::contrast_ratio};
     let fill = super::PANEL_FILL;
     let hover = super::RAISED;
     let text = super::TEXT;
     let edge = super::QUIET;
     const { assert!(super::MENU_BORDER >= 1.0, "an edge one pixel wide at least") };
-    for background in [Palette::default().background, Palette::default().tile, fill] {
+    for background in [loom_style::DARK.surfaces.canvas, loom_style::DARK.surfaces.tile, fill] {
         let ratio = contrast_ratio(edge, background);
         assert!(ratio >= 3.0, "menu edge {ratio:.2}:1");
     }
@@ -317,7 +317,7 @@ type Row = (&'static str, super::RoleTokens, [f32; 4], [f32; 4], [f32; 2]);
 #[test]
 fn the_role_tokens_meet_their_table() {
     use super::{DANGER, PLAIN, PRIMARY, RoleState, SECONDARY};
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     assert_eq!(
         super::PANEL_FILL,
         ROLE_BACKGROUND,
@@ -396,7 +396,7 @@ fn the_role_tokens_meet_their_table() {
 /// text, which is why the link token underlines.
 #[test]
 fn help_links_read_and_stand_apart_from_the_text() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let dialog = super::DIALOG;
     let link = super::LINK;
     let on_dialog = contrast_ratio(link.colour, dialog.fill);
@@ -415,7 +415,7 @@ fn help_links_read_and_stand_apart_from_the_text() {
 /// (1.4.3, 1.4.11).
 #[test]
 fn the_highlighted_row_reads_and_stands_out() {
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     let panel = super::FLOATING_PANEL;
     let row = super::HIGHLIGHTED_ROW;
     let text = contrast_ratio(panel.text, row.fill);
@@ -443,7 +443,7 @@ impl Need {
     /// The ratio it needs.
     fn ratio(self) -> f32 {
         match self {
-            Self::Text => loom_canvas::MIN_TEXT_CONTRAST,
+            Self::Text => loom_style::floors::TEXT_CONTRAST,
             Self::Mark => 3.0,
             Self::Exempt(_) => 1.0,
         }
@@ -539,7 +539,7 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             if let Need::Exempt(why) = need {
                 assert!(!why.is_empty(), "{what}: an exempt row says why");
             }
-            let ratio = loom_canvas::contrast_ratio(fg, bg);
+            let ratio = loom_style::measure::contrast_ratio(fg, bg);
             (ratio < need.ratio()).then(|| format!("{what}: {ratio:.2}:1, needs {}:1", need.ratio()))
         })
         .collect();
@@ -552,7 +552,7 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
 #[test]
 fn a_select_reads_apart_from_a_text_field() {
     use super::{FIELD, FIELD_EDGE, PANEL_FILL, RAISED, TEXT, select};
-    use loom_canvas::contrast_ratio;
+    use loom_style::measure::contrast_ratio;
     assert_ne!(select().background, FIELD.fill, "a select is filled, a field is not");
     assert_eq!(select().background, RAISED);
     let near = |got: f32, want: f32| (got - want).abs() < 0.01;

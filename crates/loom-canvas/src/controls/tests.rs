@@ -64,7 +64,7 @@ fn a_dimmed_knob_and_fader_show_no_value() {
             3,
         ),
     ]);
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let build = |dimmed: bool| {
         let mut values = PanelValues::new();
         for index in 0..2 {
@@ -78,10 +78,10 @@ fn a_dimmed_knob_and_fader_show_no_value() {
                 },
             );
         }
-        ControlGeometry::build(&scene, &values, &palette)
+        ControlGeometry::build(&scene, &values, &style)
     };
-    let value = packed(palette.control_value);
-    let text = packed(palette.text);
+    let value = packed(style.roles.value);
+    let text = packed(style.surfaces.text);
     let shown = build(false);
     assert!(
         shown.arcs.iter().any(|a| a.colour() == value),
@@ -98,7 +98,10 @@ fn a_dimmed_knob_and_fader_show_no_value() {
     assert!(dimmed.shapes.iter().all(|s| s.fill() != value), "no fader fill");
     assert!(dimmed.shapes.iter().all(|s| s.fill() != text), "no knob pointer");
     // The pointer, the fill, and the handle go; a veil goes over each.
-    let veil = packed(Color { a: 0.6, ..palette.tile });
+    let veil = packed(Color {
+        a: 0.6,
+        ..style.surfaces.tile
+    });
     assert_eq!(dimmed.shapes.iter().filter(|s| s.fill() == veil).count(), 2);
     assert_eq!(shown.shapes.len() - 3 + 2, dimmed.shapes.len());
 }
@@ -106,9 +109,9 @@ fn a_dimmed_knob_and_fader_show_no_value() {
 #[test]
 fn values_change_only_the_control_geometry() {
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let mut values = PanelValues::new();
-    let before = ControlGeometry::build(&scene, &values, &palette);
+    let before = ControlGeometry::build(&scene, &values, &style);
     let scene_generation = scene.generation();
 
     values.set(
@@ -120,7 +123,7 @@ fn values_change_only_the_control_geometry() {
             ..WidgetValue::default()
         },
     );
-    let after = ControlGeometry::build(&scene, &values, &palette);
+    let after = ControlGeometry::build(&scene, &values, &style);
     // The scene, and so the tile, port, and cable buffers, did not change.
     assert_eq!(scene.generation(), scene_generation);
     assert_ne!(after.key, before.key);
@@ -136,7 +139,7 @@ fn values_change_only_the_control_geometry() {
 #[test]
 fn a_knob_at_its_minimum_shows_a_start_cap() {
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let value_arc = |position: f32| {
         let mut values = PanelValues::new();
         values.set(
@@ -147,10 +150,10 @@ fn a_knob_at_its_minimum_shows_a_start_cap() {
                 ..WidgetValue::default()
             },
         );
-        ControlGeometry::build(&scene, &values, &palette).arcs[1]
+        ControlGeometry::build(&scene, &values, &style).arcs[1]
     };
     let low = value_arc(0.0);
-    assert_eq!(low.colour(), packed(palette.control_value), "in the value colour");
+    assert_eq!(low.colour(), packed(style.roles.value), "in the value colour");
     assert!(low.sweep() > 0.0, "a start cap at 0");
     assert!((value_arc(1.0).sweep() - KNOB_SWEEP).abs() < 1e-6, "the whole arc at 1");
 }
@@ -175,12 +178,12 @@ fn dot(geometry: &ControlGeometry, scene: &Scene, index: usize) -> Option<Shape>
 #[test]
 fn a_knob_range_draws_one_arc_and_no_dot() {
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::None));
-    let plain = ControlGeometry::build(&scene, &values, &palette);
+    let plain = ControlGeometry::build(&scene, &values, &style);
     values.set(1, 0, modulated(0.5, ModulationMark::Range { low: 0.25, high: 0.75 }));
-    let ranged = ControlGeometry::build(&scene, &values, &palette);
+    let ranged = ControlGeometry::build(&scene, &values, &style);
     assert_eq!(ranged.arcs.len(), plain.arcs.len() + 1);
     let arc = ranged.arcs.last().unwrap();
     let expected = ArcShape::new(
@@ -189,7 +192,7 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
         1.5,
         KNOB_START + KNOB_SWEEP * 0.25,
         KNOB_SWEEP * 0.5,
-        palette.modulation,
+        style.roles.assignment,
     );
     assert_eq!(bytemuck::bytes_of(arc), bytemuck::bytes_of(&expected));
     assert!(dot(&ranged, &scene, 0).is_none());
@@ -197,15 +200,15 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
 
 #[test]
 fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
-    let colour = packed(Palette::default().modulation);
+    let colour = packed(loom_style::DARK.roles.assignment);
     let clear = packed(Color::TRANSPARENT);
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::Dot));
     values.set(1, 1, modulated(0.0, ModulationMark::Dot));
     values.set(1, 2, modulated(1.0, ModulationMark::Dot));
-    let lit = ControlGeometry::build(&scene, &values, &palette);
+    let lit = ControlGeometry::build(&scene, &values, &style);
     for index in 0..3 {
         let mark = dot(&lit, &scene, index).expect("a dot");
         assert_eq!((mark.fill(), mark.border_width()), (colour, 0.0), "widget {index}");
@@ -218,7 +221,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
     }
     // Every assignment off: a hollow ring in the full colour, the same
     // size, so it keeps its contrast and differs by shape.
-    let off = ControlGeometry::build(&scene, &values, &palette);
+    let off = ControlGeometry::build(&scene, &values, &style);
     for index in 0..3 {
         let ring = dot(&off, &scene, index).expect("a ring");
         assert_eq!(
@@ -228,7 +231,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
         );
     }
     // Nothing modulated, no dots.
-    let plain = ControlGeometry::build(&scene, &PanelValues::new(), &palette);
+    let plain = ControlGeometry::build(&scene, &PanelValues::new(), &style);
     assert!((0..3).all(|index| dot(&plain, &scene, index).is_none()));
 }
 
@@ -263,16 +266,16 @@ fn modulation_changes_only_the_control_geometry() {
     // Depth, polarity, and on/off reach the canvas as a new mark. Like a
     // value, it rebuilds only the controls (ADR-0010).
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let scene_generation = scene.generation();
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::Range { low: 0.5, high: 0.75 }));
-    let before = ControlGeometry::build(&scene, &values, &palette);
+    let before = ControlGeometry::build(&scene, &values, &style);
     values.set(1, 0, modulated(0.5, ModulationMark::Ring));
-    let after = ControlGeometry::build(&scene, &values, &palette);
+    let after = ControlGeometry::build(&scene, &values, &style);
     assert_eq!(scene.generation(), scene_generation);
-    assert_eq!(after.key.0, before.key.0);
-    assert_ne!(after.key.1, before.key.1);
+    assert_eq!(after.key.generations[0], before.key.generations[0]);
+    assert_ne!(after.key.generations[1], before.key.generations[1]);
 }
 
 /// A knob with a live value gets one dot on its range arc, at the knob
@@ -280,11 +283,11 @@ fn modulation_changes_only_the_control_geometry() {
 #[test]
 fn the_live_value_is_a_dot_on_the_range_arc() {
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let mut values = PanelValues::new();
     let range = ModulationMark::Range { low: 0.25, high: 0.75 };
     values.set(1, 0, modulated(0.5, range));
-    let without = ControlGeometry::build(&scene, &values, &palette);
+    let without = ControlGeometry::build(&scene, &values, &style);
     values.set(
         1,
         0,
@@ -293,9 +296,12 @@ fn the_live_value_is_a_dot_on_the_range_arc() {
             ..modulated(0.5, range)
         },
     );
-    let with = ControlGeometry::build(&scene, &values, &palette);
+    let with = ControlGeometry::build(&scene, &values, &style);
     assert_eq!(with.shapes.len(), without.shapes.len() + 1);
-    assert_eq!(with.key.0, without.key.0, "the scene is not rebuilt");
+    assert_eq!(
+        with.key.generations[0], without.key.generations[0],
+        "the scene is not rebuilt"
+    );
     // At 0 and 1 the dot sits at the ends of the sweep, down left and
     // down right, on the range radius; at 0.5 straight up.
     let c = Point::ORIGIN;
@@ -343,10 +349,10 @@ fn knob_steps() {
 
 #[test]
 fn meter_colours_follow_the_decibel_zones() {
-    let palette = Palette::default();
-    assert_eq!(meter_colour(level_of_db(-30.0), &palette), palette.light_on);
-    assert_eq!(meter_colour(level_of_db(-6.0), &palette), palette.control_value);
-    assert_eq!(meter_colour(level_of_db(-1.0), &palette), palette.warning);
+    let style = loom_style::DARK;
+    assert_eq!(meter_colour(level_of_db(-30.0), &style), style.roles.light_on);
+    assert_eq!(meter_colour(level_of_db(-6.0), &style), style.roles.value);
+    assert_eq!(meter_colour(level_of_db(-1.0), &style), style.roles.warning);
 }
 
 #[test]
@@ -393,7 +399,7 @@ fn the_peak_line_is_never_below_the_bar() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&meter, &values, &Palette::default());
+    let geometry = ControlGeometry::build(&meter, &values, &loom_style::DARK);
     // Track, bar, peak line.
     assert_eq!(geometry.shapes.len(), 3);
     let bar = geometry.shapes[1].rect();
@@ -449,7 +455,7 @@ fn stereo_meter_draws_two_tracks() {
             ..WidgetValue::default()
         },
     );
-    let shapes = ControlGeometry::build(&meter, &values, &Palette::default()).shapes;
+    let shapes = ControlGeometry::build(&meter, &values, &loom_style::DARK).shapes;
     assert_eq!(shapes.len(), 4, "two tracks and the left bar and peak");
     assert!(shapes[0].rect()[0] < shapes[3].rect()[0]);
 }
@@ -494,7 +500,7 @@ fn a_result_preview_is_one_joined_line() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&scene, &values, &Palette::default());
+    let geometry = ControlGeometry::build(&scene, &values, &loom_style::DARK);
 
     // The frame is the only shape; the curve is all lines.
     assert_eq!(geometry.shapes.len(), 1);
@@ -565,18 +571,15 @@ fn a_fader_handle_and_bar_are_where_they_should_be() {
 #[test]
 fn a_fader_shows_modulation_as_a_bar_with_a_live_dot() {
     let rect = Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID));
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let kind = WidgetViewKind::Fader {
         vertical: true,
         steps: 0,
     };
     let range = ModulationMark::Range { low: 0.2, high: 0.6 };
-    assert!(
-        modulation_dot(&kind, rect, range, &palette).is_none(),
-        "the bar shows it"
-    );
-    assert!(modulation_dot(&kind, rect, ModulationMark::Dot, &palette).is_some());
-    assert!(modulation_dot(&kind, rect, ModulationMark::Ring, &palette).is_some());
+    assert!(modulation_dot(&kind, rect, range, &style).is_none(), "the bar shows it");
+    assert!(modulation_dot(&kind, rect, ModulationMark::Dot, &style).is_some());
+    assert!(modulation_dot(&kind, rect, ModulationMark::Ring, &style).is_some());
     let bar = fader_bar(rect, true, 0.2, 0.6);
     let track = fader_track(rect, true);
     assert!((bar.height - track.height * 0.4).abs() < 1e-3);
@@ -750,10 +753,10 @@ fn a_drag_delta_is_not_capped() {
 #[test]
 fn a_ghost_adds_a_hollow_mark() {
     let scene = scene();
-    let palette = Palette::default();
+    let style = loom_style::DARK;
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::None));
-    let without = ControlGeometry::build(&scene, &values, &palette);
+    let without = ControlGeometry::build(&scene, &values, &style);
     values.set(
         1,
         0,
@@ -762,9 +765,12 @@ fn a_ghost_adds_a_hollow_mark() {
             ..modulated(0.5, ModulationMark::None)
         },
     );
-    let with = ControlGeometry::build(&scene, &values, &palette);
+    let with = ControlGeometry::build(&scene, &values, &style);
     assert_eq!(with.shapes.len(), without.shapes.len() + 1);
-    assert_eq!(with.key.0, without.key.0, "the scene is not rebuilt");
+    assert_eq!(
+        with.key.generations[0], without.key.generations[0],
+        "the scene is not rebuilt"
+    );
     assert_ne!(with.key, without.key, "the control values changed");
 }
 

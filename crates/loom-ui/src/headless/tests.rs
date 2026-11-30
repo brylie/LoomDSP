@@ -22,6 +22,10 @@ struct Probe {
 }
 
 impl App for Probe {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Ask;
 
     fn update(&mut self, message: Ask, _cx: &Context<'_, Ask>) -> Effects<Ask> {
@@ -138,6 +142,10 @@ fn the_clock_moves_only_when_the_test_moves_it() {
 struct Stuck(Instant);
 
 impl App for Stuck {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, _message: (), _cx: &Context<'_, ()>) -> Effects<()> {

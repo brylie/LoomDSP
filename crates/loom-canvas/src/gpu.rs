@@ -4,10 +4,10 @@ use crate::camera::Camera;
 use crate::controls::ControlGeometry;
 use crate::scene::{CLOCK_MARK_RADIUS, ModuleView, PORT_RADIUS, PortShape, Scene};
 use crate::stats::{self, Counter};
-use crate::theme::Palette;
 use crate::tile_text::{self, TextKind};
 use crate::trace::{Segment, TraceGeometry};
 use bytemuck::{Pod, Zeroable};
+use loom_style::Style;
 use loom_ui::paint::{
     INSTANCE_ATTRIBUTES, InstanceBuffer, PaintList, PaintRenderer, SHAPE_ATTRIBUTES, Shape, Target, packed,
 };
@@ -92,9 +92,16 @@ impl Cable {
         }
     }
 
+    /// The colours at its two ends, packed as the GPU reads them.
+    #[cfg(test)]
+    pub fn colours(&self) -> ([f32; 4], [f32; 4]) {
+        (self.colour_from, self.colour_to)
+    }
+
     /// An installed cable uses the same stroke in the scene and when focused.
-    pub(crate) fn installed(from: Point, to: Point, cable: &crate::CableView) -> Self {
-        let mut line = Self::new(from, to, cable.colour_from, cable.colour_to, cable.delayed);
+    pub(crate) fn installed(from: Point, to: Point, cable: &crate::CableView, style: &Style) -> Self {
+        let (from_colour, to_colour) = (style.signal(cable.signal_from), style.signal(cable.signal_to));
+        let mut line = Self::new(from, to, from_colour, to_colour, cable.delayed);
         line.params[0] *= cable.width.scale();
         line.params[2] *= cable.width.scale();
         line
@@ -120,12 +127,48 @@ impl Cable {
     }
 }
 
-/// GPU instances for one scene. Built on the CPU when the scene changes,
-/// uploaded once, then reused every frame.
+/// What a cached build was made from: the generations it keys on and the
+/// style that coloured it (visual-system.md, A new style reaches the GPU).
+/// A cache rebuilds, and the renderer uploads, when its key differs, so a
+/// new style reaches every built tile, port, cable, knob, and trace. Pan,
+/// and a zoom within one level of detail, change no key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BuildKey {
+    /// The generations of what it was built from: the scene's, then the
+    /// values' or the traces' (0 for the scene's own geometry).
+    pub generations: [u64; 2],
+    /// For traces: true when drawn in full, at close zoom.
+    pub full: bool,
+    /// The fingerprint of the style it was coloured with.
+    pub style: u64,
+}
+
+impl BuildKey {
+    /// The key of a build from the scene at `scene`, other data at `other`,
+    /// drawn in full or not, with the style whose fingerprint is `style`.
+    pub fn new(scene: u64, other: u64, full: bool, style: u64) -> Self {
+        Self {
+            generations: [scene, other],
+            full,
+            style,
+        }
+    }
+}
+
+/// Whether a build with key `given` uploads over what the renderer holds,
+/// last uploaded with key `held` (none before the first upload). A pure
+/// function of the two keys, so it is tested with no GPU: the same key
+/// uploads nothing, and a new generation or a new style uploads.
+pub(crate) fn needs_upload(held: Option<BuildKey>, given: BuildKey) -> bool {
+    held != Some(given)
+}
+
+/// GPU instances for one scene. Built on the CPU when the scene or the
+/// style changes, uploaded once, then reused every frame.
 #[derive(Debug, Default)]
 pub struct Geometry {
-    /// The scene generation this was built from.
-    pub generation: u64,
+    /// The scene generation and the style this was built from.
+    pub key: BuildKey,
     /// Cables, drawn behind the tiles and dimmed. Focused cables are drawn
     /// again in front, from the overlay.
     pub cables: Vec<Cable>,
@@ -157,7 +200,7 @@ pub struct Geometry {
 
 impl Geometry {
     /// Builds instances for every module, port, and cable in a scene.
-    pub fn build(scene: &Scene, palette: &Palette) -> Self {
+    pub fn build(scene: &Scene, style: &Style) -> Self {
         stats::count(Counter::SceneBuilds);
         let mut cables = Vec::with_capacity(scene.cables().len());
         for cable in scene.cables() {
@@ -171,6 +214,7 @@ impl Geometry {
                 from.output_position(cable.from.1),
                 to.input_position(cable.to.1),
                 cable,
+                style,
             ));
         }
 
@@ -182,11 +226,11 @@ impl Geometry {
             shapes.push(Shape::new(
                 bounds,
                 TILE_RADIUS,
-                palette.tile,
+                style.surfaces.tile,
                 if module.unknown {
                     Color::TRANSPARENT
                 } else {
-                    palette.tile_border
+                    style.surfaces.tile_edge
                 },
                 1.0,
             ));
@@ -199,7 +243,7 @@ impl Geometry {
                         shapes.push(Shape::new(
                             Rect::new(Point::new(bounds.x + x, y), Size::new(width, 1.0)),
                             0.0,
-                            palette.text_dim,
+                            style.surfaces.text_dim,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -213,7 +257,7 @@ impl Geometry {
                         shapes.push(Shape::new(
                             Rect::new(Point::new(x, bounds.y + y), Size::new(1.0, height)),
                             0.0,
-                            palette.text_dim,
+                            style.surfaces.text_dim,
                             Color::TRANSPARENT,
                             0.0,
                         ));
@@ -246,7 +290,14 @@ impl Geometry {
             for (centre, port, _, _) in module_ports {
                 // Activity fills connected ports from a separate buffer.
                 // The scene's marker remains an outline while silent.
-                markers.push(marker(centre, PORT_RADIUS, port.shape, palette.tile, port.colour, 1.6));
+                markers.push(marker(
+                    centre,
+                    PORT_RADIUS,
+                    port.shape,
+                    style.surfaces.tile,
+                    style.signal(port.signal),
+                    1.6,
+                ));
             }
             // Assignment count badges sit with the markers, over the
             // cables. Their numbers are text.
@@ -255,7 +306,7 @@ impl Geometry {
                     markers.push(Shape::new(
                         rect,
                         rect.height * 0.5,
-                        palette.modulation,
+                        style.roles.assignment,
                         Color::TRANSPARENT,
                         0.0,
                     ));
@@ -266,7 +317,7 @@ impl Geometry {
 
         let (mut marks, mut dots) = (Vec::new(), Vec::new());
         for module in scene.modules() {
-            clock_marks(module, palette, &mut marks, &mut dots);
+            clock_marks(module, style, &mut marks, &mut dots);
         }
         let (clock_marks, clock_dots) = (marks.len() as u32, dots.len() as u32);
         shapes.append(&mut marks);
@@ -280,11 +331,11 @@ impl Geometry {
                     return;
                 }
                 let (list, colour) = match item.kind {
-                    TextKind::Title => (&mut titles, palette.title_bar),
-                    TextKind::Port(_) => (&mut labels, palette.text_bar),
-                    TextKind::Value(_) => (&mut values, palette.text_bar),
+                    TextKind::Title => (&mut titles, style.canvas.title_bar),
+                    TextKind::Port(_) => (&mut labels, style.canvas.text_bar),
+                    TextKind::Value(_) => (&mut values, style.canvas.text_bar),
                     TextKind::Caption(_) | TextKind::Option(..) | TextKind::Unknown => {
-                        (&mut captions, palette.text_bar)
+                        (&mut captions, style.canvas.text_bar)
                     }
                 };
                 list.push(Shape::new(bar, bar.height * 0.5, colour, Color::TRANSPARENT, 0.0));
@@ -299,7 +350,7 @@ impl Geometry {
         shapes.append(&mut markers);
 
         Self {
-            generation: scene.generation(),
+            key: BuildKey::new(scene.generation(), 0, false, style.fingerprint()),
             cables,
             shapes,
             tiles,
@@ -349,24 +400,11 @@ impl Geometry {
     }
 }
 
-/// Colour of a clock mark: the module's accent at reduced strength, mixed
-/// halfway towards the dim text colour, so it reads on the tile without
-/// competing with the port marker (panels.md, Clock mark on transport inputs).
-fn clock_mark_colour(accent: Color, palette: &Palette) -> Color {
-    let mix = |a: f32, b: f32| a + (b - a) * 0.5;
-    Color::rgba(
-        mix(accent.r, palette.text_dim.r),
-        mix(accent.g, palette.text_dim.g),
-        mix(accent.b, palette.text_dim.b),
-        0.8,
-    )
-}
-
 /// Adds the clock mark of each input of `module` that follows the
 /// transport: a ring with two short hands to `marks`, and the plain dot
 /// that stands in for it at middle zoom to `dots`.
-fn clock_marks(module: &ModuleView, palette: &Palette, marks: &mut Vec<Shape>, dots: &mut Vec<Shape>) {
-    let colour = clock_mark_colour(module.accent, palette);
+fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>, dots: &mut Vec<Shape>) {
+    let colour = style.clock_mark(module.accent);
     let r = CLOCK_MARK_RADIUS;
     for index in 0..module.inputs.len() {
         let Some(c) = module.clock_mark_centre(index) else {
@@ -425,6 +463,34 @@ pub struct CanvasFrame {
     pub(crate) paint: PaintList,
     /// The canvas background, drawn first over the canvas's place.
     pub(crate) background: Color,
+    /// The dot grid over the background, from the style.
+    pub(crate) grid: GridDots,
+}
+
+/// The dot grid as the grid pipeline's one instance, from the style
+/// definition: the dots' colour, then their spacing in world units, their
+/// radius, and the on-screen spacing below which they fade, both in
+/// pixels at a display scale of 1, and a pad.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
+pub(crate) struct GridDots {
+    colour: [f32; 4],
+    dots: [f32; 4],
+}
+
+impl GridDots {
+    /// The grid `style` draws.
+    pub(crate) fn of(style: &Style) -> Self {
+        Self {
+            colour: packed(style.surfaces.canvas_dot),
+            dots: [
+                style.canvas.grid_dot_spacing,
+                style.canvas.grid_dot_radius,
+                style.canvas.grid_dot_fade,
+                0.0,
+            ],
+        }
+    }
 }
 
 /// The canvas background as the fill pipeline's one instance: where the
@@ -499,9 +565,12 @@ pub struct CanvasRenderer {
     /// with the same place and colour uploads nothing.
     background: InstanceBuffer,
     background_uploaded: Option<Fill>,
-    uploaded: u64,
-    controls_uploaded: (u64, u64),
-    traces_uploaded: (u64, u64, bool),
+    /// The grid's one instance, and what it last held.
+    grid_dots: InstanceBuffer,
+    grid_uploaded: Option<GridDots>,
+    uploaded: Option<BuildKey>,
+    controls_uploaded: Option<BuildKey>,
+    traces_uploaded: Option<BuildKey>,
     /// The overlay last uploaded, as bytes: cables, then shapes. A frame
     /// whose overlay is the same uploads nothing.
     overlay_uploaded: (Vec<u8>, Vec<u8>),
@@ -627,7 +696,16 @@ impl CanvasRenderer {
                 "fs_trace",
                 &[instance_layout(std::mem::size_of::<Segment>())],
             ),
-            grid: make("loom-canvas grid", "vs_grid", "fs_grid", &[]),
+            grid: make(
+                "loom-canvas grid",
+                "vs_grid",
+                "fs_grid",
+                &[wgpu::VertexBufferLayout {
+                    array_stride: std::mem::size_of::<GridDots>() as u64,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &FILL_ATTRIBUTES,
+                }],
+            ),
             fill: make(
                 "loom-canvas background",
                 "vs_fill",
@@ -651,9 +729,11 @@ impl CanvasRenderer {
             trace_fills: InstanceBuffer::new(device, "loom-canvas trace fills"),
             background: InstanceBuffer::new(device, "loom-canvas background"),
             background_uploaded: None,
-            uploaded: 0,
-            controls_uploaded: (0, 0),
-            traces_uploaded: (0, 0, false),
+            grid_dots: InstanceBuffer::new(device, "loom-canvas grid"),
+            grid_uploaded: None,
+            uploaded: None,
+            controls_uploaded: None,
+            traces_uploaded: None,
             overlay_uploaded: (Vec::new(), Vec::new()),
             tiles: 0,
             markers: 0,
@@ -679,7 +759,8 @@ impl CanvasRenderer {
     /// before the pass begins.
     ///
     /// Each kind of data uploads only when its own key changes: the scene
-    /// by its generation, the controls and the traces by theirs, and the
+    /// by its generation, the controls and the traces by theirs, each with
+    /// the style ([`BuildKey`], [`needs_upload`]), and the
     /// overlay when its bytes differ. Pan and zoom write only the globals
     /// (ADR-0010).
     pub fn prepare(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &CanvasFrame, target: Target) {
@@ -708,34 +789,39 @@ impl CanvasRenderer {
             self.background.upload(device, queue, &[fill]);
             self.background_uploaded = Some(fill);
         }
+        // The grid moves only with the style.
+        if self.grid_uploaded != Some(frame.grid) {
+            self.grid_dots.upload(device, queue, &[frame.grid]);
+            self.grid_uploaded = Some(frame.grid);
+        }
 
-        if self.uploaded != frame.geometry.generation {
+        if needs_upload(self.uploaded, frame.geometry.key) {
             self.scene_cables.upload(device, queue, &frame.geometry.cables);
             self.scene_shapes.upload(device, queue, &frame.geometry.shapes);
             stats::count(Counter::SceneUploads);
-            self.uploaded = frame.geometry.generation;
+            self.uploaded = Some(frame.geometry.key);
             self.tiles = frame.geometry.tiles;
             self.markers = frame.geometry.markers();
         }
         // Control values have their own buffers: a knob turn uploads only
         // these, never the tiles, ports, or cables.
         if let Some(controls) = &frame.controls
-            && self.controls_uploaded != controls.key
+            && needs_upload(self.controls_uploaded, controls.key)
         {
             self.control_arcs.upload(device, queue, &controls.arcs);
             self.control_shapes.upload(device, queue, &controls.shapes);
             self.control_lines.upload(device, queue, &controls.lines);
             stats::count(Counter::ControlUploads);
-            self.controls_uploaded = controls.key;
+            self.controls_uploaded = Some(controls.key);
         }
         // A new trace uploads its own buffer and nothing else.
         if let Some(traces) = &frame.traces
-            && self.traces_uploaded != traces.key
+            && needs_upload(self.traces_uploaded, traces.key)
         {
             self.trace_segments.upload(device, queue, &traces.segments);
             self.trace_fills.upload(device, queue, &traces.fills);
             stats::count(Counter::TraceUploads);
-            self.traces_uploaded = traces.key;
+            self.traces_uploaded = Some(traces.key);
         }
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the
@@ -780,8 +866,11 @@ impl CanvasRenderer {
             pass.set_vertex_buffer(0, self.background.slice());
             pass.draw(0..4, 0..1);
         }
-        pass.set_pipeline(&self.grid);
-        pass.draw(0..4, 0..1);
+        if !self.grid_dots.is_empty() {
+            pass.set_pipeline(&self.grid);
+            pass.set_vertex_buffer(0, self.grid_dots.slice());
+            pass.draw(0..4, 0..1);
+        }
 
         // Cables behind the tiles, so modules read as solid objects. Then
         // text bars on the tiles, then the focused cables in front, then

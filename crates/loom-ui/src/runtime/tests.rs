@@ -84,6 +84,10 @@ fn search() -> UiId {
 }
 
 impl App for TestApp {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Msg;
 
     fn update(&mut self, message: Msg, cx: &Context<'_, Msg>) -> Effects<Msg> {
@@ -611,6 +615,10 @@ struct Composed {
 }
 
 impl App for Composed {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Vec<&'static str>;
 
     fn update(&mut self, buttons: Vec<&'static str>, _cx: &Context<'_, Self::Message>) -> Effects<Self::Message> {
@@ -798,6 +806,10 @@ struct Ordered {
 }
 
 impl App for Ordered {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = bool;
 
     fn update(&mut self, flipped: bool, _cx: &Context<'_, Self::Message>) -> Effects<Self::Message> {
@@ -849,6 +861,10 @@ struct Reader {
 }
 
 impl App for Reader {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = accesskit::ActionRequest;
 
     fn update(
@@ -1001,6 +1017,10 @@ struct Combo {
 }
 
 impl App for Combo {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ComboMsg;
 
     fn update(&mut self, message: ComboMsg, _cx: &Context<'_, ComboMsg>) -> Effects<ComboMsg> {
@@ -1221,6 +1241,10 @@ struct Opener {
 }
 
 impl App for Opener {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = OpenMsg;
 
     fn update(&mut self, message: OpenMsg, _cx: &Context<'_, OpenMsg>) -> Effects<OpenMsg> {
@@ -1365,6 +1389,10 @@ struct Meter {
 }
 
 impl App for Meter {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
@@ -1449,6 +1477,10 @@ struct Pair {
 }
 
 impl App for Pair {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
@@ -1544,6 +1576,10 @@ struct Flip {
 }
 
 impl App for Flip {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {
@@ -1620,6 +1656,10 @@ struct Reading {
 }
 
 impl App for Reading {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Option<u32>;
 
     fn update(&mut self, load: Option<u32>, _cx: &Context<'_, Option<u32>>) -> Effects<Option<u32>> {
@@ -1818,6 +1858,10 @@ fn a_live_text_is_found_by_its_reading() {
 struct RootKeyed;
 
 impl App for RootKeyed {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, (): (), _cx: &Context<'_, ()>) -> Effects<()> {

@@ -19,7 +19,7 @@ impl CanvasModel<'_> {
     /// screen, not the size of the patch.
     pub(crate) fn overlay_in(&self, state: &CanvasInput, lines: &LinesCache, visible: Rect) -> Overlay {
         let mut overlay = self.overlay(state, lines);
-        let p = &self.palette;
+        let p = &self.style;
         // MIDI learn mode outlines every control on screen, and the armed
         // one more strongly, so the user sees what a click will do.
         if let Some(learn) = self.learn {
@@ -40,9 +40,9 @@ impl CanvasModel<'_> {
                     };
                     let (ring, radius) = focus_ring(&view.kind, rect);
                     let (colour, width) = if learn.armed == Some((module.id, index)) {
-                        (p.selection, 2.5)
+                        (p.canvas.learn_armed, 2.5)
                     } else {
-                        (p.focus, 1.0)
+                        (p.roles.focus, 1.0)
                     };
                     overlay
                         .shapes
@@ -57,7 +57,7 @@ impl CanvasModel<'_> {
     /// keeps the modulation lines between frames.
     pub(super) fn overlay(&self, state: &CanvasInput, lines: &LinesCache) -> Overlay {
         let mut overlay = Overlay::default();
-        let p = &self.palette;
+        let p = &self.style;
 
         for tile in self.scene.modules().iter().filter(|tile| tile.is_growable()) {
             let bounds = tile.bounds();
@@ -70,7 +70,7 @@ impl CanvasModel<'_> {
             );
             overlay
                 .shapes
-                .push(Shape::new(grip, 1.0, p.focus, Color::TRANSPARENT, 0.0));
+                .push(Shape::new(grip, 1.0, p.canvas.grip, Color::TRANSPARENT, 0.0));
         }
 
         // Live port markers use the overlay buffer. A state change uploads
@@ -106,7 +106,7 @@ impl CanvasModel<'_> {
                         };
                         overlay
                             .shapes
-                            .push(Shape::new(rect, corner, view.colour, Color::TRANSPARENT, 0.0));
+                            .push(Shape::new(rect, corner, p.signal(view.signal), Color::TRANSPARENT, 0.0));
                     }
                 }
             }
@@ -149,7 +149,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable).focused());
+                    overlay.cables.push(Cable::installed(a, b, cable, p).focused());
                 }
             }
         }
@@ -161,7 +161,7 @@ impl CanvasModel<'_> {
                 let b = module.bounds().expand(3.0);
                 overlay
                     .shapes
-                    .push(Shape::new(b, 7.0, Color::TRANSPARENT, p.selection, 1.5));
+                    .push(Shape::new(b, 7.0, Color::TRANSPARENT, p.roles.selection, 1.5));
             }
         }
         if let Some(Hit::Port(port)) = state.hover
@@ -171,7 +171,7 @@ impl CanvasModel<'_> {
             let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
             overlay
                 .shapes
-                .push(Shape::new(rect, r, Color::TRANSPARENT, p.hover, 1.2));
+                .push(Shape::new(rect, r, Color::TRANSPARENT, p.canvas.port_hover, 1.2));
         }
         // The focus ring shows for keyboard focus only. After a click or a
         // drag the pointer already shows where the user is, and the ring
@@ -187,7 +187,7 @@ impl CanvasModel<'_> {
             let (ring, radius) = focus_ring(&view.kind, rect);
             overlay
                 .shapes
-                .push(Shape::new(ring, radius, Color::TRANSPARENT, p.focus, 1.5));
+                .push(Shape::new(ring, radius, Color::TRANSPARENT, p.roles.focus, 1.5));
             // Inside a range, the picked part has its own outline: thicker
             // while it is grabbed (panel-widgets.md, rule 4).
             if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
@@ -200,7 +200,7 @@ impl CanvasModel<'_> {
                 let width = if inside.grab.is_some() { 2.5 } else { 1.5 };
                 overlay
                     .shapes
-                    .push(Shape::new(ring, 2.0, Color::TRANSPARENT, p.selection, width));
+                    .push(Shape::new(ring, 2.0, Color::TRANSPARENT, p.canvas.part_focus, width));
             }
         }
         match &state.interaction {
@@ -224,7 +224,7 @@ impl CanvasModel<'_> {
                     };
                     overlay
                         .shapes
-                        .push(Shape::new(ring, radius, Color::TRANSPARENT, p.hover, 1.5));
+                        .push(Shape::new(ring, radius, Color::TRANSPARENT, p.canvas.drop_target, 1.5));
                 }
                 if !(self.window_drag_line && from.output && !pulled)
                     && let (Some(start), Some(port), Some(cursor)) =
@@ -237,10 +237,11 @@ impl CanvasModel<'_> {
                         }
                         _ => cursor,
                     };
+                    let colour = p.signal(port.signal);
                     let cable = if from.output {
-                        Cable::new(start, end, port.colour, port.colour, false)
+                        Cable::new(start, end, colour, colour, false)
                     } else {
-                        Cable::new(end, start, port.colour, port.colour, false)
+                        Cable::new(end, start, colour, colour, false)
                     }
                     .focused();
                     overlay.cables.push(cable);
@@ -251,9 +252,13 @@ impl CanvasModel<'_> {
                     Point::new(start.x.min(current.x), start.y.min(current.y)),
                     Size::new((start.x - current.x).abs(), (start.y - current.y).abs()),
                 );
-                overlay
-                    .shapes
-                    .push(Shape::new(rect, 2.0, p.marquee, p.selection, 1.0 / state.camera.zoom));
+                overlay.shapes.push(Shape::new(
+                    rect,
+                    2.0,
+                    p.canvas.marquee,
+                    p.roles.selection,
+                    1.0 / state.camera.zoom,
+                ));
             }
             Interaction::Resizing { module, current, .. } => {
                 if let Some(tile) = self.scene.module(*module) {
@@ -261,7 +266,7 @@ impl CanvasModel<'_> {
                         Rect::new(tile.position, *current),
                         2.0,
                         Color::TRANSPARENT,
-                        p.selection,
+                        p.roles.selection,
                         1.0 / state.camera.zoom,
                     ));
                 }
@@ -284,6 +289,7 @@ impl CanvasModel<'_> {
             hover: state.hover,
             selection: self.selection.iter().copied().collect(),
             matrix_line: self.matrix_line.clone(),
+            style: self.style_key,
         };
         let mut cache = cache.0.borrow_mut();
         if cache.as_ref().is_none_or(|(k, _)| *k != key) {
@@ -298,14 +304,18 @@ impl CanvasModel<'_> {
     }
 
     pub(super) fn build_modulation_lines(&self, state: &CanvasInput, overlay: &mut Overlay) {
-        let p = &self.palette;
+        let p = &self.style;
         if let Some(port) = self.pin(state)
             && let Some(badge) = self.scene.badge_bounds(port.module, port.index)
         {
             let ring = badge.expand(1.5);
-            overlay
-                .shapes
-                .push(Shape::new(ring, ring.height * 0.5, Color::TRANSPARENT, p.text, 1.0));
+            overlay.shapes.push(Shape::new(
+                ring,
+                ring.height * 0.5,
+                Color::TRANSPARENT,
+                p.surfaces.text,
+                1.0,
+            ));
         }
         let pointed = match state.hover {
             Some(Hit::Port(port) | Hit::Badge(port)) if port.output => Some(port),
@@ -344,12 +354,9 @@ impl CanvasModel<'_> {
                 continue;
             };
             let colour = if m.enabled {
-                p.modulation
+                p.roles.assignment
             } else {
-                Color {
-                    a: p.modulation.a * 0.4,
-                    ..p.modulation
-                }
+                p.assignment_off()
             };
             let mut line = Cable::new(start, end, colour, colour, true).thin().focused();
             if !m.enabled {
@@ -371,7 +378,7 @@ impl CanvasModel<'_> {
                     module.bounds().expand(3.0),
                     7.0,
                     Color::TRANSPARENT,
-                    p.modulation,
+                    p.roles.assignment,
                     1.2,
                 ));
             }
@@ -383,7 +390,7 @@ impl CanvasModel<'_> {
                         module.bounds().expand(distance),
                         7.0 + distance - 3.0,
                         Color::TRANSPARENT,
-                        p.modulation,
+                        p.roles.assignment,
                         1.2,
                     ));
                 }

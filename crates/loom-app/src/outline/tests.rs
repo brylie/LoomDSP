@@ -689,7 +689,6 @@ fn assignment_depth_and_enabled_state_have_separate_map_updates() {
 #[test]
 fn a_twelve_input_mixer_reads_three_neighbours_and_lists_every_connection() {
     use crate::patch_map::{Cable, PortInfo, TileInfo};
-    use loom_ui_core::Color;
     let mut map = PatchMap::default();
     let mixer = 13;
     for id in 1..mixer {
@@ -719,7 +718,6 @@ fn a_twelve_input_mixer_reads_three_neighbours_and_lists_every_connection() {
                 index: (id - 1) as usize,
                 output: false,
             },
-            colour: Color::WHITE,
             stereo: false,
             signal: loom_core::SignalType::Audio,
         });

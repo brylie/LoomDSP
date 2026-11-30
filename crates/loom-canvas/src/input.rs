@@ -26,9 +26,9 @@ use crate::reaction::Reaction;
 use crate::scene::{
     GRID, HEADER, Hit, HoverText, PORT_HIT_RADIUS, PORT_RADIUS, PortRef, Scene, TILE_WIDTH, WidgetView, WidgetViewKind,
 };
-use crate::theme::Palette;
 use crate::tile_text::{self, LABEL_SIZE, TITLE_SIZE, TextKind};
 use crate::trace::ScopeTraces;
+use loom_style::Style;
 use loom_ui::paint::Shape;
 use loom_ui_core::{
     Color, Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size, Vector,
@@ -48,7 +48,7 @@ mod paint;
 mod panel_input;
 mod select_popup;
 mod typed_field;
-pub use map::{MapGraph, MapLine, MapView};
+pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart};
 pub use frame::FrameCache;
@@ -75,11 +75,6 @@ pub(crate) const LABEL_MIN_PX: f32 = 7.5;
 /// The smallest zoom where port labels and captions are drawn. Opening a
 /// patch and framing it (F, Home) never zoom out past it (#455).
 pub const READABLE_ZOOM: f32 = LABEL_MIN_PX / LABEL_SIZE;
-
-/// Opacity of cables that are not in focus. It never changes with hover or
-/// selection, so moving the pointer only changes the cables it points at,
-/// never the whole patch.
-pub(crate) const CABLE_OPACITY: f32 = 0.4;
 
 /// What MIDI learn mode shows on the canvas. While the canvas has one, a
 /// click on a control arms it instead of changing it.
@@ -111,7 +106,11 @@ pub struct CanvasModel<'a> {
     pub(crate) traces: Option<&'a ScopeTraces>,
     /// Outputs that currently carry a signal; their cable inputs follow.
     activity: Vec<(u32, usize)>,
-    pub(crate) palette: Palette,
+    /// The style definition the canvas reads every colour from (ADR-0054).
+    pub(crate) style: &'a Style,
+    /// The style's fingerprint, taken when it is set: the caches' build
+    /// keys hold it, so a new style rebuilds and uploads what it colours.
+    pub(crate) style_key: u64,
     frame_key: u64,
     browser_key: u64,
     /// A request to move keyboard focus: a key that changes with each
@@ -157,7 +156,7 @@ pub struct DrawKey {
     values: Option<u64>,
     traces: Option<u64>,
     activity: Vec<(u32, usize)>,
-    palette: Palette,
+    style: Style,
     frame_key: u64,
     browser_key: u64,
     focus_request: (u64, Option<(u32, usize)>),
@@ -352,6 +351,13 @@ impl CanvasView {
     }
 }
 
+/// The dark theme's fingerprint, taken once: a model that sets no style
+/// reads it every frame.
+fn dark_key() -> u64 {
+    static KEY: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *KEY.get_or_init(|| loom_style::DARK.fingerprint())
+}
+
 impl<'a> CanvasModel<'a> {
     /// What to show for a scene and the current selection, with every other
     /// setting at its default.
@@ -362,7 +368,8 @@ impl<'a> CanvasModel<'a> {
             values: None,
             traces: None,
             activity: Vec::new(),
-            palette: Palette::default(),
+            style: &loom_style::DARK,
+            style_key: dark_key(),
             frame_key: 0,
             browser_key: 0,
             focus_request: (0, None),
@@ -396,7 +403,8 @@ impl<'a> CanvasModel<'a> {
             values,
             traces,
             activity,
-            palette,
+            style,
+            style_key: _,
             frame_key,
             browser_key,
             focus_request,
@@ -422,7 +430,7 @@ impl<'a> CanvasModel<'a> {
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
             activity: activity.clone(),
-            palette: *palette,
+            style: (*style).clone(),
             frame_key: *frame_key,
             browser_key: *browser_key,
             focus_request: *focus_request,
@@ -535,9 +543,11 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
-    /// Sets the colours.
-    pub fn palette(mut self, palette: Palette) -> Self {
-        self.palette = palette;
+    /// Sets the style definition the canvas reads its colours from. The
+    /// default is [`loom_style::DARK`].
+    pub fn style(mut self, style: &'a Style) -> Self {
+        self.style = style;
+        self.style_key = style.fingerprint();
         self
     }
 
@@ -786,7 +796,8 @@ impl Default for CanvasFocusPolicy {
 pub(crate) struct LinesCache(pub(crate) RefCell<Option<(LinesKey, Overlay)>>);
 
 /// What the modulation lines depend on: the scene (assignments and module
-/// positions), the pin, what the pointer is on, and the selection.
+/// positions), the pin, what the pointer is on, the selection, and the
+/// style.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LinesKey {
     scene: u64,
@@ -795,6 +806,8 @@ pub(crate) struct LinesKey {
     hover: Option<Hit>,
     selection: Vec<u32>,
     matrix_line: Option<crate::scene::ModulationView>,
+    /// The fingerprint of the style the lines were coloured with.
+    style: u64,
 }
 
 #[derive(Debug, Clone, Default)]

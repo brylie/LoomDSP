@@ -62,6 +62,10 @@ struct Pads {
 }
 
 impl App for Pads {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Message;
 
     fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {
@@ -267,6 +271,10 @@ fn an_unknown_kind_panics_in_a_debug_build() {
 struct Scrolled;
 
 impl App for Scrolled {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, _message: (), _cx: &Context<'_, ()>) -> Effects<()> {
@@ -350,6 +358,10 @@ fn the_bounds_follow_a_reveal_in_the_same_layout() {
 struct SmallRoot;
 
 impl App for SmallRoot {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, _message: (), _cx: &Context<'_, ()>) -> Effects<()> {
@@ -419,6 +431,10 @@ struct Row {
 }
 
 impl App for Row {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Keys;
 
     fn update(&mut self, message: Keys, _cx: &Context<'_, Keys>) -> Effects<Keys> {

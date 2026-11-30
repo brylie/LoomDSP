@@ -39,7 +39,6 @@ mod reaction;
 mod scene;
 mod slot;
 pub mod stats;
-mod theme;
 mod tile_text;
 mod trace;
 
@@ -54,8 +53,8 @@ pub use gpu::{Cable, CanvasFrame, CanvasRenderer};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasModel, CanvasPointer, CanvasTyped, CanvasView,
-    ControlPart, DrawKey, EditGroupView, FrameCache, LearnView, MapGraph, MapLine, MapView, Moment, PointerDrag,
-    READABLE_ZOOM, Still, StillDrag, TypedEdit, TypedRequest,
+    ControlPart, DrawKey, EditGroupView, FrameCache, LearnView, MapGraph, MapLine, MapLineKind, MapView, Moment,
+    PointerDrag, READABLE_ZOOM, Still, StillDrag, TypedEdit, TypedRequest,
 };
 pub use reaction::Reaction;
 pub use scene::{
@@ -65,6 +64,5 @@ pub use scene::{
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;
-pub use theme::{MIN_TEXT_CONTRAST, Palette, contrast_ratio};
 pub use tile_text::{TextItem, TextKind, for_each as for_each_tile_text};
 pub use trace::{MAX_POINTS as MAX_TRACE_POINTS, ScopeTraces, Trace, trace_draw_area};

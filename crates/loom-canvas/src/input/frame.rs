@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::controls::{ControlGeometry, PanelValues};
-use crate::gpu::{CanvasFrame, Geometry};
+use crate::gpu::{BuildKey, CanvasFrame, Geometry};
 use crate::trace::TraceGeometry;
 use loom_ui::paint::{ListPainter, PaintList, Typesetter};
 use std::sync::Arc;
@@ -34,9 +34,9 @@ impl CanvasInput {
         let geometry = {
             let mut cache = cache.geometry.borrow_mut();
             match cache.as_ref() {
-                Some(g) if g.generation == model.scene.generation() => g.clone(),
+                Some(g) if g.key == BuildKey::new(model.scene.generation(), 0, false, model.style_key) => g.clone(),
                 _ => {
-                    let built = Arc::new(Geometry::build(model.scene, &model.palette));
+                    let built = Arc::new(Geometry::build(model.scene, model.style));
                     *cache = Some(built.clone());
                     built
                 }
@@ -48,12 +48,12 @@ impl CanvasInput {
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
         let controls = (detail(camera.zoom) != Detail::Far).then(|| {
-            let key = (model.scene.generation(), values.generation());
+            let key = BuildKey::new(model.scene.generation(), values.generation(), false, model.style_key);
             let mut cache = cache.controls.borrow_mut();
             match cache.as_ref() {
                 Some(c) if c.key == key => c.clone(),
                 _ => {
-                    let built = Arc::new(ControlGeometry::build(model.scene, values, &model.palette));
+                    let built = Arc::new(ControlGeometry::build(model.scene, values, model.style));
                     *cache = Some(built.clone());
                     built
                 }
@@ -67,12 +67,12 @@ impl CanvasInput {
             .filter(|_| detail(camera.zoom) != Detail::Far)
             .map(|traces| {
                 let full = detail(camera.zoom) == Detail::Close;
-                let key = (model.scene.generation(), traces.generation(), full);
+                let key = BuildKey::new(model.scene.generation(), traces.generation(), full, model.style_key);
                 let mut cache = cache.traces.borrow_mut();
                 match cache.as_ref() {
                     Some(t) if t.key == key => t.clone(),
                     _ => {
-                        let built = Arc::new(TraceGeometry::build(model.scene, traces, full, &model.palette));
+                        let built = Arc::new(TraceGeometry::build(model.scene, traces, full, model.style));
                         *cache = Some(built.clone());
                         built
                     }
@@ -96,9 +96,13 @@ impl CanvasInput {
             bars,
             value_bars,
             camera,
-            cable_dim: CABLE_OPACITY,
+            // Cables out of focus dim by the style's opacity. It never
+            // changes with hover or selection, so moving the pointer only
+            // changes the cables it points at, never the whole patch.
+            cable_dim: model.style.canvas.cable_dim,
             paint: PaintList::default(),
-            background: model.palette.background,
+            background: model.style.surfaces.canvas,
+            grid: crate::gpu::GridDots::of(model.style),
         }
     }
 

@@ -43,7 +43,7 @@ fn module(id: u32, x: f32) -> ModuleView {
     let port = || PortView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
-        colour: Color::WHITE,
+        signal: loom_style::SignalRole::Audio,
         shape: PortShape::Round,
         badge: 0,
         follows_transport: None,
@@ -563,8 +563,8 @@ fn cable(from: u32, to: u32) -> CableView {
     CableView {
         from: (from, 0),
         to: (to, 0),
-        colour_from: Color::WHITE,
-        colour_to: Color::WHITE,
+        signal_from: loom_style::SignalRole::Audio,
+        signal_to: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     }
@@ -3386,8 +3386,8 @@ fn a_pulled_cable_dropped_on_a_control_does_not_assign() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        colour_from: Color::WHITE,
-        colour_to: Color::WHITE,
+        signal_from: loom_style::SignalRole::Audio,
+        signal_to: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -4722,7 +4722,7 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
             from: 1,
             to: 2,
             width: 1.0,
-            colour: Color::WHITE,
+            kind: MapLineKind::Signal(loom_style::SignalRole::Audio),
             dash: 0.0,
         }],
         ..MapGraph::default()

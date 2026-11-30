@@ -24,6 +24,10 @@ struct Minimal {
 }
 
 impl App for Minimal {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Msg;
 
     fn update(&mut self, message: Msg, cx: &Context<'_, Msg>) -> Effects<Msg> {
@@ -113,6 +117,10 @@ struct Counter {
 }
 
 impl App for Counter {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = ();
 
     fn update(&mut self, _message: (), cx: &Context<'_, ()>) -> Effects<()> {
@@ -150,4 +158,26 @@ fn the_context_says_whether_the_layout_is_current() {
     harness.lay_out(&mut Mono::default());
     harness.send(());
     assert_eq!(harness.app().laid_out, [true, false, true]);
+}
+
+/// The hover text look every test app of this crate gives: dark text on a
+/// light box, 12 px text, 6 px padding, at most 480 wide. A host fills its
+/// own from its style tokens; tests write theirs here.
+pub(crate) fn hint_style() -> crate::HintStyle {
+    use loom_ui_core::{Color, TextStyle, Weight};
+    crate::HintStyle {
+        text: TextStyle {
+            size: 12.0,
+            line_height: 1.3,
+            weight: Weight::Regular,
+        },
+        colour: Color::rgb(0.1, 0.1, 0.1),
+        background: Color::rgb(0.95, 0.95, 0.95),
+        border: Color::rgb(0.6, 0.6, 0.6),
+        border_width: 1.0,
+        radius: 4.0,
+        padding: 6.0,
+        max_width: 480.0,
+        gap: 2.0,
+    }
 }

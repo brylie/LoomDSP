@@ -77,6 +77,10 @@ struct Panels {
 }
 
 impl App for Panels {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Message;
 
     fn update(&mut self, message: Message, cx: &Context<'_, Message>) -> Effects<Message> {
@@ -960,6 +964,10 @@ struct Copy {
 }
 
 impl App for Copy {
+    fn hint_style(&self) -> crate::HintStyle {
+        crate::app::tests::hint_style()
+    }
+
     type Message = Heard;
 
     fn update(&mut self, message: Heard, cx: &Context<'_, Heard>) -> Effects<Heard> {

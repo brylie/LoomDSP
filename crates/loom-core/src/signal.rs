@@ -30,17 +30,6 @@ impl SignalType {
             SignalType::Gate => "gate",
         }
     }
-
-    /// Suggested cable colour as RGB. The UI may override this with a theme.
-    pub fn colour(self) -> [u8; 3] {
-        match self {
-            SignalType::Audio => [0xE0, 0x4F, 0x4F],
-            SignalType::Modulation => [0x4F, 0x8F, 0xE0],
-            SignalType::Pitch => [0xF0, 0x9A, 0x3E],
-            SignalType::Phase => [0x9B, 0x6B, 0xE0],
-            SignalType::Gate => [0xE8, 0xD2, 0x4A],
-        }
-    }
 }
 
 /// Gate threshold. Any value above this counts as "high".

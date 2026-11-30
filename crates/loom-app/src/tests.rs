@@ -363,11 +363,11 @@ fn window_text_meets_wcag_minimum_contrast() {
         ("alarm text on background", crate::style::ERROR_TEXT),
     ];
     for (name, text) in pairs {
-        let ratio = loom_canvas::contrast_ratio(text, crate::style::PANEL_FILL);
+        let ratio = loom_style::measure::contrast_ratio(text, crate::style::PANEL_FILL);
         assert!(
-            ratio >= loom_canvas::MIN_TEXT_CONTRAST,
+            ratio >= loom_style::floors::TEXT_CONTRAST,
             "{name}: {ratio:.2}:1 is below {}:1",
-            loom_canvas::MIN_TEXT_CONTRAST
+            loom_style::floors::TEXT_CONTRAST
         );
     }
 }

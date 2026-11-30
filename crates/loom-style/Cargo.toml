@@ -1,0 +1,21 @@
+[package]
+name = "loom-style"
+description = "LoomDSP's one style definition: every colour and size the app and the canvas draw, with the accessibility floors and the colour measures that check it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme.workspace = true
+keywords = ["audio", "modular", "design-tokens", "accessibility"]
+categories = ["gui", "multimedia::audio"]
+
+# One dependency, on purpose: `loom-ui-core` for `Color` and `Weight`. So the
+# definition builds for wasm32-unknown-unknown, and the canvas and the app
+# can both read it (ADR-0054).
+[dependencies]
+loom-ui-core.workspace = true
+
+[lints]
+workspace = true

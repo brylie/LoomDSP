@@ -4,6 +4,7 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+use loom_style::SignalRole;
 use loom_ui_core::{Color, Point, Rect, Size, Vector};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -123,8 +124,9 @@ pub struct PortView {
     pub label: String,
     /// Shown below the label when the pointer rests on the port.
     pub hover: HoverText,
-    /// Port and cable colour.
-    pub colour: Color,
+    /// The signal it carries: the canvas draws its jack and its cables in
+    /// this role's colour, read from the style (ADR-0054).
+    pub signal: SignalRole,
     /// Marker shape.
     pub shape: PortShape,
     /// On an output: how many modulation assignments it drives, counting
@@ -736,10 +738,10 @@ pub struct CableView {
     pub from: (u32, usize),
     /// Destination module and input index.
     pub to: (u32, usize),
-    /// Colour at the source end.
-    pub colour_from: Color,
-    /// Colour at the destination end.
-    pub colour_to: Color,
+    /// The signal at the source end, drawn in its role's colour.
+    pub signal_from: SignalRole,
+    /// The signal at the destination end, drawn in its role's colour.
+    pub signal_to: SignalRole,
     /// The drawing weight for the signal leaving the source.
     pub width: CableWidth,
     /// True if the engine runs this cable through a one-sample delay to

@@ -1,0 +1,111 @@
+//! LoomDSP's one style definition (ADR-0054, visual-system.md, The style
+//! definition).
+//!
+//! Every colour, and in time every size, that the app and the canvas draw
+//! is a token here, in one plain value, [`Style`]. The code that lays out
+//! and draws reads tokens and holds no value of its own, so a restyle is a
+//! change to the definition, not a refactor (NFR-OSS-09). [`DARK`] is
+//! today's theme; a second theme would be a second value of the same type
+//! (FR-PANEL-06).
+//!
+//! - Every token has a path and a kind, and [`Style::visit`] walks them all
+//!   ([`group`] says how a group is written).
+//! - A colour made from other tokens is a named function on [`Style`]
+//!   ([`colours`]), never a mix written where it is drawn.
+//! - [`measure`] holds the WCAG contrast ratio, CIE76 ΔE, and the
+//!   colour-vision simulations; [`floors`] holds the accessibility floors
+//!   that no theme may break (NFR-UX-08), as data and as checks.
+//!
+//! Why each signal has a colour and a shape, and how the colours are kept
+//! apart: [Colour roles and colour vision](../../docs/learn/colour-roles-and-colour-vision.md).
+
+pub mod colours;
+mod dark;
+pub mod floors;
+pub mod group;
+mod groups;
+pub mod measure;
+
+pub use colours::{MeterZone, SignalRole};
+pub use group::{Group, Icon, Kind, Path, Value, Visitor};
+pub use groups::*;
+
+#[doc(hidden)]
+pub use loom_ui_core::{Color as __Color, Weight as __Weight};
+
+crate::group! {
+    /// The whole style definition: every token, in named groups by what
+    /// reads them. Plain data, not `Copy`, because it is a few kilobytes.
+    pub struct Style {
+        /// The role colours of ADR-0052.
+        roles: (Roles),
+        /// The canvas's neutral surfaces and text.
+        surfaces: (Surfaces),
+        /// The canvas's own marks and mixes.
+        canvas: (Canvas),
+        /// The window's palette and the focus ring.
+        chrome: (Chrome),
+        /// The button roles.
+        buttons: (Buttons),
+        /// The user colours of FR-CANVAS-07.
+        swatches: (Swatches),
+        /// The app's text sizes.
+        type_scale: (TypeScale),
+        /// The faces' tokens.
+        faces: (Faces),
+        /// The icons.
+        icons: (Icons),
+    }
+}
+
+/// Today's theme, a dark one. Each group's values are in a file of their
+/// own under `dark/`.
+pub const DARK: Style = Style {
+    roles: dark::ROLES,
+    surfaces: dark::SURFACES,
+    canvas: dark::CANVAS,
+    chrome: dark::CHROME,
+    buttons: dark::BUTTONS,
+    swatches: dark::SWATCHES,
+    type_scale: dark::TYPE_SCALE,
+    faces: dark::FACES,
+    icons: dark::ICONS,
+};
+
+impl Style {
+    /// Calls `visit` once for every token, with its path (`roles.audio`),
+    /// its kind, and its value. The tests and the token export walk the
+    /// same list.
+    pub fn visit(&self, mut visit: impl FnMut(&Path, Kind, Value)) {
+        let mut path = Path::default();
+        Group::visit_in(self, &mut path, &mut visit);
+    }
+
+    /// A number that changes whenever any token's value does, for the
+    /// canvas's build keys: two styles with the same fingerprint draw the
+    /// same.
+    pub fn fingerprint(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::hash::DefaultHasher::new();
+        self.visit(|_, kind, value| {
+            kind.hash(&mut hasher);
+            match value {
+                Value::Colour(c) => [c.r, c.g, c.b, c.a].iter().for_each(|v| v.to_bits().hash(&mut hasher)),
+                Value::Number(n) => n.to_bits().hash(&mut hasher),
+                Value::Weight(w) => (w as u8).hash(&mut hasher),
+                Value::Icon((a, b)) => (a, b).hash(&mut hasher),
+            }
+        });
+        hasher.finish()
+    }
+}
+
+impl Default for Style {
+    /// [`DARK`], today's only theme.
+    fn default() -> Self {
+        DARK
+    }
+}
+
+#[cfg(test)]
+mod tests;

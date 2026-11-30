@@ -11,8 +11,7 @@
 
 use crate::offscreen::Offscreen;
 use loom_canvas::{
-    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, Palette, PanelValues, PortRef, Scene, Still,
-    StillDrag,
+    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, PanelValues, PortRef, Scene, Still, StillDrag,
 };
 use loom_core::{AssignmentId, Controller, ModuleId, OutputRef};
 use loom_ui_core::{Point, Size};
@@ -647,10 +646,10 @@ pub fn render(
     scale: f32,
 ) -> Result<Vec<u8>, String> {
     let mut offscreen = Offscreen::new().ok_or(NO_GPU)?;
-    let palette = Palette::default();
+    let style = &loom_style::DARK;
     let model = CanvasModel::new(scene, selection)
         .values(values)
-        .palette(palette)
+        .style(style)
         .still(still);
     // The canvas's own state, started from the still frame, as the element
     // starts it; no panel is built, since the image is the canvas alone.
@@ -660,7 +659,7 @@ pub fn render(
     let bounds = loom_ui_core::Rect::new(Point::ORIGIN, logical);
     let drawing = input.drawing(&model, bounds, &cache);
     offscreen
-        .canvas((size.width, size.height), scale, palette.background, &drawing)
+        .canvas((size.width, size.height), scale, style.surfaces.canvas, &drawing)
         .ok_or_else(|| NO_READ_BACK.to_string())
 }
 

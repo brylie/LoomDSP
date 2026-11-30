@@ -647,7 +647,7 @@ impl App {
         Some(DragLine {
             start: drag.start,
             at,
-            colour: port.colour,
+            colour: loom_style::DARK.signal(port.signal),
             zoom: drag.zoom,
         })
     }

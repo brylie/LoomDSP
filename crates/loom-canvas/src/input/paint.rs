@@ -92,7 +92,7 @@ impl CanvasModel<'_> {
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
             tile_text::for_each(module, |item| {
                 let (size, colour) = match item.kind {
-                    TextKind::Title => (title_px, self.palette.text),
+                    TextKind::Title => (title_px, self.style.surfaces.text),
                     _ if !show_labels => return,
                     // A box's live text, cut with "…" and never wrapped. The
                     // bar at middle zoom stands in for it.
@@ -105,7 +105,7 @@ impl CanvasModel<'_> {
                             item.width * zoom,
                             item.align,
                             to_screen(item.anchor),
-                            self.palette.text,
+                            self.style.surfaces.text,
                             clip,
                         ));
                         return;
@@ -118,9 +118,9 @@ impl CanvasModel<'_> {
                             Some(WidgetViewKind::Segmented { .. })
                         ) && self.position(module.id, widget).round() as usize == option =>
                     {
-                        (label_px, self.palette.background)
+                        (label_px, self.style.surfaces.canvas)
                     }
-                    TextKind::Option(..) => (label_px, self.palette.text),
+                    TextKind::Option(..) => (label_px, self.style.surfaces.text),
                     // A button's label is on its face: light on the off
                     // face, dark on the orange face while on.
                     TextKind::Caption(widget)
@@ -130,9 +130,16 @@ impl CanvasModel<'_> {
                         ) =>
                     {
                         let on = self.position(module.id, widget) > 0.5;
-                        (label_px, if on { self.palette.background } else { self.palette.text })
+                        (
+                            label_px,
+                            if on {
+                                self.style.surfaces.canvas
+                            } else {
+                                self.style.surfaces.text
+                            },
+                        )
                     }
-                    _ => (label_px, self.palette.text_dim),
+                    _ => (label_px, self.style.surfaces.text_dim),
                 };
                 let substitute = item.caption_replacement(module, active, self.learn);
                 painter.text(&one_line(
@@ -142,7 +149,7 @@ impl CanvasModel<'_> {
                     item.align,
                     to_screen(item.anchor),
                     if substitute.is_some() {
-                        self.palette.text
+                        self.style.surfaces.text
                     } else {
                         colour
                     },
@@ -180,7 +187,7 @@ impl CanvasModel<'_> {
                         rect.width * zoom,
                         Align::Center,
                         to_screen(rect.center()),
-                        self.palette.background,
+                        self.style.surfaces.canvas,
                         bounds,
                     ));
                 }
@@ -217,8 +224,8 @@ impl CanvasModel<'_> {
         {
             painter.quad(Quad {
                 rect: area,
-                fill: self.palette.control_body,
-                border: self.palette.tile_border,
+                fill: self.style.surfaces.control_body,
+                border: self.style.surfaces.tile_edge,
                 border_width: 1.0,
                 radius: 5.0,
             });
@@ -231,7 +238,7 @@ impl CanvasModel<'_> {
                             Point::new(at.x + 2.0, at.y + SELECT_ROW_PX * row + 1.0),
                             Size::new(rect.width - 4.0, SELECT_ROW_PX - 2.0),
                         ),
-                        self.palette.control_track,
+                        self.style.surfaces.control_track,
                         3.0,
                     ));
                 }
@@ -251,7 +258,7 @@ impl CanvasModel<'_> {
                     // shaping falls back to a font that has it.
                     style: plain(12.0, 1.2),
                     wrap: false,
-                    colour: self.palette.text,
+                    colour: self.style.surfaces.text,
                     clip: bounds,
                 });
             }
@@ -265,7 +272,7 @@ impl CanvasModel<'_> {
                         Point::new(at.x + rect.width - 5.0, at.y + 2.0 + (rect.height - 4.0) * start),
                         Size::new(3.0, (rect.height - 4.0) * share),
                     ),
-                    self.palette.text_dim,
+                    self.style.surfaces.text_dim,
                     1.5,
                 ));
             }
@@ -294,7 +301,7 @@ impl CanvasModel<'_> {
             vertical: Vertical::Center,
             style,
             wrap: false,
-            colour: self.palette.text,
+            colour: self.style.surfaces.text,
             clip,
         };
         let inner = FIELD_WIDTH_PX - 2.0 * FIELD_PADDING_PX;
@@ -313,13 +320,13 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         {
             let outline = if error.is_some() {
-                (self.palette.warning, 2.0)
+                (self.style.roles.warning, 2.0)
             } else {
-                (self.palette.control_value, 1.0)
+                (self.style.roles.value, 1.0)
             };
             painter.quad(Quad {
                 rect: area,
-                fill: self.palette.control_body,
+                fill: self.style.surfaces.control_body,
                 border: outline.0,
                 border_width: outline.1,
                 radius: 4.0,
@@ -330,7 +337,7 @@ impl CanvasModel<'_> {
                         Point::new(left + selection_start - 1.0, area.y + 3.0),
                         Size::new(selection_end - selection_start + 2.0, FIELD_HEIGHT_PX - 6.0),
                     ),
-                    self.palette.control_track,
+                    self.style.surfaces.control_track,
                     0.0,
                 ));
             }
@@ -344,7 +351,7 @@ impl CanvasModel<'_> {
                 let x = text_at.x + caret_width;
                 painter.quad(Quad::filled(
                     Rect::new(Point::new(x, area.y + 4.0), Size::new(1.0, FIELD_HEIGHT_PX - 8.0)),
-                    self.palette.text,
+                    self.style.surfaces.text,
                     0.0,
                 ));
             }
@@ -352,8 +359,8 @@ impl CanvasModel<'_> {
                 let place = typed_reason_bounds(area, reason_width + 2.0 * FIELD_PADDING_PX, bounds);
                 painter.quad(Quad {
                     rect: place,
-                    fill: self.palette.control_body,
-                    border: self.palette.tile_border,
+                    fill: self.style.surfaces.control_body,
+                    border: self.style.surfaces.tile_edge,
                     border_width: 1.0,
                     radius: 4.0,
                 });
@@ -408,9 +415,14 @@ impl CanvasModel<'_> {
         // value line (port-and-parameter-text.md, Display values).
         let regular = Weight::Regular;
         let title = if value.is_some() { Weight::Bold } else { regular };
-        let mut lines = vec![line(label, HOVER_TEXT_PX, self.palette.text, title)];
+        let mut lines = vec![line(label, HOVER_TEXT_PX, self.style.surfaces.text, title)];
         if !hover.description.is_empty() {
-            lines.push(line(&hover.description, HOVER_TEXT_PX, self.palette.text_dim, regular));
+            lines.push(line(
+                &hover.description,
+                HOVER_TEXT_PX,
+                self.style.surfaces.text_dim,
+                regular,
+            ));
         }
         if let HoverTarget::Control(module, index) = target
             && self.learn.is_none()
@@ -423,23 +435,28 @@ impl CanvasModel<'_> {
             lines.push(line(
                 "Enter to type a value",
                 HOVER_TEXT_PX,
-                self.palette.text_dim,
+                self.style.surfaces.text_dim,
                 regular,
             ));
         }
         // What a control stands for across a sub-patch boundary
         // (sub-patches.md, Exposing).
         if let Some(note) = &hover.note {
-            lines.push(line(note, HOVER_TEXT_PX, self.palette.text_dim, regular));
+            lines.push(line(note, HOVER_TEXT_PX, self.style.surfaces.text_dim, regular));
         }
         if let Some(signal) = follows {
-            lines.push(line(signal.hover_line(), HOVER_TEXT_PX, self.palette.text, regular));
+            lines.push(line(
+                signal.hover_line(),
+                HOVER_TEXT_PX,
+                self.style.surfaces.text,
+                regular,
+            ));
         }
         if let Some(value) = value {
-            lines.push(line(value, HOVER_TEXT_PX, self.palette.text, regular));
+            lines.push(line(value, HOVER_TEXT_PX, self.style.surfaces.text, regular));
         }
         if let Some(name) = &hover.name {
-            lines.push(line(name, HOVER_TEXT_PX - 1.0, self.palette.text_dim, regular));
+            lines.push(line(name, HOVER_TEXT_PX - 1.0, self.style.surfaces.text_dim, regular));
         }
         const LINE_GAP: f32 = 3.0;
         let width = lines.iter().map(|line| line.2.width).fold(0.0, f32::max);
@@ -456,8 +473,8 @@ impl CanvasModel<'_> {
         painter.begin_layer(bounds);
         painter.quad(Quad {
             rect: Rect::new(at, size),
-            fill: self.palette.tile,
-            border: self.palette.tile_border,
+            fill: self.style.surfaces.tile,
+            border: self.style.surfaces.tile_edge,
             border_width: 1.0,
             radius: 4.0,
         });
