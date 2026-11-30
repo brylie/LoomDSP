@@ -1,0 +1,70 @@
+# The literal rule's ratchet (docs/design/visual-system.md, The literal
+# rule). Each line names a file still allowed size literals when #942
+# landed: the issue that empties it, the file, and how many literals it
+# holds (size calls, struct fields named for a size, and number constants
+# not on the behaviour list; in style.rs, every number). Colours have no
+# entry: none is left outside the definition.
+#
+# The literal test fails unless each count is exact, so a change that
+# removes literals lowers its entry in the same change, and an entry at 0
+# is removed. CI fails a merge commit on the integration branch that
+# raises a count or adds an entry (scripts/check-style-ratchet.sh). A file
+# an issue adds holds no literal from its first commit, so it never joins.
+#
+# A file whose literals more than one issue removes is owned by the last of
+# them in build order; the issues before it only lower its count. #949
+# deletes this list once it is empty.
+#
+# Each line: <issue> <path> <count>
+
+## #943: the patch map's fill and lines
+943 crates/loom-app/src/patch_map.rs 1
+943 crates/loom-canvas/src/input/map.rs 4
+
+## #945: the tile, its text, its rows, and the level of detail
+# gpu.rs: #943 lowers it (jacks), #944 (the header); #945 moves the tile's
+# radius and the cable widths.
+945 crates/loom-canvas/src/gpu.rs 5
+# input.rs: the level-of-detail thresholds and the select popup's sizes.
+945 crates/loom-canvas/src/input.rs 4
+# input/overlay.rs: #943 lowers it (the selection and the marks on
+# controls); #945 moves the port row's marks.
+945 crates/loom-canvas/src/input/overlay.rs 11
+945 crates/loom-canvas/src/input/paint.rs 8
+945 crates/loom-canvas/src/input/typed_field.rs 4
+# scene.rs: #943 lowers it (the jack's sizes); #945 moves the rows.
+945 crates/loom-canvas/src/scene.rs 13
+945 crates/loom-canvas/src/tile_text.rs 3
+945 crates/loom-canvas/src/trace.rs 5
+
+## #948: the chrome, and loom-ui's widget sizes
+948 crates/loom-app/src/browser.rs 7
+948 crates/loom-app/src/browser/panel.rs 10
+948 crates/loom-app/src/help/panel.rs 8
+948 crates/loom-app/src/inspector/panel.rs 7
+948 crates/loom-app/src/inspector/panel/rows.rs 47
+948 crates/loom-app/src/licence_chooser/panel.rs 7
+948 crates/loom-app/src/matrix/panel.rs 13
+948 crates/loom-app/src/menus/panel.rs 7
+948 crates/loom-app/src/outline/panel.rs 5
+948 crates/loom-app/src/patches.rs 1
+948 crates/loom-app/src/patches/panel.rs 12
+948 crates/loom-app/src/probe_menu.rs 6
+948 crates/loom-app/src/question/panel.rs 2
+948 crates/loom-app/src/recent.rs 1
+948 crates/loom-app/src/runtime_app.rs 3
+948 crates/loom-app/src/settings/panel.rs 15
+948 crates/loom-app/src/stats_bar.rs 5
+948 crates/loom-app/src/style.rs 51
+948 crates/loom-app/src/tabs.rs 1
+948 crates/loom-app/src/toolbar.rs 1
+# controls.rs: #943 lowers it (the knob, the controls' radii, and the marks
+# on controls); #948 moves the meter's zones.
+948 crates/loom-canvas/src/controls.rs 53
+948 crates/loom-canvas/src/hover.rs 4
+948 crates/loom-ui/src/draw.rs 7
+948 crates/loom-ui/src/element.rs 4
+948 crates/loom-ui/src/field.rs 1
+948 crates/loom-ui/src/layout/scroll.rs 2
+948 crates/loom-ui/src/select.rs 4
+948 crates/loom-ui/src/slider.rs 3

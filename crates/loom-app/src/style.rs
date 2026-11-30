@@ -279,11 +279,16 @@ pub struct RoleTokens {
     pub radius: f32,
 }
 
+/// True for the definition's clear fill, which means no fill at all.
+const fn is_clear(colour: loom_ui_core::Color) -> bool {
+    colour.a == loom_ui_core::Color::TRANSPARENT.a
+}
+
 /// A state's look from the definition. A clear fill in the definition is
 /// a state with no fill.
 const fn state(tokens: loom_style::ButtonState) -> RoleState {
     RoleState {
-        fill: if tokens.fill.a == 0.0 { None } else { Some(tokens.fill) },
+        fill: if is_clear(tokens.fill) { None } else { Some(tokens.fill) },
         text: tokens.text,
     }
 }

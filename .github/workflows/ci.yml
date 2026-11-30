@@ -412,6 +412,33 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: mise run test-placement
 
+  # The literal rule's ratchet never rises (docs/design/visual-system.md,
+  # The literal rule): the head commit with its whole history, so the
+  # first-parent walk sees each merge on the branch, and the pull request's
+  # base commit as where the walk starts. A one-commit checkout of the
+  # merge would see only main as the parent and pass every entry. On a
+  # push, the walk starts at the commit before it (none on a new branch).
+  style-ratchet:
+    name: Style ratchet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Test the check
+        run: sh scripts/test-check-style-ratchet.sh
+      - name: No merge raises the ratchet
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base commit to walk from: nothing to compare."
+          else
+            sh scripts/check-style-ratchet.sh "$BASE"
+          fi
+
   portable:
     name: Portable crates
     runs-on: ubuntu-latest
@@ -475,7 +502,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, portable, worktree-targets, ui-no-toolkit]
+    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, style-ratchet, portable, worktree-targets, ui-no-toolkit]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs passed

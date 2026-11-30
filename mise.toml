@@ -173,6 +173,17 @@ run = [
   "sh scripts/check-test-targets.sh",
 ]
 
+[tasks.style-ratchet]
+description = "Check that no merge raises the literal rule's ratchet: test the check on a small history, then walk the first-parent history since BASE (default origin/main)"
+# The literal test (`no_style_is_written_outside_the_definition` in
+# loom-app) checks each count is exact; this checks none rose, which the
+# test alone cannot see (docs/design/visual-system.md, The literal rule).
+# CI passes the pull request's base commit.
+run = [
+  "sh scripts/test-check-style-ratchet.sh",
+  "sh scripts/check-style-ratchet.sh ${LOOM_RATCHET_BASE:-origin/main}",
+]
+
 [tasks.portable]
 description = "Check that the portable crates use no files, processes, threads, or clocks (hard rule 6)"
 # A grep, because the wasm build cannot catch these: std builds them as
@@ -242,14 +253,15 @@ description = "The quick checks as the git hooks run them (prek run --all-files)
 # `test-placement`, but through prek, so each pass is recorded for reuse
 # (docs/dev/check-reuse.md). cargo fmt and the file fixers change files in
 # place and then fail: look at the change and run it again. The branch rule
-# is skipped, so the check also runs on main. The last three commands test
-# the citation, test-placement, and test-targets scripts themselves, as
-# their own tasks do. CI runs those tasks one by one, never this one.
+# is skipped, so the check also runs on main. The last four commands test
+# the citation, test-placement, test-targets, and style ratchet scripts
+# themselves, as their own tasks do. CI runs those tasks one by one, never this one.
 run = [
   "prek run --all-files --skip no-commit-to-branch",
   "sh scripts/test-check-adr-citations.sh",
   "sh scripts/test-check-test-placement.sh",
   "sh scripts/test-check-test-targets.sh",
+  "sh scripts/test-check-style-ratchet.sh",
 ]
 
 [tasks.check-reuse-clear]
@@ -260,7 +272,7 @@ run = "python3 scripts/devtel/devtel.py reuse-clear"
 description = "Run everything CI runs (all but msrv and the macOS and Windows test jobs), coverage included"
 # coverage runs every test except doc tests, so `test` is not listed again;
 # `doctest` covers the rest.
-depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
+depends = ["fmt", "clippy", "typos", "adr-status", "test-placement", "style-ratchet", "portable", "ui-no-toolkit", "worktree-targets", "deny", "docs", "wasm", "coverage", "doctest"]
 
 [tasks.devtel-report]
 description = "Print the development efficiency report: time by kind of work, re-runs, loops, models, commits"
