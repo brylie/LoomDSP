@@ -646,7 +646,7 @@ pub fn render(
     scale: f32,
 ) -> Result<Vec<u8>, String> {
     let mut offscreen = Offscreen::new().ok_or(NO_GPU)?;
-    let style = &loom_style::DARK;
+    let style = crate::canvas::canvas_style();
     let model = CanvasModel::new(scene, selection)
         .values(values)
         .style(style)

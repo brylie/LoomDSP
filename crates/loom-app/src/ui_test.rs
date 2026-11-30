@@ -1086,7 +1086,7 @@ impl Ui {
     /// Arc drag).
     pub(crate) fn range_ring(&mut self, module: u32, param: &str) -> (Point, f32) {
         let rect = self.control_bounds(module, param);
-        let (centre, radius) = loom_canvas::knob_range_ring(rect);
+        let (centre, radius) = loom_canvas::knob_range_ring(rect, crate::canvas::canvas_style());
         let canvas = self.canvas();
         (canvas.to_window(centre), radius * canvas.camera.zoom)
     }

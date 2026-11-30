@@ -36,11 +36,16 @@ fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
 /// One module titled "Osc" with one port on each side and the widgets
 /// given.
 fn scene(widgets: Vec<WidgetView>) -> Scene {
+    scene_with_ports(widgets, HoverText::default())
+}
+
+/// The same module, its ports' hover text `hover`.
+fn scene_with_ports(widgets: Vec<WidgetView>, hover: HoverText) -> Scene {
     let port = |label: &str| PortView {
         label: label.into(),
-        hover: HoverText::default(),
+        hover: hover.clone(),
         signal: loom_style::SignalRole::Audio,
-        shape: PortShape::Round,
+        shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
     };
@@ -436,6 +441,56 @@ fn hover_text_paints_its_box_then_its_lines_top_down() {
         frame.rect.x >= BOUNDS.x && frame.rect.y >= BOUNDS.y,
         "inside the canvas"
     );
+}
+
+/// A port's hover text says what it carries and whether it is connected,
+/// in the text colour, under its description (visual-system.md, Jacks).
+#[test]
+fn a_ports_hover_text_paints_its_connection_line() {
+    let words = "Audio output. Not connected.";
+    let scene = scene_with_ports(
+        Vec::new(),
+        HoverText {
+            description: "What it gives.".into(),
+            connection: Some(words.into()),
+            ..HoverText::default()
+        },
+    );
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let out = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let input = still(
+        &model,
+        Still {
+            pointer: scene.port_position(out),
+            hover_text: true,
+            ..Still::default()
+        },
+    );
+    let recorder = painted(&model, &input);
+    let start = recorder
+        .painted
+        .iter()
+        .position(|piece| matches!(piece, Painted::Begin(_)))
+        .expect("hover text opens a layer");
+    let lines: Vec<_> = recorder.painted[start..]
+        .iter()
+        .filter_map(|piece| match piece {
+            Painted::Text { text, run } => Some((text.as_str(), run.colour)),
+            _ => None,
+        })
+        .collect();
+    let description = lines.iter().position(|(text, _)| *text == "What it gives.");
+    let connection = lines.iter().position(|(text, _)| *text == words);
+    assert!(
+        description.is_some() && connection > description,
+        "the connection line under the description: {lines:?}"
+    );
+    assert_eq!(lines[connection.unwrap()].1, loom_style::DARK.surfaces.text);
 }
 
 /// Long input moves the text left and keeps the caret in the field.

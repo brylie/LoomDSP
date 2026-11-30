@@ -72,7 +72,7 @@ impl CanvasModel<'_> {
                         .map(|_| HoverTarget::Title(id));
                     // Text is drawn above every tile, so a port label that
                     // shows over this tile's header hovers before the title.
-                    tile_text::port_label_at(self.scene, world)
+                    tile_text::port_label_at(self.scene, self.style, world)
                         .map(HoverTarget::Port)
                         .or(display)
                         .or(title)
@@ -118,7 +118,7 @@ impl CanvasModel<'_> {
                     self.scene
                         .module(module)
                         .and_then(|m| m.widget_bounds(widget))
-                        .map_or(Rect::default(), xy_area),
+                        .map_or(Rect::default(), |rect| xy_area(rect, self.style)),
                     part,
                     state.camera.zoom,
                 ));

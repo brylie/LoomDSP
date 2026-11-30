@@ -4914,3 +4914,511 @@ fn canvas_parts_under_help_do_nothing() {
     assert_eq!(shown(&ui), before, "nothing behind help changed");
     assert!(ui.app().overlays.help.is_some(), "help is still open");
 }
+
+/// A port's accessible name is its label and what it is, its type and side
+/// ("In, audio input"); its description still names the far end, or says
+/// it is not connected and, for an input, what it reads; and its hover text
+/// says the same in one line ("Audio input. Not connected, reads 0."), so a
+/// screen reader and the pointer get the facts the jack's shape and fill
+/// show (canvas-accessibility.md, rule 20; visual-system.md, Jacks). An
+/// unconnected output reads nothing, and an unknown module's port says
+/// only its side ("in, input").
+#[test]
+fn a_port_says_its_type_and_whether_it_is_connected() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.redraw();
+    let scene = ui.app().session.scene.clone();
+    let (phase, pitch, normal) = {
+        let graph = ui.app().session.controller.graph();
+        let spec = graph.node(loom_core::ModuleId(3)).unwrap().descriptor;
+        let phase = spec.inputs.iter().position(|p| p.name == "phase").unwrap();
+        let pitch = spec.inputs.iter().position(|p| p.name == "pitch").unwrap();
+        (phase, pitch, spec.inputs[phase].default.text())
+    };
+    let tree = ui.a11y_tree();
+    let saw = scene.module(3).unwrap();
+    let svf = scene.module(4).unwrap();
+
+    let node = |module: u32, side: &str, name: &str| tree.node_by_id(&tile_id(module).with(side).with(name));
+    let svf_in = node(4, "input", "in");
+    assert_eq!(
+        svf_in.name(),
+        Some(format!("{}, audio input", svf.inputs[0].label).as_str())
+    );
+    assert_eq!(
+        node(4, "output", "lowpass").name(),
+        Some(format!("{}, audio output", svf.outputs[0].label).as_str())
+    );
+    let saw_phase = node(3, "input", "phase");
+    assert_eq!(
+        saw_phase.name(),
+        Some(format!("{}, phase input", saw.inputs[phase].label).as_str())
+    );
+    assert!(
+        saw_phase
+            .description()
+            .is_some_and(|d| d.starts_with("Not connected") && d.contains(&normal)),
+        "{:?}",
+        saw_phase.description()
+    );
+
+    assert_eq!(
+        saw.inputs[phase].hover.connection.as_deref(),
+        Some(format!("Phase input. Not connected, reads {normal}.").as_str())
+    );
+    assert_eq!(
+        saw.inputs[pitch].hover.connection.as_deref(),
+        Some("Pitch input. Connected.")
+    );
+    assert_eq!(
+        svf.outputs[0].hover.connection.as_deref(),
+        Some("Audio output. Connected.")
+    );
+    let notch = svf
+        .outputs
+        .iter()
+        .position(|p| p.label.eq_ignore_ascii_case("notch"))
+        .unwrap();
+    assert_eq!(
+        svf.outputs[notch].hover.connection.as_deref(),
+        Some("Audio output. Not connected.")
+    );
+    // An unconnected output says so, and reads nothing.
+    let notch_name = svf.outputs[notch].label.to_lowercase();
+    let unplugged = node(4, "output", &notch_name);
+    assert!(
+        unplugged
+            .description()
+            .is_some_and(|d| d.starts_with("Not connected") && !d.contains("reads")),
+        "{:?}",
+        unplugged.description()
+    );
+
+    // A module this build does not know has no types: its ports say only
+    // their side.
+    let missing = loom_core::ModuleId(100);
+    ui.app_mut()
+        .session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: std::collections::BTreeMap::new(),
+                ranges: std::collections::BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    ui.app_mut().commit();
+    ui.redraw();
+    let tree = ui.a11y_tree();
+    let unknown = |side: &str, name: &str| tree.node_by_id(&tile_id(missing.0).with(side).with(name));
+    assert_eq!(unknown("input", "in").name(), Some("in, input"));
+    assert_eq!(unknown("output", "out").name(), Some("out, output"));
+}
+
+/// The tile the canvas draws the focus ring round, as the canvas model
+/// carries it, and as the app works it out: the two must agree, so a model
+/// that drops `.focused_tile(..)` fails here.
+fn ring_on(ui: &crate::ui_test::Ui) -> Option<u32> {
+    let model = ui.app().canvas_model().tile_with_ring();
+    assert_eq!(
+        model,
+        ui.app().focused_tile(),
+        "the canvas model carries the app's tile"
+    );
+    model
+}
+
+/// A tile the keys reach shows the focus ring outside its white edge, as
+/// `:focus-visible` works: Tab onto the canvas selects the first tile and
+/// shows it; a pointer press on a tile shows its edge and no ring; Enter
+/// then Escape from that tile, keys, bring the ring back; a pointer
+/// re-select through the outline takes it away again (visual-system.md,
+/// Selection and focus, When each shows).
+#[test]
+fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.tap(Key::Tab, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Tab reaches the canvas");
+    let first = ui
+        .app()
+        .session
+        .selection
+        .iter()
+        .copied()
+        .next()
+        .expect("Tab selects a tile");
+    assert_eq!(ring_on(&ui), Some(first), "a tile Tab reached shows the ring");
+
+    // A press on the SVF's header selects it by the pointer: no ring.
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), None, "a pointer selection shows no ring");
+
+    // A press on the SVF's first knob gives it the focus by the pointer:
+    // still no ring. Escape then comes back to the tile, a key: the ring.
+    let knob = ui
+        .app()
+        .session
+        .scene
+        .module(4)
+        .unwrap()
+        .widget_bounds(0)
+        .unwrap()
+        .center();
+    let at = ui.canvas().to_window(knob);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(!ui.app().focus_by_key, "the knob was reached by the pointer");
+    assert_eq!(ring_on(&ui), None);
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4), "Escape back to the tile brings the ring");
+
+    // The outline's row re-selects the SVF with the pointer: the ring goes.
+    // The tab opens by a message, which is no input, so the ring holds.
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    assert!(ui.app().focus_by_key);
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert!(
+        !ui.app().focus_by_key,
+        "a pointer press anywhere makes it the pointer's"
+    );
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// Selects the SVF with a pointer press on its header, then gives the focus
+/// to its outline row with another press: the selection and the focus are
+/// both the pointer's, and the focus is outside the canvas.
+fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert!(!ui.app().canvas_has_focus(), "the row has the focus");
+    assert!(!ui.app().focus_by_key);
+    assert_eq!(ring_on(ui), None);
+}
+
+/// Escape from an outline row the pointer picked brings the focus back to
+/// the canvas by a key, so the tile shows the ring (visual-system.md,
+/// When each shows).
+#[test]
+fn escape_out_of_the_outline_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    select_svf_then_press_its_outline_row(&mut ui);
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Escape goes back to the canvas");
+    assert_eq!(ring_on(&ui), Some(4));
+}
+
+/// A selection an app shortcut makes after a pointer press shows no ring:
+/// paste selects the pasted tile, but moves no focus, so the pointer's
+/// press still decides (visual-system.md, When each shows).
+#[test]
+fn a_paste_after_a_pointer_select_shows_no_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    let selected: Vec<u32> = ui.app().session.selection.iter().copied().collect();
+    assert_eq!(selected.len(), 1);
+    assert_ne!(selected, vec![4], "the pasted tile is selected");
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// A paste after a pointer press on empty canvas, where nothing had the
+/// focus, selects the pasted tile and gives the canvas the keys, but shows
+/// no ring: the canvas took the focus for the shortcut's selection, which
+/// moves no focus (visual-system.md, When each shows). So does redo after
+/// undo, after another such press.
+#[test]
+fn a_paste_into_an_unfocused_canvas_shows_no_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0));
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty());
+    assert_eq!(ui.app().focus, None, "nothing has the focus");
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "the pasted tile");
+    assert_eq!(ring_on(&ui), None);
+
+    // Undo, then another press on empty canvas, late enough not to be a
+    // double-click, then redo: the same.
+    ui.wait(std::time::Duration::from_secs(2));
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0));
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().focus, None, "nothing has the focus");
+    ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty(), "undo took the tile away");
+    ui.tap(Key::Character('z'), Modifiers::platform_shortcut() | Modifiers::SHIFT);
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "redo brought it back");
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// Escape out of the outline with no tile selected leaves nothing focused,
+/// and the canvas takes no keys. A pointer press then decides, even one on
+/// a label that moves no focus: a paste after it shows no ring, though the
+/// Escape left a stop by a key.
+#[test]
+fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    let canvas = ui.canvas();
+    let empty = Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0);
+    ui.move_to(empty);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty());
+
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty(), "a row press selects nothing");
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert_eq!(ui.app().focus, None, "with no tile, the canvas takes no keys");
+
+    // A press on a label that is no stop moves no focus, so only the press
+    // itself can say the pointer decides now.
+    let label = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text == "10 modules, 10 cables")
+        .map(|(_, rect)| rect)
+        .expect("the stats bar's counts");
+    ui.move_to(label.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "the pasted tile");
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// Escape from an inspector field the pointer picked takes the focus back
+/// to the canvas by a key, so the selected tile shows the ring: the field
+/// drops the focus, and the canvas takes it on a later turn.
+#[test]
+fn escape_out_of_an_inspector_field_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    let field = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text == "300.0 Hz")
+        .map(|(_, rect)| rect)
+        .expect("the cutoff's field");
+    ui.move_to(field.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(
+        ui.app()
+            .focus
+            .as_ref()
+            .is_some_and(|f| f.is_under(&UiId::panel("inspector"))),
+        "the field has the focus"
+    );
+    assert!(!ui.app().focus_by_key);
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Escape goes back to the canvas");
+    assert_eq!(ring_on(&ui), Some(4));
+}
+
+/// Enter on the outline row of a tile with no controls takes the focus to
+/// the tile on the canvas by a key, so it shows the ring, though the row
+/// was picked with the pointer.
+#[test]
+fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let (bare, title) = ui
+        .app()
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find(|tile| tile.panel.widgets.iter().all(|w| !w.is_control()))
+        .map(|tile| (tile.id, tile.title.clone()))
+        .expect("a tile with no controls");
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
+    ui.redraw();
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with(&format!("▸ {title}")))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the tile");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(!ui.app().canvas_has_focus(), "the row has the focus");
+    assert!(!ui.app().focus_by_key);
+    ui.tap(Key::Enter, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Enter goes to the tile");
+    assert_eq!(
+        ui.app().session.selection.iter().copied().collect::<Vec<_>>(),
+        vec![bare]
+    );
+    assert_eq!(ring_on(&ui), Some(bare));
+}
+
+/// A screen reader's Focus on the canvas shows the ring on the tile already
+/// selected, as on one it selects: the selection here came from the
+/// pointer, and the focus from outside the canvas.
+#[test]
+fn a_screen_reader_focus_shows_the_ring_on_a_selected_tile() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    select_svf_then_press_its_outline_row(&mut ui);
+    ui.a11y_action(&canvas_id(), Action::Focus);
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4));
+}
+
+/// A screen reader's Focus on the canvas, and its Click on a tile, count as
+/// the keyboard: the tile they select shows the focus ring.
+#[test]
+fn a_screen_reader_reaching_a_tile_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::InputKind { key: false });
+    ui.a11y_action(&canvas_id(), Action::Focus);
+    ui.redraw();
+    let first = ui
+        .app()
+        .session
+        .selection
+        .iter()
+        .copied()
+        .next()
+        .expect("Focus selects a tile");
+    assert_eq!(ring_on(&ui), Some(first), "Focus counts as the keyboard");
+
+    ui.send(Message::InputKind { key: false });
+    ui.a11y_action(&tile_id(4), Action::Click);
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4), "Click counts as the keyboard");
+}

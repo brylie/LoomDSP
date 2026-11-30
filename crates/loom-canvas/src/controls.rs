@@ -17,17 +17,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// Width of a result preview's curve, in world units.
 const PREVIEW_WIDTH: f32 = 1.5;
 
-/// A knob's ring starts here, in radians clockwise from the top.
-pub(crate) const KNOB_START: f32 = -0.75 * std::f32::consts::PI;
-/// A knob's ring spans this angle.
-pub(crate) const KNOB_SWEEP: f32 = 1.5 * std::f32::consts::PI;
-/// Radius of a knob's ring, in world units.
-const KNOB_RADIUS: f32 = 9.0;
-/// The least of a knob's value arc that is drawn, as a share of its sweep.
-/// The white pointer still marks the exact value.
-const KNOB_START_CAP: f32 = 0.04;
-/// Radius of a knob's modulation range arc: just outside its ring.
-const RANGE_RADIUS: f32 = 11.75;
 /// A knob's focus ring reaches this far left, right, and up from its centre:
 /// the ring's border lies just outside the range arc.
 const KNOB_FOCUS_HALF_WIDTH: f32 = 15.0;
@@ -36,17 +25,14 @@ const KNOB_FOCUS_TOP: f32 = 15.0;
 const KNOB_FOCUS_BOTTOM: f32 = 12.5;
 /// Corner radius of a knob's focus ring.
 const KNOB_FOCUS_CORNER: f32 = 10.0;
-/// Where a press grabs a knob's range arc instead of the knob: from just
-/// outside its ring to a little past the arc.
-pub(crate) const RANGE_RING_INNER: f32 = KNOB_RADIUS + 1.5;
-pub(crate) const RANGE_RING_OUTER: f32 = RANGE_RADIUS + 3.0;
-/// Radius of the live value dot on a knob's range arc.
-const LIVE_RADIUS: f32 = 2.25;
-/// Radius of the modulation dot, and of the ring shown when every
-/// assignment is off.
-const DOT_RADIUS: f32 = 2.5;
-/// Line width of that ring. It is drawn at least one pixel wide at any zoom.
-const RING_WIDTH: f32 = 1.0;
+/// Where a press grabs a knob's range arc instead of the knob, from its
+/// centre: from just outside its ring to a little past the arc. The sizes
+/// are the style's (`canvas.knob`), so a press lands where the arc is
+/// drawn; the margins are how far a press may miss.
+pub(crate) fn range_ring_reach(style: &Style) -> std::ops::RangeInclusive<f32> {
+    let knob = &style.canvas.knob;
+    knob.radius + 1.5..=knob.range_radius + 3.0
+}
 
 /// The fewest screen pixels for a number control's full range.
 const MIN_THROW: f32 = 200.0;
@@ -54,10 +40,6 @@ const MIN_THROW: f32 = 200.0;
 const MIN_PIXELS_PER_STEP: f32 = 4.0;
 /// How far an XY pad's modulation bars sit outside its square.
 const XY_BAR_AWAY: f32 = 3.5;
-/// The width of those bars.
-const XY_BAR_WIDTH: f32 = 2.0;
-/// Radius of an XY pad's point.
-const XY_POINT_RADIUS: f32 = 4.0;
 /// A horizontal range's track centre, below the top of its second row: room
 /// for a bar above and below the handles.
 const RANGE_ACROSS: f32 = 5.0;
@@ -311,16 +293,18 @@ impl ControlGeometry {
                 if widget.exposed {
                     shapes.push(exposed_mark(rect, style));
                 }
+                let (dot, ring) = (style.canvas.controls.modulation_dot, style.canvas.knob.ring);
                 match &widget.kind {
                     WidgetViewKind::Knob { .. } => {
                         let centre = knob_centre(rect);
                         let t = position.clamp(0.0, 1.0);
+                        let knob = &style.canvas.knob;
                         arcs.push(ArcShape::new(
                             centre,
-                            KNOB_RADIUS,
-                            2.5,
-                            KNOB_START,
-                            KNOB_SWEEP,
+                            knob.radius,
+                            knob.arc,
+                            knob.start,
+                            knob.sweep,
                             style.surfaces.control_edge,
                         ));
                         // At least a short cap, so a knob at its minimum
@@ -328,20 +312,20 @@ impl ControlGeometry {
                         if !dimmed {
                             arcs.push(ArcShape::new(
                                 centre,
-                                KNOB_RADIUS,
-                                2.5,
-                                KNOB_START,
-                                KNOB_SWEEP * t.max(KNOB_START_CAP),
+                                knob.radius,
+                                knob.arc,
+                                knob.start,
+                                knob.sweep * t.max(knob.start_cap),
                                 style.roles.value,
                             ));
                         }
                         if let ModulationMark::Range { low, high } = modulation {
                             arcs.push(ArcShape::new(
                                 centre,
-                                RANGE_RADIUS,
-                                1.5,
-                                KNOB_START + KNOB_SWEEP * low,
-                                KNOB_SWEEP * (high - low),
+                                knob.range_radius,
+                                knob.range_arc,
+                                knob.start + knob.sweep * low,
+                                knob.sweep * (high - low),
                                 style.roles.assignment,
                             ));
                         }
@@ -349,19 +333,21 @@ impl ControlGeometry {
                             shapes.push(live_dot(centre, live, style));
                         }
                         if let Some(ghost) = values.get(module.id, index).and_then(|v| v.ghost) {
-                            shapes.push(ghost_mark(live_dot_centre(centre, ghost), style));
+                            shapes.push(ghost_mark(live_dot_centre(centre, ghost, style), style));
                         }
+                        // The body, recessed, and an orange pointer from near
+                        // the centre to the body's edge at the value's angle:
+                        // the angle marks the value, so its place never
+                        // rests on colour (visual-system.md, Knobs).
                         shapes.push(circle(
                             centre,
-                            6.5,
-                            style.surfaces.control_body,
-                            style.surfaces.tile_edge,
-                            1.0,
+                            knob.body,
+                            style.surfaces.knob_body,
+                            Color::TRANSPARENT,
+                            0.0,
                         ));
                         if !dimmed {
-                            let angle = KNOB_START + KNOB_SWEEP * t;
-                            let tip = Point::new(centre.x + 4.0 * angle.sin(), centre.y - 4.0 * angle.cos());
-                            shapes.push(circle(tip, 1.5, style.surfaces.text, Color::TRANSPARENT, 0.0));
+                            shapes.push(knob_pointer(centre, knob.start + knob.sweep * t, style));
                         }
                     }
                     WidgetViewKind::Fader { vertical, .. } => {
@@ -375,7 +361,7 @@ impl ControlGeometry {
                             0.0,
                         ));
                         if !dimmed {
-                            let filled = fader_span(track, *vertical, 0.0, t.max(KNOB_START_CAP));
+                            let filled = fader_span(track, *vertical, 0.0, t.max(style.canvas.knob.start_cap));
                             shapes.push(Shape::new(filled, 1.5, style.roles.value, Color::TRANSPARENT, 0.0));
                         }
                         if let ModulationMark::Range { low, high } = modulation {
@@ -391,7 +377,7 @@ impl ControlGeometry {
                             let at = fader_bar_point(rect, *vertical, live);
                             shapes.push(circle(
                                 at,
-                                LIVE_RADIUS,
+                                style.canvas.controls.live_dot,
                                 style.roles.assignment,
                                 style.surfaces.text,
                                 0.8,
@@ -411,17 +397,19 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::XyPad { .. } => {
-                        let area = xy_area(rect);
+                        let area = xy_area(rect, style);
                         let value = values.get(module.id, index);
                         let second = value.and_then(|v| v.second.as_ref());
                         let (x, y) = (
                             position.clamp(0.0, 1.0),
                             second.map_or(0.0, |s| s.position.clamp(0.0, 1.0)),
                         );
+                        // A control a player drags has a recessed body, as a
+                        // knob does (visual-system.md, Surfaces).
                         shapes.push(Shape::new(
                             area,
                             3.0,
-                            style.surfaces.control_body,
+                            style.surfaces.knob_body,
                             style.surfaces.control_edge,
                             1.0,
                         ));
@@ -435,7 +423,7 @@ impl ControlGeometry {
                         for (part, mark) in marks {
                             match mark {
                                 ModulationMark::Range { low, high } => shapes.push(Shape::new(
-                                    xy_bar(area, part, low, high),
+                                    xy_bar(area, part, low, high, style),
                                     1.0,
                                     style.roles.assignment,
                                     Color::TRANSPARENT,
@@ -443,17 +431,17 @@ impl ControlGeometry {
                                 )),
                                 ModulationMark::Dot => shapes.push(circle(
                                     xy_edge_point(area, part, 0.5),
-                                    DOT_RADIUS,
+                                    dot,
                                     style.roles.assignment,
                                     Color::TRANSPARENT,
                                     0.0,
                                 )),
                                 ModulationMark::Ring => shapes.push(circle(
                                     xy_edge_point(area, part, 0.5),
-                                    DOT_RADIUS,
+                                    dot,
                                     Color::TRANSPARENT,
                                     style.roles.assignment,
-                                    RING_WIDTH,
+                                    ring,
                                 )),
                                 ModulationMark::None => {}
                             }
@@ -463,7 +451,7 @@ impl ControlGeometry {
                             let at = xy_point(area, live.0.unwrap_or(x), live.1.unwrap_or(y));
                             shapes.push(circle(
                                 at,
-                                XY_POINT_RADIUS,
+                                style.canvas.controls.xy_point,
                                 Color::TRANSPARENT,
                                 style.roles.assignment,
                                 1.2,
@@ -471,7 +459,7 @@ impl ControlGeometry {
                         }
                         shapes.push(circle(
                             xy_point(area, x, y),
-                            XY_POINT_RADIUS,
+                            style.canvas.controls.xy_point,
                             style.roles.value,
                             style.surfaces.text,
                             1.0,
@@ -517,20 +505,12 @@ impl ControlGeometry {
                                     Color::TRANSPARENT,
                                     0.0,
                                 )),
-                                ModulationMark::Dot => shapes.push(circle(
-                                    centre,
-                                    DOT_RADIUS,
-                                    style.roles.assignment,
-                                    Color::TRANSPARENT,
-                                    0.0,
-                                )),
-                                ModulationMark::Ring => shapes.push(circle(
-                                    centre,
-                                    DOT_RADIUS,
-                                    Color::TRANSPARENT,
-                                    style.roles.assignment,
-                                    RING_WIDTH,
-                                )),
+                                ModulationMark::Dot => {
+                                    shapes.push(circle(centre, dot, style.roles.assignment, Color::TRANSPARENT, 0.0))
+                                }
+                                ModulationMark::Ring => {
+                                    shapes.push(circle(centre, dot, Color::TRANSPARENT, style.roles.assignment, ring))
+                                }
                                 ModulationMark::None => {}
                             }
                             if let Some(live) = live {
@@ -851,8 +831,8 @@ fn preview_line(plot: Rect, samples: &[f32], colour: Color) -> impl Iterator<Ite
 /// A light outline keeps it apart from the arc under it.
 fn live_dot(centre: Point, position: f32, style: &Style) -> Shape {
     circle(
-        live_dot_centre(centre, position),
-        LIVE_RADIUS,
+        live_dot_centre(centre, position, style),
+        style.canvas.controls.live_dot,
         style.roles.assignment,
         style.surfaces.text,
         0.8,
@@ -885,22 +865,31 @@ pub(crate) fn exposed_mark(rect: Rect, style: &Style) -> Shape {
 /// differs from the filled live value dot by shape, so colour need not tell
 /// them apart.
 fn ghost_mark(centre: Point, style: &Style) -> Shape {
-    circle(centre, LIVE_RADIUS, Color::TRANSPARENT, style.surfaces.text, RING_WIDTH)
+    let ring = style.canvas.knob.ring;
+    circle(
+        centre,
+        style.canvas.controls.live_dot,
+        Color::TRANSPARENT,
+        style.surfaces.text,
+        ring,
+    )
 }
 
 /// Where the live value dot of a knob centred at `centre` goes.
-fn live_dot_centre(centre: Point, position: f32) -> Point {
-    let angle = KNOB_START + KNOB_SWEEP * position.clamp(0.0, 1.0);
+fn live_dot_centre(centre: Point, position: f32, style: &Style) -> Point {
+    let knob = &style.canvas.knob;
+    let angle = knob.start + knob.sweep * position.clamp(0.0, 1.0);
     Point::new(
-        centre.x + RANGE_RADIUS * angle.sin(),
-        centre.y - RANGE_RADIUS * angle.cos(),
+        centre.x + knob.range_radius * angle.sin(),
+        centre.y - knob.range_radius * angle.cos(),
     )
 }
 
 /// The modulation dot of a control, if it shows one. A knob shows it only
 /// when it has no range arc to draw.
 fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style: &Style) -> Option<Shape> {
-    let centre = modulation_dot_centre(kind, rect);
+    let centre = modulation_dot_centre(kind, rect, style);
+    let (dot, ring) = (style.canvas.controls.modulation_dot, style.canvas.knob.ring);
     match (kind, mark) {
         (_, ModulationMark::None)
         | (WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. }, ModulationMark::Range { .. }) => None,
@@ -918,31 +907,21 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Shape { .. },
             _,
         ) => None,
-        (_, ModulationMark::Ring) => Some(circle(
-            centre,
-            DOT_RADIUS,
-            Color::TRANSPARENT,
-            style.roles.assignment,
-            RING_WIDTH,
-        )),
-        (_, ModulationMark::Range { .. } | ModulationMark::Dot) => Some(circle(
-            centre,
-            DOT_RADIUS,
-            style.roles.assignment,
-            Color::TRANSPARENT,
-            0.0,
-        )),
+        (_, ModulationMark::Ring) => Some(circle(centre, dot, Color::TRANSPARENT, style.roles.assignment, ring)),
+        (_, ModulationMark::Range { .. } | ModulationMark::Dot) => {
+            Some(circle(centre, dot, style.roles.assignment, Color::TRANSPARENT, 0.0))
+        }
     }
 }
 
 /// Where a control's modulation dot goes: next to the control, clear of its
 /// value and caption.
-pub(crate) fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect) -> Point {
+pub(crate) fn modulation_dot_centre(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Point {
     match kind {
         // In the gap at the bottom of the ring, clear of the knob body.
         WidgetViewKind::Knob { .. } => {
             let c = knob_centre(rect);
-            Point::new(c.x, c.y + KNOB_RADIUS + 0.5)
+            Point::new(c.x, c.y + style.canvas.knob.radius + 0.5)
         }
         // In the middle of the bar's place beside the track.
         WidgetViewKind::Fader { vertical, .. } => fader_bar_point(rect, *vertical, 0.5),
@@ -965,9 +944,9 @@ pub(crate) fn knob_centre(rect: Rect) -> Point {
 /// a knob may use the rest of the knob's cell (tile_text.rs). The focus
 /// ring is left out: it shows only while the knob has keyboard focus, and
 /// it stays above the caption anyway.
-pub(crate) fn knob_drawn(rect: Rect) -> Rect {
+pub(crate) fn knob_drawn(rect: Rect, style: &Style) -> Rect {
     let centre = knob_centre(rect);
-    let reach = RANGE_RADIUS + LIVE_RADIUS;
+    let reach = style.canvas.knob.range_radius + style.canvas.controls.live_dot;
     Rect::new(
         Point::new(centre.x - reach, centre.y - reach),
         Size::new(2.0 * reach, 2.0 * reach),
@@ -978,8 +957,9 @@ pub(crate) fn knob_drawn(rect: Rect) -> Rect {
 /// where a press on a modulated knob drags depth, not the value
 /// (modulation.md, Arc drag). Both in world units. Tests use it to press
 /// on the ring without counting pixels.
-pub fn knob_range_ring(rect: Rect) -> (Point, f32) {
-    (knob_centre(rect), (RANGE_RING_INNER + RANGE_RING_OUTER) * 0.5)
+pub fn knob_range_ring(rect: Rect, style: &Style) -> (Point, f32) {
+    let reach = range_ring_reach(style);
+    (knob_centre(rect), (reach.start() + reach.end()) * 0.5)
 }
 
 /// Centre of a light: in the top row of its 3 × 2 cell.
@@ -1409,11 +1389,11 @@ impl RangeGrab {
 /// Where a script aims to reach one value of a widget that binds two: the
 /// handle of a range, or inside an XY pad at the middle of that value's edge.
 /// `None` for any other widget.
-pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: ControlPart) -> Option<Rect> {
+pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: ControlPart, style: &Style) -> Option<Rect> {
     match kind {
         WidgetViewKind::Range { vertical, .. } => Some(range_handle(rect, *vertical, position)),
         WidgetViewKind::XyPad { .. } => {
-            let area = xy_area(rect);
+            let area = xy_area(rect, style);
             let at = if part == ControlPart::Second {
                 Point::new(area.x + 4.0, area.center_y())
             } else {
@@ -1427,8 +1407,8 @@ pub fn part_bounds(kind: &WidgetViewKind, rect: Rect, position: f32, part: Contr
 
 /// An XY pad's square: above the caption row, with room at the left and at
 /// the bottom for the modulation bars.
-pub fn xy_area(rect: Rect) -> Rect {
-    let away = XY_BAR_AWAY + XY_BAR_WIDTH;
+pub fn xy_area(rect: Rect, style: &Style) -> Rect {
+    let away = XY_BAR_AWAY + style.canvas.controls.xy_bar;
     let side = (rect.height - GRID - away - 1.0).min(rect.width - 2.0 * away);
     Rect::new(
         Point::new(rect.center_x() - side * 0.5, rect.y + 1.0),
@@ -1452,22 +1432,20 @@ pub(crate) fn xy_position(area: Rect, world: Point) -> (f32, f32) {
 
 /// The modulation bar of one axis, from position `low` to `high`: along the
 /// bottom edge for `x`, and along the left edge for `y`.
-fn xy_bar(area: Rect, part: ControlPart, low: f32, high: f32) -> Rect {
+fn xy_bar(area: Rect, part: ControlPart, low: f32, high: f32, style: &Style) -> Rect {
+    let width = style.canvas.controls.xy_bar;
     if part == ControlPart::Second {
         Rect::new(
-            Point::new(
-                area.x - XY_BAR_AWAY - XY_BAR_WIDTH * 0.5,
-                area.y + area.height * (1.0 - high),
-            ),
-            Size::new(XY_BAR_WIDTH, area.height * (high - low)),
+            Point::new(area.x - XY_BAR_AWAY - width * 0.5, area.y + area.height * (1.0 - high)),
+            Size::new(width, area.height * (high - low)),
         )
     } else {
         Rect::new(
             Point::new(
                 area.x + area.width * low,
-                area.y + area.height + XY_BAR_AWAY - XY_BAR_WIDTH * 0.5,
+                area.y + area.height + XY_BAR_AWAY - width * 0.5,
             ),
-            Size::new(area.width * (high - low), XY_BAR_WIDTH),
+            Size::new(area.width * (high - low), width),
         )
     }
 }
@@ -1510,8 +1488,8 @@ pub(crate) fn xy_nearest_edge(area: Rect, world: Point) -> ControlPart {
 }
 
 /// The outline that shows which edge takes a dropped cable.
-pub(crate) fn xy_edge_ring(area: Rect, part: ControlPart) -> Rect {
-    xy_bar(area, part, 0.0, 1.0).expand(1.5)
+pub(crate) fn xy_edge_ring(area: Rect, part: ControlPart, style: &Style) -> Rect {
+    xy_bar(area, part, 0.0, 1.0, style).expand(1.5)
 }
 
 /// How many screen pixels make an XY pad's full range: its square on screen,
@@ -1593,6 +1571,21 @@ pub(crate) fn segment_at(rect: Rect, count: usize, point: Point) -> Option<usize
 pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {
     let row = ((point.y - rect.y) / GRID).floor() as isize - 1;
     (row >= 0 && (row as usize) < options).then_some(row as usize)
+}
+
+/// A knob's pointer at `angle`, clockwise from the top: a box
+/// `canvas.knob.pointer` wide from `pointer_from` out to the body's edge,
+/// turned to the angle, in the value orange.
+pub(crate) fn knob_pointer(centre: Point, angle: f32, style: &Style) -> Shape {
+    let knob = &style.canvas.knob;
+    let length = knob.body - knob.pointer_from;
+    let middle = knob.pointer_from + length * 0.5;
+    let at = Point::new(centre.x + middle * angle.sin(), centre.y - middle * angle.cos());
+    let rect = Rect::new(
+        Point::new(at.x - knob.pointer * 0.5, at.y - length * 0.5),
+        Size::new(knob.pointer, length),
+    );
+    Shape::new(rect, knob.pointer * 0.5, style.roles.value, Color::TRANSPARENT, 0.0).turned(angle)
 }
 
 fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: f32) -> Shape {

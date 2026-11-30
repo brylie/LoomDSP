@@ -416,7 +416,9 @@ impl App {
         if !matches!(event, Event::Pointer(PointerEvent::Pressed(_))) {
             return Vec::new();
         }
-        let mut messages = Vec::new();
+        // Any press, wherever it lands, makes the selection the pointer's:
+        // a selected tile shows no focus ring until a key moves things.
+        let mut messages = vec![Message::InputKind { key: false }];
         if self.session.outline.has_jump() {
             let inside = at.is_some_and(|at| {
                 panels

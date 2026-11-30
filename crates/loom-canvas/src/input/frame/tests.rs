@@ -196,7 +196,7 @@ fn restyle_scene() -> Scene {
         label: "p".into(),
         hover: HoverText::default(),
         signal: loom_style::SignalRole::Audio,
-        shape: PortShape::Round,
+        shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
     };

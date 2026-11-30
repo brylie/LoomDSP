@@ -501,6 +501,12 @@ enum Message {
     /// node focuses it (`canvas::CanvasElement::focus_inner`; ui-layer.md,
     /// section 9, rule 6).
     FocusCanvasPart(loom_ui_core::UiId),
+    /// What kind of input just moved the focus or the selection: a key
+    /// (or a screen reader), or the pointer. See `App::focus_by_key`.
+    InputKind {
+        /// True for a key or a screen reader, false for a pointer press.
+        key: bool,
+    },
     /// Up, Down, Home, or End in the cable picker's list, which takes
     /// them before its scroll: the highlight and the focus move to item
     /// `to` (row 3d).
@@ -856,6 +862,7 @@ impl Message {
             | Self::MenuMove { .. }
             | Self::FocusStep { .. }
             | Self::FocusCanvasPart(_)
+            | Self::InputKind { .. }
             | Self::SliderReleased
             | Self::Matrix(_)
             | Self::Preferences(_)
@@ -920,6 +927,17 @@ struct App {
     /// How many presses landed outside the canvas: it lets go of the keys
     /// on its next sync (`canvas.rs`).
     pub(crate) pressed_elsewhere: u64,
+    /// The kind of input that last moved the focus or the selection: true
+    /// for a key the canvas took, Tab onto a tile, or a screen reader's
+    /// Focus or Click, and false after any pointer press in the window. A
+    /// selected tile shows the focus ring only while it is true, as
+    /// `:focus-visible` works (visual-system.md, Selection and focus, When
+    /// each shows).
+    pub(crate) focus_by_key: bool,
+    /// A key took the focus off a stop outside the canvas, leaving nothing
+    /// focused: Escape out of the outline or an inspector field. The canvas
+    /// takes the keys a turn later, and that focus came by the keys too.
+    pub(crate) focus_left_by_key: bool,
     /// The shortcut keys the canvas hears on its next sync (`canvas.rs`).
     pub(crate) canvas_keys: crate::canvas::CanvasKeys,
     /// Every message `update` got, for the `Ui` harness, whose tests read
@@ -1630,9 +1648,13 @@ impl App {
     pub(crate) fn update(&mut self, message: Message, cx: &loom_ui::Context<'_, Message>) -> loom_ui::Effects<Message> {
         // The copy of focus follows the runtime's; `FocusMoved` is how it
         // catches up, so it may arrive with the two apart. So may
-        // `PressedElsewhere`, sent beside a press whose focus report comes
-        // a turn later; it only counts, and reads no focus.
-        if !matches!(message, Message::FocusMoved(_) | Message::PressedElsewhere) {
+        // `PressedElsewhere` and `InputKind`, sent beside a press whose
+        // focus report comes a turn later; they only count or set a flag,
+        // and read no focus.
+        if !matches!(
+            message,
+            Message::FocusMoved(_) | Message::PressedElsewhere | Message::InputKind { .. }
+        ) {
             debug_assert_eq!(
                 self.focus,
                 cx.focused().map(crate::canvas::focus_stop),
@@ -1857,6 +1879,14 @@ impl App {
             }
             Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
             Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
+            Message::InputKind { key } => {
+                self.focus_by_key = key;
+                // A pointer press decides from now on, so a stop a key left
+                // earlier no longer counts.
+                if !key {
+                    self.focus_left_by_key = false;
+                }
+            }
             Message::MenuMove { to } => self.menu_move(to),
             Message::ToolbarFocus(stop) => self.toolbar_focus(stop),
             Message::Canvas(CanvasEvent::Paste { world }) => {
@@ -1889,6 +1919,23 @@ impl App {
             Message::PressedElsewhere => self.pressed_elsewhere += 1,
             Message::CanvasKey(key) => self.canvas_keys.push(key),
             Message::FocusMoved(focus) => {
+                // Focus the keys bring to the canvas from another stop shows
+                // the tile's ring: Escape out of the outline or an inspector
+                // field, Enter on an outline row (visual-system.md, When each
+                // shows). Such a key often drops the focus first, and the
+                // canvas takes it a turn later, so a stop left by a key
+                // counts. Focus the canvas takes from nothing otherwise
+                // follows a shortcut's selection, such as paste or undo
+                // after a press, which moves no focus: the press decides.
+                let canvas = crate::canvas::canvas_id();
+                let from_a_stop = self.focus.as_ref().is_some_and(|old| *old != canvas);
+                if focus.as_ref() == Some(&canvas)
+                    && self.window_now.by_key
+                    && (from_a_stop || (self.focus.is_none() && self.focus_left_by_key))
+                {
+                    self.focus_by_key = true;
+                }
+                self.focus_left_by_key = focus.is_none() && from_a_stop && self.window_now.by_key;
                 self.focus_moved(focus);
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps
@@ -2207,6 +2254,7 @@ impl App {
             | Message::ToolbarFocus(_)
             | Message::MenuTab { .. }
             | Message::FocusCanvasPart(_)
+            | Message::InputKind { .. }
             | Message::MenuMove { .. }
             | Message::FocusStep { .. }
             | Message::FocusMoved(_)

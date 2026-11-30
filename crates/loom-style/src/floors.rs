@@ -432,6 +432,51 @@ pub fn text_size(style: &Style) -> Vec<String> {
     broken
 }
 
+/// Every jack at least its floor at its outside edge. Returns what breaks
+/// it.
+pub fn jacks(style: &Style) -> Vec<String> {
+    let jack = &style.canvas.jack;
+    let mut broken = Vec::new();
+    for (name, size, floor) in [
+        ("canvas.jack.circle", jack.circle, JACK_CIRCLE),
+        ("canvas.jack.diamond", jack.diamond, JACK_DIAMOND),
+        ("canvas.jack.pill.0", jack.pill[0], JACK_PILL.0),
+        ("canvas.jack.pill.1", jack.pill[1], JACK_PILL.1),
+        ("canvas.jack.square", jack.square, JACK_SQUARE),
+    ] {
+        if size < floor {
+            broken.push(format!("{name}: {size} px, under {floor}"));
+        }
+    }
+    broken
+}
+
+/// The activity ring at least [`RING_GAP`] from every jack where the gap is
+/// smallest (`Style::activity_ring` keeps the gap the token says). Returns
+/// what breaks it.
+pub fn ring_gap(style: &Style) -> Vec<String> {
+    let gap = style.canvas.ring.gap;
+    if gap < RING_GAP {
+        vec![format!("canvas.ring.gap: {gap} px")]
+    } else {
+        Vec::new()
+    }
+}
+
+/// Every token of kind Stroke, a line that is a mark, at least
+/// [`MARK_WIDTH`] wide. Returns what breaks it.
+pub fn mark_width(style: &Style) -> Vec<String> {
+    let mut broken = Vec::new();
+    style.visit(|path, kind, value| {
+        if let (crate::Kind::Stroke, Value::Number(width)) = (kind, value)
+            && width < MARK_WIDTH
+        {
+            broken.push(format!("{path}: {width} px"));
+        }
+    });
+    broken
+}
+
 /// Every floor whose check has landed, over `style`: what breaks any.
 pub fn check(style: &Style) -> Vec<String> {
     [
@@ -441,6 +486,9 @@ pub fn check(style: &Style) -> Vec<String> {
         close_pairs(style),
         focus_ring(style),
         text_size(style),
+        jacks(style),
+        ring_gap(style),
+        mark_width(style),
     ]
     .concat()
 }

@@ -30,6 +30,10 @@ pub(crate) struct WindowNow {
     /// update through `App::send`, in tests, has none, so nothing reads
     /// where a part is.
     pub(crate) window: bool,
+    /// The latest press was a key, not the pointer
+    /// (`Context::focus_by_key`): a focus that reaches the canvas now came
+    /// by the keys, so its tile shows the ring.
+    pub(crate) by_key: bool,
 }
 
 impl App {
@@ -41,6 +45,7 @@ impl App {
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
             stops: cx.focus_stops().to_vec(),
             window: cx.holds(&crate::chrome::window_id()),
+            by_key: cx.focus_by_key(),
         };
     }
 

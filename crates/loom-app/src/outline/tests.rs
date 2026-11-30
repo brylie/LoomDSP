@@ -672,16 +672,16 @@ fn assignment_depth_and_enabled_state_have_separate_map_updates() {
             .iter()
             .find(|line| line.from == lfo && line.to == filter)
             .unwrap()
-            .dash
+            .dash(&loom_style::DARK)
     };
-    assert_eq!(line(&app), 1.0);
+    assert_eq!(line(&app), loom_style::DARK.canvas.map.off_dash);
 
     app.modulation_message(crate::modulation::Message::Enabled {
         id: AssignmentId(id),
         enabled: true,
     });
     assert_eq!(assignment_name(&app), enabled);
-    assert_eq!(line(&app), 4.0);
+    assert_eq!(line(&app), loom_style::DARK.canvas.map.dash);
     assert_eq!(app.session.patch_map.order, order);
 }
 
@@ -1262,7 +1262,11 @@ fn a_map_line_takes_its_cables_role() {
                 .drawing
                 .lines
                 .iter()
-                .find(|l| l.from == wire.from.module && l.to == wire.to.module && l.dash == 0.0)
+                .find(|l| {
+                    l.from == wire.from.module
+                        && l.to == wire.to.module
+                        && matches!(l.kind, loom_canvas::MapLineKind::Signal(_))
+                })
                 .unwrap();
             let first = map
                 .structure

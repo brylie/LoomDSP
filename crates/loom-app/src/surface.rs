@@ -288,6 +288,7 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
                     description,
                     name: None,
                     note,
+                    connection: None,
                 },
                 hidden: false,
                 exposed: further.is_some(),

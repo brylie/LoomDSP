@@ -81,7 +81,6 @@ fn a_dimmed_knob_and_fader_show_no_value() {
         ControlGeometry::build(&scene, &values, &style)
     };
     let value = packed(style.roles.value);
-    let text = packed(style.surfaces.text);
     let shown = build(false);
     assert!(
         shown.arcs.iter().any(|a| a.colour() == value),
@@ -95,8 +94,10 @@ fn a_dimmed_knob_and_fader_show_no_value() {
     let dimmed = build(true);
     assert_eq!(dimmed.arcs.len(), 1, "only the knob's track");
     assert!(dimmed.arcs.iter().all(|a| a.colour() != value));
-    assert!(dimmed.shapes.iter().all(|s| s.fill() != value), "no fader fill");
-    assert!(dimmed.shapes.iter().all(|s| s.fill() != text), "no knob pointer");
+    assert!(
+        dimmed.shapes.iter().all(|s| s.fill() != value),
+        "no fader fill and no knob pointer"
+    );
     // The pointer, the fill, and the handle go; a veil goes over each.
     let veil = packed(Color {
         a: 0.6,
@@ -129,8 +130,11 @@ fn values_change_only_the_control_geometry() {
     assert_ne!(after.key, before.key);
     // The knob's value arc grew from its start cap to half its sweep.
     assert_eq!(after.arcs.len(), before.arcs.len());
-    assert!((before.arcs[1].sweep() - KNOB_SWEEP * KNOB_START_CAP).abs() < 1e-6);
-    assert!((after.arcs[1].sweep() - KNOB_SWEEP * 0.5).abs() < 1e-6);
+    assert!(
+        (before.arcs[1].sweep() - loom_style::DARK.canvas.knob.sweep * loom_style::DARK.canvas.knob.start_cap).abs()
+            < 1e-6
+    );
+    assert!((after.arcs[1].sweep() - loom_style::DARK.canvas.knob.sweep * 0.5).abs() < 1e-6);
 }
 
 /// A knob at its minimum still draws an orange start cap, so it reads as
@@ -155,7 +159,10 @@ fn a_knob_at_its_minimum_shows_a_start_cap() {
     let low = value_arc(0.0);
     assert_eq!(low.colour(), packed(style.roles.value), "in the value colour");
     assert!(low.sweep() > 0.0, "a start cap at 0");
-    assert!((value_arc(1.0).sweep() - KNOB_SWEEP).abs() < 1e-6, "the whole arc at 1");
+    assert!(
+        (value_arc(1.0).sweep() - loom_style::DARK.canvas.knob.sweep).abs() < 1e-6,
+        "the whole arc at 1"
+    );
 }
 
 fn modulated(position: f32, modulation: ModulationMark) -> WidgetValue {
@@ -170,8 +177,13 @@ fn modulated(position: f32, modulation: ModulationMark) -> WidgetValue {
 fn dot(geometry: &ControlGeometry, scene: &Scene, index: usize) -> Option<Shape> {
     let module = &scene.modules()[0];
     let kind = &module.panel.widgets[index].kind;
-    let c = modulation_dot_centre(kind, module.widget_bounds(index).unwrap());
-    let want = [c.x - DOT_RADIUS, c.y - DOT_RADIUS, 2.0 * DOT_RADIUS, 2.0 * DOT_RADIUS];
+    let c = modulation_dot_centre(kind, module.widget_bounds(index).unwrap(), &loom_style::DARK);
+    let want = [
+        c.x - loom_style::DARK.canvas.controls.modulation_dot,
+        c.y - loom_style::DARK.canvas.controls.modulation_dot,
+        2.0 * loom_style::DARK.canvas.controls.modulation_dot,
+        2.0 * loom_style::DARK.canvas.controls.modulation_dot,
+    ];
     geometry.shapes.iter().find(|s| s.rect() == want).copied()
 }
 
@@ -188,10 +200,10 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
     let arc = ranged.arcs.last().unwrap();
     let expected = ArcShape::new(
         knob_centre(scene.modules()[0].widget_bounds(0).unwrap()),
-        RANGE_RADIUS,
+        loom_style::DARK.canvas.knob.range_radius,
         1.5,
-        KNOB_START + KNOB_SWEEP * 0.25,
-        KNOB_SWEEP * 0.5,
+        loom_style::DARK.canvas.knob.start + loom_style::DARK.canvas.knob.sweep * 0.25,
+        loom_style::DARK.canvas.knob.sweep * 0.5,
         style.roles.assignment,
     );
     assert_eq!(bytemuck::bytes_of(arc), bytemuck::bytes_of(&expected));
@@ -226,7 +238,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
         let ring = dot(&off, &scene, index).expect("a ring");
         assert_eq!(
             (ring.fill(), ring.border(), ring.border_width()),
-            (clear, colour, RING_WIDTH),
+            (clear, colour, loom_style::DARK.canvas.knob.ring),
             "widget {index}"
         );
     }
@@ -248,9 +260,9 @@ fn a_knob_focus_ring_clears_the_range_arc_and_the_caption() {
     };
     // The keyboard focus border (1.5) and the MIDI learn border (2.5)
     // are drawn inside the outline. Neither may reach the arc.
-    let arc_outer = RANGE_RADIUS + 0.75;
+    let arc_outer = loom_style::DARK.canvas.knob.range_radius + 0.75;
     for step in 0..=270 {
-        let angle = KNOB_START + KNOB_SWEEP * step as f32 / 270.0;
+        let angle = loom_style::DARK.canvas.knob.start + loom_style::DARK.canvas.knob.sweep * step as f32 / 270.0;
         let p = Point::new(c.x + arc_outer * angle.sin(), c.y - arc_outer * angle.cos());
         let gap = -outline(p);
         assert!(gap >= 2.5 - 1e-4, "learn border reaches the arc at {angle}: gap {gap}");
@@ -306,13 +318,13 @@ fn the_live_value_is_a_dot_on_the_range_arc() {
     // down right, on the range radius; at 0.5 straight up.
     let c = Point::ORIGIN;
     let (low, mid, high) = (
-        live_dot_centre(c, 0.0),
-        live_dot_centre(c, 0.5),
-        live_dot_centre(c, 1.0),
+        live_dot_centre(c, 0.0, &loom_style::DARK),
+        live_dot_centre(c, 0.5, &loom_style::DARK),
+        live_dot_centre(c, 1.0, &loom_style::DARK),
     );
     assert!(low.x < 0.0 && low.y > 0.0);
     assert!(high.x > 0.0 && high.y > 0.0);
-    assert!(mid.x.abs() < 1e-4 && (mid.y + RANGE_RADIUS).abs() < 1e-4);
+    assert!(mid.x.abs() < 1e-4 && (mid.y + loom_style::DARK.canvas.knob.range_radius).abs() < 1e-4);
 }
 
 #[test]
@@ -903,4 +915,63 @@ fn an_option_is_where_a_click_finds_it() {
         assert_eq!(segment_at(rect, 3, bounds.center()), Some(index));
     }
     assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0), None);
+}
+
+/// A knob is a recessed body in the knob body colour, its range arc in the
+/// control edge, its value arc and an orange pointer at the value's angle,
+/// turned from the top; no part of it is white (visual-system.md, Knobs).
+#[test]
+fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
+    let scene = scene_with(vec![(WidgetViewKind::Knob { steps: 0 }, 0)]);
+    let style = loom_style::DARK;
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            position: 0.5,
+            ..WidgetValue::default()
+        },
+    );
+    let built = ControlGeometry::build(&scene, &values, &style);
+    let knob = &style.canvas.knob;
+    let body = built
+        .shapes
+        .iter()
+        .find(|s| s.fill() == packed(style.surfaces.knob_body))
+        .unwrap();
+    assert_eq!(body.rect()[2], 2.0 * knob.body, "the body's size");
+    let pointer = built
+        .shapes
+        .iter()
+        .find(|s| s.fill() == packed(style.roles.value))
+        .unwrap();
+    assert_eq!(pointer.rect()[2], knob.pointer, "the pointer's width");
+    assert!(
+        (pointer.rect()[3] - (knob.body - knob.pointer_from)).abs() < 1e-4,
+        "to the body's edge"
+    );
+    assert!(
+        (pointer.angle() - (knob.start + knob.sweep * 0.5)).abs() < 1e-5,
+        "at the value's angle"
+    );
+    assert!(
+        built
+            .arcs
+            .iter()
+            .any(|a| a.colour() == packed(style.surfaces.control_edge)),
+        "the range"
+    );
+    assert!(
+        built.arcs.iter().any(|a| a.colour() == packed(style.roles.value)),
+        "the value"
+    );
+    for white in [style.roles.selection, style.surfaces.text] {
+        assert!(
+            built
+                .shapes
+                .iter()
+                .all(|s| s.fill() != packed(white) && s.border() != packed(white))
+        );
+    }
 }

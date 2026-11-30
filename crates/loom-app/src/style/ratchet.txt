@@ -17,24 +17,21 @@
 #
 # Each line: <issue> <path> <count>
 
-## #943: the patch map's fill and lines
-943 crates/loom-app/src/patch_map.rs 1
-943 crates/loom-canvas/src/input/map.rs 6
-
 ## #945: the tile, its text, its rows, and the level of detail
-# gpu.rs: #943 lowers it (jacks), #944 (the header); #945 moves the tile's
-# radius and the cable widths.
+# gpu.rs: #944 lowers it (the header); #945 moves the tile's radius, its
+# edge, and the cable widths.
 945 crates/loom-canvas/src/gpu.rs 5
 # input.rs: the level-of-detail thresholds and the select popup's sizes.
 945 crates/loom-canvas/src/input.rs 4
-# input/overlay.rs: #943 lowers it (the selection and the marks on
-# controls); #945 moves the port row's marks. Its keyboard-focus ring, a
-# 1.5 literal today, reads `chrome.focus.width` from #943, with a test
-# that compares the drawn stroke with the token (the focus ring's floor).
-945 crates/loom-canvas/src/input/overlay.rs 11
+# input/overlay.rs: #945 moves the port row's marks and what is left: the
+# modulation lines' outlines round a pinned badge and its sources and
+# targets (1 and 1.2 px, under the mark width, so they become Stroke
+# tokens at 1.5).
+945 crates/loom-canvas/src/input/overlay.rs 3
 945 crates/loom-canvas/src/input/paint.rs 10
 945 crates/loom-canvas/src/input/typed_field.rs 4
-# scene.rs: #943 lowers it (the jack's sizes); #945 moves the rows.
+# scene.rs: #945 moves the rows, and `PORT_RADIUS` with the port's hit
+# area and label offsets (the jacks' sizes are the style's since #943).
 945 crates/loom-canvas/src/scene.rs 13
 945 crates/loom-canvas/src/tile_text.rs 3
 
@@ -63,9 +60,9 @@
 948 crates/loom-app/src/style.rs 51
 948 crates/loom-app/src/tabs.rs 3
 948 crates/loom-app/src/toolbar.rs 2
-# controls.rs: #943 lowers it (the knob, the controls' radii, and the marks
-# on controls); #948 moves the meter's zones.
-948 crates/loom-canvas/src/controls.rs 53
+# controls.rs: #948 moves the meter's zones and the controls' remaining
+# sizes (the fader, range, select, and XY layout).
+948 crates/loom-canvas/src/controls.rs 40
 948 crates/loom-canvas/src/hover.rs 4
 948 crates/loom-ui/src/draw.rs 7
 948 crates/loom-ui/src/element.rs 4

@@ -958,7 +958,7 @@ impl CanvasModel<'_> {
                             .scene
                             .module(module)
                             .and_then(|m| m.widget_bounds(widget))
-                            .map(xy_area)
+                            .map(|rect| xy_area(rect, self.style))
                         else {
                             return;
                         };

@@ -1490,7 +1490,7 @@ fn a_select_only_parameter_is_a_modulation_target() {
 
 /// The square of the XY pad on a new `test.panel`, in world units.
 fn pad_area(ui: &mut Ui, id: ModuleId) -> Rect {
-    loom_canvas::xy_area(ui.control_bounds(id.0, "pad_x"))
+    loom_canvas::xy_area(ui.control_bounds(id.0, "pad_x"), crate::canvas::canvas_style())
 }
 
 /// A parameter's position on its control.

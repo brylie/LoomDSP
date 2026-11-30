@@ -407,6 +407,8 @@ pub struct Context<'a, M> {
     pub(crate) ids: Option<&'a std::cell::RefCell<IdTable>>,
     /// A focus effect waits for a layout to give its element the focus.
     pub(crate) focus_waits: bool,
+    /// The latest input that pressed something was a key, not the pointer.
+    pub(crate) by_key: bool,
 }
 
 impl<'a, M> Context<'a, M> {
@@ -424,7 +426,17 @@ impl<'a, M> Context<'a, M> {
             customs: None,
             ids: None,
             focus_waits: false,
+            by_key: false,
         }
+    }
+
+    /// True when the latest input that pressed something was a key, and
+    /// false after a pointer press: what moved the focus, for a ring that
+    /// shows only for focus reached by the keys, as CSS's
+    /// `:focus-visible` does. A screen reader's action is neither, so it
+    /// leaves this as it was. False outside a runtime.
+    pub fn focus_by_key(&self) -> bool {
+        self.by_key
     }
 
     /// True while a focus effect waits for the next layout to give its

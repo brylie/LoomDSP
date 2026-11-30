@@ -356,6 +356,17 @@ impl Custom<App> for CanvasElement {
         for event in reaction.events {
             out.send(Message::Canvas(event));
         }
+        // A key the canvas takes moves its focus or its selection by the
+        // keyboard: a selected tile shows the focus ring (`:focus-visible`).
+        // A command shortcut it takes, such as paste, moves no focus, so the
+        // latest press still decides (visual-system.md, When each shows). A
+        // pointer press clears it wherever it lands (`press_messages`).
+        if reaction.taken
+            && let CustomEvent::Key(loom_ui_core::KeyEvent::Pressed { modifiers, .. }) = event
+            && !modifiers.shortcut()
+        {
+            out.send(Message::InputKind { key: true });
+        }
         if reaction.redraw {
             out.redraw();
         }
@@ -564,6 +575,14 @@ impl CustomGpu<App> for CanvasElement {
     }
 }
 
+/// The style the canvas draws with, which the app's own reads of the
+/// canvas's geometry (where a part of a control is, for a screen reader or
+/// a script) take too, so they land where the canvas draws. While there is
+/// one theme it is the compiled dark one, the canvas model's default.
+pub(crate) fn canvas_style() -> &'static loom_style::Style {
+    &loom_style::DARK
+}
+
 /// The cable an output drag shows across the window: from its port to the
 /// pointer, in window logical pixels, with the canvas's zoom.
 #[derive(Debug, Clone, Copy)]
@@ -654,11 +673,27 @@ impl App {
         })
     }
 
+    /// The tile the keyboard focus is on: the one selected tile, while the
+    /// last input that moved the focus or the selection was a key or a
+    /// screen reader, the canvas holds the runtime's focus, and no port of
+    /// it is followed. A control on it that has the focus takes the ring
+    /// itself (one ring at a time), which the canvas sees.
+    pub(crate) fn focused_tile(&self) -> Option<u32> {
+        let mut selected = self.session.selection.iter();
+        let (Some(&tile), None) = (selected.next(), selected.next()) else {
+            return None;
+        };
+        let shows = self.focus_by_key && self.canvas_has_focus() && self.session.outline.focus_port.is_none();
+        shows.then_some(tile)
+    }
+
     /// The canvas's model: what it shows now, built from the app's state.
     pub(crate) fn canvas_model(&self) -> CanvasModel<'_> {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
         let mut model = CanvasModel::new(&self.session.scene, &self.session.selection)
+            .style(canvas_style())
+            .focused_tile(self.focused_tile())
             .display_scale(self.window_scale)
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())

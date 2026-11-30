@@ -55,6 +55,25 @@ impl Shape {
         shape
     }
 
+    /// The same box turned by `angle` radians, clockwise on screen, about
+    /// its own centre: the shape stage turns a box with no extra cost, so a
+    /// diamond is a square turned by a quarter of a half turn.
+    #[must_use]
+    pub fn turned(mut self, angle: f32) -> Self {
+        self.params[3] = angle;
+        self
+    }
+
+    /// The angle the box is turned by, in radians.
+    pub fn angle(&self) -> f32 {
+        self.params[3]
+    }
+
+    /// The corner radius.
+    pub fn radius(&self) -> f32 {
+        self.params[0]
+    }
+
     /// A filled rectangle rotated about the centre of the mark.
     fn segment(segment: Segment, origin: Point) -> Self {
         let delta = segment.to - segment.from;

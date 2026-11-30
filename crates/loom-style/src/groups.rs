@@ -14,7 +14,7 @@ mod swatches;
 mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
-pub use canvas::Canvas;
+pub use canvas::{Canvas, Controls, Jack, Knob, Map, Ring, Selection};
 pub use chrome::{Chrome, Focus, Shadow};
 pub use faces::Faces;
 pub use icons::Icons;

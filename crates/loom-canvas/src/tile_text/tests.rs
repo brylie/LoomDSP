@@ -7,7 +7,7 @@ fn port(label: &str) -> PortView {
         label: label.into(),
         hover: HoverText::default(),
         signal: loom_style::SignalRole::Audio,
-        shape: PortShape::Round,
+        shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
     }
@@ -69,7 +69,7 @@ fn module() -> ModuleView {
 
 fn items(module: &ModuleView) -> Vec<TextItem<'_>> {
     let mut items = Vec::new();
-    for_each(module, |item| items.push(item));
+    for_each(module, &loom_style::DARK, |item| items.push(item));
     items
 }
 
@@ -87,7 +87,10 @@ fn resized_port_labels_follow_port_positions() {
             };
             assert_eq!(item.anchor.y, point.y);
             let scene = Scene::new(vec![module.clone()], Vec::new());
-            assert_eq!(port_label_at(&scene, item.bounds().center()), Some(port));
+            assert_eq!(
+                port_label_at(&scene, &loom_style::DARK, item.bounds().center()),
+                Some(port)
+            );
         }
     }
 }
@@ -250,21 +253,28 @@ fn labels_are_found_under_the_pointer() {
         index: 0,
     };
     let mut label = None;
-    for_each(module, |item| {
+    for_each(module, &loom_style::DARK, |item| {
         if item.kind == TextKind::Port(lowpass) {
             label = Some(item.bounds());
         }
     });
     let label = label.unwrap();
-    assert_eq!(port_label_at(&scene, label.center()), Some(lowpass));
+    assert_eq!(port_label_at(&scene, &loom_style::DARK, label.center()), Some(lowpass));
     // Empty panel space and the header are not labels.
     let knob = module.widget_bounds(0).unwrap();
-    assert_eq!(port_label_at(&scene, knob.center()), None);
+    assert_eq!(port_label_at(&scene, &loom_style::DARK, knob.center()), None);
     assert_eq!(
-        port_label_at(&scene, Point::new(module.bounds().center_x(), module.bounds().y + 2.0)),
+        port_label_at(
+            &scene,
+            &loom_style::DARK,
+            Point::new(module.bounds().center_x(), module.bounds().y + 2.0)
+        ),
         None
     );
-    assert_eq!(port_label_at(&scene, Point::new(-500.0, -500.0)), None);
+    assert_eq!(
+        port_label_at(&scene, &loom_style::DARK, Point::new(-500.0, -500.0)),
+        None
+    );
 
     // A tile on top that covers the label but has no label there
     // itself: the label still hovers, as it is drawn above both.
@@ -275,7 +285,10 @@ fn labels_are_found_under_the_pointer() {
     cover.position = Point::new(label.x - 60.0, label.y - 40.0);
     let overlapped = Scene::new(vec![self::module(), cover], Vec::new());
     assert!(overlapped.modules()[1].bounds().contains(label.center()));
-    assert_eq!(port_label_at(&overlapped, label.center()), Some(lowpass));
+    assert_eq!(
+        port_label_at(&overlapped, &loom_style::DARK, label.center()),
+        Some(lowpass)
+    );
 }
 
 /// An input with a clock mark has its label moved right, clear of the

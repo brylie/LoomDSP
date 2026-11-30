@@ -741,24 +741,16 @@ The table below applies when no text field has focus.
 
 ### Signal activity on ports
 
-**Changes with M2.5** ([ADR-0052](../adr/0052-signal-colour-and-shape.md); Agreed at the M2.5 plan sign-off, [#943](https://github.com/brylie/LoomDSP/issues/943)): filled and hollow come to mean patched and unpatched, so *carrying* shows as a ring around the jack in `light_on` green (8.34:1 on the tile) and *silent* as no ring. An unpatched input shows no ring, and its hover text names its normal (Brylie's decision, 2026-11-28; visual-system.md, Signal colours and shapes, rule 9). How it is built:
+**Implemented** ([#63](https://github.com/brylie/LoomDSP/issues/63); the ring with M2.5, [ADR-0052](../adr/0052-signal-colour-and-shape.md), [#943](https://github.com/brylie/LoomDSP/issues/943), 2026-11-30). Filled and hollow mean patched and unpatched, so *carrying* shows as a ring around the jack in `light_on` green (8.34:1 on the tile) and *silent* as no ring. An unpatched input shows no ring, and its hover text names its normal (Brylie's decision, 2026-11-28; visual-system.md, Signal colours and shapes, rule 9). `take_activity` in `loom-app/src/monitor.rs` measures the state, the canvas draws the ring from its overlay buffer, and the UI snapshot shows `carrying` on each port. Cables stay still ([Cables do not animate](#cables-do-not-animate)).
 
-- **The measure does not change.** `take_activity` keeps its probes, its −80 dB threshold, its 5 reads a second, and its 400 ms hold. Only the mark changes, from the jack's fill to the ring ([How a jack is drawn](visual-system.md#how-a-jack-is-drawn)).
-- **Patched is the scene's, carrying is the overlay's.** Whether a port is patched comes from its cables, so it is part of the scene and changes only with them. The ring is drawn from the overlay buffer, as the marker is today, so a ring that comes or goes never rebuilds tiles, ports, or cables.
+- **The ring.** A circle in `light_on`, `canvas.ring.width` (1.5) wide, `canvas.ring.gap` (2) outside the jack where the gap is smallest, so its size follows the jack's shape ([How a jack is drawn](visual-system.md#how-a-jack-is-drawn)).
+- **Patched is the scene's, carrying is the overlay's.** Whether a port is patched comes from its cables, so it is part of the scene and changes only with them. The ring is drawn from the overlay buffer, so a ring that comes or goes never rebuilds tiles, ports, or cables (ADR-0010). A state change draws one frame. No change, no frames.
 - **An input shows the output that feeds it,** and only while a cable feeds it. An unpatched input has no output to read, so it never has a ring, whatever its normal does.
-- **At which steps the ring is drawn:** at the Full and Reduced steps; it drops at the header-and-jacks step, the first mark a jack loses (designer, 2026-11-29; [visual system, Jacks](visual-system.md#jacks) and [Level of detail](visual-system.md#level-of-detail)). Today the marker is drawn only where port labels show. The steps are [#945](https://github.com/brylie/LoomDSP/issues/945)'s, so the ring keeps today's rule, drawn where port labels show, from #943 until #945 brings the steps.
-
-The rest of this section describes today's code until #943 lands.
-
-([#63](https://github.com/brylie/LoomDSP/issues/63).) **Implemented:** `take_activity` in `loom-app/src/monitor.rs` measures the state, the canvas draws the marker from its overlay buffer, and the UI snapshot shows `carrying` on each port. Cables stay still ([Cables do not animate](#cables-do-not-animate)). Ports show whether they carry a signal.
-
-- **Two states:** *carrying* (a filled marker in the signal colour) and *silent* (an outlined marker). Input ports show the state of the output feeding them. Earlier connected ports were filled even while silent, so the outlined state makes activity visible.
 - **Carrying** means the output's largest absolute value in the last tick was above 0.0001 (−80 dB). *Why:* DC offsets and constants count as signal, since a Constant of 0.5 is a live control. Exactly 0 and noise below −80 dB are silent.
 - **Where it is measured.** With the activity display on (Preferences, default on), `Live::sync` keeps a `Meter` probe on every output that has a cable ([telemetry](telemetry.md#in-the-desktop-app)). The telemetry thread already keeps the peak since the last drain. No new engine path is needed. One-sample triggers count, because the peak covers every frame of every block. When the display is off, no probes are added. *Why reuse meters:* the cost is already measured, and the code is built and waiting (`Live`).
 - **Rate.** The UI reads the peaks 5 times a second. A port becomes *carrying* at once, and *silent* after 2 reads (400 ms) with nothing. *Why:* gates and slow envelopes would flicker otherwise.
-- **Redraw.** The markers are drawn from a small buffer of port states, like the panel values buffer, so a change never rebuilds tiles, ports, or cables (ADR-0010). A state change draws one frame. No change, no frames.
+- **At which steps the ring is drawn:** where port labels show. With the level-of-detail steps of [#945](https://github.com/brylie/LoomDSP/issues/945) it is drawn at the Full and Reduced steps and drops at the header-and-jacks step, the first mark a jack loses (designer, 2026-11-29; [visual system, Jacks](visual-system.md#jacks)).
 - Cables do not change brightness. Hover focus rules are unchanged.
-- At middle and far zoom the markers are not drawn (they are port-sized).
 
 ### Drawing the scope trace
 

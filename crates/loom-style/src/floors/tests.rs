@@ -164,14 +164,17 @@ fn the_type_scale_holds() {
 }
 
 /// `check` runs every landed floor: the dark theme passes all, and a copy
-/// that breaks two fails with both.
+/// that breaks two fails with both, the thin focus ring twice, since it is
+/// a mark as well as a ring.
 #[test]
 fn the_dark_theme_holds_every_landed_floor() {
     assert_eq!(check(&DARK), Vec::<String>::new());
     let mut broken = DARK;
     broken.chrome.focus.width = 1.0;
     broken.type_scale.body = 9.0;
-    assert_eq!(check(&broken).len(), 2);
+    let found = check(&broken);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert!(found.contains(&"chrome.focus.width: 1 px".to_owned()));
 }
 
 /// The floors' table names each floor once, and the five whose checks land
@@ -180,7 +183,11 @@ fn the_dark_theme_holds_every_landed_floor() {
 fn the_floors_table_names_each_floor_once() {
     let names: std::collections::BTreeSet<&str> = FLOORS.iter().map(|f| f.name).collect();
     assert_eq!(names.len(), FLOORS.len());
-    let landed: Vec<&str> = FLOORS.iter().filter(|f| f.lands_with == 942).map(|f| f.name).collect();
+    let landed: Vec<&str> = FLOORS
+        .iter()
+        .filter(|f| matches!(f.lands_with, 942 | 943))
+        .map(|f| f.name)
+        .collect();
     assert_eq!(
         landed,
         [
@@ -188,7 +195,10 @@ fn the_floors_table_names_each_floor_once() {
             "Text contrast",
             "Mark contrast",
             "Role colours apart",
-            "Focus ring"
+            "Focus ring",
+            "Mark width",
+            "Jack",
+            "Activity ring gap"
         ]
     );
     assert!(
@@ -209,12 +219,9 @@ fn the_surfaces_are_as_measured() {
     assert!(near(contrast_ratio(s.tile_edge, s.canvas), 4.03));
     assert!(near(contrast_ratio(s.face_well, s.tile), 1.13));
     assert!(near(contrast_ratio(s.knob_body, s.tile), 1.06));
-    assert!(
-        near(contrast_ratio(hex(0x262B32), s.canvas), 1.17),
-        "the designer's dot, set by #943"
-    );
+    assert!(near(contrast_ratio(s.canvas_dot, s.canvas), 1.17), "the designer's dot");
+    assert_eq!(s.canvas_dot, hex(0x262B32));
     assert_eq!(s.header, s.tile, "the header is the tile's own fill");
-    assert_eq!(s.canvas_dot, Color::rgba(1.0, 1.0, 1.0, 0.09), "today's dot until #943");
 }
 
 /// The role table's figures on the canvas and the tile are the ones the
@@ -245,4 +252,62 @@ fn the_role_table_is_as_measured() {
             "{name}: {c:.2} / {t:.2}"
         );
     }
+}
+
+/// Every jack is at least its floor at its outside edge: the circle 12 px
+/// across, the diamond 13 tip to tip, the pill 8 by 14, the square 11; a
+/// copy with smaller ones fails, though its rings follow it.
+#[test]
+fn every_jack_holds_its_floor() {
+    assert_eq!(jacks(&DARK), Vec::<String>::new());
+    let mut small = DARK;
+    small.canvas.jack.diamond = 12.0;
+    small.canvas.jack.pill = [8.0, 13.0];
+    assert_eq!(jacks(&small).len(), 2, "{:?}", jacks(&small));
+}
+
+/// The activity ring is 2 px from every jack where the gap is smallest, and
+/// 1.5 px wide; a copy with a smaller gap fails.
+#[test]
+fn the_activity_ring_keeps_its_gap() {
+    assert_eq!(ring_gap(&DARK), Vec::<String>::new());
+    for shape in crate::JackShape::ALL {
+        let gap = DARK.activity_ring(shape) * 0.5 - DARK.canvas.ring.width - DARK.jack_reach(shape);
+        assert!((gap - RING_GAP).abs() < 1e-4, "{shape:?}: {gap}");
+    }
+    assert_eq!(
+        mark_width(&DARK),
+        Vec::<String>::new(),
+        "the ring is a mark, at least 1.5 px"
+    );
+    let mut close = DARK;
+    close.canvas.ring.gap = 1.0;
+    assert_eq!(ring_gap(&close).len(), 1);
+}
+
+/// Every line that is a mark, every token of kind Stroke, is at least 1.5 px
+/// wide; a copy with a thinner one fails.
+#[test]
+fn every_mark_is_at_least_its_width() {
+    assert_eq!(mark_width(&DARK), Vec::<String>::new());
+    let mut thin = DARK;
+    thin.canvas.knob.ring = 1.0;
+    assert_eq!(mark_width(&thin), ["canvas.knob.ring: 1 px"]);
+}
+
+/// A hollow jack is its outline on the tile, so every signal colour, and the
+/// dim text of an unknown module's port, is at least 3:1 on the tile; so is
+/// a filled Phase jack's hand, the tile's colour on the Phase colour.
+#[test]
+fn every_jack_outline_reads_on_the_tile() {
+    let tile = DARK.surfaces.tile;
+    for role in crate::SignalRole::ALL {
+        let ratio = contrast_ratio(DARK.signal(role), tile);
+        assert!(ratio >= MARK_CONTRAST, "{role:?}: {ratio:.2}");
+    }
+    assert!(contrast_ratio(DARK.surfaces.text_dim, tile) >= MARK_CONTRAST);
+    assert!(
+        contrast_ratio(tile, DARK.roles.phase) >= MARK_CONTRAST,
+        "the hand on a filled Phase jack"
+    );
 }

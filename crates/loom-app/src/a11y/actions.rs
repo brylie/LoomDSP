@@ -197,9 +197,13 @@ pub(crate) fn joins_group(action: Action) -> bool {
 pub(crate) fn messages(snapshot: &UiSnapshot, ids: &WidgetIds, request: CanvasRequest<'_>) -> Vec<Message> {
     let events = canvas_events(snapshot, ids, request);
     let turned = !joins_group(request.action) && events.iter().any(|e| matches!(e, CanvasEvent::SetControl { .. }));
-    events
+    // A screen reader's action counts as the keyboard: a tile it selects
+    // shows the focus ring.
+    let selects = events.iter().any(|e| matches!(e, CanvasEvent::Select(_)));
+    selects
+        .then_some(Message::InputKind { key: true })
         .into_iter()
-        .map(Message::Canvas)
+        .chain(events.into_iter().map(Message::Canvas))
         .chain(turned.then_some(Message::SliderReleased))
         .collect()
 }

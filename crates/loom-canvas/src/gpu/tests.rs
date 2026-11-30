@@ -17,7 +17,7 @@ fn port() -> PortView {
         label: "p".into(),
         hover: crate::scene::HoverText::default(),
         signal: loom_style::SignalRole::Audio,
-        shape: PortShape::Round,
+        shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
     }
@@ -236,9 +236,17 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
     // Far: no mark, just the bars.
     assert_eq!(marked.bars(true, true).len(), plain.bars(true, true).len());
     assert!(marked.bars(true, true).start > middle.start);
-    // The mark sits between the port marker and the label.
+    // The mark sits between the jack and the label, clear of how far the
+    // widest jack reaches to its right: half its width, the diamond's tip.
+    // (A square's corner reaches farther, but on the diagonal, away from
+    // the mark.)
     let [x, _, w, _] = ring.rect();
-    assert!(x > PORT_RADIUS && x + w < 9.0 + crate::scene::CLOCK_MARK_SPACE);
+    let reach = PortShape::ALL
+        .into_iter()
+        .map(|shape| style.jack_size(shape).0 * 0.5)
+        .fold(0.0, f32::max);
+    assert!(x > reach, "clear of the jack: {x} against {reach}");
+    assert!(x + w < 9.0 + crate::scene::CLOCK_MARK_SPACE);
 }
 
 /// A number's text bar shows only at middle zoom, and sits in its own range,
@@ -376,4 +384,155 @@ fn a_build_keys_on_the_fingerprint_it_is_given() {
     assert_eq!(given.key.style, 42);
     let taken = Geometry::build(&scene, &style);
     assert_eq!(taken.key.style, style.fingerprint());
+}
+
+/// Each jack is drawn at its shape's outside size, stroke included, as the
+/// visual system's table gives it: the circle 12 across with a half-size
+/// radius; the diamond a 9.8 px square with 1 px corners turned 45°, so its
+/// tips are 13 apart; the pill 8 by 14; the square 11 with 1 px corners;
+/// and Phase the circle with a 2 px hand from just below the centre to the
+/// outline's inner edge. Every outline is the jack stroke, 2 px, in the
+/// jack's colour, and each size is at least its floor.
+#[test]
+fn each_jack_is_its_shape_at_its_size() {
+    let style = loom_style::DARK;
+    let centre = Point::new(50.0, 50.0);
+    let colour = style.roles.audio;
+    let size = |shape: &Shape| (shape.rect()[2], shape.rect()[3]);
+    let near = |a: f32, b: f32| (a - b).abs() < 0.05;
+
+    let circle = jack(centre, PortShape::Circle, colour, false, &style);
+    assert_eq!(circle.len(), 1);
+    assert_eq!(size(&circle[0]), (12.0, 12.0));
+    assert_eq!(circle[0].radius(), 6.0);
+
+    let diamond = jack(centre, PortShape::Diamond, colour, false, &style);
+    let (side, _) = size(&diamond[0]);
+    assert!(near(side, 9.8), "{side}");
+    assert_eq!(diamond[0].radius(), 1.0);
+    assert!(near(diamond[0].angle(), std::f32::consts::FRAC_PI_4));
+    // A rounded square turned 45°: its tips are its diagonal less what the
+    // round corners cut off.
+    let tips = side * std::f32::consts::SQRT_2 - 2.0 * (std::f32::consts::SQRT_2 - 1.0);
+    assert!(near(tips, 13.0), "{tips}");
+
+    let pill = jack(centre, PortShape::Pill, colour, false, &style);
+    assert_eq!(size(&pill[0]), (8.0, 14.0));
+    assert_eq!(pill[0].radius(), 4.0);
+
+    let square = jack(centre, PortShape::Square, colour, false, &style);
+    assert_eq!(size(&square[0]), (11.0, 11.0));
+    assert_eq!(square[0].radius(), 1.0);
+
+    let phase = jack(centre, PortShape::PhaseRing, colour, false, &style);
+    assert_eq!(phase.len(), 2, "the ring and its hand");
+    assert_eq!(size(&phase[0]), (12.0, 12.0));
+    let [x, y, w, h] = phase[1].rect();
+    assert_eq!(w, 2.0, "the hand is 2 px wide");
+    assert!(near(x + w * 0.5, centre.x), "on the centre line");
+    assert!(near(y, centre.y - 4.0), "up to the outline's inner edge, 4 above");
+    assert!(near(y + h, centre.y + 1.0), "from 1 below the centre");
+
+    for shape in PortShape::ALL {
+        let boxes = jack(centre, shape, colour, false, &style);
+        assert_eq!(boxes[0].border(), packed(colour), "{shape:?}");
+        assert_eq!(boxes[0].border_width(), style.canvas.jack.stroke, "{shape:?}");
+    }
+    assert!(
+        loom_style::floors::jacks(&style).is_empty(),
+        "every size at least its floor"
+    );
+}
+
+/// An unpatched jack is hollow, a patched one filled in its colour; a
+/// filled Phase jack's hand is the tile's colour, a hollow one's the jack's
+/// (ADR-0052, rule 3).
+#[test]
+fn patched_is_filled_and_unpatched_hollow() {
+    let style = loom_style::DARK;
+    let colour = style.roles.phase;
+    for shape in PortShape::ALL {
+        let hollow = jack(Point::ORIGIN, shape, colour, false, &style);
+        let filled = jack(Point::ORIGIN, shape, colour, true, &style);
+        assert_eq!(hollow[0].fill()[3], 0.0, "{shape:?} hollow");
+        assert_eq!(filled[0].fill(), packed(colour), "{shape:?} filled");
+    }
+    let hollow = jack(Point::ORIGIN, PortShape::PhaseRing, colour, false, &style);
+    let filled = jack(Point::ORIGIN, PortShape::PhaseRing, colour, true, &style);
+    assert_eq!(hollow[1].fill(), packed(colour));
+    assert_eq!(filled[1].fill(), packed(style.surfaces.tile));
+}
+
+/// The scene draws each port's jack in its shape, filled when a cable
+/// reaches it and hollow when none does; a port of an unknown module is a
+/// hollow circle in dim text, whatever its scene says.
+#[test]
+fn the_scene_draws_patched_jacks_filled() {
+    let style = loom_style::DARK;
+    let shaped = |shape, role| PortView {
+        shape,
+        signal: role,
+        ..port()
+    };
+    let module = |id, x, unknown| ModuleView {
+        size: None,
+        unknown,
+        id,
+        title: String::new(),
+        hover: crate::scene::HoverText::default(),
+        accent: Color::BLACK,
+        position: Point::new(x, 0.0),
+        inputs: vec![shaped(PortShape::Diamond, loom_style::SignalRole::Modulation)],
+        outputs: vec![shaped(PortShape::Pill, loom_style::SignalRole::Pitch)],
+        panel: crate::scene::PanelView::default(),
+    };
+    let cable = CableView {
+        from: (1, 0),
+        to: (2, 0),
+        signal_from: loom_style::SignalRole::Pitch,
+        signal_to: loom_style::SignalRole::Pitch,
+        width: crate::CableWidth::Mono,
+        delayed: false,
+    };
+    let scene = Scene::new(
+        vec![module(1, 0.0, false), module(2, 300.0, false), module(3, 600.0, true)],
+        vec![cable],
+    );
+    let geometry = Geometry::build(&scene, &style);
+    let jacks = &geometry.shapes[geometry.markers() as usize..];
+    let at = |module: u32, output: bool| {
+        let centre = scene
+            .port_position(crate::scene::PortRef {
+                module,
+                output,
+                index: 0,
+            })
+            .unwrap();
+        *jacks
+            .iter()
+            .find(|s| {
+                let [x, y, w, h] = s.rect();
+                (x + w * 0.5 - centre.x).abs() < 1e-3 && (y + h * 0.5 - centre.y).abs() < 1e-3
+            })
+            .unwrap()
+    };
+    let pitch = packed(style.roles.pitch);
+    assert_eq!(at(1, true).fill(), pitch, "the patched output is filled");
+    assert_eq!(
+        at(2, false).fill(),
+        packed(style.roles.modulation),
+        "the patched input is filled in its own type's colour"
+    );
+    assert_eq!(at(2, false).angle(), std::f32::consts::FRAC_PI_4, "a diamond");
+    assert_eq!(at(1, false).fill()[3], 0.0, "an unpatched input is hollow");
+    assert_eq!(at(2, true).fill()[3], 0.0, "an unpatched output is hollow");
+    let unknown = at(3, false);
+    assert_eq!(
+        unknown.border(),
+        packed(style.surfaces.text_dim),
+        "an unknown port has no type"
+    );
+    assert_eq!(unknown.fill()[3], 0.0);
+    assert_eq!(unknown.rect()[2], style.canvas.jack.circle);
+    assert_eq!(unknown.angle(), 0.0, "a circle");
 }
