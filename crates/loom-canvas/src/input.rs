@@ -543,6 +543,19 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// The style this model draws with: a host that draws beside the canvas,
+    /// such as a cable dragged over the window's panels, takes its colours
+    /// from it too.
+    pub fn drawn_style(&self) -> &'a Style {
+        self.style
+    }
+
+    /// The style with the fingerprint taken when it was set, for the
+    /// cached builds' keys.
+    pub(crate) fn styled(&self) -> crate::gpu::Styled<'a> {
+        crate::gpu::Styled::with_key(self.style, self.style_key)
+    }
+
     /// Sets the style definition the canvas reads its colours from. The
     /// default is [`loom_style::DARK`].
     pub fn style(mut self, style: &'a Style) -> Self {

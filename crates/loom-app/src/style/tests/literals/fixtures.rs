@@ -86,6 +86,10 @@ Shape::new(rect, 0.0, fill, border, 2.0)
 ArcShape::new(centre, 4.0, thickness, start, sweep, colour)
 ArcShape::new(centre, radius, 2.5, start, sweep, colour)
 Segment::with_width(from, to, colour, clip, 1.2)
+loom_ui::Padding::symmetric(5.0, 10.0)
+Padding::symmetric(style::PAD, 10.0)
+Padding::all(6.0)
+Quad::filled(rect, colour, 4.0)
 ";
     let calls: Vec<(usize, &str)> = scan_rust(source)
         .iter()
@@ -96,7 +100,7 @@ Segment::with_width(from, to, colour, clip, 1.2)
         .collect();
     assert_eq!(
         calls.iter().map(|c| c.0).collect::<Vec<_>>(),
-        (1..=16).collect::<Vec<_>>()
+        (1..=20).collect::<Vec<_>>()
     );
     assert_eq!(calls[0].1, ".size(");
     assert_eq!(calls[13].1, "ArcShape::new(", "not `Shape::new(` inside it");
@@ -142,6 +146,10 @@ Shape::new(rect, 0.0, fill, border, 0.0)
 ArcShape::new(centre, KNOB_RADIUS, RING_WIDTH, start, sweep, colour)
 my_text_size(4.0)
 Segment::new(from, to, colour, area)
+Padding::symmetric(style::PAD_Y, style::PAD_X)
+Padding::all(0.0)
+Quad::filled(rect, colour, 0.0)
+Quad::filled(rect, colour, style.canvas.radius)
 ";
     assert_eq!(lines(&scan_rust(source), &What::SizeCall("")), Vec::<usize>::new());
 }
@@ -237,6 +245,37 @@ fn fs() -> vec4<f32> {
     let found = scan_wgsl(source);
     assert_eq!(found[0].what, What::Constant("GRID_SPACING".into()));
     assert_eq!(lines(&found, &What::Colour), [6]);
+}
+
+/// A shader's other ways to write a colour, `vec4f(` and an untyped
+/// `vec4(`, and a constant with no type are found too; a typed constant is
+/// found once, not twice.
+#[test]
+fn a_shader_colour_in_any_form_and_an_untyped_constant_are_found() {
+    let source = "\
+const SPACING = 24.0;
+const FADE = -8.0f;
+const SCALE: f32 = 0.9;
+const NAME = other;
+let a = vec4f(1.0, 1.0, 1.0, 0.09);
+let b = vec4(0.5, 0.5, 0.5, 1.0);
+let c = vec4f(colour.rgb, 1.0);
+";
+    let found = scan_wgsl(source);
+    let constants: Vec<&What> = found
+        .iter()
+        .map(|f| &f.what)
+        .filter(|w| matches!(w, What::Constant(_)))
+        .collect();
+    assert_eq!(
+        constants,
+        [
+            &What::Constant("SPACING".into()),
+            &What::Constant("FADE".into()),
+            &What::Constant("SCALE".into()),
+        ]
+    );
+    assert_eq!(lines(&found, &What::Colour), [5, 6]);
 }
 
 /// In `style.rs` every number counts, in any call, constant, or expression,

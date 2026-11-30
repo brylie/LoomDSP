@@ -286,7 +286,9 @@ pub(crate) struct ControlGeometry {
 }
 
 impl ControlGeometry {
-    pub fn build(scene: &Scene, values: &PanelValues, style: &Style) -> Self {
+    pub fn build<'s>(scene: &Scene, values: &PanelValues, style: impl Into<crate::gpu::Styled<'s>>) -> Self {
+        let styled = style.into();
+        let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::ControlBuilds);
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
@@ -819,7 +821,7 @@ impl ControlGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), false, style.fingerprint()),
+            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), false, style_key),
             arcs,
             shapes,
             lines,

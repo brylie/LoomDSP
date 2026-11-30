@@ -614,7 +614,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 ### Redraw and GPU data
 
 - Showing or hiding hover text redraws once. While it is shown and nothing else changes, nothing redraws. The 500 ms wait is a single timer, not a frame loop.
-- Labels are part of the scene. They change only when the patch changes, so they follow the existing rule: GPU data is rebuilt only when the scene's generation changes.
+- Labels are part of the scene. They change only when the patch changes, so they follow the existing rule: GPU data is rebuilt only when the scene's generation or the style changes.
 - The canvas paints its hover text through `loom_ui::paint`, last in its frame, above the tiles (`loom-canvas`'s `input/paint.rs`), like the full-label overlay. It adds nothing to the instanced GPU buffers.
 
 ### Acceptance criteria: labels and hover text

@@ -364,3 +364,16 @@ fn the_grid_takes_its_dots_from_the_style() {
     other.canvas.grid_dot_spacing = 32.0;
     assert_ne!(GridDots::of(&other), grid);
 }
+
+/// A build's key carries the style's fingerprint as the model took it, so
+/// the build and the cache that compares it read one number; a plain
+/// `&Style` takes its own fingerprint.
+#[test]
+fn a_build_keys_on_the_fingerprint_it_is_given() {
+    let scene = Scene::new(Vec::new(), Vec::new());
+    let style = loom_style::DARK;
+    let given = Geometry::build(&scene, Styled::with_key(&style, 42));
+    assert_eq!(given.key.style, 42);
+    let taken = Geometry::build(&scene, &style);
+    assert_eq!(taken.key.style, style.fingerprint());
+}

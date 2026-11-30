@@ -720,6 +720,7 @@ fn a_twelve_input_mixer_reads_three_neighbours_and_lists_every_connection() {
             },
             stereo: false,
             signal: loom_core::SignalType::Audio,
+            role: loom_style::SignalRole::Audio,
         });
     }
     map.structure.tiles.insert(
@@ -1235,5 +1236,41 @@ fn the_frames_nodes_have_bounds() {
     assert!(!rows.is_empty(), "the list's rows are");
     for row in &rows {
         assert!(tree.node_by_id(row).bounds().is_some(), "{row} has bounds");
+    }
+}
+
+/// The patch map draws each cable in the role its canvas cable takes, the
+/// source end's, read from the scene rather than worked out again, so a
+/// map line always matches its cable, a sub-patch's boundary cables
+/// included.
+#[test]
+fn a_map_line_takes_its_cables_role() {
+    for patch in ["subtractive.ron", "nested-subtractive.ron", "modulation.ron"] {
+        let app = crate::ui_test::open_app(patch);
+        let map = &app.session.patch_map;
+        assert!(!map.structure.cables.is_empty(), "{patch}");
+        for wire in &map.structure.cables {
+            let cable = app
+                .session
+                .scene
+                .cables()
+                .iter()
+                .find(|c| c.from == (wire.from.module, wire.from.index) && c.to == (wire.to.module, wire.to.index))
+                .unwrap_or_else(|| panic!("{patch}: a canvas cable for {wire:?}"));
+            assert_eq!(wire.role, cable.signal_from, "{patch}: {wire:?}");
+            let line = map
+                .drawing
+                .lines
+                .iter()
+                .find(|l| l.from == wire.from.module && l.to == wire.to.module && l.dash == 0.0)
+                .unwrap();
+            let first = map
+                .structure
+                .cables
+                .iter()
+                .find(|w| (w.from.module, w.to.module) == (wire.from.module, wire.to.module))
+                .unwrap();
+            assert_eq!(line.kind, loom_canvas::MapLineKind::Signal(first.role), "{patch}");
+        }
     }
 }

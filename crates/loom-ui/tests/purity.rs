@@ -232,6 +232,24 @@ fn the_required_dependencies_are_loom_ui_core_and_taffy() {
 /// `clipboard/`) name `arboard`, `wl-clipboard-rs`, or `rustix`, so every
 /// other part of the crate reaches the system clipboard through
 /// `loom_ui::clipboard`.
+/// `loom-ui` names no LoomDSP style in any table, dev and target tables
+/// included: it is a general toolkit and takes every look from its host, so
+/// the style definition, `loom-style`, depends on nothing of it and it on
+/// nothing of the style (ADR-0054). Here, so a change to this crate's
+/// manifest runs the check (ADR-0051).
+#[test]
+fn the_style_definition_is_not_a_dependency() {
+    let manifest = include_str!("../Cargo.toml");
+    for line in manifest.lines().map(str::trim) {
+        // A TOML comment may name it; a key or a table may not.
+        let code = line.split('#').next().unwrap_or(line);
+        assert!(
+            !code.contains("loom-style") && !code.contains("loom_style"),
+            "Cargo.toml: {line}"
+        );
+    }
+}
+
 #[test]
 fn only_the_clipboard_names_its_crates() {
     let (scanned, found) = scan(&CLIPBOARD, |path| {

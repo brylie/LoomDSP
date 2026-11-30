@@ -155,6 +155,45 @@ impl BuildKey {
     }
 }
 
+/// A style with its fingerprint, taken once: what each cached build is
+/// coloured from. The canvas model takes the fingerprint when it is given
+/// the style, and its builds carry that one number in their keys, so a
+/// build's key and the cache's comparison come from one computation. A
+/// plain `&Style` turns into one by taking its fingerprint, as the tests
+/// build.
+#[derive(Debug, Clone, Copy)]
+pub struct Styled<'a> {
+    /// The style.
+    style: &'a Style,
+    /// Its fingerprint.
+    key: u64,
+}
+
+impl<'a> Styled<'a> {
+    /// `style` with the fingerprint `key` already taken from it.
+    pub(crate) fn with_key(style: &'a Style, key: u64) -> Self {
+        Self { style, key }
+    }
+}
+
+impl<'a> Styled<'a> {
+    /// The style.
+    pub(crate) fn style(&self) -> &'a Style {
+        self.style
+    }
+
+    /// The style's fingerprint.
+    pub(crate) fn key(&self) -> u64 {
+        self.key
+    }
+}
+
+impl<'a> From<&'a Style> for Styled<'a> {
+    fn from(style: &'a Style) -> Self {
+        Self::with_key(style, style.fingerprint())
+    }
+}
+
 /// Whether a build with key `given` uploads over what the renderer holds,
 /// last uploaded with key `held` (none before the first upload). A pure
 /// function of the two keys, so it is tested with no GPU: the same key
@@ -200,7 +239,9 @@ pub struct Geometry {
 
 impl Geometry {
     /// Builds instances for every module, port, and cable in a scene.
-    pub fn build(scene: &Scene, style: &Style) -> Self {
+    pub fn build<'s>(scene: &Scene, style: impl Into<Styled<'s>>) -> Self {
+        let styled = style.into();
+        let (style, style_key) = (styled.style(), styled.key());
         stats::count(Counter::SceneBuilds);
         let mut cables = Vec::with_capacity(scene.cables().len());
         for cable in scene.cables() {
@@ -350,7 +391,7 @@ impl Geometry {
         shapes.append(&mut markers);
 
         Self {
-            key: BuildKey::new(scene.generation(), 0, false, style.fingerprint()),
+            key: BuildKey::new(scene.generation(), 0, false, style_key),
             cables,
             shapes,
             tiles,

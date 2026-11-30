@@ -30,7 +30,7 @@ fn active_control_marks_and_family_tints_meet_contrast() {
     for fill in [super::PANEL_FILL, super::RAISED] {
         for family in loom_core::Family::ALL {
             assert!(
-                contrast_ratio(crate::browser::family_swatch(family), fill) >= 3.0,
+                contrast_ratio(crate::browser::family_swatch(family), fill) >= loom_style::floors::MARK_CONTRAST,
                 "{family:?}"
             );
         }
@@ -43,7 +43,10 @@ fn active_control_marks_and_family_tints_meet_contrast() {
         (canvas.roles.light_off, canvas.surfaces.tile),
         (canvas.roles.focus, canvas.surfaces.tile),
     ] {
-        assert!(contrast_ratio(mark, fill) >= 3.0, "{mark:?} on {fill:?}");
+        assert!(
+            contrast_ratio(mark, fill) >= loom_style::floors::MARK_CONTRAST,
+            "{mark:?} on {fill:?}"
+        );
     }
     assert!(contrast_ratio(canvas.surfaces.text, canvas.surfaces.control_track) >= loom_style::floors::TEXT_CONTRAST);
 }
@@ -57,11 +60,17 @@ fn the_check_box_look_meets_contrast() {
     use loom_style::measure::contrast_ratio;
     let look = super::check_look();
     let ring = super::focus_ring().color;
-    assert!(contrast_ratio(look.mark, look.fill) >= 3.0, "the mark on the fill");
+    assert!(
+        contrast_ratio(look.mark, look.fill) >= loom_style::floors::MARK_CONTRAST,
+        "the mark on the fill"
+    );
     for panel in [super::PANEL_FILL, super::RAISED] {
         for (what, colour) in [("edge", look.edge), ("fill", look.fill), ("ring", ring)] {
             let ratio = contrast_ratio(colour, panel);
-            assert!(ratio >= 3.0, "{what} on {panel:?}: {ratio:.2}:1");
+            assert!(
+                ratio >= loom_style::floors::MARK_CONTRAST,
+                "{what} on {panel:?}: {ratio:.2}:1"
+            );
         }
     }
     // The runtime's boxes read the same look.
@@ -75,14 +84,14 @@ fn the_check_box_look_meets_contrast() {
 fn the_focus_ring_stands_out() {
     use loom_style::measure::contrast_ratio;
     let ring = super::focus_ring();
-    assert!(ring.width >= 2.0, "{} px", ring.width);
+    assert!(ring.width >= loom_style::floors::FOCUS_WIDTH, "{} px", ring.width);
     for (name, fill) in [
         ("the panel", super::PANEL_FILL),
         ("a card", super::RAISED),
         ("the highlighted row", super::HIGHLIGHTED_ROW.fill),
     ] {
         let ratio = contrast_ratio(ring.color, fill);
-        assert!(ratio >= 3.0, "on {name}: {ratio:.2}:1");
+        assert!(ratio >= loom_style::floors::MARK_CONTRAST, "on {name}: {ratio:.2}:1");
     }
     // The ring is drawn `offset` outside the element, so a strip of the
     // panel's colour lies between it and a button's fill: its neighbours
@@ -107,7 +116,7 @@ fn the_scrollbar_thumb_stands_out_against_the_panel() {
     let scroll = super::scroll();
     assert_eq!((scroll.width, scroll.inset, scroll.radius), (6.0, 2.0, 3.0));
     let ratio = contrast_ratio(scroll.thumb, super::PANEL_FILL);
-    assert!(ratio >= 3.0, "{ratio:.2}:1");
+    assert!(ratio >= loom_style::floors::MARK_CONTRAST, "{ratio:.2}:1");
 }
 
 /// The ring's reach is the room a scroll container keeps around its
@@ -127,9 +136,9 @@ fn a_radio_note_and_mark_read_against_the_panel() {
     let panel = super::PANEL_FILL;
     let style = crate::drawing::panel_style();
     let note = contrast_ratio(style.quiet, panel);
-    assert!(note >= 4.5, "the note: {note:.2}:1");
+    assert!(note >= loom_style::floors::TEXT_CONTRAST, "the note: {note:.2}:1");
     let mark = contrast_ratio(style.mark, panel);
-    assert!(mark >= 3.0, "the mark: {mark:.2}:1");
+    assert!(mark >= loom_style::floors::MARK_CONTRAST, "the mark: {mark:.2}:1");
 }
 
 /// Every canvas menu state meets the text and edge thresholds on the
@@ -149,13 +158,16 @@ fn canvas_menu_contrast() {
     const { assert!(super::MENU_BORDER >= 1.0, "an edge one pixel wide at least") };
     for background in [loom_style::DARK.surfaces.canvas, loom_style::DARK.surfaces.tile, fill] {
         let ratio = contrast_ratio(edge, background);
-        assert!(ratio >= 3.0, "menu edge {ratio:.2}:1");
+        assert!(ratio >= loom_style::floors::MARK_CONTRAST, "menu edge {ratio:.2}:1");
     }
     for (state, under) in [("normal", fill), ("hovered", hover)] {
         let label = contrast_ratio(text, under);
         assert!(label >= MIN_TEXT_CONTRAST, "{state} text {label:.2}:1");
         let quiet = contrast_ratio(edge, under);
-        assert!(quiet >= 4.5, "{state} quiet text {quiet:.2}:1");
+        assert!(
+            quiet >= loom_style::floors::TEXT_CONTRAST,
+            "{state} quiet text {quiet:.2}:1"
+        );
     }
 }
 
@@ -226,7 +238,10 @@ fn the_role_tokens_meet_their_table() {
         for (state, (want_text, want_edge)) in states.iter().zip(texts.iter().zip(edges)) {
             assert_eq!(text(*state), *want_text, "{name}: text");
             assert_eq!(edge(*state), want_edge, "{name}: fill on the background");
-            assert!(text(*state) >= 4.5, "{name}: text at 4.5:1 or more");
+            assert!(
+                text(*state) >= loom_style::floors::TEXT_CONTRAST,
+                "{name}: text at 4.5:1 or more"
+            );
         }
         assert_eq!(
             [step(tokens.hovered, tokens.normal), step(tokens.pressed, tokens.normal)],
@@ -241,7 +256,10 @@ fn the_role_tokens_meet_their_table() {
             );
         } else {
             for state in &states[..3] {
-                assert!(edge(*state) >= 3.0, "{name}: a turned-on fill at 3:1 or more");
+                assert!(
+                    edge(*state) >= loom_style::floors::MARK_CONTRAST,
+                    "{name}: a turned-on fill at 3:1 or more"
+                );
             }
             assert!(steps.iter().all(|step| *step >= 1.3), "{name}: no state is lost");
         }
@@ -260,14 +278,20 @@ fn help_links_read_and_stand_apart_from_the_text() {
     let dialog = super::DIALOG;
     let link = super::LINK;
     let on_dialog = contrast_ratio(link.colour, dialog.fill);
-    assert!(on_dialog >= 4.5, "on the dialog: {on_dialog:.2}:1");
+    assert!(
+        on_dialog >= loom_style::floors::TEXT_CONTRAST,
+        "on the dialog: {on_dialog:.2}:1"
+    );
     let beside_text = contrast_ratio(link.colour, dialog.text);
     assert!(
-        beside_text >= 3.0 || link.underline,
+        beside_text >= loom_style::floors::MARK_CONTRAST || link.underline,
         "{beside_text:.2}:1 against the body text, and no underline"
     );
     let quiet = contrast_ratio(super::QUIET, dialog.fill);
-    assert!(quiet >= 4.5, "quiet text on the dialog: {quiet:.2}:1");
+    assert!(
+        quiet >= loom_style::floors::TEXT_CONTRAST,
+        "quiet text on the dialog: {quiet:.2}:1"
+    );
 }
 
 /// The module browser's highlighted row keeps its text readable on its
@@ -279,11 +303,20 @@ fn the_highlighted_row_reads_and_stands_out() {
     let panel = super::FLOATING_PANEL;
     let row = super::HIGHLIGHTED_ROW;
     let text = contrast_ratio(panel.text, row.fill);
-    assert!(text >= 4.5, "text on the row: {text:.2}:1");
+    assert!(
+        text >= loom_style::floors::TEXT_CONTRAST,
+        "text on the row: {text:.2}:1"
+    );
     let quiet = contrast_ratio(super::QUIET, row.fill);
-    assert!(quiet >= 4.5, "quiet text on the row: {quiet:.2}:1");
+    assert!(
+        quiet >= loom_style::floors::TEXT_CONTRAST,
+        "quiet text on the row: {quiet:.2}:1"
+    );
     let outline = contrast_ratio(row.border, panel.fill);
-    assert!(outline >= 3.0, "the outline: {outline:.2}:1");
+    assert!(
+        outline >= loom_style::floors::MARK_CONTRAST,
+        "the outline: {outline:.2}:1"
+    );
 }
 
 /// How much contrast a pair needs (WCAG 2.2).
@@ -304,7 +337,7 @@ impl Need {
     fn ratio(self) -> f32 {
         match self {
             Self::Text => loom_style::floors::TEXT_CONTRAST,
-            Self::Mark => 3.0,
+            Self::Mark => loom_style::floors::MARK_CONTRAST,
             Self::Exempt(_) => 1.0,
         }
     }
@@ -804,4 +837,30 @@ fn the_canvas_mixes_live_in_the_definition() {
     assert_eq!(style.canvas.cable_dim, 0.4);
     assert_eq!(style.canvas.clock_mark_alpha, 0.8);
     assert_eq!(style.canvas.assignment_off_alpha, 0.4);
+}
+
+/// The canvas's arc shape (`gpu::Arc`) is built only under the name
+/// `ArcShape`, which the literal rule reads by its radius and thickness. Its
+/// plain name is also `std::sync::Arc`'s, so the scan cannot read
+/// `Arc::new(`: an import of `gpu::Arc` under another name, or an
+/// `Arc::new(` in `gpu.rs`, where the type lives, would let a size past it.
+#[test]
+fn the_arc_shape_is_built_only_as_arc_shape() {
+    for (path, _) in scanned()
+        .iter()
+        .filter(|(p, _)| p.starts_with("crates/loom-canvas/src/"))
+    {
+        let source = std::fs::read_to_string(repository().join(path)).unwrap();
+        for (n, line) in source.lines().enumerate() {
+            if line.contains("gpu::Arc") && !line.contains("gpu::Arc as ArcShape") {
+                panic!("{path}:{}: import the arc shape as `ArcShape`: {line}", n + 1);
+            }
+        }
+        if path.ends_with("/gpu.rs") {
+            assert!(
+                !source.contains("Arc::new("),
+                "{path}: build an arc as `ArcShape::new(`"
+            );
+        }
+    }
 }

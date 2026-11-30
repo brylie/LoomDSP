@@ -51,6 +51,10 @@ const SIZE_CALLS: &[(&str, &[usize])] = &[
     ("ArcShape::new(", &[2, 3]),
     ("Segment::new(", &[5]),
     ("Segment::with_width(", &[5]),
+    // `loom-ui`'s padding constructors and a filled box's radius.
+    ("Padding::symmetric(", &[1, 2]),
+    ("Padding::all(", &[1]),
+    ("Quad::filled(", &[3]),
 ];
 
 /// The fields a struct literal gives a size, by name.
@@ -225,7 +229,7 @@ fn arguments(code: &[char], open: usize) -> (Vec<String>, usize) {
 pub(super) fn number(text: &str) -> Option<f64> {
     let text = text.trim();
     let body = text.strip_prefix('-').unwrap_or(text);
-    let body = ["f32", "f64", "usize", "u32", "u8", "i32"]
+    let body = ["f32", "f64", "usize", "u32", "u8", "i32", "f"]
         .iter()
         .find_map(|suffix| body.strip_suffix(suffix))
         .unwrap_or(body);
@@ -412,6 +416,31 @@ fn constants(code: &[char], found: &mut Vec<Finding>) {
     }
 }
 
+/// Every WGSL `const` with no type whose value starts with a number or a
+/// minus sign and a number, such as `const SPACING = 24.0;`: the shader's
+/// abstract numbers, which the typed rule above cannot see.
+fn untyped_constants(code: &[char], found: &mut Vec<Finding>) {
+    for at in find_all(code, "const") {
+        let rest: String = code[at + "const".len()..code.len().min(at + 400)].iter().collect();
+        let Some(rest) = rest.strip_prefix(' ') else {
+            continue;
+        };
+        let rest = rest.trim_start();
+        let name: String = rest.chars().take_while(|&c| is_ident(c)).collect();
+        let Some(value) = rest[name.len()..].trim_start().strip_prefix('=') else {
+            continue;
+        };
+        let value = value.trim_start();
+        let value = value.strip_prefix('-').unwrap_or(value);
+        if !name.is_empty() && value.starts_with(|c: char| c.is_ascii_digit()) {
+            found.push(Finding {
+                line: line_of(code, at),
+                what: What::Constant(name),
+            });
+        }
+    }
+}
+
 /// What a Rust source file writes that the literal rule reads.
 pub(super) fn scan_rust(source: &str) -> Vec<Finding> {
     let code = code_only(source);
@@ -429,16 +458,19 @@ pub(super) fn scan_rust(source: &str) -> Vec<Finding> {
 pub(super) fn scan_wgsl(source: &str) -> Vec<Finding> {
     let code = code_only(source);
     let mut found = Vec::new();
-    for at in find_all(&code, "vec4<f32>(") {
-        let (args, _) = arguments(&code, at + "vec4<f32>(".len() - 1);
-        if args.len() == 4 && args.iter().all(|arg| number(arg).is_some()) {
-            found.push(Finding {
-                line: line_of(&code, at),
-                what: What::Colour,
-            });
+    for vector in ["vec4<f32>(", "vec4f(", "vec4("] {
+        for at in find_all(&code, vector) {
+            let (args, _) = arguments(&code, at + vector.len() - 1);
+            if args.len() == 4 && args.iter().all(|arg| number(arg).is_some()) {
+                found.push(Finding {
+                    line: line_of(&code, at),
+                    what: What::Colour,
+                });
+            }
         }
     }
     constants(&code, &mut found);
+    untyped_constants(&code, &mut found);
     found.sort_by_key(|f| f.line);
     found
 }

@@ -170,6 +170,8 @@ impl CanvasModel<'_> {
         for module in self.scene.modules() {
             // A badge reaches past its tile's right edge by at most this
             // much: the gap after the port and a pill with several digits.
+            // A culling margin, on the behaviour list: derive it from the
+            // badge's tokens when #943 or #945 move them.
             const BADGE_REACH: f32 = 40.0;
             if !module.bounds().expand(BADGE_REACH).intersects(visible) {
                 continue;

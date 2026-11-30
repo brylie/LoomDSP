@@ -36,7 +36,7 @@ impl CanvasInput {
             match cache.as_ref() {
                 Some(g) if g.key == BuildKey::new(model.scene.generation(), 0, false, model.style_key) => g.clone(),
                 _ => {
-                    let built = Arc::new(Geometry::build(model.scene, model.style));
+                    let built = Arc::new(Geometry::build(model.scene, model.styled()));
                     *cache = Some(built.clone());
                     built
                 }
@@ -53,7 +53,7 @@ impl CanvasInput {
             match cache.as_ref() {
                 Some(c) if c.key == key => c.clone(),
                 _ => {
-                    let built = Arc::new(ControlGeometry::build(model.scene, values, model.style));
+                    let built = Arc::new(ControlGeometry::build(model.scene, values, model.styled()));
                     *cache = Some(built.clone());
                     built
                 }
@@ -72,7 +72,7 @@ impl CanvasInput {
                 match cache.as_ref() {
                     Some(t) if t.key == key => t.clone(),
                     _ => {
-                        let built = Arc::new(TraceGeometry::build(model.scene, traces, full, model.style));
+                        let built = Arc::new(TraceGeometry::build(model.scene, traces, full, model.styled()));
                         *cache = Some(built.clone());
                         built
                     }

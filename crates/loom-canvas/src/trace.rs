@@ -9,7 +9,6 @@
 
 use crate::scene::{Scene, WidgetViewKind};
 use bytemuck::{Pod, Zeroable};
-use loom_style::Style;
 use loom_ui::paint::{Shape, packed};
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
@@ -210,7 +209,14 @@ impl TraceGeometry {
     /// Builds the traces. Close up, each is a line through its points.
     /// At the middle zoom, `full` is false: each is a flat line across the
     /// frame's centre, as bright as its level.
-    pub fn build(scene: &Scene, traces: &ScopeTraces, full: bool, style: &Style) -> Self {
+    pub fn build<'s>(
+        scene: &Scene,
+        traces: &ScopeTraces,
+        full: bool,
+        style: impl Into<crate::gpu::Styled<'s>>,
+    ) -> Self {
+        let styled = style.into();
+        let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::TraceBuilds);
         let mut segments = Vec::new();
         let mut fills = Vec::new();
@@ -308,7 +314,7 @@ impl TraceGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), full, style.fingerprint()),
+            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), full, style_key),
             segments,
             fills,
         }

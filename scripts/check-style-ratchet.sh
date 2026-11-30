@@ -20,6 +20,9 @@
 # the pull request's base commit, since a one-commit checkout of the merge
 # would see only main as the parent and pass every entry.
 #
+# Exits 0 when no count rose, 1 when one did, and 2 when BASE or HEAD is
+# not a commit.
+#
 # Usage: scripts/check-style-ratchet.sh BASE [HEAD]
 set -eu
 
@@ -30,18 +33,31 @@ head=${2:-HEAD}
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/loom-ratchet.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
+# Both ends must name commits: an unknown base would walk nothing and pass.
+base_commit=$(git rev-parse --verify --quiet "$base^{commit}") || {
+    echo "check-style-ratchet: $base is not a commit" >&2
+    exit 2
+}
+head_commit=$(git rev-parse --verify --quiet "$head^{commit}") || {
+    echo "check-style-ratchet: $head is not a commit" >&2
+    exit 2
+}
+# Captured, so a failing rev-list stops the script (`set -e` does not see
+# a failure inside a `for` list).
+commits=$(git rev-list --first-parent "$base_commit..$head_commit" --)
+
 failed=0
 checked=0
-for commit in $(git rev-list --first-parent "$base..$head"); do
+for commit in $commits; do
     parent=$(git rev-parse --verify --quiet "$commit^1") || continue
     git show "$parent:$list" > "$scratch/parent" 2>/dev/null || continue
     git show "$commit:$list" > "$scratch/commit" 2>/dev/null || continue
     checked=$((checked + 1))
     short=$(git rev-parse --short "$commit")
     # Entries are `<issue> <path> <count>`; comments and blank lines skip.
-    if ! awk -v commit="$short" '
+    if ! awk -v commit="$short" -v parent="$scratch/parent" '
         /^[[:space:]]*(#|$)/ { next }
-        FNR == NR { before[$2] = $3; next }
+        FILENAME == parent { before[$2] = $3; next }
         !($2 in before) {
             printf "%s: %s joins the ratchet; a file holds no literal from its first commit\n", commit, $2
             bad = 1

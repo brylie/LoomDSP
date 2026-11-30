@@ -30,6 +30,9 @@ pub(crate) struct Cable {
     pub(crate) to: PortRef,
     pub(crate) stereo: bool,
     pub(crate) signal: SignalType,
+    /// The role the canvas draws the cable in, its source end's: the map's
+    /// line takes the same, so the two always match.
+    pub(crate) role: loom_style::SignalRole,
 }
 
 /// An assignment in the level, including switched-off assignments.
@@ -250,6 +253,7 @@ impl PatchMap {
                     to: port(wire.to.0, wire.to.1, false),
                     stereo,
                     signal,
+                    role: wire.signal_from,
                 }
             })
             .collect();
@@ -321,7 +325,7 @@ impl PatchMap {
             let line = lines.entry(key).or_insert(loom_canvas::MapLine {
                 from: key.0,
                 to: key.1,
-                kind: loom_canvas::MapLineKind::Signal(crate::scene::signal_role(wire.signal)),
+                kind: loom_canvas::MapLineKind::Signal(wire.role),
                 width,
                 dash: 0.0,
             });

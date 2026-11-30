@@ -124,9 +124,16 @@ fn every_close_pair_has_a_cue() {
 }
 
 /// Each pair in the table is under 1.5:1 with today's values, so the table
-/// holds no stale row: the 27 pairs the visual system counts.
+/// holds no stale row, and it holds the 27 pairs the visual system counts,
+/// each once.
 #[test]
 fn every_row_of_the_pairs_table_is_a_close_pair() {
+    assert_eq!(PAIRS.len(), 27, "the 27 pairs the visual system counts");
+    let mut seen = std::collections::BTreeSet::new();
+    for p in PAIRS {
+        let key = if p.a < p.b { (p.a, p.b) } else { (p.b, p.a) };
+        assert!(seen.insert(key), "{} and {} twice", p.a, p.b);
+    }
     let colour = |name: &str| DARK.roles.twelve().into_iter().find(|(n, _)| *n == name).unwrap().1;
     for p in PAIRS {
         let ratio = contrast_ratio(colour(p.a), colour(p.b));

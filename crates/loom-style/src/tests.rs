@@ -81,22 +81,30 @@ fn the_default_style_is_dark() {
     assert_eq!(Style::default(), DARK);
 }
 
-/// A `Cargo.toml`'s `[dependencies]` names, in order.
-fn dependencies(crate_dir: &str) -> Vec<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join(crate_dir)
-        .join("Cargo.toml");
-    let text = std::fs::read_to_string(&path).expect("a Cargo.toml");
-    let mut in_deps = false;
+/// Every dependency a `Cargo.toml` names, in any dependency table: plain,
+/// build, dev, or a target's, as `name = ...` lines or as a
+/// `[dependencies.<name>]` table of their own.
+fn dependencies_in(manifest: &str) -> Vec<String> {
+    let mut table = String::new();
     let mut names = Vec::new();
-    for line in text.lines() {
-        let line = line.trim();
-        if line.starts_with('[') {
-            in_deps = line == "[dependencies]";
+    for line in manifest.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        if in_deps && !line.is_empty() && !line.starts_with('#') {
+        if let Some(rest) = line.strip_prefix('[') {
+            table = rest.trim_end_matches(']').trim().to_owned();
+            // `[dependencies.loom-ui]` or `[target.'cfg(unix)'.dependencies.loom-ui]`.
+            for kind in ["dependencies.", "build-dependencies.", "dev-dependencies."] {
+                if let Some((_, name)) = table.split_once(kind) {
+                    names.push(name.to_owned());
+                }
+            }
+            continue;
+        }
+        let in_list = ["dependencies", "build-dependencies", "dev-dependencies"]
+            .iter()
+            .any(|kind| table == *kind || table.ends_with(&format!(".{kind}")));
+        if in_list {
             let name = line.split(['=', '.', ' ']).next().unwrap().trim().to_owned();
             names.push(name);
         }
@@ -104,13 +112,56 @@ fn dependencies(crate_dir: &str) -> Vec<String> {
     names
 }
 
+/// The dependencies a crate's `Cargo.toml` names.
+fn dependencies(crate_dir: &str) -> Vec<String> {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(crate_dir)
+        .join("Cargo.toml");
+    dependencies_in(&std::fs::read_to_string(&path).expect("a Cargo.toml"))
+}
+
 /// `loom-style` depends on `loom-ui-core` alone, so it builds for the web,
-/// and `loom-ui`, a general toolkit, does not depend on it (ADR-0054).
+/// and the canvas and the app read it. That `loom-ui` does not depend on it
+/// is checked in `loom-ui`'s own purity test, which a change to `loom-ui`'s
+/// manifest runs (ADR-0051).
 #[test]
 fn the_definition_depends_on_loom_ui_core_alone() {
     assert_eq!(dependencies("loom-style"), ["loom-ui-core"]);
-    assert!(!dependencies("loom-ui").iter().any(|d| d == "loom-style"));
     assert!(!dependencies("loom-ui-core").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-canvas").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-app").iter().any(|d| d == "loom-style"));
+}
+
+/// The manifest reader finds a dependency in every table that can hold
+/// one, so a dependency cannot hide in a target table or a table of its
+/// own.
+#[test]
+fn every_dependency_table_is_read() {
+    let manifest = "\
+[package]
+name = \"x\"
+
+[dependencies]
+loom-ui-core.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = \"0.2\"
+
+[dependencies.loom-style]
+workspace = true
+
+[dev-dependencies]
+naga = { version = \"27\" }
+
+[build-dependencies]
+cc = \"1\"
+
+[lints]
+workspace = true
+";
+    assert_eq!(
+        dependencies_in(manifest),
+        ["loom-ui-core", "libc", "loom-style", "naga", "cc"]
+    );
 }

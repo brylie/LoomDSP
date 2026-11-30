@@ -10,7 +10,7 @@ Every cable and jack in LoomDSP has a colour, and every colour means one thing. 
 
 A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange-red, gate yellow, and phase violet. Some colours mean a state instead: the orange of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
 
-A colour that means two things means neither. Before M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. Now a module's family shows by its name and its icon, and colour is left for what moves through the patch.
+A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/LoomDSP/issues/942), and neutral headers with their family icons come with [#944](https://github.com/brylie/LoomDSP/issues/944).
 
 ## Contrast: can you see it at all
 
@@ -41,7 +41,7 @@ Why simulate in linear light? The matrices describe what the cones absorb, which
 
 ## The second cue
 
-Distance in colour is not enough. Some players see no colour at all, a screenshot may be printed in grey, and a dim stage washes colour out. So every role has a **second cue** that is not colour (NFR-UX-03): each signal type has its own jack shape (a circle, a diamond, a pill, a square, and a ring with a hand), a lamp is filled or a ring, focus is a ring with a gap, a warning has a word and an icon.
+Distance in colour is not enough. Some players see no colour at all, a screenshot may be printed in grey, and a dim stage washes colour out. So in the design every role has a **second cue** that is not colour (NFR-UX-03): each signal type has its own jack shape (a circle, a diamond, a pill, a square, and a ring with a hand), a lamp is filled or a ring, focus is a ring with a gap, and a warning has a word and an icon. Some of these are built and some are on their way: the jack shapes come with [#943](https://github.com/brylie/LoomDSP/issues/943), which draws the five shapes where today a port is a round or a square marker, and the warning's icon with [#944](https://github.com/brylie/LoomDSP/issues/944); a lamp's fill and ring, the focus ring, and the warning's word are drawn already.
 
 The second cue matters most where two roles are close in lightness, because in grey only lightness is left. Modulation blue and pitch orange are about ΔE 100 apart in normal vision, as different as two hues get, but their lightness is almost the same: a luminance ratio of 1.01. So the visual system lists every pair of role colours under 1.5:1 with where the two meet and the shape or line that tells them apart there. With today's colours that is 27 of the 66 pairs.
 

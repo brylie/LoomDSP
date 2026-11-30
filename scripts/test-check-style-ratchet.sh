@@ -40,9 +40,15 @@ passes() {
     fi
 }
 
+# Expects the check from `from` to fail, saying `message`.
 fails() {
-    if sh "$script" "$base" > /dev/null 2>&1; then
+    if sh "$script" "$2" > "$scratch/out" 2>&1; then
         echo "expected to fail: $1" >&2
+        exit 1
+    fi
+    if ! grep -q "$3" "$scratch/out"; then
+        echo "expected \"$3\" for: $1" >&2
+        cat "$scratch/out" >&2
         exit 1
     fi
 }
@@ -51,6 +57,10 @@ echo 'start' > README
 git add -A
 git commit -q -m "before the list"
 base=$(git rev-parse HEAD)
+
+# A base or a head that names no commit fails: it would walk nothing.
+fails "an unknown base" "0123456789abcdef0123456789abcdef01234567" "is not a commit"
+fails "an unknown ref" "nosuchref" "is not a commit"
 
 # The commit that first writes the list allows every entry.
 commit_list "the list" "945 a.rs 3" "948 b.rs 5"
@@ -71,7 +81,7 @@ git checkout -q -b raiser
 commit_list "raise" "945 a.rs 2" "948 b.rs 6"
 git checkout -q main
 git merge -q --no-ff -m "merge the raise" raiser
-fails "a merge commit that raises a count"
+fails "a merge commit that raises a count" "$base" "rises from 5 to 6"
 git reset -q --hard HEAD~1
 
 # A merge that adds an entry fails.
@@ -79,8 +89,18 @@ git checkout -q -b adder
 commit_list "add" "945 a.rs 2" "948 b.rs 5" "945 c.rs 1"
 git checkout -q main
 git merge -q --no-ff -m "merge the addition" adder
-fails "a merge commit that adds an entry"
+fails "a merge commit that adds an entry" "$base" "c.rs joins the ratchet"
 git reset -q --hard HEAD~1
+
+# A parent whose list is empty (comments only) still compares: every
+# entry of the next commit joins.
+printf '# The ratchet.\n' > "$list"
+git add -A
+git commit -q -m "empty the list"
+empty=$(git rev-parse HEAD)
+commit_list "refill" "945 a.rs 2"
+fails "an entry after an empty list" "$empty" "a.rs joins the ratchet"
+git reset -q --hard HEAD~2
 
 # A commit that removes an entry, or deletes the list, passes.
 commit_list "empty a.rs" "948 b.rs 5"

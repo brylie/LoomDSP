@@ -19,7 +19,7 @@
 
 ## #943: the patch map's fill and lines
 943 crates/loom-app/src/patch_map.rs 1
-943 crates/loom-canvas/src/input/map.rs 4
+943 crates/loom-canvas/src/input/map.rs 6
 
 ## #945: the tile, its text, its rows, and the level of detail
 # gpu.rs: #943 lowers it (jacks), #944 (the header); #945 moves the tile's
@@ -28,36 +28,41 @@
 # input.rs: the level-of-detail thresholds and the select popup's sizes.
 945 crates/loom-canvas/src/input.rs 4
 # input/overlay.rs: #943 lowers it (the selection and the marks on
-# controls); #945 moves the port row's marks.
+# controls); #945 moves the port row's marks. Its keyboard-focus ring, a
+# 1.5 literal today, reads `chrome.focus.width` from #943, with a test
+# that compares the drawn stroke with the token (the focus ring's floor).
 945 crates/loom-canvas/src/input/overlay.rs 11
-945 crates/loom-canvas/src/input/paint.rs 8
+945 crates/loom-canvas/src/input/paint.rs 10
 945 crates/loom-canvas/src/input/typed_field.rs 4
 # scene.rs: #943 lowers it (the jack's sizes); #945 moves the rows.
 945 crates/loom-canvas/src/scene.rs 13
 945 crates/loom-canvas/src/tile_text.rs 3
-945 crates/loom-canvas/src/trace.rs 5
+
+## #946: the faces, which draw on the scope trace's segments
+946 crates/loom-canvas/src/trace.rs 5
 
 ## #948: the chrome, and loom-ui's widget sizes
+948 crates/loom-app/src/breadcrumb.rs 1
 948 crates/loom-app/src/browser.rs 7
-948 crates/loom-app/src/browser/panel.rs 10
+948 crates/loom-app/src/browser/panel.rs 11
 948 crates/loom-app/src/help/panel.rs 8
-948 crates/loom-app/src/inspector/panel.rs 7
-948 crates/loom-app/src/inspector/panel/rows.rs 47
+948 crates/loom-app/src/inspector/panel.rs 9
+948 crates/loom-app/src/inspector/panel/rows.rs 56
 948 crates/loom-app/src/licence_chooser/panel.rs 7
-948 crates/loom-app/src/matrix/panel.rs 13
+948 crates/loom-app/src/matrix/panel.rs 19
 948 crates/loom-app/src/menus/panel.rs 7
-948 crates/loom-app/src/outline/panel.rs 5
+948 crates/loom-app/src/outline/panel.rs 6
 948 crates/loom-app/src/patches.rs 1
-948 crates/loom-app/src/patches/panel.rs 12
+948 crates/loom-app/src/patches/panel.rs 14
 948 crates/loom-app/src/probe_menu.rs 6
 948 crates/loom-app/src/question/panel.rs 2
 948 crates/loom-app/src/recent.rs 1
 948 crates/loom-app/src/runtime_app.rs 3
-948 crates/loom-app/src/settings/panel.rs 15
-948 crates/loom-app/src/stats_bar.rs 5
+948 crates/loom-app/src/settings/panel.rs 16
+948 crates/loom-app/src/stats_bar.rs 7
 948 crates/loom-app/src/style.rs 51
-948 crates/loom-app/src/tabs.rs 1
-948 crates/loom-app/src/toolbar.rs 1
+948 crates/loom-app/src/tabs.rs 3
+948 crates/loom-app/src/toolbar.rs 2
 # controls.rs: #943 lowers it (the knob, the controls' radii, and the marks
 # on controls); #948 moves the meter's zones.
 948 crates/loom-canvas/src/controls.rs 53
