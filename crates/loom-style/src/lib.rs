@@ -76,6 +76,12 @@ pub const DARK: Style = Style {
 };
 
 impl Style {
+    /// The icon named `name`: a family's (`loom_core::Family::icon`), the
+    /// sub-patch's, or a triangle's. `None` for a name with no drawing.
+    pub fn icon(&self, name: &str) -> Option<Icon> {
+        self.icons.named(name)
+    }
+
     /// Calls `visit` once for every token, with its path (`roles.audio`),
     /// its kind, and its value. The tests and the token export walk the
     /// same list.

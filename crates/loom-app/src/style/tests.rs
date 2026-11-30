@@ -902,3 +902,20 @@ fn the_warning_colour_is_gone() {
         );
     }
 }
+
+/// Every family names an icon the style definition draws, and so does the
+/// sub-patch, which has no family: the engine core keeps the names, the
+/// style the drawings (visual-system.md, The icons' path data).
+#[test]
+fn every_family_and_the_sub_patch_has_an_icon() {
+    for family in loom_core::Family::ALL {
+        assert!(
+            loom_style::DARK.icon(family.icon()).is_some(),
+            "{} names `{}`",
+            family.label(),
+            family.icon()
+        );
+    }
+    assert!(loom_style::DARK.icon("sub_patch").is_some());
+    assert!(loom_style::DARK.icon("nothing").is_none());
+}

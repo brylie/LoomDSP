@@ -121,6 +121,22 @@ impl Family {
         Self::Interface,
     ];
 
+    /// The name of the family's icon. The engine core keeps the name only;
+    /// the style definition holds the drawing under it (`loom-style`'s
+    /// `icons`; visual-system.md, The icons' path data; ADR-0052).
+    pub const fn icon(self) -> &'static str {
+        match self {
+            Self::Sources => "sources",
+            Self::FiltersAndEffects => "filters_and_effects",
+            Self::Modulation => "modulation",
+            Self::TimeAndRhythm => "time_and_rhythm",
+            Self::NotesAndPitch => "notes_and_pitch",
+            Self::LogicAndMath => "logic_and_math",
+            Self::LevelAndRouting => "level_and_routing",
+            Self::Interface => "interface",
+        }
+    }
+
     /// The name users see.
     pub const fn label(self) -> &'static str {
         match self {
