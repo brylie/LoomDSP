@@ -272,7 +272,7 @@ fn build_contents(panel: &Panel) -> Element {
 /// it, each with its explanation as its note.
 fn question(key: &'static str, heading: &'static str, picks: &[Pick], looks: Looks) -> Element {
     let radios = picks.iter().map(|pick| {
-        Element::radio(pick.label, style::CONTROL_TEXT, pick.chosen)
+        Element::radio(pick.label, style::CONTROL_TEXT, pick.chosen, style::RADIO_MARK)
             .note(pick.note, style::BODY_TEXT)
             .key(pick.key)
     });
@@ -289,13 +289,19 @@ fn question(key: &'static str, heading: &'static str, picks: &[Pick], looks: Loo
 /// **Other**: its radio, alone in its group, and its field under it,
 /// indented to the radio's label.
 fn other(model: &Model, looks: Looks) -> Element {
-    let radio =
-        Element::radio("Other: any SPDX licence expression", style::CONTROL_TEXT, model.other).key("expression");
+    let radio = Element::radio(
+        "Other: any SPDX licence expression",
+        style::CONTROL_TEXT,
+        model.other,
+        style::RADIO_MARK,
+    )
+    .key("expression");
     let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT)
+        .caret_margin(style::CARET_MARGIN)
         .placeholder("For example MIT, or CC-BY-4.0 OR MIT", looks.quiet)
         .padding(style::FIELD_PADDING)
         .background(looks.field.fill)
-        .border(style::RULE, looks.field.border)
+        .border(style::FIELD_BORDER, looks.field.border)
         .radius(looks.field.radius)
         .width(Length::FILL)
         .key("other-text")

@@ -49,7 +49,16 @@ const SHIFT: Modifiers = Modifiers {
 /// Page Up and Page Down 10%, and Home and End go to the ends.
 #[test]
 fn the_keys_step_as_the_slider_pattern_says() {
-    let slider = Slider::new(0.5);
+    let slider = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    );
     let to = |key, modifiers| slider.after_key(0.5, key, modifiers).expect("a key it takes");
     assert!(near(to(Key::Right, NONE), 0.51));
     assert!(near(to(Key::Up, NONE), 0.51));
@@ -67,13 +76,53 @@ fn the_keys_step_as_the_slider_pattern_says() {
 /// an end stops there.
 #[test]
 fn set_steps_are_used_and_the_ends_hold() {
-    let slider = Slider::new(0.95).key_step(0.25).fine_key_step(0.05).page_step(0.5);
+    let slider = Slider::new(
+        0.95,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    )
+    .key_step(0.25)
+    .fine_key_step(0.05)
+    .page_step(0.5);
     assert_eq!(slider.after_key(0.95, Key::Right, NONE), Some(1.0));
     assert!(near(slider.after_key(0.5, Key::Left, NONE).expect("Left"), 0.25));
     assert!(near(slider.after_key(0.5, Key::Left, SHIFT).expect("Shift+Left"), 0.45));
     assert_eq!(slider.after_key(0.2, Key::PageDown, NONE), Some(0.0));
-    assert_eq!(Slider::new(1.5).position(), 1.0, "a position is clamped");
-    assert_eq!(Slider::new(f32::NAN).position(), 0.0, "and NaN is 0");
+    assert_eq!(
+        Slider::new(
+            1.5,
+            crate::SliderLook {
+                thumb: 14.0,
+                target: 24.0,
+                track: 4.0,
+                ghost: 10.0,
+                ghost_border: 1.5
+            }
+        )
+        .position(),
+        1.0,
+        "a position is clamped"
+    );
+    assert_eq!(
+        Slider::new(
+            f32::NAN,
+            crate::SliderLook {
+                thumb: 14.0,
+                target: 24.0,
+                track: 4.0,
+                ghost: 10.0,
+                ghost_border: 1.5
+            }
+        )
+        .position(),
+        0.0,
+        "and NaN is 0"
+    );
 }
 
 /// A key the pattern does not give it, or one with Ctrl, Alt, or Cmd, is
@@ -81,7 +130,16 @@ fn set_steps_are_used_and_the_ends_hold() {
 /// arrow.
 #[test]
 fn other_keys_and_modifiers_are_not_taken() {
-    let slider = Slider::new(0.5);
+    let slider = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    );
     let ctrl = Modifiers {
         control: true,
         ..Modifiers::NONE
@@ -99,7 +157,17 @@ fn other_keys_and_modifiers_are_not_taken() {
 /// whatever has the focus, since a screen reader does not move it.
 #[test]
 fn a_screen_readers_steps_are_one_group() {
-    let slider = Slider::new(0.5).key_step(0.1);
+    let slider = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    )
+    .key_step(0.1);
     assert!(near(slider.after_step(0.5, true), 0.6));
     assert!(near(slider.after_step(0.5, false), 0.4));
     let now = Instant::now();
@@ -198,7 +266,16 @@ fn a_layout_behind_by_a_report_is_no_app_move() {
 #[test]
 fn a_press_on_the_track_jumps_then_drags() {
     let mut sliding = Sliding::default();
-    let slider = Slider::new(0.5);
+    let slider = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    );
     let reports = sliding.press(&level(), slider, BOUNDS, over(0.25), false, None);
     assert_reports(&reports, &[(0.5, SlidePhase::Start), (0.25, SlidePhase::Move)]);
     assert!(sliding.drags());
@@ -223,7 +300,23 @@ fn a_press_on_the_track_jumps_then_drags() {
 #[test]
 fn shift_drags_ten_times_finer_from_where_it_went_down() {
     let mut sliding = Sliding::default();
-    let _ = sliding.press(&level(), Slider::new(0.5), BOUNDS, over(0.5), false, None);
+    let _ = sliding.press(
+        &level(),
+        Slider::new(
+            0.5,
+            crate::SliderLook {
+                thumb: 14.0,
+                target: 24.0,
+                track: 4.0,
+                ghost: 10.0,
+                ghost_border: 1.5,
+            },
+        ),
+        BOUNDS,
+        over(0.5),
+        false,
+        None,
+    );
     let moved = sliding.moved(over(0.6), false).expect("a move");
     assert!(near(moved.1, 0.6));
     // Shift goes down here: 38.6 px further is 1%, not 10%.
@@ -237,7 +330,17 @@ fn shift_drags_ten_times_finer_from_where_it_went_down() {
 #[test]
 fn a_stepped_drag_lands_on_its_steps() {
     let mut sliding = Sliding::default();
-    let slider = Slider::new(0.0).drag(Drag::Step(0.25));
+    let slider = Slider::new(
+        0.0,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    )
+    .drag(Drag::Step(0.25));
     let reports = sliding.press(&level(), slider, BOUNDS, over(0.3), false, None);
     assert_reports(&reports, &[(0.0, SlidePhase::Start), (0.25, SlidePhase::Move)]);
     assert!(sliding.moved(over(0.32), false).is_none(), "still on 0.25");
@@ -250,7 +353,17 @@ fn a_stepped_drag_lands_on_its_steps() {
 #[test]
 fn a_double_click_resets_to_the_default() {
     let start = Instant::now();
-    let slider = Slider::new(0.5).default(0.2);
+    let slider = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    )
+    .default(0.2);
     let mut sliding = Sliding::default();
     let _ = sliding.press(&level(), slider, BOUNDS, over(0.5), false, Some(start));
     let _ = sliding.released();
@@ -277,7 +390,16 @@ fn a_double_click_resets_to_the_default() {
     assert_eq!(reports.len(), 1, "on the thumb: no jump");
 
     let mut plain = Sliding::default();
-    let no_default = Slider::new(0.5);
+    let no_default = Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    );
     let _ = plain.press(&level(), no_default, BOUNDS, over(0.5), false, Some(start));
     let _ = plain.released();
     let _ = plain.press(&level(), no_default, BOUNDS, over(0.5), false, Some(soon));
@@ -346,19 +468,36 @@ fn a_key_that_moves_nothing_reports_nothing() {
 fn a_press_closes_the_keys_group() {
     let mut sliding = Sliding::default();
     let _ = sliding.key(&level(), 0.5, 0.51, 0.5, Instant::now());
-    let reports = sliding.press(&level(), Slider::new(0.51), BOUNDS, over(0.51), false, None);
+    let reports = sliding.press(
+        &level(),
+        Slider::new(
+            0.51,
+            crate::SliderLook {
+                thumb: 14.0,
+                target: 24.0,
+                track: 4.0,
+                ghost: 10.0,
+                ghost_border: 1.5,
+            },
+        ),
+        BOUNDS,
+        over(0.51),
+        false,
+        None,
+    );
     assert_reports(&reports, &[(0.51, SlidePhase::End), (0.51, SlidePhase::Start)]);
 }
 
 /// The thumb stays inside the bounds at both ends.
 #[test]
 fn the_thumb_stays_inside_at_both_ends() {
-    assert_eq!(thumb_centre(BOUNDS, 0.0), Point::new(7.0, 7.0));
-    assert_eq!(thumb_centre(BOUNDS, 1.0), Point::new(393.0, 7.0));
-    assert_eq!(position_at(BOUNDS, -50.0), 0.0);
-    assert_eq!(position_at(BOUNDS, 500.0), 1.0);
+    let thumb = 14.0;
+    assert_eq!(thumb_centre(BOUNDS, thumb, 0.0), Point::new(7.0, 7.0));
+    assert_eq!(thumb_centre(BOUNDS, thumb, 1.0), Point::new(393.0, 7.0));
+    assert_eq!(position_at(BOUNDS, thumb, -50.0), 0.0);
+    assert_eq!(position_at(BOUNDS, thumb, 500.0), 1.0);
     let narrow = Rect::new(Point::ORIGIN, Size::new(10.0, 14.0));
-    assert_eq!(position_at(narrow, 5.0), 0.0, "no travel");
+    assert_eq!(position_at(narrow, thumb, 5.0), 0.0, "no travel");
 }
 
 /// A screen reader's group and a group of keys never join: an arrow key on

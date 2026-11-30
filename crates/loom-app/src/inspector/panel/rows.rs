@@ -345,13 +345,14 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
 fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> Element {
     let (border, width) = match &field.error {
         Some(_) => (looks.danger, style::INVALID_BORDER),
-        None => (looks.field.border, style::RULE),
+        None => (looks.field.border, style::FIELD_BORDER),
     };
     let mut access = Access::new(Role::TextInput, format!("{label} value"));
     if let Some(reason) = &field.error {
         access = access.description(reason.clone());
     }
     let mut element = Element::field(field.text.clone(), style::BODY_TEXT)
+        .caret_margin(style::CARET_MARGIN)
         .placeholder(value.to_string(), looks.quiet)
         .padding(Padding::all(1.0))
         .background(looks.field.fill)
@@ -391,7 +392,7 @@ fn value_control(
             // on the travel this row shows: the knob's, or the exposed
             // range on a sub-patch row (ui-layer.md, section 5, rule 16).
             let default = p.spec.normalize(p.spec.default).clamp(0.0, 1.0);
-            let slider = Slider::new(position).ghost(ghost).default(default);
+            let slider = Slider::new(position, style::SLIDER).ghost(ghost).default(default);
             let slider = if whole {
                 slider.key_step(step).fine_key_step(step).drag(Drag::Step(step))
             } else {
@@ -415,7 +416,8 @@ fn value_control(
         }
         ParamControl::Radio { choices, selected } => {
             let radios = choices.iter().enumerate().map(|(at, name)| {
-                Element::radio(*name, style::BODY_TEXT, at == *selected).key(choice_key(&p.spec, at, name))
+                Element::radio(*name, style::BODY_TEXT, at == *selected, style::RADIO_MARK)
+                    .key(choice_key(&p.spec, at, name))
             });
             Element::radio_group(label, radios).spacing(3.0).key("value")
         }
@@ -568,13 +570,14 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             let (border, width) = if bad {
                 (looks.danger, style::INVALID_BORDER)
             } else {
-                (looks.field.border, style::RULE)
+                (looks.field.border, style::FIELD_BORDER)
             };
             let mut access = Access::new(Role::TextInput, name);
             if let Some(reason) = &row.range_error {
                 access = access.description(reason.clone());
             }
             Element::field(text.to_string(), style::SMALL_TEXT)
+                .caret_margin(style::CARET_MARGIN)
                 .padding(Padding::all(1.0))
                 .background(looks.field.fill)
                 .border(width, border)
@@ -598,7 +601,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
                     .access(Access::label(reason.clone())),
             );
         }
-        parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert).key("invert"));
+        parts.push(Element::checkbox("Invert", style::SMALL_TEXT, options.invert, style::CHECK_MARK).key("invert"));
     }
     if let Some(note) = &row.range_note {
         parts.push(
@@ -702,7 +705,7 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
     let at = a.polarities.iter().position(|choice| *choice == a.polarity);
     col([
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, a.enabled).key("on"),
+            Element::checkbox("On", style::SMALL_TEXT, a.enabled, style::CHECK_MARK).key("on"),
             Element::text(a.source.clone(), style::SMALL_TEXT)
                 .colour(looks.text)
                 .width(Length::FILL),
@@ -716,7 +719,7 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
             .key("polarity"),
         Element::row([
             Element::slider(
-                Slider::new((a.depth + 1.0) / 2.0)
+                Slider::new((a.depth + 1.0) / 2.0, style::SLIDER)
                     .centred()
                     .key_step(0.005)
                     .fine_key_step(0.0005),
@@ -767,10 +770,11 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
         Element::text("Label", style::BODY_TEXT).colour(looks.text),
         Element::row([
             Element::field(m.label.clone(), style::CONTROL_TEXT)
+                .caret_margin(style::CARET_MARGIN)
                 .placeholder("Label", looks.quiet)
                 .padding(style::FIELD_PADDING)
                 .background(looks.field.fill)
-                .border(style::RULE, looks.field.border)
+                .border(style::FIELD_BORDER, looks.field.border)
                 .radius(looks.field.radius)
                 .width(Length::FILL)
                 .key("label")
@@ -951,10 +955,11 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
     let looks = shown.looks;
     let mut parts = vec![
         Element::field(s.name.clone(), style::HEADING_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder("Sub-patch name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
             .key("name")
@@ -1001,10 +1006,11 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
     parts.push(
         Element::text_area(authors, style::CONTROL_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder("Author name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
             .key("authors")
@@ -1106,7 +1112,10 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
             .spacing(8.0)
             .align_y(Align::Center),
         );
-        parts.push(Element::checkbox("Stereo spread", style::BODY_TEXT, s.stereo_spread).key("stereo_spread"));
+        parts.push(
+            Element::checkbox("Stereo spread", style::BODY_TEXT, s.stereo_spread, style::CHECK_MARK)
+                .key("stereo_spread"),
+        );
         if !s.spread.is_empty() {
             let mut spreads = vec![Element::text("Spread", style::BODY_TEXT).colour(looks.quiet)];
             for spread in &s.spread {
@@ -1116,21 +1125,25 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                 spreads.push(
                     Element::row([
                         Element::text(spread.name.clone(), style::BODY_TEXT).colour(looks.text),
-                        Element::slider(Slider::new(spread.amount).key_step(0.01).fine_key_step(0.001))
-                            .key(spread.name.as_str())
-                            .access(
-                                Access::new(Role::Slider, format!("Spread of {}", spread.name))
-                                    .description(percent.clone())
-                                    .value(Value::Number {
-                                        value: crate::modulation::percent_value(spread.amount),
-                                        min: 0.0,
-                                        max: 100.0,
-                                        step: Some(1.0),
-                                    })
-                                    .action(Action::Increment)
-                                    .action(Action::Decrement)
-                                    .action(Action::SetValue),
-                            ),
+                        Element::slider(
+                            Slider::new(spread.amount, style::SLIDER)
+                                .key_step(0.01)
+                                .fine_key_step(0.001),
+                        )
+                        .key(spread.name.as_str())
+                        .access(
+                            Access::new(Role::Slider, format!("Spread of {}", spread.name))
+                                .description(percent.clone())
+                                .value(Value::Number {
+                                    value: crate::modulation::percent_value(spread.amount),
+                                    min: 0.0,
+                                    max: 100.0,
+                                    step: Some(1.0),
+                                })
+                                .action(Action::Increment)
+                                .action(Action::Decrement)
+                                .action(Action::SetValue),
+                        ),
                         Element::text(percent, style::BODY_TEXT).colour(looks.text),
                     ])
                     .spacing(8.0)

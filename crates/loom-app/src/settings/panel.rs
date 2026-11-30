@@ -268,7 +268,7 @@ fn build_contents(panel: &Panel) -> Element {
 
     body.push(heading("Output safety"));
     let radios = model.safety.iter().map(|mode| {
-        Element::radio(mode.label, style::CONTROL_TEXT, mode.chosen)
+        Element::radio(mode.label, style::CONTROL_TEXT, mode.chosen, style::RADIO_MARK)
             .note(mode.note, style::BODY_TEXT)
             .key(mode.key)
     });
@@ -278,7 +278,13 @@ fn build_contents(panel: &Panel) -> Element {
 
     body.push(
         Element::row([
-            Element::checkbox("Show signal activity on ports", style::CONTROL_TEXT, model.activity).key("activity"),
+            Element::checkbox(
+                "Show signal activity on ports",
+                style::CONTROL_TEXT,
+                model.activity,
+                style::CHECK_MARK,
+            )
+            .key("activity"),
             Element::space(Length::FILL, Length::Shrink),
             Element::text("Patch map", style::BODY_TEXT).colour(looks.text),
             Element::select(Select::new(
@@ -325,6 +331,7 @@ fn build_contents(panel: &Panel) -> Element {
     body.push(labelled(
         "Your name",
         Element::field(model.author.clone(), style::CONTROL_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder("Added as author of new patches", looks.quiet)
             .padding(loom_ui::Padding::symmetric(4.0, 6.0))
             // A text field's look, an outline on the panel, not a
@@ -414,12 +421,18 @@ fn parts(parts: &[Part], looks: Looks) -> Vec<Element> {
         match part {
             Part::Midi { name, on, id } => {
                 let key = id.keys().last().cloned().unwrap_or_else(|| IdKey::from(name.as_str()));
-                inputs.push(Element::checkbox(name.clone(), style::CONTROL_TEXT, *on).key(key));
+                inputs.push(Element::checkbox(name.clone(), style::CONTROL_TEXT, *on, style::CHECK_MARK).key(key));
             }
             Part::SendClock { name, on } => {
                 flush(&mut out, &mut inputs, &mut Vec::new());
                 outputs.push(
-                    Element::checkbox(format!("Send clock to {name}"), style::CONTROL_TEXT, *on).key(name.as_str()),
+                    Element::checkbox(
+                        format!("Send clock to {name}"),
+                        style::CONTROL_TEXT,
+                        *on,
+                        style::CHECK_MARK,
+                    )
+                    .key(name.as_str()),
                 );
             }
             Part::Picks(picks) => {

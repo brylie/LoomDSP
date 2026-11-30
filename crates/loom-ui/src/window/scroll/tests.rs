@@ -33,6 +33,8 @@ pub(crate) const SCROLL: ScrollStyle = ScrollStyle {
     thumb: Color::rgb(0.66, 0.69, 0.75),
     ring: 4.0,
     line: 16.0,
+    min_thumb: 24.0,
+    spare: 2.0,
 };
 
 /// What the test app does.
@@ -359,7 +361,18 @@ fn nested(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
 
 /// A slider and nine text rows in a container.
 fn with_slider(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
-    let slider = Element::slider(crate::Slider::new(0.5)).key("level").access(
+    let slider = Element::slider(crate::Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    ))
+    .key("level")
+    .access(
         Access::new(Role::Slider, "Level")
             .value(Value::Number {
                 value: 0.5,
@@ -845,12 +858,16 @@ fn painted_ring(harness: &mut Harness<Shown>) -> (Rect, Rect) {
             edge: Color::rgb(0.6, 0.6, 0.6),
             fill: Color::rgb(0.3, 0.5, 0.9),
             mark: Color::rgb(0.1, 0.1, 0.1),
+            border: 1.0,
+            radius: 2.0,
+            stroke: 2.0,
         },
         ring: crate::focus::RingStyle {
             color: RING,
             width: 2.0,
             offset: 2.0,
         },
+        radio: crate::paint::RadioLook { ring: 1.5, dot: 6.0 },
     };
     harness.lay_out(&mut Mono::default());
     let mut recorder = crate::paint::testing::Recorder::default();

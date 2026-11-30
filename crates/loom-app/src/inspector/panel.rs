@@ -367,7 +367,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
         element
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
     };
@@ -377,10 +377,14 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
             .key("name")
             .access(Access::label(rows.name.clone())),
         quiet("Authors, one per line"),
-        field(Element::text_area(authors, style::CONTROL_TEXT).placeholder("Your name", looks.quiet))
-            .key("authors")
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::TextInput, "Authors, one per line")),
+        field(
+            Element::text_area(authors, style::CONTROL_TEXT)
+                .caret_margin(style::CARET_MARGIN)
+                .placeholder("Your name", looks.quiet),
+        )
+        .key("authors")
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::TextInput, "Authors, one per line")),
         quiet("Tags"),
     ];
     // No row at all without tags, so the field sits under its label.
@@ -402,6 +406,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     let mut tags_access = Access::new(Role::TextInput, "Tags");
     let mut tags_field = field(
         Element::field(rows.tag_draft.clone(), style::CONTROL_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder("Type a tag, then Enter or comma", looks.quiet),
     );
     if let Some(note) = &rows.tag_note {

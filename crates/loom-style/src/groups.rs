@@ -15,7 +15,10 @@ mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{Canvas, Controls, Jack, Knob, Map, Ring, Selection};
-pub use chrome::{Chrome, Focus, Shadow};
+pub use chrome::{
+    Bars, Button, Check, Chrome, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider, Space,
+    Window,
+};
 pub use faces::Faces;
 pub use icons::Icons;
 pub use roles::Roles;

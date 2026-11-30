@@ -580,19 +580,25 @@ fn build(panel: &Panel) -> Element {
     let looks = panel.looks;
     let mut parts = vec![
         Element::field(panel.filter.clone(), style::CONTROL_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder("Filter modules or parameters", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
-            .border(style::RULE, looks.field.border)
+            .border(style::FIELD_BORDER, looks.field.border)
             .radius(looks.field.radius)
             .width(Length::FILL)
             .key("filter")
             .takes_first(ESCAPE)
             .access(Access::new(Role::TextInput, "Filter modules or parameters")),
         Element::row([
-            Element::checkbox("Selected module only", style::CONTROL_TEXT, panel.selected_only)
-                .key("selected-only")
-                .takes_first(ESCAPE),
+            Element::checkbox(
+                "Selected module only",
+                style::CONTROL_TEXT,
+                panel.selected_only,
+                style::CHECK_MARK,
+            )
+            .key("selected-only")
+            .takes_first(ESCAPE),
             Element::space(Length::FILL, Length::Shrink),
             button("add", "Add", "Add modulation", ButtonRole::Secondary),
         ])
@@ -740,7 +746,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         .action(Action::SetValue);
     let mut lines = vec![
         Element::row([
-            Element::checkbox("On", style::SMALL_TEXT, card.on).key("on"),
+            Element::checkbox("On", style::SMALL_TEXT, card.on, style::CHECK_MARK).key("on"),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             Element::text("×", style::CONTROL_TEXT)
                 .padding(Padding::symmetric(0.0, 6.0))
@@ -774,7 +780,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             // One percent of the depth a step: the slider's travel spans
             // depth -1 to 1.
             Element::slider(
-                Slider::new((card.depth + 1.0) / 2.0)
+                Slider::new((card.depth + 1.0) / 2.0, style::SLIDER)
                     .centred()
                     .key_step(0.005)
                     .fine_key_step(0.0005)
@@ -784,9 +790,10 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .access(depth)
             .described_by_text(card.id),
             Element::field(depth_text, style::SMALL_TEXT)
+                .caret_margin(style::CARET_MARGIN)
                 .padding(Padding::all(1.0))
                 .background(looks.field.fill)
-                .border(style::RULE, looks.field.border)
+                .border(style::FIELD_BORDER, looks.field.border)
                 .radius(looks.field.radius)
                 .width(Length::Fixed(DEPTH_TEXT))
                 .key("depth_value")

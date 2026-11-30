@@ -283,7 +283,7 @@ Check boxes take one look, `style::check_look`, which every `loom-ui` check box 
 
 | Part | Token | Contrast (WCAG 2.2, SC 1.4.11) |
 |---|---|---|
-| An off box's 1 px edge; 1.5 px with M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)), since it is a mark ([The style definition](#the-style-definition)) | `CONTROL_EDGE` (the quiet colour) | 3:1 or more against both panels |
+| An off box's 1.5 px edge (`chrome.check.border`, kind Stroke, since it is a mark: [The style definition](#the-style-definition); [#948](https://github.com/brylie/LoomDSP/issues/948)) | `CONTROL_EDGE` (the quiet colour) | 3:1 or more against both panels |
 | An on box's fill and border | the canvas's control value colour | 3:1 or more against both panels |
 | An on box's check mark | the canvas background, dark | 3:1 or more against the fill |
 | The focus ring around either | `focus_ring()` | 3:1 or more against both panels |
@@ -758,9 +758,9 @@ Kept problems survive opening another patch, except as the table says.
 | `MENU_SHADOW` | The shadow under a menu | Black at 35% opacity, offset 4 px down, blur 12 px, as today |
 | `CHOOSER_WIDTH`, `CHOOSER_HEIGHT` | The licence chooser's box: 560 wide, at most 720 high, shorter when the window is; its body scrolls between the title and the buttons | 560 by 720 logical pixels at most |
 | `RADIO_SPACING` | The room between the radios of a group | 10 px, more than two focus rings, so no ring touches a neighbour's (ui-layer.md, section 6, rule 9) |
-| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1 px border in `FIELD_EDGE`, radius 2, 5 px inside. With M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)) the border is 1.5 px, `chrome.field.border`, kind Stroke, since it is a mark ([The style definition](#the-style-definition)) | `PANEL_FILL` with a 1 px `FIELD_EDGE` border, radius 2 |
-| `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 2 px in `ERROR_TEXT`, twice a rule, so it reads without colour ([#897](https://github.com/brylie/LoomDSP/issues/897)). With M2.5 ([#948](https://github.com/brylie/LoomDSP/issues/948)) a field's border is 1.5 px, so the refused border becomes 3 px, twice it, and the width alone still says the text is refused (navigator, 2026-11-30; [open point 21](#open-points)) |
-| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1 px border in `FIELD_EDGE`, and radius 4 (`FIELD_RADIUS`). With M2.5 the border is 1.5 px, as `FIELD`'s | `RAISED` with a 1 px `FIELD_EDGE` border, radius 4 |
+| `FIELD` (`FieldLook`, `FIELD_PADDING`) | A text field `loom-ui` draws: `PANEL_FILL`, a 1.5 px border in `FIELD_EDGE` (`chrome.field.border`, kind Stroke, since it is a mark: [The style definition](#the-style-definition); [#948](https://github.com/brylie/LoomDSP/issues/948)), radius 2, 5 px inside | `PANEL_FILL` with a 1.5 px `FIELD_EDGE` border, radius 2 |
+| `INVALID_BORDER` | The danger outline of a field whose text is refused: a value field, the MIDI range pair, and patch info's Tags field | 3 px in `ERROR_TEXT` (`chrome.field.invalid`), twice the field's 1.5 px border, so the width alone says the text is refused, without colour ([#897](https://github.com/brylie/LoomDSP/issues/897); navigator, 2026-11-30; [open point 21](#open-points)) |
+| `BROWSER_FIELD` | A browser's search or Author field: the `RAISED` fill, a 1.5 px border in `FIELD_EDGE`, as `FIELD`'s, and radius 4 (`FIELD_RADIUS`) | `RAISED` with a 1.5 px `FIELD_EDGE` border, radius 4 |
 | Family icon | The family icon beside a module browser row's name | 12 px, in the icon colour `#C5CBD3` ([Family icons](#family-icons)) |
 | `TAG` | A Your patches tag: a 1 px outline (`TAG_BORDER`) and radius 4 (`TAG_RADIUS`); filled and outlined while it filters, quiet text otherwise | As the open-tab look |
 | `MENU_ITEM` | A menu item's looks: a 1 px quiet border and radius 3 (`MENU_ITEM_RADIUS`) always; a `RAISED` fill while hovered, pressed, or highlighted, however the highlight got there; the focus ring on top when the keys moved it | No 2 px primary border on the highlight (Brylie's decision, 2026-11-20): the focus ring marks keyboard focus instead |

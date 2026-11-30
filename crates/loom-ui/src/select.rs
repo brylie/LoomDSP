@@ -57,6 +57,15 @@ pub struct SelectStyle {
     pub shadow: Option<ShadowStyle>,
     /// The list's scroll bar, when its options do not fit.
     pub scroll: ScrollStyle,
+    /// The size of the mark that says it opens, and of the chosen
+    /// option's check mark, in logical pixels.
+    pub mark_size: f32,
+    /// The room between a label and the mark beside it.
+    pub mark_gap: f32,
+    /// The room before and after an option's row content in the list.
+    pub row_padding_x: f32,
+    /// The room above and below an option's label in the list.
+    pub row_padding_y: f32,
 }
 
 /// What a select shows, for [`Element::select`](crate::Element::select):
@@ -151,22 +160,9 @@ impl Select {
 
     /// The height of one option's row in the list.
     fn row_height(&self) -> f32 {
-        self.style.text.size * self.style.text.line_height + 2.0 * ROW_PADDING_Y
+        self.style.text.size * self.style.text.line_height + 2.0 * self.style.row_padding_y
     }
 }
-
-/// The size of the mark that says a select opens, and of the chosen
-/// option's check mark, in logical pixels.
-pub(crate) const MARK: f32 = 10.0;
-
-/// The room between a label and the mark beside it.
-const MARK_GAP: f32 = 6.0;
-
-/// The room above and below an option's label in the list.
-const ROW_PADDING_Y: f32 = 3.0;
-
-/// The room before and after an option's row content in the list.
-const ROW_PADDING_X: f32 = 8.0;
 
 /// How far Page Up and Page Down move the highlight (the pattern's ten).
 const PAGE: usize = 10;
@@ -427,12 +423,13 @@ pub(crate) fn list_panel(open: &Open, bounds: Rect, window: f32) -> Element {
 /// the chosen one, its label, and the highlight's fill when highlighted.
 fn row(open: &Open, index: usize, label: &str) -> Element {
     let style = &open.select.style;
+    let mark = style.mark_size;
     let tick = if open.select.chosen == Some(index) {
-        Element::glyph(Glyph::Tick(style.mark))
+        Element::glyph(Glyph::Tick(style.mark), mark)
     } else {
-        Element::space(Length::Fixed(MARK), Length::Fixed(MARK))
+        Element::space(Length::Fixed(mark), Length::Fixed(mark))
     };
-    let lift = ((style.text.size * style.text.line_height - MARK) / 2.0).max(0.0);
+    let lift = ((style.text.size * style.text.line_height - mark) / 2.0).max(0.0);
     let tick = Element::column([tick]).padding(Padding {
         top: lift,
         ..Padding::default()
@@ -441,12 +438,12 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
     let mut row = Element::row([tick, Element::text(label, style.text).colour(style.colour)])
         .key(format!("o{index}"))
         .width(Length::FILL)
-        .spacing(MARK_GAP)
+        .spacing(style.mark_gap)
         .padding(Padding {
-            top: ROW_PADDING_Y,
-            bottom: ROW_PADDING_Y,
-            left: ROW_PADDING_X,
-            right: ROW_PADDING_X,
+            top: style.row_padding_y,
+            bottom: style.row_padding_y,
+            left: style.row_padding_x,
+            right: style.row_padding_x,
         })
         .access(
             Access::new(Role::ListBoxOption, label)
@@ -470,8 +467,8 @@ pub(crate) fn select_children(select: &Select) -> Vec<Element> {
     let label = Element::text(select.label(), style.text)
         .colour(style.colour)
         .width(Length::FILL);
-    let lift = ((style.text.size * style.text.line_height - MARK) / 2.0).max(0.0);
-    let mark = Element::column([Element::glyph(Glyph::Opens(style.mark))]).padding(Padding {
+    let lift = ((style.text.size * style.text.line_height - style.mark_size) / 2.0).max(0.0);
+    let mark = Element::column([Element::glyph(Glyph::Opens(style.mark), style.mark_size)]).padding(Padding {
         top: lift,
         ..Padding::default()
     });

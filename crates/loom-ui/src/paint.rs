@@ -91,6 +91,18 @@ pub struct PanelStyle {
     pub track: Color,
     /// How a check box looks (section 5, rule 17).
     pub check: CheckLook,
+    /// A radio mark's sizes; its colour is [`PanelStyle::mark`].
+    pub radio: RadioLook,
+}
+
+/// A radio mark's sizes, in logical pixels: its ring's width, and the dot
+/// inside a chosen one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RadioLook {
+    /// The ring's width.
+    pub ring: f32,
+    /// The dot's size.
+    pub dot: f32,
 }
 
 /// How a check box looks: an off box is its edge, and an on box is filled,
@@ -105,6 +117,14 @@ pub struct CheckLook {
     pub fill: Color,
     /// The check mark on an on box's fill.
     pub mark: Color,
+    /// The width of an off box's edge, and of an on box's border. It is a
+    /// mark, so the host gives at least its mark width.
+    pub border: f32,
+    /// The box's corner radius.
+    pub radius: f32,
+    /// The check mark's stroke width; a select's drawn marks are three
+    /// quarters of it.
+    pub stroke: f32,
 }
 
 /// How text sits on its anchor, left to right.

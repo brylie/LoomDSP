@@ -158,5 +158,6 @@ pub(crate) fn panel_style() -> PanelStyle {
         primary: crate::style::ACCENT,
         track: crate::style::EDGE,
         check: crate::style::check_look(),
+        radio: crate::style::RADIO_LOOK,
     }
 }

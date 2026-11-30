@@ -165,3 +165,26 @@ workspace = true
         ["loom-ui-core", "libc", "loom-style", "naga", "cc"]
     );
 }
+
+/// The chrome's lines that a player needs to find or operate a control are
+/// marks: a text field's border and an off check box's edge are kind
+/// Stroke, at least the mark width, and a refused field's border is twice
+/// the field's, so it reads without colour (visual-system.md, Which lines
+/// are marks, and Overlays).
+#[test]
+fn the_chromes_marks_are_strokes() {
+    let all = tokens(&DARK);
+    let token = |want: &str| {
+        all.iter()
+            .find(|(p, _, _)| p == want)
+            .map(|(_, kind, value)| (*kind, value.number().unwrap_or_default()))
+            .unwrap_or_else(|| panic!("{want}"))
+    };
+    for path in ["chrome.field.border", "chrome.check.border", "chrome.radio.ring"] {
+        let (kind, width) = token(path);
+        assert_eq!(kind, Kind::Stroke, "{path}");
+        assert!(width >= crate::floors::MARK_WIDTH, "{path}: {width}");
+    }
+    assert_eq!(DARK.chrome.field.invalid, 2.0 * DARK.chrome.field.border);
+    assert_eq!(token("chrome.rule").0, Kind::Rule, "a rule only separates");
+}

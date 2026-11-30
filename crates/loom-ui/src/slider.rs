@@ -27,17 +27,24 @@
 use loom_ui_core::{Key, Modifiers, Point, Rect, UiId};
 use std::time::{Duration, Instant};
 
-/// The size of a slider's round thumb, in logical pixels (rule 16).
-pub(crate) const THUMB: f32 = 14.0;
-
-/// The height of a slider's element, in logical pixels: what a pointer
-/// hits and the focus ring goes around. 24 px meets WCAG 2.2, SC 2.5.8
-/// (target size, minimum) directly; the track and the thumb are drawn
-/// centred in it (rule 16; Brylie's decision, 2026-11-27).
-pub(crate) const TARGET: f32 = 24.0;
-
-/// The thickness of a slider's track, in logical pixels (rule 16).
-pub(crate) const TRACK: f32 = 4.0;
+/// A slider's sizes, in logical pixels, which the host gives from its
+/// style tokens, since the runtime holds no size of its own (rule 16).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SliderLook {
+    /// The round thumb's size.
+    pub thumb: f32,
+    /// The element's height: what a pointer hits and the focus ring goes
+    /// around. 24 px or more meets WCAG 2.2, SC 2.5.8 (target size,
+    /// minimum) directly; the track and the thumb are drawn centred in it
+    /// (Brylie's decision, 2026-11-27).
+    pub target: f32,
+    /// The track's thickness.
+    pub track: f32,
+    /// The ghost mark's size: a hollow ring where the value is heading.
+    pub ghost: f32,
+    /// The ghost mark's ring width.
+    pub ghost_border: f32,
+}
 
 /// How long after its last key a group of keys on a slider closes, and how
 /// close a key must come to the last to join it (panels.md, Keyboard
@@ -87,6 +94,7 @@ pub struct Slider {
     default: Option<f32>,
     fill: Fill,
     ghost: Option<f32>,
+    look: SliderLook,
 }
 
 impl Slider {
@@ -94,8 +102,8 @@ impl Slider {
     /// move 1% of the travel, 0.1% with Shift, and Page Up and Page Down
     /// 10%, as on the tile knob for a continuous parameter (section 6,
     /// rule 10). A drag is continuous, and it has no default to reset to
-    /// until [`Slider::default`] gives one.
-    pub fn new(position: f32) -> Self {
+    /// until [`Slider::default`] gives one. `look` gives its sizes.
+    pub fn new(position: f32, look: SliderLook) -> Self {
         Self {
             position: unit(position),
             key_step: 0.01,
@@ -105,7 +113,13 @@ impl Slider {
             default: None,
             fill: Fill::FromMin,
             ghost: None,
+            look,
         }
+    }
+
+    /// Its sizes.
+    pub fn look(&self) -> SliderLook {
+        self.look
     }
 
     /// How far an arrow key, and a screen reader's Increment and
@@ -235,23 +249,25 @@ fn unit(position: f32) -> f32 {
     }
 }
 
-/// Where a slider's thumb can go in `bounds`: the left end of its centre's
-/// path, and the path's length. The thumb stays inside the bounds at both
-/// ends.
-pub(crate) fn travel(bounds: Rect) -> (f32, f32) {
-    let left = bounds.x + THUMB / 2.0;
-    (left, (bounds.width - THUMB).max(0.0))
+/// Where a thumb `thumb` across can go in `bounds`: the left end of its
+/// centre's path, and the path's length. The thumb stays inside the bounds
+/// at both ends.
+pub(crate) fn travel(bounds: Rect, thumb: f32) -> (f32, f32) {
+    let left = bounds.x + thumb / 2.0;
+    (left, (bounds.width - thumb).max(0.0))
 }
 
-/// The centre of the thumb of a slider at `position` in `bounds`.
-pub(crate) fn thumb_centre(bounds: Rect, position: f32) -> Point {
-    let (left, length) = travel(bounds);
+/// The centre of a thumb `thumb` across of a slider at `position` in
+/// `bounds`.
+pub(crate) fn thumb_centre(bounds: Rect, thumb: f32, position: f32) -> Point {
+    let (left, length) = travel(bounds, thumb);
     Point::new(left + position * length, bounds.y + bounds.height / 2.0)
 }
 
-/// The position under `x` on a slider in `bounds`.
-fn position_at(bounds: Rect, x: f32) -> f32 {
-    let (left, length) = travel(bounds);
+/// The position under `x` on a slider in `bounds` with a thumb `thumb`
+/// across.
+fn position_at(bounds: Rect, thumb: f32, x: f32) -> f32 {
+    let (left, length) = travel(bounds, thumb);
     if length <= 0.0 {
         return 0.0;
     }
@@ -376,8 +392,13 @@ impl Sliding {
         self.last_press = now.map(|now| (id.clone(), now, point));
         let from = slider.position();
         out.push((id.clone(), from, SlidePhase::Start));
-        let on_thumb = thumb_centre(bounds, from).distance(point) <= THUMB / 2.0;
-        let raw = if on_thumb { from } else { position_at(bounds, point.x) };
+        let thumb = slider.look.thumb;
+        let on_thumb = thumb_centre(bounds, thumb, from).distance(point) <= thumb / 2.0;
+        let raw = if on_thumb {
+            from
+        } else {
+            position_at(bounds, thumb, point.x)
+        };
         let at = slider.snapped(raw);
         if at != from {
             out.push((id.clone(), at, SlidePhase::Move));
@@ -408,7 +429,7 @@ impl Sliding {
             drag.anchor = drag.raw;
             drag.fine = shift;
         }
-        let (_, length) = travel(drag.bounds);
+        let (_, length) = travel(drag.bounds, drag.slider.look.thumb);
         if length <= 0.0 {
             return None;
         }

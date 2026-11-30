@@ -295,12 +295,13 @@ fn build_contents(panel: &Panel) -> Element {
         access = access.active_descendant(active.clone());
     }
     let search = Element::field(panel.query.clone(), style::CONTROL_TEXT)
+        .caret_margin(style::CARET_MARGIN)
         .placeholder("Search modules", looks.quiet)
         .padding(6.0)
         .width(Length::FILL)
         .height(Length::Fixed(INPUT_HEIGHT))
         .background(looks.field)
-        .border(style::RULE, style::FIELD_EDGE)
+        .border(style::FIELD_BORDER, style::FIELD_EDGE)
         .radius(style::FIELD_RADIUS)
         .key("search")
         .takes_first(KEYS)

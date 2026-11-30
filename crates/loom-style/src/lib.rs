@@ -26,6 +26,7 @@ pub mod group;
 mod groups;
 mod jacks;
 pub mod measure;
+mod metrics;
 
 pub use colours::{MeterZone, SignalRole};
 pub use group::{Group, Icon, Kind, Path, Value, Visitor};

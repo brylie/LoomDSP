@@ -316,11 +316,12 @@ fn build_contents(panel: &Panel) -> Element {
             access = access.active_descendant(active.clone());
         }
         Element::field(text.to_string(), style::CONTROL_TEXT)
+            .caret_margin(style::CARET_MARGIN)
             .placeholder(label, looks.quiet)
             .padding(6.0)
             .width(width)
             .background(looks.field)
-            .border(style::RULE, style::FIELD_EDGE)
+            .border(style::FIELD_BORDER, style::FIELD_EDGE)
             .radius(style::FIELD_RADIUS)
             .key(key)
             .takes_first(FIELD_KEYS)
@@ -328,7 +329,7 @@ fn build_contents(panel: &Panel) -> Element {
     };
     let search = field("search", &panel.search, SEARCH, Length::FILL);
     let licences = Element::row(panel.licences.iter().map(|(key, label, on)| {
-        Element::checkbox(*label, style::CONTROL_TEXT, *on)
+        Element::checkbox(*label, style::CONTROL_TEXT, *on, style::CHECK_MARK)
             .key(*key)
             .takes_first(ESCAPE)
     }))

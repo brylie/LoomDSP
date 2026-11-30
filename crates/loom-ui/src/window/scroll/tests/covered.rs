@@ -32,7 +32,18 @@ fn over() -> UiId {
 fn two_overlays(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     let options = vec!["One".to_string(), "Two".to_string(), "Three".to_string()];
     let select = Element::select(Select::new("Choice", options, Some(0), SELECT)).key("choice");
-    let slider = Element::slider(crate::Slider::new(0.5)).key("level").access(
+    let slider = Element::slider(crate::Slider::new(
+        0.5,
+        crate::SliderLook {
+            thumb: 14.0,
+            target: 24.0,
+            track: 4.0,
+            ghost: 10.0,
+            ghost_border: 1.5,
+        },
+    ))
+    .key("level")
+    .access(
         Access::new(Role::Slider, "Level")
             .value(Value::Number {
                 value: 0.5,

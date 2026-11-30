@@ -572,6 +572,7 @@ impl Window {
                             element.content.width
                         },
                         lines,
+                        caret_margin: text.caret_margin,
                     });
                 }
             }
