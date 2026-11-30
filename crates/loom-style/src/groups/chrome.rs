@@ -386,6 +386,8 @@ crate::group! {
         padding: Spacing,
         /// The widest it gets before its text wraps.
         max_width: Size,
+        /// The least room between it and each edge of the window.
+        margin: Spacing,
     }
 }
 

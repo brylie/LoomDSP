@@ -117,6 +117,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     hint: Hint {
         padding: 6.0,
         max_width: 480.0,
+        margin: 6.0,
     },
     panels: Panels {
         help_width: 720.0,

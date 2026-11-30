@@ -119,7 +119,8 @@ impl loom_ui::App for App {
     }
 
     /// Hover text: the raised fill (`style::RAISED`), the overlay's radius,
-    /// and the hint's padding and widest (`chrome.hint`).
+    /// and the hint's padding, widest, and room from the window's edges
+    /// (`chrome.hint`).
     fn hint_style(&self) -> loom_ui::HintStyle {
         loom_ui::HintStyle {
             text: crate::style::BODY_TEXT,
@@ -131,6 +132,7 @@ impl loom_ui::App for App {
             padding: crate::style::HINT.padding,
             max_width: crate::style::HINT.max_width,
             gap: 0.0,
+            margin: crate::style::HINT.margin,
         }
     }
 

@@ -62,6 +62,7 @@ impl App for Countdown {
             padding: 6.0,
             max_width: 480.0,
             gap: 2.0,
+            margin: 4.0,
         }
     }
 

@@ -55,7 +55,7 @@ fn escape_hides_until_the_focus_or_the_hover_moves() {
 }
 
 /// The box goes above its element, left edges aligned; moved in from the
-/// window's right edge, with the gap to spare, so its border shows; and
+/// window's right edge, with the margin to spare, so its border shows; and
 /// below the element when there is no room above.
 #[test]
 fn the_box_sits_above_its_element_or_below_it() {
@@ -94,8 +94,8 @@ fn the_box_sits_above_its_element_or_below_it() {
     );
     assert_eq!(
         moved.rect.x + moved.rect.width,
-        300.0 - style.gap,
-        "moved in from the right edge, the gap to spare"
+        300.0 - style.margin,
+        "moved in from the right edge, the margin to spare"
     );
 
     let high = Rect::new(Point::new(10.0, 5.0), Size::new(40.0, 20.0));
