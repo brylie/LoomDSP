@@ -34,14 +34,10 @@ impl App {
     /// module, and fades back in. The Hold note button lets go too, since
     /// its note is released.
     pub(crate) fn panic(&mut self) {
-        match self.session.controller.panic() {
-            Ok(()) => {
-                self.session.engine.holding = false;
-                self.alerts
-                    .say("Panic: every note released and every module reset.".to_string());
-            }
-            Err(e) => self.alerts.warn(format!("Panic: {e}")),
-        }
+        self.session.controller.panic();
+        self.session.engine.holding = false;
+        self.alerts
+            .say("Panic: every note released and every module reset.".to_string());
     }
 
     /// Sends the saved panic trigger to the engine. Called for every new

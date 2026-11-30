@@ -790,12 +790,10 @@ fn a_device_that_fails_to_start_hands_back_to_the_old_one() {
 fn when_neither_device_starts_audio_is_off_and_nothing_is_saved() {
     let dir = folder("neither-starts");
     let fake = Fake::new(&[fake::device("Fake A"), fake::device("Fake B")], &[]);
-    // Fake A started at boot, which does not go through the host's
-    // start; it refuses only when it is started again.
-    fake.wont_start.borrow_mut().extend(["Fake A".into(), "Fake B".into()]);
     let fake = Rc::new(fake);
     let mut app = start(args(&dir), &fake);
     assert!(app.session.engine.stream.is_playing());
+    fake.wont_start.borrow_mut().extend(["Fake A".into(), "Fake B".into()]);
 
     change(&mut app, Change::Device(DeviceChoice::Named("Fake B".into())));
     assert_eq!(
@@ -1945,7 +1943,10 @@ fn device_change_pins_the_default_read_for_capabilities() {
     let dir = folder("pin-default");
     write(&dir, "(audio: (device: Named(\"Fake A\"), sample_rate: Hz(96000)))");
     let mut a = fake::device("Fake A");
-    a.rates.push((96_000, 96_000));
+    a.configs.push(loom_host_desktop::OutputRange {
+        rates: (96_000, 96_000),
+        ..a.configs[0]
+    });
     let fake = Rc::new(Fake::new(&[a.clone(), fake::device("Fake B")], &[]));
     let mut app = start(args(&dir), &fake);
     assert_eq!(app.rig.output.playing.as_ref().unwrap().rate, 96_000);
@@ -1968,7 +1969,10 @@ fn device_change_pins_the_default_read_for_capabilities() {
 fn device_change_clears_only_incompatible_overrides_on_success() {
     let dir = folder("device-overrides");
     let mut a = fake::device("Fake A");
-    a.rates.push((96_000, 96_000));
+    a.configs.push(loom_host_desktop::OutputRange {
+        rates: (96_000, 96_000),
+        ..a.configs[0]
+    });
     let fake = Rc::new(Fake::new(&[a, fake::device("Fake B")], &[]));
     let mut options = args(&dir);
     options.devices.sample_rate = Some(96_000);
@@ -2060,7 +2064,6 @@ fn a_closed_midi_port_retries_its_release_when_the_queue_drains() {
     assert_eq!(app.session.controller.display(module, gate), Some(1.0));
 
     fake.plug("New");
-    app.rig.midi.last_input = input.0 - 1;
     app.preferences(Message::Midi("New".into(), true));
     assert_ne!(app.rig.midi.ports.last().unwrap().input(), input);
     app.poll_midi();
@@ -2106,4 +2109,37 @@ fn a_replacement_engine_retries_tracking_connected_midi_inputs() {
     fake.play("Keys", &[0x90, 60, 100]);
     app.process(256);
     assert_eq!(app.session.controller.display(module, gate), Some(1.0));
+}
+
+/// A driver may accept a buffer at selection and refuse it when starting the stream.
+#[test]
+fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
+    let dir = folder("start-buffer");
+    // A second startup warning used to replace the driver's buffer explanation.
+    write(&dir, "(output_safety:");
+    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Busy"]));
+    fake.broken_midi.borrow_mut().push("Busy".into());
+    fake.refused_start_buffer.set(Some(128));
+    let mut options = args(&dir);
+    options.devices.buffer = Some(128);
+    options.devices.sample_rate = Some(44_100);
+    let app = start(options, &fake);
+    let playing = app.rig.output.playing.as_ref().unwrap();
+    assert_eq!((&*playing.device, playing.rate), ("Fake A", 44_100));
+    assert!(app.session.engine.stream.is_playing());
+    assert!(
+        app.alerts.status().contains("Busy: the port is busy"),
+        "{}",
+        app.alerts.status()
+    );
+    assert!(
+        app.alerts.status().contains("Could not read preferences"),
+        "{}",
+        app.alerts.status()
+    );
+    assert!(
+        app.alerts.status().contains("refused 128 frames"),
+        "{}",
+        app.alerts.status()
+    );
 }

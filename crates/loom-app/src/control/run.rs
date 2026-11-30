@@ -275,10 +275,12 @@ impl App {
                 Step::Sample(mut sampling) => {
                     // The live values this frame draws, even when nothing
                     // else asks for frames.
+                    // Every control's: a sample may name one off screen.
                     crate::scene::update_live_values(
                         &mut self.session.values,
                         &self.session.controller,
                         &self.session.hierarchy,
+                        crate::scene::LiveScope::All,
                     );
                     match sampling.record(
                         self.session.controller.graph(),
@@ -735,14 +737,20 @@ impl App {
     /// counts the ones the next `advanced` compares with, as a `snapshot`
     /// does.
     pub(super) fn audio_health(&mut self, remember: bool) -> Value {
+        use std::sync::atomic::Ordering;
         let wanted = self.input_wanted();
         let denied = wanted && self.rig.host.audio_input_permission_denied();
         let input = self.rig.input.stream_report(wanted, denied);
+        let engine = self.session.controller.stats();
+        let midi = json!({
+            "dropped_ingress": engine.dropped_midi_ingress.load(Ordering::Relaxed),
+            "deferred_releases": engine.deferred_midi_releases.load(Ordering::Relaxed),
+        });
         let Some(stats) = self.session.engine.stream.stats().cloned() else {
             return json!({
                 "device": null, "rate": null, "buffer": null, "callbacks": 0,
                 "advanced": null, "stream_errors": 0, "start_overloads": 0, "overruns": 0,
-                "input": input,
+                "input": input, "midi": midi,
             });
         };
         let now = stats.snapshot();
@@ -765,6 +773,7 @@ impl App {
             "start_overloads": now.start_overloads,
             "overruns": now.overruns,
             "input": input,
+            "midi": midi,
         })
     }
 

@@ -5,8 +5,8 @@ use crate::App;
 use crate::devices::{self, Playing};
 use crate::preferences::{AudioPrefs, BufferChoice, DeviceChoice, RateChoice};
 use crate::settings::{Change, Failed, Message};
-use loom_core::{EngineConfig, EngineParts, OutputSafety};
-use loom_host_desktop::{AudioOutput, Outputs, Recorder, STOP_LIMIT};
+use loom_core::{Engine, EngineConfig, EngineParts, OutputSafety};
+use loom_host_desktop::{AudioOutput, Outputs, Recorder, RunningAudio, STOP_LIMIT};
 use std::borrow::Cow;
 
 /// Audio output state that survives replacing the stream.
@@ -76,6 +76,76 @@ pub fn open_output(rig: &Rig, no_audio: bool, fake_audio: bool) -> (Result<Audio
     }
 }
 
+/// A running stream with any notes earned by the successful start.
+pub(crate) struct StartedOutput {
+    pub(crate) audio: RunningAudio,
+    pub(crate) recording_stopped: Option<String>,
+    pub(crate) buffer_note: Option<String>,
+}
+
+impl Rig {
+    /// Starts audio for a patch, retaining the engine on refusal. Only the initial
+    /// device selection can retry a fixed buffer at the same device and rate.
+    pub(crate) fn start_patch_output(
+        &mut self,
+        mut output: AudioOutput,
+        mut engine: Engine,
+        playback: crate::stream::Playback,
+        boot: bool,
+    ) -> Result<StartedOutput, Box<(Engine, String)>> {
+        let device = output.name().to_owned();
+        let rate = output.sample_rate();
+        let mut retry = output
+            .buffer_size()
+            .filter(|size| boot && !playback.is_fake() && self.wanted().buffer == Some(*size));
+        let mut buffer_note = None;
+        self.output.playing = None;
+        loop {
+            let playing = (!playback.is_fake()).then(|| Playing::of(&output));
+            let refused = self.output.record_into(&mut output);
+            match self.start_stream(output, engine) {
+                Ok(audio) => {
+                    self.output.playing = playing;
+                    return Ok(StartedOutput {
+                        audio,
+                        recording_stopped: refused.map(|error| self.output.end_recording(&error)),
+                        buffer_note,
+                    });
+                }
+                Err(failed) => {
+                    let Some(frames) = retry.take() else { return Err(failed) };
+                    engine = failed.0;
+                    let options = loom_host_desktop::AudioOptions {
+                        device: Some(device.clone()),
+                        sample_rate: Some(rate),
+                        buffer_size: None,
+                        exact: true,
+                    };
+                    output = match self.host.open(&options) {
+                        Ok(output) => output,
+                        Err(reason) => return Err(Box::new((engine, reason))),
+                    };
+                    buffer_note = Some(format!(
+                        "Audio: \"{device}\" refused {frames} frames. Using the device default."
+                    ));
+                }
+            }
+        }
+    }
+
+    /// Connects the machine's MIDI clock outputs at boot, Open and device restart.
+    pub(crate) fn start_stream(
+        &self,
+        mut output: AudioOutput,
+        engine: Engine,
+    ) -> Result<RunningAudio, Box<(Engine, String)>> {
+        if self.host.system_clock_outputs() {
+            output.set_midi_clock(self.midi.clock_ports.clone());
+        }
+        self.host.start(output, engine)
+    }
+}
+
 impl App {
     /// The change a control channel `audio` command asks for, checked
     /// against what the window offers (control-channel.md, rule S2). Give
@@ -129,7 +199,8 @@ impl App {
             }
             (None, None, Some(None)) => Ok(Change::Buffer(BufferChoice::DeviceDefault)),
             (None, None, Some(Some(frames))) => {
-                let sizes = devices::offered_buffers(info()?);
+                let info = info()?;
+                let sizes = devices::offered_buffers(info, devices::effective_rate(info, shown.sample_rate));
                 if sizes.contains(&frames) {
                     Ok(Change::Buffer(BufferChoice::Frames(frames)))
                 } else {
@@ -276,24 +347,31 @@ impl App {
             .and_then(|outputs| outputs.devices.into_iter().find(|d| d.name == name));
         play.device = DeviceChoice::Named(name);
         let Some(info) = info else { return Ok((false, false)) };
-        let buffers = devices::offered_buffers(&info);
         let unsupported_rate = |rate: Option<u32>| rate.is_some_and(|hz| !devices::offers_rate(&info, hz));
-        let unsupported_buffer = |buffer: Option<u32>| buffer.is_some_and(|frames| !buffers.contains(&frames));
+        let unsupported_buffer = |rate, buffer: Option<u32>| {
+            buffer.is_some_and(|frames| {
+                !devices::offered_buffers(&info, devices::effective_rate(&info, rate)).contains(&frames)
+            })
+        };
         if unsupported_rate(saved.sample_rate.hz()) {
             saved.sample_rate = RateChoice::DeviceDefault;
         }
-        if unsupported_buffer(saved.buffer.frames()) {
+        if unsupported_buffer(saved.sample_rate, saved.buffer.frames()) {
             saved.buffer = BufferChoice::DeviceDefault;
         }
         if unsupported_rate(play.sample_rate.hz()) {
             play.sample_rate = saved.sample_rate;
         }
-        if unsupported_buffer(play.buffer.frames()) {
-            play.buffer = saved.buffer;
+        if unsupported_buffer(play.sample_rate, play.buffer.frames()) {
+            play.buffer = if unsupported_buffer(play.sample_rate, saved.buffer.frames()) {
+                BufferChoice::DeviceDefault
+            } else {
+                saved.buffer
+            };
         }
         Ok((
             unsupported_rate(self.rig.flags.sample_rate),
-            unsupported_buffer(self.rig.flags.buffer),
+            unsupported_buffer(play.sample_rate, self.rig.flags.buffer),
         ))
     }
 
@@ -373,17 +451,7 @@ impl App {
             Err(e) => e,
         };
         // Back to the device that played before, as it was.
-        let restored = previous.as_ref().and_then(|old| {
-            let options = loom_host_desktop::AudioOptions {
-                device: Some(old.device.clone()),
-                exact: true,
-                sample_rate: Some(old.rate),
-                buffer_size: old.buffer,
-            };
-            let output = self.rig.host.open(&options).ok()?;
-            let parts = self.rebuilt_engine(output.sample_rate() as f32).ok()?;
-            self.play(output, parts).ok()
-        });
+        let restored = self.restore_output(previous.as_ref()).ok();
         Err(match (restored, previous) {
             (Some(()), Some(old)) => {
                 format!(
@@ -395,15 +463,40 @@ impl App {
         })
     }
 
-    /// Starts the current graph at a new rate, with fresh DSP state.
-    fn rebuilt_engine(&mut self, rate: f32) -> Result<EngineParts, loom_core::LoomError> {
+    /// Reopens the previous device and plays the current document, including
+    /// unsaved edits, when a replacement stream failed after the fade-out.
+    pub(crate) fn restore_output(&mut self, old: Option<&Playing>) -> Result<(), String> {
+        let output = match old {
+            Some(old) => self.rig.host.open(&loom_host_desktop::AudioOptions {
+                device: Some(old.device.clone()),
+                exact: true,
+                sample_rate: Some(old.rate),
+                buffer_size: old.buffer,
+            })?,
+            None if self.session.engine.stream.playback().is_fake() => open_output(&self.rig, false, true).0?,
+            None => return Err("no previous output".into()),
+        };
+        let parts = self
+            .rebuilt_engine(output.sample_rate() as f32)
+            .map_err(|e| e.to_string())?;
+        self.play(output, parts)
+    }
+
+    /// Reconciles the latest MIDI edits before copying the graph to a new engine.
+    fn rebuild_config(&mut self, rate: f32) -> EngineConfig {
         if self.sync_midi_values() {
             self.refresh_values();
         }
-        let config = EngineConfig {
+        EngineConfig {
+            sample_rate: rate,
             output_safety: self.session.engine.stream.output_safety(),
-            ..EngineConfig::with_sample_rate(rate)
-        };
+            ..*self.session.controller.config()
+        }
+    }
+
+    /// Starts the current graph at a new rate, with fresh DSP state.
+    fn rebuilt_engine(&mut self, rate: f32) -> Result<EngineParts, loom_core::LoomError> {
+        let config = self.rebuild_config(rate);
         self.session.controller.rebuild(config)
     }
 
@@ -416,9 +509,17 @@ impl App {
         if self.session.engine.stream.has_engine() {
             return;
         }
-        let Ok(parts) = self.rebuilt_engine(self.session.engine.stream.sample_rate()) else {
-            return;
+        let config = self.rebuild_config(self.session.engine.stream.sample_rate());
+        let mut parts = match self.session.controller.stage_rebuild(config) {
+            Ok(parts) => parts,
+            Err(error) => {
+                self.alerts.error(crate::alerts::Cause::Commit, error.to_string());
+                return;
+            }
         };
+        // The old stream may have been playing its last successful commit.
+        // Keep an over-budget edit staged on the idle engine so it can be fixed.
+        let first_commit = parts.commit_initial();
         let EngineParts {
             controller,
             engine,
@@ -429,7 +530,12 @@ impl App {
         self.generation += 1;
         self.session.controller = controller;
         self.session.retry_commit = None;
-        self.alerts.clear(crate::alerts::Cause::Commit);
+        match first_commit {
+            Ok(()) => {
+                self.alerts.clear(crate::alerts::Cause::Commit);
+            }
+            Err(error) => self.alerts.error(crate::alerts::Cause::Commit, error.to_string()),
+        }
         // The new engine needs the panic trigger and the open MIDI inputs,
         // as in `play`, so panic and held-note release still work.
         self.send_panic_trigger();
@@ -479,17 +585,14 @@ impl App {
         self.session.engine.stream.prepare(output.sample_rate() as f32);
         self.session.engine.holding = false;
         let refused = self.rig.output.record_into(&mut output);
-        if self.rig.host.system_clock_outputs() {
-            output.set_midi_clock(self.rig.midi.clock_ports.clone());
-        }
-        let started = self.rig.host.start(output, engine);
+        let started = self.rig.start_stream(output, engine);
         // Set on success; on an error this returns early.
         let record_error;
         match started {
             Ok(audio) => {
                 record_error = refused.map(|e| self.rig.output.end_recording(&e));
                 self.session.engine.stream.started(audio, label);
-                self.rig.output.playing = Some(playing);
+                self.rig.output.playing = (!self.session.engine.stream.playback().is_fake()).then_some(playing);
                 self.session.engine.midi = self.rig.midi.input.clone();
             }
             Err(refused) => {

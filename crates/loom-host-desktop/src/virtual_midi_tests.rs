@@ -2,7 +2,7 @@ use super::*;
 use loom_core::{EngineConfig, OutputSafety, create_engine};
 
 /// A note played on a virtual controller reaches the engine through
-/// `connect_midi_named`, and closing the connection releases it.
+/// `connect_midi_input`, and closing the connection releases it.
 #[test]
 #[ignore = "needs virtual MIDI ports (macOS, or Linux with ALSA)"]
 fn closing_a_real_input_releases_its_held_notes() {
@@ -35,7 +35,12 @@ fn closing_a_real_input_releases_its_held_notes() {
         Err(e) => panic!("{e}"),
     };
     let name = keys.input_name().unwrap();
-    let input = connect_midi_named(&name, share_midi(parts.midi)).unwrap();
+    let midi = share_midi(parts.midi);
+    let input = InputRegistry::default()
+        .open(c, &midi, |id| {
+            connect_midi_input(&name, midi.clone(), id).map_err(|e| e.to_string())
+        })
+        .unwrap();
     assert_eq!(input.port_name(), name);
     keys.note_on(0, 60, 100).unwrap();
     assert!(wait_for(1.0), "the note plays");

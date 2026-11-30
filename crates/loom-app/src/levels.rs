@@ -223,7 +223,7 @@ impl App {
             modules.extend(removed.modules);
             gone.extend(removed.tiles);
         }
-        let renamed = match candidate.sync_without(&mut self.session.controller, &modules) {
+        let renamed = match candidate.sync_edit(&mut self.session.controller, &modules, &playing) {
             Ok(renamed) => renamed,
             Err(e) => {
                 self.alerts.warn(format!("Cannot delete: {e}"));
@@ -241,7 +241,6 @@ impl App {
             self.session.cameras.remove(&self.session.hierarchy.path_of(*id));
         }
         self.session.hierarchy = candidate;
-        self.keep_members_playing(&playing);
         self.commit()
     }
 
@@ -279,6 +278,13 @@ impl App {
         let name = candidate.tile_name(made.instance).unwrap_or_default();
         self.session.step_name = Some("make sub-patch".to_string());
         self.edit(|app| {
+            let renamed = match candidate.sync(&mut app.session.controller) {
+                Ok(renamed) => renamed,
+                Err(error) => {
+                    app.alerts.warn(format!("Cannot make a sub-patch: {error}"));
+                    return;
+                }
+            };
             let bounds = app
                 .tiles_bounds(&made.members)
                 .unwrap_or(Rect::new(Point::ORIGIN, Size::ZERO));
@@ -307,20 +313,15 @@ impl App {
                 let old = level.child(new.last());
                 app.rekey_cameras(&old, &new);
             }
-            match candidate.sync(&mut app.session.controller) {
-                Ok(renamed) => {
-                    app.session.hierarchy = candidate;
-                    app.assignments_renumbered(&renamed);
-                    app.session.selection = BTreeSet::from([made.instance.0]);
-                    if app.commit() {
-                        app.alerts.say(format!(
-                            "Made {name} from {} {}",
-                            made.members.len(),
-                            if made.members.len() == 1 { "module" } else { "modules" }
-                        ));
-                    }
-                }
-                Err(e) => app.alerts.warn(format!("Cannot make a sub-patch: {e}")),
+            app.session.hierarchy = candidate;
+            app.assignments_renumbered(&renamed);
+            app.session.selection = BTreeSet::from([made.instance.0]);
+            if app.commit() {
+                app.alerts.say(format!(
+                    "Made {name} from {} {}",
+                    made.members.len(),
+                    if made.members.len() == 1 { "module" } else { "modules" }
+                ));
             }
         });
     }
@@ -368,7 +369,6 @@ impl App {
             self.alerts.warn(loom_patch::modes::dissolve_single_only(&name));
             return;
         }
-        let level = self.session.level.clone();
         let inside = self.session.hierarchy.path_of(instance);
         self.finish_all_fades();
         let mut candidate = self.session.hierarchy.clone();
@@ -381,6 +381,13 @@ impl App {
         };
         self.session.step_name = Some(format!("dissolve {}", undone.name));
         self.edit(|app| {
+            let renamed = match candidate.sync(&mut app.session.controller) {
+                Ok(renamed) => renamed,
+                Err(error) => {
+                    app.alerts.warn(format!("Cannot dissolve: {error}"));
+                    return;
+                }
+            };
             // The members land where the tile was, keeping their layout.
             let at = app.session.positions.get(&instance.0).copied().unwrap_or((0.0, 0.0));
             let top_left = undone
@@ -404,18 +411,12 @@ impl App {
                 app.session.sizes.remove(&id.0);
             }
             app.session.cameras.remove(&inside);
-            match candidate.sync(&mut app.session.controller) {
-                Ok(renamed) => {
-                    app.session.hierarchy = candidate;
-                    app.assignments_renumbered(&renamed);
-                    app.session.selection = undone.members.iter().map(|id| id.0).collect();
-                    if app.commit() {
-                        app.alerts.say(format!("Dissolved {}", undone.name));
-                    }
-                }
-                Err(e) => app.alerts.warn(format!("Cannot dissolve: {e}")),
+            app.session.hierarchy = candidate;
+            app.assignments_renumbered(&renamed);
+            app.session.selection = undone.members.iter().map(|id| id.0).collect();
+            if app.commit() {
+                app.alerts.say(format!("Dissolved {}", undone.name));
             }
-            let _ = level;
         });
     }
 
@@ -831,7 +832,8 @@ impl App {
                 );
                 // An empty slot has no part to remove or put in its place
                 // (sub-patches.md, Empty slots).
-                if session.hierarchy.part_of_slot(ModuleId(module)).is_some() {
+                if let Some(part) = session.hierarchy.part_of_slot(ModuleId(module)) {
+                    items.extend(self.bound_slot_swaps(part.0));
                     items.push(own(
                         "Remove part",
                         Message::SwapSlot {
@@ -875,10 +877,13 @@ impl App {
                 let target = session.hierarchy.exposed_target(ModuleId(instance), index)?;
                 session.hierarchy.slot_of_part(target.module)
             });
-            if let Some(slot) = slot
-                && !slots.contains(&slot)
-            {
-                slots.push(slot);
+            // Its part can itself expose an empty slot. Keep the swaps
+            // for the part and also offer the slot the disabled control names.
+            let empty = session.hierarchy.exposed_empty_slot(ModuleId(instance), index);
+            for slot in [slot, empty].into_iter().flatten() {
+                if !slots.contains(&slot) {
+                    slots.push(slot);
+                }
             }
         }
         let mut items = Vec::new();

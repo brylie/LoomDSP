@@ -336,6 +336,26 @@ impl Access {
         self
     }
 
+    /// Updates a description bound to a panel text value.
+    pub(crate) fn update_description(&mut self, value: Option<&str>) -> bool {
+        if self.description.as_deref() == value {
+            return false;
+        }
+        self.description = value.map(str::to_owned);
+        true
+    }
+
+    /// Keeps a text-valued node in step with its bound visible label.
+    pub(crate) fn update_text_value(&mut self, text: &str) -> bool {
+        if let Some(Value::Text(value)) = &mut self.value
+            && value != text
+        {
+            text.clone_into(value);
+            return true;
+        }
+        false
+    }
+
     /// Its value.
     pub fn value(mut self, value: Value) -> Self {
         self.value = Some(value);

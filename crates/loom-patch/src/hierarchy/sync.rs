@@ -16,9 +16,9 @@ impl Hierarchy {
     ///
     /// # Errors
     ///
-    /// Invalid patches and shortages for the batch of new DSP modules
-    /// are refused before changing the graph. If the controller refuses
-    /// a later operation, the caller must take back the uncommitted edit.
+    /// Flattening validates the candidate before reconciliation. Module slots and
+    /// queue capacity for live parameter changes are checked before changing
+    /// membership. Assignments and cables take effect with the caller’s commit.
     pub fn sync(&mut self, controller: &mut Controller) -> Result<Vec<(AssignmentId, AssignmentId)>, PatchError> {
         self.sync_without(controller, &[])
     }
@@ -31,6 +31,18 @@ impl Hierarchy {
         &mut self,
         controller: &mut Controller,
         skip: &[ModuleId],
+    ) -> Result<Vec<(AssignmentId, AssignmentId)>, PatchError> {
+        self.sync_edit(controller, skip, &[])
+    }
+
+    /// Reconciles a candidate edit while keeping each Select on its playing
+    /// member. The Member controls and their stack copies take part in the
+    /// same admission decision as the mixer counts.
+    pub fn sync_edit(
+        &mut self,
+        controller: &mut Controller,
+        skip: &[ModuleId],
+        before: &[PlayingMember],
     ) -> Result<Vec<(AssignmentId, AssignmentId)>, PatchError> {
         // The modules the caller is removing: a fade never takes over an
         // input of one (ADR-0046), and one with no path is given none.
@@ -49,7 +61,25 @@ impl Hierarchy {
         // just pulled. Dissolve explicitly promotes the joins it keeps.
         let links_only = self.unflatten_with(controller.graph(), |_| Layout::default(), None, &skip);
         let mut links_scratch = self.ids.clone();
-        let links_flat = links_only.flatten(controller.registry(), &mut links_scratch)?;
+        let mut links_flat = links_only.flatten(controller.registry(), &mut links_scratch)?;
+        // A generated mixer can keep its output path while changing from
+        // Sum to Select or Stereo spread. Its running instance cannot be
+        // reused. Give the replacement a fresh slot and re-resolve its links.
+        let mut replaced = false;
+        for module in &links_flat.modules {
+            if module.path.is_implied()
+                && controller.graph().node(module.id).is_some_and(|n| {
+                    (n.descriptor.id, n.descriptor.version)
+                        != (module.module.descriptor.id, module.module.descriptor.version)
+                })
+            {
+                links_scratch.forget(&module.path);
+                replaced = true;
+            }
+        }
+        if replaced {
+            links_flat = links_only.flatten(controller.registry(), &mut links_scratch)?;
+        }
         let mut implied: BTreeSet<(End, End)> = links_flat
             .cables
             .iter()
@@ -59,7 +89,8 @@ impl Hierarchy {
         let patch = self.unflatten_with(controller.graph(), |_| Layout::default(), Some(&suppressed), &skip);
         // On the links' table, so implied modules have the same ids.
         let mut scratch = links_scratch.clone();
-        let flat = patch.flatten(controller.registry(), &mut scratch)?;
+        let mut flat = patch.flatten(controller.registry(), &mut scratch)?;
+        self.preserve_playing_members(&mut flat, before);
         // Stack copies and the modules a mode adds are the flattener's, with
         // every cable on them (ADR-0040).
         let implied_ids: BTreeSet<u32> = flat
@@ -74,6 +105,20 @@ impl Hierarchy {
                 .filter(|c| implied_ids.contains(&c.from.0) || implied_ids.contains(&c.to.0))
                 .map(|cable| (cable.from.clone(), cable.to.clone())),
         );
+        // A generated assignment can resolve a parameter name successfully
+        // and still be refused because the parameter is structural or transient.
+        let modules: BTreeMap<_, _> = flat.modules.iter().map(|module| (module.id, &module.module)).collect();
+        for assignment in &flat.modulation {
+            let (id, param) = &assignment.target;
+            let module = modules
+                .get(&ModuleId(*id))
+                .ok_or(loom_core::LoomError::UnknownModule(ModuleId(*id)))?;
+            let index = module.parameter_index(param).ok_or_else(|| PatchError::UnknownParam {
+                module: *id,
+                param: param.clone(),
+            })?;
+            module.check_target(ModuleId(*id), index)?;
+        }
         self.sync_implied_modules(controller, &flat, &scratch)?;
         self.implied = implied;
         let mut desired: BTreeSet<(End, End)> = flat

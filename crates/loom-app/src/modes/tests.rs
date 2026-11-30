@@ -771,3 +771,29 @@ fn count_crossings_update_all_descriptor_dependent_choices() {
     app.fan_out_param(module.0, COUNT, 1.0).unwrap();
     assert_eq!(values(&app), [1.0, 7.0, 11.0]);
 }
+
+/// A refused member edit keeps the document, selection, layout, and undo history together.
+#[test]
+fn refusing_a_member_edit_leaves_the_whole_document_in_place() {
+    let mut app = app_with(STACKED_SELECT);
+    let select = at(&app, &[2, 1]).unwrap();
+    let member = app.session.hierarchy.members_of(select)[0];
+    app.show_level(&ModulePath(vec![2, 1]));
+    app.session.selection = [member.0].into();
+    app.process(1024);
+    for _ in 1..app.session.controller.config().command_capacity {
+        app.session.controller.set_tempo(120.0).unwrap();
+    }
+    let patch = app.current_patch();
+    let positions = app.session.positions.clone();
+    let cameras = app.session.cameras.clone();
+    let selection = app.session.selection.clone();
+    let undo = app.ui_snapshot().undo;
+    mode(&mut app, Message::RemoveMember(member.0));
+    assert!(app.alerts.status().contains("Cannot delete"), "{}", app.alerts.status());
+    assert_eq!(app.current_patch(), patch);
+    assert_eq!(app.session.positions, positions);
+    assert_eq!(app.session.cameras, cameras);
+    assert_eq!(app.session.selection, selection);
+    assert_eq!(app.ui_snapshot().undo, undo);
+}

@@ -346,12 +346,21 @@ fn a_momentary_button_hold_is_no_edit_and_a_toggle_press_is() {
         high: true,
     };
     c.set_param(id, mode, 0.0).unwrap();
-    assert!(is_edit(&c, &press), "a toggle press is a step");
-    assert!(is_edit(&c, &arrow), "a toggle arrow is a step");
+    assert!(is_edit(&c, &Default::default(), &press), "a toggle press is a step");
+    assert!(is_edit(&c, &Default::default(), &arrow), "a toggle arrow is a step");
     c.set_param(id, mode, 1.0).unwrap();
-    assert!(!is_edit(&c, &press), "a momentary press is no step");
-    assert!(!is_edit(&c, &release), "a momentary release is no step");
-    assert!(!is_edit(&c, &arrow), "a momentary arrow is no step");
+    assert!(
+        !is_edit(&c, &Default::default(), &press),
+        "a momentary press is no step"
+    );
+    assert!(
+        !is_edit(&c, &Default::default(), &release),
+        "a momentary release is no step"
+    );
+    assert!(
+        !is_edit(&c, &Default::default(), &arrow),
+        "a momentary arrow is no step"
+    );
 }
 
 /// A step recorded while a button is held leaves the hold out, so undo

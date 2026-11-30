@@ -2,6 +2,38 @@
 
 use super::*;
 
+impl EngineParts {
+    /// Installs the initial graph while both halves still belong to the caller.
+    /// Modules and their voice and stereo copies travel through the normal queue
+    /// in batches. No audio is rendered and the transport stays at its start.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error if the graph exceeds the slot limit or cannot be committed.
+    pub fn commit_initial(&mut self) -> Result<(), LoomError> {
+        let next = &mut self.controller;
+        if next.config.command_capacity == 0 {
+            return Err(LoomError::QueueFull);
+        }
+        let copies = next.copy_plan().starting;
+        if next.slots.free_count() < copies.len() {
+            return Err(LoomError::TooManyModules(next.config.max_modules));
+        }
+        for (id, key) in copies {
+            let (slot, fresh) = next.fresh_copy(id, key);
+            next.slots.hold(slot, fresh);
+        }
+        while next.slots.waiting() > 0 {
+            self.engine.apply_pending();
+            next.send_waiting_modules(next.commands.slots());
+        }
+        self.engine.apply_pending();
+        next.commit()?;
+        self.engine.apply_pending();
+        Ok(())
+    }
+}
+
 /// # Modules
 ///
 /// Adding and removing modules. A new module is held until the next
@@ -28,6 +60,21 @@ impl Controller {
     /// Returns the error if the new engine cannot hold or commit the graph.
     /// The original controller and its engine remain usable.
     pub fn rebuild(&self, config: EngineConfig) -> Result<EngineParts, LoomError> {
+        let mut parts = self.stage_rebuild(config)?;
+        parts.commit_initial()?;
+        Ok(parts)
+    }
+
+    /// Copies the edited graph into a fresh controller with a silent engine.
+    /// Call [`EngineParts::commit_initial`] to start the graph. An idle editor
+    /// can keep both halves to correct edits that the first commit refuses.
+    /// IDs and initial values follow [`Self::rebuild`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the error if the new configuration cannot hold the base modules
+    /// or their transport settings.
+    pub fn stage_rebuild(&self, config: EngineConfig) -> Result<EngineParts, LoomError> {
         let mut parts = create_engine(self.registry.clone(), config);
         let next = &mut parts.controller;
         for (id, node) in self.graph.nodes() {
@@ -63,22 +110,6 @@ impl Controller {
         next.set_running(transport.running)?;
         parts.engine.apply_pending();
 
-        // The replacement engine is still ours. Install its instances in
-        // batches without rendering, leaving room for the schedule swap.
-        let copies = next.copy_plan().starting;
-        if next.slots.free_count() < copies.len() {
-            return Err(LoomError::TooManyModules(config.max_modules));
-        }
-        for (id, key) in copies {
-            let (slot, fresh) = next.fresh_copy(id, key);
-            next.slots.hold(slot, fresh);
-        }
-        while next.slots.waiting() > 0 {
-            next.send_waiting_modules(next.commands.slots());
-            parts.engine.apply_pending();
-        }
-        next.commit()?;
-        parts.engine.apply_pending();
         Ok(parts)
     }
 
@@ -107,12 +138,7 @@ impl Controller {
     /// enforced by the editor. Inputs are limited to the engine's 64-bit
     /// cable mask, as for registered descriptors.
     pub fn add_unknown_with_id(&mut self, id: ModuleId, unknown: crate::UnknownModule) -> Result<(), LoomError> {
-        if unknown.inputs.len() > 64 {
-            return Err(LoomError::InvalidDescriptor {
-                id: unknown.kind.clone(),
-                reason: "more than 64 inputs".into(),
-            });
-        }
+        unknown.check_inputs()?;
         self.add_descriptor(id, &crate::graph::UNKNOWN_DESCRIPTOR)?;
         self.graph.nodes.get_mut(&id).expect("inserted placeholder").unknown = Some(unknown);
         Ok(())

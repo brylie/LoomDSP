@@ -36,7 +36,7 @@
 //! three lines, or `-- polysynth-large` for the large patch's line alone.
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
-use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, create_engine};
+use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, create_engine};
 use loom_patch::Patch;
 use std::hint::black_box;
 use std::time::Instant;
@@ -569,11 +569,67 @@ fn polysynth_large_share() {
     time_polysynth("polysynth-large", parts);
 }
 
-/// Criterion's groups, then the polysynth's share of real time, then
-/// criterion's summary: what `criterion_main!` does, with one call added.
+/// Widen a running two-second Delay Line 200 times. Measure only the first
+/// audio callback after each widening. The channels carry the same known
+/// signal so a silent or discontinuous transition fails the rehearsal.
+fn delay_widening() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !runs("delay-widening", &args) {
+        return;
+    }
+    const RATE: f32 = 48_000.0;
+    const TRIALS: usize = 200;
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(RATE)
+    };
+    let mut parts = create_engine(loom_modules::registry(), config);
+    let c = &mut parts.controller;
+    let source = c.add_module("loom.math.constant").unwrap();
+    let delay = c.add_module("loom.time.delay").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(source, "value", 0.25).unwrap();
+    c.set_param_named(delay, "time", 2.0).unwrap();
+    c.connect_named(source, "out", join, "left").unwrap();
+    c.connect_named(source, "out", join, "right").unwrap();
+    c.connect_named(source, "out", delay, "in").unwrap();
+    c.connect_named(delay, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let mut left = [0.0; BLOCK];
+    let mut right = [0.0; BLOCK];
+    for _ in 0..(3 * RATE as usize / BLOCK) {
+        parts.engine.process(&mut left, &mut right);
+    }
+    let mut times = Vec::with_capacity(TRIALS);
+    for _ in 0..TRIALS {
+        c.connect_named(join, "out", delay, "in").unwrap();
+        assert!(c.commit().unwrap().runs_per_channel(delay));
+        let started = Instant::now();
+        parts.engine.process(&mut left, &mut right);
+        times.push(started.elapsed().as_secs_f64() * 1e6);
+        assert!(left.iter().chain(&right).all(|sample| (sample - 0.25).abs() < 1e-5));
+        c.connect_named(source, "out", delay, "in").unwrap();
+        assert!(!c.commit().unwrap().runs_per_channel(delay));
+        parts.engine.process(&mut left, &mut right);
+    }
+    times.sort_by(f64::total_cmp);
+    let budget = BLOCK as f64 * 1e6 / f64::from(RATE);
+    let misses = times.iter().filter(|&&time| time > budget).count();
+    println!(
+        "delay-widening: {TRIALS} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, p99 {:.1} µs, max {:.1} µs, {misses} over {:.1} µs",
+        times[TRIALS / 2 - 1],
+        times[TRIALS * 99 / 100 - 1],
+        times[TRIALS - 1],
+        budget,
+    );
+}
+
+/// Run the criterion groups and the measurements that report callback budgets.
 fn main() {
     benches();
     polysynth_share();
     polysynth_large_share();
+    delay_widening();
     Criterion::default().configure_from_args().final_summary();
 }

@@ -82,6 +82,19 @@ impl App {
         }
     }
 
+    /// Moves the live dots of the controls on screen, as the canvas last
+    /// reported them, or of every control before it reported
+    /// ([`scene::LiveScope`](crate::scene::LiveScope)).
+    pub(crate) fn update_live_values(&mut self) {
+        let session = &mut self.session;
+        crate::scene::update_live_values(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            crate::scene::LiveScope::of(session.visible_controls.as_ref()),
+        );
+    }
+
     /// Says which modules' displays are on screen, as the canvas reports. A
     /// trigger light that leaves the screen is set dark, and so is one new
     /// to the list, so it does not draw lit for a frame when it comes back,

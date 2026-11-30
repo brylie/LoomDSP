@@ -24,6 +24,8 @@
 
 mod capture;
 mod midi_clock;
+mod midi_inputs;
+pub use midi_inputs::InputRegistry;
 pub mod patch_file;
 mod record;
 mod stepped;
@@ -212,12 +214,40 @@ pub struct OutputInfo {
     pub name: String,
     /// The rate the device uses when none is asked for, in Hz.
     pub default_rate: u32,
-    /// Sample rate ranges, in Hz, of the device's 32-bit float
-    /// configurations, lowest and highest included.
-    pub rates: Vec<(u32, u32)>,
-    /// Buffer sizes in frames the device accepts, lowest and highest
-    /// included, or `None` if it does not say.
+    /// Float configurations, each with the buffer sizes supported at its rates.
+    pub configs: Vec<OutputRange>,
+}
+
+/// Inclusive rates and buffer sizes from one backend configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputRange {
+    /// Lowest and highest sample rates in Hz.
+    pub rates: (u32, u32),
+    /// Lowest and highest frame counts, if the driver reports them.
     pub buffer: Option<(u32, u32)>,
+}
+
+impl OutputRange {
+    /// The capabilities of one configuration reported by the driver.
+    fn from_backend(range: &cpal::SupportedStreamConfigRange) -> Self {
+        Self {
+            rates: (range.min_sample_rate(), range.max_sample_rate()),
+            buffer: buffer_bounds(range.buffer_size()),
+        }
+    }
+
+    /// Whether this configuration can run at the given sample rate.
+    pub fn offers_rate(&self, rate: u32) -> bool {
+        (self.rates.0..=self.rates.1).contains(&rate)
+    }
+}
+
+/// Inclusive buffer bounds when the backend reports them.
+fn buffer_bounds(size: &cpal::SupportedBufferSize) -> Option<(u32, u32)> {
+    match *size {
+        cpal::SupportedBufferSize::Range { min, max } => Some((min, max)),
+        cpal::SupportedBufferSize::Unknown => None,
+    }
 }
 
 /// The output devices, and the name of the system default.
@@ -241,22 +271,17 @@ pub fn outputs() -> Result<Outputs, HostError> {
         else {
             continue;
         };
-        let mut rates = Vec::new();
-        let mut buffer: Option<(u32, u32)> = None;
-        for range in configs.filter(|r| r.sample_format() == cpal::SampleFormat::F32) {
-            rates.push((range.min_sample_rate(), range.max_sample_rate()));
-            if let cpal::SupportedBufferSize::Range { min, max } = *range.buffer_size() {
-                buffer = Some(buffer.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
-            }
-        }
-        if rates.is_empty() {
+        let configs: Vec<_> = configs
+            .filter(|r| r.sample_format() == cpal::SampleFormat::F32)
+            .map(|r| OutputRange::from_backend(&r))
+            .collect();
+        if configs.is_empty() {
             continue;
         }
         devices.push(OutputInfo {
             name: device_name(&device),
             default_rate: default_config.sample_rate(),
-            rates,
-            buffer,
+            configs,
         });
     }
     Ok(Outputs { default, devices })
@@ -346,12 +371,7 @@ pub fn connect_midi_input(
 
 /// Names of all MIDI input ports.
 pub fn midi_input_names() -> Result<Vec<String>, HostError> {
-    let input = midir::MidiInput::new("LoomDSP").map_err(|e| HostError::Midi(e.to_string()))?;
-    Ok(input
-        .ports()
-        .iter()
-        .filter_map(|port| input.port_name(port).ok())
-        .collect())
+    Ok(midi_inputs()?.into_iter().map(|port| port.name).collect())
 }
 
 fn device_name(device: &cpal::Device) -> String {
@@ -379,18 +399,28 @@ where
     I: IntoIterator<Item = cpal::SupportedStreamConfigRange>,
 {
     let rate = options.sample_rate.unwrap_or(default.sample_rate());
-    let supported = if default.sample_format() == cpal::SampleFormat::F32 && rate == default.sample_rate() {
+    let accepts_buffer = |size: &cpal::SupportedBufferSize| {
+        options
+            .buffer_size
+            .zip(buffer_bounds(size))
+            .is_none_or(|(frames, (lo, hi))| (lo..=hi).contains(&frames))
+    };
+    let mut has_rate = default.sample_format() == cpal::SampleFormat::F32 && rate == default.sample_rate();
+    let supported = if has_rate && accepts_buffer(default.buffer_size()) {
         default
     } else {
         ranges()?
             .into_iter()
             .find(|r| {
-                r.sample_format() == cpal::SampleFormat::F32
-                    && r.min_sample_rate() <= rate
-                    && rate <= r.max_sample_rate()
+                let matching_rate =
+                    r.sample_format() == cpal::SampleFormat::F32 && OutputRange::from_backend(r).offers_rate(rate);
+                has_rate |= matching_rate;
+                matching_rate && accepts_buffer(r.buffer_size())
             })
             .ok_or_else(|| {
-                if options.sample_rate.is_some() {
+                if let Some(frames) = options.buffer_size.filter(|_| has_rate) {
+                    HostError::Audio(format!("{name} does not offer {frames} frames at {rate} Hz"))
+                } else if options.sample_rate.is_some() {
                     HostError::UnsupportedSampleRate {
                         device: name.to_string(),
                         rate,
@@ -1357,12 +1387,13 @@ impl MidiInputState {
         if status == 0xF0 || bytes.len() > 3 {
             return;
         }
-        self.held.track(bytes);
         // Frame 0: applied at the start of the next audio buffer
         // (NFR-PERF-07). Sub-buffer timestamps come later.
         let mut event = MidiEvent::from_bytes(0, bytes).from_input(self.input);
         event.arrival_micros = arrival_micros;
-        send_midi(&self.midi, event);
+        if send_midi(&self.midi, event) {
+            self.held.track(bytes);
+        }
     }
 
     /// Sends a note off for every note held on this input.
@@ -1415,14 +1446,6 @@ fn midi_input() -> Result<midir::MidiInput, HostError> {
     Ok(input)
 }
 
-fn open_port(
-    input: midir::MidiInput,
-    port: &midir::MidiInputPort,
-    midi: SharedMidi,
-) -> Result<MidiConnection, HostError> {
-    open_port_as(input, port, midi, loom_core::MidiInputId(0))
-}
-
 fn open_port_as(
     input: midir::MidiInput,
     port: &midir::MidiInputPort,
@@ -1444,65 +1467,6 @@ fn open_port_as(
         port_name,
         port_id,
     })
-}
-
-/// Connects one MIDI input port to the engine.
-///
-/// `port` is a case-insensitive part of the port name. `None` picks the first
-/// port. Returns `Ok(None)` if `port` is `None` and no ports exist.
-pub fn connect_midi(port: Option<&str>, midi: SharedMidi) -> Result<Option<MidiConnection>, HostError> {
-    let input = midi_input()?;
-    let ports = input.ports();
-    let chosen = match port {
-        None => ports.first().cloned(),
-        Some(wanted) => {
-            let wanted = wanted.to_lowercase();
-            ports
-                .iter()
-                .find(|p| {
-                    input
-                        .port_name(p)
-                        .map(|n| n.to_lowercase().contains(&wanted))
-                        .unwrap_or(false)
-                })
-                .cloned()
-        }
-    };
-    let Some(chosen) = chosen else {
-        return match port {
-            None => Ok(None),
-            Some(p) => Err(HostError::NoMidiPort(Some(p.to_string()))),
-        };
-    };
-    open_port(input, &chosen, midi).map(Some)
-}
-
-/// Connects the MIDI input port whose name is exactly `name`.
-pub fn connect_midi_named(name: &str, midi: SharedMidi) -> Result<MidiConnection, HostError> {
-    let input = midi_input()?;
-    let port = input
-        .ports()
-        .into_iter()
-        .find(|p| input.port_name(p).is_ok_and(|n| n == name))
-        .ok_or_else(|| HostError::NoMidiPort(Some(name.to_string())))?;
-    open_port(input, &port, midi)
-}
-
-/// Connects every MIDI input port to the engine, so any keyboard or
-/// controller plays without choosing it first. Ports that fail to open are
-/// returned as errors next to the ones that worked.
-pub fn connect_all_midi(midi: &SharedMidi) -> Result<(Vec<MidiConnection>, Vec<HostError>), HostError> {
-    let ports = midi_input()?.ports();
-    let mut connections = Vec::new();
-    let mut errors = Vec::new();
-    for port in &ports {
-        // midir consumes the `MidiInput` on connect, so each port needs its own.
-        match midi_input().and_then(|input| open_port(input, port, midi.clone())) {
-            Ok(connection) => connections.push(connection),
-            Err(error) => errors.push(error),
-        }
-    }
-    Ok((connections, errors))
 }
 
 #[cfg(test)]

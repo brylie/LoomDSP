@@ -518,7 +518,11 @@ impl Patch {
         Ok(flat)
     }
 
-    /// Adds every module and cable to a controller and commits.
+    /// Adds every module and cable to a controller and attempts one live commit.
+    /// When the command queue is full the commit can leave staged modules.
+    /// Let the engine drain its queue and retry [`Controller::commit`].
+    /// For cold loading use [`Patch::prepare`], which owns both halves and
+    /// installs the complete graph in batches before playback.
     ///
     /// The controller should be empty. Module IDs from the file are kept
     /// for top-level modules; modules inside sub-patches are given ids by
@@ -553,6 +557,14 @@ impl Flat {
     /// and the registry has the module; its id comes from `ids`, above
     /// every id the file uses, instances included.
     pub fn apply_to(&self, controller: &mut Controller, ids: &mut FlatIds) -> Result<Vec<LoadWarning>, PatchError> {
+        let notes = self.stage(controller, ids)?;
+        controller.commit()?;
+        Ok(notes)
+    }
+
+    /// Stages the whole flat patch, including a missing Transport and MIDI
+    /// followers. The caller owns the commit for a live or detached engine.
+    pub(crate) fn stage(&self, controller: &mut Controller, ids: &mut FlatIds) -> Result<Vec<LoadWarning>, PatchError> {
         let mut notes = self.warnings.clone();
         let same = |id: ModuleId| id;
         self.add_modules(controller, &same)?;
@@ -569,7 +581,6 @@ impl Flat {
         self.add_links(controller, &same)?;
         controller.set_limits(self.limits_in(controller.graph()))?;
         controller.set_midi_followers(self.followers_in(controller.graph()))?;
-        controller.commit()?;
         Ok(notes)
     }
 
@@ -613,14 +624,16 @@ impl Flat {
             )?;
         }
         for assignment in &self.modulation {
-            let id = controller
-                .add_assignment_named(
-                    map(ModuleId(assignment.source.0)),
-                    &assignment.source.1,
-                    map(ModuleId(assignment.target.0)),
-                    &assignment.target.1,
-                    assignment.depth,
-                )
+            let target = map(ModuleId(assignment.target.0));
+            controller
+                .add_assignment_with(loom_core::Assignment {
+                    source: controller.output_ref(map(ModuleId(assignment.source.0)), &assignment.source.1)?,
+                    target,
+                    param: controller.param_index(target, &assignment.target.1)?,
+                    depth: assignment.depth,
+                    polarity: assignment.polarity.map(Into::into),
+                    enabled: assignment.enabled,
+                })
                 .map_err(|error| match error {
                     LoomError::StructuralParam { .. } => PatchError::StructuralModulationTarget {
                         module: assignment.target.0,
@@ -628,12 +641,6 @@ impl Flat {
                     },
                     other => PatchError::Engine(other),
                 })?;
-            if let Some(polarity) = assignment.polarity {
-                controller.set_assignment_polarity(id, Some(polarity.into()))?;
-            }
-            if !assignment.enabled {
-                controller.set_assignment_enabled(id, false)?;
-            }
         }
         for mapping in &self.midi {
             let control = MidiControl {

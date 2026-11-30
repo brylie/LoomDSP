@@ -37,6 +37,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 mod level;
+mod prepare;
+pub use prepare::PreparedPatch;
 pub mod metadata;
 pub use metadata::Metadata;
 pub mod resolve;

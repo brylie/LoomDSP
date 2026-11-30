@@ -147,6 +147,18 @@ impl Registry {
                     return Err(invalid("a parameter in decibels needs a floor below its maximum"));
                 }
             }
+            if !param.min.is_finite() || !param.max.is_finite() || param.min > param.max {
+                return Err(invalid(&format!(
+                    "parameter `{}`: the minimum and maximum must be finite and in order",
+                    param.name
+                )));
+            }
+            if !(param.min..=param.max).contains(&param.default) {
+                return Err(invalid(&format!(
+                    "parameter `{}`: the default must be within its bounds",
+                    param.name
+                )));
+            }
         }
         // Stereo rules (ADR-0020, stereo spec rule 5). An output cannot
         // downmix, and a module that handles stereo itself is never copied,

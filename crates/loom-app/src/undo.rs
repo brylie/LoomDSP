@@ -230,7 +230,7 @@ impl Step {
 /// selection, and the transport are not edits. A momentary button hold is
 /// a performance action, not an edit (undo.md, What is not undoable), so
 /// only a button in toggle mode makes a step.
-pub fn is_edit(controller: &Controller, event: &CanvasEvent) -> bool {
+pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event: &CanvasEvent) -> bool {
     match *event {
         CanvasEvent::Move { .. }
         | CanvasEvent::Resize { .. }
@@ -247,19 +247,27 @@ pub fn is_edit(controller: &Controller, event: &CanvasEvent) -> bool {
         CanvasEvent::ToggleRun => controller.transport_module().is_some(),
         CanvasEvent::ButtonPressed { module, widget }
         | CanvasEvent::ButtonReleased { module, widget }
-        | CanvasEvent::ButtonArrow { module, widget, .. } => !is_momentary_button(controller, module, widget),
+        | CanvasEvent::ButtonArrow { module, widget, .. } => {
+            !is_momentary_button(controller, hierarchy, module, widget)
+        }
         _ => false,
     }
 }
 
 /// True if the button's stored mode is momentary.
-fn is_momentary_button(controller: &Controller, module: u32, widget: usize) -> bool {
-    controller.graph().node(ModuleId(module)).is_some_and(|node| {
-        let Some(panel_widget) = node.descriptor.panel.widgets.get(widget) else {
-            return false;
-        };
-        node.descriptor.button_mode(panel_widget, &node.params) == Some(ButtonMode::Momentary)
-    })
+fn is_momentary_button(controller: &Controller, hierarchy: &loom_patch::Hierarchy, module: u32, widget: usize) -> bool {
+    let graph = controller.graph();
+    crate::surface::control_target(graph, hierarchy, module, widget, loom_canvas::ControlPart::Main).is_some_and(
+        |target| {
+            let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
+                return false;
+            };
+            graph
+                .node(target.module)
+                .and_then(|n| n.descriptor.button_mode_for(mode, &n.params))
+                == Some(ButtonMode::Momentary)
+        },
+    )
 }
 
 /// Compares the patch before and after an edit. `touched` lists the

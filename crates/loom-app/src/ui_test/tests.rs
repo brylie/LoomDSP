@@ -1965,7 +1965,12 @@ fn two_value_widgets_do_not_redraw_when_nothing_changes() {
     let generation = ui.app().session.values.generation();
     ui.app_mut().refresh_values();
     let session = &mut ui.app_mut().session;
-    crate::scene::update_live_values(&mut session.values, &session.controller, &session.hierarchy);
+    crate::scene::update_live_values(
+        &mut session.values,
+        &session.controller,
+        &session.hierarchy,
+        crate::scene::LiveScope::All,
+    );
     assert_eq!(ui.app().session.values.generation(), generation);
 }
 

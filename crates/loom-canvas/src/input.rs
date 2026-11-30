@@ -1003,6 +1003,8 @@ pub struct CanvasInput {
     key_holds: [Option<KeyHold>; 2],
     /// Modules with lights on screen, as last reported.
     reported_lights: Option<Vec<u32>>,
+    /// Modules with controls on screen, as last reported.
+    reported_controls: Option<Vec<u32>>,
     /// True from a key press or a focus request until the next pointer
     /// press: a focus that moves meanwhile was moved by the keys, so the
     /// camera reveals it ([`Camera::reveal`]). A press moves no camera.
@@ -1318,6 +1320,21 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size) -> Vec<u32> {
         .modules()
         .iter()
         .filter(|m| m.panel.widgets.iter().any(|w| !w.is_control()) && m.bounds().intersects(visible))
+        .map(|m| m.id)
+        .collect()
+}
+
+/// Modules with a control on screen, at a zoom where controls are drawn:
+/// the ones whose live dots need moving (ui-layer.md, section 2, rule 8).
+fn visible_controls(scene: &Scene, camera: &Camera, size: Size) -> Vec<u32> {
+    if detail(camera.zoom) == Detail::Far {
+        return Vec::new();
+    }
+    let visible = camera.visible(size);
+    scene
+        .modules()
+        .iter()
+        .filter(|m| m.panel.widgets.iter().any(|w| w.is_control()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }

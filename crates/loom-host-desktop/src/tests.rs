@@ -48,6 +48,60 @@ fn an_input_stamps_its_events() {
     assert_eq!(engine.held_notes(id), Some(0), "the note off carried the id");
 }
 
+/// Releasing one of two physical inputs survives a full event queue. The
+/// other keyboard keeps its note, even while its own messages continue.
+#[test]
+fn a_full_midi_queue_still_releases_the_right_key() {
+    let config = EngineConfig {
+        midi_capacity: 1,
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::default()
+    };
+    let EngineParts {
+        mut engine,
+        midi,
+        mut controller,
+        ..
+    } = create_engine(loom_modules::registry(), config);
+    let keys = loom_core::MidiInputId(1);
+    let pad = loom_core::MidiInputId(2);
+    controller.open_midi_input(keys).unwrap();
+    controller.open_midi_input(pad).unwrap();
+    let source = controller.add_module("loom.midi.note").unwrap();
+    let out = controller.add_module("loom.io.audio-out").unwrap();
+    controller.connect_named(source, "gate", out, "in").unwrap();
+    controller.commit().unwrap();
+    let midi = share_midi(midi);
+    let mut keyboard = MidiInputState::for_input(midi.clone(), keys);
+    let mut pads = MidiInputState::for_input(midi, pad);
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    for input in [&mut keyboard, &mut pads] {
+        input.receive(&[0x90, 60, 100]);
+        engine.process(&mut left, &mut right);
+    }
+    assert_eq!(left[511], 1.0);
+    pads.receive(&[0xb0, 1, 0]);
+    keyboard.receive(&[0x90, 60, 0]); // A zero-velocity note on is a release.
+    keyboard.receive(&[0x90, 62, 100]); // A new attack while the queue is full.
+    assert!(!keyboard.holds_notes(), "the host rejected the new key");
+    assert_eq!(controller.stats().dropped_midi_ingress.load(Ordering::Relaxed), 1);
+    engine.process(&mut left, &mut right);
+    keyboard.receive(&[0x90, 60, 100]); // The old key's release is still due.
+    assert!(!keyboard.holds_notes(), "a refused retrigger stays up");
+    assert_eq!(controller.stats().dropped_midi_ingress.load(Ordering::Relaxed), 2);
+    for value in 2..6 {
+        pads.receive(&[0xb0, 1, value]);
+        engine.process(&mut left, &mut right);
+    }
+    assert_eq!(engine.held_notes(keys), Some(0));
+    assert_eq!(engine.held_notes(pad), Some(1));
+    assert_eq!(left[511], 1.0, "the pad still plays");
+    pads.receive(&[0x80, 60, 0]);
+    engine.process(&mut left, &mut right);
+    assert_eq!(left[511], 0.0);
+    assert_eq!(controller.stats().deferred_midi_releases.load(Ordering::Relaxed), 1);
+}
+
 /// A configuration at `rate` in `format`, as a device reports it.
 fn reported(rate: u32, format: cpal::SampleFormat) -> cpal::SupportedStreamConfig {
     cpal::SupportedStreamConfig::new(2, rate, cpal::SupportedBufferSize::Unknown, format)
@@ -703,4 +757,39 @@ fn mpe_snapshot_survives_tracking_after_the_first_audio_callback() {
             "channel filter {listen}"
         );
     }
+}
+
+/// Configuration selection skips float configurations with incompatible buffer sizes.
+#[test]
+fn chooses_a_rate_and_buffer_from_one_backend_configuration() {
+    let ranges = || {
+        Ok(vec![
+            cpal::SupportedStreamConfigRange::new(
+                1,
+                48_000,
+                48_000,
+                cpal::SupportedBufferSize::Range { min: 64, max: 128 },
+                cpal::SampleFormat::F32,
+            ),
+            cpal::SupportedStreamConfigRange::new(
+                2,
+                48_000,
+                96_000,
+                cpal::SupportedBufferSize::Range { min: 256, max: 512 },
+                cpal::SampleFormat::F32,
+            ),
+        ])
+    };
+    let choose = |rate, frames| {
+        choose_config(
+            "split",
+            reported(44_100, cpal::SampleFormat::I16),
+            ranges,
+            &asking(Some(rate), Some(frames)),
+            HostError::UnsupportedFormat,
+        )
+    };
+    assert_eq!(choose(48_000, 512).unwrap().channels, 2);
+    assert_eq!(choose(48_000, 64).unwrap().channels, 1);
+    assert!(choose(96_000, 64).is_err());
 }

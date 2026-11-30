@@ -329,16 +329,20 @@ pub fn offered_rates(info: &OutputInfo) -> Vec<u32> {
 
 /// Whether the reported hardware range supports this exact rate.
 pub(crate) fn offers_rate(info: &OutputInfo, rate: u32) -> bool {
-    info.rates.iter().any(|&(lo, hi)| (lo..=hi).contains(&rate))
+    info.configs.iter().any(|config| config.offers_rate(rate))
 }
 
 /// The powers of two from 16 to 4096 in the device's buffer range, or from
 /// 64 to 2048 when it reports none.
-pub fn offered_buffers(info: &OutputInfo) -> Vec<u32> {
-    let (lo, hi) = info.buffer.unwrap_or(UNREPORTED_BUFFERS);
+pub fn offered_buffers(info: &OutputInfo, rate: u32) -> Vec<u32> {
     (4..=12)
         .map(|power| 1u32 << power)
-        .filter(|size| (lo..=hi).contains(size))
+        .filter(|size| {
+            info.configs.iter().filter(|c| c.offers_rate(rate)).any(|c| {
+                let (lo, hi) = c.buffer.unwrap_or(UNREPORTED_BUFFERS);
+                (lo..=hi).contains(size)
+            })
+        })
         .collect()
 }
 
@@ -439,7 +443,7 @@ pub fn plan(outputs: &Outputs, wanted: &Wanted) -> Result<Plan, String> {
         rate => rate,
     };
     let buffer_size = match wanted.buffer {
-        Some(frames) if !offered_buffers(info).contains(&frames) => {
+        Some(frames) if !offered_buffers(info, sample_rate.unwrap_or(info.default_rate)).contains(&frames) => {
             notes.push(format!(
                 "Audio: \"{}\" does not offer {frames} frames. Using the device default.",
                 info.name
@@ -578,9 +582,9 @@ pub fn effective_rate(info: &OutputInfo, choice: RateChoice) -> u32 {
 }
 
 /// Every choice the Buffer size menu offers.
-pub fn buffer_choices(info: &OutputInfo) -> Vec<BufferChoice> {
+pub fn buffer_choices(info: &OutputInfo, rate: u32) -> Vec<BufferChoice> {
     std::iter::once(BufferChoice::DeviceDefault)
-        .chain(offered_buffers(info).into_iter().map(BufferChoice::Frames))
+        .chain(offered_buffers(info, rate).into_iter().map(BufferChoice::Frames))
         .collect()
 }
 

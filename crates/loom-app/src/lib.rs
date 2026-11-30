@@ -926,6 +926,11 @@ struct App {
     /// what ran. `None` in the app, so nothing is copied.
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) message_log: Option<Vec<Message>>,
+    /// A test's switch: the timers run once the window opens, but no
+    /// watcher thread starts, so the test hands in every reading itself,
+    /// at the harness's time, and nothing arrives on a thread's own clock.
+    #[cfg(test)]
+    pub(crate) no_watcher_threads: bool,
     /// The `loom-ui` panels a test adds to the window.
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) test_panels: Option<crate::test_panels::TestPanels>,
@@ -1751,7 +1756,13 @@ impl App {
     fn apply_at(&mut self, message: Message, now: Instant) {
         use loom_canvas::stats::FrameCause;
         // First, before anything can return: a watcher's message is taken.
-        self.watched_message_taken(&message);
+        // A reading queued from an engine that a new patch, New, or a device
+        // change replaced is for another patch: a meter's peak would latch
+        // a clip on the new one. The ledger knows which engine sent it
+        // (panels.md, Clip on a meter).
+        if !self.watched_message_taken(&message) {
+            return;
+        }
         let cause = match &message {
             Message::Tick => FrameCause::Tick,
             Message::LiveFrame => FrameCause::Live,
@@ -2356,20 +2367,12 @@ impl App {
             Message::BenchDone => self.quit = true,
             Message::Frame(now) => {
                 self.meter.record(now);
-                scene::update_live_values(
-                    &mut self.session.values,
-                    &self.session.controller,
-                    &self.session.hierarchy,
-                );
+                self.update_live_values();
                 self.session.controller.collect_garbage();
                 self.update_dropouts(now);
             }
             Message::LiveFrame => {
-                scene::update_live_values(
-                    &mut self.session.values,
-                    &self.session.controller,
-                    &self.session.hierarchy,
-                );
+                self.update_live_values();
                 if !self.rig.input.feedback_warned() && self.rig.input.port().is_some() {
                     self.sync_audio_input();
                 }

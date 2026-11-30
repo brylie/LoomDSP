@@ -188,7 +188,18 @@ impl App {
             return;
         }
         let stream = &self.session.engine.stream;
-        let modulating = stream.is_playing() && self.session.controller.graph().assignments().any(|(_, a)| a.enabled);
+        // A live dot moves only on a tile on screen (ui-layer.md, section 3,
+        // rule 8); the audio input check rides on the same frame while a
+        // port is open and its feedback warning is not shown yet.
+        let input_check = !self.rig.input.feedback_warned() && self.rig.input.port().is_some();
+        let modulating = stream.is_playing()
+            && self.session.controller.graph().assignments().any(|(_, a)| a.enabled)
+            && (input_check
+                || crate::scene::live_dots_in(
+                    &self.session.controller,
+                    &self.session.hierarchy,
+                    crate::scene::LiveScope::of(self.session.visible_controls.as_ref()),
+                ));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

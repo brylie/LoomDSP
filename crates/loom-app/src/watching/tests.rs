@@ -83,18 +83,23 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
     let (sender, queue) = mpsc::channel();
     let waker = Waker::new(sender, Arc::new(|| {}));
     let mut app = app();
-    let lights = |sent: Vec<((u32, usize), f32)>| {
-        move |outlet: crate::watcher::Outlet<Vec<((u32, usize), f32)>>| {
-            let _ = outlet.try_send(sent);
-        }
+    let stats = |outlet: crate::watcher::Outlet<crate::audio_watch::Event>| {
+        let _ = outlet.try_send(crate::audio_watch::Event::Stats {
+            dropouts: 0,
+            at: std::time::Instant::now(),
+            peak: 0.0,
+            max: 0.0,
+            silenced: false,
+            clipped: true,
+        });
     };
-    app.session.engine.watchers.lights = Some(Watcher::start(
-        &app.watchers.ledgers.lights,
+    app.session.engine.watchers.audio = Some(Watcher::start(
+        &app.watchers.ledgers.audio.for_engine(app.generation),
         1,
         1,
         waker.clone(),
-        Message::Lights,
-        lights(vec![((1, 0), 0.5)]),
+        Message::Audio,
+        stats,
     ));
     let stale = queue
         .recv_timeout(std::time::Duration::from_secs(2))
@@ -102,24 +107,26 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
     // New, as a player opens another patch: the old engine's watcher goes.
     assert!(app.replace(crate::Source::Empty));
     let new = Watcher::start(
-        &app.watchers.ledgers.lights,
+        &app.watchers.ledgers.audio.for_engine(app.generation),
         2,
         1,
         waker,
-        Message::Lights,
-        lights(vec![((2, 0), 0.5)]),
+        Message::Audio,
+        stats,
     );
     let fresh = queue
         .recv_timeout(std::time::Duration::from_secs(2))
         .expect("the new watcher sent");
     assert_eq!(new.in_flight(), 1);
-    app.watched_message_taken(&stale);
+    let _ = app.send(stale);
+    assert!(!app.alerts.output_clipped());
     assert_eq!(
         new.in_flight(),
         1,
         "the stale message freed the old sender, not the new one"
     );
-    app.watched_message_taken(&fresh);
+    let _ = app.send(fresh);
+    assert!(app.alerts.output_clipped());
     assert_eq!(new.in_flight(), 0, "its own message frees it");
 }
 
@@ -314,7 +321,9 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let first = loop {
         match queue.recv_timeout(DEADLINE).expect("the first reading") {
             Message::Lights(readings) => break readings,
-            other => app.watched_message_taken(&other),
+            other => {
+                app.watched_message_taken(&other);
+            }
         }
     };
     assert!(first.iter().all(|(light, _)| light.0 == env));
@@ -325,7 +334,9 @@ fn a_light_brought_into_view_is_read_by_the_same_thread() {
     let next = loop {
         match queue.recv_timeout(DEADLINE).expect("a reading with the new light") {
             Message::Lights(readings) if readings.iter().any(|(light, _)| light.0 == divide) => break readings,
-            other => app.watched_message_taken(&other),
+            other => {
+                app.watched_message_taken(&other);
+            }
         }
     };
     let watcher = app.session.engine.watchers.lights.as_ref().unwrap();
@@ -526,4 +537,91 @@ fn trace_watch_sizes_use_the_drawn_area() {
     let xy = watch.xy.values().next().unwrap().drawn;
     assert_eq!(xy, expected(8));
     assert!(xy.is_some_and(|size| size.width == size.height));
+}
+
+/// Starts a stand-in watcher on `ledger` for the app's current engine that
+/// sends `message` once, and returns the watcher and what it sent.
+fn one_reading(
+    app: &crate::App,
+    ledger: &crate::watcher::Ledger,
+    waker: &Waker<Message>,
+    queue: &mpsc::Receiver<Message>,
+    message: Message,
+) -> (Watcher, Message) {
+    let outlet_message = std::sync::Mutex::new(Some(message));
+    let watcher = Watcher::start(
+        &ledger.for_engine(app.generation),
+        1,
+        1,
+        waker.clone(),
+        |message: Message| message,
+        move |outlet| {
+            if let Some(message) = outlet_message.lock().unwrap().take() {
+                let _ = outlet.try_send(message);
+            }
+        },
+    );
+    let sent = queue
+        .recv_timeout(std::time::Duration::from_secs(2))
+        .expect("the watcher sent");
+    (watcher, sent)
+}
+
+/// Every kind of engine reading the audit of finding 7 found, read by the
+/// old engine's watcher and taken after Open replaced that engine, is
+/// dropped: meters, scopes, and peaks (telemetry), lights, the output's
+/// stats, and the input's drift. Each was drained from the queue before
+/// the swap, as a reading on its way is. A reading the new engine's
+/// watcher sends is taken, and so is one no watcher sent, as a test hands
+/// one in (panels.md, Clip on a meter).
+#[test]
+fn every_engine_reading_from_a_replaced_engine_is_dropped() {
+    let (sender, queue) = mpsc::channel();
+    let waker = Waker::new(sender, Arc::new(|| {}));
+    let mut app = app();
+    let input = crate::input_watch::Event {
+        underruns: 1,
+        overruns: 0,
+        show: true,
+        failed: false,
+        ready: false,
+    };
+    let stats = crate::audio_watch::Event::Stats {
+        dropouts: 0,
+        at: std::time::Instant::now(),
+        peak: 0.0,
+        max: 0.0,
+        silenced: false,
+        clipped: true,
+    };
+    let kinds = |ledgers: &crate::watching::Ledgers| {
+        vec![
+            (
+                ledgers.monitor.clone(),
+                Message::Telemetry(crate::monitor::Update::default()),
+            ),
+            (ledgers.lights.clone(), Message::Lights(vec![((1, 0), 1.0)])),
+            (ledgers.audio.clone(), Message::Audio(stats)),
+            (ledgers.input.clone(), Message::InputAudio(input)),
+        ]
+    };
+    let old: Vec<(Watcher, Message)> = kinds(&app.watchers.ledgers)
+        .into_iter()
+        .map(|(ledger, message)| one_reading(&app, &ledger, &waker, &queue, message))
+        .collect();
+    assert!(app.replace(crate::Source::Empty));
+    for (_, stale) in &old {
+        assert!(!app.watched_message_taken(stale), "dropped: {stale:?}");
+    }
+    let new: Vec<(Watcher, Message)> = kinds(&app.watchers.ledgers)
+        .into_iter()
+        .map(|(ledger, message)| one_reading(&app, &ledger, &waker, &queue, message))
+        .collect();
+    for (_, fresh) in &new {
+        assert!(app.watched_message_taken(fresh), "taken: {fresh:?}");
+    }
+    assert!(
+        app.watched_message_taken(&Message::Lights(Vec::new())),
+        "a reading no watcher sent is taken"
+    );
 }

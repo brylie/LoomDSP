@@ -27,8 +27,12 @@ impl Controller {
     /// module at the silent frame, and fades back in over 10 ms. It is not
     /// an edit: the graph, the parameters, and the transport do not change.
     /// A panic sent while one is running is ignored.
-    pub fn panic(&mut self) -> Result<(), LoomError> {
-        self.send(Command::Panic)
+    ///
+    /// It cannot fail: it sets a flag the engine reads at the start of its
+    /// next buffer, after the command queue, so a queue full of edits
+    /// never drops it (panic.md, rule 1).
+    pub fn panic(&mut self) {
+        self.panic_request.store(true, std::sync::atomic::Ordering::Release);
     }
 
     /// Replaces the input ring at the next audio buffer boundary. `None`

@@ -69,7 +69,15 @@ pub fn control_target(
     }
     let exposed = hierarchy.exposed_target(ModuleId(tile), widget)?;
     let node = graph.node(exposed.module)?;
-    let index = node.parameter_index(&exposed.param)?;
+    let kind = surface_kind(graph, hierarchy, ModuleId(tile), widget);
+    let index = match kind {
+        WidgetKind::Button { mode, hold }
+            if node.descriptor.button_mode_for(mode, &node.params)? == loom_core::ButtonMode::Momentary =>
+        {
+            node.descriptor.param_index(hold)?
+        }
+        _ => node.parameter_index(&exposed.param)?,
+    };
     let spec = node.control_spec(index)?;
     let spec = match exposed.range {
         Some((min, max)) => spec.in_range(ParamRange::new(min, max)),
@@ -78,7 +86,7 @@ pub fn control_target(
     Some(ControlTarget {
         module: exposed.module,
         index,
-        kind: surface_kind(graph, hierarchy, ModuleId(tile), widget),
+        kind,
         spec,
     })
 }
@@ -261,8 +269,14 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
             };
             // Bound to an empty slot's role parameter: it says why it does
             // nothing (sub-patches.md, Empty slots).
-            let (description, note) = match empty_slot_behind(hierarchy, instance, index) {
-                Some(slot) => (format!("{slot} has no part. Swap one in from the tile's menu."), None),
+            let empty = hierarchy
+                .exposed_empty_slot(instance, index)
+                .and_then(|id| hierarchy.slot(id));
+            let (description, note) = match empty {
+                Some(slot) => (
+                    format!("{} has no part. Swap one in from the tile's menu.", slot.name()),
+                    None,
+                ),
                 None => (description, Some(note)),
             };
             WidgetView {
@@ -277,7 +291,7 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
                 },
                 hidden: false,
                 exposed: further.is_some(),
-                inert: empty_slot_behind(hierarchy, instance, index).is_some(),
+                inert: empty.is_some(),
             }
         })
         .collect();
@@ -289,17 +303,9 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
 /// (sub-patches.md, Empty slots). It keeps the key of a control, so its UI
 /// ID does not change while the slot is empty.
 pub fn is_inert(hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
-    empty_slot_behind(hierarchy, ModuleId(tile), widget).is_some()
-}
-
-/// The name of the empty slot the surface item `index` of the sub-patch
-/// tile `instance` is bound to, if it is bound to one: its control has
-/// nothing behind it until a part is swapped in.
-fn empty_slot_behind(hierarchy: &Hierarchy, instance: ModuleId, index: usize) -> Option<String> {
-    let exposed = hierarchy.definition_of(instance)?.exposed.get(index)?;
-    let slot = hierarchy.id_at(&hierarchy.path_of(instance), exposed.module)?;
-    let state = hierarchy.slot(slot)?;
-    state.part.is_none().then(|| state.name())
+    hierarchy
+        .exposed_empty_slot(ModuleId(part_tile(hierarchy, tile)), widget)
+        .is_some()
 }
 
 /// A surface with nothing on it: the tile shows its name and ports.
@@ -351,7 +357,7 @@ const SURFACE_WIDTH: u8 = 12;
 /// values, and a choice widget shows the parameter's choice names
 /// (panels.md, Choice names). A kind the surface cannot show yet gets a
 /// knob.
-fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
+pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
     let steps = spec
         .filter(|spec| spec.options.integer)
         .map_or(0, |spec| (spec.max - spec.min) as u32);
@@ -369,6 +375,7 @@ fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
                 .and_then(|spec| Some(spec.options.key_step? / (spec.max - spec.min)))
                 .unwrap_or(0.0),
         },
+        WidgetKind::Button { .. } => WidgetViewKind::Button,
         WidgetKind::Toggle => WidgetViewKind::Toggle,
         WidgetKind::Radio => WidgetViewKind::Radio { options: choices() },
         WidgetKind::Select => WidgetViewKind::Select {
@@ -434,7 +441,7 @@ pub fn surface_values(
                 // Bound to an empty slot: drawn dimmed (sub-patches.md,
                 // Empty slots).
                 let nothing = WidgetValue {
-                    dimmed: empty_slot_behind(hierarchy, instance, index).is_some(),
+                    dimmed: hierarchy.exposed_empty_slot(instance, index).is_some(),
                     ..WidgetValue::default()
                 };
                 values.set(instance.0, index, nothing.clone());
@@ -480,9 +487,14 @@ pub fn surface_live_values(
     hierarchy: &Hierarchy,
     target: (ModuleId, &str),
     live: Option<f32>,
+    scope: &crate::scene::LiveScope<'_>,
 ) {
     let mut at = (target.0, target.1.to_string());
     while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        if !scope.takes(instance, hierarchy) {
+            at = (instance, name);
+            continue;
+        }
         let index = hierarchy
             .definition_of(instance)
             .and_then(|d| d.exposed.iter().position(|e| e.name == name));
@@ -499,6 +511,19 @@ pub fn surface_live_values(
         }
         at = (instance, name);
     }
+}
+
+/// True when a surface control that stands for the parameter `target`, at
+/// any level above it, is on a tile in `scope`, so its live dot moves.
+pub fn surface_in_scope(hierarchy: &Hierarchy, target: (ModuleId, &str), scope: &crate::scene::LiveScope<'_>) -> bool {
+    let mut at = (target.0, target.1.to_string());
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        if scope.takes(instance, hierarchy) {
+            return true;
+        }
+        at = (instance, name);
+    }
+    false
 }
 
 /// Every sub-patch tile in the patch and how many items its surface

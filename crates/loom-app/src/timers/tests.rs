@@ -12,9 +12,12 @@ use std::rc::Rc;
 /// The frame period of a display whose rate is not known.
 const FRAME: Duration = loom_ui::WindowState::FRAME;
 
-/// The app with its window open, so timers may run.
+/// The app with its window open, so timers may run. No watcher thread
+/// starts: these tests read the timers, and a thread's message could land
+/// in a send at any moment.
 fn open_app() -> App {
     let mut app = crate::tests::app();
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     app
 }
@@ -44,6 +47,7 @@ fn playing(name: &str) -> (TempDir, App) {
     };
     let mut app = App::boot_with(args, Rc::new(fake::Shared(host)));
     assert!(app.session.engine.stream.is_playing(), "{}", app.alerts.status());
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     (dir, app)
 }
@@ -123,6 +127,7 @@ fn timers_run_once_the_window_opens_and_follow_the_state() {
     assert_eq!(app.timers, Timers::default(), "nothing before the window opens");
     assert!(app.next_deadline().is_none());
 
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     let due = app.timers.due(Timer::DropsDone).expect("a drop is being collected");
     let deadline = app.next_deadline().expect("the timer is the deadline");
@@ -175,6 +180,29 @@ fn the_live_frame_runs_only_while_modulation_moves() {
     assert_eq!(idle.timers.due(Timer::LiveFrame), None, "no audio, nothing moves");
 }
 
+/// The live frame runs only while a live dot it would move is on screen:
+/// with the canvas reporting no control shown (panned away, or at far
+/// zoom), it stops, and it starts again when the filter's knob is shown
+/// (ui-layer.md, section 3, rule 8).
+#[test]
+fn the_live_frame_runs_only_while_a_live_dot_is_shown() {
+    let (_dir, mut app) = playing("modulation.ron");
+    assert!(
+        app.timers.due(Timer::LiveFrame).is_some(),
+        "before any report, every dot"
+    );
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleControls(Vec::new())));
+    assert_eq!(app.timers.due(Timer::LiveFrame), None, "no dot shown, no live frame");
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleControls(vec![1, 3])));
+    assert_eq!(
+        app.timers.due(Timer::LiveFrame),
+        None,
+        "tiles shown, but none with a modulated knob"
+    );
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleControls(vec![4])));
+    assert!(app.timers.due(Timer::LiveFrame).is_some(), "the filter's knob is shown");
+}
+
 /// On a 120 Hz display, frames follow its period, not the 16 ms default;
 /// the other timers keep their own.
 #[test]
@@ -215,6 +243,7 @@ fn a_swap_fade_with_no_stream_does_not_tick() {
     ],
 )"#,
     );
+    app.no_watcher_threads = true;
     let _ = app.send(Message::StartWatching);
     assert!(!app.session.engine.stream.is_playing());
     let modules = app.session.controller.graph().nodes().count();

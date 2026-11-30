@@ -42,6 +42,8 @@ struct MeterState {
     frames: u32,
     /// The app's moment its last tick answered.
     answered: Option<Instant>,
+    /// The app's count of re-arms its last tick answered.
+    answered_rearms: u64,
 }
 
 impl Custom<Meters> for MeterState {
@@ -65,6 +67,7 @@ impl Custom<Meters> for MeterState {
                     self.deadline = None;
                 }
                 self.answered = app.due;
+                self.answered_rearms = app.rearms;
                 out.send(Message::Ticked);
             }
             CustomEvent::Frame => {
@@ -80,7 +83,9 @@ impl Custom<Meters> for MeterState {
     }
 
     fn next_deadline(&self, app: &Meters) -> Option<Instant> {
-        self.deadline.or(app.due.filter(|due| self.answered != Some(*due)))
+        self.deadline.or(app
+            .due
+            .filter(|due| self.answered != Some(*due) || self.answered_rearms != app.rearms))
     }
 
     fn animating(&self, _app: &Meters) -> bool {
@@ -101,6 +106,11 @@ struct Meters {
     keep_deadline: bool,
     /// A moment the meter's deadline follows, set by [`Message::Due`].
     due: Option<Instant>,
+    /// True when each tick's message makes the meter due again at once,
+    /// as an app whose state the element reads might.
+    rearm: bool,
+    /// How many times the app made the meter due again.
+    rearms: u64,
     /// Every message, in order.
     log: Vec<Message>,
 }
@@ -112,7 +122,11 @@ impl App for Meters {
         match message {
             Message::Overlay(open) => self.overlay = open,
             Message::Due(at) => self.due = Some(at),
-            Message::Ticked => {}
+            Message::Ticked => {
+                if self.rearm {
+                    self.rearms += 1;
+                }
+            }
         }
         self.log.push(message);
         Effects::none()
@@ -150,6 +164,7 @@ impl App for Meters {
                 deadline: None,
                 frames: self.start_frames,
                 answered: None,
+                answered_rearms: 0,
             }) as Box<dyn Custom<Self>>
         })
     }
@@ -163,6 +178,8 @@ fn meters(start_frames: u32) -> Meters {
         send_from_frames: false,
         keep_deadline: false,
         due: None,
+        rearm: false,
+        rearms: 0,
         log: Vec::new(),
     }
 }
@@ -279,6 +296,31 @@ fn a_deadline_an_update_made_due_ticks_in_the_same_turn() {
     assert_eq!(harness.driver().redraws() - drawn, 0, "nothing visible changed");
 }
 
+/// An element whose every tick's update makes it due again at once ticks
+/// once after the turn's updates, and the turn ends; its deadline wakes
+/// the next turn, which ticks it at its start and once more after its
+/// updates. The turn runs on a thread with a short timeout, so a settle
+/// loop with no bound fails the test rather than hanging it.
+#[test]
+fn an_element_made_due_again_by_each_update_ticks_once_a_turn() {
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut app = meters(0);
+        app.rearm = true;
+        let mut harness = harness(app);
+        let now = harness.now();
+        let next = harness.send(Message::Due(now));
+        let first = (ticks(&harness).len(), harness.app().log.clone(), next.deadline);
+        harness.step(DriverEvent::Woken);
+        let _ = done.send((first, ticks(&harness).len(), now));
+    });
+    let ((ticked, log, deadline), later, now) = finished.recv_timeout(Duration::from_secs(2)).expect("the turn ends");
+    assert_eq!(ticked, 1, "one tick in the turn");
+    assert_eq!(log, [Message::Due(now), Message::Ticked]);
+    assert_eq!(deadline, Some(now), "still due: the next turn ticks it");
+    assert_eq!(later, 3, "the next turn ticks it at its start and after its update");
+}
+
 /// A tick is not input: an element under an open overlay still ticks.
 #[test]
 fn an_element_under_an_overlay_still_ticks() {
@@ -344,13 +386,14 @@ fn a_deadline_that_does_not_move_panics() {
 
 /// In a release build, a deadline that did not move gets one tick, and the
 /// schedule leaves it out, so the loop sleeps; a turn some other cause
-/// brings ticks it again.
-#[cfg(not(debug_assertions))]
+/// brings ticks it again, once. The test runs in every build: it lets the
+/// deadline stick as a release build does, where a debug build panics.
 #[test]
 fn a_deadline_that_does_not_move_does_not_spin() {
     let mut app = meters(0);
     app.keep_deadline = true;
     let mut harness = harness(app);
+    harness.runtime_mut().let_deadlines_stick();
     step(&mut harness, 50.0, 50.0, PointerEvent::Pressed(PointerButton::Left));
     harness.advance(WAIT);
     assert_eq!(ticks(&harness), [CustomEvent::Deadline]);

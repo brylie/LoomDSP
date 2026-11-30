@@ -97,6 +97,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         canvas_keys: _,
         // The `Ui` harness's.
         message_log: _,
+        no_watcher_threads: _,
         test_panels: _,
         generation,
         test_modules,
@@ -198,6 +199,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         carrying,
         full_traces,
         visible_displays,
+        visible_controls,
         engine,
     } = session;
     let EngineLink {
@@ -237,6 +239,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(carrying.is_empty());
     assert!(*full_traces);
     assert!(visible_displays.is_empty());
+    assert!(visible_controls.is_none());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);
     assert_eq!(*generation, 2, "one engine more");

@@ -340,7 +340,7 @@ fn a_restart_during_panic_starts_after_the_reset() {
     let mut parts = constant(OutputSafety::Off, 0.5);
     let mut restart = parts.engine.restart_fade_sender();
     render(&mut parts, 4096, 128, &[]);
-    parts.controller.panic().unwrap();
+    parts.controller.panic();
     render(&mut parts, 64, 64, &[]);
     restart.request();
     let (left, right) = render(&mut parts, 1024, 128, &[]);

@@ -1262,7 +1262,7 @@ fn a_panic_ends_every_fade() {
     let source = constant(&mut parts, 0.8);
     parts.controller.commit().unwrap();
     render(&mut parts, 1_024, 64, &[]);
-    parts.controller.panic().unwrap();
+    parts.controller.panic();
     // The panic fades the output out over 10 ms, then resets.
     render(&mut parts, 400, 16, &[]);
     parts.controller.connect_named(source, "out", seen, "a").unwrap();
@@ -1912,10 +1912,7 @@ fn a_panic_ends_a_setting_blend() {
             &mut parts,
             2_400,
             block,
-            vec![
-                (panic_at, Box::new(|c| c.panic().unwrap())),
-                (change_at, set_depth(id, 0.1)),
-            ],
+            vec![(panic_at, Box::new(|c| c.panic())), (change_at, set_depth(id, 0.1))],
         );
         let mut parts = engine();
         let id = blend_patch(&mut parts, 0.4);
@@ -1923,7 +1920,7 @@ fn a_panic_ends_a_setting_blend() {
             &mut parts,
             2_400,
             block,
-            vec![(500, set_depth(id, 0.1)), (panic_at, Box::new(|c| c.panic().unwrap()))],
+            vec![(500, set_depth(id, 0.1)), (panic_at, Box::new(|c| c.panic()))],
         );
         assert_ne!(during.0[..silent], before.0[..silent], "the blend ran before the panic");
         assert_eq!(during.0[silent..], before.0[silent..], "left, block {block}");

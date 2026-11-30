@@ -94,7 +94,7 @@ fn render_around(
 
 /// Renders with a panic at frame `at`.
 fn render_panic(parts: &mut EngineParts, frames: usize, block: usize, at: usize) -> Vec<f32> {
-    render_around(parts, frames, block, at, |parts| parts.controller.panic().unwrap())
+    render_around(parts, frames, block, at, |parts| parts.controller.panic())
 }
 
 /// The largest step a fade over `steady` audio may have: its own largest
@@ -174,7 +174,7 @@ fn the_transport_keeps_running() {
         let at = 10_000;
         render_around(&mut parts, 30_000, 256, at, |parts| {
             if panic {
-                parts.controller.panic().unwrap();
+                parts.controller.panic();
             }
         });
         for chunk in parts.telemetry.scope() {
@@ -237,7 +237,7 @@ fn panic_after_a_fade_out_stays_silent() {
     let at = 10_000;
     let out = render_around(&mut parts, at + 4 * fade(), 128, at, |parts| {
         parts.controller.fade_out().unwrap();
-        parts.controller.panic().unwrap();
+        parts.controller.panic();
     });
     assert!(out[at + fade()..].iter().all(|&x| x == 0.0));
     assert!(parts.engine.is_silent());
@@ -250,8 +250,8 @@ fn a_second_panic_during_the_fade_is_ignored() {
     let once = render_panic(&mut tone(OutputSafety::Off), at + 4 * fade(), 64, at);
     let mut parts = tone(OutputSafety::Off);
     let twice = render_around(&mut parts, at + 4 * fade(), 64, at, |parts| {
-        parts.controller.panic().unwrap();
-        parts.controller.panic().unwrap();
+        parts.controller.panic();
+        parts.controller.panic();
     });
     assert_eq!(once, twice);
     // And mashing it during the fade, one buffer later, changes nothing.
@@ -285,4 +285,66 @@ fn a_midi_trigger_runs_panic() {
         ignored[reset - 10..reset + 10].iter().any(|&x| x.abs() > 0.1),
         "no panic"
     );
+}
+
+/// Fills the command queue with ordinary edits until it refuses one.
+fn fill_queue(parts: &mut EngineParts) {
+    while parts.controller.set_running(true).is_ok() {}
+}
+
+/// A panic pressed while the command queue is full still runs: it is a
+/// request the engine reads after the queue, not a command that can be
+/// refused (panic.md, rule 1). The output is what a panic with room in
+/// the queue gives.
+#[test]
+fn panic_runs_with_a_full_command_queue() {
+    let at = 10_000;
+    let once = render_panic(&mut tone(OutputSafety::Off), at + 4 * fade(), 128, at);
+    let mut parts = tone(OutputSafety::Off);
+    let full = render_around(&mut parts, at + 4 * fade(), 128, at, |parts| {
+        fill_queue(parts);
+        parts.controller.panic();
+    });
+    assert_eq!(full[at + fade()], 0.0, "panic ran");
+    assert_eq!(full, once, "the same fade as with room in the queue");
+}
+
+/// A panic with a full queue gives the same output at block sizes 1, 77,
+/// and 512.
+#[test]
+fn panic_with_a_full_queue_is_the_same_at_every_block_size() {
+    let at = 5_077;
+    let renders: Vec<Vec<f32>> = BLOCKS
+        .iter()
+        .map(|&block| {
+            let (mut parts, _) = held_note(OutputSafety::LowLatency);
+            render_around(&mut parts, at + 4 * fade(), block, at, |parts| {
+                fill_queue(parts);
+                parts.controller.panic();
+            })
+        })
+        .collect();
+    assert_eq!(renders[0][at + fade()], 0.0, "panic ran");
+    for (render, block) in renders.iter().zip(BLOCKS) {
+        assert_eq!(render, &renders[0], "block size {block} matches block size 1");
+    }
+}
+
+/// A MIDI trigger and the panic key in the same buffer give one fade, not
+/// two: the second is ignored as a panic during the fade is (rule 3).
+#[test]
+fn a_midi_and_a_key_panic_in_one_buffer_fade_once() {
+    let at = 10_000;
+    let trigger = PanicTrigger::Cc {
+        channel: 0,
+        controller: 123,
+    };
+    let once = render_panic(&mut tone(OutputSafety::Off), at + 4 * fade(), 128, at);
+    let mut parts = tone(OutputSafety::Off);
+    parts.controller.set_panic_trigger(Some(trigger)).unwrap();
+    let both = render_around(&mut parts, at + 4 * fade(), 128, at, |parts| {
+        assert!(parts.midi.send(MidiEvent::control_change(0, 0, 123, 127)));
+        parts.controller.panic();
+    });
+    assert_eq!(both, once);
 }

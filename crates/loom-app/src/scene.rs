@@ -111,29 +111,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .widgets
         .iter()
         .map(|w| {
-            // Whole-number values a number control steps through, or 0.
-            let steps = || {
-                d.params
-                    .iter()
-                    .find(|p| p.name == w.bind())
-                    .filter(|p| p.options.integer)
-                    .map_or(0, |p| (p.max - p.min) as u32)
-            };
             let kind = match w.kind {
-                WidgetKind::Knob => WidgetViewKind::Knob { steps: steps() },
-                WidgetKind::Number => WidgetViewKind::Number {
-                    steps: steps(),
-                    key_step: d
-                        .params
-                        .iter()
-                        .find(|p| p.name == w.bind())
-                        .and_then(|p| Some(p.options.key_step? / (p.max - p.min)))
-                        .unwrap_or(0.0),
-                },
-                WidgetKind::Fader { vertical } => WidgetViewKind::Fader {
-                    vertical,
-                    steps: steps(),
-                },
                 WidgetKind::XyPad { y } => WidgetViewKind::XyPad {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, y)]),
                 },
@@ -141,7 +119,6 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     vertical,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
-                WidgetKind::Toggle => WidgetViewKind::Toggle,
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -152,28 +129,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
                 WidgetKind::Shape { width, .. } => WidgetViewKind::Shape { width },
-                // The names come from the parameter (panels.md, Choice names).
-                WidgetKind::Radio => WidgetViewKind::Radio {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        let spec = d.control_spec(d.param_index(p.name).unwrap(), values).unwrap();
-                        spec.options.choices.iter().map(|o| o.to_string()).collect()
-                    }),
-                },
-                WidgetKind::Select => WidgetViewKind::Select {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        d.control_spec(d.param_index(p.name).unwrap(), values)
-                            .unwrap()
-                            .value_names()
-                    }),
-                },
-                WidgetKind::Segmented { width } => WidgetViewKind::Segmented {
-                    options: d.params.iter().find(|p| p.name == w.bind()).map_or_else(Vec::new, |p| {
-                        let spec = d.control_spec(d.param_index(p.name).unwrap(), values).unwrap();
-                        spec.options.choices.iter().map(|o| o.to_string()).collect()
-                    }),
-                    width,
-                },
-                WidgetKind::Button { .. } => WidgetViewKind::Button,
+                kind if w.is_control() => {
+                    let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
+                    crate::surface::view_kind(kind, spec.as_ref())
+                }
                 // Light, and any kind this app does not draw yet.
                 _ => WidgetViewKind::Light,
             };
@@ -424,11 +383,64 @@ pub fn update_panel_values(
     update_panel_values_dragging(values, controller, hierarchy, shown, &ClipHolds::default(), None);
 }
 
+/// Which tiles' live dots a refresh moves.
+#[derive(Debug, Clone, Copy)]
+pub enum LiveScope<'a> {
+    /// Every tile's, for a reader that reads any control, such as the
+    /// control channel's `sample`.
+    All,
+    /// Only the tiles with these module IDs, the ones on screen at a zoom
+    /// where their controls are drawn (ui-layer.md, section 2, rule 8).
+    Shown(&'a BTreeSet<u32>),
+}
+
+impl LiveScope<'_> {
+    /// The scope the canvas reported, or every tile before it reported.
+    pub fn of(shown: Option<&BTreeSet<u32>>) -> LiveScope<'_> {
+        shown.map_or(LiveScope::All, LiveScope::Shown)
+    }
+
+    /// True when the tile of `module`, or of the stack slot that shows it,
+    /// is in the scope.
+    pub fn takes(&self, module: ModuleId, hierarchy: &Hierarchy) -> bool {
+        match self {
+            Self::All => true,
+            Self::Shown(shown) => {
+                shown.contains(&module.0)
+                    || hierarchy
+                        .slot_of_part(module)
+                        .is_some_and(|slot| shown.contains(&slot.0))
+            }
+        }
+    }
+}
+
+/// True when an enabled assignment has a live dot in `scope`: on its
+/// target's tile, or on a sub-patch surface or stack slot that shows its
+/// parameter. While none has, a live frame would move nothing, so the app
+/// asks for none (ui-layer.md, section 3, rule 8).
+pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
+    let graph = controller.graph();
+    graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
+        scope.takes(a.target, hierarchy)
+            || graph.node(a.target).is_some_and(|node| {
+                let name = node.descriptor.params[a.param].name;
+                crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope)
+            })
+    })
+}
+
 /// Updates only the live dots, for the refresh on every frame: the knobs
 /// bound to a parameter with an enabled assignment, on module tiles and on
-/// the sub-patch surfaces that expose the parameter. Values that did not
-/// change leave the panel generation alone, so the canvas rebuilds nothing.
-pub fn update_live_values(values: &mut PanelValues, controller: &Controller, hierarchy: &Hierarchy) {
+/// the sub-patch surfaces that expose the parameter, in `scope`. Values that
+/// did not change leave the panel generation alone, so the canvas rebuilds
+/// nothing, and a dot off screen or at far zoom asks for no frame.
+pub fn update_live_values(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
     for (_, a) in graph.assignments().filter(|(_, a)| a.enabled) {
@@ -439,8 +451,15 @@ pub fn update_live_values(values: &mut PanelValues, controller: &Controller, hie
             continue;
         };
         let name = d.params[a.param].name;
+        let own = scope.takes(a.target, hierarchy);
+        if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
+            continue;
+        }
         let live = controller.modulated(a.target, a.param);
-        crate::surface::surface_live_values(values, hierarchy, (a.target, name), live);
+        crate::surface::surface_live_values(values, hierarchy, (a.target, name), live, &scope);
+        if !own {
+            continue;
+        }
         for (index, w) in d.panel.widgets.iter().enumerate() {
             if !w.kind.has_range() || !w.binds(name) {
                 continue;

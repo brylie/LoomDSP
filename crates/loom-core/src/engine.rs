@@ -25,7 +25,7 @@ use crate::transport::{
 };
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// A host's bounded command channel for restarting the output fade.
 ///
@@ -100,7 +100,7 @@ impl EngineConfig {
     }
 }
 
-/// Counters the engine updates and the control thread reads.
+/// Counters the engine and its MIDI sender update and the control thread reads.
 #[derive(Debug, Default)]
 pub struct EngineStats {
     /// Buffers processed.
@@ -109,8 +109,12 @@ pub struct EngineStats {
     pub command_drains: AtomicU64,
     /// Schedules swapped in.
     pub schedule_swaps: AtomicU64,
-    /// MIDI events dropped because the per-buffer list was full.
+    /// Mapped control changes dropped because the per-buffer list was full.
     pub dropped_midi: AtomicU64,
+    /// MIDI events refused at ingress before they could reach the audio thread.
+    pub dropped_midi_ingress: AtomicU64,
+    /// Note offs retained after the MIDI ingress queue filled.
+    pub deferred_midi_releases: AtomicU64,
     /// Effective tempo in BPM, encoded as f64 bits.
     pub transport_tempo: AtomicU64,
     /// The selected MIDI clock is free running after a loss.
@@ -185,8 +189,6 @@ pub(crate) enum Command {
     SetOutputSafety(OutputSafety),
     /// Fade the output to silence and keep it there (output safety, rule 14).
     FadeOut,
-    /// Fade out, reset every module, and fade back in (panic.md).
-    Panic,
     /// The MIDI message that runs panic, from the player's preferences.
     SetPanicTrigger(Option<PanicTrigger>),
     /// Start tracking MIDI input `input`, preserving its retained configuration.
@@ -286,6 +288,9 @@ pub struct Engine {
     restart_fade: Option<Consumer<()>>,
     garbage: Producer<Garbage>,
     midi_in: Consumer<MidiEvent>,
+    midi_position: u64,
+    release_cursor: crate::midi::releases::Cursor,
+    midi_releases: Arc<crate::midi::releases::Releases>,
     midi_config_in: Consumer<Box<crate::MidiConfigTable>>,
     midi_config: crate::MidiConfigTimeline,
     midi: Vec<MidiEvent>,
@@ -327,6 +332,11 @@ pub struct Engine {
     panic: PanicState,
     /// The MIDI trigger for panic, and the state of its control.
     panic_trigger: TriggerWatch,
+    /// Set by [`Controller::panic`](crate::Controller::panic), read and
+    /// cleared at the start of each buffer, after the command queue
+    /// (panic.md, rule 1). A flag, not a command, so a full queue never
+    /// drops a panic.
+    panic_request: Arc<AtomicBool>,
     /// The notes each tracked MIDI input holds.
     input_notes: InputNotes,
     input: Option<crate::audio_input::InputReader>,
@@ -336,19 +346,24 @@ pub struct Engine {
     stats: Arc<EngineStats>,
 }
 
+/// Engine-side endpoints for MIDI input, configuration, mapping feedback,
+/// and releases that survived queue pressure.
+pub(crate) struct MidiChannels {
+    pub input: Consumer<MidiEvent>,
+    pub config: Consumer<Box<crate::MidiConfigTable>>,
+    pub feedback: Arc<MidiFeedback>,
+    pub releases: Arc<crate::midi::releases::Releases>,
+}
+
 impl Engine {
     pub(crate) fn new(
         config: EngineConfig,
         commands: Consumer<Command>,
         garbage: Producer<Garbage>,
-        (midi_in, midi_config_in, midi_feedback): (
-            Consumer<MidiEvent>,
-            Consumer<Box<crate::MidiConfigTable>>,
-            Arc<MidiFeedback>,
-        ),
+        midi: MidiChannels,
         telemetry: TelemetrySender,
         (displays, live): (Arc<DisplayTable>, Arc<LiveTable>),
-        stats: Arc<EngineStats>,
+        (stats, panic_request): (Arc<EngineStats>, Arc<AtomicBool>),
     ) -> Self {
         Self {
             slots: (0..config.max_modules).map(|_| None).collect(),
@@ -359,12 +374,15 @@ impl Engine {
             commands,
             restart_fade: None,
             garbage,
-            midi_in,
-            midi_config_in,
+            midi_in: midi.input,
+            midi_position: 1,
+            release_cursor: crate::midi::releases::Cursor::new(),
+            midi_releases: midi.releases,
+            midi_config_in: midi.config,
             midi_config: crate::MidiConfigTimeline::new(config.midi_capacity),
             midi: Vec::with_capacity(config.midi_capacity),
             mapped_controls: Vec::with_capacity(config.midi_capacity.saturating_mul(2)),
-            midi_feedback,
+            midi_feedback: midi.feedback,
             midi_states: vec![ControlState::NONE; MIDI_CONTROLS].into_boxed_slice(),
             cc_serial: 0,
             feedback_sequence: 0,
@@ -381,6 +399,7 @@ impl Engine {
             safety: SafetyStage::new(config.output_safety, config.sample_rate),
             panic: PanicState::Idle,
             panic_trigger: TriggerWatch::default(),
+            panic_request,
             input_notes: InputNotes::new(),
             input: None,
             input_buffer: vec![[0.0; crate::audio_input::MAX_INPUT_CHANNELS]; config.max_block].into_boxed_slice(),
@@ -730,6 +749,11 @@ impl Engine {
     }
 
     fn apply_commands(&mut self) {
+        // Taken before the queue: the controller sends its edits and then
+        // sets the request, so every edit sent before this press is in the
+        // queue now and applies first (panic.md, rule 1). A request set
+        // after this point waits for the next buffer, behind its edits.
+        let panic_requested = self.panic_request.swap(false, Ordering::Acquire);
         let mut drained = false;
         while let Ok(command) = self.commands.pop() {
             drained = true;
@@ -917,7 +941,6 @@ impl Engine {
                 }),
                 Command::SetOutputSafety(mode) => self.safety.set_mode(mode),
                 Command::FadeOut => self.safety.fade_out(),
-                Command::Panic => self.start_panic(),
                 Command::SetPanicTrigger(trigger) => self.panic_trigger.set(trigger),
                 Command::OpenInput { input, held } => {
                     let index = usize::from(input.0);
@@ -941,6 +964,10 @@ impl Engine {
         }
         if drained {
             self.stats.command_drains.fetch_add(1, Ordering::Release);
+        }
+        // After the queue, in this buffer, as a command would.
+        if panic_requested {
+            self.start_panic();
         }
         // After the whole batch, so several changes act as one (rule 9).
         crate::cable_fade::start_setting_ramps(&mut self.schedule, self.frame > 0);
@@ -1050,6 +1077,10 @@ impl Engine {
 
     fn collect_midi(&mut self, frames: usize) {
         self.midi.clear();
+        // No module can hear an event until there is a frame to play it on.
+        if frames == 0 {
+            return;
+        }
         while let Ok(mut config) = self.midi_config_in.pop() {
             self.midi_config.swap(&mut config);
             self.discard(Garbage::MidiConfig(config));
@@ -1068,13 +1099,27 @@ impl Engine {
             self.midi_config.begin_block(&self.midi);
             return;
         }
+        self.midi_releases.drain(
+            &mut self.release_cursor,
+            self.midi_position,
+            self.midi.capacity() - self.midi.len(),
+            |event| {
+                if self.input_notes.follow(&event) {
+                    self.midi.push(event);
+                }
+            },
+        );
         let last = frames.saturating_sub(1) as u32;
         // Releases share this buffer with ingress. Leave accepted events queued
         // once it fills, rather than consuming a note that cannot be delivered.
-        while self.midi.len() < self.midi.capacity() {
-            let Ok(mut event) = self.midi_in.pop() else {
+        // Snapshot the queue so a sender refilling it with events from a closed
+        // input cannot keep the callback reading events it will never deliver.
+        for _ in 0..self.midi_in.slots() {
+            if self.midi.len() == self.midi.capacity() {
                 break;
-            };
+            }
+            let mut event = self.midi_in.pop().expect("the event was in the ingress snapshot");
+            self.midi_position = crate::midi::releases::next_position(self.midi_position);
             if !self.input_notes.follow(&event) {
                 continue;
             }

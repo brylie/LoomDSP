@@ -187,6 +187,11 @@ pub(crate) struct Parts {
     pub(crate) app_focus: Option<UiId>,
     /// The runtime's focus is on one of its text fields.
     pub(crate) field_focused: bool,
+    /// The root of an open select's list and the select's UI ID. The list
+    /// is a root panel of its own in the Overlays layer, but it belongs
+    /// where its select is: it is reported when its select is, and inside
+    /// the overlay that holds the select (section 7, rules 24 and 32).
+    pub(crate) list: Option<(UiId, UiId)>,
 }
 
 /// The UI ID of the window, the tree's root.
@@ -220,6 +225,7 @@ fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
         owner,
         app_focus,
         field_focused,
+        list,
     } = parts;
     let mut nodes: BTreeMap<NodeId, Node> = BTreeMap::new();
     let mut order: Vec<NodeId> = Vec::with_capacity(access.nodes.len());
@@ -229,12 +235,17 @@ fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
     }
     let within = |id: &UiId, root: &UiId| id == root || id.is_under(root);
     let owned = |root: &UiId| owner.as_ref().is_none_or(|owner| within(root, owner));
+    // Where a root belongs: an open select's list where its select is.
+    let place = |key: &UiId| match &list {
+        Some((root, select)) if root == key => select.clone(),
+        _ => key.clone(),
+    };
     // The overlays reported: the owner and what is under it, or every one
     // while none owns the input.
     let reported: Vec<&(UiId, Layer, Vec<NodeId>)> = access
         .roots
         .iter()
-        .filter(|(key, layer, _)| *layer < Layer::Overlays || owned(key))
+        .filter(|(key, layer, _)| *layer < Layer::Overlays || owned(&place(key)))
         .collect();
     // An overlay root under another reported one goes inside the nearest,
     // the one with the longest UI ID it is under (section 4, rule 6).
@@ -242,9 +253,10 @@ fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
     let mut hidden = BTreeSet::new();
     let mut held = Held::new();
     for (key, layer, root_tops) in &reported {
+        let placed = place(key);
         let holder = reported
             .iter()
-            .filter(|(other, other_layer, _)| other != key && *other_layer >= Layer::Overlays && key.is_under(other))
+            .filter(|(other, other_layer, _)| other != key && *other_layer >= Layer::Overlays && placed.is_under(other))
             .max_by_key(|(other, _, _)| other.keys().len());
         match holder.and_then(|(_, _, holder_tops)| holder_tops.first()) {
             Some(holder_top) if *layer >= Layer::Overlays => {
@@ -370,6 +382,51 @@ fn mark_inside(nodes: &BTreeMap<NodeId, Node>, id: NodeId, hidden: &mut BTreeSet
     }
 }
 
+/// `node` with the reading of `known`, the node as last sent: what a live
+/// value changes and a held node keeps (section 7, rule 7). That is its
+/// label (a readout's text), value, number and its range, description,
+/// and toggled state (a light or a switch), and whether it is hidden: a
+/// node deep inside a panel below the input layer is hidden by its sent
+/// hidden ancestor, so it is not sent again for that. Its bounds,
+/// actions, relations, and children are `node`'s.
+fn with_reading(node: &Node, known: &Node) -> Node {
+    let mut held = node.clone();
+    match known.label() {
+        Some(label) => held.set_label(label),
+        None => held.clear_label(),
+    }
+    match known.value() {
+        Some(value) => held.set_value(value),
+        None => held.clear_value(),
+    }
+    match known.numeric_value() {
+        Some(number) => held.set_numeric_value(number),
+        None => held.clear_numeric_value(),
+    }
+    match known.min_numeric_value() {
+        Some(min) => held.set_min_numeric_value(min),
+        None => held.clear_min_numeric_value(),
+    }
+    match known.max_numeric_value() {
+        Some(max) => held.set_max_numeric_value(max),
+        None => held.clear_max_numeric_value(),
+    }
+    match known.description() {
+        Some(description) => held.set_description(description),
+        None => held.clear_description(),
+    }
+    match known.toggled() {
+        Some(toggled) => held.set_toggled(toggled),
+        None => held.clear_toggled(),
+    }
+    if known.is_hidden() {
+        held.set_hidden();
+    } else {
+        held.clear_hidden();
+    }
+    held
+}
+
 /// Adds `id` and every node inside it to `reached`.
 fn reach(nodes: &BTreeMap<NodeId, Node>, id: NodeId, reached: &mut BTreeSet<NodeId>) {
     if !reached.insert(id) {
@@ -423,20 +480,13 @@ impl Sent {
             }
             NODES_DIFFED.fetch_add(1, Ordering::Relaxed);
             let known = self.nodes.get(id);
-            // A held node keeps what it was last sent, but its children are
-            // always the current ones: AccessKit needs a new child's parent
-            // in the same update, and a gone child out of its parent's list.
-            let with_children = |known: &Node| {
-                let mut held = known.clone();
-                if held.children() != node.children() {
-                    held.set_children(node.children().to_vec());
-                }
-                held
-            };
+            // A held node keeps only the reading it was last sent: the rest
+            // (bounds, actions, relations, children) is the current node's, so a screen reader never meets a place or a relation
+            // that is gone (section 7, rule 7).
             let node = match (held.get(id), known) {
-                (Some(Hold::Kept), Some(known)) => with_children(known),
+                (Some(Hold::Kept), Some(known)) => with_reading(node, known),
                 (Some(Hold::Frozen), Some(known)) => {
-                    let mut frozen = with_children(known);
+                    let mut frozen = with_reading(node, known);
                     frozen.set_hidden();
                     frozen
                 }

@@ -1867,3 +1867,42 @@ fn ctrl_enter_in_a_focused_field_opens_nothing() {
     ui.tap(Key::Enter, Modifiers::platform_shortcut());
     assert_eq!(ui.app().session.level, voice(), "with no field focused it opens");
 }
+
+/// A button exposed on a surface toggles its saved latch, or holds a
+/// transient gate while the pointer is down in momentary mode.
+#[test]
+fn an_exposed_button_plays_and_saves_like_the_inner_button() {
+    for momentary in [false, true] {
+        let mode = u8::from(momentary);
+        let text = format!(
+            r#"Patch(version: 1, subpatches: {{
+            "switch": SubPatch(metadata: Metadata(name: "Switch"),
+                exposed: [Exposed(name: "Gate", module: 1, param: "on")],
+                modules: [PatchModule(id: 1, kind: "loom.ui.button@1", params: {{"mode": {mode}.0}})]),
+        }}, modules: [
+            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("switch"), position: Some((200.0, 0.0))),
+            PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 300.0))),
+        ])"#
+        );
+        let mut ui = Ui::with_app(app_with(&text));
+        let id = ui.app().session.hierarchy.id_at(&ModulePath::top(1), 1).unwrap();
+        let snap = ui.app().ui_snapshot();
+        assert_eq!(snap.tiles.iter().find(|t| t.id == 1).unwrap().widgets[0].kind, "button");
+        let pos = ui.control(1, "Gate");
+        ui.move_to(pos);
+        let before = ui.app().current_patch();
+        ui.press();
+        let value = |ui: &Ui, name| {
+            let node = ui.app().session.controller.graph().node(id).unwrap();
+            node.params[node.descriptor.param_index(name).unwrap()]
+        };
+        assert_eq!(value(&ui, if momentary { "hold" } else { "on" }), 1.0);
+        if momentary {
+            assert_eq!(ui.app().current_patch(), before);
+        }
+        ui.release();
+        assert_eq!(value(&ui, "hold"), 0.0);
+        assert_eq!(value(&ui, "on"), if momentary { 0.0 } else { 1.0 });
+        assert_eq!(ui.app().current_patch() == before, momentary);
+    }
+}

@@ -12,7 +12,7 @@ use crate::access::{Access, Action, Role, Value};
 use crate::app::{App, Context, WindowSpec};
 use crate::effect::Effects;
 use crate::element::{Element, Length, ScrollStyle};
-use crate::event::{AccessEvent, DriverEvent, WindowState};
+use crate::event::{AccessEvent, DriverEvent, WindowEvent, WindowState};
 use crate::focus::AccessNodes;
 use crate::headless::Harness;
 use crate::layout::tests::{Mono, STYLE};
@@ -63,6 +63,10 @@ pub(crate) enum Message {
     /// The root placed under an element that stopped showing
     /// (`App::anchor_hidden`).
     AnchorHidden(UiId),
+    /// The overlay that owns the input from now on (`App::access_owner`).
+    Own(Option<UiId>),
+    /// A field of the runtime's was edited to this text.
+    Edited(UiId, String),
 }
 
 /// Builds the panels from the version shown and the radio chosen.
@@ -94,6 +98,10 @@ pub(crate) struct Shown {
     pub(crate) hidden: Vec<UiId>,
     /// Every key pressed that reached the app's shortcuts: nothing took it.
     pub(crate) unclaimed: RefCell<Vec<Key>>,
+    /// The overlay that owns the input, if one does.
+    owner: Option<UiId>,
+    /// Every edit of a field, in order.
+    pub(crate) edits: Vec<(UiId, String)>,
 }
 
 impl App for Shown {
@@ -114,6 +122,8 @@ impl App for Shown {
             Message::CountNotices => self.count_notices = true,
             Message::Notice => self.notices += 1,
             Message::AnchorHidden(root) => self.hidden.push(root),
+            Message::Own(owner) => self.owner = owner,
+            Message::Edited(id, text) => self.edits.push((id, text)),
             Message::Chose(id, index) => {
                 // A select's builder reads its chosen option as the version's
                 // last two digits, so the app keeps the choice it heard.
@@ -164,6 +174,17 @@ impl App for Shown {
         self.count_notices.then_some(Message::Notice)
     }
 
+    fn access_owner(&self) -> Option<UiId> {
+        self.owner.clone()
+    }
+
+    fn field_event(&self, id: &UiId, event: &crate::FieldEvent) -> Option<Message> {
+        match event {
+            crate::FieldEvent::Edited(text) => Some(Message::Edited(id.clone(), text.clone())),
+            _ => None,
+        }
+    }
+
     fn input(&self) -> crate::app::InputState {
         crate::app::InputState {
             layer: self.layer,
@@ -199,6 +220,8 @@ pub(crate) fn showing(build: Build) -> Harness<Shown> {
         notices: 0,
         hidden: Vec::new(),
         unclaimed: RefCell::default(),
+        owner: None,
+        edits: Vec::new(),
     };
     let window = WindowState::new(Size::new(400.0, 200.0));
     let mut harness = Harness::new(app, window, Instant::now());
@@ -561,6 +584,52 @@ fn a_lost_pointer_ends_a_thumb_and_a_slider_drag() {
     assert!(heard.iter().all(|(id, ..)| *id == level));
 }
 
+/// The window losing the keys, or hiding, ends a drag on the runtime's
+/// own parts as a lost pointer does (section 5, rule 16): a scroll thumb
+/// stops, and a slider's drag ends with exactly one End. A release outside
+/// the window after it, and a move, report nothing more.
+#[test]
+fn the_window_losing_the_keys_or_hiding_ends_a_thumb_and_a_slider_drag() {
+    for event in [WindowEvent::Focused(false), WindowEvent::Hidden(true)] {
+        let mut harness = showing(ten_rows);
+        let on_thumb = Point::new(395.0, 10.0);
+        step(
+            &mut harness,
+            pointer(PointerEvent::Pressed(PointerButton::Left), on_thumb),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(200.0, 40.0)));
+        step(&mut harness, DriverEvent::Window(event.clone()));
+        let after = offset(&harness, &list());
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(395.0, 90.0)));
+        assert_eq!(offset(&harness, &list()), after, "{event:?}: the thumb no longer drags");
+
+        let mut harness = showing(with_slider);
+        step(
+            &mut harness,
+            pointer(PointerEvent::Pressed(PointerButton::Left), Point::new(10.0, 10.0)),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(60.0, 10.0)));
+        step(&mut harness, DriverEvent::Window(event.clone()));
+        let heard = harness.app().slid.clone();
+        let ends = heard
+            .iter()
+            .filter(|(_, _, phase)| *phase == crate::SlidePhase::End)
+            .count();
+        assert_eq!(ends, 1, "{event:?}: one End: {heard:?}");
+        assert_eq!(heard.last().map(|(_, _, phase)| *phase), Some(crate::SlidePhase::End));
+        step(
+            &mut harness,
+            pointer(PointerEvent::Released(PointerButton::Left), Point::new(900.0, 10.0)),
+        );
+        step(&mut harness, pointer(PointerEvent::Moved, Point::new(150.0, 10.0)));
+        assert_eq!(
+            harness.app().slid.len(),
+            heard.len(),
+            "{event:?}: a release and a move after it report nothing"
+        );
+    }
+}
+
 /// Section 5, rule 12: Tab to a stop below the fold scrolls the least
 /// distance that shows it and its ring, with 2 px to spare, and Shift+Tab
 /// does the same going up. No ring of a focused element is ever cut.
@@ -862,6 +931,7 @@ fn a_link_moves_with_its_scroll_container() {
     assert!(hit.is_some_and(|hit| hit.contains("saw")), "hit where it shows now");
 }
 
+mod covered;
 mod keys;
 
 /// Ten stops in a container 100 px tall, and a menu in the Overlays layer

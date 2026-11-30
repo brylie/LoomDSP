@@ -13,10 +13,10 @@ mod play;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
-use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry, create_engine};
+use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
 use loom_host_desktop::patch_file::{FolderLibrary, load};
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
-use loom_patch::Patch;
+use loom_patch::{Library, Patch, PreparedPatch};
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -118,10 +118,10 @@ enum Command {
         #[command(flatten)]
         audio: AudioArgs,
         /// How long to run, in seconds.
-        #[arg(long, default_value_t = 60.0)]
+        #[arg(long, default_value_t = 60.0, value_parser = positive_number)]
         seconds: f32,
         /// Structural edits per second.
-        #[arg(long, default_value_t = 20.0)]
+        #[arg(long, default_value_t = 20.0, value_parser = positive_number)]
         rate: f32,
         /// Hold this MIDI note (default: middle C), so there is sound to hear.
         #[arg(long, default_value_t = 60)]
@@ -167,6 +167,14 @@ struct AudioArgs {
 }
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+/// A finite duration or edit rate for a stress rehearsal.
+fn positive_number(text: &str) -> std::result::Result<f32, String> {
+    text.parse::<f32>()
+        .ok()
+        .filter(|n| n.is_finite() && *n > 0.0)
+        .ok_or_else(|| format!("expected a positive finite number, got {text}"))
+}
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
@@ -227,23 +235,22 @@ fn main() -> ExitCode {
     }
 }
 
-fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<(Patch, EngineParts)> {
-    let mut patch = load(path)?;
-    let mut parts = create_engine(loom_modules::registry(), config);
-    let mut notes = library.map_or_else(Vec::new, |root| {
-        patch.refresh_linked(&FolderLibrary { root: root.to_owned() }, parts.controller.registry())
-    });
-    // What loaded differently from the file, such as a saved control range
-    // that was not kept (control-ranges.md, rule 7). The patch still plays.
-    notes.extend(patch.load_into(&mut parts.controller)?);
-    for note in notes {
+/// Prepares the patch for all CLI playback paths and reports the chosen definitions.
+fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<PreparedPatch> {
+    let library = library.map(|root| FolderLibrary { root: root.to_owned() });
+    let loaded = load(path)?.prepare(
+        loom_modules::registry(),
+        config,
+        library.as_ref().map(|folder| folder as &dyn Library),
+    )?;
+    for note in &loaded.notes {
         let level = match note.level() {
             loom_patch::LoadLevel::Warning => "warning",
             loom_patch::LoadLevel::Note => "note",
         };
         eprintln!("{level}: {note}");
     }
-    Ok((patch, parts))
+    Ok(loaded)
 }
 
 fn modules(verbose: bool) -> Result<ExitCode> {
@@ -397,13 +404,10 @@ fn devices() -> Result<ExitCode> {
 /// Where each module that came from inside a sub-patch is, by flat id:
 /// its own id in its definition and the sub-patches it is in, such as
 /// `4 in Voice › Filter`. A top-level module is not listed.
-fn inside(patch: &Patch, registry: &loom_core::Registry) -> BTreeMap<ModuleId, String> {
-    let mut ids = loom_patch::FlatIds::new();
-    let Ok(_) = patch.flatten(registry, &mut ids) else {
-        return BTreeMap::new();
-    };
+fn inside(patch: &Patch, hierarchy: &loom_patch::Hierarchy, controller: &Controller) -> BTreeMap<ModuleId, String> {
     let mut where_ = BTreeMap::new();
-    for (path, id) in ids.paths() {
+    for (id, _) in controller.graph().nodes() {
+        let path = hierarchy.path_of(id);
         let (own, instances) = match path.0.split_last() {
             Some((own, instances)) if !instances.is_empty() => (own, instances),
             _ => continue,
@@ -448,9 +452,14 @@ fn describe(controller: &Controller, inside: &BTreeMap<ModuleId, String>, id: Mo
 
 fn check(source: &PatchArgs) -> Result<ExitCode> {
     let path = &source.patch;
-    let (patch, parts) = load_engine(path, EngineConfig::default(), source.library.as_deref())?;
+    let PreparedPatch {
+        patch,
+        parts,
+        hierarchy,
+        ..
+    } = load_engine(path, EngineConfig::default(), source.library.as_deref())?;
     let c = &parts.controller;
-    let inside = inside(&patch, c.registry());
+    let inside = inside(&patch, &hierarchy, c);
     let unknown: Vec<_> = c
         .graph()
         .nodes()
@@ -538,7 +547,7 @@ fn render(
     notes: &[u8],
     note_length: f32,
 ) -> Result<ExitCode> {
-    let (_, mut parts) = load_engine(&source.patch, config, source.library.as_deref())?;
+    let mut parts = load_engine(&source.patch, config, source.library.as_deref())?.parts;
     let sample_rate = config.sample_rate;
     let frames = (seconds * sample_rate) as usize;
     let note_frames = ((note_length * sample_rate) as usize).max(2);
@@ -618,10 +627,10 @@ fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Opt
         output_safety: args.output_safety,
         ..EngineConfig::with_sample_rate(output.sample_rate() as f32)
     };
-    let (patch, parts) = load_engine(path, config, library)?;
+    let PreparedPatch { patch, parts, .. } = load_engine(path, config, library)?;
     let EngineParts {
-        controller,
-        engine,
+        mut controller,
+        mut engine,
         midi: mut sender,
         ..
     } = parts;
@@ -640,14 +649,17 @@ fn start_live(path: &Path, args: &AudioArgs, hold_note: Option<u8>, library: Opt
         sender.send(MidiEvent::note_on(0, 0, note, 100));
     }
     let (midi, lines) = connect_live_midi(
+        &mut controller,
+        &mut engine,
         sender,
         MidiPlan::new(hold_note, args.no_midi, args.midi.as_deref()),
-        |wanted, midi| Ok(loom_host_desktop::connect_midi(Some(wanted), midi.clone())?),
-        |midi| {
-            let (connections, errors) = loom_host_desktop::connect_all_midi(midi)?;
-            Ok((connections, errors.iter().map(ToString::to_string).collect()))
+        || {
+            Ok(loom_host_desktop::midi_inputs()?
+                .into_iter()
+                .map(|port| port.name)
+                .collect())
         },
-        |connection| connection.port_name(),
+        |name, midi, id| loom_host_desktop::connect_midi_input(name, midi.clone(), id).map_err(|e| e.to_string()),
     )?;
     for line in lines {
         println!("{line}");
@@ -689,40 +701,50 @@ impl<'a> MidiPlan<'a> {
 
 /// Gives the live input selection path the sender connected to this engine.
 fn connect_live_midi<C>(
+    controller: &mut Controller,
+    engine: &mut loom_core::Engine,
     sender: loom_core::MidiSender,
     plan: MidiPlan<'_>,
-    one: impl FnOnce(&str, &loom_host_desktop::SharedMidi) -> Result<Option<C>>,
-    every: impl FnOnce(&loom_host_desktop::SharedMidi) -> Result<(Vec<C>, Vec<String>)>,
-    name: impl Fn(&C) -> &str,
+    list: impl FnOnce() -> Result<Vec<String>>,
+    mut connect: impl FnMut(&str, &loom_host_desktop::SharedMidi, loom_core::MidiInputId) -> std::result::Result<C, String>,
 ) -> Result<(Vec<C>, Vec<String>)> {
-    let midi = loom_host_desktop::share_midi(sender);
-    open_midi(plan, |wanted| one(wanted, &midi), || every(&midi), name)
-}
-
-/// Opens the MIDI inputs `plan` asks for: `one` opens the named port (a
-/// missing one is an error), and `every` opens all of them, with an error
-/// line for each port that failed. Returns the connections and the
-/// start-up lines to print.
-fn open_midi<C>(
-    plan: MidiPlan<'_>,
-    one: impl FnOnce(&str) -> Result<Option<C>>,
-    every: impl FnOnce() -> Result<(Vec<C>, Vec<String>)>,
-    name: impl Fn(&C) -> &str,
-) -> Result<(Vec<C>, Vec<String>)> {
-    let (connections, errors) = match plan {
+    let names = match plan {
         MidiPlan::Hold(note) => {
             return Ok((
                 Vec::new(),
                 vec![format!("midi:   holding note {note} (no MIDI input opened)")],
             ));
         }
-        MidiPlan::Off => return Ok((Vec::new(), vec!["midi:   off".to_string()])),
-        MidiPlan::Named(wanted) => (one(wanted)?.into_iter().collect(), Vec::new()),
-        MidiPlan::Every => every()?,
+        MidiPlan::Off => return Ok((Vec::new(), vec!["midi:   off".to_owned()])),
+        MidiPlan::Named(wanted) => {
+            let part = wanted.to_lowercase();
+            vec![
+                list()?
+                    .into_iter()
+                    .find(|name| name.to_lowercase().contains(&part))
+                    .ok_or_else(|| loom_host_desktop::HostError::NoMidiPort(Some(wanted.to_owned())))?,
+            ]
+        }
+        MidiPlan::Every => list()?,
     };
-    let names: Vec<&str> = connections.iter().map(&name).collect();
-    let lines = midi_lines(&names, &errors);
-    Ok((connections, lines))
+    let midi = loom_host_desktop::share_midi(sender);
+    let mut registry = loom_host_desktop::InputRegistry::default();
+    let mut ports = Vec::new();
+    let mut opened = Vec::new();
+    let mut errors = Vec::new();
+    for name in &names {
+        engine.apply_pending();
+        registry.retry(controller)?;
+        match registry.open(controller, &midi, |id| connect(name, &midi, id)) {
+            Ok(port) => {
+                ports.push(port);
+                opened.push(name.as_str());
+            }
+            Err(error) if matches!(plan, MidiPlan::Named(_)) => return Err(error.into()),
+            Err(error) => errors.push(format!("{name}: {error}")),
+        }
+    }
+    Ok((ports, midi_lines(&opened, &errors)))
 }
 
 /// The start-up lines for MIDI: one per opened port, then one per port that
@@ -823,23 +845,95 @@ impl Stressor {
     }
 }
 
+/// Records sampling intervals in which a live device failed to render a frame.
+struct StressProgress {
+    initial_frames: u64,
+    last_frames: u64,
+    last_progress: Duration,
+    stalled: bool,
+    stalls: u64,
+}
+
+impl StressProgress {
+    /// Excludes callbacks made during stream startup from the rehearsal.
+    fn new(frames: u64) -> Self {
+        Self {
+            initial_frames: frames,
+            last_frames: frames,
+            last_progress: Duration::ZERO,
+            stalled: false,
+            stalls: 0,
+        }
+    }
+
+    /// Samples the frame count frequently and counts each observed second-long
+    /// pause once. A later callback ends the pause and keeps its count.
+    fn observe(&mut self, frames: u64, elapsed: Duration) {
+        if frames != self.last_frames {
+            self.last_frames = frames;
+            self.last_progress = elapsed;
+            self.stalled = false;
+        } else if !self.stalled && elapsed - self.last_progress >= Duration::from_secs(1) {
+            self.stalls += 1;
+            self.stalled = true;
+        }
+    }
+
+    /// Even a short run needs audio rendered during the test itself.
+    fn passed(&self, stats: &StatsSnapshot, leaked: u64) -> bool {
+        stats.frames > self.initial_frames
+            && self.stalls == 0
+            && !stats.is_dead
+            && stats.overruns == 0
+            && stats.stream_errors == 0
+            && leaked == 0
+    }
+}
+
+/// Edits the playing patch and checks both callback progress and device errors.
 fn stress_live(path: &Path, args: &AudioArgs, seconds: f32, rate: f32, note: u8) -> Result<ExitCode> {
-    let mut live = start_live(path, args, Some(note), None)?;
+    let duration = Duration::try_from_secs_f32(seconds)?;
+    let live = start_live(path, args, Some(note), None)?;
     println!("stress: {rate} structural edits per second for {seconds} s");
+    stress_stream(live, duration, rate)
+}
+
+/// Runs the structural edits and evaluates the stream over the requested interval.
+fn stress_stream(mut live: Live, duration: Duration, rate: f32) -> Result<ExitCode> {
     let mut stressor = Stressor::new();
     let interval = Duration::from_secs_f32(1.0 / rate.max(0.1));
     let started = Instant::now();
-    let mut last_print = Instant::now();
-    while started.elapsed().as_secs_f32() < seconds {
-        stressor.edit(&mut live.controller)?;
-        std::thread::sleep(interval);
-        if last_print.elapsed() >= Duration::from_secs(1) {
-            last_print = Instant::now();
+    let mut progress = StressProgress::new(live.stats.snapshot().frames);
+    let mut next_edit = Duration::ZERO;
+    let mut next_sample = Duration::ZERO;
+    let mut next_report = Duration::from_secs(1);
+    loop {
+        let elapsed = started.elapsed();
+        if elapsed >= next_sample || elapsed >= duration {
+            progress.observe(live.stats.snapshot().frames, elapsed);
+            next_sample = elapsed + Duration::from_millis(50);
+        }
+        if elapsed >= next_report {
+            let stats = live.stats.snapshot();
+            next_report = elapsed + Duration::from_secs(1);
             eprint!(
                 "{CLEAR_LINE}{}",
-                format_stress_line(started.elapsed().as_secs_f32(), stressor.edits, &live.stats.snapshot())
+                format_stress_line(elapsed.as_secs_f32(), stressor.edits, &stats)
             );
         }
+        if elapsed >= duration {
+            break;
+        }
+        if elapsed >= next_edit {
+            stressor.edit(&mut live.controller)?;
+            next_edit = started.elapsed() + interval;
+        }
+        std::thread::sleep(
+            next_edit
+                .min(next_sample)
+                .min(duration)
+                .saturating_sub(started.elapsed()),
+        );
     }
     eprintln!();
     let s = live.stats.snapshot();
@@ -848,11 +942,12 @@ fn stress_live(path: &Path, args: &AudioArgs, seconds: f32, rate: f32, note: u8)
     println!("edits:          {}", stressor.edits);
     println!("schedule swaps: {}", engine.schedule_swaps.load(Ordering::Relaxed));
     println!("callbacks:      {}", s.callbacks);
+    println!("stalled intervals: {}", progress.stalls);
     println!("max load:       {:.1}%", s.max_load * 100.0);
     println!("overruns:       {}", s.overruns);
     println!("stream errors:  {}", s.stream_errors);
     println!("leaked objects: {leaked}");
-    let passed = s.overruns == 0 && s.stream_errors == 0 && leaked == 0;
+    let passed = stressor.edits > 0 && progress.passed(&s, leaked);
     println!("result:         {}", if passed { "PASS" } else { "FAIL" });
     Ok(if passed { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
@@ -860,14 +955,17 @@ fn stress_live(path: &Path, args: &AudioArgs, seconds: f32, rate: f32, note: u8)
 fn stress_offline(path: &Path, seconds: f32, rate: f32, note: u8, output_safety: OutputSafety) -> Result<ExitCode> {
     const SAMPLE_RATE: f32 = 48_000.0;
     const BLOCK: usize = 128;
+    let blocks = (seconds * SAMPLE_RATE / BLOCK as f32) as usize;
+    if blocks == 0 {
+        return Err("the requested duration is shorter than one audio buffer".into());
+    }
     let config = EngineConfig {
         output_safety,
         ..EngineConfig::with_sample_rate(SAMPLE_RATE)
     };
-    let (_, mut parts) = load_engine(path, config, None)?;
+    let mut parts = load_engine(path, config, None)?.parts;
     parts.midi.send(MidiEvent::note_on(0, 0, note, 100));
     let mut stressor = Stressor::new();
-    let blocks = (seconds * SAMPLE_RATE / BLOCK as f32) as usize;
     let blocks_per_edit = ((SAMPLE_RATE / BLOCK as f32) / rate.max(0.1)).max(1.0) as usize;
     let budget = BLOCK as f64 / f64::from(SAMPLE_RATE);
     let mut left = vec![0.0; BLOCK];
@@ -900,7 +998,7 @@ fn stress_offline(path: &Path, seconds: f32, rate: f32, note: u8, output_safety:
     let leaked = parts.controller.stats().leaked.load(Ordering::Relaxed);
     println!("simulated:      {seconds} s at {SAMPLE_RATE} Hz, {BLOCK}-frame buffers ({blocks} buffers)");
     println!("edits:          {}", stressor.edits);
-    println!("mean load:      {:.2}%", total / blocks.max(1) as f64 * 100.0);
+    println!("mean load:      {:.2}%", total / blocks as f64 * 100.0);
     println!("max load:       {:.2}%", max_load * 100.0);
     println!("  after an edit:  {:.2}%", max_after_edit * 100.0);
     println!("  other buffers:  {:.2}%", max_other * 100.0);

@@ -137,12 +137,12 @@ fn the_frame_refresh_touches_only_live_dots() {
     let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
     parts.engine.process(&mut left, &mut right);
     let before = values.get(filter.0, knob).unwrap().clone();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat());
+    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
     let after = values.get(filter.0, knob).unwrap().clone();
     assert!(after.live.is_some());
     assert_eq!(WidgetValue { live: None, ..after }, before, "only the dot changed");
     let generation = values.generation();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat());
+    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
     assert_eq!(values.generation(), generation, "a still value changes nothing");
 }
 

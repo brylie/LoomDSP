@@ -1414,8 +1414,8 @@ fn live_among(ui: &crate::ui_test::Ui, ids: &[NodeId]) -> Vec<NodeId> {
 #[test]
 fn live_values_wait_for_the_timer() {
     let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
-    // The window is open, so the app's timers run, the live timer too.
-    ui.send(Message::StartWatching);
+    // Drive the readings here. The runtime's accessibility deadline uses the
+    // harness clock, while a background telemetry watcher reads wall time.
     ui.reader_starts();
     let _ = sent(&mut ui);
     assert_eq!(sent(&mut ui), Vec::new(), "at rest nothing is sent");
@@ -1434,20 +1434,8 @@ fn live_values_wait_for_the_timer() {
     let later: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
     assert!(!live_among(&ui, &later).is_empty(), "the moved values are sent");
 
-    // The engine has stopped. What the meters show still falls for a while
-    // (their peak holds and readings follow the clock), each step at most
-    // every 250 ms, and then nothing more is sent and nothing waits.
-    // A meter falls in steps further apart than the cap, so quiet is two
-    // seconds with nothing sent.
-    let mut empty = 0;
-    for _ in 0..200 {
-        let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
-        empty = if sent(&mut ui).is_empty() { empty + 1 } else { 0 };
-        if empty == 8 {
-            break;
-        }
-    }
-    assert_eq!(empty, 8, "the meters settle");
+    // The final value has been delivered. With no new readings, another
+    // interval must not send it again.
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     assert_eq!(sent(&mut ui), Vec::new(), "nothing more once they stop");
 }
@@ -1668,8 +1656,12 @@ fn tiles_below_a_panel_are_hidden_and_keep_their_values() {
 /// it comes on screen it is sent again.
 #[test]
 fn live_values_off_screen_are_not_sent() {
-    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
-    // The window is open, so the app's timers run, the live timer too.
+    let mut app = app_with_every_widget();
+    // The window is open, so the app's timers run, but no watcher thread:
+    // the test hands in every reading at the harness's time, so none lands
+    // on a thread's own clock (as `live_values_wait_for_the_timer` does).
+    app.no_watcher_threads = true;
+    let mut ui = crate::ui_test::Ui::with_app(app);
     ui.send(Message::StartWatching);
     ui.reader_starts();
     let _ = sent(&mut ui);
@@ -4285,7 +4277,8 @@ fn an_overlay_edit_is_one_undo_step() {
 /// Task 6 in Preferences: one change sends the nodes it changed and no
 /// others. Turning activity on changes its check box. The status line
 /// says so too, but it is under Preferences, so a screen reader keeps the
-/// value it was last sent until Preferences closes (rule 7).
+/// value it was last sent until Preferences closes (rule 7); only its new
+/// place may go, hidden.
 #[test]
 fn one_change_in_preferences_sends_only_what_changed() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
@@ -4294,18 +4287,29 @@ fn one_change_in_preferences_sends_only_what_changed() {
     ui.reader_starts();
     let _ = sent(&mut ui);
     let on = ui.app().rig.store.saved().show_activity;
+    let last_sent = ui.app().alerts.status().to_string();
     let _ = ui
         .app_mut()
         .send(Message::Preferences(crate::settings::Message::Activity(!on)));
+    assert_ne!(ui.app().alerts.status(), last_sent, "the status line changed");
     let changes = sent(&mut ui);
     assert_eq!(changes.len(), 1, "one update: {changes:?}");
     let changes = &changes[0];
     let activity = ui.node_of(&crate::settings::panel::part_id("activity"));
-    assert_eq!(
-        sent_ids(changes),
-        vec![activity],
-        "the check box: the status line that says what changed is under Preferences, and keeps its last value"
-    );
+    let others: Vec<&accesskit::Node> = changes
+        .nodes
+        .iter()
+        .filter(|(id, _)| *id != activity)
+        .map(|(_, node)| node)
+        .collect();
+    assert!(sent_ids(changes).contains(&activity), "the check box");
+    // The status line that says what changed is under Preferences: it
+    // keeps its last value, and goes only for its new place, hidden.
+    for node in others {
+        assert_eq!(node.role(), accesskit::Role::Status, "only the status line: {node:?}");
+        assert!(node.is_hidden(), "{node:?}");
+        assert_eq!(node.value(), Some(last_sent.as_str()), "it keeps its last value");
+    }
 }
 
 /// A message posted with `App::post` runs on the next turn (no nested
@@ -4862,4 +4866,51 @@ fn the_canvas_parts_are_reused_until_the_canvas_changes() {
     assert!(moved.is_some(), "the pan sent the tile's new bounds");
     assert_ne!(moved, before, "they moved");
     assert_eq!(ui.node_of(&tile), node, "and it keeps its node ID");
+}
+
+/// With help open over the canvas, a screen reader's Increment on a tile's
+/// knob and a Click on a port, sent with the node IDs the tree gave before
+/// help opened, change nothing: what the owner covers is inert, the
+/// canvas's own parts included (ui-layer.md, section 7, rules 24 and 27).
+/// Three checks refuse them (the runtime's reader gate, the canvas's own
+/// action handling, and `App::pointer_reaches_window`), so this passes with
+/// any one of them gone: it guards the three together against a regression.
+#[test]
+fn canvas_parts_under_help_do_nothing() {
+    let (mut ui, module, knob) = ui_with_filter();
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let cutoff = widget_node(&mut ui, module, knob);
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_canvas_ids(&snapshot, None);
+    let port = ids.ports.values().next().expect("a port on the canvas").id.clone();
+    let port = ui.node_of(&port);
+    let shown = |ui: &crate::ui_test::Ui| {
+        let app = ui.app();
+        format!(
+            "{:?} {:?} {:?} {:?}",
+            app.session
+                .controller
+                .graph()
+                .node(loom_core::ModuleId(module))
+                .map(|n| n.params.clone()),
+            app.session.selection,
+            app.a11y_canvas_ids(&app.ui_snapshot(), None).focused_port,
+            ui.runtime().focused(),
+        )
+    };
+    ui.tap(loom_ui_core::Key::F1, loom_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.help.is_some(), "F1 opened help");
+    let before = shown(&ui);
+    for (action, node) in [
+        (Action::Increment, cutoff),
+        (Action::Click, port),
+        (Action::Focus, port),
+    ] {
+        let _ = ui.accessibility_turn(loom_ui::AccessEvent::Action(request(action, node, None)));
+        let _ = ui.redraw();
+    }
+    assert_eq!(shown(&ui), before, "nothing behind help changed");
+    assert!(ui.app().overlays.help.is_some(), "help is still open");
 }

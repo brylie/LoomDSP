@@ -160,6 +160,76 @@ fn a_shrink_size_is_the_content_size() {
     assert_eq!(at(&layout, "label"), rect(0.0, 0.0, 24.0, 16.0));
 }
 
+/// A panel can change a label's measured width while its sibling keeps
+/// its cached measurement. Removing the value clears the retained leaf.
+#[test]
+fn bound_text_remeasures_only_the_changed_label() {
+    let mut layout = Layout::new(UiId::panel("p"));
+    layout.rebuild(Element::row([
+        Element::bound_text("first", STYLE).key("first"),
+        Element::bound_text("second", STYLE).key("second"),
+    ]));
+    let mut texts =
+        std::collections::BTreeMap::from([("first".into(), "a".to_owned()), ("second".into(), "bc".to_owned())]);
+    assert!(layout.update_texts(&texts));
+    let mut mono = Mono::default();
+    let available = Size::new(300.0, 100.0);
+    layout.compute(available, &mut mono);
+    let before = mono.calls;
+    texts.insert("first".into(), "abcd".into());
+    assert!(layout.update_texts(&texts));
+    layout.compute(available, &mut mono);
+    assert_eq!(mono.calls - before, 1);
+    assert_eq!(at(&layout, "first").width, 32.0);
+    assert_eq!(at(&layout, "second"), rect(32.0, 0.0, 16.0, 16.0));
+    assert!(!layout.update_texts(&texts));
+    texts.clear();
+    assert!(layout.update_texts(&texts));
+    layout.compute(available, &mut mono);
+    assert_eq!(layout.size().width, 0.0);
+}
+
+/// The accessible text and description follow the panel model, including a
+/// meter that reports its level entirely in words.
+#[test]
+fn bound_access_values_are_validated_after_the_model_is_applied() {
+    use crate::access::{Access, Problem, Role};
+    use loom_ui_core::IdKey;
+    use std::collections::BTreeMap;
+    let mut layout = Layout::new(UiId::panel("p"));
+    layout.allow_duplicates();
+    layout.rebuild(Element::row([
+        Element::bound_text("words", STYLE)
+            .key("label")
+            .access(Access::label("")),
+        Element::text("level", STYLE)
+            .key("meter")
+            .access(Access::new(Role::Meter, "Output"))
+            .described_by_text("level"),
+    ]));
+    let mut texts = BTreeMap::from([
+        ("words".into(), "First".to_owned()),
+        ("level".into(), "Quiet".to_owned()),
+    ]);
+    layout.update_texts(&texts);
+    assert!(layout.access_problems().is_empty());
+    texts.insert("words".into(), "Second".into());
+    texts.remove(&IdKey::from("level"));
+    layout.update_texts(&texts);
+    let label = layout
+        .records()
+        .iter()
+        .filter_map(|r| r.access.as_ref())
+        .find(|a| a.role() == Role::Label)
+        .unwrap();
+    assert_eq!(label.node(false).value(), Some("Second"));
+    assert_eq!(layout.access_problems().len(), 1);
+    assert_eq!(layout.access_problems()[0].1, Problem::NoValue);
+    texts.insert("level".into(), "Loud".to_owned());
+    layout.update_texts(&texts);
+    assert!(layout.access_problems().is_empty());
+}
+
 /// Across a row, an item with no alignment set stretches to the row's
 /// height, as flexbox does; with an alignment, it keeps its own height,
 /// unless its height is a fill size.

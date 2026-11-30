@@ -33,6 +33,8 @@ pub struct Fake {
     pub broken: RefCell<Vec<String>>,
     /// Devices that open, then fail to start.
     pub wont_start: RefCell<Vec<String>>,
+    /// A selected buffer the driver refuses only when the stream starts.
+    pub refused_start_buffer: std::cell::Cell<Option<u32>>,
     /// The active running streams' callback stats, so tests can emit lost errors.
     pub active_stats: RefCell<Vec<(String, Arc<loom_host_desktop::CallbackStats>)>>,
     /// The MIDI inputs plugged in now, as (name, port identity). A
@@ -80,8 +82,10 @@ pub fn device(name: &str) -> OutputInfo {
     OutputInfo {
         name: name.to_string(),
         default_rate: 48_000,
-        rates: vec![(44_100, 48_000)],
-        buffer: Some((32, 1024)),
+        configs: vec![loom_host_desktop::OutputRange {
+            rates: (44_100, 48_000),
+            buffer: Some((32, 1024)),
+        }],
     }
 }
 
@@ -361,7 +365,13 @@ impl Host for Shared {
         output: AudioOutput,
         engine: loom_core::Engine,
     ) -> Result<RunningAudio, Box<(loom_core::Engine, String)>> {
-        if self.0.wont_start.borrow().iter().any(|name| name == output.name()) {
+        if self
+            .0
+            .refused_start_buffer
+            .get()
+            .is_some_and(|size| output.buffer_size() == Some(size))
+            || self.0.wont_start.borrow().iter().any(|name| name == output.name())
+        {
             return Err(Box::new((engine, "the stream did not start".to_string())));
         }
         let stalls = self.0.stalls.iter().any(|name| name == output.name());

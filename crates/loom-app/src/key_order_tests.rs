@@ -234,14 +234,27 @@ fn step_6_a_shortcut_runs_in_its_keys_own_turn() {
     ui.redraw();
     let before = modules(&ui);
     let turns = ui.runtime().counts().turns;
-    ui.step(&[key_press(
+    let log = ui.step(&[key_press(
         Key::Character('d'),
         Modifiers::platform_shortcut(),
         Some("d"),
         false,
     )]);
     assert_eq!(modules(&ui), before + 1, "Cmd+D duplicated the tile");
-    assert_eq!(ui.runtime().counts().turns, turns + 1, "in one turn");
+    // The frame drawn after it may report what is on screen now, the new
+    // tile's controls among it, in a turn of its own.
+    let reports = log
+        .iter()
+        .filter(|message| {
+            matches!(
+                message,
+                Message::Canvas(
+                    loom_canvas::CanvasEvent::VisibleControls(_) | loom_canvas::CanvasEvent::VisibleDisplays(_)
+                )
+            )
+        })
+        .count();
+    assert_eq!(ui.runtime().counts().turns, turns + 1 + reports as u64, "in one turn");
 }
 
 /// Step 1: Panic is heard while an input method composes in a field,

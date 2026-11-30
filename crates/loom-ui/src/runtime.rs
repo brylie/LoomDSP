@@ -616,6 +616,11 @@ impl<A: App> Runtime<A> {
             owner: self.app.access_owner(),
             app_focus: self.app.access_focus(),
             field_focused: self.focus.id().is_some_and(|id| self.panels.fields.has(id)),
+            list: self
+                .panels
+                .select
+                .as_ref()
+                .map(|open| (UiId::panel(crate::select::LIST_PANEL), open.id.clone())),
         }
     }
 
@@ -1083,6 +1088,47 @@ impl<A: App> Runtime<A> {
                 .access_of(id)
                 .is_some_and(crate::access::Access::is_disabled)
             && self.in_input_layer(id)
+    }
+
+    /// The element a screen reader's action on `id` acts for: the open
+    /// select for a node of its list, which is a root panel of its own,
+    /// so it takes input and is reported where its select is (section 7,
+    /// rules 24, 27, and 32); otherwise `id`.
+    pub(crate) fn reader_scope(&self, id: &UiId) -> UiId {
+        let list = UiId::panel(crate::select::LIST_PANEL);
+        match &self.panels.select {
+            Some(open) if *id == list || id.is_under(&list) => open.id.clone(),
+            _ => id.clone(),
+        }
+    }
+
+    /// Whether a screen reader's `event` may act. An action on a node of
+    /// the runtime's panels acts only where a pointer press would reach:
+    /// in a layer that takes input, and, in an overlay, inside the overlay
+    /// that owns the input ([`App::access_owner`]), the same rule that
+    /// decides which overlays the tree reports (section 7, rules 24 and
+    /// 27). A delayed action on a covered control, such as one under help,
+    /// does nothing then. Any other event, and an action on a node no panel
+    /// holds, goes on as before.
+    fn reader_reaches(&self, event: &AccessEvent) -> bool {
+        let AccessEvent::Action(request) = event else {
+            return true;
+        };
+        let Some(target) = self.access.ids.borrow().id(request.target_node.0).cloned() else {
+            return true;
+        };
+        let scoped = self.reader_scope(&target);
+        let Some(layer) = self.panels.layer_of(&scoped) else {
+            return true;
+        };
+        if layer < self.app.input().layer {
+            return false;
+        }
+        layer < Layer::Overlays
+            || self
+                .app
+                .access_owner()
+                .is_none_or(|owner| scoped == owner || scoped.is_under(&owner))
     }
 
     /// Whether the element with UI ID `id` is in a layer that takes input
@@ -1890,6 +1936,7 @@ impl<A: App> Runtime<A> {
         // Custom elements whose deadline came tick now; what they send runs
         // in this turn, after the batch (section 9, rule 4).
         self.pointer.now = Some(now);
+        self.customs.start_turn();
         self.panels().tick_deadlines(now);
         self.turn(event, batch, now, driver)
     }
@@ -2028,7 +2075,10 @@ impl<A: App> Runtime<A> {
                     batch.insert(0, report);
                 }
             }
-            DriverEvent::Window(event) => self.window_event(event, &mut batch),
+            DriverEvent::Window(event) => redraw |= self.window_event(event, &mut batch),
+            // A screen reader's action on what the input does not reach
+            // is used up and changes nothing (section 7, rules 24 and 27).
+            DriverEvent::Accessibility(event) if !self.reader_reaches(&event) => {}
             DriverEvent::Accessibility(event) => match self.field_action(&event, now, &mut batch) {
                 Some(changed) => {
                     redraw |= changed;
@@ -2217,8 +2267,11 @@ impl<A: App> Runtime<A> {
     /// above a held capture, as an overlay that opens mid-drag does, and
     /// from a deadline an update made due,
     /// which ticks here, so the turn draws once (section 9, rule 4). This
-    /// ends: after one cancel no capture is left to cancel, a tick must
-    /// move its deadline on, and an update cannot make an element send.
+    /// ends: after one cancel no capture is left to cancel, an update
+    /// cannot make an element send, and each element ticks for its
+    /// deadline at most once after the turn's updates, so one whose
+    /// updates make it due again at once, or that is stuck, waits for the
+    /// next turn.
     /// Returns true when an update asked for a draw.
     fn settle_customs(&mut self, now: Instant, driver: &mut impl Driver<A::Message>, updates: &mut usize) -> bool {
         let mut redraw = false;
@@ -2226,7 +2279,7 @@ impl<A: App> Runtime<A> {
             let layer = self.app.input().layer;
             self.panels().cancel_capture_below(layer);
             if *updates > 0 {
-                self.panels().tick_due(now);
+                self.panels().tick_due(now, true);
             }
             let sent = self.customs.take_sent();
             if sent.is_empty() || self.exited {
@@ -2302,13 +2355,7 @@ impl<A: App> Runtime<A> {
         // a slider's drag where it is, with its End, as a release does
         // (section 5, rule 16). It reaches no element.
         if let Event::Pointer(PointerEvent::Lost) = event {
-            let pressed = self.panels().shown_pressed();
-            self.pointer.pressed = None;
-            self.pointer.thumb = None;
-            let ended = self.pointer.slide.released();
-            let slid = ended.is_some();
-            self.panels().report_slid(ended);
-            return self.panels().shown_pressed() != pressed || slid;
+            return self.end_pointer_holds();
         }
         let point = match (event, pointer) {
             (Event::Pointer(PointerEvent::LeftWindow), _) => return self.pointer.clear(),
@@ -2410,7 +2457,9 @@ impl<A: App> Runtime<A> {
 
     /// Applies a window event to the window state, and adds the app's
     /// message for it.
-    fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) {
+    /// Returns true when what is drawn changed.
+    fn window_event(&mut self, event: WindowEvent, batch: &mut Vec<A::Message>) -> bool {
+        let mut redraw = false;
         match &event {
             WindowEvent::Resized(size) => {
                 // A resize is a layout: bounds and what is cut away move.
@@ -2432,16 +2481,45 @@ impl<A: App> Runtime<A> {
                 if !focused {
                     // A drag held when the window loses the keys is
                     // cancelled, as a plugin host's DAW may take them at
-                    // any time (section 9, rule 1).
+                    // any time (section 9, rule 1), and a drag on the
+                    // runtime's own slider or scroll thumb ends as a lost
+                    // pointer ends it (section 5, rule 16).
                     self.panels().cancel_capture();
+                    redraw = self.end_pointer_holds();
                 }
             }
             WindowEvent::Hidden(true) => {
                 self.panels().cancel_capture();
+                redraw = self.end_pointer_holds();
             }
             WindowEvent::Hidden(false) | WindowEvent::CloseRequested | WindowEvent::FileDropped(_) => {}
         }
         batch.extend(self.app.window_event(&event));
+        redraw
+    }
+
+    /// Lets a custom element's deadline stay due after its tick, marking it
+    /// stuck as a release build does, so a debug test can check that
+    /// handling.
+    #[cfg(test)]
+    pub(crate) fn let_deadlines_stick(&mut self) {
+        self.customs.let_stick = true;
+    }
+
+    /// Ends what the pointer holds on the runtime's own elements, as a lost
+    /// pointer does: a press ends with no click, a scroll thumb stops, and
+    /// a slider's drag ends where it is, with its one End (section 5, rule
+    /// 16). A lost pointer, the window losing the keys, and the window
+    /// hiding all end them, so a drag never outlives the window's input.
+    /// Returns true when what is drawn changed.
+    fn end_pointer_holds(&mut self) -> bool {
+        let pressed = self.panels().shown_pressed();
+        self.pointer.pressed = None;
+        self.pointer.thumb = None;
+        let ended = self.pointer.slide.released();
+        let slid = ended.is_some();
+        self.panels().report_slid(ended);
+        self.panels().shown_pressed() != pressed || slid
     }
 
     /// Runs one update and its effects. Returns true when an effect asked
@@ -2628,6 +2706,7 @@ impl<A: App> Runtime<A> {
         self.counts.panels_changed += changed as u64;
         PANEL_BUILDS.fetch_add(changed as u64, std::sync::atomic::Ordering::Relaxed);
         let synced = self.panels.sync(view.built(self.view.as_ref()));
+        let text_changed = self.panels.update_texts(&view);
         self.counts.duplicate_keys += synced.dropped;
         self.view = Some(view);
         // A new order of panels, or a panel in another slot, is drawn
@@ -2636,7 +2715,7 @@ impl<A: App> Runtime<A> {
         if synced.composition {
             self.access.dirty = true;
         }
-        changed > 0 || synced.composition
+        changed > 0 || synced.composition || text_changed
     }
 }
 

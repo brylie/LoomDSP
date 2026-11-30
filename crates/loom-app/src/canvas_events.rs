@@ -45,7 +45,7 @@ impl App {
             self.session.gestures.cancel_drag();
             return;
         }
-        let edits = undo::is_edit(&self.session.controller, &event);
+        let edits = undo::is_edit(&self.session.controller, &self.session.hierarchy, &event);
         if edits {
             self.close_slider_gesture();
             self.edit(|app| app.apply_canvas_event(event));
@@ -346,6 +346,12 @@ impl App {
                 self.set_visible_displays(ids);
                 self.sync_probes();
                 self.refresh_values();
+            }
+            CanvasEvent::VisibleControls(ids) => {
+                self.session.visible_controls = Some(ids.into_iter().collect());
+                // A control that comes on screen shows its live dot where it
+                // is now, not where it was when it left.
+                self.update_live_values();
             }
             CanvasEvent::TraceDetail(full) => {
                 self.session.full_traces = full;

@@ -2845,35 +2845,23 @@ fn a_full_module_table_says_the_module_was_not_added() {
     assert_eq!(app.session.controller.graph().nodes().count(), count);
 }
 
-/// When the command queue is full, Panic says it did not run, and the
-/// next Panic runs once the engine has drained the queue.
+/// Panic runs with the command queue full (panic.md, rule 1): the status
+/// line says it ran every time, as no queue can refuse it.
 #[test]
-fn a_panic_that_cannot_be_sent_says_so() {
+fn a_panic_runs_with_a_full_command_queue() {
     let mut app = app_with_engine(EngineConfig {
         command_capacity: 1,
         ..EngineConfig::default()
     });
-    app.panic();
-    assert!(
-        app.alerts.status().starts_with("Panic: every note"),
-        "{}",
-        app.alerts.status()
-    );
-
-    app.panic();
-
-    let status = app.alerts.status();
-    assert!(
-        status.starts_with("Panic: ") && !status.contains("every note"),
-        "{status}"
-    );
-    let _ = app.send(Message::Tick);
-    app.panic();
-    assert!(
-        app.alerts.status().starts_with("Panic: every note"),
-        "{}",
-        app.alerts.status()
-    );
+    while app.session.controller.set_running(true).is_ok() {}
+    for _ in 0..2 {
+        app.panic();
+        assert!(
+            app.alerts.status().starts_with("Panic: every note"),
+            "{}",
+            app.alerts.status()
+        );
+    }
 }
 
 /// The bar shows a kept error beside a later message, each with its word, and

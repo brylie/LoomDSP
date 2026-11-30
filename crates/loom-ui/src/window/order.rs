@@ -30,6 +30,30 @@ use crate::view::Layer;
 use accesskit::{Node, NodeId};
 use loom_ui_core::{IdTable, Point, Rect, UiId};
 
+/// A panel's contributions to reading order. A rebuilt status label can
+/// change without dropping the order of a different panel's thousands of stops.
+#[derive(PartialEq, Eq)]
+pub(super) enum FocusPart {
+    Stop(UiId, bool, Option<RadioPart>),
+    Slot(UiId),
+}
+
+/// The stops and slots a layout contributes, in reading order.
+pub(super) fn focus_parts(layout: &crate::Layout) -> Vec<FocusPart> {
+    let mut parts = Vec::new();
+    for record in layout.records() {
+        if record.focusable
+            && let Some(id) = &record.id
+        {
+            parts.push(FocusPart::Stop(id.clone(), record.skipped_by_tab, record.radio));
+        }
+        if let Some(slot) = &record.slot {
+            parts.push(FocusPart::Slot(slot.clone()));
+        }
+    }
+    parts
+}
+
 impl Window {
     /// Works the focus order out again, after a layout.
     pub(super) fn order_stops(&mut self) {
@@ -42,14 +66,9 @@ impl Window {
             // focus inside it falls back (section 6, rule 4).
             .filter(|(_, key)| self.records[*key].parent.is_none() && self.drawn.contains(key))
             .map(|(place, key)| {
-                let mut stops = Vec::new();
-                self.panel_stops(key, &mut stops);
                 // A stop Tab passes over does not place its panel in the
                 // order Tab follows.
-                let first = stops
-                    .iter()
-                    .find(|stop| !self.tab_skips(stop))
-                    .and_then(|stop| self.bounds(stop));
+                let first = self.first_tab_stop(key).and_then(|stop| self.bounds(stop));
                 (self.records[key].layer, first, place, key)
             })
             .collect();
@@ -77,6 +96,11 @@ impl Window {
             start = end.max(start + 1);
         }
         let keys: Vec<UiId> = roots.into_iter().map(|(_, _, _, key)| key.clone()).collect();
+        // Geometry can change the roots' order. Within each root the stops
+        // follow element and slot order, which only change on a rebuild.
+        if self.focus_roots.as_ref() == Some(&keys) {
+            return;
+        }
         let mut stops = Vec::new();
         for key in &keys {
             self.panel_stops(key, &mut stops);
@@ -97,6 +121,7 @@ impl Window {
             .collect();
         self.skipped_by_tab = stops.iter().filter(|stop| self.tab_skips(stop)).cloned().collect();
         self.stops = stops;
+        self.focus_roots = Some(keys);
     }
 
     /// Whether Tab passes over the stop `id`, as last laid out
@@ -328,6 +353,30 @@ impl Window {
         stops
             .into_iter()
             .find(|stop| self.stops.contains(stop) && !self.skipped_by_tab.contains(stop))
+    }
+
+    /// Finds the first stop Tab can reach in build order, descending into
+    /// a slot before visiting the elements after it.
+    fn first_tab_stop(&self, panel: &UiId) -> Option<&UiId> {
+        let record = self.records.get(panel)?;
+        let mut slot = 0;
+        for element in record.layout.records() {
+            if element.focusable
+                && !element.skipped_by_tab
+                && let Some(id) = &element.id
+            {
+                return Some(id);
+            }
+            if let Some(child) = &element.slot {
+                if self.records.get(child).is_some_and(|held| held.held_by(panel, slot))
+                    && let Some(stop) = self.first_tab_stop(child)
+                {
+                    return Some(stop);
+                }
+                slot += 1;
+            }
+        }
+        None
     }
 
     /// The nodes of every laid-out panel, with node IDs from `ids`, bounds

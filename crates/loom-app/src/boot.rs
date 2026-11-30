@@ -7,9 +7,9 @@ use crate::{
     App, Args, Loaded, Source, alerts, bench, devices, document, files, layout, matrix, pointer, recovery, registry,
     settings, stream,
 };
-use loom_core::{Controller, EngineConfig, EngineParts, create_engine};
+use loom_core::{EngineConfig, EngineParts, create_engine};
 use loom_host_desktop::AudioOutput;
-use loom_patch::{FlatIds, Hierarchy, Library, Metadata, ModulePath, Patch};
+use loom_patch::{Hierarchy, Library, Metadata, ModulePath};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::time::Instant;
@@ -91,7 +91,9 @@ impl App {
             status = e;
             Loaded::read(config, args.test_modules, Source::Empty, &library).expect("an empty patch always loads")
         });
-        let mut app = Self::assemble(output, sample_rate, loaded, 1, &args, rig, true);
+        let (mut app, buffer_note) = Self::assemble_with_startup_note(output, sample_rate, loaded, 1, &args, rig, true);
+        let preserve_session_warning = buffer_note.is_some() && app.alerts.severity() != alerts::Severity::Normal;
+        notes.extend(buffer_note);
         // Tests have no bundled folder unless they set one: the checkout's
         // examples must open as plain files there.
         #[cfg(test)]
@@ -108,7 +110,7 @@ impl App {
         app.recovery_offer = offer.map(|orphan| crate::dialogs::RecoveryOffer::new(orphan, &args));
         if !notes.is_empty() {
             let notes = notes.join(" ");
-            if keep {
+            if keep || preserve_session_warning {
                 app.alerts.append_warning(&format!(" {notes}"));
             } else {
                 app.alerts.warn(notes);
@@ -135,9 +137,13 @@ impl App {
             ),
             _ => format!("Restored unsaved changes from {when}."),
         });
-        for note in self.session.document.load_notes() {
-            if matches!(note, loom_patch::LoadWarning::UnknownModules { .. }) {
-                self.alerts.append_warning(&format!(" {note}"));
+        let notes = self.session.document.load_notes();
+        if !notes.is_empty() {
+            let details = format!(" {}", crate::file_commands::join_notes(notes));
+            if notes.iter().any(|note| note.level() == loom_patch::LoadLevel::Warning) {
+                self.alerts.append_warning(&details);
+            } else {
+                self.alerts.append(&details);
             }
         }
         self.run_files.adopt(orphan);
@@ -154,18 +160,38 @@ impl App {
         loaded: Loaded,
         generation: u64,
         args: &Args,
-        mut rig: settings::Rig,
+        rig: settings::Rig,
         connect_midi: bool,
     ) -> Self {
+        let (mut app, buffer_note) =
+            Self::assemble_with_startup_note(output, sample_rate, loaded, generation, args, rig, connect_midi);
+        if let Some(note) = buffer_note {
+            app.alerts.warn(note);
+        }
+        app
+    }
+
+    /// Returns the late device warning to the caller that presents the startup notes.
+    fn assemble_with_startup_note(
+        output: Result<AudioOutput, String>,
+        sample_rate: f32,
+        loaded: Loaded,
+        generation: u64,
+        args: &Args,
+        mut rig: settings::Rig,
+        connect_midi: bool,
+    ) -> (Self, Option<String>) {
         let status = loaded.status();
         let Started {
             session,
+            start_error: _,
+            buffer_note,
             first_midi,
             recording_stopped,
             fresh,
         } = session::PatchSession::start(
             loaded,
-            output,
+            session::SessionOutput::Boot(output),
             sample_rate,
             generation,
             stream::Playback::from_flags(args.no_audio, args.fake_audio),
@@ -183,6 +209,8 @@ impl App {
             canvas_keys: crate::canvas::CanvasKeys::default(),
             #[cfg(any(test, feature = "test-ui"))]
             message_log: None,
+            #[cfg(test)]
+            no_watcher_threads: false,
             #[cfg(any(test, feature = "test-ui"))]
             test_panels: None,
             generation,
@@ -227,7 +255,7 @@ impl App {
             recovery_offer: None,
         };
         app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
-        app
+        (app, buffer_note)
     }
 
     /// What a new session still needs from the app around it, once it is in
@@ -277,66 +305,43 @@ impl Loaded {
 
     /// Builds an engine and loads a patch into it. On failure nothing else
     /// is touched, so a failed open leaves the running patch alone. Linked
-    /// sub-patches take a fresh copy from `library` first (sub-patches.md,
-    /// Linked library items); the notes say which, and which file was
-    /// missing.
+    /// sub-patches opened from a file follow the library. Recovery plays
+    /// the embedded copy so the saved sound and wiring survive.
     pub(crate) fn read(
         config: EngineConfig,
         test_modules: bool,
         source: Source,
         library: &dyn Library,
     ) -> Result<Self, String> {
-        let EngineParts {
-            mut controller,
-            engine,
-            midi,
-            telemetry,
-        } = create_engine(registry(test_modules), config);
+        let fresh = matches!(source, Source::Empty);
+        let generated = match source {
+            Source::Generated(n) => Some(n),
+            _ => None,
+        };
+        let (stored, file, stamp) = match source {
+            Source::File(path) => {
+                // Stamp before reading, so a later change is detected.
+                let stamp = recovery::Stamp::of(path);
+                let patch = crate::patch_file::load(path).map_err(|e| e.to_string())?;
+                (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
+            }
+            Source::Recovered(patch) => (Some((*patch, None)), None, None),
+            Source::Empty | Source::Generated(_) => (None, None, None),
+        };
+        let registry = registry(test_modules);
         let mut positions = BTreeMap::new();
         let mut sizes = BTreeMap::new();
         let mut original_unknown_positions = BTreeMap::new();
-        let mut notes = Vec::new();
-        let mut hierarchy = Hierarchy::flat();
-        let mut load = |stored: Patch, controller: &mut Controller| -> Result<Metadata, String> {
-            // Linked sub-patches follow the library file, and the refreshed
-            // copies are what the editor holds and saves.
-            let mut patch = stored.clone();
-            notes = patch.refresh_linked(library, controller.registry());
-            // The flat graph plays; the hierarchy keeps the sub-patches and
-            // gives every tile its id (ADR-0039). If the refreshed files do
-            // not play together, the stored copies do: a patch always opens
-            // (sub-patches.md, rule 5).
-            let mut ids = FlatIds::new();
-            let flat = match patch.flatten(controller.registry(), &mut ids) {
-                Ok(flat) => flat,
-                Err(error) if patch != stored => {
-                    // The refresh's notes describe changes that are not
-                    // applied now; what still holds for the stored copies
-                    // is a file that was missing, unreadable, or in a loop.
-                    notes.retain(|note| {
-                        matches!(
-                            note,
-                            loom_patch::LoadWarning::LibraryMissing { .. }
-                                | loom_patch::LoadWarning::LibraryUnreadable { .. }
-                                | loom_patch::LoadWarning::LibraryLoop { .. }
-                        )
-                    });
-                    notes.push(loom_patch::LoadWarning::LibraryNotUsed {
-                        reason: error.to_string(),
-                    });
-                    patch = stored;
-                    ids = FlatIds::new();
-                    patch
-                        .flatten(controller.registry(), &mut ids)
-                        .map_err(|e| e.to_string())?
-                }
-                Err(error) => return Err(error.to_string()),
-            };
-            notes.extend(flat.apply_to(controller, &mut ids).map_err(|e| e.to_string())?);
-            hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry())
-                .map_err(|e| e.to_string())?;
-            for (id, layout) in hierarchy.layouts(&patch) {
-                if controller.graph().node(id).is_some_and(|node| node.unknown.is_some()) {
+        let (parts, mut hierarchy, info, notes) = if let Some((patch, library)) = stored {
+            let prepared = patch.prepare(registry, config, library).map_err(|e| e.to_string())?;
+            for (id, layout) in prepared.hierarchy.layouts(&prepared.patch) {
+                if prepared
+                    .parts
+                    .controller
+                    .graph()
+                    .node(id)
+                    .is_some_and(|node| node.unknown.is_some())
+                {
                     original_unknown_positions.insert(id.0, layout.position);
                 }
                 if let Some((x, y)) = layout.position {
@@ -346,31 +351,39 @@ impl Loaded {
                     sizes.insert(id.0, size);
                 }
             }
-            Ok(patch.metadata.clone())
+            (
+                prepared.parts,
+                prepared.hierarchy,
+                prepared.patch.metadata,
+                prepared.notes,
+            )
+        } else {
+            let mut parts = create_engine(registry, config);
+            let name = if let Some(n) = generated {
+                layout::generate(&mut parts.controller, n).map_err(|e| format!("generate failed: {e}"))?;
+                layout::generated_layout(&parts.controller, &mut positions);
+                format!("Generated ({n} modules)")
+            } else {
+                "Untitled".to_owned()
+            };
+            (
+                parts,
+                Hierarchy::flat(),
+                Metadata {
+                    name,
+                    ..Metadata::default()
+                },
+                Vec::new(),
+            )
         };
-        let named = |name: String| Metadata {
-            name,
-            ..Metadata::default()
-        };
-        let fresh = matches!(source, Source::Empty);
-        let (info, file, stamp) = match source {
-            Source::Generated(n) => {
-                layout::generate(&mut controller, n).map_err(|e| format!("generate failed: {e}"))?;
-                layout::generated_layout(&controller, &mut positions);
-                (named(format!("Generated ({n} modules)")), None, None)
-            }
-            Source::File(path) => {
-                // Stamped before reading: a change after this shows as a change.
-                let stamp = recovery::Stamp::of(path);
-                let patch = crate::patch_file::load(path).map_err(|e| e.to_string())?;
-                let info = load(patch, &mut controller)?;
-                (info, Some(path.to_path_buf()), stamp)
-            }
-            Source::Recovered(patch) => (load(*patch, &mut controller)?, None, None),
-            Source::Empty => (named("Untitled".to_string()), None, None),
-        };
+        let EngineParts {
+            mut controller,
+            engine,
+            midi,
+            telemetry,
+        } = parts;
         // Every patch has one Transport (clock.md). A loaded file gets one
-        // in `load_into`; a new or generated patch gets it here.
+        // during preparation. A new or generated patch gets it here.
         hierarchy.adopt(controller.graph());
         if controller.transport_module().is_none()
             && let Some(descriptor) = controller.registry().transport()
