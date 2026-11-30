@@ -2,8 +2,9 @@
 # rule). Each line names a file still allowed size literals when #942
 # landed: the issue that empties it, the file, and how many literals it
 # holds (size calls, struct fields named for a size, and number constants
-# not on the behaviour list; in style.rs, every number). Colours have no
-# entry: none is left outside the definition.
+# not on the behaviour list). `style.rs` holds no number since #948, so it
+# has no entry. Colours have no entry: none is left outside the
+# definition.
 #
 # The literal test fails unless each count is exact, so a change that
 # removes literals lowers its entry in the same change, and an entry at 0

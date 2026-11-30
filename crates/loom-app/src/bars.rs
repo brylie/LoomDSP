@@ -137,7 +137,11 @@ impl App {
         let mut items = vec![item(
             "patch",
             "stats/patch",
-            format!("{} modules, {} cables", graph.len(), graph.cables().count()),
+            format!(
+                "{}, {}",
+                counted(graph.len(), "module", "modules"),
+                counted(graph.cables().count(), "cable", "cables")
+            ),
             None,
             Kind::Text,
         )];
@@ -283,3 +287,9 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+
+/// `count` with its noun, singular for one: "1 module", "0 cables",
+/// "2 cables".
+pub(crate) fn counted(count: usize, one: &str, many: &str) -> String {
+    format!("{count} {}", if count == 1 { one } else { many })
+}

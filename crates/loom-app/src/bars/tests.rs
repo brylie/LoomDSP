@@ -30,9 +30,15 @@ fn the_bar_follows_the_app() {
     let mut app = crate::tests::app();
     let patch = |app: &crate::App| app.bars_model().items[0].text.clone();
     let before = app.session.controller.graph().len();
-    assert_eq!(patch(&app), format!("{before} modules, 0 cables"));
+    assert_eq!(
+        patch(&app),
+        format!("{}, 0 cables", super::counted(before, "module", "modules"))
+    );
     let _ = app.session.controller.add_module("loom.filter.svf").unwrap();
-    assert_eq!(patch(&app), format!("{} modules, 0 cables", before + 1));
+    assert_eq!(
+        patch(&app),
+        format!("{}, 0 cables", super::counted(before + 1, "module", "modules"))
+    );
     assert!(!app.bars_model().items.iter().any(|item| item.name == "learning"));
 
     app.alerts.say("Saved");
@@ -68,4 +74,13 @@ fn the_developer_switches_show_with_the_tools() {
     if !app.measuring {
         assert_eq!(dev.frames, "redraws on change");
     }
+}
+
+/// A count says its noun in the singular for one and the plural otherwise:
+/// "1 module", not "1 modules" (producer UX review, 2026-11, item 12).
+#[test]
+fn a_count_of_one_is_singular() {
+    assert_eq!(super::counted(0, "cable", "cables"), "0 cables");
+    assert_eq!(super::counted(1, "module", "modules"), "1 module");
+    assert_eq!(super::counted(2, "module", "modules"), "2 modules");
 }

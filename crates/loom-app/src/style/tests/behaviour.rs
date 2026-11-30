@@ -186,11 +186,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "MIN_PIXELS_PER_STEP",
-        "how far a drag moves a stepped control one step: a gesture",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "ARROW_SHARE",
         "an arrow key's step: a gesture",
     ),

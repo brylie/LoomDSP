@@ -18,6 +18,13 @@ use loom_core::{EngineParts, ModuleId, ProbeId, ProbeKind};
 /// most a row between, where the two read as one control. Envelope's Level
 /// light shares the rows of the shape it reports (panels.md, Panel layout,
 /// rule 4; panel-widgets.md, Read-only shape preview).
+///
+/// The criterion first said no light may sit anywhere in a knob's column
+/// above it. That cannot hold for Envelope: its five knobs, each three
+/// columns wide, fill all 15 columns at row 7, so every place above them
+/// is in some knob's column. The rule is about a light directly above a
+/// knob reading as one control with it, so it checks just above (Brylie
+/// accepted the wording, 2026-11-30).
 #[test]
 fn no_light_sits_above_a_knob() {
     use loom_core::WidgetKind;
