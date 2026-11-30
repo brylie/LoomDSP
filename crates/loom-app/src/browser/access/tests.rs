@@ -1,5 +1,4 @@
 use super::*;
-use loom_core::Family;
 use loom_ui_core::UiId;
 
 /// A row called `name` with `mark`.
@@ -8,7 +7,7 @@ fn row(name: &str, mark: &'static str) -> BrowserRow {
         id: UiId::panel("browser"),
         name: name.to_string(),
         mark,
-        family: Family::Interface,
+        icon: None,
         library: false,
         description: String::new(),
         key: String::new(),

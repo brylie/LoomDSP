@@ -24,6 +24,10 @@ pub struct Model {
     pub category: &'static str,
     /// The module's family (ADR-0029).
     pub family: &'static str,
+    /// The family's icon (`icons.<name>`), drawn before the family word;
+    /// empty for a page with no family.
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub icon: &'static str,
     pub description: &'static str,
     pub inputs: Vec<Entry>,
     pub outputs: Vec<Entry>,
@@ -114,6 +118,7 @@ impl Help {
             name: d.name,
             category: d.category,
             family: d.family.label(),
+            icon: d.family.icon(),
             description: d.description,
             inputs: d.inputs.iter().map(|p| port(p, true)).collect(),
             outputs: d.outputs.iter().map(|p| port(p, false)).collect(),
@@ -157,6 +162,7 @@ impl Help {
             name: role.name,
             category: "Slot role",
             family: "",
+            icon: "",
             description: role.description,
             inputs: role.inputs.iter().map(port).collect(),
             outputs: role.outputs.iter().map(port).collect(),
@@ -199,6 +205,7 @@ impl Help {
             name: "Keyboard shortcuts",
             category: "",
             family: "",
+            icon: "",
             description: "",
             inputs: Vec::new(),
             outputs: Vec::new(),

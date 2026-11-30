@@ -24,16 +24,14 @@ fn quiet_text_meets_contrast() {
 
 /// Marks that identify a control are readable on both panels and cards.
 #[test]
-fn active_control_marks_and_family_tints_meet_contrast() {
+fn active_control_marks_and_family_icons_meet_contrast() {
     use loom_style::measure::contrast_ratio;
     let canvas = loom_style::DARK;
     for fill in [super::PANEL_FILL, super::RAISED] {
-        for family in loom_core::Family::ALL {
-            assert!(
-                contrast_ratio(crate::browser::family_swatch(family), fill) >= loom_style::floors::MARK_CONTRAST,
-                "{family:?}"
-            );
-        }
+        assert!(
+            contrast_ratio(super::ICON_COLOUR, fill) >= loom_style::floors::MARK_CONTRAST,
+            "the family icon on {fill:?}"
+        );
     }
     for (mark, fill) in [
         (canvas.surfaces.tile_edge, canvas.surfaces.canvas),

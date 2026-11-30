@@ -393,3 +393,71 @@ fn enter_while_composing_confirms_the_text_and_picks_nothing() {
     assert_eq!(model(&ui).query, "か");
     assert!(ui.app().overlays.browser().is_some());
 }
+
+/// Each module row shows its family's icon, 12 px in the icon colour,
+/// before its name, and the family word after it, with no swatch; a
+/// library row shows the sub-patch's icon. Each row's accessible name
+/// includes the family word, and the icon adds no node (module-browser.md,
+/// criterion 127; visual-system.md, Family icons).
+#[test]
+fn each_row_shows_its_family_icon_and_word() {
+    let mut ui = with_library();
+    ui.send(crate::Message::Browser(Message::Query(String::new())));
+    let _ = ui.redraw();
+    let rows = model(&ui).rows.clone();
+    for row in rows
+        .iter()
+        .filter(|row| !row.library && row.mark != super::super::BUILTIN_MARK)
+    {
+        if row.mark == super::super::SLOT_MARK {
+            assert_eq!(row.icon, None, "a slot has no family");
+            continue;
+        }
+        let family = loom_core::Family::ALL
+            .into_iter()
+            .find(|family| family.label() == row.mark)
+            .unwrap_or_else(|| panic!("{} names a family", row.name));
+        assert_eq!(row.icon, Some(family.icon()), "{}", row.name);
+    }
+    let pad = rows.iter().find(|row| row.library).expect("a library row");
+    assert_eq!(pad.icon, Some(crate::scene::SUB_PATCH_ICON));
+
+    let painted = ui.painted(loom_ui::Layer::Overlays);
+    let icons: Vec<_> = painted
+        .iter()
+        .filter_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) => Some(*run),
+            _ => None,
+        })
+        .collect();
+    assert!(!icons.is_empty(), "the rows paint their icons");
+    for icon in &icons {
+        assert_eq!(icon.colour, crate::style::ICON_COLOUR);
+        assert_eq!(icon.rect.width, crate::style::ICON_ROW);
+    }
+    // The SVF's row: the icon before the name, the word after it.
+    ui.typewrite("svf");
+    let _ = ui.redraw();
+    let svf = model(&ui)
+        .rows
+        .iter()
+        .find(|row| row.name == "SVF")
+        .expect("the SVF row")
+        .id
+        .clone();
+    let row = ui.runtime().shown_bounds(&svf).expect("the SVF row shows");
+    let icon = ui
+        .painted(loom_ui::Layer::Overlays)
+        .into_iter()
+        .find_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) if row.contains(run.rect.center()) => Some(run),
+            _ => None,
+        })
+        .expect("the SVF row's icon");
+    let name = ui.text("SVF").expect("the name");
+    assert!(icon.rect.x + icon.rect.width <= name.x, "before the name");
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&svf);
+    assert_eq!(node.name(), Some("SVF, Filters and effects"));
+    assert!(node.children().is_empty(), "the icon adds no node");
+}

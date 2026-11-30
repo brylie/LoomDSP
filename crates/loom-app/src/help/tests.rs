@@ -769,3 +769,35 @@ fn the_help_key_follows_the_layout() {
         assert!(ui.app().overlays.help.is_none(), "{modifiers:?}: no help");
     }
 }
+
+/// Help's family line starts with the family's icon, 12 px, before the
+/// family word, and the icon adds no node: the line's text is what a
+/// screen reader reads (help-pages.md, Help in the app; criterion 107).
+#[test]
+fn helps_family_line_starts_with_its_icon() {
+    let mut ui = Ui::open("subtractive.ron");
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    ui.tap(Key::F1, Modifiers::NONE);
+    let help = ui.app().ui_snapshot().help.expect("help is open");
+    assert_eq!(help.icon, loom_core::Family::FiltersAndEffects.icon());
+    let line = format!("{} · {} · {}", help.family, help.category, help.id);
+    let text = ui.text(&line).expect("the family line");
+    let icon = ui
+        .painted(loom_ui::Layer::Overlays)
+        .into_iter()
+        .find_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) => Some(run),
+            _ => None,
+        })
+        .expect("the family icon");
+    assert_eq!(icon.rect.width, crate::style::ICON_ROW);
+    assert!(icon.rect.x + icon.rect.width <= text.x, "before the family word");
+    assert!((icon.rect.center().y - text.center().y).abs() < 4.0, "on its line");
+    let tree = ui.a11y_tree();
+    let summary = tree.node_by_id(&super::panel::body_id().with("summary"));
+    assert!(
+        summary
+            .value()
+            .is_some_and(|value| value.starts_with("Filters and effects"))
+    );
+}
