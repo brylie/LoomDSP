@@ -359,8 +359,7 @@ fn window_text_meets_wcag_minimum_contrast() {
     let pairs = [
         ("theme text on background", crate::style::TEXT),
         ("quiet text on background", crate::style::QUIET),
-        ("warning text on background", crate::style::WARNING_TEXT),
-        ("alarm text on background", crate::style::ERROR_TEXT),
+        ("warning and alarm text on background", crate::style::ERROR_TEXT),
     ];
     for (name, text) in pairs {
         let ratio = loom_style::measure::contrast_ratio(text, crate::style::PANEL_FILL);

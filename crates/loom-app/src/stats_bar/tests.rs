@@ -688,3 +688,151 @@ fn a_new_reading_leaves_the_bar_model_alone() {
         "within its sample"
     );
 }
+
+/// A fake host that plays, so the bar shows its load and dropouts. The
+/// folder holds the preferences file and goes with the test.
+fn playing(name: &str) -> (crate::recovery::tests::TempDir, Ui) {
+    use crate::devices::fake::{self, Fake};
+    let dir = crate::recovery::tests::TempDir::new(name);
+    let fake = std::rc::Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
+    let args = crate::Args {
+        no_audio: false,
+        no_recovery: true,
+        devices: crate::devices::Options {
+            preferences: Some(dir.join(crate::preferences::FILE_NAME)),
+            ..crate::devices::Options::default()
+        },
+        ..crate::tests::app_args()
+    };
+    let app = crate::App::boot_with(args, std::rc::Rc::new(fake::Shared(fake.clone())));
+    assert!(app.session.engine.stream.is_playing(), "the fake device plays");
+    (dir, Ui::with_app(app))
+}
+
+/// The watcher's reading of `load`, latest and highest.
+fn load_reading(load: f64) -> Message {
+    Message::Audio(crate::audio_watch::Event::Stats {
+        dropouts: 0,
+        at: std::time::Instant::now(),
+        peak: load,
+        max: load,
+        silenced: false,
+        clipped: false,
+    })
+}
+
+/// Load at Warning (75%) and at Alarm (95%) share the error colour and
+/// differ by more than colour: the Alarm is bold, and each one's value
+/// ends with its severity in a word, "high" or "overloaded"; below 70% the
+/// load is plain, with no word (visual-system.md, Status bar).
+#[test]
+fn the_loads_warning_and_alarm_differ_by_more_than_colour() {
+    let (_dir, mut ui) = playing("stats-severity");
+    let red = crate::snapshot::colour_text(style::ERROR_TEXT);
+    for (load, severity, bold, word) in [
+        (0.75, alerts::Severity::Warning, false, "high"),
+        (0.95, alerts::Severity::Alarm, true, "overloaded"),
+    ] {
+        ui.send(load_reading(load));
+        ui.redraw();
+        let snapshot = ui.app().ui_snapshot();
+        let item = snapshot
+            .stats_items
+            .iter()
+            .find(|item| item.name == "load")
+            .expect("the load");
+        assert_eq!(item.severity, Some(severity), "at {load}");
+        assert_eq!(item.colour.as_deref(), Some(red.as_str()), "at {load}");
+        assert_eq!((item.bold, item.word), (bold, Some(word)), "at {load}");
+        let tree = ui.a11y_tree();
+        let value = tree
+            .node_by_id(&stats_id().with("load"))
+            .value()
+            .unwrap_or_default()
+            .to_string();
+        assert!(
+            value.starts_with("load ") && value.ends_with(&format!(", {word}")),
+            "{value}"
+        );
+    }
+    ui.send(load_reading(0.3));
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let item = snapshot
+        .stats_items
+        .iter()
+        .find(|item| item.name == "load")
+        .expect("the load");
+    assert_eq!((item.bold, item.word), (false, None), "plain below its Warning");
+    let tree = ui.a11y_tree();
+    let value = tree
+        .node_by_id(&stats_id().with("load"))
+        .value()
+        .unwrap_or_default()
+        .to_string();
+    assert!(!value.contains(", high") && !value.contains(", overloaded"), "{value}");
+}
+
+/// Output clipping is a warning and silenced bad samples an alarm: both in
+/// the error colour, the alarm bold, and each one's value ends with its
+/// word (visual-system.md, Status bar).
+#[test]
+fn the_output_warnings_say_their_severity() {
+    let (_dir, mut ui) = playing("stats-output");
+    ui.send(Message::Audio(crate::audio_watch::Event::Stats {
+        dropouts: 0,
+        at: std::time::Instant::now(),
+        peak: 0.1,
+        max: 0.1,
+        silenced: true,
+        clipped: true,
+    }));
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    let find = |name: &str| snapshot.stats_items.iter().find(|item| item.name == name).cloned();
+    let clipped = find("clipped").expect("clipping shows");
+    let silenced = find("silenced").expect("silencing shows");
+    assert_eq!((clipped.bold, clipped.word), (false, Some("warning")));
+    assert_eq!((silenced.bold, silenced.word), (true, Some("alarm")));
+    let tree = ui.a11y_tree();
+    for (name, word) in [("clipped", "warning"), ("silenced", "alarm")] {
+        let value = tree
+            .node_by_id(&stats_id().with(name))
+            .value()
+            .unwrap_or_default()
+            .to_string();
+        assert!(value.ends_with(&format!(", {word}")), "{name}: {value}");
+    }
+}
+
+/// A warning in the status line reads `Warning:` and an error `Error:`,
+/// both in the error colour, and only the error's word is bold; no status
+/// text is orange (visual-system.md, Status messages; F2).
+#[test]
+fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
+    let red = crate::snapshot::colour_text(style::ERROR_TEXT);
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().alerts.warn("the cable was refused");
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    assert_eq!(snapshot.status_look.colour, red);
+    assert_eq!(snapshot.status_look.bold, None, "a warning's word is regular");
+    assert!(
+        ui.painted_texts(loom_ui::Layer::Panels)
+            .iter()
+            .any(|(text, _)| text.starts_with("Warning: "))
+    );
+    ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
+    ui.redraw();
+    let snapshot = ui.app().ui_snapshot();
+    assert_eq!(snapshot.status_look.colour, red);
+    assert_eq!(snapshot.status_look.bold, Some("Error:"));
+    let orange = crate::snapshot::colour_text(style::ACCENT);
+    assert!(
+        snapshot
+            .stats_items
+            .iter()
+            .all(|item| item.colour.as_deref() != Some(orange.as_str()))
+    );
+    assert_ne!(snapshot.status_look.colour, orange);
+}

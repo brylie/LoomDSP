@@ -681,7 +681,9 @@ impl Ui {
         self.painted(layer)
             .iter()
             .filter_map(|painted| match painted {
-                Painted::Text { text, run } => {
+                // A run of rich text, such as an error's line with its bold
+                // word, is one text too.
+                Painted::Text { text, run } | Painted::Spans { text, run, .. } => {
                     let (w, h) = (run.bounds.width, run.bounds.height);
                     let x = match run.align {
                         Align::Left => run.anchor.x,

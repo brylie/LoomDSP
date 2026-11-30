@@ -1661,6 +1661,8 @@ fn a_new_order_of_panels_is_sent() {
 #[derive(Default)]
 struct Reading {
     hidden: bool,
+    /// Words heard after the reading, which the bar does not show.
+    suffix: Option<&'static str>,
 }
 
 impl App for Reading {
@@ -1683,14 +1685,24 @@ impl App for Reading {
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::Access;
         use crate::element::Element;
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.hidden, |&hidden| {
-            if hidden {
-                return Element::text("nothing", crate::layout::tests::STYLE);
-            }
-            Element::live_text("load 999%", crate::layout::tests::STYLE)
-                .key("load")
-                .access(Access::label("load 999%").live())
-        });
+        view.panel_with(
+            UiId::panel("bar"),
+            Layer::Panels,
+            &(self.hidden, self.suffix),
+            |&(hidden, suffix)| {
+                if hidden {
+                    return Element::text("nothing", crate::layout::tests::STYLE);
+                }
+                let access = Access::label("load 999%").live();
+                let access = match suffix {
+                    Some(words) => access.value_suffix(words),
+                    None => access,
+                };
+                Element::live_text("load 999%", crate::layout::tests::STYLE)
+                    .key("load")
+                    .access(access)
+            },
+        );
     }
 
     fn window(&self) -> crate::app::WindowSpec {
@@ -1748,6 +1760,39 @@ fn a_live_text_reads_the_table_and_rebuilds_nothing() {
     harness.step(DriverEvent::Woken);
     assert_eq!(values(&mut harness), ["load 4%"], "and goes when the cap ends");
     assert_eq!(harness.runtime().counts().panels_changed, changed);
+}
+
+/// A live text's node can carry words after its reading that the screen
+/// does not show, such as a severity the bar marks by weight: the node's
+/// value is the reading and the words, and a new reading keeps them.
+#[test]
+fn a_live_texts_value_carries_its_suffix() {
+    let mut harness = Harness::new(
+        Reading {
+            hidden: false,
+            suffix: Some(", high"),
+        },
+        WindowState::new(Size::new(400.0, 300.0)),
+        Instant::now(),
+    );
+    let mono = &mut crate::layout::tests::Mono::default();
+    harness.step(DriverEvent::Accessibility(crate::AccessEvent::Activated));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let _ = harness.driver_mut().take_accessibility_changes();
+    let load = harness.node_id(&UiId::panel("bar").with("load"));
+    harness.send(Some(78));
+    harness.lay_out(mono);
+    harness.step(DriverEvent::Woken);
+    let values: Vec<String> = harness
+        .driver_mut()
+        .take_accessibility_changes()
+        .iter()
+        .flat_map(|update| update.nodes.iter())
+        .filter(|(id, _)| *id == load)
+        .filter_map(|(_, node)| node.value().map(str::to_owned))
+        .collect();
+    assert_eq!(values, ["load 78%, high"]);
 }
 
 /// Before the app writes a reading, a live text shows nothing and its node

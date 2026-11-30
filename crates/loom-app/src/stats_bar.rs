@@ -151,22 +151,40 @@ fn stats(bar: &Bar) -> Element {
 /// One fixed item: its text in its tone, with its hover text. A warning is
 /// a status, so a screen reader announces it; the rest are labels.
 fn item(item: &Item) -> Element {
+    // Its severity in a word, after its value, so a reading at Warning and
+    // one at Alarm differ by more than colour (visual-system.md, Status
+    // bar).
+    let suffix = item.severity_word().map(|word| format!(", {word}"));
+    let heard = format!("{}{}", item.text, suffix.as_deref().unwrap_or_default());
     let access = match item.kind {
-        Kind::Alert => Access::new(Role::Status, "").value(Value::Text(item.text.clone())),
-        Kind::Text => Access::label(item.text.clone()),
+        Kind::Alert => Access::new(Role::Status, "").value(Value::Text(heard)),
+        Kind::Text => Access::label(heard),
         // The load and the dropouts move while audio plays: a screen reader
         // hears them at most every 250 ms (ui-layer.md, section 7, rule 7).
-        Kind::Live => Access::label(item.text.clone()).live(),
+        // Their words are the live value table's, and the severity follows
+        // them.
+        Kind::Live => {
+            let access = Access::label(item.text.clone()).live();
+            match suffix {
+                Some(words) => access.value_suffix(words),
+                None => access,
+            }
+        }
+    };
+    let set = if item.bold() {
+        style::BODY_BOLD_TEXT
+    } else {
+        style::BODY_TEXT
     };
     // A live item's text is its sample, and its words the live value
     // table's.
     let text = if item.kind == Kind::Live {
-        Element::live_text(item.text.clone(), style::BODY_TEXT)
+        Element::live_text(item.text.clone(), set)
     } else {
-        Element::text(item.text.clone(), style::BODY_TEXT)
+        Element::text(item.text.clone(), set)
     };
     let text = match item.tone {
-        Some(severity) => text.colour(tone(severity)),
+        Some(severity) => text.colour(tone_colour(severity)),
         None => text,
     };
     let text = text.key(item.name).access(access);
@@ -190,7 +208,7 @@ fn field(field: &Field, key: &str) -> Element {
     // A width of 0 at least, so a long message shrinks and is cut, rather
     // than pushing the fixed items out of the bar
     // (a flex item never shrinks below its content by default).
-    let words = Element::row([Element::text(field.shown.clone(), style::BODY_TEXT).colour(tone(field.severity))])
+    let words = Element::row([status_words(field)])
         .width(Length::FILL)
         .min_width(0.0)
         .align_x(Align::End)
@@ -249,12 +267,41 @@ fn switch(bar: &Bar, key: &str, label: &str, on: bool) -> Element {
         )
 }
 
-/// The bar's colour for a warning level, as the window drew it.
-fn tone(severity: alerts::Severity) -> Color {
+/// The bar's colour for a warning level: the quiet text below it, and one
+/// colour for a warning and an alarm, which their words, an alarm's bold,
+/// and from #944 a triangle tell apart (visual-system.md, Status
+/// messages).
+pub(crate) fn tone_colour(severity: alerts::Severity) -> Color {
     match severity {
         alerts::Severity::Normal => crate::style::QUIET,
-        alerts::Severity::Warning => crate::style::WARNING_TEXT,
-        alerts::Severity::Alarm => crate::style::ERROR_TEXT,
+        alerts::Severity::Warning | alerts::Severity::Alarm => crate::style::ERROR_TEXT,
+    }
+}
+
+/// The word an error's line starts with, which it shows in bold.
+const ERROR_WORD: &str = "Error:";
+
+/// The word a status line of `severity` showing `shown` draws in bold:
+/// an error's `Error:`, and none for a warning or info.
+pub(crate) fn bold_word(severity: alerts::Severity, shown: &str) -> Option<&'static str> {
+    (severity == alerts::Severity::Alarm && shown.starts_with(ERROR_WORD)).then_some(ERROR_WORD)
+}
+
+/// A status line's words, in its tone, on one line: an error's `Error:` in
+/// bold and the rest regular, a warning's `Warning:` and the rest regular.
+fn status_words(field: &Field) -> Element {
+    let colour = tone_colour(field.severity);
+    match field.shown.strip_prefix(ERROR_WORD) {
+        Some(rest) if bold_word(field.severity, &field.shown).is_some() => Element::rich(
+            [
+                loom_ui::Inline::new(ERROR_WORD).bold(),
+                loom_ui::Inline::new(rest.to_string()),
+            ],
+            style::BODY_TEXT,
+        )
+        .one_line()
+        .colour(colour),
+        _ => Element::text(field.shown.clone(), style::BODY_TEXT).colour(colour),
     }
 }
 

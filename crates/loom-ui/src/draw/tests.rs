@@ -940,3 +940,31 @@ fn a_slider_paints_its_ghost_mark_where_the_thumb_would_be() {
     // The thumb's centre travels from 7 to 193: at 0.75 it is at 146.5.
     assert!((ring.rect.x + 5.0 - 146.5).abs() < 1e-3, "{:?}", ring.rect);
 }
+
+/// A text made from pieces and kept on one line paints each piece's look,
+/// a bold word and the plain words after it, as one run that does not
+/// wrap, so a box narrower than it cuts it as a plain text is cut.
+#[test]
+fn a_one_line_rich_text_paints_its_bold_run_unwrapped() {
+    let line = Element::rich(
+        [
+            crate::Inline::new("Error:").bold(),
+            crate::Inline::new(" the patch did not save"),
+        ],
+        STYLE,
+    )
+    .one_line();
+    let painted = painted(Element::column([line]).width(Length::FILL), Point::ORIGIN);
+    let (text, spans, run) = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Spans { text, spans, run } => Some((text.clone(), spans.clone(), *run)),
+            _ => None,
+        })
+        .expect("a run of spans");
+    assert_eq!(text, "Error: the patch did not save");
+    assert!(!run.wrap, "one line");
+    assert_eq!(spans[0].len, "Error:".len());
+    assert_eq!(spans[0].weight, loom_ui_core::Weight::Bold);
+    assert_eq!(spans[1].weight, loom_ui_core::Weight::Regular);
+}

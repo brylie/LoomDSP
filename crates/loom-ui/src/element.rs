@@ -1062,6 +1062,19 @@ impl Element {
         self
     }
 
+    /// For a text made from pieces ([`Element::rich`]): keeps it on one
+    /// line, as [`Element::text`] is, so a box narrower than it cuts it
+    /// rather than breaking its lines, while each piece keeps its own look,
+    /// such as a bold word at its start. On any other element it does
+    /// nothing.
+    #[must_use]
+    pub fn one_line(mut self) -> Self {
+        if let Kind::Text { wrap, .. } = &mut self.kind {
+            *wrap = false;
+        }
+        self
+    }
+
     /// Draws a box of `colour` over its bounds, under its children.
     pub fn background(mut self, colour: Color) -> Self {
         self.look.background = Some(colour);

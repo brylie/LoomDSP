@@ -130,6 +130,14 @@ pub const BODY_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     weight: loom_ui_core::Weight::Regular,
 };
 
+/// [`BODY`] text in bold, for `loom-ui` elements: a status bar item at its
+/// alarm, which differs from a warning by more than colour.
+pub const BODY_BOLD_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
+    size: BODY,
+    line_height: LINE_HEIGHT,
+    weight: loom_ui_core::Weight::Bold,
+};
+
 /// [`SMALL`] text, for `loom-ui` elements: details and IDs.
 pub const SMALL_TEXT: loom_ui_core::TextStyle = loom_ui_core::TextStyle {
     size: SMALL,
@@ -328,9 +336,9 @@ pub const SLIDER: loom_ui::SliderLook = loom_ui::SliderLook {
     ghost_border: DARK.chrome.slider.ghost_border,
 };
 
-/// Status bar text for a warning, with the word `Warning:` beside it.
-pub const WARNING_TEXT: loom_ui_core::Color = DARK.chrome.warning_text;
-/// Status bar text for an error, with the word `Error:` beside it.
+/// Status bar text for a warning and for an error, which the word
+/// `Warning:` or `Error:`, an error's bold, and from #944 a triangle tell
+/// apart, never the colour alone (visual-system.md, Status messages).
 pub const ERROR_TEXT: loom_ui_core::Color = DARK.chrome.error_text;
 
 /// A button role's look in one state: its fill, or none, and its text

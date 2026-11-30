@@ -18,10 +18,9 @@ crate::group! {
         raised: Colour,
         /// Rules and the borders of floating panels.
         edge: Colour,
-        /// An error's text in the status bar, and a refused field's outline.
+        /// A warning's and an error's text in the status bar, which their
+        /// words and weights tell apart, and a refused field's outline.
         error_text: Colour,
-        /// A warning's text in the status bar, until #948.
-        warning_text: Colour,
         /// The wash over the window behind a dialog.
         scrim: Colour,
         /// Help's darker backdrop.

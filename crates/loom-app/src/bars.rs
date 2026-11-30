@@ -49,6 +49,30 @@ pub(crate) struct Field {
     pub dismiss: Option<alerts::Cause>,
 }
 
+impl Item {
+    /// The word that names its severity, which its accessible value ends
+    /// with, since the bar shows the severity by colour and weight (and
+    /// from #944 a triangle), never by colour alone: the load "high" at
+    /// Warning and "overloaded" at Alarm, any other item "warning" or
+    /// "alarm"; none below its Warning threshold (visual-system.md, Status
+    /// bar, a fixed item's severity).
+    pub(crate) fn severity_word(&self) -> Option<&'static str> {
+        match (self.tone?, self.name) {
+            (alerts::Severity::Normal, _) => None,
+            (alerts::Severity::Warning, "load") => Some("high"),
+            (alerts::Severity::Alarm, "load") => Some("overloaded"),
+            (alerts::Severity::Warning, _) => Some("warning"),
+            (alerts::Severity::Alarm, _) => Some("alarm"),
+        }
+    }
+
+    /// True when it shows in bold: at Alarm, so an alarm differs from a
+    /// warning, which shares its colour, by more than colour.
+    pub(crate) fn bold(&self) -> bool {
+        self.tone == Some(alerts::Severity::Alarm)
+    }
+}
+
 impl Field {
     /// The hover text of the × that dismisses it.
     pub(crate) fn dismiss_hover(&self) -> &'static str {

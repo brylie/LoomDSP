@@ -465,7 +465,11 @@ impl Window {
                 // now, as its paint reads them (section 3, rule 7). Before
                 // the app writes one it has none, never its sample.
                 if record.layout.text(index).is_some_and(|text| text.live) {
-                    node.set_value(self.live.text(id).unwrap_or(""));
+                    let value = self.live.text(id).unwrap_or("");
+                    match access.suffix() {
+                        Some(words) if !value.is_empty() => node.set_value(format!("{value}{words}")),
+                        _ => node.set_value(value),
+                    }
                 }
                 // Only a node the tree holds (section 7, rule 13's rule
                 // for relations).

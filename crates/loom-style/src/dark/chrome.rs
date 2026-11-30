@@ -18,7 +18,6 @@ pub(crate) const CHROME: Chrome = Chrome {
     raised: Color::rgb(0.224_145_3, 0.238_989_3, 0.284_014_14),
     edge: Color::rgb(0.272_034_94, 0.290_621_07, 0.347_204_1),
     error_text: hex(0xEB6B6B),
-    warning_text: hex(0xF5A623),
     scrim: Color::rgba(0.0, 0.0, 0.0, 0.4),
     help_scrim: Color::rgba(0.0, 0.0, 0.0, 0.55),
     text_selection: hex(0x7A5520),
