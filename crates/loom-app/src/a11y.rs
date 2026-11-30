@@ -277,7 +277,7 @@ impl crate::App {
                 let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
                     || crate::surface::is_inert(hierarchy, tile.id, index);
                 let kind = if !control {
-                    tree::WidgetKey::Display
+                    tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
                 } else if on_module {
                     tree::WidgetKey::Param
                 } else {

@@ -34,6 +34,19 @@ fn names_find_parameters_ports_then_lights_and_meters() {
     assert!(matches!(display, Part::Display(..)));
     assert_eq!(name(graph, h, display), Some(format!("{meter}:display:out")));
     assert_eq!(name(graph, h, out), Some(format!("{meter}:out")));
+    // The meter and its level history show the same output: the kind
+    // tells them apart, with no counter.
+    assert_eq!(find(graph, h, meter, "display:meter:out"), Ok(display));
+    let history = find(graph, h, meter, "display:level_history:out").unwrap();
+    assert!(
+        matches!(history, Part::Display(..)) && history != display,
+        "{history:?}"
+    );
+    assert_eq!(
+        name(graph, h, history),
+        Some(format!("{meter}:display:level_history:out"))
+    );
+    assert!(find(graph, h, meter, "display:meter:out:2").is_err(), "one meter only");
 
     let error = find(graph, h, env, "nonsense").unwrap_err();
     assert!(

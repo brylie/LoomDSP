@@ -63,8 +63,11 @@ pub(crate) enum WidgetKey {
     Param,
     /// A control on a sub-patch's surface.
     Exposed,
-    /// A widget that only shows a value: a light, a meter, a scope.
-    Display,
+    /// A widget that only shows a value: a light, a meter, a scope. It
+    /// carries its kind's word (`targets::display_word`), so a meter and
+    /// the level history beside it, which show the same output, have IDs
+    /// of their own.
+    Display(&'static str),
 }
 
 impl WidgetKey {
@@ -73,7 +76,7 @@ impl WidgetKey {
         match self {
             Self::Param => "param",
             Self::Exposed => "exposed",
-            Self::Display => "display",
+            Self::Display(_) => "display",
         }
     }
 }
@@ -198,12 +201,18 @@ impl WidgetIds {
         let mut ids: Vec<Option<UiId>> = Vec::new();
         for (kind, name) in widgets {
             let id = name.map(|name| {
-                let id = under.clone().with(kind.word()).with(name);
-                // Two widgets can show the same value, as a meter and its
-                // level history do. The later ones are counted, from 2.
+                let id = under.clone().with(kind.word());
+                let id = match kind {
+                    WidgetKey::Display(word) => id.with(word),
+                    WidgetKey::Param | WidgetKey::Exposed => id,
+                }
+                .with(name);
+                // Two widgets of one kind can show the same value, as two
+                // meters on one output would. The later ones are counted,
+                // from 2.
                 let earlier = ids.iter().flatten().filter(|other| other.is_under(&id)).count();
                 let id = if earlier == 0 { id } else { id.with(earlier as u64 + 1) };
-                if kind == WidgetKey::Display {
+                if matches!(kind, WidgetKey::Display(_)) {
                     self.live.insert(id.clone());
                 }
                 id
