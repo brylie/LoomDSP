@@ -876,7 +876,9 @@ fn body(words: &str, colour: Color) -> Element {
 pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
     let words = format!("Warning: {reason}");
     let colour = if raised { style::WARNING_TINT } else { danger };
-    small(&words, colour).access(Access::label(words))
+    // A status, so a screen reader says the reason as it appears, as it
+    // does the status bar's (ui-layer.md, section 7).
+    small(&words, colour).access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
 }
 
 /// A line of small text in `colour`, wrapping to the column.

@@ -415,3 +415,48 @@ fn no_draft_commits_nothing() {
     assert_eq!(ui.app().current_patch(), before);
     assert!(!ui.app().unsaved());
 }
+
+/// A refused value's reason is said in one place: while the field shows
+/// its warning line, a status a screen reader says as it appears, the
+/// status line says only "Not saved: Cutoff"; once the field is left and
+/// its line is gone, the status line carries the reason (visual-system.md,
+/// The inspector, a warning; review item 6).
+#[test]
+fn a_refused_values_reason_is_said_in_one_place() {
+    let mut ui = clean();
+    let field = type_draft(&mut ui, Draft::Value, Text::Bad);
+    ui.send(Message::File(FileAction::Save));
+    assert_refused(&mut ui, &field, Draft::Value);
+    let reason = ui
+        .app()
+        .session
+        .value_draft
+        .as_ref()
+        .and_then(|draft| draft.draft.error().map(str::to_string))
+        .expect("a reason");
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Not saved: Cutoff",
+        "no reason in the status line"
+    );
+    let warnings = |ui: &mut Ui| {
+        let tree = ui.a11y_tree();
+        tree.parts_under(&UiId::panel("inspector"))
+            .into_iter()
+            .filter(|id| tree.node_by_id(id).role() == accesskit::Role::Status)
+            .filter_map(|id| tree.node_by_id(&id).value().map(str::to_string))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        warnings(&mut ui),
+        vec![format!("Warning: {reason}")],
+        "the line is a status"
+    );
+
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.value_draft.is_none(), "leaving drops the bad text");
+    assert!(warnings(&mut ui).is_empty(), "the line is gone");
+    let status = ui.app().alerts.status().to_string();
+    assert!(status.ends_with(&reason), "the status line carries it now: {status}");
+}
