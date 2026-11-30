@@ -754,6 +754,23 @@ fn the_loads_warning_and_alarm_differ_by_more_than_colour() {
             value.starts_with("load ") && value.ends_with(&format!(", {word}")),
             "{value}"
         );
+        // What the bar paints: the load's run in bold at Alarm only.
+        let painted = ui
+            .painted(loom_ui::Layer::Panels)
+            .into_iter()
+            .find_map(|piece| match piece {
+                loom_ui::paint::testing::Painted::Text { text, run } if text.starts_with("load ") => {
+                    Some(run.style.weight)
+                }
+                _ => None,
+            })
+            .expect("the load is painted");
+        let want = if bold {
+            loom_ui_core::Weight::Bold
+        } else {
+            loom_ui_core::Weight::Regular
+        };
+        assert_eq!(painted, want, "at {load}");
     }
     ui.send(load_reading(0.3));
     ui.redraw();
