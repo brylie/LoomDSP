@@ -46,6 +46,8 @@ fn driver() -> ShellDriver<u32, NoServices> {
         }),
         access: None,
         window: None,
+        title: String::new(),
+        note: None,
         captures: Vec::new(),
         exit: false,
     }

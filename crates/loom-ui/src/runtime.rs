@@ -2555,7 +2555,10 @@ impl<A: App> Runtime<A> {
                 self.panels().cancel_capture();
                 redraw = self.end_pointer_holds();
             }
-            WindowEvent::Hidden(false) | WindowEvent::CloseRequested | WindowEvent::FileDropped(_) => {}
+            WindowEvent::Hidden(false)
+            | WindowEvent::CloseRequested
+            | WindowEvent::FileDropped(_)
+            | WindowEvent::Graphics(_) => {}
         }
         batch.extend(self.app.window_event(&event));
         redraw

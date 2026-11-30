@@ -486,6 +486,10 @@ enum Message {
     /// the status line, never shown as an empty clipboard (ui-layer.md,
     /// section 8, rule 2).
     FieldPasteRefused,
+    /// The window's graphics stopped, could not restart, or are back
+    /// (ui-layer.md, section 2, rule 12): said in the status line, kept
+    /// until a new device draws.
+    Graphics(loom_ui::Graphics),
     /// A runtime text field's copy or cut could not write the clipboard:
     /// said in the status line, and a cut kept its text.
     FieldCopyRefused,
@@ -645,6 +649,7 @@ impl Message {
                 // Only says a refused paste in the status line.
                 | Self::FieldPasteRefused
                 | Self::FieldCopyRefused
+                | Self::Graphics(_)
         )
     }
 
@@ -792,6 +797,8 @@ impl Message {
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
             | Self::FieldCopyRefused
+            // What the window's graphics did must be said whatever is open.
+            | Self::Graphics(_)
             // A copy or cut asked for before the question: what it was
             // asked for is already decided, as a dialog's answer is, and a
             // refusal must never pass silently.
@@ -1901,6 +1908,7 @@ impl App {
             Message::FieldPasteRefused => {
                 self.alerts.warn(crate::clipboard::COULD_NOT_READ.to_string());
             }
+            Message::Graphics(graphics) => self.graphics(graphics),
             Message::FieldCopyRefused => {
                 self.alerts.warn(crate::clipboard_write::COULD_NOT_WRITE.to_string());
             }
@@ -2220,6 +2228,7 @@ impl App {
             | Message::ControlFrame(_)
             | Message::FieldPasteRefused
             | Message::FieldCopyRefused
+            | Message::Graphics(_)
             | Message::ClipboardWritten { .. }
             | Message::WindowUnfocused
             | Message::PressedElsewhere

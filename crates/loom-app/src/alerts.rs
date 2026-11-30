@@ -5,6 +5,13 @@
 use serde::Serialize;
 use std::time::{Duration, Instant};
 
+/// The kept warning while a new graphics device is being made (ui-layer.md,
+/// section 2, rule 12).
+pub const GRAPHICS_RESTARTING: &str = "Graphics stopped and are restarting. The patch and audio keep playing.";
+
+/// The kept warning once a new graphics device could not be made.
+pub const GRAPHICS_FAILED: &str = "Graphics could not restart. The patch and audio keep playing; saving still works.";
+
 /// How long the dropout count stays red after it grows.
 pub const DROPOUT_ALARM: Duration = Duration::from_secs(10);
 
@@ -44,6 +51,10 @@ pub enum Cause {
     Autosave,
     /// A staged or refused commit. Clears when the graph reaches the engine.
     Commit,
+    /// The window's graphics device was lost. A kept warning with no
+    /// dismiss button: it clears when a new device draws its first frame
+    /// (ui-layer.md, section 2, rule 12).
+    Graphics,
     /// Anything else that lost the player's work.
     Other,
 }
@@ -230,7 +241,7 @@ impl Alerts {
             cause,
             severity,
             text,
-            dismissible: cause != Cause::AudioOutput,
+            dismissible: !matches!(cause, Cause::AudioOutput | Cause::Graphics),
         });
     }
 
@@ -259,9 +270,10 @@ impl Alerts {
         true
     }
 
-    /// The player pressed × on a kept error. A lost output has no ×.
+    /// The player pressed × on a kept error. A lost output and lost
+    /// graphics have no ×.
     pub fn dismiss(&mut self, cause: Cause) {
-        if cause != Cause::AudioOutput {
+        if !matches!(cause, Cause::AudioOutput | Cause::Graphics) {
             self.clear(cause);
         }
     }

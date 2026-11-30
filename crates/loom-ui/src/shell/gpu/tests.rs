@@ -34,7 +34,12 @@ fn the_alpha_mode_prefers_post_multiplied() {
 fn headless(format: wgpu::TextureFormat) -> Option<Device> {
     let adapter = pollster::block_on(instance().request_adapter(&adapter_options(None))).ok()?;
     let (device, queue) = request_device(&adapter).ok()?;
-    Some(Device { device, queue, format })
+    Some(Device {
+        device,
+        queue,
+        format,
+        generation: 0,
+    })
 }
 
 /// The capture reads four 8-bit channels in either order, and refuses
