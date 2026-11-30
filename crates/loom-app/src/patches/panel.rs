@@ -116,8 +116,8 @@ impl App {
             picked_border: crate::style::EDGE,
         };
         let panel = browser.panel(looks);
-        view.panel_with(backdrop_panel(), Layer::Overlays, &looks.scrim, backdrop);
-        view.panel_with(patches_id(), Layer::Overlays, &panel, build);
+        view.panel_with(backdrop_panel(), Layer::Overlays, looks.scrim, backdrop);
+        view.panel_with(patches_id(), Layer::Overlays, panel, build);
     }
 
     /// The message for a click on a part of Your patches: Close and the

@@ -220,7 +220,7 @@ impl App {
             title: format!("{}{}", if self.unsaved() { "* " } else { "" }, self.patch_name()),
             rule: crate::style::EDGE,
         };
-        view.panel_with(toolbar_id(), Layer::Panels, &panel, toolbar);
+        view.panel_with(toolbar_id(), Layer::Panels, panel, toolbar);
     }
 
     /// The toolbar's focus stops in the order Tab meets them: its turned-on

@@ -36,7 +36,7 @@ fn form(view: &mut View) {
         return;
     }
     let text = TEXT.with(|text| text.borrow().clone());
-    view.panel_with(UiId::panel("test-form"), Layer::Overlays, &text, |text| {
+    view.panel_with(UiId::panel("test-form"), Layer::Overlays, text, |text| {
         let field = |key: &str, label: &str, value: &str| {
             Element::field(value.to_string(), crate::style::BODY_TEXT, crate::style::CARET_MARGIN)
                 .key(key)
@@ -229,4 +229,17 @@ fn a_refused_paste_is_said_in_the_status_line_for_any_field() {
     assert!(matches!(message, Message::FieldPasteRefused), "{message:?}");
     let _ = app.send(message);
     assert_eq!(app.alerts.status(), crate::clipboard::COULD_NOT_READ);
+}
+
+/// A runtime field's copy or cut that could not write the clipboard is
+/// said in the status line, for any field (ui-layer.md, section 8, rule 2).
+#[test]
+fn a_refused_copy_is_said_in_the_status_line_for_any_field() {
+    let mut app = crate::ui_test::open_app("subtractive.ron");
+    let message = app
+        .field_message(&UiId::panel("any").with("field"), &FieldEvent::CopyRefused)
+        .expect("a refused copy has a message");
+    assert!(matches!(message, Message::FieldCopyRefused), "{message:?}");
+    let _ = app.send(message);
+    assert_eq!(app.alerts.status(), crate::clipboard_write::COULD_NOT_WRITE);
 }

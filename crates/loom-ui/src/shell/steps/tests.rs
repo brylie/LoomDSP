@@ -397,3 +397,21 @@ fn the_loop_waits_as_the_pacing_says() {
     assert_eq!(control_flow(Wait::Until(at)), ControlFlow::WaitUntil(at));
     assert_eq!(control_flow(Wait::Poll), ControlFlow::Poll);
 }
+
+/// While a lost device waits for its next try, the loop wakes for it: a
+/// sleep becomes a wait until the try, a nearer deadline still comes
+/// first, and polling stays polling.
+#[test]
+fn the_loop_wakes_for_a_retry() {
+    let now = std::time::Instant::now();
+    let try_at = now + std::time::Duration::from_secs(2);
+    let sooner = now + std::time::Duration::from_secs(1);
+    assert_eq!(wait_for_retry(Wait::Sleep, Some(try_at)), Wait::Until(try_at));
+    assert_eq!(wait_for_retry(Wait::Until(sooner), Some(try_at)), Wait::Until(sooner));
+    assert_eq!(
+        wait_for_retry(Wait::Until(try_at + std::time::Duration::from_secs(1)), Some(try_at)),
+        Wait::Until(try_at)
+    );
+    assert_eq!(wait_for_retry(Wait::Poll, Some(try_at)), Wait::Poll);
+    assert_eq!(wait_for_retry(Wait::Sleep, None), Wait::Sleep);
+}

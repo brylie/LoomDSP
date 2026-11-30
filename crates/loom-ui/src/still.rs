@@ -16,7 +16,7 @@ impl Still {
     /// Lays out `view`'s panels in a window of `size`, with `text` for text.
     pub fn new(view: &View, size: Size, text: &mut dyn TextMeasure) -> Self {
         let mut window = Window::default();
-        window.sync(view.built(None));
+        window.sync(view.built(&view.changes(None)));
         window.lay_out(size, text);
         Self { window }
     }

@@ -93,7 +93,7 @@ impl App for Waves {
 
     fn view(&self, view: &mut View) {
         let shape = (self.width.to_bits(), self.gap.to_bits());
-        view.panel_with(UiId::panel("main"), Layer::Panels, &shape, |(width, gap)| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, shape, |(width, gap)| {
             Element::column([
                 Element::space(Length::Fixed(10.0), Length::Fixed(f32::from_bits(*gap))),
                 Element::custom(WAVE)

@@ -48,12 +48,18 @@ impl SharedTree {
 
     /// The app gave `whole` and its `changes`: keeps `whole`, and gives
     /// what the adapter should apply. That is the whole tree when one is
-    /// owed, else the changes, if any.
+    /// owed, else the changes, if any. `whole` is moved in, and copied only
+    /// when it is owed, which is once after a screen reader starts with no
+    /// tree; the tree it replaces is freed after the lock is let go, so the
+    /// adapter's threads never wait on a copy or a free.
     pub(crate) fn hand_over(&self, whole: TreeUpdate, changes: Option<TreeUpdate>) -> Option<TreeUpdate> {
         let mut shared = self.lock();
         let owed = std::mem::take(&mut shared.owed);
-        shared.latest = Some(whole.clone());
-        if owed { Some(whole) } else { changes }
+        let given = owed.then(|| whole.clone());
+        let replaced = shared.latest.replace(whole);
+        drop(shared);
+        drop(replaced);
+        given.or(changes)
     }
 
     /// The shared state. A panic while it was held leaves it whole, so a

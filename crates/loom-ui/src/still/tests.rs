@@ -10,7 +10,7 @@ use loom_ui_core::{Color, Point, Rect, UiId};
 #[test]
 fn a_still_paints_each_layer_of_the_view() {
     let mut view = View::new();
-    view.panel_with(UiId::panel("bar"), Layer::Panels, &(), |_| {
+    view.panel_with(UiId::panel("bar"), Layer::Panels, (), |_| {
         Element::text("Ready", STYLE)
             .width(Length::Fixed(80.0))
             .background(Color::rgb(1.0, 0.0, 0.0))

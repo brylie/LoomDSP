@@ -144,7 +144,7 @@ impl App for Rolls {
 
     fn view(&self, view: &mut View) {
         let shape = (self.bare, self.target);
-        view.panel_with(UiId::panel("main"), Layer::Panels, &shape, |&(bare, target)| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, shape, |&(bare, target)| {
             if bare {
                 // The home element, and no stop at all, the roll included:
                 // Tab from nothing has nowhere else to go.
@@ -170,7 +170,7 @@ impl App for Rolls {
             ])
         });
         if self.overlay {
-            view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                 Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("box")
             });
         }

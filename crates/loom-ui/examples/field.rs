@@ -89,12 +89,13 @@ impl App for Example {
             // A real app shows a status message, which a screen reader
             // announces (ui-layer.md, section 8, rule 2).
             Message::Field(FieldEvent::PasteRefused) => println!("Couldn't read the clipboard"),
+            Message::Field(FieldEvent::CopyRefused) => println!("Couldn't copy to the clipboard"),
         }
         Effects::none()
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("form"), Layer::Panels, &self.name, form);
+        view.panel_with(UiId::panel("form"), Layer::Panels, self.name.clone(), form);
     }
 
     fn window(&self) -> WindowSpec {

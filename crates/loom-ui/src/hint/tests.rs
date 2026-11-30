@@ -218,7 +218,7 @@ impl App for Hints {
         view.panel_with(
             UiId::panel("bar"),
             Layer::Panels,
-            &(self.shifted, self.removed),
+            (self.shifted, self.removed),
             |(shifted, removed)| {
                 let gap = if *shifted { 100.0 } else { 0.0 };
                 Element::column([
@@ -239,7 +239,7 @@ impl App for Hints {
             },
         );
         if self.question {
-            view.panel_with(UiId::panel("ask"), Layer::Question, &(), |_| {
+            view.panel_with(UiId::panel("ask"), Layer::Question, (), |_| {
                 Element::column([
                     Element::space(Length::Shrink, Length::Fixed(80.0)),
                     Element::row([button("ok", Some("Answer"))]),

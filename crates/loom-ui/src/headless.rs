@@ -12,8 +12,8 @@
 //! and runs turns until no message waits.
 
 use crate::app::{App, WindowSpec};
-use crate::driver::Driver;
-use crate::effect::{Choice, ClipboardText, FileRequest, Image, Job, NoGpu, Question, Reply, names};
+use crate::driver::{Driver, Written};
+use crate::effect::{Choice, ClipboardText, ClipboardWritten, FileRequest, Image, Job, NoGpu, Question, Reply, names};
 use crate::event::{DriverEvent, WindowState};
 use crate::runtime::{Next, Runtime};
 use crate::waker::Waker;
@@ -36,6 +36,13 @@ pub struct Headless {
     clipboard: Option<String>,
     /// Every read is refused, as a browser or a held clipboard would.
     refuse_reads: bool,
+    /// Every write is refused, as a clipboard another app holds would.
+    refuse_writes: bool,
+    /// Writes wait, unanswered, until [`Headless::answer_writes`], so a
+    /// test can act before the clipboard answers.
+    hold_writes: bool,
+    /// The writes waiting for an answer, oldest first.
+    held: VecDeque<(String, Written)>,
     files: VecDeque<Option<PathBuf>>,
     choices: VecDeque<Choice>,
     captures: VecDeque<Result<Image, NoGpu>>,
@@ -57,6 +64,9 @@ impl Headless {
         Self {
             clipboard: None,
             refuse_reads: false,
+            refuse_writes: false,
+            hold_writes: false,
+            held: VecDeque::new(),
             files: VecDeque::new(),
             choices: VecDeque::new(),
             captures: VecDeque::new(),
@@ -100,6 +110,39 @@ impl Headless {
     /// stops it, so a test can follow a refusal.
     pub fn refuse_reads(&mut self, refuse: bool) {
         self.refuse_reads = refuse;
+    }
+
+    /// Makes every clipboard write answer [`ClipboardWritten::Refused`] and
+    /// leave the clipboard as it was, or stops it.
+    pub fn refuse_writes(&mut self, refuse: bool) {
+        self.refuse_writes = refuse;
+    }
+
+    /// Makes every clipboard write wait for [`Headless::answer_writes`], or
+    /// stops it, so a test can change things before the answer comes.
+    pub fn hold_writes(&mut self, hold: bool) {
+        self.hold_writes = hold;
+    }
+
+    /// Answers the writes waiting, oldest first: refused while
+    /// [`Headless::refuse_writes`] is on, else accepted. Returns how many.
+    pub fn answer_writes(&mut self) -> usize {
+        let held = std::mem::take(&mut self.held);
+        let count = held.len();
+        for (text, written) in held {
+            self.write(text, written);
+        }
+        count
+    }
+
+    /// Carries out one write and answers it.
+    fn write(&mut self, text: String, written: Written) {
+        if self.refuse_writes {
+            written.give(ClipboardWritten::Refused);
+        } else {
+            self.clipboard = Some(text);
+            written.give(ClipboardWritten::Accepted);
+        }
     }
 
     /// What a read finds now.
@@ -170,8 +213,13 @@ impl<M> Driver<M> for Headless {
         self.window_changes += 1;
     }
 
-    fn clipboard_write(&mut self, text: String) {
-        self.clipboard = Some(text);
+    /// Answers at once, unless writes are held.
+    fn clipboard_write(&mut self, text: String, written: Written) {
+        if self.hold_writes {
+            self.held.push_back((text, written));
+        } else {
+            self.write(text, written);
+        }
     }
 
     fn clipboard_read(&mut self, reply: Reply<ClipboardText, M>, waker: &Waker<M>) {

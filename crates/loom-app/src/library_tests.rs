@@ -738,6 +738,7 @@ fn pasting_a_sub_patch_tile_and_editing_inside_the_copy_leaves_the_original() {
     let app = ui.app_mut();
     app.session.selection = [voice].into_iter().collect();
     let text = app.copy().expect("a sub-patch tile copies");
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.ui_snapshot().status, "Copied Voice");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.subpatches.len(), 1, "the definition travels with the tile");
@@ -816,6 +817,7 @@ fn duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out()
     let before = app.session.controller.graph().nodes().count();
     app.session.selection = [copy].into_iter().collect();
     let text = app.cut().expect("the copy cuts");
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.session.controller.graph().nodes().count(), before - 3);
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("cut Voice"));
     assert_eq!(app.current_patch().subpatches.len(), 1);
@@ -890,6 +892,7 @@ fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
     );
     app.session.selection = [1, 2, 3].into_iter().collect();
     let text = app.copy().expect("the sine copies");
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.ui_snapshot().status, "Copied Sine");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.modules.len(), 1);
@@ -903,6 +906,7 @@ fn a_scale_placeholder_stays_out_of_copies_and_stays_put_on_cut() {
     );
     app.session.selection = [1, 2, 3].into_iter().collect();
     app.cut();
+    app.answer_write(loom_ui::ClipboardWritten::Accepted);
     assert_eq!(app.ui_snapshot().status, "Cut Sine");
     assert!(app.session.controller.graph().node(ModuleId(1)).is_none());
     assert!(

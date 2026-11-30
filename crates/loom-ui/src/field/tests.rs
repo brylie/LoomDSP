@@ -290,7 +290,8 @@ fn delete_by_letter_and_by_word() {
 
 /// Select all, copy, and cut, by the platform's shortcut key. Copy and cut
 /// with nothing selected give the clipboard nothing, and cut changes
-/// nothing.
+/// nothing. A cut deletes its selection only once the clipboard took its
+/// text (section 8, rule 2).
 #[test]
 fn select_all_copy_and_cut() {
     for platform in PLATFORMS {
@@ -310,9 +311,162 @@ fn select_all_copy_and_cut() {
         assert_eq!(bench.text(), "abc");
         let cut = bench.hit(platform, Key::Character('x'), shortcut(platform, false));
         assert_eq!(cut.copy.as_deref(), Some("abc"));
-        assert!(cut.edited);
+        assert!(!cut.edited, "nothing goes before the clipboard answers");
+        assert_eq!(bench.text(), "abc");
+        let number = cut.cut.expect("a cut has a number");
+        let done = bench
+            .field
+            .finish_cut(number, bench.now, &mut bench.fonts, &mut bench.layouts);
+        assert!(done.edited);
         assert_eq!(bench.text(), "");
+        let again = bench
+            .field
+            .finish_cut(number, bench.now, &mut bench.fonts, &mut bench.layouts);
+        assert!(!again.edited, "one answer deletes once");
     }
+}
+
+/// The form with all of its text selected and cut, its write held until
+/// the test answers it.
+fn cut_all(harness: &mut Harness<Form>, text: &mut Typesetter) {
+    let platform = Platform::current();
+    harness.driver_mut().hold_writes(true);
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.lay_out(text);
+}
+
+/// Gives the held writes their answers, and runs the turn that hears them.
+fn answer_writes(harness: &mut Harness<Form>, text: &mut Typesetter) {
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(text);
+}
+
+/// A cut deletes its selection once the clipboard took the text, as one
+/// undo step, and the app hears the edit then.
+#[test]
+fn a_cut_deletes_once_the_clipboard_takes_it() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "abc", "kept while the write waits");
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "");
+    assert_eq!(harness.driver().clipboard(), Some("abc"));
+    harness.step(key_in(Key::Character('z'), shortcut(Platform::current(), false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "abc", "one undo step");
+}
+
+/// A copy or cut the clipboard refused keeps the text and the clipboard,
+/// and the app hears `CopyRefused` for each, to say so.
+#[test]
+fn a_refused_copy_or_cut_keeps_the_text_and_says_so() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    let platform = Platform::current();
+    harness.driver_mut().set_clipboard(Some("before".to_owned()));
+    harness.driver_mut().refuse_writes(true);
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('c'), shortcut(platform, false), None));
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "abc");
+    assert_eq!(harness.driver().clipboard(), Some("before"));
+    let refused = harness
+        .app()
+        .heard
+        .iter()
+        .filter(|event| **event == FieldEvent::CopyRefused);
+    assert_eq!(refused.count(), 2, "{:?}", harness.app().heard);
+}
+
+/// An answer that comes after the text changed, or for a cut a later cut
+/// replaced, deletes nothing: only the latest cut, on the text it was
+/// asked for, goes.
+#[test]
+fn a_late_cut_answer_deletes_nothing() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    let platform = Platform::current();
+    cut_all(&mut harness, &mut text);
+    harness.step(key_in(Key::Character('d'), Modifiers::NONE, Some("d")));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "d", "typing over the selection");
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "d", "the text changed since the cut");
+
+    cut_all(&mut harness, &mut text);
+    harness.step(key_in(Key::Character('x'), shortcut(platform, false), None));
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "", "the second cut goes, once");
+    harness.step(key_in(Key::Character('z'), shortcut(platform, false), None));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "d", "one undo step for both");
+}
+
+/// Text the app sets while a cut waits wins: the cut's answer waits until
+/// the field holds the app's text, and then finds nothing it cut.
+#[test]
+fn a_cut_answer_never_overwrites_text_the_app_set_meanwhile() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::SetText("xyz".to_owned()));
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    assert_eq!(harness.app().text, "xyz", "the answer waits for a layout");
+    harness.lay_out(&mut text);
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "xyz");
+    assert_eq!(harness.runtime().field_text(&name()), Some("xyz"));
+}
+
+/// Text the notice of a caret move sets, with no other update in its
+/// turn, wins over a paste that answers before the next layout.
+#[test]
+fn a_paste_never_overwrites_text_a_notice_set() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    harness.send(Message::TextOnNotice("xyz".to_owned()));
+    harness.lay_out(&mut text);
+    let later = harness.runtime().test_paste(name());
+    harness.step(key_in(Key::Home, Modifiers::NONE, None));
+    assert_eq!(harness.app().text, "xyz", "the notice set it");
+    later.give(crate::ClipboardText::Text("p".to_owned()));
+    harness.step(DriverEvent::Woken);
+    assert_eq!(harness.app().text, "xyz", "the paste waits for a layout");
+}
+
+/// A field that is gone, or that focus left, when its cut's answer comes
+/// takes nothing: its text stays when it comes back.
+#[test]
+fn a_cut_whose_field_is_gone_deletes_nothing() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::Remove);
+    harness.lay_out(&mut text);
+    answer_writes(&mut harness, &mut text);
+    harness.send(Message::ReturnAndFocusAll);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.runtime().field_text(&name()), Some("abc"));
+
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::Focus(UiId::panel("form").with("ok")));
+    harness.lay_out(&mut text);
+    answer_writes(&mut harness, &mut text);
+    assert_eq!(harness.app().text, "abc", "focus left before the answer");
 }
 
 /// A typing run is one undo step; a pause of [`TYPING_PAUSE`] or a space
@@ -503,6 +657,8 @@ enum Message {
     ReturnAndFocusAllThenKeep,
     /// The next notice selects all of the field's text.
     SelectOnNotice,
+    /// The next notice sets the app's text.
+    TextOnNotice(String),
     /// Focus the first UI ID, then the second, in one update.
     FocusTwice(UiId, UiId),
     /// What a field reports to a screen reader changed, with the text the
@@ -539,6 +695,9 @@ struct Form {
     /// The next notice that the field's reported text changed selects all
     /// of it, from the notice's own update.
     select_on_notice: bool,
+    /// The next notice sets the app's text to this, from the notice's own
+    /// update.
+    text_on_notice: Option<String>,
     /// Every key pressed that reached the app's shortcuts: nothing took it.
     unclaimed: std::cell::RefCell<Vec<Key>>,
 }
@@ -567,6 +726,9 @@ impl App for Form {
             Message::Changed(text) => {
                 self.log.push("changed".to_owned());
                 self.noticed.push(text);
+                if let Some(text) = self.text_on_notice.take() {
+                    self.text = text;
+                }
                 if self.select_on_notice {
                     self.select_on_notice = false;
                     return Effects::focus_and_select_all(name());
@@ -579,6 +741,7 @@ impl App for Form {
                 return Effects::focus_and_select_all(name());
             }
             Message::SelectOnNotice => self.select_on_notice = true,
+            Message::TextOnNotice(text) => self.text_on_notice = Some(text),
             Message::ReturnAndFocusAllThenKeep => {
                 self.removed = false;
                 return Effects::focus_and_select_all(name()).and(Effects::focus(name()));
@@ -594,7 +757,7 @@ impl App for Form {
         view.panel_with(
             UiId::panel("form"),
             Layer::Panels,
-            &(self.text.clone(), self.off, self.removed),
+            (self.text.clone(), self.off, self.removed),
             form_panel,
         );
     }
@@ -2355,18 +2518,20 @@ fn a_paste_during_a_composition_goes_in_after_it() {
     harness.step(ime_in(preedit("に")));
     assert_eq!(harness.runtime().focused(), Some(&name()), "focus stays on the field");
     asked.give(crate::ClipboardText::Text("x".to_owned()));
+    // The answer waits for the layout after the composition's turn.
+    harness.lay_out(&mut text);
     harness.step(DriverEvent::Woken);
     harness.lay_out(&mut text);
     assert_eq!(harness.runtime().focused(), Some(&name()));
     assert_eq!(harness.app().text, "aにx");
 }
 
-/// A composition that starts over a selection deletes the selection first,
-/// as an edit of its own: the committed text and the app agree, a layout
-/// that brings the app's (new) text back keeps the composition, and undo
-/// after a cancelled composition brings the selected text back.
+/// A composition that starts over a selection shows in its place, but the
+/// field keeps the original until it ends (section 8, rule 4): the app's
+/// text stays, a layout that brings it back keeps the composition, and a
+/// commit replaces the selection as one undo step back to it.
 #[test]
-fn a_composition_over_a_selection_deletes_it_as_its_own_step() {
+fn a_composition_over_a_selection_commits_as_one_replacement() {
     let Some(mut bench) = field_in("abc", 300.0) else {
         return;
     };
@@ -2374,41 +2539,132 @@ fn a_composition_over_a_selection_deletes_it_as_its_own_step() {
     let used = bench
         .field
         .ime(&preedit("に"), bench.now, &mut bench.fonts, &mut bench.layouts);
-    assert!(used.edited, "the app hears the deletion");
-    assert_eq!(bench.field.committed(), "");
-    assert_eq!(bench.text(), "に");
+    assert!(!used.edited, "the app hears nothing yet");
+    assert_eq!(bench.field.committed(), "abc");
+    assert_eq!(bench.text(), "に", "the preedit shows in place of the selection");
     bench
         .field
-        .take("", STYLE, Lines::One, 300.0, &mut bench.fonts, &mut bench.layouts);
+        .take("abc", STYLE, Lines::One, 300.0, &mut bench.fonts, &mut bench.layouts);
     assert!(
         bench.field.composing(),
         "the app's text matches, so the composition stays"
     );
+    // The platforms send an empty preedit before the commit.
     bench
         .field
         .ime(&preedit(""), bench.now, &mut bench.fonts, &mut bench.layouts);
-    assert_eq!(bench.text(), "");
-    assert_eq!(bench.field.steps(), (1, 0));
+    let used = bench.field.ime(
+        &ImeEvent::Commit("日".to_owned()),
+        bench.now,
+        &mut bench.fonts,
+        &mut bench.layouts,
+    );
+    assert!(used.edited);
+    assert_eq!(bench.text(), "日");
+    assert_eq!(bench.field.steps(), (1, 0), "one step");
     bench.hit(Platform::Mac, Key::Character('z'), shortcut(Platform::Mac, false));
-    assert_eq!(bench.text(), "abc", "undo brings the selected text back");
+    assert_eq!(bench.text(), "abc", "undo brings the original back");
+    assert_eq!(bench.field.selection_bytes(), (0, 3), "with its selection");
 }
 
-/// Through the runtime, the app hears the deletion as `Edited`, so its text
-/// and the field's agree while the composition goes on, and the commit
-/// then lands once.
+/// A composition over a selection that is cancelled, by an empty preedit
+/// or by the input method turning off, brings the original text and
+/// selection back, with no edit and no undo step.
 #[test]
-fn the_app_hears_a_selection_a_composition_replaced() {
+fn a_cancelled_composition_over_a_selection_restores_it() {
+    let cancels = [preedit(""), ImeEvent::Disabled];
+    for cancel in cancels {
+        let Some(mut bench) = field_in("abc", 300.0) else {
+            return;
+        };
+        bench.hit(Platform::Mac, Key::Character('a'), shortcut(Platform::Mac, false));
+        bench
+            .field
+            .ime(&preedit("に"), bench.now, &mut bench.fonts, &mut bench.layouts);
+        let used = bench
+            .field
+            .ime(&cancel, bench.now, &mut bench.fonts, &mut bench.layouts);
+        assert!(!used.edited, "{cancel:?}");
+        assert!(!bench.field.composing());
+        assert_eq!(bench.text(), "abc", "{cancel:?}");
+        assert_eq!(bench.field.selection_bytes(), (0, 3), "{cancel:?}");
+        assert_eq!(bench.field.steps(), (0, 0), "{cancel:?}");
+    }
+}
+
+/// Through the runtime: the app's text stays while a composition over a
+/// selection goes on, and the commit lands once, as one `Edited`.
+#[test]
+fn the_app_hears_only_the_commit_over_a_selection() {
     let Some((mut harness, mut text)) = form("abc", true) else {
         return;
     };
     harness.step(key_in(Key::Character('a'), shortcut(Platform::current(), false), None));
+    let start = harness.app().log.len();
     harness.step(ime_in(preedit("に")));
     harness.lay_out(&mut text);
-    assert_eq!(harness.app().text, "");
+    assert_eq!(harness.app().text, "abc");
+    assert_eq!(harness.runtime().field_text(&name()), Some("に"));
     harness.step(ime_in(preedit("")));
     harness.step(ime_in(ImeEvent::Commit("日".to_owned())));
     harness.lay_out(&mut text);
     assert_eq!(harness.app().text, "日");
+    let edits: Vec<_> = harness.app().log[start..]
+        .iter()
+        .filter(|line| line.starts_with("Edited"))
+        .collect();
+    assert_eq!(edits, ["Edited(\"日\")"], "one edit, the commit");
+}
+
+/// Focus leaving the field, or the window losing the keys, while composing
+/// over a selection cancels the composition: the original text and
+/// selection come back, and the app hears no edit.
+#[test]
+fn leaving_or_losing_the_window_mid_composition_over_a_selection_restores_it() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    let platform = Platform::current();
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(ime_in(preedit("に")));
+    harness.step(DriverEvent::Window(WindowEvent::Focused(false)));
+    harness.lay_out(&mut text);
+    assert_eq!(
+        harness.runtime().field_text(&name()),
+        Some("abc"),
+        "the window lost the keys"
+    );
+    harness.step(DriverEvent::Window(WindowEvent::Focused(true)));
+
+    harness.step(key_in(Key::Character('a'), shortcut(platform, false), None));
+    harness.step(ime_in(preedit("に")));
+    let start = harness.app().log.len();
+    harness.send(Message::Focus(UiId::panel("form").with("ok")));
+    harness.lay_out(&mut text);
+    assert_eq!(harness.runtime().field_text(&name()), Some("abc"), "focus left");
+    assert_eq!(harness.app().text, "abc");
+    assert!(
+        !harness.app().log[start..].iter().any(|line| line.starts_with("Edited")),
+        "{:?}",
+        &harness.app().log[start..]
+    );
+}
+
+/// A paste that comes during a composition over a selection keeps the
+/// preedit as text, in place of the selection, then goes in after it.
+#[test]
+fn a_paste_during_a_composition_over_a_selection_replaces_it() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    harness.step(key_in(Key::Character('a'), shortcut(Platform::current(), false), None));
+    let asked = harness.runtime().test_paste(name());
+    harness.step(ime_in(preedit("に")));
+    asked.give(crate::ClipboardText::Text("x".to_owned()));
+    harness.lay_out(&mut text);
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "にx");
 }
 
 /// The context tells the app when one of the runtime's fields has focus, so

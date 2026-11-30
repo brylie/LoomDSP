@@ -166,7 +166,7 @@ impl App for Pads {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             Element::stack([
                 Element::custom(PAD)
                     .key("pad")

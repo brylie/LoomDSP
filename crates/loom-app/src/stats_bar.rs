@@ -40,7 +40,7 @@ impl App {
     /// Adds the bar's panel to the runtime's view, for its slot in the
     /// window's root panel.
     pub(crate) fn bar_panel(&self, view: &mut View) {
-        view.panel_with(stats_id(), Layer::Panels, &self.bar_panel_model(), stats);
+        view.panel_with(stats_id(), Layer::Panels, self.bar_panel_model(), stats);
     }
 
     /// The bar's panel model. The live readings are out of it (ui-layer.md,

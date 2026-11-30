@@ -130,7 +130,7 @@ impl App for Counter {
     }
 
     fn view(&self, view: &mut crate::View) {
-        view.panel_with(UiId::panel("count"), crate::Layer::Panels, &self.count, |count| {
+        view.panel_with(UiId::panel("count"), crate::Layer::Panels, self.count, |count| {
             crate::Element::text(count.to_string(), crate::layout::tests::STYLE)
         });
     }

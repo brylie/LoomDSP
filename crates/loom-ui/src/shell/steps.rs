@@ -184,6 +184,16 @@ pub(super) fn frame_event(kind: FrameKind) -> Option<DriverEvent> {
     }
 }
 
+/// How the loop waits while a lost device waits for its next try at
+/// `retry`: until then at the latest, so the try is made on time.
+pub(super) fn wait_for_retry(wait: Wait, retry: Option<std::time::Instant>) -> Wait {
+    match (wait, retry) {
+        (Wait::Poll, _) | (_, None) => wait,
+        (Wait::Sleep, Some(at)) => Wait::Until(at),
+        (Wait::Until(due), Some(at)) => Wait::Until(due.min(at)),
+    }
+}
+
 /// How the event loop waits, as winit says it.
 pub(super) fn control_flow(wait: Wait) -> ControlFlow {
     match wait {

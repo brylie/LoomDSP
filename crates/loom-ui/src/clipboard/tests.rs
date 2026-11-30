@@ -5,7 +5,7 @@ use super::{
     BACKEND_READ_LIMIT, Backend, Clipboard, Desktop, MAX_STUCK_READS, Native, READS_BEFORE_RETRY, Reader, System,
     WAYLAND_READ_LIMIT, answer, text_of,
 };
-use crate::effect::ClipboardText;
+use crate::effect::{ClipboardText, ClipboardWritten};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
@@ -18,6 +18,7 @@ use std::time::Duration;
 struct Fake {
     text: Arc<Mutex<Option<String>>>,
     refuse: Arc<Mutex<bool>>,
+    refuse_writes: Arc<Mutex<bool>>,
 }
 
 impl Backend for Fake {
@@ -28,8 +29,12 @@ impl Backend for Fake {
         ClipboardText::from_text(self.text.lock().unwrap().clone())
     }
 
-    fn set(&mut self, text: String) {
+    fn set(&mut self, text: String) -> bool {
+        if *self.refuse_writes.lock().unwrap() {
+            return false;
+        }
         *self.text.lock().unwrap() = Some(text);
+        true
     }
 }
 
@@ -52,8 +57,36 @@ fn a_write_then_a_read_run_in_order() {
     let fake = Fake::default();
     let clipboard = Clipboard::new(move || fake.clone());
     assert_eq!(read(&clipboard), ClipboardText::Empty);
-    clipboard.write("osc".to_owned());
+    clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("osc".to_owned()));
+}
+
+/// A write, answered on the clipboard's thread.
+fn write(clipboard: &Clipboard, text: &str) -> ClipboardWritten {
+    let (sender, answer) = mpsc::channel();
+    clipboard.write(text.to_owned(), move |written| {
+        let _ = sender.send(written);
+    });
+    answer.recv_timeout(WAIT).expect("the thread answers")
+}
+
+/// A write answers whether the clipboard took it: `Accepted` when it
+/// did, and `Refused`, with the old text kept, when it did not.
+#[test]
+fn a_write_answers_accepted_or_refused() {
+    let fake = Fake::default();
+    let clipboard = Clipboard::new({
+        let fake = fake.clone();
+        move || fake.clone()
+    });
+    assert_eq!(write(&clipboard, "osc"), ClipboardWritten::Accepted);
+    *fake.refuse_writes.lock().unwrap() = true;
+    assert_eq!(write(&clipboard, "filter"), ClipboardWritten::Refused);
+    assert_eq!(
+        read(&clipboard),
+        ClipboardText::Text("osc".to_owned()),
+        "the old text stays"
+    );
 }
 
 /// A read the backend cannot complete answers `Refused`, never empty.
@@ -62,7 +95,7 @@ fn a_refused_read_is_not_empty() {
     let fake = Fake::default();
     *fake.refuse.lock().unwrap() = true;
     let clipboard = Clipboard::new(move || fake.clone());
-    clipboard.write("osc".to_owned());
+    clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Refused);
 }
 
@@ -72,7 +105,7 @@ fn clones_share_the_clipboard() {
     let fake = Fake::default();
     let clipboard = Clipboard::new(move || fake.clone());
     let other = clipboard.clone();
-    other.write("filter".to_owned());
+    other.write("filter".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("filter".to_owned()));
 }
 
@@ -92,7 +125,7 @@ fn clipboard_text_from_and_to_text() {
 #[ignore = "uses the real system clipboard; run by hand"]
 fn the_system_clipboard_holds_text() {
     let clipboard = Clipboard::system();
-    clipboard.write("loom clipboard test".to_owned());
+    clipboard.write("loom clipboard test".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("loom clipboard test".to_owned()));
 }
 
@@ -108,7 +141,9 @@ impl Backend for Broken {
         ClipboardText::Text("again".to_owned())
     }
 
-    fn set(&mut self, _text: String) {}
+    fn set(&mut self, _text: String) -> bool {
+        true
+    }
 }
 
 /// A read whose backend fails hard answers `Refused` at once, and the
@@ -157,9 +192,10 @@ impl Backend for Handle {
         ClipboardText::from_text(self.shared.text.lock().unwrap().clone())
     }
 
-    fn set(&mut self, text: String) {
+    fn set(&mut self, text: String) -> bool {
         self.shared.log.lock().unwrap().push(format!("write {}", self.id));
         *self.shared.text.lock().unwrap() = Some(text);
+        true
     }
 }
 
@@ -211,7 +247,7 @@ fn read_until_text(clipboard: &Clipboard) -> ClipboardText {
 fn a_stuck_read_keeps_the_handle_that_wrote() {
     let shared = Arc::new(Shared::default());
     let (clipboard, release) = held(&shared);
-    clipboard.write("osc".to_owned());
+    clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(
         read(&clipboard),
         ClipboardText::Refused,
@@ -222,7 +258,7 @@ fn a_stuck_read_keeps_the_handle_that_wrote() {
         ["write 0", "read 1"],
         "the read is held on its own handle"
     );
-    clipboard.write("filter".to_owned());
+    clipboard.write("filter".to_owned(), |_| {});
     release.send(()).unwrap();
     assert_eq!(read_until_text(&clipboard), ClipboardText::Text("filter".to_owned()));
     let log = shared.log();
@@ -275,7 +311,7 @@ fn reads_against_a_stuck_clipboard_hold_one_helper() {
     assert_eq!(read(&clipboard), ClipboardText::Refused);
     let waited = started.elapsed();
     assert!(waited < BACKEND_READ_LIMIT, "at once, with no wait: {waited:?}");
-    clipboard.write("later".to_owned());
+    clipboard.write("later".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Refused, "still held");
     assert_eq!(shared.log(), ["read 0", "write 1"], "one read reached a backend");
     assert_eq!(shared.opened.load(Ordering::SeqCst), 2, "a reader and a writer");
@@ -298,7 +334,7 @@ fn a_read_stuck_for_good_is_given_up_and_a_later_read_works() {
     for _ in 0..READS_BEFORE_RETRY {
         assert_eq!(read(&clipboard), ClipboardText::Refused, "at once, while it is out");
     }
-    clipboard.write("osc".to_owned());
+    clipboard.write("osc".to_owned(), |_| {});
     assert_eq!(read(&clipboard), ClipboardText::Text("osc".to_owned()));
     assert_eq!(reads(&shared), 2, "the stuck read, then the one that worked");
     assert_eq!(
@@ -346,7 +382,7 @@ fn reads_recover_once_a_stuck_read_ends() {
         }
     }
     assert_eq!(read(&clipboard), ClipboardText::Refused, "both slots are taken");
-    clipboard.write("filter".to_owned());
+    clipboard.write("filter".to_owned(), |_| {});
     first.send(()).unwrap();
     assert_eq!(read_until_text(&clipboard), ClipboardText::Text("filter".to_owned()));
     assert_eq!(
@@ -400,17 +436,19 @@ impl Native for Scripted {
 /// held on Windows would.
 #[test]
 fn the_system_backend_opens_again_after_a_failed_write() {
-    *OPENS.lock().unwrap() = vec![false, true, true];
+    *OPENS.lock().unwrap() = vec![false, true, true, false];
     let mut system = System::<Scripted>::default();
     assert_eq!(system.get(), ClipboardText::Refused, "it could not open");
     assert_eq!(system.get(), ClipboardText::Empty, "opened, with nothing on it");
-    system.set("osc".to_owned());
+    assert!(system.set("osc".to_owned()), "the write is taken");
     assert_eq!(system.get(), ClipboardText::Text("osc".to_owned()));
     system.clipboard.as_mut().unwrap().fail_writes = true;
-    system.set("filter".to_owned());
+    assert!(!system.set("filter".to_owned()), "the write is refused");
     assert!(system.clipboard.is_none(), "a failed write lets the handle go");
     assert_eq!(system.get(), ClipboardText::Empty, "and the next use opens another");
-    assert!(OPENS.lock().unwrap().is_empty(), "three opens, as scripted");
+    system.clipboard = None;
+    assert!(!system.set("vca".to_owned()), "a write that cannot open is refused");
+    assert!(OPENS.lock().unwrap().is_empty(), "four opens, as scripted");
 }
 
 /// What a pipe read gave becomes a `ClipboardText`: UTF-8 is text, no bytes
@@ -445,7 +483,9 @@ impl Backend for Bounded {
         ClipboardText::Refused
     }
 
-    fn set(&mut self, _: String) {}
+    fn set(&mut self, _: String) -> bool {
+        true
+    }
 }
 
 /// A read that ends by itself within the thread's limit leaves nothing

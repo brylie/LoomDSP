@@ -34,6 +34,19 @@ fn names_find_parameters_ports_then_lights_and_meters() {
     assert!(matches!(display, Part::Display(..)));
     assert_eq!(name(graph, h, display), Some(format!("{meter}:display:out")));
     assert_eq!(name(graph, h, out), Some(format!("{meter}:out")));
+    // The meter and its level history show the same output: the kind
+    // tells them apart, with no counter.
+    assert_eq!(find(graph, h, meter, "display:meter:out"), Ok(display));
+    let history = find(graph, h, meter, "display:level_history:out").unwrap();
+    assert!(
+        matches!(history, Part::Display(..)) && history != display,
+        "{history:?}"
+    );
+    assert_eq!(
+        name(graph, h, history),
+        Some(format!("{meter}:display:level_history:out"))
+    );
+    assert!(find(graph, h, meter, "display:meter:out:2").is_err(), "one meter only");
 
     let error = find(graph, h, env, "nonsense").unwrap_err();
     assert!(
@@ -204,4 +217,38 @@ fn param_and_exposed_prefixes_name_one_kind() {
     assert!(error.contains("no control for a parameter `lowpass`"), "{error}");
     let error = find(graph, h, svf, "exposed:cutoff").unwrap_err();
     assert!(error.contains("use `param:cutoff`"), "{error}");
+}
+
+/// A kinded display name keeps a colon in its bound name: only a number
+/// at the end is a count.
+#[test]
+fn a_kinded_name_counts_only_a_number_at_the_end() {
+    let (app, _, meter) = patch();
+    let graph = app.session.controller.graph();
+    let h = &app.session.hierarchy;
+    let history = find(graph, h, meter, "display:level_history:out").unwrap();
+    assert_eq!(find(graph, h, meter, "display:level_history:out:1"), Ok(history));
+    assert!(
+        find(graph, h, meter, "display:level_history:o:ut").is_err(),
+        "`o:ut` is one name, which no display binds"
+    );
+}
+
+/// Every display kind has its own word, and a control has none of a
+/// display's (ui-layer.md, section 4, rule 2).
+#[test]
+fn every_display_kind_has_its_word() {
+    let kinds = [
+        (WidgetKind::Light, "light"),
+        (WidgetKind::Readout { width: 3 }, "readout"),
+        (WidgetKind::Meter, "meter"),
+        (WidgetKind::Scope, "scope"),
+        (WidgetKind::LevelHistory, "level_history"),
+        (WidgetKind::Spectrum, "spectrum"),
+        (WidgetKind::XyScope { y: "y" }, "xy_scope"),
+        (WidgetKind::Knob, "control"),
+    ];
+    for (kind, word) in kinds {
+        assert_eq!(display_word(&kind), word, "{kind:?}");
+    }
 }

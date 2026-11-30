@@ -33,7 +33,7 @@ impl App {
             },
             tab: crate::tabs::label(self.right_tab),
         };
-        view.panel_with(window_id(), Layer::Panels, &shape, root);
+        view.panel_with(window_id(), Layer::Panels, shape, root);
         self.canvas_panel(view);
         self.toolbar_panel(view);
         self.breadcrumb_panel(view);

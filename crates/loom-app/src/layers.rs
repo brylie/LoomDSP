@@ -15,8 +15,8 @@ use std::cell::RefCell;
 
 /// The app's layers in the shell's window.
 pub(crate) struct AppLayers {
-    /// The renderers, made at the first frame for its format, and again if
-    /// a frame's format differs.
+    /// The renderers, made at the first frame for its format and device,
+    /// and again if a frame's format or device generation differs.
     painter: Option<WindowPainter>,
     /// The text the panels are measured and drawn with: one typesetter for
     /// both, so what is measured is what is drawn.
@@ -56,14 +56,6 @@ impl Layers<App> for AppLayers {
     /// Draws a whole frame, for the window or for a capture: a capture is
     /// the frame the window shows, drawn again into its own texture.
     fn draw(&mut self, mut parts: Parts<'_, App>, frame: &Frame<'_>) {
-        if self
-            .painter
-            .as_ref()
-            .is_none_or(|painter| painter.format() != frame.format)
-        {
-            self.painter = Some(WindowPainter::new(frame.device, frame.format));
-        }
-        let Some(painter) = self.painter.as_mut() else { return };
         let target = FrameTarget {
             device: frame.device,
             queue: frame.queue,
@@ -72,7 +64,12 @@ impl Layers<App> for AppLayers {
             size: frame.size,
             scale: frame.scale,
             capture: frame.capture,
+            generation: frame.generation,
         };
+        if self.painter.as_ref().is_none_or(|painter| !painter.draws(&target)) {
+            self.painter = Some(WindowPainter::new(frame.device, frame.format, frame.generation));
+        }
+        let Some(painter) = self.painter.as_mut() else { return };
         painter.draw(&mut parts.panels, &self.text, &target);
         self.drawn(frame.capture);
     }

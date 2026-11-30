@@ -38,12 +38,18 @@ pub(crate) struct FrameTarget<'a> {
     pub(crate) scale: f32,
     /// True for a capture rather than a frame shown.
     pub(crate) capture: bool,
+    /// The device's generation: a new one after a lost device was made
+    /// again (ui-layer.md, section 2, rule 12).
+    pub(crate) generation: u64,
 }
 
-/// The renderers for the window's frames, for one texture format.
+/// The renderers for the window's frames, for one texture format on one
+/// device.
 pub(crate) struct WindowPainter {
     /// The format the renderers were built for.
     format: wgpu::TextureFormat,
+    /// The device generation they were built on.
+    generation: u64,
     /// The Canvas and Panels layers.
     below: PaintRenderer,
     /// The Overlays and Question layers.
@@ -51,18 +57,21 @@ pub(crate) struct WindowPainter {
 }
 
 impl WindowPainter {
-    /// Renderers for targets of `format`.
-    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+    /// Renderers for targets of `format`, on `device` of `generation`.
+    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat, generation: u64) -> Self {
         Self {
             format,
+            generation,
             below: PaintRenderer::new(device, format),
             above: PaintRenderer::new(device, format),
         }
     }
 
-    /// The format these renderers draw.
-    pub(crate) fn format(&self) -> wgpu::TextureFormat {
-        self.format
+    /// Whether these renderers can draw `target`: built for its format, on
+    /// its device. A new device after a loss needs new renderers, with a
+    /// new glyph atlas.
+    pub(crate) fn draws(&self, target: &FrameTarget<'_>) -> bool {
+        self.format == target.format && self.generation == target.generation
     }
 
     /// Lays out `panels` with `text`, then draws one whole frame of them
@@ -94,8 +103,9 @@ impl WindowPainter {
             device: target.device,
             queue: target.queue,
             format: target.format,
-            // One device for the window's life, and one for the harness's.
-            generation: 0,
+            // A lost device made again has a new generation, so the canvas
+            // and every custom element build their GPU data again.
+            generation: target.generation,
             target: paint_target,
             capture: target.capture,
         };

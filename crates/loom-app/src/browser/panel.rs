@@ -126,9 +126,9 @@ impl App {
             row: crate::style::HIGHLIGHTED_ROW,
         };
         let panel = browser.panel(looks);
-        view.panel_with(browser_id(), Layer::Overlays, &panel, build);
+        view.panel_with(browser_id(), Layer::Overlays, panel, build);
         if let Some(menu) = browser.menu_panel() {
-            view.panel_with(menu_id(&menu.row), Layer::Overlays, &menu, build_menu);
+            view.panel_with(menu_id(&menu.row), Layer::Overlays, menu, build_menu);
         }
     }
 

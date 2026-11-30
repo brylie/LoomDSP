@@ -14,12 +14,15 @@ use loom_ui_core::UiId;
 impl App {
     /// The message for `event` on the runtime's field with UI ID `id`: its
     /// edit (`Edited`) or its Enter (`Committed`), as its view maps them.
-    /// A field whose view maps no Enter ignores it. A refused paste is said
-    /// in the status line, for any field. `Left` gives nothing here: the
+    /// A field whose view maps no Enter ignores it. A refused paste, copy,
+    /// or cut is said in the status line, for any field. `Left` gives nothing here: the
     /// focus moving reaches the app as `FocusMoved`.
     pub(crate) fn field_message(&self, id: &UiId, event: &FieldEvent) -> Option<Message> {
         if matches!(event, FieldEvent::PasteRefused) {
             return Some(Message::FieldPasteRefused);
+        }
+        if matches!(event, FieldEvent::CopyRefused) {
+            return Some(Message::FieldCopyRefused);
         }
         // One arm per field, added with its view: `id == &view::field_id()`
         // then `view::field_message(event)`.

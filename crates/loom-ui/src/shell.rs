@@ -72,6 +72,10 @@ pub struct Frame<'a> {
     pub view: &'a wgpu::TextureView,
     /// The texture's format.
     pub format: wgpu::TextureFormat,
+    /// The device's generation: it moves on when a lost device is made
+    /// again, and what was built for an older one must be built again
+    /// (ui-layer.md, section 2, rule 12).
+    pub generation: u64,
     /// Its size in logical pixels.
     pub size: Size,
     /// Physical pixels per logical pixel.
@@ -298,6 +302,8 @@ where
             clipboard: crate::clipboard::Clipboard::system(),
             access: None,
             window: None,
+            title: String::new(),
+            note: None,
             captures: Vec::new(),
             exit: false,
         },
@@ -556,7 +562,8 @@ where
         let window = live.runtime.window();
         let (app, panels) = live.runtime.parts();
         let layers = &mut self.layers;
-        let drawn = live.gpu.frame(window.size, window.scale, &live.window, |frame| {
+        let now = Instant::now();
+        let drawn = live.gpu.frame(window.size, window.scale, &live.window, now, |frame| {
             layers.draw(
                 Parts {
                     app,
@@ -567,6 +574,18 @@ where
                 frame,
             );
         });
+        // What the app hears of its graphics, and the title's note while
+        // they are not drawing, which the system draws (section 2, rule 12).
+        let news = live.gpu.recovery.take_news();
+        if !news.is_empty() {
+            self.driver.title_note(live.gpu.recovery.title_note());
+            for graphics in news {
+                self.turn(
+                    event_loop,
+                    DriverEvent::Window(crate::event::WindowEvent::Graphics(graphics)),
+                );
+            }
+        }
         if drawn == Drawn::Shown {
             self.shown = true;
             self.turn(event_loop, DriverEvent::Presented);
@@ -632,6 +651,12 @@ where
             if due.deadline {
                 self.turn(event_loop, DriverEvent::DeadlineReached);
             }
+            // A try to make a lost device again is due: a frame makes it.
+            if let Some(live) = self.live.as_ref()
+                && live.gpu.recovery.next_try().is_some_and(|at| at <= Instant::now())
+            {
+                live.window.request_redraw();
+            }
         }
     }
 
@@ -689,7 +714,8 @@ where
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(steps::control_flow(self.pacing.wait()));
+        let retry = self.live.as_ref().and_then(|live| live.gpu.recovery.next_try());
+        event_loop.set_control_flow(steps::control_flow(steps::wait_for_retry(self.pacing.wait(), retry)));
     }
 }
 
@@ -741,22 +767,43 @@ struct ShellDriver<M, S> {
     access: Option<(accesskit_winit::Adapter, access::SharedTree)>,
     /// The window, for its title and limits.
     window: Option<Arc<Window>>,
+    /// The title the app last set.
+    title: String,
+    /// The note the title carries while graphics are not drawing.
+    note: Option<&'static str>,
     /// Captures asked for in this turn, drawn after it.
     captures: Vec<Reply<Result<Image, NoGpu>, M>>,
     /// The app asked to quit.
     exit: bool,
 }
 
+impl<M, S> ShellDriver<M, S> {
+    /// Sets the note the window's title carries while graphics are not
+    /// drawing, after the app's own title, and takes it away with `None`
+    /// (ui-layer.md, section 2, rule 12).
+    fn title_note(&mut self, note: Option<&'static str>) {
+        if self.note == note {
+            return;
+        }
+        self.note = note;
+        if let Some(window) = &self.window {
+            window.set_title(&gpu::recovery::titled(&self.title, note));
+        }
+    }
+}
+
 impl<M: Send + 'static, S: Services<M>> Driver<M> for ShellDriver<M, S> {
     fn window(&mut self, spec: &WindowSpec) {
+        self.title.clone_from(&spec.title);
         if let Some(window) = &self.window {
-            window.set_title(&spec.title);
+            window.set_title(&gpu::recovery::titled(&spec.title, self.note));
             window.set_min_inner_size(spec.min_size.map(|min| LogicalSize::new(min.width, min.height)));
         }
     }
 
-    fn clipboard_write(&mut self, text: String) {
-        self.clipboard.write(text);
+    /// Answered from the clipboard's thread, on a later turn.
+    fn clipboard_write(&mut self, text: String, written: crate::Written) {
+        self.clipboard.write(text, move |answer| written.give(answer));
     }
 
     /// Answered from the clipboard's thread, through the waker, on a later

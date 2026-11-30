@@ -120,7 +120,7 @@ impl App {
                     selected: jump.selected,
                     looks: self.row_looks(),
                 };
-                view.panel_with(jump_id(), Layer::Panels, &panel, jumps);
+                view.panel_with(jump_id(), Layer::Panels, panel, jumps);
             }
             Some(_) => {
                 let rows = self.outline_rows();
@@ -129,7 +129,7 @@ impl App {
                     rows: rows.to_vec(),
                     looks: self.row_looks(),
                 };
-                view.panel_with(tree_id(), Layer::Panels, &panel, tree);
+                view.panel_with(tree_id(), Layer::Panels, panel, tree);
             }
             None => {}
         }
