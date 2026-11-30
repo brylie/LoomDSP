@@ -574,6 +574,12 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
+    /// The tile this model draws the focus ring round, as the host set it
+    /// with [`CanvasModel::focused_tile`].
+    pub fn tile_with_ring(&self) -> Option<u32> {
+        self.focused_tile
+    }
+
     /// The style this model draws with: a host that draws beside the canvas,
     /// such as a cable dragged over the window's panels, takes its colours
     /// from it too.

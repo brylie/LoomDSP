@@ -206,6 +206,7 @@ impl App {
             updates: 0,
             unfocused: 0,
             pressed_elsewhere: 0,
+            focus_by_key: false,
             canvas_keys: crate::canvas::CanvasKeys::default(),
             #[cfg(any(test, feature = "test-ui"))]
             message_log: None,

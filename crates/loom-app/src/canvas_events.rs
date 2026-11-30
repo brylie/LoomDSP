@@ -132,7 +132,7 @@ impl App {
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.session.selection = [id].into();
-                self.session.keyboard_tile = Some(id);
+                self.focus_by_key = true;
                 let has_controls = self
                     .session
                     .scene

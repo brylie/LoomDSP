@@ -501,9 +501,12 @@ enum Message {
     /// node focuses it (`canvas::CanvasElement::focus_inner`; ui-layer.md,
     /// section 9, rule 6).
     FocusCanvasPart(loom_ui_core::UiId),
-    /// The pointer pressed on the canvas, which took the press: the tile
-    /// it selects is the pointer's, so it shows no focus ring.
-    CanvasPressed,
+    /// What kind of input just moved the focus or the selection: a key
+    /// (or a screen reader), or the pointer. See `App::focus_by_key`.
+    InputKind {
+        /// True for a key or a screen reader, false for a pointer press.
+        key: bool,
+    },
     /// Up, Down, Home, or End in the cable picker's list, which takes
     /// them before its scroll: the highlight and the focus move to item
     /// `to` (row 3d).
@@ -859,7 +862,7 @@ impl Message {
             | Self::MenuMove { .. }
             | Self::FocusStep { .. }
             | Self::FocusCanvasPart(_)
-            | Self::CanvasPressed
+            | Self::InputKind { .. }
             | Self::SliderReleased
             | Self::Matrix(_)
             | Self::Preferences(_)
@@ -924,6 +927,13 @@ struct App {
     /// How many presses landed outside the canvas: it lets go of the keys
     /// on its next sync (`canvas.rs`).
     pub(crate) pressed_elsewhere: u64,
+    /// The kind of input that last moved the focus or the selection: true
+    /// for a key the canvas took, Tab onto a tile, or a screen reader's
+    /// Focus or Click, and false after any pointer press in the window. A
+    /// selected tile shows the focus ring only while it is true, as
+    /// `:focus-visible` works (visual-system.md, Selection and focus, When
+    /// each shows).
+    pub(crate) focus_by_key: bool,
     /// The shortcut keys the canvas hears on its next sync (`canvas.rs`).
     pub(crate) canvas_keys: crate::canvas::CanvasKeys,
     /// Every message `update` got, for the `Ui` harness, whose tests read
@@ -1634,9 +1644,13 @@ impl App {
     pub(crate) fn update(&mut self, message: Message, cx: &loom_ui::Context<'_, Message>) -> loom_ui::Effects<Message> {
         // The copy of focus follows the runtime's; `FocusMoved` is how it
         // catches up, so it may arrive with the two apart. So may
-        // `PressedElsewhere`, sent beside a press whose focus report comes
-        // a turn later; it only counts, and reads no focus.
-        if !matches!(message, Message::FocusMoved(_) | Message::PressedElsewhere) {
+        // `PressedElsewhere` and `InputKind`, sent beside a press whose
+        // focus report comes a turn later; they only count or set a flag,
+        // and read no focus.
+        if !matches!(
+            message,
+            Message::FocusMoved(_) | Message::PressedElsewhere | Message::InputKind { .. }
+        ) {
             debug_assert_eq!(
                 self.focus,
                 cx.focused().map(crate::canvas::focus_stop),
@@ -1861,7 +1875,7 @@ impl App {
             }
             Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
             Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
-            Message::CanvasPressed => self.session.keyboard_tile = None,
+            Message::InputKind { key } => self.focus_by_key = key,
             Message::MenuMove { to } => self.menu_move(to),
             Message::ToolbarFocus(stop) => self.toolbar_focus(stop),
             Message::Canvas(CanvasEvent::Paste { world }) => {
@@ -2212,7 +2226,7 @@ impl App {
             | Message::ToolbarFocus(_)
             | Message::MenuTab { .. }
             | Message::FocusCanvasPart(_)
-            | Message::CanvasPressed
+            | Message::InputKind { .. }
             | Message::MenuMove { .. }
             | Message::FocusStep { .. }
             | Message::FocusMoved(_)

@@ -94,6 +94,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         updates: _,
         unfocused: _,
         pressed_elsewhere: _,
+        // How the last input moved focus: the window's, not the patch's.
+        focus_by_key: _,
         canvas_keys: _,
         // The `Ui` harness's.
         message_log: _,
@@ -176,7 +178,6 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         unknown_positions,
         sizes,
         selection,
-        keyboard_tile,
         document,
         patch_info,
         edits,
@@ -242,7 +243,6 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(visible_displays.is_empty());
     assert!(visible_controls.is_none());
     assert!(selection.is_empty());
-    assert_eq!(*keyboard_tile, None, "no tile is reached by the keys in a new patch");
     assert_eq!(document.file(), None);
     assert_eq!(*generation, 2, "one engine more");
     assert!(stream.playback().is_off(), "this run still plays nothing");

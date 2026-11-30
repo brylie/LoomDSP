@@ -4983,35 +4983,108 @@ fn a_port_says_its_type_and_whether_it_is_connected() {
     );
 }
 
-/// A tile reached by the keys shows the focus ring outside its white edge:
-/// the canvas is told the tile while the canvas holds the focus. A press on
-/// the canvas makes the selection the pointer's, and the ring goes; a key
-/// brings it back (visual-system.md, Selection and focus, When each shows).
+/// The tile the canvas draws the focus ring round, as the canvas model
+/// carries it, and as the app works it out: the two must agree, so a model
+/// that drops `.focused_tile(..)` fails here.
+fn ring_on(ui: &crate::ui_test::Ui) -> Option<u32> {
+    let model = ui.app().canvas_model().tile_with_ring();
+    assert_eq!(
+        model,
+        ui.app().focused_tile(),
+        "the canvas model carries the app's tile"
+    );
+    model
+}
+
+/// A tile the keys reach shows the focus ring outside its white edge, as
+/// `:focus-visible` works: Tab onto the canvas selects the first tile and
+/// shows it; a pointer press on a tile shows its edge and no ring; Enter
+/// then Escape from that tile, keys, bring the ring back; a pointer
+/// re-select through the outline takes it away again (visual-system.md,
+/// Selection and focus, When each shows).
 #[test]
 fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    ui.send(Message::Canvas(CanvasEvent::SelectByKey(4)));
-    ui.focus(&canvas_id());
+    ui.tap(Key::Tab, Modifiers::default());
     ui.redraw();
-    assert!(ui.app().canvas_has_focus());
-    assert_eq!(ui.app().focused_tile(), Some(4), "the keys reached it");
+    assert!(ui.app().canvas_has_focus(), "Tab reaches the canvas");
+    let first = ui
+        .app()
+        .session
+        .selection
+        .iter()
+        .copied()
+        .next()
+        .expect("Tab selects a tile");
+    assert_eq!(ring_on(&ui), Some(first), "a tile Tab reached shows the ring");
 
-    let knob = ui.control(4, "cutoff");
-    ui.move_to(knob);
+    // A press on the SVF's header selects it by the pointer: no ring.
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
     ui.press();
     ui.release();
     ui.redraw();
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
-    assert_eq!(
-        ui.app().focused_tile(),
-        None,
-        "a press makes the selection the pointer's"
-    );
+    assert_eq!(ring_on(&ui), None, "a pointer selection shows no ring");
 
-    ui.send(Message::Canvas(CanvasEvent::SelectByKey(4)));
+    // Enter goes into the tile's controls, Escape comes back: keys.
+    ui.tap(Key::Enter, Modifiers::default());
+    ui.tap(Key::Escape, Modifiers::default());
     ui.redraw();
-    assert_eq!(ui.app().focused_tile(), Some(4), "a key brings it back");
-    ui.send(Message::Canvas(CanvasEvent::SelectByKey(3)));
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4), "Escape back to the tile brings the ring");
+
+    // The outline's row re-selects the SVF with the pointer: the ring goes.
+    // The tab opens by a message, which is no input, so the ring holds.
+    ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
     ui.redraw();
-    assert_eq!(ui.app().focused_tile(), Some(3), "it follows the keys");
+    assert!(ui.app().focus_by_key);
+    let row = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("▸ SVF"))
+        .map(|(_, rect)| rect)
+        .expect("the outline lists the SVF");
+    ui.move_to(row.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert!(
+        !ui.app().focus_by_key,
+        "a pointer press anywhere makes it the pointer's"
+    );
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// A screen reader's Focus on the canvas, and its Click on a tile, count as
+/// the keyboard: the tile they select shows the focus ring.
+#[test]
+fn a_screen_reader_reaching_a_tile_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(Message::InputKind { key: false });
+    ui.a11y_action(&canvas_id(), Action::Focus);
+    ui.redraw();
+    let first = ui
+        .app()
+        .session
+        .selection
+        .iter()
+        .copied()
+        .next()
+        .expect("Focus selects a tile");
+    assert_eq!(ring_on(&ui), Some(first), "Focus counts as the keyboard");
+
+    ui.send(Message::InputKind { key: false });
+    ui.a11y_action(&tile_id(4), Action::Click);
+    ui.redraw();
+    assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
+    assert_eq!(ring_on(&ui), Some(4), "Click counts as the keyboard");
 }
