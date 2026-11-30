@@ -274,8 +274,8 @@ impl CanvasModel<'_> {
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
             // Inside a range, the picked part is filled in the focus blue
             // and ringed in the text colour, the ring twice as wide while it
-            // is grabbed (visual-system.md, Marks on controls;
-            // panel-widgets.md, rule 4).
+            // is grabbed (visual-system.md, Marks on controls, the picked
+            // part's row).
             if let (WidgetViewKind::Range { vertical, .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
                 let at = |part| self.part_position(m.id, widget, part);
                 let part = match inside.part {
