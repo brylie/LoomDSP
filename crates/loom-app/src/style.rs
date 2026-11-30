@@ -62,6 +62,47 @@ pub const BUTTON_PADDING: loom_ui::Padding =
 /// rule 3; `no_focus_ring_reaches_a_neighbour`).
 pub const BUTTON_SPACING: f32 = DARK.chrome.button.spacing;
 
+/// The spacing scale (visual-system.md, The style definition, `chrome.space`):
+/// one pixel, between rows of buttons that touch.
+pub const SPACE_HAIR: f32 = DARK.chrome.space.hair;
+/// Between lines of one item.
+pub const SPACE_TIGHT: f32 = DARK.chrome.space.tight;
+/// Between parts of one row or one group.
+pub const SPACE_SMALL: f32 = DARK.chrome.space.small;
+/// The usual room between items.
+pub const SPACE_GAP: f32 = DARK.chrome.space.gap;
+/// Between groups in a column, and a row's side padding.
+pub const SPACE_ROW: f32 = DARK.chrome.space.row;
+/// Between sections of a panel, and a panel's own padding.
+pub const SPACE_GROUP: f32 = DARK.chrome.space.group;
+/// Inside a dialog.
+pub const SPACE_SECTION: f32 = DARK.chrome.space.section;
+
+/// The toolbar's room: above and below its row, and at its ends.
+pub const TOOLBAR_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.toolbar.padding_y, DARK.chrome.toolbar.padding_x);
+/// The room between the toolbar's groups of buttons.
+pub const TOOLBAR_GROUP_GAP: f32 = DARK.chrome.toolbar.group_gap;
+
+/// The stats bar's room: above and below its row, and at its ends.
+pub const STATS_PADDING: loom_ui::Padding =
+    loom_ui::Padding::symmetric(DARK.chrome.stats.padding_y, DARK.chrome.stats.padding_x);
+/// The room between the stats bar's items.
+pub const STATS_SPACING: f32 = DARK.chrome.stats.spacing;
+/// The room between the audio item's parts.
+pub const STATS_AUDIO_GAP: f32 = DARK.chrome.stats.audio_gap;
+
+/// The least room between a dialog and the window's edge.
+pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;
+/// The room inside help's box.
+pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
+
+/// The fixed sizes of the window's dialogs and panels (`chrome.panels`).
+pub const PANELS: loom_style::Panels = DARK.chrome.panels;
+
+/// The app's hover text box: its padding and its widest.
+pub const HINT: loom_style::Hint = DARK.chrome.hint;
+
 /// The width of a rule between parts of the window.
 pub const RULE: f32 = DARK.chrome.rule;
 

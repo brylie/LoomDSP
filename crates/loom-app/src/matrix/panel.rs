@@ -59,7 +59,7 @@ const GRID_KEYS: [Key; 13] = [
 const ESCAPE: [Key; 1] = [Key::Escape];
 
 /// The width kept for a card's depth field, such as "-100%".
-const DEPTH_TEXT: f32 = 52.0;
+const DEPTH_TEXT: f32 = crate::style::PANELS.matrix_depth_text;
 
 /// The UI ID of the matrix's panel.
 pub(crate) fn matrix_id() -> UiId {
@@ -211,8 +211,8 @@ impl App {
     fn matrix_panel_model(&self) -> (Panel, BTreeMap<IdKey, String>) {
         let mut small = crate::style::select();
         small.text = style::SMALL_TEXT;
-        small.padding_y = 1.0;
-        small.padding_x = 4.0;
+        small.padding_y = style::SPACE_HAIR;
+        small.padding_x = style::SPACE_SMALL;
         let mut cell = small;
         cell.background = Color::TRANSPARENT;
         cell.border = Color::TRANSPARENT;
@@ -626,18 +626,21 @@ fn build(panel: &Panel) -> Element {
             .enumerate()
             .map(|(at, card)| one_card(panel, card, at, count));
         parts.push(
-            Element::scroll(Element::column(cards).spacing(6.0).width(Length::FILL), style::scroll())
-                .key("assignment")
-                .takes_first(GRID_KEYS)
-                .access(Access::new(Role::List, "Modulation assignments").size_of_set(count))
-                .width(Length::FILL)
-                .height(Length::FILL)
-                .min_height(0.0),
+            Element::scroll(
+                Element::column(cards).spacing(style::SPACE_GAP).width(Length::FILL),
+                style::scroll(),
+            )
+            .key("assignment")
+            .takes_first(GRID_KEYS)
+            .access(Access::new(Role::List, "Modulation assignments").size_of_set(count))
+            .width(Length::FILL)
+            .height(Length::FILL)
+            .min_height(0.0),
         );
     }
     Element::column(parts)
-        .spacing(7.0)
-        .padding(8.0)
+        .spacing(style::SPACE_ROW)
+        .padding(style::SPACE_ROW)
         .width(Length::FILL)
         .height(Length::FILL)
         .panel_node(Access::new(Role::Group, "Modulation matrix"))
@@ -661,7 +664,7 @@ fn sort_row(panel: &Panel) -> Element {
         let now = if reverse { "Now descending" } else { "Now ascending" };
         line.push(
             Element::text(if reverse { "↓" } else { "↑" }, style::CONTROL_TEXT)
-                .padding(Padding::symmetric(0.0, 6.0))
+                .padding(Padding::symmetric(0.0, style::SPACE_GAP))
                 .looks(ButtonRole::Plain.looks())
                 .hover_text("Reverse the order")
                 .key("reverse")
@@ -674,7 +677,7 @@ fn sort_row(panel: &Panel) -> Element {
                 ),
         );
     }
-    Element::row(line).spacing(6.0).align_y(Align::Center)
+    Element::row(line).spacing(style::SPACE_GAP).align_y(Align::Center)
 }
 
 /// The Add form: its source and target picks, Create, and Cancel
@@ -688,7 +691,7 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
                 .key(key)
                 .takes_first(ESCAPE),
         ])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL)
     };
@@ -705,9 +708,9 @@ fn add_form(add: &AddForm, panel: &Panel, looks: Looks) -> Element {
             button("create", "Create", "Create", ButtonRole::Primary),
             button("cancel", "Cancel", "Cancel", ButtonRole::Secondary),
         ])
-        .spacing(5.0),
+        .spacing(style::SPACE_GAP),
     ])
-    .spacing(5.0)
+    .spacing(style::SPACE_GAP)
     .width(Length::FILL)
     .key("new")
     .access(Access::new(Role::Group, "New modulation"))
@@ -749,13 +752,13 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             Element::checkbox("On", style::SMALL_TEXT, card.on, style::CHECK_MARK).key("on"),
             narrowing(cell("Source", card.sources(&panel.sources), card.source)).key("source"),
             Element::text("×", style::CONTROL_TEXT)
-                .padding(Padding::symmetric(0.0, 6.0))
+                .padding(Padding::symmetric(0.0, style::SPACE_GAP))
                 .looks(ButtonRole::Plain.looks())
                 .hover_text("Remove modulation")
                 .key("remove")
                 .access(Access::new(Role::Button, "Remove modulation").action(Action::Click)),
         ])
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL),
         Element::row([
@@ -772,8 +775,8 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .width(Length::Shrink)
             .key("polarity"),
         ])
-        .spacing(4.0)
-        .padding(Padding::symmetric(0.0, 4.0))
+        .spacing(style::SPACE_SMALL)
+        .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
         .align_y(Align::Center)
         .width(Length::FILL),
         Element::row([
@@ -791,7 +794,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .described_by_text(card.id),
             Element::field(depth_text, style::SMALL_TEXT)
                 .caret_margin(style::CARET_MARGIN)
-                .padding(Padding::all(1.0))
+                .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(style::FIELD_BORDER, looks.field.border)
                 .radius(looks.field.radius)
@@ -799,8 +802,8 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
                 .key("depth_value")
                 .access(Access::new(Role::TextInput, "Depth in percent")),
         ])
-        .spacing(6.0)
-        .padding(Padding::symmetric(0.0, 4.0))
+        .spacing(style::SPACE_GAP)
+        .padding(Padding::symmetric(0.0, style::SPACE_SMALL))
         .align_y(Align::Center)
         .width(Length::FILL),
     ];
@@ -808,12 +811,12 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
         lines.push(
             Element::bound_text(card.id, style::SMALL_TEXT)
                 .colour(looks.quiet)
-                .padding(Padding::symmetric(0.0, 4.0)),
+                .padding(Padding::symmetric(0.0, style::SPACE_SMALL)),
         );
     }
     Element::column(lines)
-        .spacing(2.0)
-        .padding(6.0)
+        .spacing(style::SPACE_TIGHT)
+        .padding(style::SPACE_GAP)
         .width(Length::FILL)
         .background(looks.card_fill)
         .border(style::RULE, if chosen { looks.chosen } else { looks.card_border })

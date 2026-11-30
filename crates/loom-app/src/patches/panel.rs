@@ -35,10 +35,10 @@ const ESCAPE: [Key; 1] = [Key::Escape];
 const SEARCH: &str = "Search names, descriptions, and tags";
 
 /// Width of the box, as before it moved.
-const WIDTH: f32 = 720.0;
+const WIDTH: f32 = crate::style::PANELS.patches_width;
 
 /// Width of the Author field.
-const AUTHOR_WIDTH: f32 = 200.0;
+const AUTHOR_WIDTH: f32 = crate::style::PANELS.patches_author;
 
 /// The colours Your patches is painted in, from the style tokens.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -318,7 +318,7 @@ fn build_contents(panel: &Panel) -> Element {
         Element::field(text.to_string(), style::CONTROL_TEXT)
             .caret_margin(style::CARET_MARGIN)
             .placeholder(label, looks.quiet)
-            .padding(6.0)
+            .padding(style::SPACE_GAP)
             .width(width)
             .background(looks.field)
             .border(style::FIELD_BORDER, style::FIELD_EDGE)
@@ -333,16 +333,16 @@ fn build_contents(panel: &Panel) -> Element {
             .key(*key)
             .takes_first(ESCAPE)
     }))
-    .spacing(12.0)
+    .spacing(style::SPACE_GROUP)
     .key("licence");
     let filters = Element::row([
         field("author", &panel.author, "Author", Length::Fixed(AUTHOR_WIDTH)),
         licences,
     ])
-    .spacing(12.0)
+    .spacing(style::SPACE_GROUP)
     .align_y(Align::Center);
     let tags = Element::row(panel.tags.iter().map(|(text, picked)| tag(text, *picked, looks)))
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .wrap()
         .width(Length::FILL)
         .key("tag")
@@ -352,7 +352,7 @@ fn build_contents(panel: &Panel) -> Element {
         Some(line) => Element::text(line.clone(), style::CONTROL_TEXT)
             .colour(looks.quiet)
             .wrap()
-            .padding(8.0)
+            .padding(style::SPACE_ROW)
             .width(Length::FILL)
             .height(Length::Fixed(super::LIST_HEIGHT))
             .key("empty")
@@ -364,8 +364,8 @@ fn build_contents(panel: &Panel) -> Element {
         .key("folder")
         .access(Access::label(panel.folder.clone()));
     let dialog = Element::column([title, search, filters, tags, list, folder])
-        .spacing(8.0)
-        .padding(16.0)
+        .spacing(style::SPACE_ROW)
+        .padding(style::SPACE_SECTION)
         .max_width(WIDTH)
         .width(Length::FILL)
         .min_height(0.0)
@@ -375,7 +375,7 @@ fn build_contents(panel: &Panel) -> Element {
     Element::column([dialog])
         .width(Length::FILL)
         .height(Length::FILL)
-        .padding(16.0)
+        .padding(style::SPACE_SECTION)
         .align_x(Align::Center)
         .align_y(Align::Center)
 }
@@ -390,7 +390,7 @@ fn list(panel: &Panel) -> Element {
             .enumerate()
             .map(|(at, row)| row_element(row, at, panel.looks)),
     )
-    .spacing(4.0)
+    .spacing(style::SPACE_SMALL)
     .width(Length::FILL)
     .key("row");
     Element::scroll(rows, style::scroll())
@@ -410,8 +410,8 @@ fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
         Element::text(row.name.clone(), style::CONTROL_TEXT).colour(looks.text),
         Element::text(row.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
     ])
-    .spacing(2.0)
-    .padding(loom_ui::Padding::symmetric(4.0, 8.0))
+    .spacing(style::SPACE_TIGHT)
+    .padding(loom_ui::Padding::symmetric(style::SPACE_SMALL, style::SPACE_ROW))
     .width(Length::FILL)
     .height(Length::Fixed(ROW_HEIGHT));
     if row.highlighted {
@@ -454,7 +454,7 @@ fn tag(text: &str, picked: bool, looks: Looks) -> Element {
         text: Some(looks.text),
     };
     Element::text(text.to_string(), style::SMALL_TEXT)
-        .padding(loom_ui::Padding::symmetric(2.0, 8.0))
+        .padding(loom_ui::Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
         .border(
             style::TAG_BORDER,
             if picked {

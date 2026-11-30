@@ -118,8 +118,8 @@ impl loom_ui::App for App {
         App::tab_from(self, from, next, back)
     }
 
-    /// Hover text: the raised fill (`style::RAISED`), a 2 px radius, 6 px
-    /// padding, at most 480 wide.
+    /// Hover text: the raised fill (`style::RAISED`), the overlay's radius,
+    /// and the hint's padding and widest (`chrome.hint`).
     fn hint_style(&self) -> loom_ui::HintStyle {
         loom_ui::HintStyle {
             text: crate::style::BODY_TEXT,
@@ -127,9 +127,9 @@ impl loom_ui::App for App {
             background: crate::style::RAISED,
             border: crate::style::RAISED,
             border_width: 0.0,
-            radius: 2.0,
-            padding: 6.0,
-            max_width: 480.0,
+            radius: crate::style::OVERLAY_RADIUS,
+            padding: crate::style::HINT.padding,
+            max_width: crate::style::HINT.max_width,
             gap: 0.0,
         }
     }

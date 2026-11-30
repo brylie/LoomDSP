@@ -607,3 +607,99 @@ fn hovering_the_toolbar_rebuilds_no_panel() {
     assert!(after.turns > before.turns, "the moves reached the runtime");
     assert_eq!(after.panels_changed, before.panels_changed, "hover built no panel");
 }
+
+/// The UI IDs and bounds of the parts a player operates under `panel`:
+/// buttons, radios, check boxes, sliders, fields, selects, and options,
+/// as the accessibility tree names them and the runtime lays them out.
+fn operated_parts(ui: &mut crate::ui_test::Ui, panel: &UiId) -> Vec<(UiId, loom_ui_core::Rect)> {
+    use accesskit::Role;
+    let tree = ui.a11y_tree();
+    let mut parts: Vec<_> = tree
+        .parts_under(panel)
+        .into_iter()
+        .filter(|id| {
+            matches!(
+                tree.node_by_id(id).role(),
+                Role::Button
+                    | Role::RadioButton
+                    | Role::CheckBox
+                    | Role::Slider
+                    | Role::TextInput
+                    | Role::ComboBox
+                    | Role::ListBoxOption
+                    | Role::TreeItem
+            )
+        })
+        .filter_map(|id| ui.runtime().bounds(&id).map(|at| (id, at)))
+        .collect();
+    parts.sort_by_key(|part| part.0.to_string());
+    parts
+}
+
+/// No part's focus ring, its offset and its width outside the part,
+/// reaches the bounds of another part beside it. Parts that hold one
+/// another, such as a row and its button, are not neighbours.
+fn rings_reach_no_neighbour(parts: &[(UiId, loom_ui_core::Rect)], what: &str) {
+    let ring = crate::style::focus_ring();
+    let reach = ring.offset + ring.width;
+    let holds = |a: &loom_ui_core::Rect, b: &loom_ui_core::Rect| {
+        a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height
+    };
+    for (id, at) in parts {
+        let ringed = at.expand(reach);
+        for (other, there) in parts {
+            if other == id || holds(at, there) || holds(there, at) {
+                continue;
+            }
+            // A part just touching the ring's outer edge is not reached.
+            let overlap_x = ringed.x + ringed.width - there.x > 0.01 && there.x + there.width - ringed.x > 0.01;
+            let overlap_y = ringed.y + ringed.height - there.y > 0.01 && there.y + there.height - ringed.y > 0.01;
+            assert!(
+                !(overlap_x && overlap_y),
+                "{what}: {id}'s ring reaches {other}: {ringed:?} over {there:?}"
+            );
+        }
+    }
+}
+
+/// The parts whose room the chrome's scale moved by a pixel (#948: an
+/// inspector radio group's 3 to 4, the matrix's column 7 to 8 and its new
+/// assignment form's buttons 5 to 6) leave every focus ring clear of their
+/// neighbours, as the toolbar does (`no_focus_ring_reaches_a_neighbour`).
+/// The outline's fold, 5 to 6, is inside each row and moves no row. Parts
+/// inside one inspector row or one matrix card, and the outline's rows,
+/// sit 2 px apart, a spacing no fold moved, and are left out.
+#[test]
+fn no_focus_ring_reaches_a_neighbour_in_the_folded_panels() {
+    let under = |parts: Vec<(UiId, loom_ui_core::Rect)>, keep: &dyn Fn(&str) -> bool| {
+        parts
+            .into_iter()
+            .filter(|(id, _)| keep(&id.to_string()))
+            .collect::<Vec<_>>()
+    };
+    // The inspector, with Envelope's Mode as two radios.
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![5])));
+    ui.redraw();
+    let radios = under(operated_parts(&mut ui, &UiId::panel("inspector")), &|id| {
+        id.contains("/mode/value/")
+    });
+    assert_eq!(radios.len(), 2, "Mode's two radios: {radios:?}");
+    rings_reach_no_neighbour(&radios, "inspector radios");
+
+    // The matrix's own parts and its new assignment form, beside its cards.
+    let mut ui = crate::ui_test::Ui::open("modulation.ron");
+    ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+        crate::matrix::Tab::Matrix,
+    )));
+    ui.send(crate::Message::Matrix(crate::matrix::Event::AddOpen));
+    ui.redraw();
+    let parts = under(operated_parts(&mut ui, &UiId::panel("matrix")), &|id| {
+        !id.starts_with("matrix/assignment/")
+    });
+    assert!(
+        parts.iter().any(|(id, _)| id.to_string().ends_with("/create")),
+        "the form's buttons: {parts:?}"
+    );
+    rings_reach_no_neighbour(&parts, "matrix");
+}

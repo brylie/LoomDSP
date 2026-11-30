@@ -6,7 +6,7 @@
 use crate::style::{self, Role as ButtonRole};
 use crate::{App, FileAction, Message, learn, settings};
 use loom_ui::access::{Access, Action, Role, States, Value};
-use loom_ui::{Align, Element, Layer, Length, Padding, View};
+use loom_ui::{Align, Element, Layer, Length, View};
 use loom_ui_core::{Color, UiId};
 use serde::Serialize;
 
@@ -282,8 +282,8 @@ fn toolbar(panel: &Panel) -> Element {
         group(Group::Edit),
         group(Group::Setup),
     ])
-    .spacing(20.0)
-    .padding(Padding::symmetric(6.0, 10.0))
+    .spacing(style::TOOLBAR_GROUP_GAP)
+    .padding(style::TOOLBAR_PADDING)
     .align_y(Align::Center)
     .width(Length::FILL)
     .height(Length::FILL);

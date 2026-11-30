@@ -4,8 +4,8 @@
 
 use super::hex;
 use crate::{
-    Bars, Button, Check, Chrome, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider, Space,
-    Window,
+    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
+    Space, Stats, Toolbar, Window,
 };
 use loom_ui_core::Color;
 
@@ -124,5 +124,46 @@ pub(crate) const CHROME: Chrome = Chrome {
         question_width: 460.0,
         chooser_width: 560.0,
         chooser_height: 720.0,
+        settings_width: 560.0,
+        settings_height: 720.0,
+        settings_label: 100.0,
+        patches_width: 720.0,
+        patches_author: 200.0,
+        patches_row: 46.0,
+        browser_width: 340.0,
+        browser_row: 26.0,
+        browser_input: 30.0,
+        browser_description: 64.0,
+        browser_menu: 140.0,
+        swatch: 8.0,
+        recent_width: 280.0,
+        tile_menu_width: 208.0,
+        cable_menu_width: 270.0,
+        cable_menu_height: 350.0,
+        probe_menu_width: 140.0,
+        menu_item: 26.0,
+        probe_gap_cells: 3.0,
+        probe_step_cells: 2.0,
+        value_field: 84.0,
+        range_field: 72.0,
+        midi_select: 120.0,
+        range_select: 96.0,
+        depth_text: 40.0,
+        matrix_depth_text: 52.0,
+    },
+    toolbar: Toolbar {
+        padding_y: 6.0,
+        padding_x: 10.0,
+        group_gap: 20.0,
+    },
+    stats: Stats {
+        padding_y: 4.0,
+        padding_x: 10.0,
+        spacing: 16.0,
+        audio_gap: 10.0,
+    },
+    dialog: Dialog {
+        margin: 30.0,
+        help_padding: 20.0,
     },
 };

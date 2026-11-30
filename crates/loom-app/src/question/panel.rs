@@ -127,8 +127,8 @@ fn build_contents(panel: &Panel) -> Element {
             .align_y(Align::Center)
             .width(Length::FILL),
     ])
-    .spacing(12.0)
-    .padding(16.0)
+    .spacing(style::SPACE_GROUP)
+    .padding(style::SPACE_SECTION)
     .width(Length::Fixed(style::QUESTION_WIDTH))
     .background(panel.fill)
     .radius(style::OVERLAY_RADIUS);

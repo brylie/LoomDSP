@@ -26,7 +26,7 @@ pub(crate) fn text_fields() -> [UiId; 2] {
     [part_id("search"), part_id("author")]
 }
 /// Height of one row. Fixed, so the list can scroll to a row.
-const ROW_HEIGHT: f32 = 46.0;
+const ROW_HEIGHT: f32 = crate::style::PANELS.patches_row;
 /// Rows the list shows at once: one page, for Page Up and Page Down.
 const PAGE_ROWS: i32 = 10;
 /// Height of the list.

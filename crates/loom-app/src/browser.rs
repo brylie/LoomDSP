@@ -20,18 +20,23 @@ mod placement;
 const NO_MATCHES: &str = "No modules match. Clear the search to see every module.";
 
 /// Width of the browser panel.
-pub const WIDTH: f32 = 340.0;
+pub const WIDTH: f32 = crate::style::PANELS.browser_width;
 /// Height of one result row. Fixed, so the list can scroll to a row.
-const ROW_HEIGHT: f32 = 26.0;
+const ROW_HEIGHT: f32 = crate::style::PANELS.browser_row;
 /// Rows shown before the list scrolls.
 const ROWS: usize = 10;
 /// Height of the area for the highlighted module's description.
-const DESCRIPTION_HEIGHT: f32 = 64.0;
-const PADDING: f32 = 8.0;
-const SPACING: f32 = 6.0;
-const INPUT_HEIGHT: f32 = 30.0;
-/// Height of the whole panel, for keeping it inside the canvas.
-pub const HEIGHT: f32 = 2.0 * PADDING + INPUT_HEIGHT + LIST_HEIGHT + DESCRIPTION_HEIGHT + 2.0 * SPACING;
+const DESCRIPTION_HEIGHT: f32 = crate::style::PANELS.browser_description;
+/// The room inside the panel, around its parts.
+const PADDING: f32 = crate::style::SPACE_ROW;
+/// The room between the panel's parts.
+const SPACING: f32 = crate::style::SPACE_GAP;
+/// Height of the search field.
+const INPUT_HEIGHT: f32 = crate::style::PANELS.browser_input;
+/// Height of the whole panel, for keeping it inside the canvas: the
+/// padding above and below, the field, the list, and the description, with
+/// the spacing between the three.
+pub const HEIGHT: f32 = PADDING + INPUT_HEIGHT + SPACING + LIST_HEIGHT + SPACING + DESCRIPTION_HEIGHT + PADDING;
 const LIST_HEIGHT: f32 = ROWS as f32 * ROW_HEIGHT;
 
 /// The mark a library item's row shows in place of a module's family.

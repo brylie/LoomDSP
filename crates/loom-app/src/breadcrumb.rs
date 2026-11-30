@@ -123,7 +123,7 @@ fn breadcrumb(panel: &Panel) -> Element {
     // beside it (Brylie's decision, 2026-11-20).
     let row = Element::row(parts)
         .spacing(style::BUTTON_SPACING)
-        .padding(Padding::symmetric(2.0, 8.0))
+        .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
         .align_y(Align::Center)
         .width(Length::FILL)
         .height(Length::FILL);

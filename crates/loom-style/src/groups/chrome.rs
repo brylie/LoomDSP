@@ -67,6 +67,48 @@ crate::group! {
         hint: (Hint),
         /// The fixed sizes of the window's dialogs and panels.
         panels: (Panels),
+        /// The toolbar's room.
+        toolbar: (Toolbar),
+        /// The stats bar's room.
+        stats: (Stats),
+        /// A dialog's room.
+        dialog: (Dialog),
+    }
+}
+
+crate::group! {
+    /// The toolbar's room (visual-system.md, Toolbar).
+    pub struct Toolbar {
+        /// Above and below its row.
+        padding_y: Spacing,
+        /// At its ends.
+        padding_x: Spacing,
+        /// Between its groups of buttons: wider than inside a group.
+        group_gap: Spacing,
+    }
+}
+
+crate::group! {
+    /// The stats bar's room (visual-system.md, Status bar).
+    pub struct Stats {
+        /// Above and below its row.
+        padding_y: Spacing,
+        /// At its ends.
+        padding_x: Spacing,
+        /// Between its items.
+        spacing: Spacing,
+        /// Between the audio item's parts.
+        audio_gap: Spacing,
+    }
+}
+
+crate::group! {
+    /// A dialog's room.
+    pub struct Dialog {
+        /// The least room between a dialog and the window's edge.
+        margin: Spacing,
+        /// Inside help's box.
+        help_padding: Spacing,
     }
 }
 
@@ -83,6 +125,60 @@ crate::group! {
         chooser_width: Size,
         /// The licence chooser's tallest box.
         chooser_height: Size,
+        /// Preferences' box.
+        settings_width: Size,
+        /// Preferences' tallest box.
+        settings_height: Size,
+        /// Preferences' labels' column.
+        settings_label: Size,
+        /// Your patches' box.
+        patches_width: Size,
+        /// Your patches' Author field.
+        patches_author: Size,
+        /// One row of Your patches' list: its name and the line under it.
+        patches_row: Size,
+        /// The module browser's box.
+        browser_width: Size,
+        /// One row of the module browser's list.
+        browser_row: Size,
+        /// The module browser's search field.
+        browser_input: Size,
+        /// The room for the highlighted module's description.
+        browser_description: Size,
+        /// The module browser's row menu.
+        browser_menu: Size,
+        /// A family swatch beside a browser row's name.
+        swatch: Size,
+        /// The Recent list.
+        recent_width: Size,
+        /// A tile's menu.
+        tile_menu_width: Size,
+        /// The cable picker.
+        cable_menu_width: Size,
+        /// The cable picker's tallest box.
+        cable_menu_height: Size,
+        /// The probe menu.
+        probe_menu_width: Size,
+        /// One item of the probe menu.
+        menu_item: Size,
+        /// How far, in canvas grid cells, the probe menu opens from the
+        /// port's tile.
+        probe_gap_cells: Ratio,
+        /// How far, in canvas grid cells, a second probe menu steps from the
+        /// first.
+        probe_step_cells: Ratio,
+        /// The inspector's typed value field.
+        value_field: Size,
+        /// The inspector's MIDI range fields.
+        range_field: Size,
+        /// The inspector's MIDI encoding select.
+        midi_select: Size,
+        /// The inspector's MIDI range mode select.
+        range_select: Size,
+        /// A modulation card's depth text in the inspector.
+        depth_text: Size,
+        /// A modulation card's depth text in the matrix.
+        matrix_depth_text: Size,
     }
 }
 

@@ -129,15 +129,19 @@ fn stats(bar: &Bar) -> Element {
             .collect()
     };
     parts.extend(named(&["patch"]));
-    parts.push(Element::row(named(&AUDIO)).spacing(10.0).align_y(Align::Center));
+    parts.push(
+        Element::row(named(&AUDIO))
+            .spacing(style::STATS_AUDIO_GAP)
+            .align_y(Align::Center),
+    );
     parts.extend(named(&["midi", "learning"]));
     if let Some(kept) = &model.kept {
         parts.push(field(kept, "kept"));
     }
     parts.push(field(&model.status, "status"));
     Element::row(parts)
-        .spacing(16.0)
-        .padding(Padding::symmetric(4.0, 10.0))
+        .spacing(style::STATS_SPACING)
+        .padding(style::STATS_PADDING)
         .align_y(Align::Center)
         .width(Length::FILL)
         .height(Length::FILL)
@@ -196,7 +200,7 @@ fn field(field: &Field, key: &str) -> Element {
         let hover = field.dismiss_hover();
         parts.push(
             Element::text("×", style::CONTROL_TEXT)
-                .padding(Padding::symmetric(0.0, 6.0))
+                .padding(Padding::symmetric(0.0, style::SPACE_GAP))
                 .key("dismiss")
                 .focusable()
                 .access(Access::new(Role::Button, hover).action(Action::Click))
@@ -204,7 +208,7 @@ fn field(field: &Field, key: &str) -> Element {
         );
     }
     let row = Element::row(parts)
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL)
         .min_width(0.0)
@@ -221,19 +225,20 @@ fn field(field: &Field, key: &str) -> Element {
 /// turned to, and its label.
 fn switch(bar: &Bar, key: &str, label: &str, on: bool) -> Element {
     let size = style::SWITCH;
-    let knob = size - 4.0;
+    let inset = style::SPACE_TIGHT;
+    let knob = size - inset - inset;
     let track = Element::row([Element::space(Length::Fixed(knob), Length::Fixed(knob))
         .background(bar.knob)
         .radius(knob / 2.0)])
     .width(Length::Fixed(size * 2.0))
     .height(Length::Fixed(size))
-    .padding(2.0)
+    .padding(inset)
     .align_x(if on { Align::End } else { Align::Start })
     .align_y(Align::Center)
     .background(if on { bar.on } else { bar.off })
     .radius(size / 2.0);
     Element::row([track, Element::text(label, style::BODY_TEXT)])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .key(key.to_string())
         .focusable()

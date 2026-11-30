@@ -45,19 +45,19 @@ pub(super) struct Shown {
 const ESCAPE: [loom_ui_core::Key; 1] = [loom_ui_core::Key::Escape];
 
 /// The width of a parameter's value field.
-const VALUE_FIELD_WIDTH: f32 = 84.0;
+const VALUE_FIELD_WIDTH: f32 = style::PANELS.value_field;
 
 /// The width of a MIDI range field.
-const RANGE_FIELD_WIDTH: f32 = 72.0;
+const RANGE_FIELD_WIDTH: f32 = style::PANELS.range_field;
 
 /// The width of the MIDI mode and encoding selects.
-const MIDI_SELECT_WIDTH: f32 = 120.0;
+const MIDI_SELECT_WIDTH: f32 = style::PANELS.midi_select;
 
 /// The width of the Range select.
-const RANGE_SELECT_WIDTH: f32 = 96.0;
+const RANGE_SELECT_WIDTH: f32 = style::PANELS.range_select;
 
 /// The width of a modulation card's depth text.
-const DEPTH_TEXT_WIDTH: f32 = 40.0;
+const DEPTH_TEXT_WIDTH: f32 = style::PANELS.depth_text;
 
 /// A column whose children start at its left edge: a part
 /// that fills the width still fills it, and a button or a select that
@@ -108,12 +108,12 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     if !m.ports.is_empty() {
         parts.push(ports(m, looks));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A column of rows keyed `key`, so each row's ID is `…/<key>/<name>`.
 fn rows_column(rows: impl IntoIterator<Item = Element>, key: &'static str) -> Element {
-    col(rows).spacing(6.0).width(Length::FILL).key(key)
+    col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(key)
 }
 
 /// **Drives**: one group per output, each line a button that selects its
@@ -128,7 +128,7 @@ fn drives(groups: &[DrivesGroup], looks: Looks) -> Element {
             lines.push(
                 Element::text(line.text.clone(), style::SMALL_TEXT)
                     .colour(colour)
-                    .padding(Padding::symmetric(2.0, 8.0))
+                    .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
                     .width(Length::FILL)
                     .looks(ButtonRole::Plain.looks())
                     .key(line.id.0)
@@ -137,10 +137,15 @@ fn drives(groups: &[DrivesGroup], looks: Looks) -> Element {
                     .access(Access::new(Role::Button, name).action(Action::Click)),
             );
         }
-        parts.push(col(lines).spacing(4.0).width(Length::FILL).key(group.output));
+        parts.push(
+            col(lines)
+                .spacing(style::SPACE_SMALL)
+                .width(Length::FILL)
+                .key(group.output),
+        );
     }
     col(parts)
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .width(Length::FILL)
         .key("drives")
         .access(Access::new(Role::Group, "Drives"))
@@ -231,7 +236,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             let value = value_control(label, p, *position, *step, control, ghost, looks);
             parts.push(match &p.range {
                 Some(range) => Element::row([value, range_select(range, looks)])
-                    .spacing(6.0)
+                    .spacing(style::SPACE_GAP)
                     .align_y(Align::Center)
                     .width(Length::FILL),
                 None => value,
@@ -251,7 +256,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             }
         }
     }
-    let mut row = col(parts).spacing(2.0).width(Length::FILL);
+    let mut row = col(parts).spacing(style::SPACE_TIGHT).width(Length::FILL);
     // A dragged output over a row that takes it lights the row
     // (modulation.md); the row hears the pointer come and go.
     if p.accepts_drop {
@@ -290,7 +295,7 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     // The value sits at the right of the label line, as on every row
     // (#901), so the line never wraps it away.
     let line = Element::row(line)
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL);
     let exposures: Vec<(&ExposureRow, bool)> = own
@@ -308,11 +313,13 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
     // it, and wrap: two surfaces, each with the name it is exposed as, can
     // be wider than the column on their own.
     let buttons = Element::row(buttons)
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .wrap()
         .key("expose");
-    Element::column([line, buttons]).spacing(2.0).width(Length::FILL)
+    Element::column([line, buttons])
+        .spacing(style::SPACE_TIGHT)
+        .width(Length::FILL)
 }
 
 /// The Expose or Unexpose button for its surface, keyed by that role, with
@@ -325,7 +332,7 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
         None => (label.clone(), None),
     };
     let button = Element::text(label, style::SMALL_TEXT)
-        .padding(Padding::all(1.0))
+        .padding(Padding::all(style::SPACE_HAIR))
         .looks(ButtonRole::Plain.looks())
         .key(key)
         .focusable()
@@ -333,7 +340,7 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
         .access(Access::new(Role::Button, name).action(Action::Click));
     match shown_name {
         Some(words) => Element::row([Element::text(words, style::SMALL_TEXT).colour(looks.quiet), button])
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center),
         None => button,
     }
@@ -354,7 +361,7 @@ fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> El
     let mut element = Element::field(field.text.clone(), style::BODY_TEXT)
         .caret_margin(style::CARET_MARGIN)
         .placeholder(value.to_string(), looks.quiet)
-        .padding(Padding::all(1.0))
+        .padding(Padding::all(style::SPACE_HAIR))
         .background(looks.field.fill)
         .border(width, border)
         .radius(looks.field.radius)
@@ -419,7 +426,9 @@ fn value_control(
                 Element::radio(*name, style::BODY_TEXT, at == *selected, style::RADIO_MARK)
                     .key(choice_key(&p.spec, at, name))
             });
-            Element::radio_group(label, radios).spacing(3.0).key("value")
+            Element::radio_group(label, radios)
+                .spacing(style::SPACE_SMALL)
+                .key("value")
         }
         ParamControl::PickList { choices, selected } => {
             let options = choices.iter().map(ToString::to_string).collect();
@@ -504,7 +513,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     if p.mapping.is_some() {
         line.push(
             Element::text("Options", style::SMALL_TEXT)
-                .padding(Padding::all(1.0))
+                .padding(Padding::all(style::SPACE_HAIR))
                 .looks(ButtonRole::Plain.looks())
                 .key("options")
                 .focusable()
@@ -515,7 +524,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     }
     let mut parts = vec![
         Element::row(line)
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)
             .width(Length::FILL)
             .key("line")
@@ -524,7 +533,7 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
     if let Some(row) = p.mapping_options.as_ref().filter(|row| row.open) {
         parts.push(settings(row, looks));
     }
-    col(parts).spacing(2.0).width(Length::FILL).key("midi")
+    col(parts).spacing(style::SPACE_TIGHT).width(Length::FILL).key("midi")
 }
 
 /// A mapping's settings (`<row>/midi/settings`): mode, then range and
@@ -534,7 +543,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
     let label = |words: &'static str| Element::text(words, style::SMALL_TEXT).colour(looks.quiet);
     let line = |parts: Vec<Element>| {
         Element::row(parts)
-            .spacing(4.0)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)
             .width(Length::FILL)
     };
@@ -578,7 +587,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             }
             Element::field(text.to_string(), style::SMALL_TEXT)
                 .caret_margin(style::CARET_MARGIN)
-                .padding(Padding::all(1.0))
+                .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(width, border)
                 .radius(looks.field.radius)
@@ -610,7 +619,10 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
                 .access(Access::label(note.clone())),
         );
     }
-    col(parts).spacing(2.0).width(Length::FILL).key("settings")
+    col(parts)
+        .spacing(style::SPACE_TIGHT)
+        .width(Length::FILL)
+        .key("settings")
 }
 
 /// A Relative mapping's encodings, in the order the select lists them.
@@ -632,7 +644,12 @@ fn modulation(
     let mut parts = Vec::new();
     if !assignments.is_empty() {
         let cards = assignments.iter().map(|a| card(a, looks));
-        parts.push(col(cards).spacing(6.0).width(Length::FILL).key("assignment"));
+        parts.push(
+            col(cards)
+                .spacing(style::SPACE_GAP)
+                .width(Length::FILL)
+                .key("assignment"),
+        );
     }
     if !allow_add {
         return parts;
@@ -644,7 +661,7 @@ fn modulation(
     };
     let mut add = vec![
         Element::text(words, style::SMALL_TEXT)
-            .padding(Padding::symmetric(2.0, 8.0))
+            .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
             .radius(ButtonRole::Secondary.tokens().radius)
             .looks(ButtonRole::Secondary.looks())
             .key("add")
@@ -665,11 +682,14 @@ fn modulation(
         }
         let columns = modules
             .into_iter()
-            .map(|(module, buttons)| col(buttons).spacing(1.0).width(Length::FILL).key(module));
-        let column = col(columns).spacing(1.0).width(Length::FILL).key("source");
-        add.push(column.padding(Padding::symmetric(0.0, 8.0)));
+            .map(|(module, buttons)| col(buttons).spacing(style::SPACE_HAIR).width(Length::FILL).key(module));
+        let column = col(columns)
+            .spacing(style::SPACE_HAIR)
+            .width(Length::FILL)
+            .key("source");
+        add.push(column.padding(Padding::symmetric(0.0, style::SPACE_ROW)));
     }
-    parts.push(col(add).spacing(6.0).width(Length::FILL).key("modulation"));
+    parts.push(col(add).spacing(style::SPACE_GAP).width(Length::FILL).key("modulation"));
     parts
 }
 
@@ -688,7 +708,7 @@ fn source(s: &SourceRow) -> Element {
         })
     };
     Element::text(s.name.clone(), style::SMALL_TEXT)
-        .padding(Padding::symmetric(2.0, 6.0))
+        .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_GAP))
         .radius(role.tokens().radius)
         .looks(role.looks())
         .width(Length::FILL)
@@ -711,7 +731,7 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
                 .width(Length::FILL),
             remove("remove", "Remove modulation"),
         ])
-        .spacing(4.0)
+        .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL),
         Element::select(Select::new("Polarity", polarities, at, looks.quiet_select))
@@ -742,12 +762,12 @@ fn card(a: &AssignmentRow, looks: Looks) -> Element {
                 .colour(looks.text)
                 .width(Length::Fixed(DEPTH_TEXT_WIDTH)),
         ])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL),
     ])
-    .spacing(2.0)
-    .padding(6.0)
+    .spacing(style::SPACE_TIGHT)
+    .padding(style::SPACE_GAP)
     .width(Length::FILL)
     .background(looks.card_fill)
     .border(style::RULE, looks.card_border)
@@ -782,7 +802,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
                 .access(Access::new(Role::TextInput, "Label")),
             button("apply", "Apply", "Apply label", ButtonRole::Secondary),
         ])
-        .spacing(6.0)
+        .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL),
     ];
@@ -791,7 +811,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
             let words = format!("{name}: {value}");
             body(&words, looks.text).key(name.as_str()).access(Access::label(words))
         });
-        parts.push(col(saved).spacing(6.0).width(Length::FILL).key("saved"));
+        parts.push(col(saved).spacing(style::SPACE_GAP).width(Length::FILL).key("saved"));
     }
     let (mut assignments, mut midi) = (Vec::new(), Vec::new());
     for link in &m.links {
@@ -814,15 +834,20 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
     }
     let mut links = Vec::new();
     if !assignments.is_empty() {
-        links.push(col(assignments).spacing(6.0).width(Length::FILL).key("assignment"));
+        links.push(
+            col(assignments)
+                .spacing(style::SPACE_GAP)
+                .width(Length::FILL)
+                .key("assignment"),
+        );
     }
     if !midi.is_empty() {
-        links.push(col(midi).spacing(6.0).width(Length::FILL).key("midi"));
+        links.push(col(midi).spacing(style::SPACE_GAP).width(Length::FILL).key("midi"));
     }
     if !links.is_empty() {
-        parts.push(col(links).spacing(6.0).width(Length::FILL).key("link"));
+        parts.push(col(links).spacing(style::SPACE_GAP).width(Length::FILL).key("link"));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A slot's inspector: its name, its role, the Part select, a note, the
@@ -847,7 +872,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
                 .width(Length::Shrink)
                 .key("part"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center),
     );
     if let Some(note) = &s.note {
@@ -861,7 +886,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
             others.extend(slot_rows(&s.other_params, shown));
             inside.push(
                 col(others)
-                    .spacing(6.0)
+                    .spacing(style::SPACE_GAP)
                     .width(Length::FILL)
                     .key("others")
                     .access(Access::new(Role::Group, heading)),
@@ -870,7 +895,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
         // The part's keys after the slot's: its descriptor ID, or
         // `subpatch` and its key, one column each.
         let depth = super::super::ids::panel(s.id).keys().len();
-        let mut element = col(inside).spacing(6.0).width(Length::FILL);
+        let mut element = col(inside).spacing(style::SPACE_GAP).width(Length::FILL);
         for key in under.keys()[depth..].iter().rev() {
             element = col([element.key(key.clone())]).width(Length::FILL);
         }
@@ -884,7 +909,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
             ButtonRole::Secondary,
         ));
     }
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// A slot's rows, grouped by their kind key (`param`, `exposed`), each
@@ -903,7 +928,7 @@ fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
             .push(param_row(*module, label, row, None, shown));
     }
     out.into_iter()
-        .map(|(kind, rows)| col(rows).spacing(6.0).width(Length::FILL).key(kind))
+        .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind))
         .collect()
 }
 
@@ -939,7 +964,7 @@ fn button(key: &'static str, label: &'static str, name: &str, role: ButtonRole) 
 /// what it removes (panels.md, The inspector).
 fn remove(key: &'static str, what: &'static str) -> Element {
     Element::text("×", style::CONTROL_TEXT)
-        .padding(Padding::symmetric(0.0, 6.0))
+        .padding(Padding::symmetric(0.0, style::SPACE_GAP))
         .looks(ButtonRole::Plain.looks())
         .hover_text(what)
         .key(key)
@@ -978,7 +1003,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         })
         .collect();
     if !ports.is_empty() {
-        parts.push(col(ports).spacing(6.0).width(Length::FILL).key("ports"));
+        parts.push(col(ports).spacing(style::SPACE_GAP).width(Length::FILL).key("ports"));
     }
     parts.push(button_named(
         "open",
@@ -1017,7 +1042,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             .takes_first(ESCAPE)
             .access(Access::new(Role::TextInput, "Authors, one per line")),
     );
-    col(parts).spacing(6.0).width(Length::FILL)
+    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// The mode rows (sub-patches.md, The editor for modes): the Mode select;
@@ -1036,7 +1061,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                 .width(Length::Shrink)
                 .key("mode"),
         ])
-        .spacing(8.0)
+        .spacing(style::SPACE_ROW)
         .align_y(Align::Center),
     );
     if s.mode.has_members() {
@@ -1077,7 +1102,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                     true,
                 ),
             ])
-            .spacing(6.0)
+            .spacing(style::SPACE_GAP)
             .align_y(Align::Center)
             .width(Length::FILL)
             .key(member.id)
@@ -1086,7 +1111,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
         }
         parts.push(
             col(members)
-                .spacing(6.0)
+                .spacing(style::SPACE_GAP)
                 .width(Length::FILL)
                 .key("members")
                 .access(Access::new(Role::Group, "Members")),
@@ -1109,7 +1134,7 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                     .width(Length::Shrink)
                     .key("copies"),
             ])
-            .spacing(8.0)
+            .spacing(style::SPACE_ROW)
             .align_y(Align::Center),
         );
         parts.push(
@@ -1146,14 +1171,14 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                         ),
                         Element::text(percent, style::BODY_TEXT).colour(looks.text),
                     ])
-                    .spacing(8.0)
+                    .spacing(style::SPACE_ROW)
                     .align_y(Align::Center)
                     .width(Length::FILL),
                 );
             }
             // The heading has no node of its own; each slider says what it
             // spreads.
-            let column = col(spreads).spacing(6.0).width(Length::FILL).key("spread");
+            let column = col(spreads).spacing(style::SPACE_GAP).width(Length::FILL).key("spread");
             parts.push(column);
         }
     }

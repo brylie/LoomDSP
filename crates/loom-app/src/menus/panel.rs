@@ -17,17 +17,17 @@ use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
 
 /// The width of the tile menu, in logical pixels: its items' 200 and the
 /// menu's padding.
-const TILE_MENU_WIDTH: f32 = 208.0;
+const TILE_MENU_WIDTH: f32 = crate::style::PANELS.tile_menu_width;
 
 /// The room inside a placed menu's border, around its rows.
-const MENU_PADDING: f32 = 4.0;
+const MENU_PADDING: f32 = crate::style::SPACE_SMALL;
 
 /// The width of the cable picker, in logical pixels.
-const CABLE_MENU_WIDTH: f32 = 270.0;
+const CABLE_MENU_WIDTH: f32 = crate::style::PANELS.cable_menu_width;
 
 /// The most height the cable picker takes, in logical pixels: a longer
 /// list scrolls inside it.
-const CABLE_MENU_HEIGHT: f32 = 350.0;
+const CABLE_MENU_HEIGHT: f32 = crate::style::PANELS.cable_menu_height;
 
 /// How many rows Page Up and Page Down move in the cable picker: about as
 /// many as its box shows, as the module browser's list moves by its own.
@@ -303,13 +303,15 @@ fn build_contents(panel: &Panel) -> Element {
 fn centred(panel: &Panel, items: &[&Item]) -> Element {
     let heading = panel.heading.clone().unwrap_or_default();
     let list = list(
-        Element::column(rows(panel, items, 0)).spacing(2.0).width(Length::FILL),
+        Element::column(rows(panel, items, 0))
+            .spacing(style::SPACE_TIGHT)
+            .width(Length::FILL),
         true,
     )
     .height(Length::FILL);
     Element::column([Element::text(heading, style::HEADING_TEXT).colour(panel.text), list])
-        .spacing(6.0)
-        .padding(8.0)
+        .spacing(style::SPACE_GAP)
+        .padding(style::SPACE_ROW)
         .width(Length::Fixed(panel.width))
         .max_height(CABLE_MENU_HEIGHT)
         .min_height(0.0)

@@ -15,7 +15,7 @@ pub const FILE_NAME: &str = "recent.ron";
 /// How many patches the list holds.
 const MAX_FILES: usize = 10;
 /// The width of the list, in logical pixels.
-pub(crate) const LIST_WIDTH: f32 = 280.0;
+pub(crate) const LIST_WIDTH: f32 = crate::style::PANELS.recent_width;
 
 /// What `recent.ron` holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

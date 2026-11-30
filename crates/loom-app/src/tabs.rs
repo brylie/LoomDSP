@@ -181,8 +181,8 @@ pub(crate) fn content_id() -> UiId {
 fn build(panel: &Panel) -> Element {
     let tabs = TABS.iter().map(|(tab, label)| one(panel, *tab, label));
     Element::row(tabs)
-        .spacing(4.0)
-        .padding(Padding::symmetric(6.0, 8.0))
+        .spacing(style::SPACE_SMALL)
+        .padding(Padding::symmetric(style::SPACE_GAP, style::SPACE_ROW))
         .align_y(Align::Center)
         .width(Length::FILL)
         .height(Length::FILL)
@@ -209,7 +209,7 @@ fn one(panel: &Panel, tab: Tab, label: &str) -> Element {
     // The open tab controls its panel.
     let access = if open { access.controlling(content_id()) } else { access };
     let element = Element::text(label, style::CONTROL_TEXT)
-        .padding(Padding::symmetric(4.0, 12.0))
+        .padding(Padding::symmetric(style::SPACE_SMALL, style::SPACE_GROUP))
         .radius(style::TAB_RADIUS)
         .border(style::TAB_BORDER, if open { looks.border } else { Color::TRANSPARENT })
         .looks(Looks {
