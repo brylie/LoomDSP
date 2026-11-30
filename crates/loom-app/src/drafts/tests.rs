@@ -169,7 +169,7 @@ fn no_save_dialog() -> bool {
 }
 
 /// After a save stopped on `field`'s draft: the focus is on the field, its
-/// node gives the reason, the status line says "Not saved", and the draft
+/// node gives the reason, the status line says "Patch not saved", and the draft
 /// is kept.
 fn assert_refused(ui: &mut Ui, field: &UiId, kind: Draft) {
     let _ = ui.redraw();
@@ -185,7 +185,7 @@ fn assert_refused(ui: &mut Ui, field: &UiId, kind: Draft) {
         "{kind:?}: its node gives the reason"
     );
     let status = ui.app().alerts.status().to_string();
-    assert!(status.starts_with("Not saved: "), "{kind:?}: {status}");
+    assert!(status.starts_with("Patch not saved: "), "{kind:?}: {status}");
     assert!(ui.app().has_draft(), "{kind:?}: the draft is kept");
 }
 
@@ -418,7 +418,7 @@ fn no_draft_commits_nothing() {
 
 /// A refused value's reason is said in one place: while the field shows
 /// its warning line, a status a screen reader says as it appears, the
-/// status line says only "Not saved: Cutoff"; once the field is left and
+/// status line says only "Patch not saved: fix Cutoff first"; once the field is left and
 /// its line is gone, the status line carries the reason (visual-system.md,
 /// The inspector, a warning; review item 6).
 #[test]
@@ -436,7 +436,7 @@ fn a_refused_values_reason_is_said_in_one_place() {
         .expect("a reason");
     assert_eq!(
         ui.app().alerts.status(),
-        "Not saved: Cutoff",
+        "Patch not saved: fix Cutoff first",
         "no reason in the status line"
     );
     let warnings = |ui: &mut Ui| {

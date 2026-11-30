@@ -161,10 +161,10 @@ fn typed_values_read_units_k_and_commas() {
 
     for text in ["", " ", "-", "k", "abc", "NaN", "inf", "-inf", "Hz", "1 2", "1e99"] {
         let error = hz.parse_value_text(text).unwrap_err();
-        assert_eq!(error.to_string(), "Not a number in Hz", "{text}");
+        assert_eq!(error.to_string(), "Type a number", "{text}");
     }
     let plain = param("p", 0.0, 1.0, 0.0, "");
-    assert_eq!(plain.parse_value_text("abc").unwrap_err().to_string(), "Not a number");
+    assert_eq!(plain.parse_value_text("abc").unwrap_err().to_string(), "Type a number");
 }
 
 /// A 0 to 2 level in decibels, as on the Mixer.
@@ -243,7 +243,7 @@ fn typed_decibels_set_the_gain() {
     assert!((below - 10.0_f32.powf(-3.5)).abs() < 1e-6, "{below}");
     for bad in ["", "dB", "loud", "inf", "NaN", "3 Hz"] {
         let error = LEVEL.parse_value_text(bad).unwrap_err();
-        assert_eq!(error.to_string(), "Not a number in dB", "{bad}");
+        assert_eq!(error.to_string(), "Type a number", "{bad}");
     }
 }
 

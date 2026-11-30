@@ -2383,7 +2383,7 @@ fn the_inspector_takes_typed_values() {
     assert!(ui.app().session.value_draft.is_none());
 
     let _ = ui.app_mut().send(text("abc"));
-    assert_eq!(field(&ui).unwrap().error.as_deref(), Some("Not a number in Hz"));
+    assert_eq!(field(&ui).unwrap().error.as_deref(), Some("Type a number"));
     let _ = ui
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::ValueSubmit {

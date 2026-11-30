@@ -1696,11 +1696,7 @@ fn bad_typed_text_blocks_enter_until_it_is_corrected() {
     let selected = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &selected)
         .values(&values)
-        .typed_check(|_, _, text| {
-            text.parse::<f32>()
-                .map(|_| ())
-                .map_err(|_| "Not a number in Hz".to_string())
-        });
+        .typed_check(|_, _, text| text.parse::<f32>().map(|_| ()).map_err(|_| "Type a number".to_string()));
     let at = scene.module(1).unwrap().bounds().center();
     let mut state = CanvasInput {
         focus: FocusState::at(1, 0, false, FocusMode::Browse),
@@ -1708,7 +1704,7 @@ fn bad_typed_text_blocks_enter_until_it_is_corrected() {
     };
     use Key;
     type_text(&canvas, &mut state, "1a", at);
-    assert_eq!(state.focus.typed().unwrap().draft.error(), Some("Not a number in Hz"));
+    assert_eq!(state.focus.typed().unwrap().draft.error(), Some("Type a number"));
     assert!(drive(&canvas, &mut state, &key_event(Key::Enter, true), at).is_empty());
     assert!(state.focus.typed().is_some(), "bad text keeps the field open");
     drive(&canvas, &mut state, &key_event(Key::Backspace, true), at);

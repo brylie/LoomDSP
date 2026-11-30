@@ -5,7 +5,7 @@ fn digits(text: &str) -> Result<(), String> {
     if !text.is_empty() && text.chars().all(|c| c.is_ascii_digit()) {
         Ok(())
     } else {
-        Err("Not a number in Hz".to_string())
+        Err("Type a number".to_string())
     }
 }
 
@@ -20,7 +20,7 @@ fn the_shown_text_commits_nothing() {
 #[test]
 fn bad_text_blocks_enter() {
     let draft = TypedDraft::new("abc".to_string(), digits);
-    assert_eq!(draft.error(), Some("Not a number in Hz"));
+    assert_eq!(draft.error(), Some("Type a number"));
     assert_eq!(draft.submit(None), DraftSubmit::Blocked);
     assert_eq!(draft.submit(Some("440 Hz")), DraftSubmit::Blocked);
 }

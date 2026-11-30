@@ -109,6 +109,47 @@ fn the_box_sits_above_its_element_or_below_it() {
         Layer::Overlays,
     );
     assert_eq!(below.rect.y, 25.0 + style.gap, "below, with no room above");
+
+    // Room above, but less than the margin: the box would sit closer to
+    // the window's top edge than the margin, so it goes below instead.
+    let snug = Rect::new(
+        Point::new(10.0, box_height(&style) + style.gap + style.margin / 2.0),
+        Size::new(40.0, 20.0),
+    );
+    let snugged = place(
+        UiId::panel("p").with("one"),
+        "Hello".into(),
+        snug,
+        window,
+        &style,
+        &mut Mono::default(),
+        Layer::Overlays,
+    );
+    let room = snug.y - style.gap - snugged.rect.height;
+    assert!(
+        room > 0.0 && room < style.margin,
+        "room above between 0 and the margin: {room}"
+    );
+    assert_eq!(
+        snugged.rect.y,
+        snug.y + snug.height + style.gap,
+        "below, the margin kept"
+    );
+}
+
+/// The height the box takes for "Hello" in `style`.
+fn box_height(style: &HintStyle) -> f32 {
+    place(
+        UiId::panel("p").with("one"),
+        "Hello".into(),
+        Rect::new(Point::new(10.0, 150.0), Size::new(40.0, 20.0)),
+        Size::new(300.0, 200.0),
+        style,
+        &mut Mono::default(),
+        Layer::Overlays,
+    )
+    .rect
+    .height
 }
 
 /// What the app hears.
