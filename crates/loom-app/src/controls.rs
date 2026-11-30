@@ -466,6 +466,10 @@ impl App {
         {
             self.session.outline.last_inspector = Some(part.clone());
             self.session.outline.inspector_action = None;
+            // The row the chooser opens on: one that had the focus, by a
+            // key or a press on its control (visual-system.md, The
+            // inspector, the assignment chooser).
+            self.session.gestures.note_row(part.clone());
         }
         // The question's highlight is the runtime's focus on an answer
         // (row 3b), so a Tab the runtime moved takes it along.

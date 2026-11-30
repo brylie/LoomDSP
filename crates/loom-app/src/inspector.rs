@@ -10,6 +10,7 @@ use loom_ui_core::UiId;
 use serde::Serialize;
 
 pub(crate) mod access;
+pub(crate) mod chooser;
 pub(crate) mod ids;
 pub(crate) mod panel;
 
@@ -121,6 +122,9 @@ pub struct SubPatchRows {
     pub stereo_spread: bool,
     /// Stack: one spread row per exposed item.
     pub spread: Vec<SpreadRow>,
+    /// The **Add modulation…** button and its chooser, for the surface's
+    /// rows, when one takes a new assignment.
+    pub add: Option<chooser::AddModulation>,
 }
 
 /// A member of a layer or select, in the sub-patch inspector.
@@ -172,6 +176,9 @@ pub struct SlotRows {
     /// key (sub-patches.md, Slots; ui-layer.md, section 4).
     #[serde(skip)]
     pub rows_id: Option<UiId>,
+    /// The **Add modulation…** button and its chooser, for the part's
+    /// rows, when one takes a new assignment.
+    pub add: Option<chooser::AddModulation>,
 }
 
 /// A surface item's row on a sub-patch tile's inspector.
@@ -272,6 +279,9 @@ pub struct ModuleRows {
     /// clip** button: a display takes no keyboard focus (panels.md, Meter
     /// widget).
     pub resets_clip: bool,
+    /// The **Add modulation…** button and its chooser, when a parameter
+    /// takes a new assignment.
+    pub add: Option<chooser::AddModulation>,
 }
 
 /// One port shown in the inspector.
@@ -407,8 +417,6 @@ pub enum ParamMode {
         control: ParamControl,
         /// One per assignment, in engine order.
         assignments: Vec<AssignmentRow>,
-        /// The **Add modulation** list, while it is open.
-        adding: Option<Vec<SourceRow>>,
     },
 }
 
@@ -774,8 +782,6 @@ impl App {
                 step: param::slider_step(spec),
                 control: ParamControl::of(spec, value),
                 assignments: self.assignment_rows(names, id, index),
-                adding: (!spec.options.shapes_graph && self.session.gestures.adding() == Some((id, index)))
-                    .then(|| self.sources(names, id, index)),
             }
         };
         let unused = (!d.is_shown(index, &node.params)).then(|| {
@@ -1010,11 +1016,40 @@ impl App {
             .collect(),
             role_params,
             other_params,
+            add: None,
         })
     }
 
-    /// The inspector's content for the current selection.
+    /// The inspector's content for the current selection, with the tile's
+    /// **Add modulation…** button and chooser beside its rows.
     pub(crate) fn inspector_model(&self) -> Inspector {
+        let mut model = self.inspector_rows();
+        let graph = self.session.controller.graph();
+        let names = modulation::Names::new(graph, &self.session.hierarchy);
+        match &mut model {
+            Inspector::Module(m) => {
+                let rows = m.params.iter().map(|p| (m.id, p.label.to_string(), p));
+                m.add = self.add_modulation(&names, m.id, rows);
+            }
+            Inspector::SubPatch(s) => {
+                let rows = s.params.iter().map(|e| (e.module, e.label.clone(), &e.row));
+                s.add = self.add_modulation(&names, s.id, rows);
+            }
+            Inspector::Slot(s) => {
+                let rows = s
+                    .role_params
+                    .iter()
+                    .chain(&s.other_params)
+                    .map(|(label, module, row)| (*module, label.clone(), row));
+                s.add = self.add_modulation(&names, s.id, rows);
+            }
+            _ => {}
+        }
+        model
+    }
+
+    /// The inspector's rows for the current selection, before its chooser.
+    fn inspector_rows(&self) -> Inspector {
         let graph = self.session.controller.graph();
         let mut selected = self.session.selection.iter();
         let id = match (selected.next(), selected.next()) {
@@ -1112,6 +1147,7 @@ impl App {
                     copies: hierarchy.modes_of(ModuleId(id)).map_or(1, |m| m.copy_count()),
                     stereo_spread: hierarchy.modes_of(ModuleId(id)).is_some_and(|m| m.stereo_spread),
                     spread: spread_rows(hierarchy, ModuleId(id)),
+                    add: None,
                 });
             }
             Some(loom_patch::Tile::Slot(_)) => {
@@ -1244,6 +1280,7 @@ impl App {
                 .collect(),
             params,
             drives: self.drives(&names, id),
+            add: None,
         })
     }
 
@@ -1268,13 +1305,22 @@ impl App {
             .collect()
     }
 
-    /// Every output at this patch level, for **Add modulation**. One that
-    /// already drives the parameter cannot be picked.
-    fn sources(&self, names: &modulation::Names<'_>, module: u32, index: usize) -> Vec<SourceRow> {
+    /// Every output at the level of `tile`, for the assignment chooser on
+    /// the parameter `index` of `module`: the tile's own, or the inner
+    /// module a surface or a slot's row edits, which a source on the tile's
+    /// level assigns (sub-patches.md). One that already drives the
+    /// parameter cannot be picked.
+    pub(crate) fn sources(
+        &self,
+        names: &modulation::Names<'_>,
+        tile: u32,
+        module: u32,
+        index: usize,
+    ) -> Vec<SourceRow> {
         let graph = self.session.controller.graph();
         let hierarchy = &self.session.hierarchy;
-        // Only this level's modules: nothing crosses a level (rule 4).
-        let level = hierarchy.level_of(ModuleId(module));
+        // Only the tile's level's modules: nothing crosses a level (rule 4).
+        let level = hierarchy.level_of(ModuleId(tile));
         modulation::sources(graph)
             .into_iter()
             .filter(|source| hierarchy.level_of(source.module) == level)

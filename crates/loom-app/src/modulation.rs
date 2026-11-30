@@ -13,9 +13,9 @@ use std::fmt;
 /// A change to a modulation assignment, from the inspector or the matrix.
 #[derive(Debug, Clone)]
 pub(crate) enum Message {
-    /// Open or close the **Add modulation** list under a parameter.
-    AddModulation { module: u32, index: usize },
-    /// Assign an output to a parameter, picked from **Add modulation**.
+    /// A change to the assignment chooser under **Add modulation…**.
+    Chooser(crate::inspector::chooser::Message),
+    /// Assign an output to a parameter.
     Assign {
         source: OutputRef,
         module: u32,
@@ -49,11 +49,9 @@ impl App {
     /// Handles a change to a modulation assignment.
     pub(crate) fn modulation_message(&mut self, message: Message) {
         match message {
-            Message::AddModulation { module, index } => {
-                self.session.gestures.toggle_adding((module, index));
-            }
+            Message::Chooser(message) => self.chooser_message(message),
             Message::Assign { source, module, index } => {
-                self.session.gestures.close_adding();
+                self.session.gestures.close_chooser();
                 self.close_slider_gesture();
                 self.edit(|app| app.assign(source, ModuleId(module), index));
             }

@@ -30,7 +30,11 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     app.session.unknown_positions.insert(99, (None, (0.0, 0.0)));
     app.session.sizes.insert(added.0, (4, 4));
     app.session.mode_key.push((99, 0, 1));
-    app.session.gestures.toggle_adding((added.0, 0));
+    app.session.gestures.set_chooser(crate::gestures::Chooser {
+        tile: added.0,
+        param: 0,
+        source: 0,
+    });
     app.session.value_draft = Some(controls::ValueDraft {
         module: added.0,
         index: 0,
@@ -231,7 +235,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(unknown_positions.is_empty());
     assert!(sizes.is_empty());
     assert!(!mode_key.contains(&(99, 0, 1)));
-    assert_eq!(gestures.adding(), None);
+    assert_eq!(gestures.chooser(), None);
     assert!(linked_before.is_none());
     assert!(value_draft.is_none());
     assert!(lights.is_empty());

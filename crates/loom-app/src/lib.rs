@@ -1730,6 +1730,7 @@ impl App {
             _ => None,
         };
         self.apply_at(message, now);
+        self.close_stale_chooser();
         if let Some(row) = drag_row {
             let allowed = !self.session.learn.is_on();
             self.session.gestures.hover_row(row, allowed);

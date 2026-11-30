@@ -8,7 +8,7 @@
 
 use super::{
     AssignmentRow, DrivesGroup, ExposureRow, Inspector, MappingRow, Message, ModuleRows, ParamControl, ParamMode,
-    ParamRow, SourceRow, SubPatchRows, UnknownLink, choice_ui, encoding_of, ids,
+    ParamRow, SubPatchRows, UnknownLink, choice_ui, encoding_of, ids,
 };
 use crate::Message as AppMessage;
 use crate::panel_actions::{Item, SetNumber, SetText};
@@ -79,6 +79,9 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
                 parts.push(param_row(*module, row, None));
             }
             // An empty slot has no part to put in its place.
+            if let Some(add) = &s.add {
+                parts.extend(super::chooser::items(add));
+            }
             if s.part.is_some() {
                 parts.push(Item::button(
                     ids::part(&panel, "dissolve"),
@@ -160,6 +163,9 @@ fn module(m: &ModuleRows) -> Item {
     }
     for row in &m.params {
         parts.push(param_row(m.id, row, None));
+    }
+    if let Some(add) = &m.add {
+        parts.extend(super::chooser::items(add));
     }
     if !m.drives.is_empty() {
         parts.push(drives(&panel, &m.drives));
@@ -286,6 +292,9 @@ fn sub_patch(s: &SubPatchRows) -> Item {
         parts.push(param_row(exposed.module, &exposed.row, own));
     }
     parts.push(authors(crate::patch_info::part_authors_id(s.id)));
+    if let Some(add) = &s.add {
+        parts.extend(super::chooser::items(add));
+    }
     Item::group(panel, parts)
 }
 
@@ -318,7 +327,6 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
             step,
             control,
             assignments,
-            adding,
         } => {
             parts.push(value_control(module, p, *position, *step, control));
             if p.field.is_some() {
@@ -343,15 +351,7 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
                 });
             }
             mapping(module, index, p, ui, &mut parts);
-            modulation(
-                module,
-                index,
-                assignments,
-                adding.as_deref(),
-                p.accepts_drop,
-                ui,
-                &mut parts,
-            );
+            modulation(assignments, ui, &mut parts);
         }
     }
     Item::group(ui.clone(), parts)
@@ -509,17 +509,10 @@ fn mapping_options(module: u32, index: usize, row: &MappingRow, ui: &UiId) -> Ve
     parts
 }
 
-/// Existing assignments stay readable and removable on every row. Only rows
-/// that accept new assignments offer **Add modulation** and its sources.
-fn modulation(
-    module: u32,
-    index: usize,
-    assignments: &[AssignmentRow],
-    adding: Option<&[SourceRow]>,
-    allow_add: bool,
-    ui: &UiId,
-    parts: &mut Vec<Item>,
-) {
+/// Existing assignments stay readable and removable on every row. New ones
+/// come from the tile's one **Add modulation…** chooser
+/// ([`super::chooser::items`]).
+fn modulation(assignments: &[AssignmentRow], ui: &UiId, parts: &mut Vec<Item>) {
     use crate::modulation::Message as Modulation;
     for a in assignments {
         let id = a.id;
@@ -568,26 +561,6 @@ fn modulation(
                     Some(AppMessage::Modulation(Modulation::Unassign(id))),
                 ),
             ],
-        ));
-    }
-    if !allow_add {
-        return;
-    }
-    parts.push(Item::button(
-        ids::part(ui, "modulation/add"),
-        Some(AppMessage::Modulation(Modulation::AddModulation { module, index })),
-    ));
-    for source in adding.unwrap_or_default() {
-        let key = ids::part(ui, "modulation/source")
-            .with(source.source.module.0)
-            .with(source.source.port as u32);
-        parts.push(Item::button(
-            key,
-            source.enabled.then_some(AppMessage::Modulation(Modulation::Assign {
-                source: source.source,
-                module,
-                index,
-            })),
         ));
     }
 }

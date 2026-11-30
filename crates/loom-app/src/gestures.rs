@@ -1,5 +1,5 @@
 //! Gestures in progress that edit modulation from the inspector and the
-//! canvas: the open **Add modulation** list, an output dragged onto an
+//! canvas: the open assignment chooser, an output dragged onto an
 //! inspector row, an arc drag that changes depth, and a placeholder label
 //! being typed. Spec: `docs/design/modulation.md`.
 //!
@@ -26,11 +26,27 @@ pub struct AssignDrag {
     pub zoom: f32,
 }
 
+/// The assignment chooser while it is open under a tile's **Add
+/// modulation…** button (visual-system.md, The inspector).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Chooser {
+    /// The tile whose inspector it is open in.
+    pub tile: u32,
+    /// The chosen parameter, by its place in the chooser's parameter list.
+    pub param: usize,
+    /// The highlighted source, by its place in the source list.
+    pub source: usize,
+}
+
 /// The modulation gestures in progress. At most one of each.
 #[derive(Debug, Default)]
 pub struct Gestures {
-    /// The parameter whose **Add modulation** list is open.
-    adding: Option<Param>,
+    /// The assignment chooser, while it is open.
+    chooser: Option<Chooser>,
+    /// The inspector row that last had the keyboard focus, or that the
+    /// player last pressed, edited, or dropped on: the parameter the
+    /// chooser opens on.
+    last_row: Option<loom_ui_core::UiId>,
     /// The output being dragged toward the inspector.
     assign_drag: Option<AssignDrag>,
     /// The inspector row under that drag, if it can take it.
@@ -43,20 +59,31 @@ pub struct Gestures {
 }
 
 impl Gestures {
-    /// The parameter whose **Add modulation** list is open.
-    pub fn adding(&self) -> Option<Param> {
-        self.adding
+    /// The assignment chooser, while it is open.
+    pub fn chooser(&self) -> Option<Chooser> {
+        self.chooser
     }
 
-    /// Opens the **Add modulation** list of `param`, or closes it if it is
-    /// open.
-    pub fn toggle_adding(&mut self, param: Param) {
-        self.adding = (self.adding != Some(param)).then_some(param);
+    /// Opens the chooser, or moves what it has chosen.
+    pub fn set_chooser(&mut self, chooser: Chooser) {
+        self.chooser = Some(chooser);
     }
 
-    /// Closes the **Add modulation** list.
-    pub fn close_adding(&mut self) {
-        self.adding = None;
+    /// Closes the chooser.
+    pub fn close_chooser(&mut self) {
+        self.chooser = None;
+    }
+
+    /// The inspector row the chooser opens on, if one had the focus or an
+    /// edit.
+    pub fn last_row(&self) -> Option<&loom_ui_core::UiId> {
+        self.last_row.as_ref()
+    }
+
+    /// Notes that the row `row`, or a part inside it, had the focus or an
+    /// edit.
+    pub fn note_row(&mut self, row: loom_ui_core::UiId) {
+        self.last_row = Some(row);
     }
 
     /// The output drag in progress.

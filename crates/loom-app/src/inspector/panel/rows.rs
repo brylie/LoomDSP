@@ -9,7 +9,7 @@
 
 use super::super::{
     AssignmentRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode, ParamRow, RangeRow,
-    SlotRows, SourceRow, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
+    SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -101,6 +101,9 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     if !m.params.is_empty() {
         let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
+    }
+    if let Some(add) = &m.add {
+        parts.push(super::chooser::view(add, looks));
     }
     if !m.drives.is_empty() {
         parts.push(drives(&m.drives, looks));
@@ -234,7 +237,6 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             step,
             control,
             assignments,
-            adding,
         } => {
             parts.push(head(label, p, own, looks));
             let ghost = p.mapping_options.as_ref().and_then(|row| row.ghost);
@@ -252,8 +254,8 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
             }
-            if p.accepts_drop || !assignments.is_empty() {
-                parts.extend(modulation(assignments, adding.as_deref(), p.accepts_drop, looks));
+            if !assignments.is_empty() {
+                parts.push(modulation(assignments, looks));
             }
         }
     }
@@ -629,90 +631,15 @@ pub(crate) const ENCODINGS: [MidiEncoding; 3] = [
     MidiEncoding::SignBit,
 ];
 
-/// A row's modulation: its assignments' cards (`<row>/assignment/<id>`),
-/// then, on a row that takes new ones, Add modulation and its sources
-/// (`<row>/modulation/…`).
-fn modulation(
-    assignments: &[AssignmentRow],
-    adding: Option<&[SourceRow]>,
-    allow_add: bool,
-    looks: Looks,
-) -> Vec<Element> {
-    let mut parts = Vec::new();
-    if !assignments.is_empty() {
-        let cards = assignments.iter().map(|a| card(a, looks));
-        parts.push(
-            col(cards)
-                .spacing(style::SPACE_GAP)
-                .width(Length::FILL)
-                .key("assignment"),
-        );
-    }
-    if !allow_add {
-        return parts;
-    }
-    let (words, name) = if adding.is_some() {
-        ("Cancel", "Cancel adding modulation")
-    } else {
-        ("+ Add modulation", "Add modulation")
-    };
-    let mut add = vec![
-        Element::text(words, style::SMALL_TEXT)
-            .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
-            .radius(ButtonRole::Secondary.tokens().radius)
-            .looks(ButtonRole::Secondary.looks())
-            .key("add")
-            .focusable()
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::Button, name).action(Action::Click)),
-    ];
-    if let Some(sources) = adding {
-        // One column per source module, keyed by it, holding its ports'
-        // buttons, so each is `…/source/<module>/<port>` once.
-        let mut modules: Vec<(u32, Vec<Element>)> = Vec::new();
-        for s in sources {
-            let module = s.source.module.0;
-            match modules.iter_mut().find(|(seen, _)| *seen == module) {
-                Some((_, buttons)) => buttons.push(source(s)),
-                None => modules.push((module, vec![source(s)])),
-            }
-        }
-        let columns = modules
-            .into_iter()
-            .map(|(module, buttons)| col(buttons).spacing(style::SPACE_HAIR).width(Length::FILL).key(module));
-        let column = col(columns)
-            .spacing(style::SPACE_HAIR)
-            .width(Length::FILL)
-            .key("source");
-        add.push(column.padding(Padding::symmetric(0.0, style::SPACE_ROW)));
-    }
-    parts.push(col(add).spacing(style::SPACE_GAP).width(Length::FILL).key("modulation"));
-    parts
-}
-
-/// One source offered while adding a modulation
-/// (`<row>/modulation/source/<module>/<port>`); a source that cannot be
-/// used is turned off.
-fn source(s: &SourceRow) -> Element {
-    let role = ButtonRole::Secondary;
-    let access = Access::new(Role::Button, format!("Modulate from {}", s.name));
-    let access = if s.enabled {
-        access.action(Action::Click)
-    } else {
-        access.states(States {
-            disabled: true,
-            ..States::default()
-        })
-    };
-    Element::text(s.name.clone(), style::SMALL_TEXT)
-        .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_GAP))
-        .radius(role.tokens().radius)
-        .looks(role.looks())
+/// A row's assignments' cards (`<row>/assignment/<id>`). New ones come
+/// from the tile's one **Add modulation…** chooser, at the end of its
+/// rows (`chooser.rs`).
+fn modulation(assignments: &[AssignmentRow], looks: Looks) -> Element {
+    let cards = assignments.iter().map(|a| card(a, looks));
+    col(cards)
+        .spacing(style::SPACE_GAP)
         .width(Length::FILL)
-        .key(s.source.port as u32)
-        .focusable()
-        .takes_first(ESCAPE)
-        .access(access)
+        .key("assignment")
 }
 
 /// One assignment's card, as the matrix's without its target line: On,
@@ -898,6 +825,9 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
         }
         parts.push(element);
     }
+    if let Some(add) = &s.add {
+        parts.push(super::chooser::view(add, looks));
+    }
     if s.part.is_some() {
         parts.push(button(
             "dissolve",
@@ -1036,6 +966,9 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             param_row(exposed.module, &exposed.label, &exposed.row, own, shown)
         });
         parts.push(rows_column(rows, "exposed"));
+        if let Some(add) = &s.add {
+            parts.push(super::chooser::view(add, looks));
+        }
     }
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
     parts.push(

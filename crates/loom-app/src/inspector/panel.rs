@@ -172,6 +172,11 @@ impl App {
         let KeyEvent::Pressed { key, .. } = key else {
             return None;
         };
+        // The chooser's keys come first, so Escape there closes it rather
+        // than giving the keys back to the canvas.
+        if let Some(message) = self.chooser_key(id, key) {
+            return Some(message);
+        }
         // Escape on any of the column's stops gives the keys back to the
         // canvas, as from the toolbar.
         if *key == Key::Escape && id.is_under(&inspector_id()) {
@@ -522,6 +527,7 @@ fn button(key: &'static str, label: &'static str, name: &'static str) -> Element
         .access(Access::new(Role::Button, name).action(Action::Click))
 }
 
+mod chooser;
 mod routes;
 pub(crate) mod rows;
 

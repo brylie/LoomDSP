@@ -20,17 +20,22 @@ fn drag_from(from: PortRef) -> AssignDrag {
     }
 }
 
-/// The Add modulation list opens on one parameter at a time, and a second
-/// click on the same one closes it.
+/// One chooser is open at a time: opening it again replaces what it had
+/// chosen, and closing it leaves none.
 #[test]
-fn the_add_list_toggles_per_parameter() {
+fn one_chooser_is_open_at_a_time() {
     let mut gestures = Gestures::default();
-    gestures.toggle_adding((4, 0));
-    assert_eq!(gestures.adding(), Some((4, 0)));
-    gestures.toggle_adding((4, 1));
-    assert_eq!(gestures.adding(), Some((4, 1)));
-    gestures.toggle_adding((4, 1));
-    assert_eq!(gestures.adding(), None);
+    let chooser = Chooser {
+        tile: 4,
+        param: 1,
+        source: 0,
+    };
+    gestures.set_chooser(chooser);
+    assert_eq!(gestures.chooser(), Some(chooser));
+    gestures.set_chooser(Chooser { param: 2, ..chooser });
+    assert_eq!(gestures.chooser().map(|c| c.param), Some(2));
+    gestures.close_chooser();
+    assert_eq!(gestures.chooser(), None);
 }
 
 /// A row under the pointer counts only during an output drag, and not in
