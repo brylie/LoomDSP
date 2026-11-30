@@ -71,9 +71,7 @@ impl App {
                         port: from.index,
                     };
                     self.assign(source, ModuleId(module), index);
-                    self.session
-                        .gestures
-                        .note_edit(gestures::Edited::Param((module, index)));
+                    self.note_param_edit(module, index);
                 }
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),

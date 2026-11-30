@@ -423,6 +423,26 @@ impl App {
         Some(crate::Message::Modulation(crate::modulation::Message::Chooser(message)))
     }
 
+    /// Notes an edit of `module`'s parameter `index` as the row the chooser
+    /// opens on, when that module is the selected tile or lies inside it:
+    /// a sub-patch's inner module or a slot's part. An edit elsewhere, such
+    /// as Space running the Transport, marks nothing. A hierarchy lookup,
+    /// not the inspector's rows, since this runs on every step of a drag.
+    pub(crate) fn note_param_edit(&mut self, module: u32, index: usize) {
+        let Some(tile) = self.session.gestures.rows().tile else {
+            return;
+        };
+        let hierarchy = &self.session.hierarchy;
+        let inside = module == tile
+            || hierarchy
+                .path_of(ModuleId(module))
+                .starts_with(&hierarchy.path_of(ModuleId(tile)))
+            || hierarchy.part_of_slot(ModuleId(tile)) == Some(ModuleId(module));
+        if inside {
+            self.session.gestures.note_edit(Edited::Param((module, index)));
+        }
+    }
+
     /// Notes a part that took the keyboard focus or a press: a part under
     /// a row of the shown tile that takes an assignment marks that row,
     /// focused by a key or edited by a press. The button, the lists, and

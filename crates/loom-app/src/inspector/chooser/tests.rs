@@ -764,3 +764,133 @@ fn the_highlighted_option_stays_on_screen() {
         "Home scrolls back"
     );
 }
+
+/// An edit on another module marks no row: Resonance's value is typed,
+/// then Space runs the Transport, which sets its Run parameter, and the
+/// chooser still opens on Resonance (review, round 3, item 1).
+#[test]
+fn an_edit_on_another_module_marks_nothing() {
+    let mut ui = svf();
+    let resonance = param_at(&ui, "Resonance");
+    assert_ne!(resonance, 0, "a row other than the default");
+    let index = add(&ui).params[resonance].index;
+    ui.type_a_value(4, index, "0.4");
+    let transport = ui.app().session.controller.transport_module().expect("a Transport");
+    let run = |ui: &Ui| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(transport)
+            .expect("the Transport");
+        node.params[node.descriptor.param_index("run").expect("Run")]
+    };
+    let before = run(&ui);
+    ui.send(AppMessage::Canvas(CanvasEvent::ToggleRun));
+    assert_ne!(run(&ui), before, "Space set the Transport's Run");
+    ui.redraw();
+    click(&mut ui, &button_id(4));
+    assert_eq!(add(&ui).open.map(|open| open.param), Some(resonance));
+}
+
+/// Envelope 5 in the subtractive patch, selected, with its rows laid out.
+fn envelope() -> Ui {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![5])));
+    ui.lay_out_panels();
+    ui
+}
+
+/// Envelope's button and chooser as the inspector shows them now.
+fn envelope_add(ui: &Ui) -> AddModulation {
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("Envelope's inspector");
+    };
+    rows.add.expect("Envelope takes assignments")
+}
+
+/// The place of `label` in Envelope's chooser list.
+fn envelope_param(ui: &Ui, label: &str) -> usize {
+    envelope_add(ui)
+        .params
+        .iter()
+        .position(|p| p.label == label)
+        .unwrap_or_else(|| panic!("{label} takes assignments"))
+}
+
+/// Tab until Envelope's button has the focus.
+fn tab_to_envelope_button(ui: &mut Ui) {
+    for _ in 0..60 {
+        if ui.runtime().focused() == Some(&button_id(5)) {
+            return;
+        }
+        tap(ui, Key::Tab);
+    }
+    panic!("Tab never reached the button");
+}
+
+/// A press on a middle row's slider is an edit, and outlasts the focus
+/// that Tab then moves past the rows after it: the chooser opens on
+/// Sustain (decision B).
+#[test]
+fn a_press_outlasts_a_later_focus() {
+    let mut ui = envelope();
+    let sustain = envelope_param(&ui, "Sustain");
+    let count = envelope_add(&ui).params.len();
+    assert!(sustain > 0 && sustain + 1 < count, "a middle row");
+    let row = envelope_add(&ui).params[sustain].row.clone();
+    click(&mut ui, &ids::part(&row, "value"));
+    tab_to_envelope_button(&mut ui);
+    tap(&mut ui, Key::Enter);
+    assert_eq!(envelope_add(&ui).open.map(|open| open.param), Some(sustain));
+}
+
+/// The marks start again when the tile is selected again: Sustain's edit
+/// is forgotten after another tile is selected, and the chooser opens on
+/// the first parameter (decision B).
+#[test]
+fn the_marks_start_again_on_selection() {
+    let mut ui = envelope();
+    let sustain = envelope_param(&ui, "Sustain");
+    let index = envelope_add(&ui).params[sustain].index;
+    ui.type_a_value(5, index, "0.5");
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![4])));
+    ui.redraw();
+    ui.send(AppMessage::Canvas(CanvasEvent::Select(vec![5])));
+    ui.redraw();
+    click(&mut ui, &button_id(5));
+    assert_eq!(envelope_add(&ui).open.map(|open| open.param), Some(0));
+}
+
+/// With no edit, a middle row that a key moved the focus onto is the one:
+/// Shift+Tab from the button back into a middle row, then a press on the
+/// button, which marks nothing (decision B).
+#[test]
+fn with_no_edit_a_focused_middle_row_is_chosen() {
+    let mut ui = envelope();
+    let params = envelope_add(&ui).params;
+    let count = params.len();
+    click(&mut ui, &button_id(5));
+    tap(&mut ui, Key::Escape);
+    assert_eq!(ui.runtime().focused(), Some(&button_id(5)));
+    // Back until the focus is in a row that is neither the first nor the
+    // last.
+    let mut middle = None;
+    for _ in 0..30 {
+        ui.tap(Key::Tab, Modifiers::SHIFT);
+        ui.redraw();
+        let part = ui.runtime().focused().expect("a focus").clone();
+        if let Some(at) = params.iter().position(|p| part.is_under(&p.row))
+            && at > 0
+            && at + 1 < count
+        {
+            middle = Some(at);
+            break;
+        }
+    }
+    let middle = middle.expect("a middle row took the focus");
+    assert!(ui.app().session.gestures.rows().edited.is_none(), "nothing edited");
+    click(&mut ui, &button_id(5));
+    assert_eq!(envelope_add(&ui).open.map(|open| open.param), Some(middle));
+}

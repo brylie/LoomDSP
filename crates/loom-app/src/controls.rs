@@ -714,9 +714,7 @@ impl App {
         }
         self.session.edits.touch(module, index);
         // An edited row is the one the chooser opens on.
-        self.session
-            .gestures
-            .note_edit(crate::gestures::Edited::Param((module, index)));
+        self.note_param_edit(module, index);
         self.sync_audio_input();
         self.refresh_values();
     }
