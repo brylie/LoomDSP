@@ -445,3 +445,88 @@ fn the_hover_ring_sits_outside_the_activity_ring() {
         assert!(on_screen(rings[0].border_width(), zoom, DARK.canvas.hover_ring.width));
     }
 }
+
+/// A control that would take a dragged output has a dashed ring in the drop
+/// target's orange, 2 px outside the part it takes: each dash its token's
+/// width and at most its dash's length on screen, 3 px apart, at every zoom
+/// (visual-system.md, Marks on controls).
+#[test]
+fn the_drop_target_is_a_dashed_orange_ring_outside_the_part() {
+    let mut pad = tile(
+        2,
+        300.0,
+        PortShape::Circle,
+        vec![widget(WidgetViewKind::XyPad { parts: Box::default() })],
+    );
+    pad.panel.height = 6;
+    let scene = Scene::new(vec![tile(1, 0.0, PortShape::Circle, Vec::new()), pad], Vec::new());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let area = xy_area(scene.module(2).unwrap().widget_bounds(0).unwrap(), &DARK);
+    // Next to the left edge, so the drop takes that edge's part.
+    let near = Point::new(area.x + 1.0, area.center_y());
+    let edge = xy_edge_ring(area, xy_nearest_edge(area, near), &DARK);
+    let from = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let [on, off] = DARK.canvas.drop_target_dash;
+    let width = DARK.canvas.drop_target_width;
+    for zoom in ZOOMS {
+        let state = CanvasInput {
+            interaction: Interaction::Wiring { from, pulled: false },
+            hover: Some(Hit::Widget { module: 2, widget: 0 }),
+            cursor: Some(near),
+            ..at(zoom)
+        };
+        let overlay = model.overlay(&state, &LinesCache::default());
+        let dashes: Vec<Rect> = overlay
+            .shapes
+            .iter()
+            .filter(|s| s.fill() == packed(DARK.canvas.drop_target))
+            .map(rect_of)
+            .collect();
+        assert!(dashes.len() >= 4, "at {zoom}");
+        // A dash along the top or bottom is `width` high, one down a side
+        // `width` wide; none is longer than a dash, and a whole one is that
+        // long.
+        let across = |d: &Rect| {
+            if on_screen(d.height, zoom, width) {
+                d.width
+            } else {
+                d.height
+            }
+        };
+        assert!(
+            dashes
+                .iter()
+                .all(|d| on_screen(d.height, zoom, width) || on_screen(d.width, zoom, width)),
+            "at {zoom}"
+        );
+        assert!(dashes.iter().all(|d| across(d) * zoom <= on + 0.1), "at {zoom}");
+        assert!(dashes.iter().any(|d| on_screen(across(d), zoom, on)), "at {zoom}");
+        // The ring sits its gap outside the part on every side.
+        let ring = dashes.iter().skip(1).fold(dashes[0], |all, d| all.union(*d));
+        for gap in [
+            edge.x - ring.x,
+            ring.x + ring.width - (edge.x + edge.width),
+            edge.y - ring.y,
+            ring.y + ring.height - (edge.y + edge.height),
+        ] {
+            assert!(on_screen(gap, zoom, DARK.canvas.drop_target_gap), "gap {gap} at {zoom}");
+        }
+        // Along the top, the dashes are 3 px apart.
+        let mut top: Vec<_> = dashes
+            .iter()
+            .filter(|d| (d.y - ring.y).abs() < 1e-4 && d.width > d.height)
+            .collect();
+        top.sort_by(|a, b| a.x.total_cmp(&b.x));
+        for pair in top.windows(2) {
+            assert!(
+                on_screen(pair[1].x - (pair[0].x + pair[0].width), zoom, off),
+                "at {zoom}"
+            );
+        }
+    }
+}

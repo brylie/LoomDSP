@@ -2774,7 +2774,23 @@ fn dropping_an_output_on_a_control_assigns_it() {
     }));
     let (events, on_light) = drop_on(&canvas, &scene, 1);
     assert_eq!(events, vec![CanvasEvent::AssignCancel, CanvasEvent::GestureEnd]);
-    assert!(on_knob > on_light, "only a control that takes the drop is highlighted");
+    let knob = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    assert_eq!(
+        on_knob,
+        on_light + knob_drop_dashes(knob, CanvasInput::default().camera.zoom),
+        "only a control that takes the drop is highlighted"
+    );
+}
+
+/// How many dashes the drop target draws round a knob at `zoom`: along each
+/// edge of the knob's focus ring, one dash for each step of dash and gap,
+/// the last cut short (visual-system.md, Marks on controls).
+fn knob_drop_dashes(rect: Rect, zoom: f32) -> usize {
+    let (ring, _) = crate::controls::focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect);
+    let [on, off] = loom_style::DARK.canvas.drop_target_dash;
+    let step = (on + off) / zoom;
+    let per_edge = |length: f32| (length / step).ceil() as usize;
+    2 * per_edge(ring.width) + 2 * per_edge(ring.height)
 }
 
 /// In MIDI learn mode a drop on a control makes no assignment, and
@@ -2902,8 +2918,10 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
         &canvas.still_state(Still { drag: None, ..wiring }, Instant::now()),
         &LinesCache::default(),
     );
-    assert!(
-        overlay.shapes.len() > resting.shapes.len(),
+    let knob_rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    assert_eq!(
+        overlay.shapes.len(),
+        resting.shapes.len() + knob_drop_dashes(knob_rect, state.camera.zoom),
         "the drop highlight's dashes"
     );
 
