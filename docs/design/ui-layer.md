@@ -764,7 +764,7 @@ A custom element is the layer's supported escape hatch. The patch canvas is the 
 
 2. **Accessibility from day one, for custom elements too.** A custom element gives a node for every part a user can reach, under its UI ID, follows section 7's rules as built-in elements do (roles, names, values, actions, live values, hidden under the input layer), takes focus requests, and shows a ring for keyboard focus (section 6, rule 3). An element that draws pixels with no nodes is refused, by the same check built-in elements meet at layout (section 7, rule 2; `Layout::access_problems`): an element that takes input or focus and gives no node, or a node that breaks rule 2, panics in a debug build and is reported as an access problem in a release build, never a crash. A custom element that is a focus stop, or that gives nodes for its parts, has an `Access` of its own, so its parts sit in a node a screen reader can name. One that is purely for show, no focus stop and with no parts, may have none. A debug build also checks each turn that an element whose nodes it did not build again would have given the same nodes, so an element whose nodes follow the app's model but whose access version does not move is caught, not left stale. There is no "nodes later". *Why:* design goal 4; a hatch without this rule would be the one place a blind user meets a wall.
 
-3. **Every target is first class** (design goal 3). Only the desktop shell is built. The contract already holds for the others, so their drivers need no change to the runtime, the `App` trait, or the host (section 2, rule 9; OQ-13; OQ-23):
+3. **Every target is first class** (design goal 3). Only the desktop shell is built. The contract is shaped for the others too (section 2, rule 9; OQ-13; OQ-23), but it does not yet hold for them whole: the known gaps below each need a change to the runtime, the `App` trait, or what the crates assume of the process before that driver works. The table says what each target gives the contract where it does hold:
 
    | Host part | Desktop shell (`winit`) | Plugin window (CLAP, VST3) | Web (`wasm32`) |
    |---|---|---|---|
@@ -775,7 +775,21 @@ A custom element is the layer's supported escape hatch. The patch canvas is the 
    | Cursor | `winit` | the platform's call on the parent window | CSS `cursor` on the canvas element |
    | Nodes | `accesskit_winit` | an AccessKit platform adapter on the parent window | a DOM mirror of the same tree, by OQ-23's choice |
 
-   What the contract guarantees for them: no `winit` type reaches the runtime, `App`, or the host; every answer from the system (clipboard, dialogs, capture) comes as a message on a later turn, never in the same call; the runtime never reads the clock or blocks. Known gaps, for the driver that meets them: a file dialog answers a `PathBuf`, which a web page cannot give (the first gap the web driver must solve), and the Tab wrap at the window's ends (section 6, rule 2).
+   What the contract guarantees for them: no `winit` type reaches the runtime, `App`, or the host; every answer from the system (clipboard, dialogs, capture) comes as a message on a later turn, never in the same call; the runtime never reads the clock or blocks.
+
+   **Known gaps**, for the driver that meets them. Each is recorded here, not built, because no plugin or web driver exists yet to test the change against:
+
+   | Gap | Targets | What it needs |
+   |---|---|---|
+   | A file dialog answers a `PathBuf`, which a web page cannot give | Web | The first gap the web driver must solve |
+   | The Tab wrap at the window's ends (section 6, rule 2) | Plugin, web | The host's or the page's focus order past the editor |
+   | A turn's answer (`Next`) has no word on whether a key was handled, for key down and key up alike | Plugin | VST3's editor asks for one on each key, so the host can use a key the editor did not. Tab past the editor and the platform's own pointer capture on the parent window need the same answer |
+   | The crates assume the process outlives every editor: one clipboard thread for the process (`Clipboard::system`, a `OnceLock`), background work on threads nobody joins (`shell.rs`, `work`), and a native file chooser that blocks its turn's thread (`loom-app`'s `services.rs`) | Plugin | A host may open and close an editor many times in one process and unload the library. The clipboard and the jobs need an owner per editor that ends with it, and the file chooser an answer that never blocks |
+   | `Runtime::handle`, `custom::Moment`, and `loom_canvas::Moment` take `std::time::Instant`, which `wasm32-unknown-unknown` cannot make, and `Platform::current()` is fixed when the program is built (`loom-ui-core`, `input.rs`) | Web | A time the driver gives as a number, and a platform read at run time, since one web build serves macOS and every other system |
+   | The control callbacks are wide: `App::clicked` in `loom-app` tries 15 handlers in turn (`runtime_app.rs`), and the live value table holds only text, so `loom-ui`'s meter example rounds its level in the model and rebuilds its panel at each step | Before publishing the SDK (FR-SDK-06) | Narrower callbacks, routed by UI ID, and live values that carry a number as well as text |
+   | A text run says left to right (`window/order.rs`) | All | Already a documented limit (section 7, rule 10): AccessKit defines a run's positions in one direction. It stays as it is |
+
+   For the web's screen reader, the reviewer of 2026-11-29 recommended building the first adapter in the web driver itself, from the tree, the changes, and the node IDs the runtime already gives; OQ-23 lists it as an option.
 
 4. **Which crates a sibling app uses.** An effect plugin or a mastering tool takes `loom-ui-core` (geometry, events, keys, UI IDs, text measuring), and `loom-ui`: with its `shell` feature for a stand-alone window, or without it, with `gpu` for painting (`loom_ui::paint`) and `clipboard` if it wants one, under a driver of its own for a plugin. Neither crate holds anything of LoomDSP's (section 1, rule 1). `loom-canvas` and `loom-app` are LoomDSP's and no sibling needs them. *Why:* the crates are candidates for publishing (FR-SDK-06), and a sibling that had to take LoomDSP's patch types to draw a meter would show the line was drawn wrong.
 
