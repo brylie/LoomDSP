@@ -85,7 +85,7 @@ impl App for Pads {
         view.panel_with(
             UiId::panel("main"),
             Layer::Panels,
-            &model,
+            model,
             |&(key, width, kind, label)| {
                 let label = Element::space(Length::Fixed(10.0 + label as f32), Length::Fixed(20.0));
                 let mut children = vec![label];
@@ -274,7 +274,7 @@ impl App for Scrolled {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             let content = Element::column([
                 Element::space(Length::Fixed(10.0), Length::Fixed(30.0)),
                 Element::custom(PAD)
@@ -357,7 +357,7 @@ impl App for SmallRoot {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             Element::custom(PAD)
                 .width(Length::Fixed(100.0))
                 .height(Length::Fixed(100.0))
@@ -427,7 +427,7 @@ impl App for Row {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &self.keys, |keys| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, self.keys.clone(), |keys| {
             Element::row(keys.iter().map(|key| {
                 Element::custom(PAD)
                     .key(*key)

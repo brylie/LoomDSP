@@ -74,7 +74,7 @@ impl App for Example {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("form"), Layer::Panels, &self.name, form);
+        view.panel_with(UiId::panel("form"), Layer::Panels, self.name.clone(), form);
     }
 
     fn window(&self) -> WindowSpec {

@@ -55,7 +55,7 @@ impl App for Meters {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             Element::column([
                 Element::text("before", STYLE).key("before"),
                 Element::row([Element::custom(METER)

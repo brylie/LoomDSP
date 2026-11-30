@@ -135,8 +135,8 @@ impl App for TestApp {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel(UiId::panel("counter"), Layer::Panels, &self.count);
-        view.panel(UiId::panel("closed"), Layer::Panels, &self.closed);
+        view.panel(UiId::panel("counter"), Layer::Panels, self.count);
+        view.panel(UiId::panel("closed"), Layer::Panels, self.closed);
     }
 
     fn window(&self) -> WindowSpec {
@@ -635,8 +635,8 @@ impl App for Composed {
                 }),
             )
         }
-        view.panel_with(UiId::panel("window"), Layer::Panels, &(), frame);
-        view.panel_with(UiId::panel("toolbar"), Layer::Panels, &self.buttons, toolbar);
+        view.panel_with(UiId::panel("window"), Layer::Panels, (), frame);
+        view.panel_with(UiId::panel("toolbar"), Layer::Panels, self.buttons.clone(), toolbar);
     }
 
     fn window(&self) -> WindowSpec {
@@ -812,7 +812,7 @@ impl App for Ordered {
         }
         let keys = if self.flipped { ["b", "a"] } else { ["a", "b"] };
         for key in keys {
-            view.panel_with(UiId::panel(key), Layer::Panels, &(), square);
+            view.panel_with(UiId::panel(key), Layer::Panels, (), square);
         }
     }
 
@@ -1028,7 +1028,7 @@ impl App for Combo {
         use crate::access::{Access, Action, Role};
         use crate::element::{Element, Length};
         let search = self.search.clone();
-        view.panel_with(UiId::panel("browser"), Layer::Overlays, &search, |search| {
+        view.panel_with(UiId::panel("browser"), Layer::Overlays, search, |search| {
             let style = crate::layout::tests::STYLE;
             let field = Element::field(search.clone(), style)
                 .key("search")
@@ -1236,7 +1236,7 @@ impl App for Opener {
         use crate::access::{Access, Action, Role};
         use crate::element::Element;
         if self.open {
-            view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                 let button = |key: &'static str, label: &'static str| {
                     Element::text(label, crate::layout::tests::STYLE)
                         .key(key)
@@ -1375,7 +1375,7 @@ impl App for Meter {
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::Access;
         use crate::element::Element;
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.reading, |reading| {
+        view.panel_with(UiId::panel("bar"), Layer::Panels, self.reading, |reading| {
             let text = format!("load {reading}%");
             Element::text(text.clone(), crate::layout::tests::STYLE)
                 .key("load")
@@ -1459,7 +1459,7 @@ impl App for Pair {
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::{Access, Action, Role};
         use crate::element::Element;
-        view.panel_with(UiId::panel("pair"), Layer::Panels, &self.count, |count| {
+        view.panel_with(UiId::panel("pair"), Layer::Panels, self.count, |count| {
             let button = |key: &'static str| {
                 Element::text(key, crate::layout::tests::STYLE)
                     .key(key)
@@ -1555,7 +1555,7 @@ impl App for Flip {
         use crate::access::Access;
         use crate::element::Element;
         let mut panel = |key: &'static str| {
-            view.panel_with(UiId::panel(key), Layer::Panels, &key, |key| {
+            view.panel_with(UiId::panel(key), Layer::Panels, key, |key| {
                 Element::text(*key, crate::layout::tests::STYLE)
                     .key("label")
                     .access(Access::label(*key))
@@ -1635,7 +1635,7 @@ impl App for Reading {
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::Access;
         use crate::element::Element;
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &self.hidden, |&hidden| {
+        view.panel_with(UiId::panel("bar"), Layer::Panels, self.hidden, |&hidden| {
             if hidden {
                 return Element::text("nothing", crate::layout::tests::STYLE);
             }
@@ -1827,7 +1827,7 @@ impl App for RootKeyed {
     fn view(&self, view: &mut crate::view::View) {
         use crate::access::{Access, Role};
         use crate::element::Element;
-        view.panel_with(UiId::panel("window"), Layer::Panels, &(), |()| {
+        view.panel_with(UiId::panel("window"), Layer::Panels, (), |()| {
             Element::text("hello", crate::layout::tests::STYLE)
                 .key("hello")
                 .access(Access::label("hello"))

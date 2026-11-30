@@ -1,8 +1,9 @@
 //! How the app describes its window: panels, by key.
 //!
 //! This is the first, small part of `view` (ui-layer.md, section 3). Each
-//! panel has a key, a layer, and a model. The runtime keeps a copy of each
-//! panel's last model and compares the new one with it, so a turn that
+//! panel has a key, a layer, and a model, which the view takes by value.
+//! The runtime keeps the last view, and works out once a turn which
+//! panels' models differ from it ([`View::changes`]), so a turn that
 //! changes nothing a panel shows does not redraw it (section 3, rule 2).
 //!
 //! A panel added with [`View::panel_with`] also says how its model becomes
@@ -62,6 +63,23 @@ struct Panel {
     texts: BTreeMap<IdKey, String>,
 }
 
+/// How a view differs from the last one ([`View::changes`]).
+pub(crate) struct Changes {
+    /// For each panel, in view order, whether the last view had it with
+    /// the same layer, kind, and model.
+    same: Vec<bool>,
+    /// How many panels the last view had that this one lacks.
+    removed: usize,
+}
+
+impl Changes {
+    /// How many panels differ: added, moved to another layer, or with
+    /// another model, plus those the last view had and this one lacks.
+    pub(crate) fn count(&self) -> usize {
+        self.same.iter().filter(|same| !**same).count() + self.removed
+    }
+}
+
 /// The window, as one call to `view` describes it.
 #[derive(Default)]
 pub struct View {
@@ -81,11 +99,11 @@ impl View {
     ///
     /// In a debug build, if another panel in this view already has `key`:
     /// a key names one panel, and comparing with the last view relies on it.
-    pub fn panel<T: PartialEq + Clone + 'static>(&mut self, key: UiId, layer: Layer, model: &T) {
+    pub fn panel<T: PartialEq + 'static>(&mut self, key: UiId, layer: Layer, model: T) {
         self.push(Panel {
             key,
             layer,
-            model: Box::new(model.clone()),
+            model: Box::new(model),
             build: None,
             texts: BTreeMap::new(),
         });
@@ -108,14 +126,8 @@ impl View {
     /// # Panics
     ///
     /// As [`View::panel`].
-    pub fn panel_with<T: PartialEq + Clone + 'static>(
-        &mut self,
-        key: UiId,
-        layer: Layer,
-        model: &T,
-        build: fn(&T) -> Element,
-    ) {
-        self.panel_with_texts(key, layer, model.clone(), build, BTreeMap::new());
+    pub fn panel_with<T: PartialEq + 'static>(&mut self, key: UiId, layer: Layer, model: T, build: fn(&T) -> Element) {
+        self.panel_with_texts(key, layer, model, build, BTreeMap::new());
     }
 
     /// Adds a panel with text values that can change independently of its
@@ -151,22 +163,42 @@ impl View {
         self.panels.iter().map(|panel| (&panel.key, &panel.texts))
     }
 
+    /// How this view differs from `last`, worked out once per turn: each
+    /// panel is looked up in `last` by its key, and its model compared,
+    /// once. With no `last`, every panel is new.
+    pub(crate) fn changes(&self, last: Option<&Self>) -> Changes {
+        let Some(last) = last else {
+            return Changes {
+                same: vec![false; self.panels.len()],
+                removed: 0,
+            };
+        };
+        let old: BTreeMap<&UiId, &Panel> = last.panels.iter().map(|panel| (&panel.key, panel)).collect();
+        let same = self
+            .panels
+            .iter()
+            .map(|panel| {
+                old.get(&panel.key).is_some_and(|old| {
+                    old.layer == panel.layer
+                        && old.build.is_some() == panel.build.is_some()
+                        && panel.model.same_as(old.model.as_ref())
+                })
+            })
+            .collect();
+        let kept: std::collections::BTreeSet<&UiId> = self.panels.iter().map(|panel| &panel.key).collect();
+        let removed = last.panels.iter().filter(|old| !kept.contains(&old.key)).count();
+        Changes { same, removed }
+    }
+
     /// Each panel that has elements, in view order: its key, its layer,
-    /// and its elements, built only when `last` did not have it with the
-    /// same layer and model.
-    pub(crate) fn built(&self, last: Option<&Self>) -> Vec<(UiId, Layer, Option<Element>)> {
+    /// and its elements, built only when `changes` says it is not the same
+    /// as last time.
+    pub(crate) fn built(&self, changes: &Changes) -> Vec<(UiId, Layer, Option<Element>)> {
         self.panels
             .iter()
-            .filter_map(|panel| {
+            .zip(&changes.same)
+            .filter_map(|(panel, same)| {
                 let build = panel.build.as_ref()?;
-                let same = last.is_some_and(|last| {
-                    last.panels.iter().any(|old| {
-                        old.key == panel.key
-                            && old.layer == panel.layer
-                            && old.build.is_some()
-                            && panel.model.same_as(old.model.as_ref())
-                    })
-                });
                 Some((
                     panel.key.clone(),
                     panel.layer,
@@ -179,27 +211,6 @@ impl View {
     /// The panels' keys and layers, in the order they were added.
     pub fn panels(&self) -> impl Iterator<Item = (&UiId, Layer)> {
         self.panels.iter().map(|panel| (&panel.key, panel.layer))
-    }
-
-    /// How many panels of `self` differ from `last`: added, moved to
-    /// another layer, or with another model, plus those `last` had and
-    /// `self` lacks.
-    pub(crate) fn changed_since(&self, last: &Self) -> usize {
-        let changed = self
-            .panels
-            .iter()
-            .filter(|panel| {
-                !last.panels.iter().any(|old| {
-                    old.key == panel.key && old.layer == panel.layer && panel.model.same_as(old.model.as_ref())
-                })
-            })
-            .count();
-        let removed = last
-            .panels
-            .iter()
-            .filter(|old| !self.panels.iter().any(|panel| panel.key == old.key))
-            .count();
-        changed + removed
     }
 
     /// How many panels there are.

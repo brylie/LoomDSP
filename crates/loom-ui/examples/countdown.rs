@@ -75,8 +75,8 @@ impl App for Countdown {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel(UiId::panel("left"), Layer::Panels, &self.left);
-        view.panel(UiId::panel("status"), Layer::Panels, &self.status);
+        view.panel(UiId::panel("left"), Layer::Panels, self.left);
+        view.panel(UiId::panel("status"), Layer::Panels, self.status.clone());
     }
 
     fn window(&self) -> WindowSpec {

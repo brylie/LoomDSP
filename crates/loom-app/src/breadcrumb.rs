@@ -87,7 +87,7 @@ impl App {
             separator: crate::style::QUIET,
             rule: crate::style::EDGE,
         };
-        view.panel_with(breadcrumb_id(), Layer::Panels, &panel, breadcrumb);
+        view.panel_with(breadcrumb_id(), Layer::Panels, panel, breadcrumb);
     }
 
     /// The breadcrumb's focus stops in the order Tab meets them.

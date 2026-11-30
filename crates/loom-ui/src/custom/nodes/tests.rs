@@ -267,7 +267,7 @@ impl App for Grids {
         view.panel_with(
             UiId::panel("main"),
             Layer::Panels,
-            &(self.plain, self.load),
+            (self.plain, self.load),
             |&(plain, load)| {
                 let element = Element::custom(GRID)
                     .key("grid")
@@ -297,7 +297,7 @@ impl App for Grids {
             },
         );
         if self.overlay {
-            view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                 Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("box")
             });
         }

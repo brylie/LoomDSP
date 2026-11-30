@@ -99,8 +99,8 @@ impl App {
             radius: dialog.radius,
             select: crate::style::select(),
         };
-        view.panel_with(backdrop_panel(), Layer::Overlays, &looks.scrim, backdrop);
-        view.panel_with(preferences_id(), Layer::Overlays, &Panel { model, looks }, build);
+        view.panel_with(backdrop_panel(), Layer::Overlays, looks.scrim, backdrop);
+        view.panel_with(preferences_id(), Layer::Overlays, Panel { model, looks }, build);
     }
 
     /// Whether Preferences owns the input. Under help, a question, or the

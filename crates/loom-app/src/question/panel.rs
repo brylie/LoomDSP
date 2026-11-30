@@ -51,7 +51,7 @@ impl App {
             fill: crate::style::RAISED,
             text_colour: crate::style::TEXT,
         };
-        view.panel_with(question_id(), Layer::Question, &panel, build);
+        view.panel_with(question_id(), Layer::Question, panel, build);
     }
 
     /// The message for a click on one of the question's answers, from the

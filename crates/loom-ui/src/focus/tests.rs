@@ -132,7 +132,7 @@ impl App for Panels {
 
     fn view(&self, view: &mut View) {
         for (key, layer, element) in &self.panels {
-            view.panel_with(key.clone(), *layer, element, Element::clone);
+            view.panel_with(key.clone(), *layer, element.clone(), Element::clone);
         }
     }
 
@@ -980,7 +980,7 @@ impl App for Copy {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("bar"), Layer::Panels, &(), |_| row(&["a", "b"]));
+        view.panel_with(UiId::panel("bar"), Layer::Panels, (), |_| row(&["a", "b"]));
     }
 
     fn window(&self) -> WindowSpec {

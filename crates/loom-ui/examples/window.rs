@@ -116,7 +116,7 @@ impl App for Countdown {
         view.panel_with(
             UiId::panel("card"),
             Layer::Panels,
-            &(self.left, self.status.clone()),
+            (self.left, self.status.clone()),
             card,
         );
     }

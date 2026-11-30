@@ -36,7 +36,7 @@ fn form(view: &mut View) {
         return;
     }
     let text = TEXT.with(|text| text.borrow().clone());
-    view.panel_with(UiId::panel("test-form"), Layer::Overlays, &text, |text| {
+    view.panel_with(UiId::panel("test-form"), Layer::Overlays, text, |text| {
         let field = |key: &str, label: &str, value: &str| {
             Element::field(value.to_string(), crate::style::BODY_TEXT)
                 .key(key)

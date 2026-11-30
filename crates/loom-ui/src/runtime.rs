@@ -2765,18 +2765,16 @@ impl<A: App> Runtime<A> {
             view.panel_with(
                 UiId::panel(crate::select::LIST_PANEL),
                 layer,
-                &model,
+                model,
                 crate::select::build_list,
             );
         }
-        let changed = match &self.view {
-            Some(last) => view.changed_since(last),
-            None => view.len(),
-        };
+        let changes = view.changes(self.view.as_ref());
+        let changed = changes.count();
         self.counts.panels_compared += view.len() as u64;
         self.counts.panels_changed += changed as u64;
         PANEL_BUILDS.fetch_add(changed as u64, std::sync::atomic::Ordering::Relaxed);
-        let synced = self.panels.sync(view.built(self.view.as_ref()));
+        let synced = self.panels.sync(view.built(&changes));
         let text_changed = self.panels.update_texts(&view);
         self.counts.duplicate_keys += synced.dropped;
         self.view = Some(view);

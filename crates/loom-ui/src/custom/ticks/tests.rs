@@ -133,14 +133,14 @@ impl App for Meters {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             Element::custom(METER)
                 .key("meter")
                 .width(Length::Fixed(200.0))
                 .height(Length::Fixed(100.0))
         });
         if self.overlay {
-            view.panel_with(UiId::panel("dialog"), Layer::Overlays, &(), |_| {
+            view.panel_with(UiId::panel("dialog"), Layer::Overlays, (), |_| {
                 Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("box")
             });
         }

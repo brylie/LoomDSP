@@ -74,7 +74,7 @@ impl App for Keys {
     }
 
     fn view(&self, view: &mut View) {
-        view.panel_with(UiId::panel("main"), Layer::Panels, &(), |_| {
+        view.panel_with(UiId::panel("main"), Layer::Panels, (), |_| {
             Element::column([
                 Element::custom(HOME)
                     .key("home")
@@ -87,7 +87,7 @@ impl App for Keys {
             ])
         });
         if self.asking {
-            view.panel_with(UiId::panel("ask"), Layer::Question, &(), |_| {
+            view.panel_with(UiId::panel("ask"), Layer::Question, (), |_| {
                 Element::text("OK", STYLE)
                     .key("ok")
                     .focusable()

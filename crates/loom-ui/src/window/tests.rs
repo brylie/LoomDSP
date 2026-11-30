@@ -109,7 +109,7 @@ impl Screen {
 
     /// Gives the window `view`, as a turn does.
     fn show_view(&mut self, view: View) {
-        self.window.sync(view.built(self.last.as_ref()));
+        self.window.sync(view.built(&view.changes(self.last.as_ref())));
         self.last = Some(view);
     }
 
@@ -117,10 +117,10 @@ impl Screen {
     /// 200.
     fn show(&mut self, shown: &Shown) {
         let mut view = View::new();
-        view.panel_with(panel("window"), Layer::Panels, &shown.frame, frame);
-        view.panel_with(panel("toolbar"), Layer::Panels, &shown.toolbar, label);
-        view.panel_with(panel("side"), Layer::Panels, &shown.side, label);
-        view.panel_with(panel("status"), Layer::Panels, &shown.status, shrink_label);
+        view.panel_with(panel("window"), Layer::Panels, shown.frame.clone(), frame);
+        view.panel_with(panel("toolbar"), Layer::Panels, shown.toolbar.clone(), label);
+        view.panel_with(panel("side"), Layer::Panels, shown.side.clone(), label);
+        view.panel_with(panel("status"), Layer::Panels, shown.status.clone(), shrink_label);
         self.show_view(view);
         self.lay_out(Size::new(300.0, 200.0));
     }
@@ -290,10 +290,10 @@ fn hits_follow_draw_order() {
     }
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("parent"), Layer::Panels, &0, covered);
-    view.panel_with(panel("child"), Layer::Panels, &40, square);
-    view.panel_with(panel("later"), Layer::Panels, &20, square);
-    view.panel_with(panel("menu"), Layer::Overlays, &10, square);
+    view.panel_with(panel("parent"), Layer::Panels, 0, covered);
+    view.panel_with(panel("child"), Layer::Panels, 40, square);
+    view.panel_with(panel("later"), Layer::Panels, 20, square);
+    view.panel_with(panel("menu"), Layer::Overlays, 10, square);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
 
@@ -316,7 +316,7 @@ fn a_removed_panel_is_gone() {
     let mut screen = Screen::new();
     screen.show(&Shown::default());
     let mut view = View::new();
-    view.panel_with(panel("window"), Layer::Panels, &Frame::default(), frame);
+    view.panel_with(panel("window"), Layer::Panels, Frame::default(), frame);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(screen.at("toolbar"), None);
@@ -331,7 +331,7 @@ fn a_removed_panel_is_gone() {
 fn a_removed_panel_is_not_hit_before_the_next_layout() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("menu"), Layer::Overlays, &(), |_| {
+    view.panel_with(panel("menu"), Layer::Overlays, (), |_| {
         Element::space(Length::Fixed(50.0), Length::Fixed(50.0)).key("item")
     });
     screen.show_view(view);
@@ -364,17 +364,17 @@ fn mistaken(mistake: &str) -> View {
     let mut view = View::new();
     match mistake {
         "layer" => {
-            view.panel_with(panel("a"), Layer::Panels, &0, holds_b);
-            view.panel_with(panel("b"), Layer::Overlays, &0, square);
+            view.panel_with(panel("a"), Layer::Panels, 0, holds_b);
+            view.panel_with(panel("b"), Layer::Overlays, 0, square);
         }
         "twice" => {
-            view.panel_with(panel("a"), Layer::Panels, &0, holds_b);
-            view.panel_with(panel("c"), Layer::Panels, &0, holds_b);
-            view.panel_with(panel("b"), Layer::Panels, &0, square);
+            view.panel_with(panel("a"), Layer::Panels, 0, holds_b);
+            view.panel_with(panel("c"), Layer::Panels, 0, holds_b);
+            view.panel_with(panel("b"), Layer::Panels, 0, square);
         }
         _ => {
-            view.panel_with(panel("a"), Layer::Panels, &0, holds_b);
-            view.panel_with(panel("b"), Layer::Panels, &0, holds_a);
+            view.panel_with(panel("a"), Layer::Panels, 0, holds_b);
+            view.panel_with(panel("b"), Layer::Panels, 0, holds_a);
         }
     }
     view
@@ -441,9 +441,9 @@ fn middle(_: &u8) -> Element {
 /// A view of `holder`, and, with `child` text, the child panel in its slot.
 fn holding(child: Option<&String>) -> View {
     let mut view = View::new();
-    view.panel_with(panel("holder"), Layer::Panels, &0, holder);
+    view.panel_with(panel("holder"), Layer::Panels, 0, holder);
     if let Some(text) = child {
-        view.panel_with(panel("child"), Layer::Panels, text, shrink_label);
+        view.panel_with(panel("child"), Layer::Panels, text.clone(), shrink_label);
     }
     view
 }
@@ -475,9 +475,9 @@ fn a_child_coming_or_going_lays_out_its_parent_again() {
 fn a_new_size_moves_up_through_shrink_slots() {
     let view = |text: &String| {
         let mut view = View::new();
-        view.panel_with(panel("holder"), Layer::Panels, &0, holder);
-        view.panel_with(panel("child"), Layer::Panels, &0, middle);
-        view.panel_with(panel("grandchild"), Layer::Panels, text, shrink_label);
+        view.panel_with(panel("holder"), Layer::Panels, 0, holder);
+        view.panel_with(panel("child"), Layer::Panels, 0, middle);
+        view.panel_with(panel("grandchild"), Layer::Panels, text.clone(), shrink_label);
         view
     };
     let mut screen = Screen::new();
@@ -501,8 +501,8 @@ fn a_new_order_of_roots_waits_for_layout() {
     }
     let view = |first: &str, second: &str| {
         let mut view = View::new();
-        view.panel_with(panel(first), Layer::Panels, &0, square);
-        view.panel_with(panel(second), Layer::Panels, &0, square);
+        view.panel_with(panel(first), Layer::Panels, 0, square);
+        view.panel_with(panel(second), Layer::Panels, 0, square);
         view
     };
     let top = |screen: &Screen| match screen.window.hit(Point::new(5.0, 5.0)) {
@@ -538,8 +538,8 @@ fn a_panel_named_twice_by_one_parent_is_in_the_first_slot() {
     let mut screen = Screen::new();
     screen.window.allow_mistakes();
     let mut view = View::new();
-    view.panel_with(panel("parent"), Layer::Panels, &0, twice);
-    view.panel_with(panel("child"), Layer::Panels, &"Hi".to_string(), label);
+    view.panel_with(panel("parent"), Layer::Panels, 0, twice);
+    view.panel_with(panel("child"), Layer::Panels, "Hi".to_string(), label);
     screen.show_view(view);
     screen.lay_out(Size::new(100.0, 100.0));
     assert_eq!(screen.at("child"), Some(rect(0.0, 0.0, 20.0, 10.0)));
@@ -555,7 +555,7 @@ fn a_panel_named_twice_by_one_parent_is_in_the_first_slot() {
 fn text_is_found_only_where_it_shows() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("cut"), Layer::Panels, &(), |_| {
+    view.panel_with(panel("cut"), Layer::Panels, (), |_| {
         Element::column([
             Element::row([Element::text("a long line of text", STYLE)])
                 .width(Length::Fixed(40.0))
@@ -581,7 +581,7 @@ fn text_is_found_only_where_it_shows() {
 fn text_cut_to_its_padding_is_not_found() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("pad"), Layer::Panels, &(), |_| {
+    view.panel_with(panel("pad"), Layer::Panels, (), |_| {
         Element::column([
             Element::row([Element::text("inside", STYLE).padding(Padding::symmetric(0.0, 8.0))])
                 .width(Length::Fixed(6.0))
@@ -614,7 +614,7 @@ fn a_root_placed_at_a_point_stays_inside_the_window() {
     let place = |at: (f32, f32), window: Size| {
         let mut screen = Screen::new();
         let mut view = View::new();
-        view.panel_with(panel("menu"), Layer::Overlays, &(40u8, Some(at)), placed_square);
+        view.panel_with(panel("menu"), Layer::Overlays, (40u8, Some(at)), placed_square);
         screen.show_view(view);
         screen.lay_out(window);
         (screen.at("menu/square"), screen)
@@ -648,7 +648,7 @@ fn a_centred_root_sits_in_the_middle_of_the_window() {
     let place = |window: Size| {
         let mut screen = Screen::new();
         let mut view = View::new();
-        view.panel_with(panel("menu"), Layer::Overlays, &(), |_| {
+        view.panel_with(panel("menu"), Layer::Overlays, (), |_| {
             Element::space(Length::Fixed(40.0), Length::Fixed(40.0))
                 .key("square")
                 .placed(crate::element::Placement::Centred)
@@ -677,8 +677,8 @@ fn a_centred_root_sits_in_the_middle_of_the_window() {
 fn a_root_placed_under_an_element_follows_it() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &"Open".to_string(), shrink_label);
-    view.panel_with(panel("menu"), Layer::Overlays, &(20u8, None), placed_square);
+    view.panel_with(panel("toolbar"), Layer::Panels, "Open".to_string(), shrink_label);
+    view.panel_with(panel("menu"), Layer::Overlays, (20u8, None), placed_square);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     let anchor = screen.at("toolbar/label").expect("the anchor");
@@ -688,7 +688,7 @@ fn a_root_placed_under_an_element_follows_it() {
     );
 
     let mut view = View::new();
-    view.panel_with(panel("menu"), Layer::Overlays, &(20u8, None), placed_square);
+    view.panel_with(panel("menu"), Layer::Overlays, (20u8, None), placed_square);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(screen.at("menu/square"), None, "its anchor is gone");
@@ -735,15 +735,15 @@ fn a_relation_into_a_panel_not_drawn_is_left_out() {
     };
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
-    view.panel_with(panel("menu"), Layer::Overlays, &(), square_with_node);
+    view.panel_with(panel("toolbar"), Layer::Panels, true, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, (), square_with_node);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(controls(&screen).len(), 1, "the menu is drawn: the relation is there");
 
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &false, controlling_bar);
-    view.panel_with(panel("menu"), Layer::Overlays, &(), square_with_node);
+    view.panel_with(panel("toolbar"), Layer::Panels, false, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, (), square_with_node);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(screen.at("menu/square"), None, "its anchor is gone");
@@ -784,22 +784,22 @@ fn square_or_other(square: &bool) -> Element {
 fn a_relation_to_an_element_that_goes_is_dropped() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
-    view.panel_with(panel("menu"), Layer::Overlays, &true, square_or_other);
+    view.panel_with(panel("toolbar"), Layer::Panels, true, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, true, square_or_other);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(open_controls(&screen).len(), 1, "the square is there");
 
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
-    view.panel_with(panel("menu"), Layer::Overlays, &false, square_or_other);
+    view.panel_with(panel("toolbar"), Layer::Panels, true, controlling_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, false, square_or_other);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(screen.at("menu/square"), None, "the square is gone");
     assert!(open_controls(&screen).is_empty(), "its panel stays, the relation goes");
 
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &true, controlling_bar);
+    view.panel_with(panel("toolbar"), Layer::Panels, true, controlling_bar);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert!(open_controls(&screen).is_empty(), "its panel is gone too");
@@ -812,7 +812,7 @@ fn a_relation_to_an_element_that_goes_is_dropped() {
 fn a_root_placed_under_a_missing_element_settles() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("menu"), Layer::Overlays, &(20u8, None), placed_square);
+    view.panel_with(panel("menu"), Layer::Overlays, (20u8, None), placed_square);
     screen.show_view(view);
     let size = Size::new(300.0, 200.0);
     screen.lay_out(size);
@@ -855,10 +855,10 @@ fn placed_under_inner(_: &()) -> Element {
 fn a_hidden_placed_root_hides_the_panels_in_its_slots() {
     let shown = |anchored: bool| {
         let mut view = View::new();
-        view.panel_with(panel("toolbar"), Layer::Panels, &anchored, label_bar);
-        view.panel_with(panel("menu"), Layer::Overlays, &(), placed_holder);
-        view.panel_with(panel("inner"), Layer::Overlays, &(), inner_square);
-        view.panel_with(panel("sub"), Layer::Overlays, &(), placed_under_inner);
+        view.panel_with(panel("toolbar"), Layer::Panels, anchored, label_bar);
+        view.panel_with(panel("menu"), Layer::Overlays, (), placed_holder);
+        view.panel_with(panel("inner"), Layer::Overlays, (), inner_square);
+        view.panel_with(panel("sub"), Layer::Overlays, (), placed_under_inner);
         view
     };
     let mut screen = Screen::new();
@@ -897,10 +897,10 @@ fn a_root_placed_under_a_placed_root_opens_under_its_element() {
     view.panel_with(
         panel("menu"),
         Layer::Overlays,
-        &(20u8, Some((40.0, 30.0))),
+        (20u8, Some((40.0, 30.0))),
         placed_square,
     );
-    view.panel_with(panel("sub"), Layer::Overlays, &(), placed_under_menu);
+    view.panel_with(panel("sub"), Layer::Overlays, (), placed_under_menu);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     assert_eq!(
@@ -935,7 +935,7 @@ fn tall_menu(_: &()) -> Element {
 fn a_placed_root_taller_than_the_window_is_cut_to_it() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("menu"), Layer::Overlays, &(), tall_menu);
+    view.panel_with(panel("menu"), Layer::Overlays, (), tall_menu);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     let menu = screen.at("menu").expect("placed");
@@ -967,9 +967,9 @@ fn placed_fixed_holder(_: &()) -> Element {
 fn a_hidden_placed_root_lays_out_its_slots_too() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &false, label_bar);
-    view.panel_with(panel("menu"), Layer::Overlays, &(), placed_fixed_holder);
-    view.panel_with(panel("inner"), Layer::Overlays, &(), inner_square);
+    view.panel_with(panel("toolbar"), Layer::Panels, false, label_bar);
+    view.panel_with(panel("menu"), Layer::Overlays, (), placed_fixed_holder);
+    view.panel_with(panel("inner"), Layer::Overlays, (), inner_square);
     screen.show_view(view);
     let size = Size::new(300.0, 200.0);
     screen.lay_out(size);
@@ -997,7 +997,7 @@ fn named_toolbar(_: &()) -> Element {
 fn a_panel_node_holds_the_panels_nodes() {
     let mut screen = Screen::new();
     let mut view = View::new();
-    view.panel_with(panel("toolbar"), Layer::Panels, &(), named_toolbar);
+    view.panel_with(panel("toolbar"), Layer::Panels, (), named_toolbar);
     screen.show_view(view);
     screen.lay_out(Size::new(300.0, 200.0));
     let mut ids = loom_ui_core::IdTable::new();

@@ -408,7 +408,7 @@ impl App for Notes {
         view.panel_with(
             UiId::panel("notes"),
             Layer::Panels,
-            &model,
+            model,
             |(text, scrolled, next, off): &(String, bool, Option<After>, bool)| {
                 let states = crate::access::States {
                     disabled: *off,

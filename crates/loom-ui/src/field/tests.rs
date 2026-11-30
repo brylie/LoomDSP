@@ -700,7 +700,7 @@ impl App for Form {
         view.panel_with(
             UiId::panel("form"),
             Layer::Panels,
-            &(self.text.clone(), self.off, self.removed),
+            (self.text.clone(), self.off, self.removed),
             form_panel,
         );
     }
