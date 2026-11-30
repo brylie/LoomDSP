@@ -228,10 +228,6 @@ fn the_required_dependencies_are_loom_ui_core_and_taffy() {
     }
 }
 
-/// Only the clipboard's own files (`clipboard.rs` and the files under
-/// `clipboard/`) name `arboard`, `wl-clipboard-rs`, or `rustix`, so every
-/// other part of the crate reaches the system clipboard through
-/// `loom_ui::clipboard`.
 /// `loom-ui` names no LoomDSP style in any table, dev and target tables
 /// included: it is a general toolkit and takes every look from its host, so
 /// the style definition, `loom-style`, depends on nothing of it and it on
@@ -250,6 +246,10 @@ fn the_style_definition_is_not_a_dependency() {
     }
 }
 
+/// Only the clipboard's own files (`clipboard.rs` and the files under
+/// `clipboard/`) name `arboard`, `wl-clipboard-rs`, or `rustix`, so every
+/// other part of the crate reaches the system clipboard through
+/// `loom_ui::clipboard`.
 #[test]
 fn only_the_clipboard_names_its_crates() {
     let (scanned, found) = scan(&CLIPBOARD, |path| {
