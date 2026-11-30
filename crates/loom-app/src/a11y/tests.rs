@@ -4920,7 +4920,9 @@ fn canvas_parts_under_help_do_nothing() {
 /// it is not connected and, for an input, what it reads; and its hover text
 /// says the same in one line ("Audio input. Not connected, reads 0."), so a
 /// screen reader and the pointer get the facts the jack's shape and fill
-/// show (canvas-accessibility.md, rule 20; visual-system.md, Jacks).
+/// show (canvas-accessibility.md, rule 20; visual-system.md, Jacks). An
+/// unconnected output reads nothing, and an unknown module's port says
+/// only its side ("in, input").
 #[test]
 fn a_port_says_its_type_and_whether_it_is_connected() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
@@ -4981,6 +4983,41 @@ fn a_port_says_its_type_and_whether_it_is_connected() {
         svf.outputs[notch].hover.connection.as_deref(),
         Some("Audio output. Not connected.")
     );
+    // An unconnected output says so, and reads nothing.
+    let notch_name = svf.outputs[notch].label.to_lowercase();
+    let unplugged = node(4, "output", &notch_name);
+    assert!(
+        unplugged
+            .description()
+            .is_some_and(|d| d.starts_with("Not connected") && !d.contains("reads")),
+        "{:?}",
+        unplugged.description()
+    );
+
+    // A module this build does not know has no types: its ports say only
+    // their side.
+    let missing = loom_core::ModuleId(100);
+    ui.app_mut()
+        .session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: std::collections::BTreeMap::new(),
+                ranges: std::collections::BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    ui.app_mut().commit();
+    ui.redraw();
+    let tree = ui.a11y_tree();
+    let unknown = |side: &str, name: &str| tree.node_by_id(&tile_id(missing.0).with(side).with(name));
+    assert_eq!(unknown("input", "in").name(), Some("in, input"));
+    assert_eq!(unknown("output", "out").name(), Some("out, output"));
 }
 
 /// The tile the canvas draws the focus ring round, as the canvas model
