@@ -202,7 +202,11 @@ impl Recovery {
     /// next, and the app hears of the first.
     pub(crate) fn rebuilt(&mut self, made: bool, now: Instant) {
         if made {
+            // The new device is kept: a frame that fails before its first
+            // shown frame never makes another. The note stays until that
+            // frame.
             self.generation += 1;
+            self.lost = false;
             self.tries = 0;
             self.next_try = None;
             return;

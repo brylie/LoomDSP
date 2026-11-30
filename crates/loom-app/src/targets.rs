@@ -304,7 +304,11 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
         let earlier = |same_kind: bool| {
             widgets[..widget]
                 .iter()
-                .filter(|w| !w.is_control() && w.binds(plain) && (!same_kind || w.kind == widgets[widget].kind))
+                .filter(|w| {
+                    !w.is_control()
+                        && w.binds(plain)
+                        && (!same_kind || display_word(&w.kind) == display_word(&widgets[widget].kind))
+                })
                 .count()
         };
         if earlier(false) > 0 {

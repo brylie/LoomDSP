@@ -403,6 +403,25 @@ fn a_late_cut_answer_deletes_nothing() {
     assert_eq!(harness.app().text, "d", "one undo step for both");
 }
 
+/// Text the app sets while a cut waits wins: the cut's answer waits until
+/// the field holds the app's text, and then finds nothing it cut.
+#[test]
+fn a_cut_answer_never_overwrites_text_the_app_set_meanwhile() {
+    let Some((mut harness, mut text)) = form("abc", true) else {
+        return;
+    };
+    cut_all(&mut harness, &mut text);
+    harness.send(Message::SetText("xyz".to_owned()));
+    harness.driver_mut().answer_writes();
+    harness.step(DriverEvent::Woken);
+    assert_eq!(harness.app().text, "xyz", "the answer waits for a layout");
+    harness.lay_out(&mut text);
+    harness.step(DriverEvent::Woken);
+    harness.lay_out(&mut text);
+    assert_eq!(harness.app().text, "xyz");
+    assert_eq!(harness.runtime().field_text(&name()), Some("xyz"));
+}
+
 /// A field that is gone, or that focus left, when its cut's answer comes
 /// takes nothing: its text stays when it comes back.
 #[test]

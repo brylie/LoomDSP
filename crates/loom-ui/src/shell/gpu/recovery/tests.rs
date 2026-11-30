@@ -164,3 +164,20 @@ fn surface_errors_sort_into_their_kinds() {
     );
     assert_eq!(FrameError::from(&wgpu::SurfaceError::Other), FrameError::Other);
 }
+
+/// A new device is kept even when its first frame times out or fails:
+/// the next frame draws on it, with no other device made, and the note
+/// stays until a frame shows.
+#[test]
+fn a_new_device_is_kept_through_a_failed_first_frame() {
+    let now = Instant::now();
+    let mut recovery = Recovery::default();
+    recovery.device_lost();
+    assert!(recovery.remade(true, now));
+    assert_eq!(recovery.frame_failed(FrameError::Timeout), Step::Skip);
+    assert_eq!(recovery.before_frame(false, now), Before::Draw, "no second device");
+    assert_eq!(recovery.generation(), 1);
+    assert_eq!(recovery.title_note(), Some(RESTARTING_NOTE));
+    recovery.frame_shown();
+    assert_eq!(recovery.take_news(), [Graphics::Restarting, Graphics::Restored]);
+}

@@ -94,6 +94,14 @@ pub enum FieldEvent {
     CopyRefused,
 }
 
+/// A cut's number, never given twice in the process: a field removed and
+/// made again under the same UI ID never takes the answer to the old
+/// field's cut as its own.
+fn next_cut() -> u64 {
+    static CUTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    CUTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+}
+
 /// The fields of the window, by UI ID, with the contexts they edit with.
 #[derive(Default)]
 pub(crate) struct Fields {
@@ -105,6 +113,11 @@ pub(crate) struct Fields {
     /// text, selection, or scroll. The runtime tells the app on its next
     /// turn ([`App::access_changed`](crate::App::access_changed)).
     changed: bool,
+    /// An update ran since the last layout, so a field may not hold the
+    /// text the app gave it yet: a field takes the app's text at a layout.
+    /// A paste or a cut waits until it does, so it never overwrites text
+    /// the app set meanwhile (section 8, rule 2).
+    pub(crate) behind: bool,
 }
 
 impl std::fmt::Debug for Fields {
@@ -135,6 +148,7 @@ impl Fields {
     /// the rest, so a field's state lives as long as its element (section
     /// 3, rule 4). A field whose text the app changed takes it.
     pub(crate) fn sync(&mut self, seen: Vec<Seen<'_>>) {
+        self.behind = false;
         let present: std::collections::HashSet<_> = seen.iter().map(|field| field.id).collect();
         self.states.retain(|id, _| present.contains(id));
         if seen.is_empty() {
@@ -424,8 +438,6 @@ pub(crate) struct FieldState {
     width: f32,
     /// How many lines it shows.
     lines: Lines,
-    /// How many cuts it has asked for: the latest one's number.
-    cuts: u64,
     /// The latest cut waiting for the clipboard's answer, with the text and
     /// selection when it was asked for.
     cut: Option<(u64, Snapshot)>,
@@ -515,7 +527,6 @@ impl FieldState {
             redo: Vec::new(),
             run: None,
             opened: None,
-            cuts: 0,
             cut: None,
             composed_over: None,
             run_before: None,
@@ -1484,10 +1495,10 @@ impl FieldState {
                 // clipboard took the text (section 8, rule 2).
                 'x' => {
                     if let Some(cut) = self.editor.selected_text().map(str::to_owned) {
-                        self.cuts += 1;
-                        self.cut = Some((self.cuts, self.snapshot()));
+                        let number = next_cut();
+                        self.cut = Some((number, self.snapshot()));
                         out.copy = Some(cut);
-                        out.cut = Some(self.cuts);
+                        out.cut = Some(number);
                     }
                 }
                 'z' if shift => self.redo(fonts, layouts),

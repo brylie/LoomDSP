@@ -2001,8 +2001,13 @@ impl<A: App> Runtime<A> {
         // So did a custom element's nodes, built again at a layout.
         let mut reported =
             self.panels.fields.take_changed() | self.panels.take_scrolled() | self.customs.take_nodes_reported();
-        // Paste and copy answers that came since the last turn.
-        let changed = self.take_pastes(now, &mut batch) | self.take_copies(now, &mut batch);
+        // Paste and copy answers that came since the last turn, once the
+        // fields hold what the app gave them: no update waits in this
+        // turn, and none ran since the last layout. Until then they wait,
+        // so a paste or a cut never overwrites text the app set meanwhile.
+        self.drain_queue();
+        let settled = batch.is_empty() && self.pending.is_empty() && !self.panels.fields.behind;
+        let changed = self.take_pastes(now, settled, &mut batch) | self.take_copies(now, settled, &mut batch);
         redraw |= changed;
         reported |= changed;
 
@@ -2179,6 +2184,9 @@ impl<A: App> Runtime<A> {
         let mut updates = 0;
         redraw |= self.run_batch(batch, now, driver, &mut updates);
         redraw |= self.settle_customs(now, driver, &mut updates);
+        if updates > 0 {
+            self.panels.fields.behind = true;
+        }
         // An element that asked for a frame gets one, once, whatever else
         // the turn did.
         redraw |= self.customs.take_redraw();
@@ -2256,14 +2264,13 @@ impl<A: App> Runtime<A> {
             self.access.dirty = true;
         }
         self.send_tree(now, driver);
+        // Answers that wait for the fields to catch up need a layout, which
+        // a frame brings.
+        let answers_wait = self.panels.fields.behind && (!self.pasted.is_empty() || !self.copied.is_empty());
         Next {
-            draw,
+            draw: draw || answers_wait,
             again: !self.exited
-                && (!self.pending.is_empty()
-                    || self.pending_focus.is_some()
-                    || !self.pasted.is_empty()
-                    || !self.copied.is_empty()
-                    || redraw_asked),
+                && (!self.pending.is_empty() || self.pending_focus.is_some() || self.answers_ready() || redraw_asked),
             frames: !self.exited && (self.app.animating() || custom.frames),
             deadline: if self.exited {
                 None
@@ -2436,6 +2443,21 @@ impl<A: App> Runtime<A> {
         self.copied.extend(self.copy_answers.1.try_iter());
     }
 
+    /// Whether a paste or copy answer can be acted on in another turn now:
+    /// a refusal at once, and the rest once no update ran since the last
+    /// layout.
+    fn answers_ready(&self) -> bool {
+        let refused = self
+            .pasted
+            .iter()
+            .any(|(_, _, text)| *text == crate::ClipboardText::Refused)
+            || self
+                .copied
+                .iter()
+                .any(|(_, _, written)| *written == crate::ClipboardWritten::Refused);
+        refused || (!self.panels.fields.behind && (!self.pasted.is_empty() || !self.copied.is_empty()))
+    }
+
     /// Acts on each copy answer drivers gave. A refused write reaches the
     /// app as `CopyRefused`, so it is never unheard. An accepted cut
     /// deletes its selection, as one undo step, only if it is the field's
@@ -2443,15 +2465,22 @@ impl<A: App> Runtime<A> {
     /// since; a field that is gone takes nothing (section 8, rule 2). An
     /// edit reaches the app as `Edited`, in `batch`. Returns whether a
     /// field changed what it shows.
-    fn take_copies(&mut self, now: Instant, batch: &mut Vec<A::Message>) -> bool {
+    fn take_copies(&mut self, now: Instant, settled: bool, batch: &mut Vec<A::Message>) -> bool {
         self.copied.extend(self.copy_answers.1.try_iter());
         let mut changed = false;
+        let mut waiting = VecDeque::new();
         while let Some((field, cut, written)) = self.copied.pop_front() {
             if written == crate::ClipboardWritten::Refused {
                 batch.extend(self.app.field_event(&field, &FieldEvent::CopyRefused));
                 continue;
             }
             let Some(cut) = cut else { continue };
+            // An accepted cut waits until the fields hold what the app gave
+            // them, so it never deletes from text the app replaced.
+            if !settled {
+                waiting.push_back((field, Some(cut), written));
+                continue;
+            }
             let used = self.panels.fields.finish_cut(&field, cut, now);
             changed |= used.redraw;
             if used.redraw {
@@ -2467,6 +2496,7 @@ impl<A: App> Runtime<A> {
                 batch.extend(self.app.field_event(&field, &FieldEvent::Edited(text)));
             }
         }
+        self.copied = waiting;
         changed
     }
 
@@ -2480,12 +2510,18 @@ impl<A: App> Runtime<A> {
     /// refused reaches the app as `PasteRefused` whatever focus did since,
     /// so a refusal never goes unheard. Returns whether a
     /// field changed what it shows.
-    fn take_pastes(&mut self, now: Instant, batch: &mut Vec<A::Message>) -> bool {
+    fn take_pastes(&mut self, now: Instant, settled: bool, batch: &mut Vec<A::Message>) -> bool {
         self.pasted.extend(self.paste_answers.1.try_iter());
         let mut changed = false;
+        let mut waiting = VecDeque::new();
         while let Some((field, moves, answer)) = self.pasted.pop_front() {
             let text = match answer {
-                crate::ClipboardText::Text(text) => text,
+                crate::ClipboardText::Text(text) if settled => text,
+                // Text waits until the fields hold what the app gave them.
+                crate::ClipboardText::Text(text) => {
+                    waiting.push_back((field, moves, crate::ClipboardText::Text(text)));
+                    continue;
+                }
                 crate::ClipboardText::Empty => continue,
                 crate::ClipboardText::Refused => {
                     batch.extend(self.app.field_event(&field, &FieldEvent::PasteRefused));
@@ -2510,6 +2546,7 @@ impl<A: App> Runtime<A> {
                 batch.extend(self.app.field_event(&field, &FieldEvent::Edited(text)));
             }
         }
+        self.pasted = waiting;
         changed
     }
 
@@ -2546,8 +2583,13 @@ impl<A: App> Runtime<A> {
                     redraw = self.end_pointer_holds();
                     // A composition over a selection is cancelled, so the
                     // selected text stays (section 8, rule 4).
-                    if let Some(id) = self.focus.id().cloned() {
-                        redraw |= self.panels.fields.cancel_over_selection(&id);
+                    // The tree is sent again, so a screen reader stops
+                    // reading the cancelled preedit.
+                    if let Some(id) = self.focus.id().cloned()
+                        && self.panels.fields.cancel_over_selection(&id)
+                    {
+                        redraw = true;
+                        self.access.dirty = true;
                     }
                 }
             }
