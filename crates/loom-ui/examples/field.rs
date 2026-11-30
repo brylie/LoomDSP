@@ -50,7 +50,7 @@ fn field_id() -> UiId {
     reason = "`View::panel_with` hands the builder its model, a `String`, by reference"
 )]
 fn form(name: &String) -> Element {
-    Element::column([Element::field(name.clone(), STYLE)
+    Element::column([Element::field(name.clone(), STYLE, 0.0)
         .key("name")
         .width(Length::Fixed(200.0))
         .access(Access::new(Role::TextInput, "Name"))])

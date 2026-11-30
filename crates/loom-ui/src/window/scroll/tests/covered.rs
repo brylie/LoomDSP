@@ -53,7 +53,7 @@ fn two_overlays(_: u32, _: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
             })
             .action(Action::Increment),
     );
-    let field = Element::field("text", STYLE)
+    let field = Element::field("text", STYLE, 0.0)
         .key("name")
         .access(Access::new(Role::TextInput, "Name"));
     let rows = (0..10).map(|n| Element::text(format!("row {n}"), STYLE)).collect();

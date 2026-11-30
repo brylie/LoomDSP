@@ -299,7 +299,7 @@ fn status_words(field: &Field) -> Element {
             ],
             style::BODY_TEXT,
         )
-        .one_line()
+        .rich_line()
         .colour(colour),
         _ => Element::text(field.shown.clone(), style::BODY_TEXT).colour(colour),
     }

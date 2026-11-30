@@ -652,7 +652,7 @@ fn form_panel((text, off, removed): &(String, bool, bool)) -> Element {
         disabled: *off,
         ..States::default()
     };
-    let field = Element::field(text.clone(), STYLE)
+    let field = Element::field(text.clone(), STYLE, 0.0)
         .key("name")
         .width(Length::Fixed(120.0))
         .access(Access::new(Role::TextInput, "Name").states(states));
@@ -893,11 +893,11 @@ fn a_field_is_a_stop_with_a_key_unless_turned_off() {
         ..States::default()
     };
     layout.rebuild(Element::row([
-        Element::field("", STYLE).access(Access::new(Role::TextInput, "Lost")),
-        Element::field("", STYLE)
+        Element::field("", STYLE, 0.0).access(Access::new(Role::TextInput, "Lost")),
+        Element::field("", STYLE, 0.0)
             .key("on")
             .access(Access::new(Role::TextInput, "On")),
-        Element::field("", STYLE)
+        Element::field("", STYLE, 0.0)
             .key("off")
             .access(Access::new(Role::TextInput, "Off").states(off)),
     ]));

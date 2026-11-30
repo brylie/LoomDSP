@@ -163,7 +163,7 @@ impl App for Rolls {
                 stop("before"),
                 if target { roll.focus_target() } else { roll.focusable() },
                 stop("after"),
-                Element::field("", STYLE)
+                Element::field("", STYLE, 0.0)
                     .key("name")
                     .width(Length::Fixed(200.0))
                     .access(Access::new(Role::TextInput, "Name")),

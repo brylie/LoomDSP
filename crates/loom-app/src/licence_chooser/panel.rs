@@ -296,8 +296,7 @@ fn other(model: &Model, looks: Looks) -> Element {
         style::RADIO_MARK,
     )
     .key("expression");
-    let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT)
-        .caret_margin(style::CARET_MARGIN)
+    let field = Element::field(model.other_text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .placeholder("For example MIT, or CC-BY-4.0 OR MIT", looks.quiet)
         .padding(style::FIELD_PADDING)
         .background(looks.field.fill)

@@ -334,8 +334,7 @@ fn build_contents(panel: &Panel) -> Element {
     body.push(heading("New patches"));
     body.push(labelled(
         "Your name",
-        Element::field(model.author.clone(), style::CONTROL_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::field(model.author.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Added as author of new patches", looks.quiet)
             .padding(loom_ui::Padding::symmetric(style::SPACE_SMALL, style::SPACE_GAP))
             // A text field's look, an outline on the panel, not a

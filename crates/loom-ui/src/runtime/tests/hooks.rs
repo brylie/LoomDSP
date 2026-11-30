@@ -84,7 +84,7 @@ impl App for Keys {
                     .key("home")
                     .width(Length::Fixed(200.0))
                     .height(Length::Fixed(100.0)),
-                Element::field("", STYLE)
+                Element::field("", STYLE, 0.0)
                     .key("name")
                     .width(Length::Fixed(200.0))
                     .access(Access::new(Role::TextInput, "Name")),

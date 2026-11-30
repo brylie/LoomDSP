@@ -315,8 +315,7 @@ fn build_contents(panel: &Panel) -> Element {
         if let Some(active) = &panel.active {
             access = access.active_descendant(active.clone());
         }
-        Element::field(text.to_string(), style::CONTROL_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::field(text.to_string(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder(label, looks.quiet)
             .padding(style::SPACE_GAP)
             .width(width)

@@ -294,8 +294,7 @@ fn build_contents(panel: &Panel) -> Element {
     if let Some(active) = &panel.active {
         access = access.active_descendant(active.clone());
     }
-    let search = Element::field(panel.query.clone(), style::CONTROL_TEXT)
-        .caret_margin(style::CARET_MARGIN)
+    let search = Element::field(panel.query.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
         .placeholder("Search modules", looks.quiet)
         .padding(style::SPACE_GAP)
         .width(Length::FILL)

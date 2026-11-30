@@ -38,7 +38,7 @@ fn form(view: &mut View) {
     let text = TEXT.with(|text| text.borrow().clone());
     view.panel_with(UiId::panel("test-form"), Layer::Overlays, &text, |text| {
         let field = |key: &str, label: &str, value: &str| {
-            Element::field(value.to_string(), crate::style::BODY_TEXT)
+            Element::field(value.to_string(), crate::style::BODY_TEXT, crate::style::CARET_MARGIN)
                 .key(key)
                 .width(Length::Fixed(160.0))
                 .access(Access::new(Role::TextInput, label))

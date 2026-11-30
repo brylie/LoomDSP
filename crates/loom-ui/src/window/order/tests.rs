@@ -47,7 +47,7 @@ fn licence(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
         element.key(*key)
     });
     let group = Element::radio_group("Licence", radios).key("licence").spacing(8.0);
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("name")
         .access(Access::new(Role::TextInput, "Name"));
     list_panel(Element::column([stop("before"), group, field]))
@@ -306,7 +306,7 @@ fn lone(_: u32, chosen: Option<&UiId>) -> Vec<(UiId, Layer, Element)> {
     )
     .key("expression");
     let group = Element::radio_group("Other", [radio]).key("other");
-    let field = Element::field("", STYLE)
+    let field = Element::field("", STYLE, 0.0)
         .key("text")
         .access(Access::new(Role::TextInput, "Expression"));
     list_panel(Element::column([stop("before"), group, field]))

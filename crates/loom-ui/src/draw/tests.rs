@@ -644,7 +644,7 @@ fn search_field(text: &str) -> Vec<Painted> {
 fn search_field_composing(text: &str, composing: Option<&str>) -> Vec<Painted> {
     use crate::access::{Access, Role};
     let mut window = Window::default();
-    let field = Element::field(text, STYLE)
+    let field = Element::field(text, STYLE, 0.0)
         .key("search")
         .width(Length::Fixed(200.0))
         .placeholder("Search modules", HINT)
@@ -953,7 +953,7 @@ fn a_one_line_rich_text_paints_its_bold_run_unwrapped() {
         ],
         STYLE,
     )
-    .one_line();
+    .rich_line();
     let painted = painted(Element::column([line]).width(Length::FILL), Point::ORIGIN);
     let (text, spans, run) = painted
         .iter()

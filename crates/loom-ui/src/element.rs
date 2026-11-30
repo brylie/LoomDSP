@@ -658,14 +658,20 @@ impl Element {
     /// app's: whenever a layout shows a text other than the field's, the
     /// field takes it, so an edit the app does not take goes back
     /// (ui-layer.md, section 8, rule 2).
-    pub fn field(text: impl Into<String>, style: TextStyle) -> Self {
+    ///
+    /// `caret_margin` is how far inside its box, in logical pixels, its
+    /// caret stays when its text slides, so the caret never sits on the
+    /// field's edge (section 8, rule 7). The host gives it from its tokens,
+    /// as it gives a check box its [`MarkSize`](crate::MarkSize), so no
+    /// field is built without one.
+    pub fn field(text: impl Into<String>, style: TextStyle, caret_margin: f32) -> Self {
         let mut field = Self::new(
             Kind::Field {
                 text: text.into(),
                 style,
                 many: false,
                 placeholder: None,
-                caret_margin: 0.0,
+                caret_margin,
             },
             Vec::new(),
         );
@@ -686,14 +692,15 @@ impl Element {
     /// and leave its height to shrink. Enter inserts a line break, Tab
     /// leaves it, and the arrow keys move by line. A pasted text keeps its
     /// line breaks. It never commits: only focus leaving it ends editing.
-    pub fn text_area(text: impl Into<String>, style: TextStyle) -> Self {
+    /// `caret_margin` is as for [`Element::field`].
+    pub fn text_area(text: impl Into<String>, style: TextStyle, caret_margin: f32) -> Self {
         let mut area = Self::new(
             Kind::Field {
                 text: text.into(),
                 style,
                 many: true,
                 placeholder: None,
-                caret_margin: 0.0,
+                caret_margin,
             },
             Vec::new(),
         );
@@ -927,18 +934,6 @@ impl Element {
         self
     }
 
-    /// For a text field: how far inside its box, in logical pixels, its
-    /// caret stays when its text slides, so the caret never sits on the
-    /// field's edge. It starts at 0; the host gives it from its tokens. On
-    /// any other element it does nothing.
-    #[must_use]
-    pub fn caret_margin(mut self, margin: f32) -> Self {
-        if let Kind::Field { caret_margin, .. } = &mut self.kind {
-            *caret_margin = margin;
-        }
-        self
-    }
-
     /// For a text field: `text` shown in `colour` while the field is empty
     /// and nothing is being composed in it, as a hint of what to type. It
     /// is not the field's value, and a screen reader hears it as the
@@ -1065,10 +1060,10 @@ impl Element {
     /// For a text made from pieces ([`Element::rich`]): keeps it on one
     /// line, as [`Element::text`] is, so a box narrower than it cuts it
     /// rather than breaking its lines, while each piece keeps its own look,
-    /// such as a bold word at its start. On any other element it does
-    /// nothing.
+    /// such as a bold word at its start (ui-layer.md, section 8, rule 10).
+    /// On any other element it does nothing.
     #[must_use]
-    pub fn one_line(mut self) -> Self {
+    pub fn rich_line(mut self) -> Self {
         if let Kind::Text { wrap, .. } = &mut self.kind {
             *wrap = false;
         }

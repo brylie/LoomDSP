@@ -579,8 +579,7 @@ impl App {
 fn build(panel: &Panel) -> Element {
     let looks = panel.looks;
     let mut parts = vec![
-        Element::field(panel.filter.clone(), style::CONTROL_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::field(panel.filter.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Filter modules or parameters", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
@@ -792,8 +791,7 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
             .key("depth")
             .access(depth)
             .described_by_text(card.id),
-            Element::field(depth_text, style::SMALL_TEXT)
-                .caret_margin(style::CARET_MARGIN)
+            Element::field(depth_text, style::SMALL_TEXT, style::CARET_MARGIN)
                 .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(style::FIELD_BORDER, looks.field.border)

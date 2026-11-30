@@ -1058,7 +1058,7 @@ impl App for Combo {
         let search = self.search.clone();
         view.panel_with(UiId::panel("browser"), Layer::Overlays, &search, |search| {
             let style = crate::layout::tests::STYLE;
-            let field = Element::field(search.clone(), style)
+            let field = Element::field(search.clone(), style, 0.0)
                 .key("search")
                 .width(Length::Fixed(200.0))
                 .access(Access::new(Role::TextInput, "Search"));

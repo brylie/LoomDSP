@@ -361,8 +361,7 @@ fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> El
     if let Some(reason) = &field.error {
         access = access.description(reason.clone());
     }
-    let mut element = Element::field(field.text.clone(), style::BODY_TEXT)
-        .caret_margin(style::CARET_MARGIN)
+    let mut element = Element::field(field.text.clone(), style::BODY_TEXT, style::CARET_MARGIN)
         .placeholder(value.to_string(), looks.quiet)
         .padding(Padding::all(style::SPACE_HAIR))
         .background(looks.field.fill)
@@ -588,8 +587,7 @@ fn settings(row: &MappingRow, looks: Looks) -> Element {
             if let Some(reason) = &row.range_error {
                 access = access.description(reason.clone());
             }
-            Element::field(text.to_string(), style::SMALL_TEXT)
-                .caret_margin(style::CARET_MARGIN)
+            Element::field(text.to_string(), style::SMALL_TEXT, style::CARET_MARGIN)
                 .padding(Padding::all(style::SPACE_HAIR))
                 .background(looks.field.fill)
                 .border(width, border)
@@ -713,8 +711,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
         body(ABOUT, looks.text).key("about").access(Access::label(ABOUT)),
         Element::text("Label", style::BODY_TEXT).colour(looks.text),
         Element::row([
-            Element::field(m.label.clone(), style::CONTROL_TEXT)
-                .caret_margin(style::CARET_MARGIN)
+            Element::field(m.label.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
                 .placeholder("Label", looks.quiet)
                 .padding(style::FIELD_PADDING)
                 .background(looks.field.fill)
@@ -920,8 +917,7 @@ fn remove(key: &'static str, what: &'static str) -> Element {
 pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Shown) -> Element {
     let looks = shown.looks;
     let mut parts = vec![
-        Element::field(s.name.clone(), style::HEADING_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::field(s.name.clone(), style::HEADING_TEXT, style::CARET_MARGIN)
             .placeholder("Sub-patch name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)
@@ -974,8 +970,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
     }
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
     parts.push(
-        Element::text_area(authors, style::CONTROL_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Author name", looks.quiet)
             .padding(style::FIELD_PADDING)
             .background(looks.field.fill)

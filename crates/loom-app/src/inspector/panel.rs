@@ -383,9 +383,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
             .access(Access::label(rows.name.clone())),
         quiet("Authors, one per line"),
         field(
-            Element::text_area(authors, style::CONTROL_TEXT)
-                .caret_margin(style::CARET_MARGIN)
-                .placeholder("Your name", looks.quiet),
+            Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN).placeholder("Your name", looks.quiet),
         )
         .key("authors")
         .takes_first(ESCAPE)
@@ -410,8 +408,7 @@ fn patch(rows: &PatchRows, authors: &str, looks: Looks) -> Element {
     // section 7, rule 23).
     let mut tags_access = Access::new(Role::TextInput, "Tags");
     let mut tags_field = field(
-        Element::field(rows.tag_draft.clone(), style::CONTROL_TEXT)
-            .caret_margin(style::CARET_MARGIN)
+        Element::field(rows.tag_draft.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
             .placeholder("Type a tag, then Enter or comma", looks.quiet),
     );
     if let Some(note) = &rows.tag_note {
