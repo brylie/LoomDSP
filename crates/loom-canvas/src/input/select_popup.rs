@@ -27,7 +27,7 @@ impl CanvasModel<'_> {
         let WidgetViewKind::Select { options } = &tile.panel.widgets.get(widget)?.kind else {
             return None;
         };
-        let box_rect = select_box(rect);
+        let box_rect = select_box(rect, self.style);
         let anchor = state.camera.to_screen(box_rect.position());
         let width = (box_rect.width * state.camera.zoom)
             .max(SELECT_WIDTH_PX)

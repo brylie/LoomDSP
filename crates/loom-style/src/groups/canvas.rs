@@ -201,6 +201,9 @@ crate::group! {
         range_press_inside: Spacing,
         /// How far past the range arc a press may land and still take it.
         range_press_outside: Spacing,
+        /// How far above the top of its cell's second row the dial's
+        /// centre sits.
+        lift: Spacing,
     }
 }
 
@@ -263,6 +266,70 @@ crate::group! {
         arrow_step: Size,
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
+        /// A light's radius.
+        light: Size,
+        /// A light's outline.
+        light_edge: Rule,
+        /// How far below the middle of its row a light sits.
+        light_drop: Spacing,
+        /// A meter's clip light while lit: a filled square, on a side.
+        clip_lit: Size,
+        /// A meter's clip light while unlit: a ring, its radius.
+        clip_ring: Size,
+        /// That ring's width.
+        clip_ring_edge: Rule,
+        /// A mono meter's bar, across.
+        meter_width: Size,
+        /// The room above and below a meter's bar in its cell.
+        meter_inset: Spacing,
+        /// A stereo meter's bar for one channel, across.
+        meter_channel: Size,
+        /// The room between a stereo meter's two bars.
+        meter_channel_gap: Spacing,
+        /// A meter's peak hold line: a mark.
+        peak_line: Stroke,
+        /// A scope's zero line, and an XY scope's cross at 0.
+        zero_line: Rule,
+        /// A shape preview's box in its cell: in from each side, and down
+        /// from the top. Its bottom is as far above the caption as a side.
+        plot_inset: [Spacing; 2],
+        /// The room between a shape preview's box and its line, at each end.
+        preview_inset: Spacing,
+        /// The exposed mark, in from the cell's top left corner.
+        exposed_inset: Spacing,
+        /// A modulation dot in a cell's top right corner, in from it.
+        dot_inset: Spacing,
+        /// A toggle's modulation dot, right of its track.
+        toggle_dot_away: Spacing,
+        /// A knob's modulation dot, below its ring.
+        knob_dot_below: Spacing,
+        /// A fader's or a range's modulation bar, across: a mark.
+        bar_width: Stroke,
+        /// The line at a range handle's live value.
+        live_line: Rule,
+        /// How long that line is, across a vertical and a horizontal track.
+        live_line_across: [Size; 2],
+        /// How far a horizontal fader draws above its second row.
+        fader_overhang: Spacing,
+        /// The room above an XY pad's square, and under it before its bars.
+        xy_inset: Spacing,
+        /// A number's and a select's box in its cell: in from each side, and
+        /// down from the caption row. Its bottom is as far up as a side.
+        box_inset: [Spacing; 2],
+        /// A button's body, in from each edge of its cell.
+        button_inset: Spacing,
+        /// A toggle's track in its cell: in from the left, and down from
+        /// the top.
+        toggle_inset: [Spacing; 2],
+        /// A toggle's track: wide and high. Its knob is centred on half its
+        /// height.
+        toggle_track: [Size; 2],
+        /// A radio's dots, in from the cell's left edge.
+        radio_inset: Spacing,
+        /// A segmented control's segments, in from each side of the cell.
+        segment_inset: Spacing,
+        /// The room between two segments, and under them.
+        segment_gap: Spacing,
         /// The focus ring's room around a toggle's track and a button's
         /// body, and its corner radius.
         focus_round: (FocusShape),

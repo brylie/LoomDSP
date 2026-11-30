@@ -186,6 +186,31 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
+        "BAR_REACH_ALONG",
+        "how far past a track's ends a press takes its modulation bar: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "BAR_REACH_ACROSS",
+        "how far either side of a modulation bar a press takes it: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "RANGE_BAR_NEAR",
+        "how far either side of a range handle's bar a press takes it: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "AIM_INSET",
+        "where a script aims inside an XY pad: a test aim, not drawn",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
+        "SEGMENT_SLOP",
+        "how far outside a segment a press takes it: hit slop",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/controls.rs",
         "ARROW_SHARE",
         "an arrow key's step: a gesture",
     ),

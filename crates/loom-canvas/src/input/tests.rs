@@ -3069,7 +3069,7 @@ fn dragging_the_range_ring_changes_depth() {
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    let centre = crate::controls::knob_centre(rect);
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
     let ring = Point::new(centre.x, centre.y - 12.0);
 
     let mut state = CanvasInput {
@@ -3344,7 +3344,7 @@ fn a_zero_length_arc_still_takes_a_depth_drag() {
     );
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap());
+    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap(), &loom_style::DARK);
     let mut state = CanvasInput::default();
     drive(
         &canvas,
@@ -3395,7 +3395,7 @@ fn an_unmodulated_knob_has_no_range_ring() {
     let values = PanelValues::new();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap());
+    let centre = crate::controls::knob_centre(scene.module(2).unwrap().widget_bounds(0).unwrap(), &loom_style::DARK);
     // Beside the knob, inside its cell, where the ring would be.
     let ring = Point::new(centre.x + 12.0, centre.y);
     let mut state = CanvasInput::default();
@@ -5150,7 +5150,7 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
     let mut wide = loom_style::DARK;
     wide.canvas.knob.range_radius = 15.0;
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
-    let centre = crate::controls::knob_centre(rect);
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
 
     let built = crate::controls::ControlGeometry::build(&scene, &values, &wide);
     let assignment = loom_ui::paint::packed(wide.roles.assignment);

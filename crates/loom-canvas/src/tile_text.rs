@@ -178,7 +178,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         let Some(rect) = module.widget_bounds(index) else {
             continue;
         };
-        let y = caption_y(&widget.kind, rect);
+        let y = caption_y(&widget.kind, rect, style);
         let line = line_box(tile.x, tile.width, y);
         let centre = rect.center_x();
         let natural = text_width(&widget.label, LABEL_SIZE);
@@ -246,7 +246,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             size: LABEL_SIZE,
             width,
         });
-        if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect) {
+        if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
             f(TextItem {
                 kind: TextKind::Value(index),
                 content: Cow::Borrowed(VALUE_STAND_IN),
@@ -259,7 +259,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         if let WidgetViewKind::Segmented { options, .. } = &widget.kind {
             // Each name is centred in its segment, and cut to fit it.
             for (i, option) in options.iter().enumerate() {
-                let segment = crate::controls::segment_rect(rect, i, options.len());
+                let segment = crate::controls::segment_rect(rect, i, options.len(), style);
                 let width = segment.width - 4.0;
                 f(TextItem {
                     kind: TextKind::Option(index, i),
@@ -278,7 +278,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             // and the second line runs into the next option.
             let option_width = rect.width - 12.0;
             for (i, option) in options.iter().enumerate() {
-                let centre = radio_centre(rect, i);
+                let centre = radio_centre(rect, i, style);
                 f(TextItem {
                     kind: TextKind::Option(index, i),
                     content: fit_label(option, option_width, LABEL_SIZE),
@@ -340,11 +340,11 @@ const VALUE_STAND_IN: &str = "00000";
 
 /// Where a widget's live text goes, if it has any: the anchor, the alignment,
 /// and the room.
-fn value_text_place(kind: &WidgetViewKind, rect: Rect) -> Option<(Point, Align, f32)> {
+fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
         // The text starts 7 units in, and the arrow takes the last 11.
         WidgetViewKind::Select { .. } => {
-            let box_rect = select_box(rect);
+            let box_rect = select_box(rect, style);
             Some((
                 Point::new(box_rect.x + 7.0, box_rect.center_y()),
                 Align::Left,
@@ -352,7 +352,7 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect) -> Option<(Point, Align, 
             ))
         }
         WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } => {
-            let box_rect = number_box(rect);
+            let box_rect = number_box(rect, style);
             Some((box_rect.center(), Align::Center, box_rect.width - 4.0))
         }
         WidgetViewKind::Meter { clips: true, .. } => {
@@ -384,12 +384,12 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
         };
         let drawn = match &widget.kind {
             WidgetViewKind::Knob { .. } => knob_drawn(rect, style),
-            WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical),
-            WidgetViewKind::XyPad { .. } => fader_drawn(rect, true),
-            WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical),
+            WidgetViewKind::Fader { vertical, .. } => fader_drawn(rect, *vertical, style),
+            WidgetViewKind::XyPad { .. } => fader_drawn(rect, true, style),
+            WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
             // The buttons, in a column below the caption row.
             WidgetViewKind::Radio { .. } => {
-                let right = radio_centre(rect, 0).x + 5.0;
+                let right = radio_centre(rect, 0, style).x + 5.0;
                 Rect::new(
                     Point::new(rect.x, rect.y + GRID),
                     Size::new(right - rect.x, rect.height - GRID),
@@ -410,12 +410,16 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
         let caption = text_width(&widget.label, LABEL_SIZE).min(rect.width);
         boxes.push(PanelBox {
             owner,
-            bounds: line_box(rect.center_x() - caption * 0.5, caption, caption_y(&widget.kind, rect)),
+            bounds: line_box(
+                rect.center_x() - caption * 0.5,
+                caption,
+                caption_y(&widget.kind, rect, style),
+            ),
             text: true,
         });
         if let WidgetViewKind::Radio { options } = &widget.kind {
             for (i, option) in options.iter().enumerate() {
-                let centre = radio_centre(rect, i);
+                let centre = radio_centre(rect, i, style);
                 let width = text_width(option, LABEL_SIZE).min(rect.width - 12.0);
                 boxes.push(PanelBox {
                     owner,
@@ -432,9 +436,9 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
 const GAP: f32 = 3.0;
 
 /// Where a widget's caption sits, as the vertical centre of its text.
-fn caption_y(kind: &WidgetViewKind, rect: Rect) -> f32 {
+fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
-        WidgetViewKind::Knob { .. } => knob_centre(rect).y + 1.5 * GRID,
+        WidgetViewKind::Knob { .. } => knob_centre(rect, style).y + 1.5 * GRID,
         WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => {
             rect.y + rect.height - GRID * 0.5
         }
@@ -448,7 +452,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect) -> f32 {
         | WidgetViewKind::XyScope
         | WidgetViewKind::XyPad { .. } => rect.y + rect.height - GRID * 0.5,
         WidgetViewKind::Shape { .. } => rect.y + rect.height - GRID * 0.5,
-        WidgetViewKind::Toggle | WidgetViewKind::Light => light_centre(rect).y + GRID,
+        WidgetViewKind::Toggle | WidgetViewKind::Light => light_centre(rect, style).y + GRID,
         // On the face of the button.
         WidgetViewKind::Button => rect.center_y(),
         WidgetViewKind::Radio { .. } => rect.y + GRID * 0.5,

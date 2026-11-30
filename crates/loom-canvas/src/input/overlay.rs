@@ -458,7 +458,8 @@ impl CanvasModel<'_> {
                 output: true,
                 index: m.from.1,
             };
-            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m)) else {
+            let (Some(start), Some(end)) = (self.scene.port_position(from), self.scene.modulation_end(m, self.style))
+            else {
                 continue;
             };
             let colour = if m.enabled {

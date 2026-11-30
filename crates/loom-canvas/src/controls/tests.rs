@@ -199,7 +199,7 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
     assert_eq!(ranged.arcs.len(), plain.arcs.len() + 1);
     let arc = ranged.arcs.last().unwrap();
     let expected = ArcShape::new(
-        knob_centre(scene.modules()[0].widget_bounds(0).unwrap()),
+        knob_centre(scene.modules()[0].widget_bounds(0).unwrap(), &loom_style::DARK),
         loom_style::DARK.canvas.knob.range_radius,
         1.5,
         loom_style::DARK.canvas.knob.start + loom_style::DARK.canvas.knob.sweep * 0.25,
@@ -250,7 +250,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
 #[test]
 fn a_knob_focus_ring_clears_the_range_arc_and_the_caption() {
     let rect = Rect::new(Point::ORIGIN, Size::new(3.0 * GRID, 3.0 * GRID));
-    let c = knob_centre(rect);
+    let c = knob_centre(rect, &loom_style::DARK);
     let (ring, corner) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, rect, &loom_style::DARK);
     // Signed distance from a point to the ring's outline: negative inside.
     let outline = |p: Point| {
@@ -823,8 +823,8 @@ fn a_ghost_adds_a_hollow_mark() {
 #[test]
 fn a_clip_light_shortens_the_bar() {
     let rect = Rect::new(Point::ORIGIN, Size::new(36.0, 72.0));
-    let plain = meter_track(rect, false);
-    let with_light = meter_track(rect, true);
+    let plain = meter_track(rect, false, &loom_style::DARK);
+    let with_light = meter_track(rect, true, &loom_style::DARK);
     assert!(with_light.height < plain.height);
     assert!(with_light.y > plain.y);
     assert!(with_light.y + with_light.height < meter_hold_centre(rect).y);
@@ -937,16 +937,16 @@ fn an_option_is_where_a_click_finds_it() {
         options: options.clone(),
     };
     for index in 0..3 {
-        let bounds = option_bounds(&radio, rect, index).unwrap();
+        let bounds = option_bounds(&radio, rect, index, &loom_style::DARK).unwrap();
         assert_eq!(radio_option(rect, 3, bounds.center()), Some(index));
     }
-    assert_eq!(option_bounds(&radio, rect, 3), None);
+    assert_eq!(option_bounds(&radio, rect, 3, &loom_style::DARK), None);
     let segmented = WidgetViewKind::Segmented { options, width: 6 };
     for index in 0..3 {
-        let bounds = option_bounds(&segmented, rect, index).unwrap();
-        assert_eq!(segment_at(rect, 3, bounds.center()), Some(index));
+        let bounds = option_bounds(&segmented, rect, index, &loom_style::DARK).unwrap();
+        assert_eq!(segment_at(rect, 3, bounds.center(), &loom_style::DARK), Some(index));
     }
-    assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0), None);
+    assert_eq!(option_bounds(&WidgetViewKind::Toggle, rect, 0, &loom_style::DARK), None);
 }
 
 /// A knob is a recessed body in the knob body colour, its range arc in the

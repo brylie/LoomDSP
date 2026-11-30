@@ -1331,7 +1331,7 @@ fn a_segment_click_changes_the_mode_and_hides_its_controls() {
         .position(|w| w.bind() == "mode")
         .expect("Mode");
     let rect = tile.widget_bounds(mode).expect("the mode segments");
-    let ad = loom_canvas::segment_centre(rect, 1, 2);
+    let ad = loom_canvas::segment_centre(rect, 1, 2, crate::canvas::canvas_style());
     let at = ui.canvas().to_window(ad);
     ui.move_to(at);
     ui.press();

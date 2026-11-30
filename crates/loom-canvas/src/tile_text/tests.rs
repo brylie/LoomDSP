@@ -333,9 +333,10 @@ fn a_number_box_holds_a_tempo_whole() {
             steps: 0,
         },
         rect,
+        &loom_style::DARK,
     )
     .unwrap();
-    assert!(number_box(rect).contains(anchor));
+    assert!(number_box(rect, &loom_style::DARK).contains(anchor));
     assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
-    assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect), None);
+    assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect, &loom_style::DARK), None);
 }

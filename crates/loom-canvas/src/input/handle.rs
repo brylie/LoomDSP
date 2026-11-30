@@ -1011,7 +1011,7 @@ impl CanvasModel<'_> {
                         .scene
                         .module(module)
                         .and_then(|m| m.widget_bounds(widget))
-                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world))
+                        .and_then(|rect| crate::controls::segment_at(rect, options.len(), world, self.style))
                         .map(|option| ChoiceClick::Set(module, widget, option as f32)),
                     Some(WidgetViewKind::Select { .. }) => Some(ChoiceClick::Open(module, widget)),
                     _ => None,

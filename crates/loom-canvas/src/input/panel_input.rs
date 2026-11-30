@@ -285,7 +285,7 @@ impl CanvasModel<'_> {
         let rect = self.scene.module(module)?.widget_bounds(widget)?;
         let part = match self.widget_kind(module, widget)? {
             WidgetViewKind::Knob { .. } => {
-                let d = world - crate::controls::knob_centre(rect);
+                let d = world - crate::controls::knob_centre(rect, self.style);
                 let distance = (d.x * d.x + d.y * d.y).sqrt();
                 crate::controls::range_ring_reach(self.style)
                     .contains(&distance)
