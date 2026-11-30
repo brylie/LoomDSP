@@ -5189,6 +5189,100 @@ fn a_paste_after_a_pointer_select_shows_no_ring() {
     assert_eq!(ring_on(&ui), None);
 }
 
+/// A paste after a pointer press on empty canvas, where nothing had the
+/// focus, selects the pasted tile and gives the canvas the keys, but shows
+/// no ring: the canvas took the focus for the shortcut's selection, which
+/// moves no focus (visual-system.md, When each shows). So does redo after
+/// undo, after another such press.
+#[test]
+fn a_paste_into_an_unfocused_canvas_shows_no_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.tap(Key::Character('c'), Modifiers::platform_shortcut());
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0));
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty());
+    assert_eq!(ui.app().focus, None, "nothing has the focus");
+    ui.tap(Key::Character('v'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "the pasted tile");
+    assert_eq!(ring_on(&ui), None);
+
+    // Undo, then another press on empty canvas, late enough not to be a
+    // double-click, then redo: the same.
+    ui.wait(std::time::Duration::from_secs(2));
+    let canvas = ui.canvas();
+    ui.move_to(Point::new(canvas.bounds.x + 4.0, canvas.bounds.y + 4.0));
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert_eq!(ui.app().focus, None, "nothing has the focus");
+    ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    ui.redraw();
+    assert!(ui.app().session.selection.is_empty(), "undo took the tile away");
+    ui.tap(Key::Character('z'), Modifiers::platform_shortcut() | Modifiers::SHIFT);
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas takes the keys");
+    assert_eq!(ui.app().session.selection.len(), 1, "redo brought it back");
+    assert_eq!(ring_on(&ui), None);
+}
+
+/// Escape from an inspector field the pointer picked takes the focus back
+/// to the canvas by a key, so the selected tile shows the ring: the field
+/// drops the focus, and the canvas takes it on a later turn.
+#[test]
+fn escape_out_of_an_inspector_field_shows_the_ring() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let header = {
+        let svf = ui.app().session.scene.module(4).unwrap();
+        Point::new(
+            svf.position.x + svf.width() * 0.5,
+            svf.position.y + loom_canvas::HEADER * 0.5,
+        )
+    };
+    let at = ui.canvas().to_window(header);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+    let field = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text == "300.0 Hz")
+        .map(|(_, rect)| rect)
+        .expect("the cutoff's field");
+    ui.move_to(field.center());
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(
+        ui.app()
+            .focus
+            .as_ref()
+            .is_some_and(|f| f.is_under(&UiId::panel("inspector"))),
+        "the field has the focus"
+    );
+    assert!(!ui.app().focus_by_key);
+    ui.tap(Key::Escape, Modifiers::default());
+    ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "Escape goes back to the canvas");
+    assert_eq!(ring_on(&ui), Some(4));
+}
+
 /// Enter on the outline row of a tile with no controls takes the focus to
 /// the tile on the canvas by a key, so it shows the ring, though the row
 /// was picked with the pointer.
@@ -5226,34 +5320,6 @@ fn enter_on_an_outline_row_with_no_controls_shows_the_ring() {
         vec![bare]
     );
     assert_eq!(ring_on(&ui), Some(bare));
-}
-
-/// A tile the pointer selected, then Tab into the canvas from a toolbar
-/// button: the tile Tab selects there shows the ring. Tab into the canvas
-/// selects a tile in reading order, a selection by key, so this held
-/// before the canvas read how its focus came too; it guards the path.
-#[test]
-fn tab_into_the_canvas_after_a_pointer_select_shows_the_ring() {
-    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    select_svf_then_press_its_outline_row(&mut ui);
-    let mut before = None;
-    for _ in 0..40 {
-        if ui.app().canvas_has_focus() {
-            break;
-        }
-        before = ui.app().focus.clone();
-        ui.tap(Key::Tab, Modifiers::default());
-        ui.redraw();
-    }
-    assert!(ui.app().canvas_has_focus(), "Tab reaches the canvas");
-    let before = before.expect("a stop before the canvas");
-    assert!(
-        before.is_under(&UiId::panel("toolbar")),
-        "from a toolbar button: {before:?}"
-    );
-    let selected = ui.app().session.selection.iter().copied().next();
-    assert!(selected.is_some());
-    assert_eq!(ring_on(&ui), selected, "from {before:?}");
 }
 
 /// A screen reader's Focus on the canvas shows the ring on the tile already

@@ -96,6 +96,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         pressed_elsewhere: _,
         // How the last input moved focus: the window's, not the patch's.
         focus_by_key: _,
+        focus_left_by_key: _,
         canvas_keys: _,
         // The `Ui` harness's.
         message_log: _,

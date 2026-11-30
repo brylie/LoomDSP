@@ -934,6 +934,10 @@ struct App {
     /// `:focus-visible` works (visual-system.md, Selection and focus, When
     /// each shows).
     pub(crate) focus_by_key: bool,
+    /// A key took the focus off a stop outside the canvas, leaving nothing
+    /// focused: Escape out of the outline or an inspector field. The canvas
+    /// takes the keys a turn later, and that focus came by the keys too.
+    pub(crate) focus_left_by_key: bool,
     /// The shortcut keys the canvas hears on its next sync (`canvas.rs`).
     pub(crate) canvas_keys: crate::canvas::CanvasKeys,
     /// Every message `update` got, for the `Ui` harness, whose tests read
@@ -1908,12 +1912,23 @@ impl App {
             Message::PressedElsewhere => self.pressed_elsewhere += 1,
             Message::CanvasKey(key) => self.canvas_keys.push(key),
             Message::FocusMoved(focus) => {
-                // Focus the keys bring to the canvas shows the tile's ring,
-                // from wherever it came: Escape out of the outline, Tab in
-                // from the toolbar (visual-system.md, When each shows).
-                if self.window_now.by_key && focus.as_ref() == Some(&crate::canvas::canvas_id()) {
+                // Focus the keys bring to the canvas from another stop shows
+                // the tile's ring: Escape out of the outline or an inspector
+                // field, Enter on an outline row (visual-system.md, When each
+                // shows). Such a key often drops the focus first, and the
+                // canvas takes it a turn later, so a stop left by a key
+                // counts. Focus the canvas takes from nothing otherwise
+                // follows a shortcut's selection, such as paste or undo
+                // after a press, which moves no focus: the press decides.
+                let canvas = crate::canvas::canvas_id();
+                let from_a_stop = self.focus.as_ref().is_some_and(|old| *old != canvas);
+                if focus.as_ref() == Some(&canvas)
+                    && self.window_now.by_key
+                    && (from_a_stop || (self.focus.is_none() && self.focus_left_by_key))
+                {
                     self.focus_by_key = true;
                 }
+                self.focus_left_by_key = focus.is_none() && from_a_stop && self.window_now.by_key;
                 self.focus_moved(focus);
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps
