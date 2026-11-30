@@ -259,7 +259,7 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             }
         }
     }
-    let mut row = col(parts).spacing(style::SPACE_TIGHT).width(Length::FILL);
+    let mut row = col(parts).spacing(style::SPACE_GAP).width(Length::FILL);
     // A dragged output over a row that takes it lights the row
     // (modulation.md); the row hears the pointer come and go.
     if p.accepts_drop {

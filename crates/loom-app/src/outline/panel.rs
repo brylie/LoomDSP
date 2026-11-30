@@ -189,8 +189,10 @@ impl App {
 /// The tree: its rows, indented by level, in a scroll keyed `list`.
 fn tree(panel: &Tree) -> Element {
     let rows = panel.rows.iter().map(|row| tree_row(panel, row));
+    // Rows sit far enough apart that a row's focus ring does not reach
+    // the next (visual-system.md, Selection and focus).
     Element::scroll(
-        Element::column(rows).spacing(style::SPACE_TIGHT).width(Length::FILL),
+        Element::column(rows).spacing(style::SPACE_GAP).width(Length::FILL),
         style::scroll(),
     )
     .key("list")

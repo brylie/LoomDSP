@@ -814,8 +814,10 @@ fn one_card(panel: &Panel, card: &Card, at: usize, count: usize) -> Element {
                 .padding(Padding::symmetric(0.0, style::SPACE_SMALL)),
         );
     }
+    // The lines sit far enough apart that no part's focus ring reaches
+    // the part above or below it (visual-system.md, Selection and focus).
     Element::column(lines)
-        .spacing(style::SPACE_TIGHT)
+        .spacing(style::SPACE_GAP)
         .padding(style::SPACE_GAP)
         .width(Length::FILL)
         .background(looks.card_fill)

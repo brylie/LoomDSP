@@ -670,46 +670,56 @@ fn rings_reach_no_neighbour(parts: &[(UiId, loom_ui_core::Rect)], what: &str) {
     }
 }
 
-/// The parts whose room the chrome's scale moved by a pixel (#948: an
-/// inspector radio group's 3 to 4, the matrix's column 7 to 8 and its new
-/// assignment form's buttons 5 to 6) leave every focus ring clear of their
-/// neighbours, as the toolbar does (`no_focus_ring_reaches_a_neighbour`).
-/// The outline's fold, 5 to 6, is inside each row and moves no row. Parts
-/// inside one inspector row or one matrix card, and the outline's rows,
-/// sit 2 px apart, a spacing no fold moved, and are left out.
+/// Every focus ring in the right column is clear of its neighbours, as the
+/// toolbar's are (`no_focus_ring_reaches_a_neighbour`): the inspector's
+/// parts, within a row and between rows, with Envelope's Mode as two
+/// radios and the SVF's rows each a value field over a slider; the
+/// matrix's own parts, its new assignment form, and each card's source,
+/// polarity, target, depth, and remove; and the outline's rows and jump
+/// options (visual-system.md, Selection and focus; #948, review item 2).
 #[test]
-fn no_focus_ring_reaches_a_neighbour_in_the_folded_panels() {
-    let under = |parts: Vec<(UiId, loom_ui_core::Rect)>, keep: &dyn Fn(&str) -> bool| {
-        parts
-            .into_iter()
-            .filter(|(id, _)| keep(&id.to_string()))
-            .collect::<Vec<_>>()
-    };
-    // The inspector, with Envelope's Mode as two radios.
+fn no_focus_ring_reaches_a_neighbour_in_the_right_column() {
+    // The inspector: Envelope's radios, then the SVF's fields and sliders.
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
-    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![5])));
-    ui.redraw();
-    let radios = under(operated_parts(&mut ui, &UiId::panel("inspector")), &|id| {
-        id.contains("/mode/value/")
-    });
-    assert_eq!(radios.len(), 2, "Mode's two radios: {radios:?}");
-    rings_reach_no_neighbour(&radios, "inspector radios");
+    for module in [5, 4] {
+        ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::Select(vec![module])));
+        ui.redraw();
+        let parts = operated_parts(&mut ui, &UiId::panel("inspector"));
+        assert!(
+            parts.iter().any(|(id, _)| id.to_string().ends_with("/value")),
+            "the value fields: {parts:?}"
+        );
+        rings_reach_no_neighbour(&parts, "inspector");
+    }
 
-    // The matrix's own parts and its new assignment form, beside its cards.
+    // The matrix with its cards and its new assignment form.
     let mut ui = crate::ui_test::Ui::open("modulation.ron");
     ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
         crate::matrix::Tab::Matrix,
     )));
     ui.send(crate::Message::Matrix(crate::matrix::Event::AddOpen));
     ui.redraw();
-    let parts = under(operated_parts(&mut ui, &UiId::panel("matrix")), &|id| {
-        !id.starts_with("matrix/assignment/")
-    });
+    let parts = operated_parts(&mut ui, &UiId::panel("matrix"));
     assert!(
         parts.iter().any(|(id, _)| id.to_string().ends_with("/create")),
         "the form's buttons: {parts:?}"
     );
+    assert!(
+        parts
+            .iter()
+            .any(|(id, _)| id.to_string().starts_with("matrix/assignment/")),
+        "the cards' parts: {parts:?}"
+    );
     rings_reach_no_neighbour(&parts, "matrix");
+
+    // The outline's rows.
+    ui.send(crate::Message::Matrix(crate::matrix::Event::Tab(
+        crate::matrix::Tab::Outline,
+    )));
+    ui.redraw();
+    let parts = operated_parts(&mut ui, &crate::outline::tree_id());
+    assert!(parts.len() > 2, "the outline's rows: {parts:?}");
+    rings_reach_no_neighbour(&parts, "outline");
 }
 
 /// The nested patch copied under a 200-character file name, so the
