@@ -108,6 +108,9 @@ pub struct StatsItem {
     pub bold: bool,
     /// The word that ends what a screen reader hears, at Warning or Alarm.
     pub word: Option<&'static str>,
+    /// The triangle before it (`icons.warning` or `icons.error`), drawn in
+    /// its colour, at Warning or Alarm.
+    pub icon: Option<&'static str>,
 }
 
 /// How the status line draws its words (visual-system.md, Status
@@ -118,6 +121,9 @@ pub struct StatusLook {
     pub colour: String,
     /// The word it shows in bold, if any: `Error:` on an error.
     pub bold: Option<&'static str>,
+    /// The triangle before its words, in its colour: `warning` before
+    /// `Warning:`, `error` before `Error:`, none for plain text.
+    pub icon: Option<&'static str>,
 }
 
 /// A colour as `#RRGGBB`, for the snapshot.
@@ -837,6 +843,7 @@ impl App {
                     colour: item.tone.map(|tone| colour_text(crate::stats_bar::tone_colour(tone))),
                     bold: item.bold(),
                     word: item.severity_word(),
+                    icon: item.icon(),
                 })
                 .collect(),
             status_look: {
@@ -847,6 +854,11 @@ impl App {
                         severity,
                         &crate::alerts::labelled(severity, self.alerts.status()),
                     ),
+                    icon: if self.alerts.status().is_empty() {
+                        None
+                    } else {
+                        crate::bars::severity_icon(severity)
+                    },
                 }
             },
             pointer: self.pointer_state(),

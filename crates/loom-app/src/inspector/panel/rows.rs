@@ -868,14 +868,23 @@ fn body(words: &str, colour: Color) -> Element {
 /// its reason, so it reads without colour, beside the field's 3 px border
 /// (visual-system.md, The inspector). In the error colour on the panel; on
 /// a raised fill, where the error colour is under 4.5:1, in the warning
-/// red's text tint (`roles.warning_text`), never another hue. From #944 an
-/// outline triangle comes before the word.
+/// red's text tint (`roles.warning_text`), never another hue. An outline
+/// triangle comes before the word, in the error colour on either fill
+/// (3:1 is its floor), with no node of its own.
 pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
     let words = format!("Warning: {reason}");
     let colour = if raised { style::WARNING_TINT } else { danger };
+    let text = small(&words, colour);
+    let line = match style::icon_look("warning", danger) {
+        Some(look) => Element::row([Element::icon(look, style::ICON_ROW), text])
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
+            .width(Length::FILL),
+        None => text,
+    };
     // A status, so a screen reader says the reason as it appears, as it
     // does the status bar's (ui-layer.md, section 7).
-    small(&words, colour).access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
+    line.access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
 }
 
 /// A line of small text in `colour`, wrapping to the column.

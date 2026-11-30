@@ -691,6 +691,9 @@ mod tests;
 /// An icon on a row, 12 px: a module browser row's, help's family line,
 /// and the warning and error triangles (`icons.row`).
 pub const ICON_ROW: f32 = DARK.icons.row;
+/// The icons' drawings, for tests that check what was painted.
+#[cfg(test)]
+pub const DARK_ICONS: loom_style::Icons = DARK.icons;
 /// The family icons' one colour (`icons.colour`).
 pub const ICON_COLOUR: loom_ui_core::Color = DARK.icons.colour;
 

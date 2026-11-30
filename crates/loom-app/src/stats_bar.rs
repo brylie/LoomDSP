@@ -188,8 +188,26 @@ fn item(item: &Item) -> Element {
         None => text,
     };
     let text = text.key(item.name).access(access);
-    match &item.hover {
+    let text = match &item.hover {
         Some(hover) => text.hover_text(hover.clone()),
+        None => text,
+    };
+    // At Warning or Alarm, its triangle before it, in its colour, with no
+    // node: its words say its severity.
+    match item.icon().zip(item.tone) {
+        Some((icon, tone)) => with_icon(icon, tone_colour(tone), text),
+        None => text,
+    }
+}
+
+/// `icon` in `colour`, 12 px, before `text`, centred on its line. The icon
+/// has no node: the words beside it are read (visual-system.md, The
+/// warning and error triangles).
+fn with_icon(icon: &str, colour: Color, text: Element) -> Element {
+    match style::icon_look(icon, colour) {
+        Some(look) => Element::row([Element::icon(look, style::ICON_ROW), text])
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center),
         None => text,
     }
 }
@@ -208,7 +226,12 @@ fn field(field: &Field, key: &str) -> Element {
     // A width of 0 at least, so a long message shrinks and is cut, rather
     // than pushing the fixed items out of the bar
     // (a flex item never shrinks below its content by default).
-    let words = Element::row([status_words(field)])
+    let words = match crate::bars::severity_icon(field.severity) {
+        // The triangle before `Warning:` or `Error:`.
+        Some(icon) => with_icon(icon, tone_colour(field.severity), status_words(field)),
+        None => status_words(field),
+    };
+    let words = Element::row([words])
         .width(Length::FILL)
         .min_width(0.0)
         .align_x(Align::End)

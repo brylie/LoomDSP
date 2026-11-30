@@ -1502,4 +1502,25 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
         .expect("the refused field's border");
     assert_eq!(border.border_width, crate::style::INVALID_BORDER);
     assert_eq!(crate::style::INVALID_BORDER, 2.0 * crate::style::FIELD_BORDER);
+    // The outline triangle before the word, in the error colour, 12 px,
+    // with no node of its own (criterion 960).
+    let line = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with("Warning: "))
+        .expect("the warning's line")
+        .1;
+    let triangle = ui
+        .painted(loom_ui::Layer::Panels)
+        .into_iter()
+        .find_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) if run.icon.stroke == crate::style::DARK_ICONS.warning.0 => {
+                Some(run)
+            }
+            _ => None,
+        })
+        .expect("the outline triangle");
+    assert_eq!(triangle.colour, red);
+    assert_eq!(triangle.rect.width, crate::style::ICON_ROW);
+    assert!(triangle.rect.x + triangle.rect.width <= line.x, "before the word");
 }

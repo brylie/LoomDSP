@@ -71,6 +71,24 @@ impl Item {
     pub(crate) fn bold(&self) -> bool {
         self.tone == Some(alerts::Severity::Alarm)
     }
+
+    /// The triangle before it: the outline one at Warning, the filled one
+    /// at Alarm, none below its Warning threshold (visual-system.md,
+    /// Status bar, a fixed item's severity).
+    pub(crate) fn icon(&self) -> Option<&'static str> {
+        severity_icon(self.tone?)
+    }
+}
+
+/// The triangle a severity shows: `warning`, an outline, for a warning;
+/// `error`, filled with its mark cut out, for an alarm or an error; none
+/// for plain text (visual-system.md, The warning and error triangles).
+pub(crate) fn severity_icon(severity: alerts::Severity) -> Option<&'static str> {
+    match severity {
+        alerts::Severity::Normal => None,
+        alerts::Severity::Warning => Some("warning"),
+        alerts::Severity::Alarm => Some("error"),
+    }
 }
 
 impl Field {
