@@ -236,9 +236,17 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
     // Far: no mark, just the bars.
     assert_eq!(marked.bars(true, true).len(), plain.bars(true, true).len());
     assert!(marked.bars(true, true).start > middle.start);
-    // The mark sits between the port marker and the label.
+    // The mark sits between the jack and the label, clear of how far the
+    // widest jack reaches to its right: half its width, the diamond's tip.
+    // (A square's corner reaches farther, but on the diagonal, away from
+    // the mark.)
     let [x, _, w, _] = ring.rect();
-    assert!(x > crate::scene::PORT_RADIUS && x + w < 9.0 + crate::scene::CLOCK_MARK_SPACE);
+    let reach = PortShape::ALL
+        .into_iter()
+        .map(|shape| style.jack_size(shape).0 * 0.5)
+        .fold(0.0, f32::max);
+    assert!(x > reach, "clear of the jack: {x} against {reach}");
+    assert!(x + w < 9.0 + crate::scene::CLOCK_MARK_SPACE);
 }
 
 /// A number's text bar shows only at middle zoom, and sits in its own range,
