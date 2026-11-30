@@ -97,6 +97,15 @@ pub const DIALOG_MARGIN: f32 = DARK.chrome.dialog.margin;
 /// The room inside help's box.
 pub const HELP_PADDING: f32 = DARK.chrome.dialog.help_padding;
 
+/// The least room the patch name keeps in the toolbar; a longer name is
+/// cut, with all of it in its hover text.
+pub const TITLE_MIN: f32 = DARK.chrome.window.title_min;
+
+/// The window's minimum size, at which the whole toolbar fits in one row
+/// inside a sub-patch (visual-system.md, Toolbar).
+pub const WINDOW_MIN: loom_ui_core::Size =
+    loom_ui_core::Size::new(DARK.chrome.window.min_width, DARK.chrome.window.min_height);
+
 /// The fixed sizes of the window's dialogs and panels (`chrome.panels`).
 pub const PANELS: loom_style::Panels = DARK.chrome.panels;
 

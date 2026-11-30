@@ -274,7 +274,16 @@ fn toolbar(panel: &Panel) -> Element {
         .align_y(Align::Center)
     };
     let row = Element::row([
-        Element::text(panel.title.clone(), style::HEADING_TEXT),
+        // The patch name gives way first: it shrinks to its least room and
+        // is cut, so no name can push a button out of the window, and its
+        // hover text and accessible name keep all of it (visual-system.md,
+        // Toolbar, the window's minimum size).
+        Element::row([Element::text(panel.title.clone(), style::HEADING_TEXT)])
+            .min_width(style::TITLE_MIN)
+            .clip()
+            .key("title")
+            .hover_text(panel.title.clone())
+            .access(loom_ui::access::Access::label(panel.title.clone())),
         group(Group::File),
         Element::space(Length::FILL, Length::Shrink),
         group(Group::Add),

@@ -37,7 +37,7 @@ pub(crate) const CHROME: Chrome = Chrome {
     },
     right_column: 280.0,
     window: Window {
-        min_width: 1050.0,
+        min_width: 1280.0,
         min_height: 300.0,
         title_min: 120.0,
     },

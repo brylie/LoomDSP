@@ -236,7 +236,7 @@ impl loom_ui::App for App {
     fn window(&self) -> WindowSpec {
         WindowSpec {
             title: self.title(),
-            min_size: None,
+            min_size: Some(crate::style::WINDOW_MIN),
         }
     }
 

@@ -1,5 +1,6 @@
 top level
 Toolbar Some("Toolbar") orientation=Some(Horizontal)
+  Label None description=None toggled=None disabled=false click=false
   Button Some("New") description=None toggled=None disabled=false click=true
   Button Some("Open") description=None toggled=None disabled=false click=true
   Button Some("Save") description=None toggled=None disabled=false click=true
@@ -17,6 +18,7 @@ Toolbar Some("Toolbar") orientation=Some(Horizontal)
 
 inside a sub-patch
 Toolbar Some("Toolbar") orientation=Some(Horizontal)
+  Label None description=None toggled=None disabled=false click=false
   Button Some("New") description=None toggled=None disabled=false click=true
   Button Some("Open") description=None toggled=None disabled=false click=true
   Button Some("Save") description=None toggled=None disabled=false click=true
