@@ -4,9 +4,14 @@
 
 use super::*;
 
-/// The lines of `source` with a finding of `what`.
+/// The lines of `source` with a finding of `what`; any size call counts as
+/// [`What::SizeCall`] whatever its call.
 fn lines(found: &[Finding], what: &What) -> Vec<usize> {
-    found.iter().filter(|f| &f.what == what).map(|f| f.line).collect()
+    let same = |f: &&Finding| match (&f.what, what) {
+        (What::SizeCall(_), What::SizeCall(_)) => true,
+        (a, b) => a == b,
+    };
+    found.iter().filter(same).map(|f| f.line).collect()
 }
 
 /// Every way to build a colour is refused, on its own line: the builders,
@@ -82,7 +87,19 @@ ArcShape::new(centre, 4.0, thickness, start, sweep, colour)
 ArcShape::new(centre, radius, 2.5, start, sweep, colour)
 Segment::with_width(from, to, colour, clip, 1.2)
 ";
-    assert_eq!(lines(&scan_rust(source), &What::SizeCall), (1..=16).collect::<Vec<_>>());
+    let calls: Vec<(usize, &str)> = scan_rust(source)
+        .iter()
+        .filter_map(|f| match f.what {
+            What::SizeCall(call) => Some((f.line, call)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        calls.iter().map(|c| c.0).collect::<Vec<_>>(),
+        (1..=16).collect::<Vec<_>>()
+    );
+    assert_eq!(calls[0].1, ".size(");
+    assert_eq!(calls[13].1, "ArcShape::new(", "not `Shape::new(` inside it");
 }
 
 /// A call that rustfmt breaks over lines is read whole, and is found on
@@ -106,7 +123,7 @@ e.border(
     style::EDGE,
 )
 ";
-    assert_eq!(lines(&scan_rust(source), &What::SizeCall), [1, 4, 11]);
+    assert_eq!(lines(&scan_rust(source), &What::SizeCall("")), [1, 4, 11]);
 }
 
 /// A size call passes with a token, a zero, arithmetic, or a name: a zero
@@ -126,7 +143,7 @@ ArcShape::new(centre, KNOB_RADIUS, RING_WIDTH, start, sweep, colour)
 my_text_size(4.0)
 Segment::new(from, to, colour, area)
 ";
-    assert_eq!(lines(&scan_rust(source), &What::SizeCall), Vec::<usize>::new());
+    assert_eq!(lines(&scan_rust(source), &What::SizeCall("")), Vec::<usize>::new());
 }
 
 /// A float given whole to a struct literal's field named for a size is

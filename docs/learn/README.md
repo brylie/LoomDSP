@@ -38,6 +38,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Normals: what an input reads when nothing is patched](normals.md) | Why every input reads its port default with no cable, why a module must not make its own, which inputs switch instead, and why an empty filter or effect slot passes its input through. |
 | [Abstraction: roles, slots, and swapping](abstraction.md) | Why a swap needs a written contract, why role parameters have kinds and may be optional, why a sound source takes a phase, why a swap crossfades with equal power over 10 ms, when a linear fade fits better, and why the fade is an ordinary module. |
 | [How the UI layer works](how-the-ui-layer-works.md) | Why one loop calls the app once per message, why effects are values, why nothing reads the clock, how a panel knows to rebuild, how the canvas fits in as a custom element, how focus moves, and why a screen reader hears a meter at most four times a second. |
+| [Colour roles and colour vision](colour-roles-and-colour-vision.md) | Why colour belongs to signals and state, how contrast and ΔE are measured, how colour vision is simulated, and why every colour has a second cue that is not colour. |
 
 ## Writing one
 

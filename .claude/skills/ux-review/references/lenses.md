@@ -19,9 +19,9 @@ Can a person with a disability, or in a hard setting such as a dark stage, do th
 **Vision**
 
 - Does text have 4.5:1 contrast, or 3:1 for large text, which starts at 24 px, or 18.66 px bold? (1.4.3) The largest app text token is 18 px, so all app text needs 4.5:1. Do controls, focus rings, and meaningful graphics have 3:1? (1.4.11) Measure with `measure.py contrast`. Disabled controls are exempt, but must still read as present.
-- Take colours from `crates/loom-app/src/style.rs` and `crates/loom-canvas/src/theme.rs`, not by eye. Chrome fills come from Iced's palette and are in neither file, so sample those from a capture with `measure.py pixel`. Text drawn over a fill needs a check against that fill.
+- Take colours from the style definition, `crates/loom-style` (the `DARK` groups under `src/dark/`), not by eye. A colour that is not there is a finding of its own; sample it from a capture with `measure.py pixel`. Text drawn over a fill needs a check against that fill.
 - Is colour ever the only signal? (1.4.1, NFR-UX-03) Ports, signal types, on and off, errors. Look at the image and ask what would remain in greyscale.
-- Do colour pairs survive colour blindness? Family colours are tested in `theme.rs`. Anything new is not. The method is Machado 2009 with CIE76 ΔE, as in `visual-system.md`.
+- Do colour pairs survive colour blindness? The role colours and the swatches are tested in `loom-style` (`floors.rs`, `colours/tests.rs`). Anything else is not. The method is Machado 2009 with CIE76 ΔE, as in `visual-system.md`.
 - Can text grow? (1.4.4, #525) What breaks at a larger scale? Is text under 11 px in the app's own chrome? Tile text scales with zoom, so judge it at the zoom the patch opens at.
 - Does it hold up at low brightness? Faint text and thin lines are the first to go on a stage.
 

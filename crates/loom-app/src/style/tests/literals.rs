@@ -11,8 +11,8 @@
 pub(super) enum What {
     /// A colour built: never allowed outside the definition.
     Colour,
-    /// A number as the size argument of a call that takes one.
-    SizeCall,
+    /// A number as the size argument of a call that takes one, by the call.
+    SizeCall(&'static str),
     /// A float given to a struct literal's field named for a size.
     SizeField,
     /// A number constant, by name: allowed only on the behaviour list.
@@ -325,7 +325,7 @@ fn size_calls(code: &[char], found: &mut Vec<Finding>) {
             if sized {
                 found.push(Finding {
                     line: line_of(code, at),
-                    what: What::SizeCall,
+                    what: What::SizeCall(call),
                 });
             }
         }

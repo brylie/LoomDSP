@@ -503,6 +503,14 @@ fn scanned() -> Vec<(String, Vec<Finding>)> {
 /// number in it counts.
 const STYLE_RS: &str = "crates/loom-app/src/style.rs";
 
+/// The app's sources.
+const APP: &str = "crates/loom-app/src/";
+
+/// The size calls the app has written only through `style.rs` since M1
+/// (visual-system.md, acceptance criteria): a number in one is refused
+/// outright there, never counted on the ratchet.
+const KEPT_AT_ZERO: [&str; 4] = [".size(", "text_size(", ".radius(", ".border("];
+
 /// One entry of the ratchet list: a file still allowed size literals, the
 /// issue that empties it, and how many it holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -564,6 +572,12 @@ fn literal_problems(
                     "{path}:{}: a colour built outside the style definition",
                     finding.line
                 )),
+                What::SizeCall(call) if path.starts_with(APP) && path != STYLE_RS && KEPT_AT_ZERO.contains(call) => {
+                    problems.push(format!(
+                        "{path}:{}: a number in `{call}`, which the app has written only through style.rs since M1",
+                        finding.line
+                    ))
+                }
                 What::Constant(name) if allowed(path, name) => {}
                 _ => count += 1,
             }
@@ -667,10 +681,29 @@ fn the_literal_checks_fail_where_they_should() {
     let scanned = vec![
         (
             "a.rs".to_owned(),
-            vec![at(1, What::SizeCall), at(2, What::Constant("MIN_ZOOM".into()))],
+            vec![
+                at(1, What::SizeCall("Shape::new(")),
+                at(2, What::Constant("MIN_ZOOM".into())),
+            ],
         ),
         ("b.rs".to_owned(), vec![at(3, What::SizeField)]),
     ];
+    let app_size = vec![(
+        "crates/loom-app/src/toolbar.rs".to_owned(),
+        vec![at(4, What::SizeCall(".size("))],
+    )];
+    let toolbar = [Entry {
+        issue: 948,
+        path: "crates/loom-app/src/toolbar.rs".to_owned(),
+        count: 1,
+    }];
+    let problems = literal_problems(&app_size, &toolbar, &[]);
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("toolbar.rs:4: a number in `.size(`")),
+        "{problems:?}"
+    );
     let zoom = Behaviour {
         file: "a.rs",
         name: "MIN_ZOOM",
