@@ -108,7 +108,7 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
 /// Header colour of a module's family, from the shared palette
 /// (ADR-0029, visual-system.md, Module families).
 pub fn family_colour(family: loom_core::Family) -> Color {
-    loom_style::DARK.swatch(family.index())
+    crate::canvas::canvas_style().swatch(family.index())
 }
 
 fn port_view(spec: &PortSpec, width: loom_core::Width) -> PortView {

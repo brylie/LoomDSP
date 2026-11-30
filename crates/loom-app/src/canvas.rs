@@ -687,6 +687,7 @@ impl App {
         use crate::edits::ArrowGroup;
         use loom_canvas::EditGroupView;
         let mut model = CanvasModel::new(&self.session.scene, &self.session.selection)
+            .style(canvas_style())
             .focused_tile(self.focused_tile())
             .display_scale(self.window_scale)
             .values(&self.session.values)
