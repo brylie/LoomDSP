@@ -421,6 +421,19 @@ fn each_row_shows_its_family_icon_and_word() {
     }
     let pad = rows.iter().find(|row| row.library).expect("a library row");
     assert_eq!(pad.icon, Some(crate::scene::SUB_PATCH_ICON));
+    // A built-in sub-patch shows the sub-patch's icon, and its name says
+    // both what it is and that it is built in.
+    let builtin = rows
+        .iter()
+        .find(|row| row.mark == super::super::BUILTIN_MARK)
+        .expect("a built-in sub-patch row")
+        .clone();
+    assert_eq!(builtin.icon, Some(crate::scene::SUB_PATCH_ICON));
+    let tree = ui.a11y_tree();
+    assert_eq!(
+        tree.node_by_id(&builtin.id).name(),
+        Some(format!("{}, Sub-patch, Built in", builtin.name).as_str())
+    );
 
     let painted = ui.painted(loom_ui::Layer::Overlays);
     let icons: Vec<_> = painted
