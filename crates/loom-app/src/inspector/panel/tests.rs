@@ -1514,7 +1514,9 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
         .painted(loom_ui::Layer::Panels)
         .into_iter()
         .find_map(|piece| match piece {
-            loom_ui::paint::testing::Painted::Icon(run) if run.icon.stroke == crate::style::DARK_ICONS.warning.0 => {
+            loom_ui::paint::testing::Painted::Icon(run)
+                if run.icon.stroke == crate::canvas::canvas_style().icons.warning.0 =>
+            {
                 Some(run)
             }
             _ => None,

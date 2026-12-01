@@ -33,7 +33,7 @@
 945 crates/loom-canvas/src/input/typed_field.rs 4
 # scene.rs: #945 moves the rows, and `PORT_RADIUS` with the port's hit
 # area and label offsets (the jacks' sizes are the style's since #943).
-945 crates/loom-canvas/src/scene.rs 13
+945 crates/loom-canvas/src/scene.rs 12
 945 crates/loom-canvas/src/tile_text.rs 3
 
 ## #946: the faces, which draw on the scope trace's segments

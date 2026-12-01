@@ -879,14 +879,14 @@ fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
             .iter()
             .any(|(text, _)| text.starts_with("Warning: "))
     );
-    triangle_before(&mut ui, "Warning: ", style::DARK_ICONS.warning);
+    triangle_before(&mut ui, "Warning: ", crate::canvas::canvas_style().icons.warning);
     ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
     ui.redraw();
     let snapshot = ui.app().ui_snapshot();
     assert_eq!(snapshot.status_look.colour, red);
     assert_eq!(snapshot.status_look.bold, Some("Error:"));
     assert_eq!(snapshot.status_look.icon, Some("error"), "a filled triangle");
-    triangle_before(&mut ui, "Error: ", style::DARK_ICONS.error);
+    triangle_before(&mut ui, "Error: ", crate::canvas::canvas_style().icons.error);
     let orange = crate::snapshot::colour_text(style::ACCENT);
     assert!(
         snapshot
@@ -948,6 +948,6 @@ fn a_fixed_item_carries_its_severitys_triangle() {
     assert!(painted.iter().any(|piece| matches!(
         piece,
         loom_ui::paint::testing::Painted::Icon(run)
-            if run.icon.fill == style::DARK_ICONS.error.1 && run.colour == style::ERROR_TEXT
+            if run.icon.fill == crate::canvas::canvas_style().icons.error.1 && run.colour == style::ERROR_TEXT
     )));
 }

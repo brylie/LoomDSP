@@ -310,6 +310,106 @@ fn headers_show_their_family() {
     }
 }
 
+/// Envelope's read-only shape preview describes its Out, a Modulation
+/// output, so its line takes the Modulation role (panel-widgets.md,
+/// Read-only shape preview).
+#[test]
+fn envelopes_preview_takes_its_outputs_role() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    parts.controller.add_module("loom.env.envelope").unwrap();
+    let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
+    let tile = scene.modules().first().expect("the envelope's tile");
+    let signal = tile
+        .panel
+        .widgets
+        .iter()
+        .find_map(|widget| match widget.kind {
+            WidgetViewKind::Shape { signal, .. } => Some(signal),
+            _ => None,
+        })
+        .expect("the envelope's shape preview");
+    assert_eq!(signal, Some(loom_style::SignalRole::Modulation));
+}
+
+/// A tile with no family shows no icon: an empty slot, which holds no
+/// part, and a module this build does not know, whose descriptor is
+/// missing (visual-system.md, Family icons).
+#[test]
+fn an_empty_slot_and_an_unknown_module_have_no_icon() {
+    let mut app = crate::ui_test::open_app("polysynth.ron");
+    let missing = ModuleId(100);
+    app.session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: BTreeMap::new(),
+                ranges: BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    app.commit();
+    let unknown = app.session.scene.module(missing.0).expect("the unknown module's tile");
+    assert_eq!(unknown.icon, None, "an unknown module");
+
+    let text = "Patch(version: 1, metadata: Metadata(name: \"Slot\"), modules: [\
+        PatchModule(id: 1, kind: \"loom.osc.sine@1\"), \
+        PatchModule(id: 2, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))), \
+        PatchModule(id: 3, kind: \"loom.io.audio-out@1\")], \
+        cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
+    let patch = loom_patch::Patch::from_ron(text).unwrap();
+    let loaded = crate::Loaded::read(
+        loom_core::EngineConfig::default(),
+        false,
+        crate::Source::Recovered(Box::new(patch)),
+        &loom_patch::NoLibrary,
+    )
+    .unwrap();
+    let scene = build(
+        &loaded.controller,
+        &loaded.hierarchy,
+        &loom_patch::ModulePath::root(),
+        &loaded.positions,
+        &loaded.sizes,
+    );
+    let slot = scene.module(2).expect("the slot's tile");
+    assert_eq!(slot.icon, None, "an empty slot");
+    assert_eq!(
+        scene.module(1).and_then(|tile| tile.icon),
+        Some(loom_core::Family::Sources.icon())
+    );
+}
+
+/// Inside a sub-patch, its Patch In and Patch Out tiles show the plug,
+/// the Interface family's icon, and a sub-patch inside it shows the
+/// sub-patch's (visual-system.md, Family icons; the #944 plan's answers 2
+/// and 4).
+#[test]
+fn patch_in_and_out_show_the_plug() {
+    let mut app = crate::ui_test::open_app("nested-subtractive.ron");
+    app.show_level(&loom_patch::ModulePath::top(2));
+    let scene = &app.session.scene;
+    let plug = Some(loom_core::Family::Interface.icon());
+    let mut seen = (0, 0);
+    for tile in scene.modules() {
+        let kind = tile.hover.name.as_deref().unwrap_or_default();
+        if kind.starts_with("loom.struct.input") {
+            assert_eq!(tile.icon, plug, "{}", tile.title);
+            seen.0 += 1;
+        } else if kind.starts_with("loom.struct.output") {
+            assert_eq!(tile.icon, plug, "{}", tile.title);
+            seen.1 += 1;
+        } else if kind == loom_patch::SUBPATCH_KIND {
+            assert_eq!(tile.icon, Some(SUB_PATCH_ICON), "{}", tile.title);
+        }
+    }
+    assert_eq!(seen, (2, 2), "Voice's two inputs and two outputs");
+}
+
 /// No built-in tile cuts a port label or caption, and no two pieces of
 /// text on a tile overlap or touch, now that labels may grow into empty space
 /// beside them (#455). Resonance, Bandpass, Highpass, Hysteresis,
