@@ -873,14 +873,20 @@ fn body(words: &str, colour: Color) -> Element {
 /// (`Style::jack_boxes`, the `canvas.jack` tokens), centred in a box as
 /// wide as the widest jack reaches, on `ground`, the fill it sits on.
 pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Color) -> Element {
+    let side = jack_box_side();
+    Element::drawing(jack_quads(view, ground), side, side)
+}
+
+/// The boxes a port's jack paints, from the drawing's top left corner: in
+/// the view's own colour, the one its snapshot reports, on `ground`.
+pub(in crate::inspector) fn jack_quads(view: &crate::inspector::JackView, ground: Color) -> Vec<loom_ui::paint::Quad> {
     let style = crate::canvas::canvas_style();
     let side = jack_box_side();
-    let colour = crate::inspector::jack_colour(view.role, false);
-    let quads = style
+    style
         .jack_boxes(
             view.kind,
             loom_ui_core::Point::new(side * 0.5, side * 0.5),
-            colour,
+            view.paint,
             view.filled,
             ground,
         )
@@ -893,8 +899,7 @@ pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Colo
             radius: part.radius,
             angle: part.angle,
         })
-        .collect();
-    Element::drawing(quads, side, side)
+        .collect()
 }
 
 /// The side of the box a jack is drawn in: twice the farthest any jack

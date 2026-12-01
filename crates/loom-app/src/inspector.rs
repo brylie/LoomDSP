@@ -320,9 +320,10 @@ pub struct JackView {
     /// The shape, for drawing.
     #[serde(skip)]
     pub kind: loom_style::JackShape,
-    /// The signal, for drawing.
+    /// The colour it is drawn in, the one `colour` names, so what is
+    /// painted and what the snapshot reports cannot differ.
     #[serde(skip)]
-    pub role: loom_style::SignalRole,
+    pub paint: loom_ui_core::Color,
 }
 
 impl JackView {
@@ -330,13 +331,13 @@ impl JackView {
     /// fill, or a raised one when `raised`.
     pub(crate) fn new(signal: loom_core::SignalType, patched: bool, raised: bool) -> Self {
         let kind = crate::scene::signal_shape(signal);
-        let role = crate::scene::signal_role(signal);
+        let paint = jack_colour(crate::scene::signal_role(signal), raised);
         Self {
             shape: jack_shape_name(kind),
             filled: patched,
-            colour: crate::snapshot::colour_text(jack_colour(role, raised)),
+            colour: crate::snapshot::colour_text(paint),
             kind,
-            role,
+            paint,
         }
     }
 }
@@ -1328,8 +1329,8 @@ impl App {
                     };
                     let mut connects =
                         crate::outline::port_neighbours(&self.session.patch_map.structure, reference, true);
-                    let patched = connects != "Not connected";
-                    if !output && connects == "Not connected" {
+                    let patched = crate::outline::port_patched(&self.session.patch_map.structure, reference);
+                    if !output && !patched {
                         connects = format!("Not connected, reads {}", p.default.text());
                     }
                     connects.push('.');

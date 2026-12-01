@@ -246,6 +246,19 @@ pub(crate) fn neighbours(structure: &Structure, module: u32) -> String {
     fragments.join(" ")
 }
 
+/// True when a cable reaches `port`: from it for an output, into it for
+/// an input. The inspector fills a jack from it, so a jack's fill never
+/// depends on the words that say where it connects.
+pub(crate) fn port_patched(structure: &Structure, port: PortRef) -> bool {
+    structure.cables.iter().any(|wire| {
+        if port.output {
+            wire.from == port
+        } else {
+            wire.to == port
+        }
+    })
+}
+
 /// The other ends of a connected port.
 pub(crate) fn port_neighbours(structure: &Structure, port: PortRef, sentence: bool) -> String {
     let peers = names(
