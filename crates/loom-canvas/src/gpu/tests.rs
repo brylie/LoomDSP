@@ -666,31 +666,34 @@ fn the_nine_family_icons_differ_by_shape() {
 
 /// The warning's outline triangle and the error's filled one rasterise to
 /// different coverage at 12 and 16 px, and the error's mark is a hole in
-/// its fill: no coverage at the bar's centre, inside the triangle
-/// (criterion 955; the fill is by the even-odd rule).
+/// its fill (criterion 955; the fill is by the even-odd rule). At 1× (12
+/// and 16 px) the 1.5-unit bar is about a pixel wide and falls across two
+/// pixels, so both have under half the fill's coverage. At 2× (24 and 32
+/// px) it covers whole pixels, and its centre is empty.
 #[test]
 fn the_triangles_differ_and_the_errors_mark_is_a_hole() {
     let icons = &loom_style::DARK.icons;
-    for side in [12u32, 16] {
+    for side in [12u32, 16, 24, 32] {
         let warning = icon_cover(icons.warning, side, 0);
         let error = icon_cover(icons.error, side, 0);
         assert_ne!(warning, error, "{side} px");
         let filled = |cover: &[u8]| cover.iter().filter(|v| **v > 127).count();
         assert!(filled(&error) > filled(&warning), "the error is filled at {side} px");
         // The bar runs from y 6 to 9.5 on the 16 grid, 1.5 wide about x 8.
-        // At 12 and 16 px it is about a pixel wide and lands across two
-        // pixels, so each shows the hole as a dip well under the fill.
         let scale = side as f32 / loom_style::Icons::GRID;
         let at = |x: f32, y: f32| error[((y * scale) as u32 * side + (x * scale) as u32) as usize];
-        let bar = at(7.6, 7.75).min(at(8.4, 7.75));
-        assert!(bar < 128, "the mark shows as a hole at {side} px: {bar}");
-        assert!(at(8.0, 12.5) > 191, "the triangle is filled below it at {side} px");
+        // Beside the mark, clear of the bar and the dot, inside the edge.
+        let fill = at(5.5, 11.0);
+        assert!(fill > 191, "the triangle is filled beside the mark at {side} px");
+        if side <= 16 {
+            // Both pixels the bar falls across, the fuller of the two.
+            let bar = at(7.6, 7.75).max(at(8.4, 7.75));
+            assert!(
+                u32::from(bar) * 2 < u32::from(fill),
+                "under half the fill at {side} px: {bar} of {fill}"
+            );
+        } else {
+            assert_eq!(at(8.0, 7.75), 0, "the mark's centre is empty at {side} px");
+        }
     }
-    // At three times the 16 px size the bar spans whole pixels, and its
-    // centre has no coverage at all.
-    let side = 48u32;
-    let error = icon_cover(icons.error, side, 0);
-    let scale = side as f32 / loom_style::Icons::GRID;
-    let centre = error[((7.75 * scale) as u32 * side + (8.0 * scale) as u32) as usize];
-    assert_eq!(centre, 0, "the mark's centre is empty");
 }
