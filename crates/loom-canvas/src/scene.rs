@@ -36,8 +36,6 @@ pub const BADGE_TEXT_SIZE: f32 = 7.0;
 /// assignments). One grid unit: more than a port sticks out, plus the end
 /// of the cable that runs into it.
 const BADGE_CLEARANCE: f32 = GRID;
-/// Radius of the clock mark on an input that follows the transport.
-pub const CLOCK_MARK_RADIUS: f32 = 3.5;
 /// How far right of the tile edge the clock mark's centre is. The port
 /// marker ends at [`PORT_RADIUS`], so the mark sits between it and the label.
 const CLOCK_MARK_X: f32 = 11.0;

@@ -313,9 +313,14 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
     let (before, after) = (label(&plain, 1), label(&marked, 1));
     assert_eq!(after.anchor.x, before.anchor.x + CLOCK_MARK_SPACE);
     assert_eq!(after.anchor.x + after.width, before.anchor.x + before.width);
+    // The mark's reach, from the `canvas.clock_mark` tokens: its short
+    // hand to the right, half a hand to the left, and its dot at middle
+    // zoom either way. It sits clear of both the jack and the label.
+    let tokens = &loom_style::DARK.canvas.clock_mark;
+    let (right, left) = (tokens.short.max(tokens.dot), (tokens.hand * 0.5).max(tokens.dot));
     let mark = marked.clock_mark_centre(1).unwrap();
-    assert!(mark.x + crate::scene::CLOCK_MARK_RADIUS < after.bounds().x);
-    assert!(mark.x - crate::scene::CLOCK_MARK_RADIUS > marked.input_position(1).x + crate::scene::PORT_RADIUS);
+    assert!(mark.x + right < after.bounds().x);
+    assert!(mark.x - left > marked.input_position(1).x + crate::scene::PORT_RADIUS);
     // The other input has no mark and keeps its place.
     assert_eq!(label(&marked, 0), label(&plain, 0));
     assert_eq!(marked.clock_mark_centre(0), None);

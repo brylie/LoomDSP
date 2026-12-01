@@ -70,7 +70,9 @@ impl Style {
         }
     }
 
-    /// Swatch `index` (0 to 7), in `Family::ALL` order.
+    /// Swatch `index` (0 to 7), in the palette's order: Red, Slate, Blue,
+    /// Violet, Brown, Olive, Green, Grey, for the user colours of
+    /// FR-CANVAS-07.
     pub fn swatch(&self, index: usize) -> Color {
         self.swatches.base.all()[index]
     }

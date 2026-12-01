@@ -1243,8 +1243,9 @@ pub fn build_with_clock(
                 },
                 // A module missing from this build has no family to show.
                 icon: node.unknown.is_none().then(|| d.family.icon()),
-                // The header's hover text: family first, so colour is
-                // never the only cue (ADR-0029), and the type ID as the name.
+                // The header's hover text: the family word first, since the
+                // header's icon is decorative and stands for it, and the
+                // type ID as the name.
                 hover: loom_canvas::HoverText {
                     description: format!("{}. {}", d.family.label(), d.description),
                     name: Some(d.id.to_string()),
