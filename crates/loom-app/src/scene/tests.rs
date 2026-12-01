@@ -394,7 +394,7 @@ fn patch_in_and_out_show_the_plug() {
     app.show_level(&loom_patch::ModulePath::top(2));
     let scene = &app.session.scene;
     let plug = Some(loom_core::Family::Interface.icon());
-    let mut seen = (0, 0);
+    let mut seen = (0, 0, 0);
     for tile in scene.modules() {
         let kind = tile.hover.name.as_deref().unwrap_or_default();
         if kind.starts_with("loom.struct.input") {
@@ -405,9 +405,42 @@ fn patch_in_and_out_show_the_plug() {
             seen.1 += 1;
         } else if kind == loom_patch::SUBPATCH_KIND {
             assert_eq!(tile.icon, Some(SUB_PATCH_ICON), "{}", tile.title);
+            seen.2 += 1;
         }
     }
-    assert_eq!(seen, (2, 2), "Voice's two inputs and two outputs");
+    assert_eq!(
+        seen,
+        (2, 2, 1),
+        "Voice's two inputs, two outputs, and the Filter sub-patch"
+    );
+}
+
+/// A filled slot shows its part's family icon: inside the effect chain,
+/// each slot holds an effect and shows that module's family's icon (the
+/// #944 plan's answer 4; visual-system.md, Family icons).
+#[test]
+fn a_filled_slot_shows_its_parts_icon() {
+    let mut app = crate::ui_test::open_app("effect-chain.ron");
+    app.show_level(&loom_patch::ModulePath::top(5));
+    let registry = app.session.controller.registry();
+    let mut seen = 0;
+    for (title, part) in [
+        ("Effect 1", "loom.eq.eq"),
+        ("Effect 2", "loom.dyn.dynamics"),
+        ("Effect 3", "loom.time.delay"),
+    ] {
+        let tile = app
+            .session
+            .scene
+            .modules()
+            .iter()
+            .find(|tile| tile.title == title)
+            .unwrap_or_else(|| panic!("{title}'s tile"));
+        let family = registry.resolve(part).expect("the part's descriptor").family;
+        assert_eq!(tile.icon, Some(family.icon()), "{title}");
+        seen += 1;
+    }
+    assert_eq!(seen, 3);
 }
 
 /// No built-in tile cuts a port label or caption, and no two pieces of

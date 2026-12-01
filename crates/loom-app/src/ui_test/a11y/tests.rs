@@ -136,3 +136,51 @@ fn a_tiles_name_says_its_family() {
         sub.name()
     );
 }
+
+/// A tile with no family is named by its title alone: an empty slot,
+/// which holds no part, and a module this build does not know. Neither
+/// shows an icon, so there is no family word to read (visual-system.md,
+/// Family icons; the #944 plan's answer 2).
+#[test]
+fn a_tile_with_no_family_is_named_by_its_title() {
+    let mut ui = Ui::open("subtractive.ron");
+    let missing = loom_core::ModuleId(100);
+    ui.app_mut()
+        .session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: std::collections::BTreeMap::new(),
+                ranges: std::collections::BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    ui.app_mut().commit();
+    let before: Vec<u32> = ui.app().session.scene.modules().iter().map(|tile| tile.id).collect();
+    let role = loom_modules::registry()
+        .role("loom.role.effect")
+        .expect("the Effect role");
+    ui.app_mut().add_empty_slot(
+        role,
+        loom_canvas::BrowserPlacement::Pointer(loom_ui_core::Point::new(600.0, 400.0)),
+    );
+    let scene = &ui.app().session.scene;
+    let slot = scene
+        .modules()
+        .iter()
+        .find(|tile| !before.contains(&tile.id))
+        .expect("the new slot's tile")
+        .clone();
+    let unknown = scene.module(missing.0).expect("the unknown module's tile").clone();
+    let tree = ui.a11y_tree();
+    for tile in [slot, unknown] {
+        assert_eq!(tile.icon, None, "{}", tile.title);
+        let node = tree.node_by_id(&crate::a11y::tree::tile_id(tile.id));
+        assert_eq!(node.name(), Some(tile.title.as_str()), "named by its title alone");
+    }
+}
