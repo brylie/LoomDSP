@@ -314,8 +314,9 @@ impl Atlas {
         origin: Point,
         scale: f32,
     ) -> Result<Option<GlyphQuad>, Full> {
-        // Nothing sound to draw: a place or a scale that is not a finite
-        // number, or a stroke that is not one.
+        // Nothing sound to draw: a place, a stroke, a grid, or a scale
+        // that is not a finite number, a grid or a scale not above 0, or
+        // a stroke below 0.
         let finite = [
             icon.rect.x,
             icon.rect.y,
@@ -324,7 +325,11 @@ impl Atlas {
             icon.stroke,
             icon.grid,
         ];
-        if !(scale.is_finite() && scale > 0.0) || finite.iter().any(|value| !value.is_finite()) {
+        if !(scale.is_finite() && scale > 0.0)
+            || finite.iter().any(|value| !value.is_finite())
+            || icon.grid <= 0.0
+            || icon.stroke < 0.0
+        {
             return Ok(None);
         }
         let side = (icon.rect.width * scale).round().max(1.0);
@@ -347,6 +352,12 @@ impl Atlas {
             }
             None => {
                 let image = rasterise_icon(icon.icon, icon.grid, side as u32, icon.stroke * scale);
+                // Nothing sound was drawn (`icon_coverage` gave no
+                // coverage): no square is reserved, and no upload is
+                // shorter than its place.
+                if image.data.is_empty() {
+                    return Ok(None);
+                }
                 let entry = self.add(image)?;
                 self.entries.insert(key, entry);
                 entry

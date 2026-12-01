@@ -198,7 +198,7 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
     assert_eq!(colours(geometry.bars(true, true)), vec![label, label, title]);
 }
 
-/// A transport input gets a clock mark (a ring and two hands) close up,
+/// A transport input gets a clock mark (two hands) close up,
 /// a plain dot at middle zoom, and nothing far out. Ports keep their
 /// markers, and the text bars their ranges.
 #[test]

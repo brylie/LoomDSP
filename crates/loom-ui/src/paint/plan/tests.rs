@@ -331,9 +331,10 @@ fn an_icons_stroke_grows_with_the_display_scale() {
     }
 }
 
-/// An icon with no sound place, scale, or stroke draws nothing and
-/// allocates nothing; one larger than an icon may be is left out and
-/// counted before its square is allocated.
+/// An icon with no sound place, scale, grid, or stroke draws nothing and
+/// reserves no square, nor one whose stroke at its scale overflows, which
+/// rasterises to no coverage; one larger than an icon may be is left out
+/// and counted before its square is allocated.
 #[test]
 fn an_icon_with_no_sound_size_draws_nothing() {
     let at = Rect::new(Point::new(120.0, 60.0), Size::new(16.0, 16.0));
@@ -350,6 +351,23 @@ fn an_icon_with_no_sound_size_draws_nothing() {
         (line_icon(at, 1.5), 0.0),
         (line_icon(at, 1.5), f32::INFINITY),
         (line_icon(at, 1.5), f32::NAN),
+        (
+            crate::paint::IconRun {
+                grid: 0.0,
+                ..line_icon(at, 1.5)
+            },
+            1.0,
+        ),
+        (
+            crate::paint::IconRun {
+                grid: -16.0,
+                ..line_icon(at, 1.5)
+            },
+            1.0,
+        ),
+        (line_icon(at, -1.0), 1.0),
+        // Finite, but infinite once scaled: the coverage is empty.
+        (line_icon(at, f32::MAX), 2.0),
     ];
     for (icon, scale) in unsound {
         let mut atlas = Atlas::new(crate::paint::atlas::MAX_SIZE);
