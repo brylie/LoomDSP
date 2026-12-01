@@ -24,16 +24,14 @@ fn quiet_text_meets_contrast() {
 
 /// Marks that identify a control are readable on both panels and cards.
 #[test]
-fn active_control_marks_and_family_tints_meet_contrast() {
+fn active_control_marks_and_family_icons_meet_contrast() {
     use loom_style::measure::contrast_ratio;
     let canvas = loom_style::DARK;
     for fill in [super::PANEL_FILL, super::RAISED] {
-        for family in loom_core::Family::ALL {
-            assert!(
-                contrast_ratio(crate::browser::family_swatch(family), fill) >= loom_style::floors::MARK_CONTRAST,
-                "{family:?}"
-            );
-        }
+        assert!(
+            contrast_ratio(super::ICON_COLOUR, fill) >= loom_style::floors::MARK_CONTRAST,
+            "the family icon on {fill:?}"
+        );
     }
     for (mark, fill) in [
         (canvas.surfaces.tile_edge, canvas.surfaces.canvas),
@@ -396,6 +394,19 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
             Text,
         ),
         ("a refused field's border on a raised fill", ERROR_TEXT, RAISED, Mark),
+        ("a family icon on a browser row", ICON_COLOUR, FLOATING_PANEL.fill, Mark),
+        (
+            "a family icon on the browser's highlighted row",
+            ICON_COLOUR,
+            HIGHLIGHTED_ROW.fill,
+            Mark,
+        ),
+        (
+            "a warning's or an error's triangle on the panel",
+            ERROR_TEXT,
+            PANEL_FILL,
+            Mark,
+        ),
         ("selected text in a field", TEXT, SELECTION, Text),
         ("a row's text while it is lit as a drop target", TEXT, SELECTION, Text),
         ("a text field's border, its only edge", FIELD.border, FIELD.fill, Mark),
@@ -852,7 +863,6 @@ fn the_canvas_mixes_live_in_the_definition() {
     }
     let style = loom_style::DARK;
     assert_eq!(style.canvas.cable_dim, 0.4);
-    assert_eq!(style.canvas.clock_mark_alpha, 0.8);
     assert_eq!(style.canvas.assignment_off_alpha, 0.4);
 }
 
@@ -901,4 +911,21 @@ fn the_warning_colour_is_gone() {
             "{file} names chrome.warning_text"
         );
     }
+}
+
+/// Every family names an icon the style definition draws, and so does the
+/// sub-patch, which has no family: the engine core keeps the names, the
+/// style the drawings (visual-system.md, The icons' path data).
+#[test]
+fn every_family_and_the_sub_patch_has_an_icon() {
+    for family in loom_core::Family::ALL {
+        assert!(
+            loom_style::DARK.icon(family.icon()).is_some(),
+            "{} names `{}`",
+            family.label(),
+            family.icon()
+        );
+    }
+    assert!(loom_style::DARK.icon("sub_patch").is_some());
+    assert!(loom_style::DARK.icon("nothing").is_none());
 }

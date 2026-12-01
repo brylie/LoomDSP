@@ -748,7 +748,9 @@ impl ControlGeometry {
                                 Point::new(track.x, track.y + track.height * (1.0 - high)),
                                 Size::new(track.width, track.height * (high - low)),
                             );
-                            let colour = style.family_tint(module.accent);
+                            // An ordinary meter bar's colour, so a meter
+                            // has one look whatever its family.
+                            let colour = meter_colour(high, style);
                             shapes.push(Shape::new(
                                 bar,
                                 style.canvas.controls.meter_radius,
@@ -844,10 +846,10 @@ impl ControlGeometry {
                             }
                         }
                     }
-                    WidgetViewKind::Shape { .. } => {
-                        // The category tint marks this as a result display;
-                        // orange remains the shared editable-value colour.
-                        let line_colour = style.family_tint(module.accent);
+                    WidgetViewKind::Shape { signal, .. } => {
+                        // The signal colour of the output it describes, as a
+                        // face's curve takes; dim text with none bound.
+                        let line_colour = signal.map_or(style.surfaces.text_dim, |role| style.signal(role));
                         let [side, top] = style.canvas.controls.plot_inset;
                         let plot = Rect::new(
                             Point::new(rect.x + side, rect.y + top),

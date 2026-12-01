@@ -15,7 +15,7 @@
 
 use loom_ui::access::{Access, Role, Value};
 use loom_ui::headless::Harness;
-use loom_ui::paint::{CheckLook, Painter, PanelStyle, Quad, Segment, Shadow, TextRun};
+use loom_ui::paint::{CheckLook, IconRun, Painter, PanelStyle, Quad, Segment, Shadow, TextRun};
 use loom_ui::{
     App, Context, Custom, CustomEvent, CustomKind, DriverEvent, Effects, Element, Layer, Length, Moment, Out,
     RingStyle, Used, View, WindowSpec, WindowState,
@@ -79,6 +79,7 @@ impl Custom<Meters> for MeterState {
     fn paint(&self, _app: &Meters, bounds: Rect, painter: &mut dyn loom_ui::paint::TextPainter) {
         let full = (self.shown - FLOOR) / -FLOOR;
         painter.quad(Quad {
+            angle: 0.0,
             rect: Rect::new(bounds.position(), Size::new(bounds.width * full, bounds.height)),
             fill: BAR,
             border: Color::TRANSPARENT,
@@ -189,6 +190,7 @@ impl Painter for Printer {
     }
     fn segment(&mut self, _segment: Segment) {}
     fn shadow(&mut self, _shadow: Shadow) {}
+    fn icon(&mut self, _icon: &IconRun) {}
     fn begin_layer(&mut self, _clip: Rect) {}
     fn end_layer(&mut self) {}
 }

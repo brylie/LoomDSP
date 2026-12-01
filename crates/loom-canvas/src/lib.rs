@@ -58,9 +58,9 @@ pub use input::{
 };
 pub use reaction::Reaction;
 pub use scene::{
-    CLOCK_MARK_RADIUS, CableView, CableWidth, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, ModulationView, ModuleView,
-    PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TILE_WIDTH, TransportSignal,
-    WidgetView, WidgetViewKind, fit_label, snap, tile_size,
+    CableView, CableWidth, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, ModulationView, ModuleView, PORT_HIT_RADIUS,
+    PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TILE_WIDTH, TransportSignal, WidgetView,
+    WidgetViewKind, fit_label, snap, tile_size,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

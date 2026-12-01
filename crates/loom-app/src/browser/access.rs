@@ -6,15 +6,25 @@
 
 use super::BrowserRow;
 
-/// The name a screen reader gives a row: its name and its mark, as the row
-/// shows them side by side, since a sub-patch can share a module's name. A
-/// name that already ends with its mark (`Filter slot`) is not read twice.
+/// The name a screen reader gives a row: its name, the word its icon
+/// stands for, and its mark, as the row shows them side by side, since a
+/// sub-patch can share a module's name. The icon is decorative, so its
+/// word is read: a built-in sub-patch is "Synth voice, Sub-patch, Built
+/// in". A word the mark already says (a module's family, a library item's
+/// "Sub-patch") is not read twice, nor a mark the name already ends with
+/// (`Filter slot`).
 pub(crate) fn label(row: &BrowserRow) -> String {
-    if row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
-        row.name.clone()
-    } else {
-        format!("{}, {}", row.name, row.mark)
+    let mut label = row.name.clone();
+    let word = row.icon.and_then(crate::scene::family_word);
+    if let Some(word) = word.filter(|word| !word.eq_ignore_ascii_case(row.mark)) {
+        label.push_str(", ");
+        label.push_str(word);
     }
+    if !row.name.to_lowercase().ends_with(&row.mark.to_lowercase()) {
+        label.push_str(", ");
+        label.push_str(row.mark);
+    }
+    label
 }
 
 #[cfg(test)]

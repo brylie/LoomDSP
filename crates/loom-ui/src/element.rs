@@ -361,6 +361,10 @@ pub(crate) enum Kind {
     Select(Box<crate::select::Select>),
     /// A drawn mark: a select's, or a chosen option's tick.
     Glyph(crate::select::Glyph),
+    /// A vector icon ([`Element::icon`]).
+    Icon(IconLook),
+    /// Boxes the host draws ([`Element::drawing`]).
+    Drawing(Vec<crate::paint::Quad>),
     /// Empty space.
     Space,
     /// The place of another panel, named by its key.
@@ -897,6 +901,36 @@ impl Element {
         element
     }
 
+    /// A vector icon, `size` logical pixels square, in `look` (ui-layer.md,
+    /// section 8, rule 11). It has no node of its own: an icon always sits
+    /// beside the word it stands for, which a screen reader reads, so the
+    /// icon is decorative, as WAI-ARIA's `presentation` role makes an image
+    /// whose meaning the text beside it already gives.
+    ///
+    /// A tight row cannot shrink it: the icon is rasterised from its width,
+    /// so it keeps its size as its least.
+    pub fn icon(look: IconLook, size: f32) -> Self {
+        Self::new(Kind::Icon(look), Vec::new())
+            .width(Length::Fixed(size))
+            .height(Length::Fixed(size))
+            .min_width(size)
+            .min_height(size)
+    }
+
+    /// A fixed box `width` by `height` logical pixels in which `quads` are
+    /// painted, each placed from the box's top left corner, turned as it
+    /// says: a mark the host draws from its own shapes, such as a jack
+    /// (ui-layer.md, section 8, rule 11). It has no node: the words beside
+    /// it say what it shows.
+    /// Like an icon, a tight row cannot shrink it.
+    pub fn drawing(quads: Vec<crate::paint::Quad>, width: f32, height: f32) -> Self {
+        Self::new(Kind::Drawing(quads), Vec::new())
+            .width(Length::Fixed(width))
+            .height(Length::Fixed(height))
+            .min_width(width)
+            .min_height(height)
+    }
+
     /// A drawn mark, `size` square.
     pub(crate) fn glyph(glyph: crate::select::Glyph, size: f32) -> Self {
         Self::new(Kind::Glyph(glyph), Vec::new())
@@ -1263,3 +1297,17 @@ impl Element {
 
 #[cfg(test)]
 mod tests;
+
+/// How an icon element draws its icon: the drawing, the grid its path data
+/// is on, its stroke's width, and its colour, all the host's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct IconLook {
+    /// The drawing.
+    pub icon: crate::paint::VectorIcon,
+    /// The units across its path data's square grid.
+    pub grid: f32,
+    /// The width of its stroke, in logical pixels.
+    pub stroke: f32,
+    /// Its one colour.
+    pub colour: Color,
+}

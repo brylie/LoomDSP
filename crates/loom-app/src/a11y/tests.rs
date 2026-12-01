@@ -397,7 +397,10 @@ fn tree_shows_tiles_and_controls() {
     assert_eq!(node(&update, canvas).role(), Role::Group);
     assert_eq!(node(&update, canvas).label(), Some("Patch canvas"));
     assert!(node(&update, canvas).children().contains(&tile_node));
-    assert_eq!(node(&update, tile_node).label(), Some(tile.title.as_str()));
+    // The family word follows the title, since the header's icon is
+    // decorative (visual-system.md, Family icons).
+    let named = format!("{}, {}", tile.title, tile.family.expect("a family"));
+    assert_eq!(node(&update, tile_node).label(), Some(named.as_str()));
 
     let cutoff_node = widget_node(&mut ui, module, knob);
     assert!(node(&update, tile_node).children().contains(&cutoff_node));

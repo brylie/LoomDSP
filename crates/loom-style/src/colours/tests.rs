@@ -56,19 +56,7 @@ fn derived_colours_keep_todays_values() {
     assert_eq!(s.meter(MeterZone::Low), s.roles.light_on);
     assert_eq!(s.meter(MeterZone::Middle), s.roles.value);
     assert_eq!(s.meter(MeterZone::High), s.roles.warning);
-    let accent = s.swatch(2);
-    let half = |a: f32, b: f32| a + (b - a) * 0.5;
-    assert_eq!(
-        s.clock_mark(accent),
-        Color::rgba(
-            half(accent.r, s.surfaces.text_dim.r),
-            half(accent.g, s.surfaces.text_dim.g),
-            half(accent.b, s.surfaces.text_dim.b),
-            0.8
-        )
-    );
     assert_eq!(s.assignment_off().a, 0.4);
-    assert_eq!(s.family_tint(accent), mix(accent, s.surfaces.text, 0.55));
     assert_eq!(s.trace_bright(), mix(s.roles.light_on, s.surfaces.text, 0.5));
     assert_eq!(s.trace_dim(), mix(s.roles.light_off, s.roles.light_on, 0.7));
     assert_eq!(s.trace_fade(0.0), s.surfaces.canvas);

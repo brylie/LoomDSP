@@ -269,6 +269,7 @@ impl CanvasModel<'_> {
         };
         painter.begin_layer(project.area);
         painter.quad(Quad {
+            angle: 0.0,
             rect: project.area,
             fill: self.style.surfaces.face_well,
             border: self.style.surfaces.control_track,
@@ -312,6 +313,7 @@ impl CanvasModel<'_> {
         }
         let view = project.rect(state.camera.visible(canvas.size()));
         painter.quad(Quad {
+            angle: 0.0,
             rect: view,
             fill: Color::TRANSPARENT,
             border: self.style.surfaces.text,
@@ -346,7 +348,17 @@ impl CanvasModel<'_> {
         for tile in self.scene.modules() {
             let rect = project.rect(tile.bounds());
             let tokens = &self.style.canvas.map;
-            boxes.push(Quad::filled(rect, tile.accent, tokens.tile_radius));
+            // The tile colour with its edge, as on the canvas: no family
+            // has a colour (visual-system.md, What stays of the family
+            // colours).
+            boxes.push(Quad {
+                rect,
+                fill: self.style.surfaces.tile,
+                border: self.style.surfaces.tile_edge,
+                border_width: tokens.tile_edge,
+                radius: tokens.tile_radius,
+                angle: 0.0,
+            });
             if map.graph.loops.contains(&tile.id) {
                 boxes.push(Quad::filled(
                     Rect::new(rect.position(), Size::new(tokens.loop_mark, tokens.loop_mark)),

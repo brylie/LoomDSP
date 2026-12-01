@@ -108,6 +108,9 @@ pub struct StatsItem {
     pub bold: bool,
     /// The word that ends what a screen reader hears, at Warning or Alarm.
     pub word: Option<&'static str>,
+    /// The triangle before it (`icons.warning` or `icons.error`), drawn in
+    /// its colour, at Warning or Alarm.
+    pub icon: Option<&'static str>,
 }
 
 /// How the status line draws its words (visual-system.md, Status
@@ -118,6 +121,9 @@ pub struct StatusLook {
     pub colour: String,
     /// The word it shows in bold, if any: `Error:` on an error.
     pub bold: Option<&'static str>,
+    /// The triangle before its words, in its colour: `warning` before
+    /// `Warning:`, `error` before `Error:`, none for plain text.
+    pub icon: Option<&'static str>,
 }
 
 /// A colour as `#RRGGBB`, for the snapshot.
@@ -225,6 +231,13 @@ impl From<loom_ui_core::Rect> for Rect {
 pub struct Tile {
     pub id: u32,
     pub title: String,
+    /// The icon on its header (`icons.<name>`), and the family word it
+    /// stands for, which the tile's accessible name ends with. Left out
+    /// for a tile with no family (visual-system.md, Family icons).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub family: Option<&'static str>,
     /// What a screen reader says of the tile beyond its title: a slot's
     /// hover description, such as `Slot for Filter. No part. …`, so an
     /// empty slot's note is not only in pointer hover text (sub-patches.md,
@@ -675,6 +688,8 @@ impl App {
                 Tile {
                     id: m.id,
                     title: m.title.clone(),
+                    icon: m.icon,
+                    family: m.icon.and_then(crate::scene::family_word),
                     description: self
                         .session
                         .hierarchy
@@ -828,6 +843,7 @@ impl App {
                     colour: item.tone.map(|tone| colour_text(crate::stats_bar::tone_colour(tone))),
                     bold: item.bold(),
                     word: item.severity_word(),
+                    icon: item.icon(),
                 })
                 .collect(),
             status_look: {
@@ -838,6 +854,11 @@ impl App {
                         severity,
                         &crate::alerts::labelled(severity, self.alerts.status()),
                     ),
+                    icon: if self.alerts.status().is_empty() {
+                        None
+                    } else {
+                        crate::bars::severity_icon(severity)
+                    },
                 }
             },
             pointer: self.pointer_state(),

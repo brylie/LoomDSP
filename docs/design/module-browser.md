@@ -3,7 +3,7 @@
 A searchable list of module types that adds the chosen module to the canvas, where the user is looking. It is for everyone who builds a patch, and fastest for users who know what they want.
 
 - **Kind:** living specification.
-- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups). The family icon in place of the swatch is Agreed at the M2.5 plan sign-off ([#944](https://github.com/brylie/LoomDSP/issues/944)).
+- **Status:** Implemented, with the built-in abstractions and slot rows of [#700](https://github.com/brylie/LoomDSP/issues/700); see [Groups](#groups). The family icon in place of the swatch is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30): a built-in sub-patch's row takes the sub-patch's icon too, and a slot's row, which has no family, keeps the icon's room empty.
 - **Decision behind it:** [ADR-0010](../adr/0010-own-patch-canvas.md) (fast insertion on our own canvas).
 - **Use case and requirements:** FR-CANVAS-03, FR-CANVAS-06, NFR-UX-01, NFR-UX-05.
 - **Prior art:** many node editors open a search box at the pointer when you press a key on the canvas, and add the chosen node there. We use the idea, not any product's layout or wording.
@@ -37,7 +37,7 @@ The browser is a small floating panel: a search field on top, a list of matches 
 
 ### Searching
 
-- Each module shows its **name** and a small swatch of its **family** colour with the family name ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)). **With M2.5** ([#944](https://github.com/brylie/LoomDSP/issues/944); [ADR-0052](../adr/0052-signal-colour-and-shape.md)): no family has a colour, so the swatch goes, and the row shows its family's icon, 12 px, before the name, with the family word beside it ([visual system, Family icons](visual-system.md#family-icons)). A library item's row shows the sub-patch icon. The row's accessible name holds the family word, so the icon is never the only cue. The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
+- Each module shows its family's icon, 12 px, before its **name**, with its **family** word beside it, and no swatch ([visual system, Family icons](visual-system.md#family-icons); [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md), [ADR-0052](../adr/0052-signal-colour-and-shape.md)). A library item and a built-in sub-patch show the sub-patch icon. A slot's row has no family, so it keeps the icon's room empty and the names line up. The icon is decorative, so the row's accessible name holds its word: a module's family, or `Sub-patch` for a built-in, whose mark says only `Built in` (`Synth voice, Sub-patch, Built in`). So the icon is never the only cue. The highlighted module's **ID** shows under its description at the bottom, in a quieter style, so no row is cut and the scrollbar covers no text ([#457](https://github.com/brylie/LoomDSP/issues/457)).
 - The highlighted row is a lifted grey with an orange outline, so its quieter text stays readable (at least 4.5:1, tested).
 - An empty search lists every module by family, in the family order of the [visual system](visual-system.md#module-families), then by name.
 - Typing filters the list. A module matches when every word of the query is found in its name, ID, category, family, or description, ignoring case. Example: `osc saw` matches `loom.osc.saw`; `filter` matches every module in the Filter category.
@@ -62,7 +62,7 @@ The list holds four kinds of row, in this order in an empty search:
 - *Why built-ins first:* a new player should find the Synth voice without scrolling past every module.
 - A query keeps the group order and ranks by name within each group. A built-in matches its name, `sub-patch`, and `built in`; a slot row matches its role's name, `slot`, and the role's kind.
 - Slot rows are worked out again when the library folder has been read, so a Voice row appears once a library item fills Voice. A library item's role kinds are resolved through the registry, and an unknown or newer one adds no row. The highlight stays on the same row (by its UI ID) when the rows change.
-- Row IDs come from what a row shows, inside the list and a group of its kind: `browser/list/builtin/<file stem>`, `browser/list/module/<type id>`, `browser/list/role/<role id>`, `browser/list/library/<path>`. The list is a scroll container of the runtime's, which keeps its offset by its UI ID, so the rows sit under it. A screen reader reads a row's name and mark, and leaves the mark out when the name already ends with it (`Filter slot`, not `Filter slot, Slot`).
+- Row IDs come from what a row shows, inside the list and a group of its kind: `browser/list/builtin/<file stem>`, `browser/list/module/<type id>`, `browser/list/role/<role id>`, `browser/list/library/<path>`. The list is a scroll container of the runtime's, which keeps its offset by its UI ID, so the rows sit under it. A screen reader reads a row's name, the word its icon stands for when the mark does not already say it, and its mark, and leaves the mark out when the name already ends with it (`Filter slot`, not `Filter slot, Slot`). So a module reads `SVF, Filters and effects`, a library item `Pad, Sub-patch`, and a built-in `Synth voice, Sub-patch, Built in`.
 - Picking a built-in inserts it as a copy ([sub-patches](sub-patches.md#built-in-abstractions-agreed-2026-11-14)); picking a slot row adds an empty slot ([sub-patches](sub-patches.md#empty-slots-agreed-2026-11-14)). Both become the only selection, as a module does.
 
 ### Keyboard and pointer
@@ -124,7 +124,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)
 - [ ] The highlighted module's description is shown, and changes as the highlight moves. (manual)
 - [ ] One add is one undo step, and opening or closing the browser adds none. (test)
-- [ ] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's row shows the sub-patch icon; each row's accessible name includes the family word (`ui.a11y_tree()` test).
+- [x] With M2.5: each module row shows its family's icon and the family word, and no swatch; a library item's and a built-in sub-patch's row show the sub-patch icon; each row's accessible name includes the family word, and a built-in's says `Sub-patch` beside `Built in` (`ui.a11y_tree()` test).
 
 ## Out of scope
 

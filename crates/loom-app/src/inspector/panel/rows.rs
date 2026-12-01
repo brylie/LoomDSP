@@ -165,11 +165,16 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
         let words = format!("{} {}: {}. {}", port.direction, port.label, port.details, port.connects);
         let line = col([
             Element::row([
+                // The jack first, as on the tile, with no node: the label
+                // and the details say its type.
+                jack(&port.jack, style::PANEL_FILL),
                 Element::text(port.label, style::SMALL_TEXT)
                     .colour(looks.text)
                     .width(Length::FILL),
                 Element::text(port.details.clone(), style::SMALL_TEXT).colour(looks.quiet),
             ])
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
             .width(Length::FILL),
             // Where it connects, as the canvas hover says it.
             small(&port.connects, looks.quiet),
@@ -864,18 +869,71 @@ fn body(words: &str, colour: Color) -> Element {
         .width(Length::FILL)
 }
 
+/// A port's jack, drawn from the same boxes the tile draws
+/// (`Style::jack_boxes`, the `canvas.jack` tokens), centred in a box as
+/// wide as the widest jack reaches, on `ground`, the fill it sits on.
+pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Color) -> Element {
+    let side = jack_box_side();
+    Element::drawing(jack_quads(view, ground), side, side)
+}
+
+/// The boxes a port's jack paints, from the drawing's top left corner: in
+/// the view's own colour, the one its snapshot reports, on `ground`.
+pub(in crate::inspector) fn jack_quads(view: &crate::inspector::JackView, ground: Color) -> Vec<loom_ui::paint::Quad> {
+    let style = crate::canvas::canvas_style();
+    let side = jack_box_side();
+    style
+        .jack_boxes(
+            view.kind,
+            loom_ui_core::Point::new(side * 0.5, side * 0.5),
+            view.paint,
+            view.filled,
+            ground,
+        )
+        .into_iter()
+        .map(|part| loom_ui::paint::Quad {
+            rect: part.rect,
+            fill: part.fill,
+            border: part.border,
+            border_width: part.border_width,
+            radius: part.radius,
+            angle: part.angle,
+        })
+        .collect()
+}
+
+/// The side of the box a jack is drawn in: twice the farthest any jack
+/// reaches from its centre, so every jack's line lines up.
+pub(in crate::inspector) fn jack_box_side() -> f32 {
+    let style = crate::canvas::canvas_style();
+    loom_style::JackShape::ALL
+        .into_iter()
+        .map(|shape| 2.0 * style.jack_reach(shape))
+        .fold(0.0, f32::max)
+        .ceil()
+}
+
 /// A warning's line under the field it is about: the word `Warning:` and
 /// its reason, so it reads without colour, beside the field's 3 px border
 /// (visual-system.md, The inspector). In the error colour on the panel; on
 /// a raised fill, where the error colour is under 4.5:1, in the warning
-/// red's text tint (`roles.warning_text`), never another hue. From #944 an
-/// outline triangle comes before the word.
+/// red's text tint (`roles.warning_text`), never another hue. An outline
+/// triangle comes before the word, in the error colour on either fill
+/// (3:1 is its floor), with no node of its own.
 pub(in crate::inspector) fn warning(reason: &str, raised: bool, danger: Color) -> Element {
     let words = format!("Warning: {reason}");
     let colour = if raised { style::WARNING_TINT } else { danger };
+    let text = small(&words, colour);
+    let line = match style::icon_look("warning", danger) {
+        Some(look) => Element::row([Element::icon(look, style::ICON_ROW), text])
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
+            .width(Length::FILL),
+        None => text,
+    };
     // A status, so a screen reader says the reason as it appears, as it
     // does the status bar's (ui-layer.md, section 7).
-    small(&words, colour).access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
+    line.access(Access::new(Role::Status, "").value(loom_ui::access::Value::Text(words)))
 }
 
 /// A line of small text in `colour`, wrapping to the column.

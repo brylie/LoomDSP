@@ -84,6 +84,8 @@ pub(crate) struct Panel {
     title: &'static str,
     /// The family, category, and ID, or nothing for the shortcuts page.
     summary: Option<String>,
+    /// The family's icon, before the summary, when the page has a family.
+    icon: Option<&'static str>,
     /// The one-sentence description.
     description: &'static str,
     /// The notes before the example.
@@ -158,6 +160,7 @@ impl App {
         Panel {
             title: model.name,
             summary: module.then(|| model.summary()),
+            icon: (!model.icon.is_empty()).then_some(model.icon),
             description: model.description,
             lead: notes(&model.lead),
             sections: if module {
@@ -314,12 +317,23 @@ fn build_contents(panel: &Panel) -> Element {
     .width(Length::FILL);
     let mut body = Vec::new();
     if let Some(summary) = &panel.summary {
+        let text = Element::text(summary.clone(), style::SMALL_TEXT)
+            .colour(looks.quiet)
+            .wrap()
+            .width(Length::FILL)
+            .key("summary")
+            .access(Access::label(summary.clone()));
+        // The family's icon before the family word, which the summary
+        // starts with; the icon has no node (help-pages.md, Help in the
+        // app).
         body.push(
-            Element::text(summary.clone(), style::SMALL_TEXT)
-                .colour(looks.quiet)
-                .wrap()
-                .key("summary")
-                .access(Access::label(summary.clone())),
+            match panel.icon.and_then(|name| style::icon_look(name, style::ICON_COLOUR)) {
+                Some(look) => Element::row([Element::icon(look, style::ICON_ROW), text])
+                    .spacing(style::SPACE_SMALL)
+                    .align_y(Align::Center)
+                    .width(Length::FILL),
+                None => text,
+            },
         );
         body.push(
             Element::text(panel.description, style::BODY_TEXT)

@@ -61,10 +61,10 @@ struct Row {
     key: IdKey,
     /// Its name.
     name: String,
-    /// The words beside its swatch.
+    /// The words beside its icon.
     mark: &'static str,
-    /// The swatch's colour, the family's.
-    swatch: Color,
+    /// The icon before its name, if it has one.
+    icon: Option<&'static str>,
     /// What a screen reader names it: its name, then its mark.
     label: String,
     /// What a screen reader says about it.
@@ -239,7 +239,7 @@ impl Browser {
                     key,
                     name: row.name.clone(),
                     mark: row.mark,
-                    swatch: super::family_swatch(row.family),
+                    icon: row.icon,
                     label: super::access::label(row),
                     description: row.description.clone(),
                     library: row.library,
@@ -377,15 +377,18 @@ fn list(panel: &Panel) -> Element {
         .access(Access::new(Role::ListBox, "Modules").size_of_set(size))
 }
 
-/// One row: its name, its family's swatch, and its mark, so colour is never
-/// the only cue (ADR-0029).
+/// One row: its family's icon, its name, and its mark, the family word, so
+/// the icon is never the only cue (visual-system.md, Family icons). The
+/// icon has no node; the row's name holds the family word. A row with no
+/// icon keeps its room, so the names line up.
 fn row_element(row: &Row, at: usize, looks: Looks) -> Element {
-    let swatch = Element::space(Length::Fixed(style::PANELS.swatch), Length::Fixed(style::PANELS.swatch))
-        .background(row.swatch)
-        .radius(style::SWATCH_RADIUS);
+    let icon = match row.icon.and_then(|name| style::icon_look(name, style::ICON_COLOUR)) {
+        Some(look) => Element::icon(look, style::ICON_ROW),
+        None => Element::space(Length::Fixed(style::ICON_ROW), Length::Fixed(style::ICON_ROW)),
+    };
     let mut element = Element::row([
+        icon,
         Element::text(row.name.clone(), style::CONTROL_TEXT).colour(looks.text),
-        swatch,
         Element::text(row.mark, style::SMALL_TEXT).colour(looks.quiet),
     ])
     .spacing(style::SPACE_ROW)

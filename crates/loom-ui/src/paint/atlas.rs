@@ -15,7 +15,7 @@
 //!   and every glyph of the frame is placed again. At the largest size,
 //!   glyphs that still do not fit are left out and counted, never a panic.
 
-use super::list::{Face, PlacedGlyph};
+use super::list::{Face, PlacedGlyph, PlacedIcon};
 use bytemuck::{Pod, Zeroable};
 use loom_ui_core::{Point, Rect};
 use std::collections::HashMap;
@@ -87,6 +87,26 @@ impl GlyphKey {
     }
 }
 
+/// What makes two icon images the same: the drawing, its size, and its
+/// stroke, both in whole physical pixels or hundredths of one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct IconKey {
+    icon: super::VectorIcon,
+    /// The grid's units across, as bits.
+    grid: u32,
+    /// Its side in whole physical pixels.
+    size: u32,
+    /// Its stroke in hundredths of a physical pixel.
+    stroke: u32,
+}
+
+/// An image the atlas holds: a glyph's or an icon's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Key {
+    Glyph(GlyphKey),
+    Icon(IconKey),
+}
+
 /// Where a glyph's image is, and how it sits on the baseline.
 #[derive(Debug, Clone, Copy)]
 struct Entry {
@@ -145,7 +165,7 @@ pub(crate) struct Atlas {
     size: u32,
     max: u32,
     packers: [etagere::BucketedAtlasAllocator; 2],
-    entries: HashMap<GlyphKey, Entry>,
+    entries: HashMap<Key, Entry>,
     frame: u64,
     context: ScaleContext,
     /// Texels to write before drawing, oldest first.
@@ -242,14 +262,17 @@ impl Atlas {
         let whole = x.floor();
         let bin = (((x - whole) * BINS).floor() as u8).min(BINS as u8 - 1);
         let baseline = (glyph.origin.y * scale).round();
-        let key = GlyphKey::new(face, glyph.id, scale, bin);
+        let key = Key::Glyph(GlyphKey::new(face, glyph.id, scale, bin));
         let entry = match self.entries.get_mut(&key) {
             Some(entry) => {
                 entry.used = self.frame;
                 *entry
             }
             None => {
-                let entry = self.add(face, glyph.id, scale, bin)?;
+                let entry = match self.rasterise(face, glyph.id, scale, bin) {
+                    Some(image) => self.add(image)?,
+                    None => Entry::nothing(self.frame),
+                };
                 self.entries.insert(key, entry);
                 entry
             }
@@ -279,23 +302,95 @@ impl Atlas {
         }))
     }
 
-    /// Rasterises a glyph and finds it a place, freeing unused glyphs if
-    /// its page is full.
-    fn add(&mut self, face: &Face, glyph: u32, scale: f32, bin: u8) -> Result<Entry, Full> {
-        let used = self.frame;
-        let Some(image) = self.rasterise(face, glyph, scale, bin) else {
-            return Ok(Entry {
-                page: Page::Mask,
-                alloc: None,
-                x: 0,
-                y: 0,
-                width: 0,
-                height: 0,
-                left: 0,
-                top: 0,
-                used,
-            });
+    /// The quad for one icon, cut to `clip`, placed as [`Atlas::place`]
+    /// places a glyph. Its image is rasterised at its side in whole
+    /// physical pixels, its stroke at its width times `scale`, and drawn on
+    /// whole physical pixels, centred on its square (ui-layer.md, section
+    /// 8, rule 11). `None` when nothing of it shows.
+    pub(crate) fn place_icon(
+        &mut self,
+        icon: &PlacedIcon,
+        clip: Rect,
+        origin: Point,
+        scale: f32,
+    ) -> Result<Option<GlyphQuad>, Full> {
+        // Nothing sound to draw: a place, a stroke, a grid, or a scale
+        // that is not a finite number, a grid or a scale not above 0, or
+        // a stroke below 0.
+        let finite = [
+            icon.rect.x,
+            icon.rect.y,
+            icon.rect.width,
+            icon.rect.height,
+            icon.stroke,
+            icon.grid,
+        ];
+        if !(scale.is_finite() && scale > 0.0)
+            || finite.iter().any(|value| !value.is_finite())
+            || icon.grid <= 0.0
+            || icon.stroke < 0.0
+        {
+            return Ok(None);
+        }
+        let side = (icon.rect.width * scale).round().max(1.0);
+        // An icon larger than a page could hold, or than an icon may be,
+        // is left out and counted, before its square is allocated.
+        if side > (self.max.saturating_sub(2 * PAD)).min(super::MAX_ICON_SIDE) as f32 {
+            self.skipped += 1;
+            return Ok(None);
+        }
+        let key = Key::Icon(IconKey {
+            icon: icon.icon,
+            grid: icon.grid.to_bits(),
+            size: side as u32,
+            stroke: (icon.stroke * scale * 100.0).round() as u32,
+        });
+        let entry = match self.entries.get_mut(&key) {
+            Some(entry) => {
+                entry.used = self.frame;
+                *entry
+            }
+            None => {
+                let image = rasterise_icon(icon.icon, icon.grid, side as u32, icon.stroke * scale);
+                // Nothing sound was drawn (`icon_coverage` gave no
+                // coverage): no square is reserved, and no upload is
+                // shorter than its place.
+                if image.data.is_empty() {
+                    return Ok(None);
+                }
+                let entry = self.add(image)?;
+                self.entries.insert(key, entry);
+                entry
+            }
         };
+        if entry.alloc.is_none() {
+            return Ok(None);
+        }
+        // Whole physical pixels, its centre where the square's is.
+        let centre = icon.rect.center();
+        let left = ((centre.x * scale - side / 2.0).round()) / scale - origin.x;
+        let top = ((centre.y * scale - side / 2.0).round()) / scale - origin.y;
+        let image = Rect::new(
+            Point::new(left, top),
+            loom_ui_core::Size::new(side / scale, side / scale),
+        );
+        let clip = Rect::new(Point::new(clip.x - origin.x, clip.y - origin.y), clip.size());
+        let Some(shown) = image.intersection(clip) else {
+            return Ok(None);
+        };
+        let u0 = entry.x as f32 + (shown.x - image.x) * scale;
+        let v0 = entry.y as f32 + (shown.y - image.y) * scale;
+        Ok(Some(GlyphQuad {
+            rect: [shown.x, shown.y, shown.width, shown.height],
+            uv: [u0, v0, u0 + shown.width * scale, v0 + shown.height * scale],
+            colour: super::packed(icon.colour),
+            params: [0.0; 4],
+        }))
+    }
+
+    /// Finds an image a place, freeing unused images if its page is full.
+    fn add(&mut self, image: Image) -> Result<Entry, Full> {
+        let used = self.frame;
         let page = match image.content {
             Content::Color => Page::Colour,
             Content::Mask | Content::SubpixelMask => Page::Mask,
@@ -393,6 +488,36 @@ impl Atlas {
         }
         render.render(&mut scaler, u16::try_from(glyph).ok()?)
     }
+}
+
+impl Entry {
+    /// An entry with no image, such as a space's.
+    fn nothing(used: u64) -> Self {
+        Self {
+            page: Page::Mask,
+            alloc: None,
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 0,
+            left: 0,
+            top: 0,
+            used,
+        }
+    }
+}
+
+/// An icon's coverage image, `side` physical pixels square: its stroke
+/// path with round caps and joins `stroke` physical pixels wide, and its
+/// fill path by the even-odd rule, scaled from its `grid` to `side`, in
+/// one 8-bit image (visual-system.md, How an icon is drawn).
+pub(crate) fn rasterise_icon(icon: super::VectorIcon, grid: f32, side: u32, stroke: f32) -> Image {
+    let mut image = Image::new();
+    image.content = Content::Mask;
+    image.placement.width = side;
+    image.placement.height = side;
+    image.data = super::icon::icon_coverage(icon, grid, side, stroke, 0);
+    image
 }
 
 /// Turns straight RGBA into premultiplied RGBA, as the colour page holds.

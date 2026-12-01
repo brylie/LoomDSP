@@ -56,7 +56,14 @@ pub(crate) fn canvas_nodes(
     };
     for tile in &snapshot.tiles {
         let tile_rect = window(tile.bounds);
-        let mut node = Access::new(Role::Group, tile.title.clone())
+        // The family word is in the name, since the header's icon is
+        // decorative: "SVF, Filters and effects" (visual-system.md, Family
+        // icons).
+        let name = match tile.family {
+            Some(family) => format!("{}, {family}", tile.title),
+            None => tile.title.clone(),
+        };
+        let mut node = Access::new(Role::Group, name)
             // Click selects the tile's module, so the inspector follows.
             .action(Action::Click)
             // ShowContextMenu opens the tile's menu, as a right-click does.

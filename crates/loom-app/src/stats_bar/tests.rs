@@ -873,16 +873,20 @@ fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
     let snapshot = ui.app().ui_snapshot();
     assert_eq!(snapshot.status_look.colour, red);
     assert_eq!(snapshot.status_look.bold, None, "a warning's word is regular");
+    assert_eq!(snapshot.status_look.icon, Some("warning"), "an outline triangle");
     assert!(
         ui.painted_texts(loom_ui::Layer::Panels)
             .iter()
             .any(|(text, _)| text.starts_with("Warning: "))
     );
+    triangle_before(&mut ui, "Warning: ", crate::canvas::canvas_style().icons.warning);
     ui.app_mut().alerts.error(alerts::Cause::File, "save failed");
     ui.redraw();
     let snapshot = ui.app().ui_snapshot();
     assert_eq!(snapshot.status_look.colour, red);
     assert_eq!(snapshot.status_look.bold, Some("Error:"));
+    assert_eq!(snapshot.status_look.icon, Some("error"), "a filled triangle");
+    triangle_before(&mut ui, "Error: ", crate::canvas::canvas_style().icons.error);
     let orange = crate::snapshot::colour_text(style::ACCENT);
     assert!(
         snapshot
@@ -891,4 +895,59 @@ fn a_warning_and_an_error_share_a_colour_and_differ_by_word_and_weight() {
             .all(|item| item.colour.as_deref() != Some(orange.as_str()))
     );
     assert_ne!(snapshot.status_look.colour, orange);
+}
+
+/// The triangle `icon` is painted in the error colour, 12 px, just before
+/// the status text that starts with `word`, on its line (visual-system.md,
+/// The warning and error triangles; criterion 961).
+fn triangle_before(ui: &mut Ui, word: &str, icon: loom_style::Icon) {
+    let text = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text.starts_with(word))
+        .unwrap_or_else(|| panic!("{word} is painted"))
+        .1;
+    let run = ui
+        .painted(loom_ui::Layer::Panels)
+        .into_iter()
+        .find_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) if run.icon.stroke == icon.0 => Some(run),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the triangle before {word}"));
+    assert_eq!(run.icon.fill, icon.1);
+    assert_eq!(run.colour, style::ERROR_TEXT);
+    assert_eq!(run.rect.width, style::ICON_ROW);
+    assert!(
+        run.rect.x + run.rect.width <= text.x,
+        "before the word: {run:?} {text:?}"
+    );
+    assert!((run.rect.center().y - text.center().y).abs() < 4.0, "on its line");
+}
+
+/// A fixed item at Warning carries the outline triangle and one at Alarm
+/// the filled one, in the error colour, before its text; below its
+/// Warning threshold, none (visual-system.md, Status bar).
+#[test]
+fn a_fixed_item_carries_its_severitys_triangle() {
+    let (_dir, mut ui) = playing("stats-triangles");
+    for (load, icon) in [(0.75, Some("warning")), (0.95, Some("error")), (0.3, None)] {
+        ui.send(load_reading(load));
+        ui.redraw();
+        let snapshot = ui.app().ui_snapshot();
+        let item = snapshot
+            .stats_items
+            .iter()
+            .find(|item| item.name == "load")
+            .expect("the load");
+        assert_eq!(item.icon, icon, "at {load}");
+    }
+    ui.send(load_reading(0.95));
+    ui.redraw();
+    let painted = ui.painted(loom_ui::Layer::Panels);
+    assert!(painted.iter().any(|piece| matches!(
+        piece,
+        loom_ui::paint::testing::Painted::Icon(run)
+            if run.icon.fill == crate::canvas::canvas_style().icons.error.1 && run.colour == style::ERROR_TEXT
+    )));
 }

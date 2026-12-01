@@ -241,7 +241,7 @@ fn no_built_in_radio_option_is_cut() {
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
-            accent: family_colour(d.family),
+            icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d
                 .inputs
@@ -283,8 +283,10 @@ fn every_select_choice_fits_its_box() {
     }
 }
 
-/// A tile's header takes its family's colour, and its hover text names
-/// the family first and the type ID as the name (ADR-0029).
+/// A tile's header names its family's icon, not a colour, and its hover
+/// text names the family first and the type ID as the name (ADR-0029,
+/// ADR-0052; the header's fill is the same for every family, which the
+/// canvas's `every_header_is_neutral` checks).
 #[test]
 fn headers_show_their_family() {
     let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
@@ -299,13 +301,146 @@ fn headers_show_their_family() {
     }
     let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
     for (tile, (kind, family)) in scene.modules().iter().zip(cases) {
-        assert_eq!(tile.accent, family_colour(family), "{kind}");
+        assert_eq!(tile.icon, Some(family.icon()), "{kind}");
         assert!(
             tile.hover.description.starts_with(&format!("{}. ", family.label())),
             "{kind}"
         );
         assert_eq!(tile.hover.name.as_deref(), Some(kind));
     }
+}
+
+/// Envelope's read-only shape preview describes its Out, a Modulation
+/// output, so its line takes the Modulation role (panel-widgets.md,
+/// Read-only shape preview).
+#[test]
+fn envelopes_preview_takes_its_outputs_role() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    parts.controller.add_module("loom.env.envelope").unwrap();
+    let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
+    let tile = scene.modules().first().expect("the envelope's tile");
+    let signal = tile
+        .panel
+        .widgets
+        .iter()
+        .find_map(|widget| match widget.kind {
+            WidgetViewKind::Shape { signal, .. } => Some(signal),
+            _ => None,
+        })
+        .expect("the envelope's shape preview");
+    assert_eq!(signal, Some(loom_style::SignalRole::Modulation));
+}
+
+/// A tile with no family shows no icon: an empty slot, which holds no
+/// part, and a module this build does not know, whose descriptor is
+/// missing (visual-system.md, Family icons).
+#[test]
+fn an_empty_slot_and_an_unknown_module_have_no_icon() {
+    let mut app = crate::ui_test::open_app("polysynth.ron");
+    let missing = ModuleId(100);
+    app.session
+        .controller
+        .add_unknown_with_id(
+            missing,
+            loom_core::UnknownModule {
+                kind: "future.effect@1".into(),
+                params: BTreeMap::new(),
+                ranges: BTreeMap::new(),
+                inputs: vec!["in".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            },
+        )
+        .unwrap();
+    app.commit();
+    let unknown = app.session.scene.module(missing.0).expect("the unknown module's tile");
+    assert_eq!(unknown.icon, None, "an unknown module");
+
+    let text = "Patch(version: 1, metadata: Metadata(name: \"Slot\"), modules: [\
+        PatchModule(id: 1, kind: \"loom.osc.sine@1\"), \
+        PatchModule(id: 2, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.effect@1\"))), \
+        PatchModule(id: 3, kind: \"loom.io.audio-out@1\")], \
+        cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
+    let patch = loom_patch::Patch::from_ron(text).unwrap();
+    let loaded = crate::Loaded::read(
+        loom_core::EngineConfig::default(),
+        false,
+        crate::Source::Recovered(Box::new(patch)),
+        &loom_patch::NoLibrary,
+    )
+    .unwrap();
+    let scene = build(
+        &loaded.controller,
+        &loaded.hierarchy,
+        &loom_patch::ModulePath::root(),
+        &loaded.positions,
+        &loaded.sizes,
+    );
+    let slot = scene.module(2).expect("the slot's tile");
+    assert_eq!(slot.icon, None, "an empty slot");
+    assert_eq!(
+        scene.module(1).and_then(|tile| tile.icon),
+        Some(loom_core::Family::Sources.icon())
+    );
+}
+
+/// Inside a sub-patch, its Patch In and Patch Out tiles show the plug,
+/// the Interface family's icon, and a sub-patch inside it shows the
+/// sub-patch's (visual-system.md, Family icons; the #944 plan's answers 2
+/// and 4).
+#[test]
+fn patch_in_and_out_show_the_plug() {
+    let mut app = crate::ui_test::open_app("nested-subtractive.ron");
+    app.show_level(&loom_patch::ModulePath::top(2));
+    let scene = &app.session.scene;
+    let plug = Some(loom_core::Family::Interface.icon());
+    let mut seen = (0, 0, 0);
+    for tile in scene.modules() {
+        let kind = tile.hover.name.as_deref().unwrap_or_default();
+        if kind.starts_with("loom.struct.input") {
+            assert_eq!(tile.icon, plug, "{}", tile.title);
+            seen.0 += 1;
+        } else if kind.starts_with("loom.struct.output") {
+            assert_eq!(tile.icon, plug, "{}", tile.title);
+            seen.1 += 1;
+        } else if kind == loom_patch::SUBPATCH_KIND {
+            assert_eq!(tile.icon, Some(SUB_PATCH_ICON), "{}", tile.title);
+            seen.2 += 1;
+        }
+    }
+    assert_eq!(
+        seen,
+        (2, 2, 1),
+        "Voice's two inputs, two outputs, and the Filter sub-patch"
+    );
+}
+
+/// A filled slot shows its part's family icon: inside the effect chain,
+/// each slot holds an effect and shows that module's family's icon (the
+/// #944 plan's answer 4; visual-system.md, Family icons).
+#[test]
+fn a_filled_slot_shows_its_parts_icon() {
+    let mut app = crate::ui_test::open_app("effect-chain.ron");
+    app.show_level(&loom_patch::ModulePath::top(5));
+    let registry = app.session.controller.registry();
+    let mut seen = 0;
+    for (title, part) in [
+        ("Effect 1", "loom.eq.eq"),
+        ("Effect 2", "loom.dyn.dynamics"),
+        ("Effect 3", "loom.time.delay"),
+    ] {
+        let tile = app
+            .session
+            .scene
+            .modules()
+            .iter()
+            .find(|tile| tile.title == title)
+            .unwrap_or_else(|| panic!("{title}'s tile"));
+        let family = registry.resolve(part).expect("the part's descriptor").family;
+        assert_eq!(tile.icon, Some(family.icon()), "{title}");
+        seen += 1;
+    }
+    assert_eq!(seen, 3);
 }
 
 /// No built-in tile cuts a port label or caption, and no two pieces of
@@ -323,7 +458,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
-            accent: family_colour(d.family),
+            icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d
                 .inputs
@@ -1135,7 +1270,7 @@ fn each_signal_type_takes_its_role_colour() {
         assert_eq!(signal_role(signal), role, "{signal:?}");
         assert_eq!(DARK.signal(signal_role(signal)), colour, "{signal:?}");
     }
-    let hex = |c: Color| {
+    let hex = |c: loom_ui_core::Color| {
         let byte = |v: f32| (v * 255.0).round() as u8;
         [byte(c.r), byte(c.g), byte(c.b)]
     };

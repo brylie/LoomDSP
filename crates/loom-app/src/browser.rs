@@ -6,7 +6,7 @@
 
 use loom_canvas::BrowserPlacement;
 pub(crate) use loom_canvas::snap;
-use loom_core::{Family, ModuleDescriptor, RoleDescriptor};
+use loom_core::{ModuleDescriptor, RoleDescriptor};
 use loom_ui::Effects;
 use loom_ui_core::{Point, Rect, UiId};
 use serde::Serialize;
@@ -174,11 +174,14 @@ pub struct BrowserRow {
     pub id: UiId,
     /// The module's or the sub-patch's name.
     pub name: String,
-    /// The words beside its swatch: the family's label, or "Sub-patch".
+    /// The words beside its icon: the family's label, "Sub-patch", "Built
+    /// in", or "Slot".
     pub mark: &'static str,
-    /// The family whose colour the swatch shows.
-    #[serde(skip)]
-    pub family: Family,
+    /// The icon before its name (`icons.<name>`): its family's, or the
+    /// sub-patch's for a library item or a built-in sub-patch. None for a
+    /// slot, which has no family (visual-system.md, Family icons).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon: Option<&'static str>,
     /// True for a library item, which has a menu.
     pub library: bool,
     /// What a screen reader says about the row, whichever row the keys are
@@ -715,7 +718,7 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     key,
                     name: builtins[i].name.to_string(),
                     mark: BUILTIN_MARK,
-                    family: Family::Interface,
+                    icon: Some(crate::scene::SUB_PATCH_ICON),
                     library: false,
                     description: builtins[i].description().to_string(),
                 },
@@ -724,7 +727,7 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     key,
                     name: d.name.to_string(),
                     mark: d.family.label(),
-                    family: d.family,
+                    icon: Some(d.family.icon()),
                     library: false,
                     description: d.description.to_string(),
                 },
@@ -733,7 +736,7 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     key,
                     name: format!("{} slot", r.name),
                     mark: SLOT_MARK,
-                    family: Family::Interface,
+                    icon: None,
                     library: false,
                     description: r.description.to_string(),
                 },
@@ -742,7 +745,7 @@ fn rows(results: &[Entry], builtins: &[crate::builtin::Builtin], library: &[Libr
                     key,
                     name: library[i].name.clone(),
                     mark: LIBRARY_MARK,
-                    family: Family::Interface,
+                    icon: Some(crate::scene::SUB_PATCH_ICON),
                     library: true,
                     description: library[i].library.clone(),
                 },
@@ -894,11 +897,6 @@ fn inside(at: Point, area: Rect) -> Point {
     let x = at.x.min(area.x + area.width - WIDTH).max(area.x);
     let y = at.y.min(area.y + area.height - HEIGHT).max(area.y);
     Point::new(x, y)
-}
-
-/// A family tint that stays distinct on the browser's normal and highlighted rows.
-pub(crate) fn family_swatch(family: Family) -> loom_ui_core::Color {
-    loom_style::DARK.swatch_tint(family.index())
 }
 
 pub(crate) mod access;

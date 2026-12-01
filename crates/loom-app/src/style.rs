@@ -230,10 +230,6 @@ pub const MENU_ITEM_RADIUS: f32 = DARK.chrome.radius.menu_item;
 /// Overlays, `BROWSER_FIELD`).
 pub const FIELD_RADIUS: f32 = DARK.chrome.radius.browser_field;
 
-/// The corner radius of a family swatch beside a module browser row's
-/// name (visual-system.md, Overlays, `SWATCH`).
-pub const SWATCH_RADIUS: f32 = DARK.chrome.radius.swatch;
-
 /// A Your patches tag's outline width and corner radius (visual-system.md,
 /// Overlays, `TAG`): the open-tab look while it filters.
 pub const TAG_BORDER: f32 = DARK.chrome.rule;
@@ -687,6 +683,24 @@ pub fn select() -> loom_ui::SelectStyle {
         row_padding_x: DARK.chrome.select.row_padding_x,
         row_padding_y: DARK.chrome.select.row_padding_y,
     }
+}
+
+/// An icon on a row, 12 px: a module browser row's, help's family line,
+/// and the warning and error triangles (`icons.row`).
+pub const ICON_ROW: f32 = DARK.icons.row;
+/// The family icons' one colour (`icons.colour`).
+pub const ICON_COLOUR: loom_ui_core::Color = DARK.icons.colour;
+
+/// The icon named `name` (`icons.<name>`) as an icon element's look, in
+/// `colour`, with the icons' stroke. `None` for a name with no drawing.
+pub fn icon_look(name: &str, colour: loom_ui_core::Color) -> Option<loom_ui::IconLook> {
+    let (stroke, fill) = DARK.icon(name)?;
+    Some(loom_ui::IconLook {
+        icon: loom_ui::paint::VectorIcon { stroke, fill },
+        grid: loom_style::Icons::GRID,
+        stroke: DARK.icons.stroke,
+        colour,
+    })
 }
 
 #[cfg(test)]

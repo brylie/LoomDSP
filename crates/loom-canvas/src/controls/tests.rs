@@ -34,7 +34,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            accent: Color::BLACK,
+            icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
             outputs: Vec::new(),
@@ -384,7 +384,7 @@ fn the_peak_line_is_never_below_the_bar() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            accent: Color::BLACK,
+            icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
             outputs: Vec::new(),
@@ -438,7 +438,7 @@ fn stereo_meter_draws_two_tracks() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            accent: Color::BLACK,
+            icon: None,
             position: Point::ORIGIN,
             size: None,
             unknown: false,
@@ -499,7 +499,7 @@ fn a_result_preview_is_one_joined_line() {
         width: 9,
         height: 6,
         widgets: vec![WidgetView {
-            kind: WidgetViewKind::Shape { width: 9 },
+            kind: WidgetViewKind::Shape { width: 9, signal: None },
             x: 0,
             y: 0,
             label: "Shape".into(),
@@ -539,6 +539,81 @@ fn a_result_preview_is_one_joined_line() {
     let (from, to) = geometry.lines[1].ends();
     assert!(from.y > to.y + 10.0, "the step rises");
     assert!((to.x - from.x) > 0.0, "the step moves right as it rises");
+    // With no output bound, the line is in the dim text.
+    let style = loom_style::DARK;
+    assert_eq!(geometry.lines[0].colour(), packed(style.surfaces.text_dim));
+}
+
+/// A shape preview's line takes the signal colour of the output it
+/// describes, as a face's curve does, not a family's: no family has a
+/// colour (visual-system.md, What stays of the family colours).
+#[test]
+fn a_preview_line_takes_its_outputs_signal_colour() {
+    let style = loom_style::DARK;
+    let mut module = scene().modules()[0].clone();
+    module.panel = PanelView {
+        width: 9,
+        height: 6,
+        widgets: vec![WidgetView {
+            kind: WidgetViewKind::Shape {
+                width: 9,
+                signal: Some(loom_style::SignalRole::Modulation),
+            },
+            x: 0,
+            y: 0,
+            label: "Shape".into(),
+            hover: crate::scene::HoverText::default(),
+            hidden: false,
+            exposed: false,
+            inert: false,
+        }],
+    };
+    let scene = Scene::new(vec![module], Vec::new());
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            shape: vec![0.0, 1.0, 0.5],
+            ..WidgetValue::default()
+        },
+    );
+    let geometry = ControlGeometry::build(&scene, &values, &style);
+    assert!(!geometry.lines.is_empty());
+    for line in &geometry.lines {
+        assert_eq!(line.colour(), packed(style.roles.modulation));
+    }
+}
+
+/// A meter on a display value that runs from zero draws its bar in an
+/// ordinary meter bar's colour, so a meter has one look whatever its
+/// family (visual-system.md, What stays of the family colours).
+#[test]
+fn a_meter_from_zero_takes_the_meter_colour() {
+    let style = loom_style::DARK;
+    let scene = scene_with(vec![(
+        WidgetViewKind::Meter {
+            zero: 0.5,
+            clips: false,
+        },
+        3,
+    )]);
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            position: 0.9,
+            ..WidgetValue::default()
+        },
+    );
+    let geometry = ControlGeometry::build(&scene, &values, &style);
+    let bar = geometry
+        .shapes
+        .iter()
+        .find(|shape| shape.fill() != packed(style.roles.light_off))
+        .expect("the bar from zero");
+    assert_eq!(bar.fill(), packed(meter_colour(0.9, &style)));
 }
 
 /// A fader's drag is along its track. Up raises a vertical one and right raises

@@ -86,8 +86,9 @@ impl std::fmt::Debug for ModuleRole {
 }
 
 /// One of the eight groups a module belongs to (ADR-0029). It sets the
-/// tile's header colour and the module's place in the browser. The
-/// descriptor's `category` stays as a finer label for search and help.
+/// icon on the tile's header (`Family::icon`) and the module's place in
+/// the browser; no family has a colour (ADR-0052). The descriptor's
+/// `category` stays as a finer label for search and help.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Family {
     /// Oscillators, noise, and other sound makers.
@@ -121,6 +122,22 @@ impl Family {
         Self::Interface,
     ];
 
+    /// The name of the family's icon. The engine core keeps the name only;
+    /// the style definition holds the drawing under it (`loom-style`'s
+    /// `icons`; visual-system.md, The icons' path data; ADR-0052).
+    pub const fn icon(self) -> &'static str {
+        match self {
+            Self::Sources => "sources",
+            Self::FiltersAndEffects => "filters_and_effects",
+            Self::Modulation => "modulation",
+            Self::TimeAndRhythm => "time_and_rhythm",
+            Self::NotesAndPitch => "notes_and_pitch",
+            Self::LogicAndMath => "logic_and_math",
+            Self::LevelAndRouting => "level_and_routing",
+            Self::Interface => "interface",
+        }
+    }
+
     /// The name users see.
     pub const fn label(self) -> &'static str {
         match self {
@@ -133,12 +150,6 @@ impl Family {
             Self::LevelAndRouting => "Level and routing",
             Self::Interface => "Interface",
         }
-    }
-
-    /// The family's place in [`Family::ALL`], which also indexes its
-    /// colour in the theme's palette.
-    pub const fn index(self) -> usize {
-        self as usize
     }
 }
 
@@ -154,7 +165,8 @@ pub struct ModuleDescriptor {
     pub name: &'static str,
     /// A finer label than the family, for search and help.
     pub category: &'static str,
-    /// The group that sets the tile's colour and browser place (ADR-0029).
+    /// The group that sets the tile's icon and browser place (ADR-0029,
+    /// ADR-0052).
     pub family: Family,
     /// One-line description.
     pub description: &'static str,

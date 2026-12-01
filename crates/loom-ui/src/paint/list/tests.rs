@@ -285,3 +285,24 @@ fn spans_paint_their_colours_and_underlines() {
     );
     assert_eq!(list.layers[1].clip, BOUNDS, "cut to the run's clip");
 }
+
+/// A list holding only an icon is not empty, so a host that skips an
+/// empty list still draws it.
+#[test]
+fn a_list_with_only_an_icon_is_not_empty() {
+    let text = RefCell::new(Typesetter::new());
+    let mut list = PaintList::new(BOUNDS);
+    ListPainter::new(&text, &mut list).icon(&crate::paint::IconRun {
+        icon: crate::paint::VectorIcon {
+            stroke: "M2 8H14",
+            fill: "",
+        },
+        grid: 16.0,
+        rect: Rect::new(Point::new(120.0, 60.0), Size::new(16.0, 16.0)),
+        stroke: 1.5,
+        colour: Color::WHITE,
+        clip: BOUNDS,
+    });
+    assert!(list.glyphs.is_empty() && list.boxes.is_empty());
+    assert!(!list.is_empty());
+}

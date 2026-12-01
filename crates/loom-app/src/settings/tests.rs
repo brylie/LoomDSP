@@ -1724,9 +1724,10 @@ fn output_warnings_show_until_the_stream_stops() {
     assert!(!stats.output_silenced && !stats.output_clipped);
 }
 
-/// With everything on at once, every fixed item still fits at 1280 px, and
+/// With everything on at once, every fixed item, its triangle included,
+/// still fits at 1280 px and at the window's measured minimum width, and
 /// the two messages share what is left instead of pushing anything off
-/// (visual-system.md, rule 7).
+/// (visual-system.md, rule 7; the triangles with #944).
 #[test]
 fn the_status_bar_fits_with_everything_on() {
     let dir = folder("status-everything");
@@ -1747,19 +1748,36 @@ fn the_status_bar_fits_with_everything_on() {
     app.alerts.error(crate::alerts::Cause::Other, format!("kept {long}"));
     app.alerts.say(format!("latest {long}"));
     let mut ui = crate::ui_test::Ui::with_app(app);
-    for item in [
-        "MIDI: 4 inputs",
-        "Learning",
-        "Output: bad samples silenced",
-        "Output clipped",
-        "input underruns 12, overruns 34",
-    ] {
-        let bounds = ui.text(item).unwrap_or_else(|| panic!("{item}"));
-        assert!(
-            bounds.x + bounds.width <= 1280.0,
-            "{item} ends at {}",
-            bounds.x + bounds.width
-        );
+    let min = loom_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    for width in [1280.0, min.width] {
+        ui.resize(width, min.height.max(600.0));
+        ui.redraw();
+        for item in [
+            "MIDI: 4 inputs",
+            "Learning",
+            "Output: bad samples silenced",
+            "Output clipped",
+            "input underruns 12, overruns 34",
+        ] {
+            let bounds = ui.text(item).unwrap_or_else(|| panic!("{item} at {width}"));
+            assert!(
+                bounds.x + bounds.width <= width,
+                "{item} ends at {} in {width}",
+                bounds.x + bounds.width
+            );
+        }
+        let icons = ui
+            .painted(loom_ui::Layer::Panels)
+            .into_iter()
+            .filter_map(|piece| match piece {
+                loom_ui::paint::testing::Painted::Icon(run) => Some(run),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert!(icons.len() >= 3, "the warnings' triangles: {}", icons.len());
+        for icon in icons {
+            assert!(icon.rect.x + icon.rect.width <= width, "{icon:?} in {width}");
+        }
     }
     assert!(ui.text(&format!("Error: kept {long}")).is_some(), "the kept error");
     assert!(ui.text(&format!("latest {long}")).is_some(), "the latest message");

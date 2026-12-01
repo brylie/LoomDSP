@@ -146,8 +146,6 @@ crate::group! {
         browser_description: Size,
         /// The module browser's row menu.
         browser_menu: Size,
-        /// A family swatch beside a browser row's name.
-        swatch: Size,
         /// The Recent list.
         recent_width: Size,
         /// A tile's menu.
@@ -250,8 +248,6 @@ crate::group! {
         field: Radius,
         /// A browser's search or Author field.
         browser_field: Radius,
-        /// A family swatch beside a browser row's name.
-        swatch: Radius,
         /// A Your patches tag.
         tag: Radius,
         /// A right-column tab and an Outline row.

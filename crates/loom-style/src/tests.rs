@@ -214,3 +214,43 @@ fn the_canvas_controls_body_edges_are_marks() {
         "a display's box only separates"
     );
 }
+
+/// Every icon's path data uses only the commands M, L, H, V, C, S, A, and Z,
+/// absolute or relative, so the rasteriser only ever reads lines, cubic
+/// curves, and arcs (visual-system.md, How an icon is drawn).
+#[test]
+fn icon_paths_use_only_lines_curves_and_arcs() {
+    let mut seen = 0;
+    DARK.visit(|path, kind, value| {
+        if let (Kind::Icon, Value::Icon((stroke, fill))) = (kind, value) {
+            seen += 1;
+            for data in [stroke, fill] {
+                for c in data.chars().filter(char::is_ascii_alphabetic) {
+                    assert!("MLHVCSAZmlhvcsaz".contains(c), "{path}: `{c}` in {data}");
+                }
+            }
+            assert!(!stroke.is_empty() || !fill.is_empty(), "{path} draws something");
+        }
+    });
+    assert_eq!(seen, 11, "nine family icons and two triangles");
+}
+
+/// The icons are at least 3:1 on what they sit on: a family icon on the
+/// header and on the panels (the browser, help), and a triangle in the
+/// error text on the panels and on a raised row (visual-system.md, Family
+/// icons; WCAG 2.2, SC 1.4.11).
+#[test]
+fn the_icons_meet_three_to_one() {
+    use crate::measure::contrast_ratio;
+    for (what, colour, ground) in [
+        ("family icon on the header", DARK.icons.colour, DARK.surfaces.header),
+        ("family icon on the tile", DARK.icons.colour, DARK.surfaces.tile),
+        ("family icon on a panel", DARK.icons.colour, DARK.chrome.panel_fill),
+        ("family icon on a raised row", DARK.icons.colour, DARK.chrome.raised),
+        ("triangle on a panel", DARK.chrome.error_text, DARK.chrome.panel_fill),
+        ("triangle on a raised row", DARK.chrome.error_text, DARK.chrome.raised),
+    ] {
+        let ratio = contrast_ratio(colour, ground);
+        assert!(ratio >= 3.0, "{what}: {ratio:.2}");
+    }
+}

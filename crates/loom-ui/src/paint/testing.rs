@@ -31,6 +31,8 @@ pub enum Painted {
     Segment(Segment),
     /// A soft shadow.
     Shadow(super::Shadow),
+    /// An icon.
+    Icon(super::IconRun),
     /// A layer began, cut to this rectangle.
     Begin(Rect),
     /// The layer ended.
@@ -88,6 +90,10 @@ impl Painter for Recorder {
 
     fn shadow(&mut self, shadow: super::Shadow) {
         self.painted.push(Painted::Shadow(shadow));
+    }
+
+    fn icon(&mut self, icon: &super::IconRun) {
+        self.painted.push(Painted::Icon(*icon));
     }
 
     fn begin_layer(&mut self, clip: Rect) {

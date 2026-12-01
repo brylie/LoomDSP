@@ -28,15 +28,8 @@ crate::group! {
         cable_dim: Ratio,
         /// The opacity of the tile-coloured veil over a control out of use.
         veil: Ratio,
-        /// How far a clock mark's accent mixes toward the dim text.
-        clock_mark_mix: Ratio,
-        /// A clock mark's opacity.
-        clock_mark_alpha: Ratio,
         /// How much of its alpha a turned-off assignment keeps.
         assignment_off_alpha: Ratio,
-        /// How far a family accent mixes toward the text, for a meter bar
-        /// from zero and a shape preview's line.
-        family_tint_mix: Ratio,
         /// How far a scope's bright trace mixes from light on toward the
         /// text.
         trace_bright_mix: Ratio,
@@ -87,6 +80,15 @@ crate::group! {
         knob: (Knob),
         /// The small marks on the other controls.
         controls: (Controls),
+        /// The clock mark on an input that follows the transport.
+        clock_mark: (ClockMark),
+        /// The zoom edges of what a tile draws, as sizes on screen.
+        detail: (Detail),
+        /// The room between a tile's left and right edges and its
+        /// header's parts.
+        header_pad: Spacing,
+        /// The room between a header's icon and the module name.
+        header_icon_gap: Spacing,
         /// The hover text box over the canvas, in screen pixels at any zoom.
         hover: (Hover),
         /// The patch map's panel and its miniature.
@@ -104,6 +106,8 @@ crate::group! {
         border: Rule,
         /// A miniature tile's corners.
         tile_radius: Radius,
+        /// A miniature tile's edge: it separates the tile from the well.
+        tile_edge: Rule,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
         /// The border of the box that shows the canvas's view.
@@ -381,6 +385,32 @@ crate::group! {
         /// How far a fader's modulation bar sits from the centre of its
         /// track: clear of the handle.
         fader_bar_away: Spacing,
+    }
+}
+
+crate::group! {
+    /// The clock mark: two hands from its centre, with no ring, in the dim
+    /// text, since the ring with a hand is the Phase jack (visual-system.md,
+    /// What stays of the family colours; panels.md, Clock mark).
+    pub struct ClockMark {
+        /// The long hand, up from the centre.
+        long: Size,
+        /// The short hand, right from the centre.
+        short: Size,
+        /// The hands' width: a mark.
+        hand: Stroke,
+        /// The dot that stands in for the mark at middle zoom, its radius.
+        dot: Size,
+    }
+}
+
+crate::group! {
+    /// The sizes on screen below which a tile leaves a part out (visual
+    /// system, Level of detail; #945 adds the steps).
+    pub struct Detail {
+        /// A header's icon is drawn while it is at least this across on
+        /// screen, at every step.
+        icon: Size,
     }
 }
 

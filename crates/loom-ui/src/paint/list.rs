@@ -59,6 +59,10 @@ pub(crate) struct PlacedGlyph {
     pub clip: Rect,
 }
 
+/// One icon to draw: its drawing, its square in the host's logical pixels,
+/// its stroke, colour, and clip ([`super::IconRun`]).
+pub(crate) type PlacedIcon = super::IconRun;
+
 /// A run of pieces of one kind, drawn together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Batch {
@@ -66,6 +70,8 @@ pub(crate) enum Batch {
     Boxes(Range<u32>),
     /// Glyphs: a range of [`PaintList::glyphs`].
     Glyphs(Range<u32>),
+    /// Icons: a range of [`PaintList::icons`], drawn by the glyph stage.
+    Icons(Range<u32>),
 }
 
 /// A layer: its batches in order, cut to its clip.
@@ -98,6 +104,8 @@ pub struct PaintList {
     pub(crate) glyphs: Vec<PlacedGlyph>,
     /// The faces the glyphs name.
     pub(crate) faces: Vec<Face>,
+    /// Every icon, in the order painted.
+    pub(crate) icons: Vec<PlacedIcon>,
     /// The layers, back to front. The first is cut to the bounds the list
     /// was made with.
     pub(crate) layers: Vec<Layer>,
@@ -116,6 +124,7 @@ impl PaintList {
     pub fn same_as(&self, other: &PaintList) -> bool {
         self.boxes == other.boxes
             && self.glyphs == other.glyphs
+            && self.icons == other.icons
             && self.layers == other.layers
             && self.faces.len() == other.faces.len()
             && self.faces.iter().zip(&other.faces).all(|(a, b)| a.same(b))
@@ -175,7 +184,7 @@ impl PaintList {
 
     /// True when nothing was painted.
     pub fn is_empty(&self) -> bool {
-        self.boxes.is_empty() && self.glyphs.is_empty()
+        self.boxes.is_empty() && self.glyphs.is_empty() && self.icons.is_empty()
     }
 
     /// The layer being painted into. A list made with `default` starts
@@ -205,6 +214,16 @@ impl PaintList {
         match self.layer().batches.last_mut() {
             Some(Batch::Glyphs(range)) => range.end = index + 1,
             _ => self.layer().batches.push(Batch::Glyphs(index..index + 1)),
+        }
+    }
+
+    /// Adds one icon to the current layer.
+    fn push_icon(&mut self, icon: PlacedIcon) {
+        let index = self.icons.len() as u32;
+        self.icons.push(icon);
+        match self.layer().batches.last_mut() {
+            Some(Batch::Icons(range)) => range.end = index + 1,
+            _ => self.layer().batches.push(Batch::Icons(index..index + 1)),
         }
     }
 
@@ -326,6 +345,10 @@ impl Painter for ListPainter<'_> {
 
     fn shadow(&mut self, shadow: super::Shadow) {
         self.list.push_box(PaintBox::Shadow(shadow));
+    }
+
+    fn icon(&mut self, icon: &super::IconRun) {
+        self.list.push_icon(*icon);
     }
 
     fn begin_layer(&mut self, clip: Rect) {

@@ -3,7 +3,7 @@
 Every built-in module has a Markdown help page, generated from its descriptor, so learners can read what a module does, what each port and parameter means, and how to use it.
 
 - **Kind:** living specification.
-- **Status:** Agreed and Implemented, M1. The command (`loom modules --markdown DIR` and `--check`), the folder `docs/modules/`, the marker line, and the stale-page test were agreed in review of [#385](https://github.com/brylie/LoomDSP/pull/385). The family icon in the help overlay is Agreed at the M2.5 plan sign-off ([#944](https://github.com/brylie/LoomDSP/issues/944)).
+- **Status:** Agreed and Implemented, M1. The command (`loom modules --markdown DIR` and `--check`), the folder `docs/modules/`, the marker line, and the stale-page test were agreed in review of [#385](https://github.com/brylie/LoomDSP/pull/385). The family icon in the help overlay is Agreed at the M2.5 plan sign-off and Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) (2026-11-30).
 - **Decision behind it:** none of its own. Builds on [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (ports and parameters carry their own text) and [ADR-0018](../adr/0018-clean-room-module-development.md) (our own words).
 - **Use case and requirements:** FR-LIB-11.
 - **Issues:** [#43](https://github.com/brylie/LoomDSP/issues/43), [#388](https://github.com/brylie/LoomDSP/issues/388).
@@ -104,7 +104,7 @@ Help is a modal dialog, by the WAI-ARIA dialog pattern ([APG Dialog (Modal)](htt
 - [ ] VoiceOver reads each link by its words, and moves to it by Tab and by its own cursor (manual: on the M2 QA issue, #643).
 - [x] UI snapshots and `--dump-ui` report the open help view and its content.
 - [x] Help and examples work without access to the repository or network.
-- [ ] With M2.5: the overlay's family line shows the family's icon before the family word, and the icon adds no node (`ui.a11y_tree()` test).
+- [x] With M2.5: the overlay's family line shows the family's icon before the family word, and the icon adds no node (`ui.a11y_tree()` test).
 
 ## Out of scope
 - Text for display values is listed with each light, from its `DisplaySpec` ([port and parameter text](port-and-parameter-text.md#display-values)).

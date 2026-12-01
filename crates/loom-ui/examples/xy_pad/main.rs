@@ -353,6 +353,7 @@ impl Custom<XyApp> for PadState {
     fn paint(&self, _app: &XyApp, bounds: Rect, painter: &mut dyn TextPainter) {
         // A border, painted over the GPU drawing.
         painter.quad(Quad {
+            angle: 0.0,
             rect: bounds,
             fill: Color::TRANSPARENT,
             border: Color::rgb(0.4, 0.45, 0.55),

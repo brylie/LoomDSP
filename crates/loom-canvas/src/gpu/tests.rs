@@ -82,7 +82,7 @@ fn builds_one_instance_per_item() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(), port()],
         outputs: vec![port()],
@@ -134,7 +134,7 @@ fn a_badge_is_one_shape_with_the_markers() {
         id: 1,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: vec![],
         outputs: vec![port(), port()],
@@ -156,7 +156,7 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
         id: 1,
         title: "Saw".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: vec![port()],
         outputs: vec![port()],
@@ -198,7 +198,7 @@ fn each_zoom_draws_the_bars_for_the_text_it_hides() {
     assert_eq!(colours(geometry.bars(true, true)), vec![label, label, title]);
 }
 
-/// A transport input gets a clock mark (a ring and two hands) close up,
+/// A transport input gets a clock mark (two hands) close up,
 /// a plain dot at middle zoom, and nothing far out. Ports keep their
 /// markers, and the text bars their ranges.
 #[test]
@@ -211,7 +211,7 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
         id: 1,
         title: "LFO".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::rgb8(0x5A, 0x4A, 0x82),
+        icon: Some("modulation"),
         position: Point::ORIGIN,
         inputs,
         outputs: vec![port()],
@@ -222,14 +222,23 @@ fn a_clock_mark_shows_close_up_and_as_a_dot_at_middle_zoom() {
     let plain = build(module(vec![port(), port()]));
     let marked = build(module(vec![port(), followed]));
     assert_eq!((plain.clock_marks, plain.clock_dots), (0, 0));
-    assert_eq!((marked.clock_marks, marked.clock_dots), (3, 1));
-    assert_eq!(marked.shapes.len(), plain.shapes.len() + 4);
-    // Close up: only the mark's three shapes, a ring first.
+    assert_eq!((marked.clock_marks, marked.clock_dots), (2, 1));
+    assert_eq!(marked.shapes.len(), plain.shapes.len() + 3);
+    // Close up: only the mark's two hands, filled in the dim text, with
+    // no ring, since the ring with a hand is the Phase jack (criterion
+    // 942), and at least a mark wide.
     let close = marked.bars(false, false);
-    assert_eq!(close.len(), 3);
+    assert_eq!(close.len(), 2);
+    for hand in &marked.shapes[close.start as usize..close.end as usize] {
+        assert_eq!(hand.fill(), packed(style.surfaces.text_dim));
+        assert_eq!(hand.border_width(), 0.0, "no ring");
+        let [_, _, w, h] = hand.rect();
+        assert!(
+            w.min(h) >= loom_style::floors::MARK_WIDTH - 0.01,
+            "a hand is a mark: {w} by {h}"
+        );
+    }
     let ring = &marked.shapes[close.start as usize];
-    assert_eq!(ring.fill(), packed(Color::TRANSPARENT));
-    assert!(ring.border_width() > 0.0);
     // Middle: the dot, then the same bars as without the mark.
     let middle = marked.bars(true, false);
     assert_eq!(middle.len(), plain.bars(true, false).len() + 1);
@@ -261,7 +270,7 @@ fn a_box_text_bar_has_its_own_range() {
         id: 1,
         title: "M".into(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::ORIGIN,
         inputs: Vec::new(),
         outputs: Vec::new(),
@@ -480,7 +489,7 @@ fn the_scene_draws_patched_jacks_filled() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        accent: Color::BLACK,
+        icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![shaped(PortShape::Diamond, loom_style::SignalRole::Modulation)],
         outputs: vec![shaped(PortShape::Pill, loom_style::SignalRole::Pitch)],
@@ -535,4 +544,156 @@ fn the_scene_draws_patched_jacks_filled() {
     assert_eq!(unknown.fill()[3], 0.0);
     assert_eq!(unknown.rect()[2], style.canvas.jack.circle);
     assert_eq!(unknown.angle(), 0.0, "a circle");
+}
+
+/// Every header has the same neutral fill, whatever its family: the
+/// header's two shapes take `surfaces.header` for a Sources tile and an
+/// Interface tile alike (rule 6 of Signal colours and shapes; criterion
+/// "A tile's header is neutral").
+#[test]
+fn every_header_is_neutral() {
+    let style = loom_style::DARK;
+    let module = |id, icon| ModuleView {
+        size: None,
+        unknown: false,
+        id,
+        title: "Tile".into(),
+        hover: crate::scene::HoverText::default(),
+        icon,
+        position: Point::new(id as f32 * 300.0, 0.0),
+        inputs: vec![port()],
+        outputs: vec![port()],
+        panel: Default::default(),
+    };
+    let geometry = |icon| Geometry::build(&Scene::new(vec![module(1, icon)], Vec::new()), &style);
+    let fills = |g: &Geometry| -> Vec<[f32; 4]> {
+        g.shapes
+            .iter()
+            .filter(|shape| shape.rect()[1] == 0.0 && shape.rect()[3] <= crate::scene::HEADER)
+            .map(Shape::fill)
+            .collect()
+    };
+    let sources = fills(&geometry(Some("sources")));
+    let interface = fills(&geometry(Some("interface")));
+    assert!(!sources.is_empty(), "the header is drawn");
+    assert_eq!(sources, interface, "the same for every family");
+    assert!(sources.iter().all(|fill| *fill == packed(style.surfaces.header)));
+}
+
+/// Every icon's coverage at `side` physical pixels, with a margin of four
+/// pixels on each side, and the stroke at its width.
+fn icon_cover(icon: loom_style::Icon, side: u32, margin: u32) -> Vec<u8> {
+    let (stroke, fill) = icon;
+    loom_ui::paint::icon_coverage(
+        loom_ui::paint::VectorIcon { stroke, fill },
+        loom_style::Icons::GRID,
+        side,
+        loom_style::DARK.icons.stroke,
+        margin,
+    )
+}
+
+/// The nine family icons, the sub-patch's among them.
+fn family_icons() -> Vec<(&'static str, loom_style::Icon)> {
+    let icons = &loom_style::DARK.icons;
+    vec![
+        ("sources", icons.sources),
+        ("filters_and_effects", icons.filters_and_effects),
+        ("modulation", icons.modulation),
+        ("time_and_rhythm", icons.time_and_rhythm),
+        ("notes_and_pitch", icons.notes_and_pitch),
+        ("logic_and_math", icons.logic_and_math),
+        ("level_and_routing", icons.level_and_routing),
+        ("interface", icons.interface),
+        ("sub_patch", icons.sub_patch),
+    ]
+}
+
+/// Every icon, the triangles included, covers part of its box and nothing
+/// outside it, at 12 and 16 px (visual-system.md, How an icon is drawn).
+#[test]
+fn every_icon_covers_its_box_and_nothing_outside() {
+    let icons = &loom_style::DARK.icons;
+    let mut all = family_icons();
+    all.extend([("warning", icons.warning), ("error", icons.error)]);
+    let margin = 4;
+    for (name, icon) in all {
+        for side in [12, 16] {
+            let across = side + 2 * margin;
+            let cover = icon_cover(icon, side, margin);
+            let mut inside = 0u32;
+            for y in 0..across {
+                for x in 0..across {
+                    let value = cover[(y * across + x) as usize];
+                    let within = (margin..margin + side).contains(&x) && (margin..margin + side).contains(&y);
+                    if within {
+                        inside += u32::from(value > 0);
+                    } else {
+                        assert_eq!(value, 0, "{name} at {side} px reaches ({x}, {y})");
+                    }
+                }
+            }
+            assert!(inside > side, "{name} at {side} px covers part of its box: {inside}");
+        }
+    }
+}
+
+/// The nine family icons are told apart by shape alone: all take the one
+/// icon colour, and at 12 and 16 px no two have the same coverage, and each
+/// pair differs in at least 15% of the pixels either covers (intersection
+/// over union under 0.85; criterion 954).
+#[test]
+fn the_nine_family_icons_differ_by_shape() {
+    for side in [12, 16] {
+        let covers: Vec<_> = family_icons()
+            .into_iter()
+            .map(|(name, icon)| (name, icon_cover(icon, side, 0)))
+            .collect();
+        for (i, (a, first)) in covers.iter().enumerate() {
+            for (b, second) in &covers[i + 1..] {
+                assert_ne!(first, second, "{a} and {b} at {side} px");
+                let (mut both, mut either) = (0u32, 0u32);
+                for (p, q) in first.iter().zip(second) {
+                    both += u32::from(*p > 127 && *q > 127);
+                    either += u32::from(*p > 127 || *q > 127);
+                }
+                let iou = both as f32 / either.max(1) as f32;
+                assert!(iou < 0.85, "{a} and {b} at {side} px: {iou:.2}");
+            }
+        }
+    }
+}
+
+/// The warning's outline triangle and the error's filled one rasterise to
+/// different coverage at 12 and 16 px, and the error's mark is a hole in
+/// its fill (criterion 955; the fill is by the even-odd rule). At 1× (12
+/// and 16 px) the 1.5-unit bar is about a pixel wide and falls across two
+/// pixels, so both have under half the fill's coverage. At 2× (24 and 32
+/// px) it covers whole pixels, and its centre is empty.
+#[test]
+fn the_triangles_differ_and_the_errors_mark_is_a_hole() {
+    let icons = &loom_style::DARK.icons;
+    for side in [12u32, 16, 24, 32] {
+        let warning = icon_cover(icons.warning, side, 0);
+        let error = icon_cover(icons.error, side, 0);
+        assert_ne!(warning, error, "{side} px");
+        let filled = |cover: &[u8]| cover.iter().filter(|v| **v > 127).count();
+        assert!(filled(&error) > filled(&warning), "the error is filled at {side} px");
+        // The bar runs from y 6 to 9.5 on the 16 grid, 1.5 wide about x 8.
+        let scale = side as f32 / loom_style::Icons::GRID;
+        let at = |x: f32, y: f32| error[((y * scale) as u32 * side + (x * scale) as u32) as usize];
+        // Beside the mark, clear of the bar and the dot, inside the edge.
+        let fill = at(5.5, 11.0);
+        assert!(fill > 191, "the triangle is filled beside the mark at {side} px");
+        if side <= 16 {
+            // Both pixels the bar falls across, the fuller of the two.
+            let bar = at(7.6, 7.75).max(at(8.4, 7.75));
+            assert!(
+                u32::from(bar) * 2 < u32::from(fill),
+                "under half the fill at {side} px: {bar} of {fill}"
+            );
+        } else {
+            assert_eq!(at(8.0, 7.75), 0, "the mark's centre is empty at {side} px");
+        }
+    }
 }

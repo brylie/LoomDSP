@@ -5,7 +5,7 @@
 //! messages, and the application changes its model and the scene.
 
 use loom_style::SignalRole;
-use loom_ui_core::{Color, Point, Rect, Size, Vector};
+use loom_ui_core::{Point, Rect, Size, Vector};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -36,8 +36,6 @@ pub const BADGE_TEXT_SIZE: f32 = 7.0;
 /// assignments). One grid unit: more than a port sticks out, plus the end
 /// of the cable that runs into it.
 const BADGE_CLEARANCE: f32 = GRID;
-/// Radius of the clock mark on an input that follows the transport.
-pub const CLOCK_MARK_RADIUS: f32 = 3.5;
 /// How far right of the tile edge the clock mark's centre is. The port
 /// marker ends at [`PORT_RADIUS`], so the mark sits between it and the label.
 const CLOCK_MARK_X: f32 = 11.0;
@@ -241,6 +239,10 @@ pub enum WidgetViewKind {
     Shape {
         /// Width in panel grid units.
         width: u8,
+        /// The signal of the output it describes, whose colour its line
+        /// takes; `None` when no output is bound, and the line is dim text
+        /// (panel-widgets.md, Read-only shape preview).
+        signal: Option<SignalRole>,
     },
     /// A large button. Its gesture depends on the mode stored with its value.
     Button,
@@ -334,7 +336,7 @@ impl WidgetView {
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
             WidgetViewKind::XyScope => (6, 6),
-            WidgetViewKind::Shape { width } => (*width, 5),
+            WidgetViewKind::Shape { width, .. } => (*width, 5),
             WidgetViewKind::Toggle | WidgetViewKind::Light => (3, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Radio { options } => (6, options.len() as u8 + 1),
@@ -445,8 +447,10 @@ pub struct ModuleView {
     /// Shown when the pointer rests on the header: the module's family
     /// and description, and its type ID as the name (ADR-0029).
     pub hover: HoverText,
-    /// Header colour, usually by module category.
-    pub accent: Color,
+    /// The name of the icon on its header (`loom_style::Style::icon`): its
+    /// family's, or `sub_patch`. `None` for a tile with no family, such as
+    /// an empty slot or an unknown module (visual-system.md, Family icons).
+    pub icon: Option<&'static str>,
     /// Top-left corner in world coordinates.
     pub position: Point,
     /// Optional tile dimensions in grid units for growable panels.

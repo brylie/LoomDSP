@@ -208,6 +208,7 @@ impl PaintPlan {
                                                 rect.x -= target.origin.x;
                                                 rect.y -= target.origin.y;
                                                 Shape::new(rect, quad.radius, quad.fill, quad.border, quad.border_width)
+                                                    .turned(quad.angle)
                                             }
                                             PaintBox::Segment(segment) => Shape::segment(segment, target.origin),
                                             PaintBox::Shadow(shadow) => {
@@ -230,6 +231,27 @@ impl PaintPlan {
                                 match atlas.place(glyph, face, clip, origin, target.scale) {
                                     Ok(Some(quad)) => plan.glyphs.push(quad),
                                     Ok(None) => {}
+                                    Err(Full) if atlas.grow() => continue 'frame,
+                                    Err(Full) => {
+                                        atlas.skipped += 1;
+                                        plan.skipped += 1;
+                                    }
+                                }
+                            }
+                            Draw::Glyphs(start..plan.glyphs.len() as u32)
+                        }
+                        Batch::Icons(range) => {
+                            let start = plan.glyphs.len() as u32;
+                            for icon in &list.icons[range.start as usize..range.end as usize] {
+                                let Some(clip) = icon.clip.intersection(layer.clip) else {
+                                    continue;
+                                };
+                                let before = atlas.skipped;
+                                match atlas.place_icon(icon, clip, origin, target.scale) {
+                                    Ok(Some(quad)) => plan.glyphs.push(quad),
+                                    // An icon too large to hold is counted
+                                    // by the atlas; the frame counts it too.
+                                    Ok(None) => plan.skipped += atlas.skipped - before,
                                     Err(Full) if atlas.grow() => continue 'frame,
                                     Err(Full) => {
                                         atlas.skipped += 1;
