@@ -2,6 +2,8 @@
 
 The navigator compared the design board (the Design canvas, boards SvfTile, SvfSpec, Anatomy, Main, FaceSpec, Faces, Knob, Envelope, Phase, Arithmetic, JacksIcons, ColorRoles, Reference, Answers) with the Agreed specification on 2026-12-01. These are the places where a board draws something the spec does not say, or says differently. Each has the navigator's recommendation. Please answer by number; "as recommended" is a fine answer.
 
+**Answered 2026-12-01:** the answers are in `docs/plans/942.md`, section 3, "Round G answers".
+
 Rounds D, E, and F are in `docs/plans/942.md`, section 3. Issues #942, #943, #948, and #944 are built. These questions block #945 (G1 to G7), #946 (G8 to G17), and #947 (G18 to G26).
 
 ## #945: the tile's anatomy
