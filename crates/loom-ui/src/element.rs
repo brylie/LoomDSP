@@ -906,10 +906,15 @@ impl Element {
     /// beside the word it stands for, which a screen reader reads, so the
     /// icon is decorative, as WAI-ARIA's `presentation` role makes an image
     /// whose meaning the text beside it already gives.
+    ///
+    /// A tight row cannot shrink it: the icon is rasterised from its width,
+    /// so it keeps its size as its least.
     pub fn icon(look: IconLook, size: f32) -> Self {
         Self::new(Kind::Icon(look), Vec::new())
             .width(Length::Fixed(size))
             .height(Length::Fixed(size))
+            .min_width(size)
+            .min_height(size)
     }
 
     /// A fixed box `width` by `height` logical pixels in which `quads` are
@@ -917,10 +922,13 @@ impl Element {
     /// says: a mark the host draws from its own shapes, such as a jack
     /// (ui-layer.md, section 8, rule 11). It has no node: the words beside
     /// it say what it shows.
+    /// Like an icon, a tight row cannot shrink it.
     pub fn drawing(quads: Vec<crate::paint::Quad>, width: f32, height: f32) -> Self {
         Self::new(Kind::Drawing(quads), Vec::new())
             .width(Length::Fixed(width))
             .height(Length::Fixed(height))
+            .min_width(width)
+            .min_height(height)
     }
 
     /// A drawn mark, `size` square.

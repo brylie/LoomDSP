@@ -1001,6 +1001,47 @@ fn an_icon_element_paints_its_icon_in_its_square() {
     );
 }
 
+/// A row too narrow for its icon and its words shrinks the words, never
+/// the icon or a drawing: both are rasterised from their width, so they
+/// keep their size as their least.
+#[test]
+fn a_tight_row_keeps_an_icon_and_a_drawing_at_their_size() {
+    let look = crate::IconLook {
+        icon: crate::paint::VectorIcon {
+            stroke: "M2 8H14",
+            fill: "",
+        },
+        grid: 16.0,
+        stroke: 1.5,
+        colour: Color::rgb(0.8, 0.8, 0.8),
+    };
+    let mark = crate::paint::Quad::filled(rect(0.0, 0.0, 12.0, 12.0), Color::WHITE, 1.0);
+    let words = "Filters and effects, a long family word that cannot fit";
+    let row = Element::row([
+        Element::icon(look, 12.0).key("icon"),
+        Element::drawing(vec![mark], 12.0, 12.0).key("jack"),
+        Element::text(words, STYLE),
+    ])
+    .width(Length::Fixed(30.0));
+    let painted = painted(row, Point::ORIGIN);
+    let run = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Icon(run) => Some(*run),
+            _ => None,
+        })
+        .expect("the icon is painted");
+    assert_eq!(run.rect.size(), Size::new(12.0, 12.0));
+    let quad = painted
+        .iter()
+        .find_map(|piece| match piece {
+            Painted::Quad(quad) if quad.fill == Color::WHITE => Some(*quad),
+            _ => None,
+        })
+        .expect("the drawing is painted");
+    assert_eq!(quad.rect, rect(12.0, 0.0, 12.0, 12.0));
+}
+
 /// A drawing paints the host's boxes from its own top left corner, each
 /// turned as it says, and has no node.
 #[test]

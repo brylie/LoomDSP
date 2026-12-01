@@ -34,6 +34,7 @@ use loom_ui_core::{Color, Point, Rect, Size};
 mod atlas;
 #[cfg(feature = "gpu")]
 mod gpu;
+mod icon;
 mod list;
 #[cfg(feature = "gpu")]
 mod plan;
@@ -41,9 +42,9 @@ mod plan;
 pub mod testing;
 mod typesetter;
 
-pub use atlas::icon_coverage;
 #[cfg(feature = "gpu")]
 pub use gpu::{INSTANCE_ATTRIBUTES, InstanceBuffer, PaintCounts, PaintRenderer, SHAPE_ATTRIBUTES};
+pub use icon::{MAX_ICON_SIDE, icon_coverage};
 pub use list::{ListPainter, PaintList};
 #[cfg(feature = "gpu")]
 pub(crate) use plan::scissor;
@@ -306,11 +307,9 @@ pub trait Painter {
     fn segment(&mut self, segment: Segment);
     /// Paints one soft shadow.
     fn shadow(&mut self, shadow: Shadow);
-    /// Paints one icon. The default paints nothing, for a painter that
-    /// draws no icons.
-    fn icon(&mut self, icon: &IconRun) {
-        let _ = icon;
-    }
+    /// Paints one icon. Every painter says what it does with one, so a
+    /// new painter cannot drop icons without saying so.
+    fn icon(&mut self, icon: &IconRun);
     /// Starts a layer: everything until [`end_layer`](Self::end_layer) is
     /// over everything painted before, text included, and is cut to
     /// `clip`. A floating part uses it, so its box covers the text under

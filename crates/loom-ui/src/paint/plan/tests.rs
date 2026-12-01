@@ -279,3 +279,88 @@ fn a_turned_quad_keeps_its_angle() {
     let plan = PaintPlan::build(&list, &mut atlas, target(1.0));
     assert_eq!(plan.boxes[0].angle(), std::f32::consts::FRAC_PI_4);
 }
+
+/// An icon run with `rect` and `stroke`, a horizontal line across its
+/// middle, in white.
+fn line_icon(rect: Rect, stroke: f32) -> crate::paint::IconRun {
+    crate::paint::IconRun {
+        icon: crate::paint::VectorIcon {
+            stroke: "M2 8H14",
+            fill: "",
+        },
+        grid: 16.0,
+        rect,
+        stroke,
+        colour: Color::WHITE,
+        clip: BOUNDS,
+    }
+}
+
+/// The plan for one icon at `scale`, with the atlas it placed it in.
+fn plan_icon(icon: &crate::paint::IconRun, scale: f32) -> (PaintPlan, Atlas) {
+    let mut list = PaintList::new(BOUNDS);
+    {
+        let text = RefCell::new(Typesetter::new());
+        ListPainter::new(&text, &mut list).icon(icon);
+    }
+    let mut atlas = Atlas::new(crate::paint::atlas::MAX_SIZE);
+    let plan = PaintPlan::build(&list, &mut atlas, target(scale));
+    (plan, atlas)
+}
+
+/// An icon's stroke is its width in logical pixels at every display
+/// scale: the image uploaded for a 1.5 px line covers about 1.5 physical
+/// pixels down a column at scale 1 and about 3 at scale 2.
+#[test]
+fn an_icons_stroke_grows_with_the_display_scale() {
+    let icon = line_icon(Rect::new(Point::new(120.0, 60.0), Size::new(16.0, 16.0)), 1.5);
+    for (scale, want) in [(1.0, 1.5), (2.0, 3.0)] {
+        let (plan, atlas) = plan_icon(&icon, scale);
+        assert_eq!(plan.glyphs.len(), 1);
+        let side = (16.0 * scale) as u32;
+        let upload = atlas
+            .uploads
+            .iter()
+            .find(|u| u.width == side && u.height == side)
+            .expect("the icon's image");
+        let column: u32 = (0..side)
+            .map(|y| u32::from(upload.data[(y * side + side / 2) as usize]))
+            .sum();
+        let width = column as f32 / 255.0;
+        assert!((width - want).abs() < 0.25, "scale {scale}: {width}");
+    }
+}
+
+/// An icon with no sound place, scale, or stroke draws nothing and
+/// allocates nothing; one larger than an icon may be is left out and
+/// counted before its square is allocated.
+#[test]
+fn an_icon_with_no_sound_size_draws_nothing() {
+    let at = Rect::new(Point::new(120.0, 60.0), Size::new(16.0, 16.0));
+    let unsound = [
+        (
+            line_icon(Rect::new(Point::new(f32::NAN, 60.0), Size::new(16.0, 16.0)), 1.5),
+            1.0,
+        ),
+        (
+            line_icon(Rect::new(Point::new(120.0, 60.0), Size::new(f32::INFINITY, 16.0)), 1.5),
+            1.0,
+        ),
+        (line_icon(at, f32::NAN), 1.0),
+        (line_icon(at, 1.5), 0.0),
+        (line_icon(at, 1.5), f32::INFINITY),
+        (line_icon(at, 1.5), f32::NAN),
+    ];
+    for (icon, scale) in unsound {
+        let mut atlas = Atlas::new(crate::paint::atlas::MAX_SIZE);
+        let placed = atlas.place_icon(&icon, BOUNDS, Point::ORIGIN, scale);
+        assert_eq!(placed, Ok(None), "{icon:?} at {scale}");
+        assert!(atlas.uploads.is_empty());
+        assert_eq!(atlas.len(), 0);
+    }
+    let huge = line_icon(Rect::new(Point::new(120.0, 60.0), Size::new(1e9, 1e9)), 1.5);
+    let (plan, atlas) = plan_icon(&huge, 2.0);
+    assert!(plan.glyphs.is_empty());
+    assert!(atlas.uploads.is_empty(), "no square allocated");
+    assert_eq!(plan.skipped, 1, "the frame counts it");
+}

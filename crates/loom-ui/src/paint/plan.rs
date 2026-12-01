@@ -246,9 +246,12 @@ impl PaintPlan {
                                 let Some(clip) = icon.clip.intersection(layer.clip) else {
                                     continue;
                                 };
+                                let before = atlas.skipped;
                                 match atlas.place_icon(icon, clip, origin, target.scale) {
                                     Ok(Some(quad)) => plan.glyphs.push(quad),
-                                    Ok(None) => {}
+                                    // An icon too large to hold is counted
+                                    // by the atlas; the frame counts it too.
+                                    Ok(None) => plan.skipped += atlas.skipped - before,
                                     Err(Full) if atlas.grow() => continue 'frame,
                                     Err(Full) => {
                                         atlas.skipped += 1;

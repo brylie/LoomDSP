@@ -184,7 +184,7 @@ impl PaintList {
 
     /// True when nothing was painted.
     pub fn is_empty(&self) -> bool {
-        self.boxes.is_empty() && self.glyphs.is_empty()
+        self.boxes.is_empty() && self.glyphs.is_empty() && self.icons.is_empty()
     }
 
     /// The layer being painted into. A list made with `default` starts

@@ -314,7 +314,26 @@ impl Atlas {
         origin: Point,
         scale: f32,
     ) -> Result<Option<GlyphQuad>, Full> {
+        // Nothing sound to draw: a place or a scale that is not a finite
+        // number, or a stroke that is not one.
+        let finite = [
+            icon.rect.x,
+            icon.rect.y,
+            icon.rect.width,
+            icon.rect.height,
+            icon.stroke,
+            icon.grid,
+        ];
+        if !(scale.is_finite() && scale > 0.0) || finite.iter().any(|value| !value.is_finite()) {
+            return Ok(None);
+        }
         let side = (icon.rect.width * scale).round().max(1.0);
+        // An icon larger than a page could hold, or than an icon may be,
+        // is left out and counted, before its square is allocated.
+        if side > (self.max.saturating_sub(2 * PAD)).min(super::MAX_ICON_SIDE) as f32 {
+            self.skipped += 1;
+            return Ok(None);
+        }
         let key = Key::Icon(IconKey {
             icon: icon.icon,
             grid: icon.grid.to_bits(),
@@ -486,63 +505,8 @@ pub(crate) fn rasterise_icon(icon: super::VectorIcon, grid: f32, side: u32, stro
     image.content = Content::Mask;
     image.placement.width = side;
     image.placement.height = side;
-    image.data = icon_coverage(icon, grid, side, stroke, 0);
+    image.data = super::icon::icon_coverage(icon, grid, side, stroke, 0);
     image
-}
-
-/// An icon's coverage, row by row, `side` physical pixels square inside
-/// `margin` empty pixels on every side: a canvas `side + 2 * margin`
-/// across. A host's test reads it to check an icon's drawing; the atlas
-/// uses it with no margin.
-pub fn icon_coverage(icon: super::VectorIcon, grid: f32, side: u32, stroke: f32, margin: u32) -> Vec<u8> {
-    use swash::zeno::{Cap, Fill, Join, Mask, Stroke};
-    let across = side + 2 * margin;
-    let scale = side as f32 / grid;
-    let transform = Some(Transform::scale(scale, scale).then_translate(margin as f32, margin as f32));
-    let mut data = vec![0u8; (across * across) as usize];
-    let mut lay = |cover: Vec<u8>, placement: swash::zeno::Placement| {
-        // Lay the mask into the canvas at its place, keeping the larger
-        // coverage where the stroke and the fill meet.
-        for row in 0..placement.height as i32 {
-            let y = placement.top + row;
-            if !(0..across as i32).contains(&y) {
-                continue;
-            }
-            for col in 0..placement.width as i32 {
-                let x = placement.left + col;
-                if !(0..across as i32).contains(&x) {
-                    continue;
-                }
-                let at = (y as u32 * across + x as u32) as usize;
-                let from = (row as u32 * placement.width + col as u32) as usize;
-                data[at] = data[at].max(cover[from]);
-            }
-        }
-    };
-    if !icon.fill.is_empty() {
-        let (cover, placement) = Mask::new(icon.fill)
-            .style(Fill::EvenOdd)
-            .format(Format::Alpha)
-            .transform(transform)
-            .size(across, across)
-            .render();
-        lay(cover, placement);
-    }
-    if !icon.stroke.is_empty() {
-        // The stroke is drawn in the path's own units and scaled with it,
-        // so its width is given in those units: `stroke` physical pixels
-        // at every size.
-        let mut style = Stroke::new(stroke / scale);
-        style.cap(Cap::Round).join(Join::Round);
-        let (cover, placement) = Mask::new(icon.stroke)
-            .style(style)
-            .format(Format::Alpha)
-            .transform(transform)
-            .size(across, across)
-            .render();
-        lay(cover, placement);
-    }
-    data
 }
 
 /// Turns straight RGBA into premultiplied RGBA, as the colour page holds.
