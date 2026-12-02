@@ -100,8 +100,8 @@ pub struct GpuFrame<'a> {
     /// True for a capture rather than a frame shown.
     pub capture: bool,
     /// The host's clock, with which [`Panels::prepare_gpu`] times each
-    /// element's prepare and hands the time to its next [`Moment`]'s
-    /// `frame` (crate::Moment). The window's shell gives one
+    /// element's prepare and hands the time to its next [`Moment`](crate::Moment)'s
+    /// `frame`. The window's shell gives one
     /// ([`shell::Frame::clock`](crate::shell::Frame)); a capture or a host
     /// that measures nothing gives `None`. The runtime never reads a clock
     /// of its own.

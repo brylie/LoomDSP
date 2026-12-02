@@ -69,7 +69,7 @@ fn hz_rounded(hz: f32) -> f32 {
     (hz / step).round() * step
 }
 
-/// [`format`] with the precision the value's size gives, in the
+/// [`format()`] with the precision the value's size gives, in the
 /// parameter's own unit: what a value field shows for typing, so the
 /// text a player edits is the value, not its rounding.
 pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
