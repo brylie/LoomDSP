@@ -29,6 +29,7 @@ fn module() -> ModuleView {
     ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id: 1,
         title: "Filter".into(),
         hover: crate::scene::HoverText::default(),
@@ -218,7 +219,7 @@ fn port_labels_sit_on_their_rows_beside_their_ports() {
         assert_eq!(item.anchor.y, at.y, "{} on its port's row", item.content);
         let text = item.bounds();
         assert!(
-            text.width <= module.label_width() + 1e-3,
+            text.width <= module.label_width(port.output, port.index) + 1e-3,
             "{} fits its column",
             item.content
         );
@@ -311,16 +312,20 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
             .unwrap()
     }
     let (before, after) = (label(&plain, 1), label(&marked, 1));
-    assert_eq!(after.anchor.x, before.anchor.x + CLOCK_MARK_SPACE);
+    assert_eq!(
+        after.anchor.x,
+        before.anchor.x + loom_style::DARK.canvas.clock_mark.space
+    );
     assert_eq!(after.anchor.x + after.width, before.anchor.x + before.width);
     // The mark's reach, from the `canvas.clock_mark` tokens: its short
-    // hand to the right, half a hand to the left, and its dot at middle
-    // zoom either way. It sits clear of both the jack and the label.
+    // hand to the right and half a hand to the left. It sits clear of both
+    // the jack's activity ring and the label.
     let tokens = &loom_style::DARK.canvas.clock_mark;
-    let (right, left) = (tokens.short.max(tokens.dot), (tokens.hand * 0.5).max(tokens.dot));
+    let (right, left) = (tokens.short, tokens.hand * 0.5);
     let mark = marked.clock_mark_centre(1).unwrap();
+    let ring = loom_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
     assert!(mark.x + right < after.bounds().x);
-    assert!(mark.x - left > marked.input_position(1).x + crate::scene::PORT_RADIUS);
+    assert!(mark.x - left > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.
     assert_eq!(label(&marked, 0), label(&plain, 0));
     assert_eq!(marked.clock_mark_centre(0), None);
@@ -343,4 +348,70 @@ fn a_number_box_holds_a_tempo_whole() {
     assert!(number_box(rect, &loom_style::DARK).contains(anchor));
     assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
     assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect, &loom_style::DARK), None);
+}
+
+/// The header is the icon, the name, and POLY at the right, with no family
+/// word. When room is short, POLY goes first; only then is the name cut
+/// (round G, G3).
+#[test]
+fn the_header_drops_poly_before_it_cuts_the_name() {
+    let kinds = |m: &ModuleView| -> Vec<(TextKind, String)> {
+        items(m)
+            .into_iter()
+            .filter(|item| matches!(item.kind, TextKind::Title | TextKind::Badge))
+            .map(|item| (item.kind, item.content.into_owned()))
+            .collect()
+    };
+    let mut mono = module();
+    mono.icon = Some("filters");
+    assert_eq!(kinds(&mono), [(TextKind::Title, "Filter".to_string())]);
+    let mut poly = mono.clone();
+    poly.voices = 4;
+    assert_eq!(
+        kinds(&poly),
+        [
+            (TextKind::Title, "Filter".to_string()),
+            (TextKind::Badge, POLY.to_string())
+        ]
+    );
+    let badge = items(&poly).into_iter().find(|i| i.kind == TextKind::Badge).unwrap();
+    assert_eq!(badge.align, Align::Right);
+    assert_eq!(badge.size, loom_style::DARK.canvas.text.badge);
+    assert!(badge.bounds().x + badge.bounds().width <= poly.bounds().x + poly.width());
+    // On the narrowest tile, a name that leaves no room for the badge
+    // keeps whole, and the badge goes.
+    poly.panel.width = crate::scene::MIN_COLUMNS;
+    poly.panel.widgets.clear();
+    poly.title = "Filterbank Eleven".into();
+    assert_eq!(kinds(&poly), [(TextKind::Title, "Filterbank Eleven".to_string())]);
+    // A name too long for the header is cut with "…", with no badge.
+    poly.title = "A very long module name indeed".into();
+    let cut = kinds(&poly);
+    assert_eq!(cut.len(), 1);
+    assert!(cut[0].1.ends_with('…'), "{cut:?}");
+}
+
+/// Port labels, captions, a knob's value in place of its caption, options,
+/// and box values are all set at `canvas.text.label`, 11 at 100% zoom; the
+/// title at `canvas.text.title` and a badge at `canvas.text.badge`
+/// (visual-system.md, Module anatomy).
+#[test]
+fn every_tile_text_takes_its_token_size() {
+    let mut m = module();
+    m.voices = 2;
+    m.panel.width = 20;
+    let text = &loom_style::DARK.canvas.text;
+    for item in items(&m) {
+        let want = match item.kind {
+            TextKind::Title => text.title,
+            TextKind::Badge => text.badge,
+            _ => text.label,
+        };
+        assert_eq!(item.size, want, "{:?}", item.kind);
+        let replaced = item.caption_replacement(&m, &loom_style::DARK, Some((0, "1.2 kHz")), None);
+        if replaced.is_some() {
+            assert_eq!(item.size, text.label);
+        }
+    }
+    assert_eq!(text.label, loom_style::DARK.type_scale.small);
 }

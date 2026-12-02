@@ -22,8 +22,22 @@ pub enum Weight {
     /// The interface font as it is.
     #[default]
     Regular,
+    /// A little heavier than regular, 500: small text on the canvas, which
+    /// reads better a little heavier (visual-system.md, Module anatomy).
+    Medium,
     /// Bold, for a label that must stand apart from the line under it.
     Bold,
+}
+
+impl Weight {
+    /// The weight on the usual scale of 1 to 1000: 400, 500, or 700.
+    pub const fn value(self) -> f32 {
+        match self {
+            Self::Regular => 400.0,
+            Self::Medium => 500.0,
+            Self::Bold => 700.0,
+        }
+    }
 }
 
 /// How a piece of text is set, for drawing and for measuring. Every run is

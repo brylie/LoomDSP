@@ -69,8 +69,8 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | Delete modules | Select them and press Delete or Backspace. |
 | Add a module | Press **A** with the pointer over the canvas, or double-click empty canvas. Type part of a name, ID, category, or family, pick with the arrow keys, and press Enter. Try **Amplifier** for a VCA, **SVF** or **Ladder** for a filter, and **Envelope** for an ADSR. The module appears where the pointer was. **Add module** in the toolbar does the same at the centre of the canvas. Escape closes the browser. |
 | Pan | Right-drag, or scroll with two fingers on a trackpad. |
-| Zoom | Mouse wheel, or Cmd/Ctrl and scroll on a trackpad. With the pointer over the canvas, Cmd/Ctrl+0 goes back to 100%, keeping the point under the pointer in place. |
-| Show the whole patch | Press F or Home. |
+| Zoom | Mouse wheel, or Cmd/Ctrl and scroll on a trackpad. From the keyboard, Cmd/Ctrl+= (or +) zooms in and Cmd/Ctrl+- zooms out one step, and Cmd/Ctrl+0 goes to 100%. The keys work wherever the pointer is while the canvas holds the keys, and from a focused toolbar button. Over the canvas, the point under the pointer stays in place; otherwise the selected module does. |
+| Show the whole patch | Press F or Home. It fits every module in view, never zooming in past the zoom a patch opens at. |
 
 Patching takes effect while audio plays. The engine switches the graph between buffers and fades changes where it can. The bottom bar shows load and dropouts. See [live patching](../design/live-patching.md) for the rules.
 
@@ -93,7 +93,7 @@ Any output can connect to any input. The colour, shape, and range help you choos
 - **A dashed signal cable** marks a one-sample delay inserted to break feedback. You can choose the break yourself with **1-Sample Delay**. See [feedback loops](../learn/feedback-loops.md).
 - **A clock mark** identifies a Transport default on an unpatched input. Hover the port to see its default. For example, Euclidean Rhythm in Phase mode follows the bar phase with no cable. An oscillator's Phase input uses the oscillator's own phase by default. See [normals](../learn/normals.md).
 - **A voice bundle** carries several voices on one cable. Hover an output to see its voice count. **Voice Merge** can sum those voices for a scope or an audio path.
-- **Zoomed out,** tiles hide their text so large patches stay readable and fast.
+- **Zoomed far out,** a tile shows only its header and its jacks, so a large patch stays readable and fast. The module you have selected by keyboard keeps everything. Zoom back in, or press Cmd/Ctrl+0, to read the labels and turn the controls.
 
 ## Editing parameters
 

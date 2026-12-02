@@ -10,6 +10,7 @@ fn scene() -> Scene {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
@@ -48,8 +49,8 @@ fn at_zoom(model: &CanvasModel<'_>, zoom: f32) -> CanvasInput {
     CanvasInput::still(model, still, Instant::now())
 }
 
-/// A frame carries the camera and the cable opacity, and draws controls
-/// close up and at the middle zoom but not far out.
+/// A frame carries the camera and the cable opacity, and draws controls at
+/// Full and Reduced but not at the header-and-jacks step.
 #[test]
 fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let scene = scene();
@@ -65,13 +66,13 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     assert!(close.traces.is_none(), "the model has no traces");
     assert!(close.bars.is_empty(), "text is drawn, so no bars stand in for it");
 
-    let middle = at_zoom(&model, 0.7).frame(&model, size, &FrameCache::default());
-    assert!(middle.controls.is_some());
-    assert!(!middle.bars.is_empty(), "bars stand in for the labels");
+    let reduced = at_zoom(&model, 0.7).frame(&model, size, &FrameCache::default());
+    assert!(reduced.controls.is_some());
+    assert!(reduced.bars.is_empty(), "labels are still drawn as text");
 
     let far = at_zoom(&model, 0.2).frame(&model, size, &FrameCache::default());
     assert!(far.controls.is_none());
-    assert!(far.bars.end > middle.bars.end, "a bar stands in for the title too");
+    assert!(!far.bars.is_empty(), "a bar stands in for the title");
 }
 
 /// With the same cache, a second frame reuses the scene's shapes and the
@@ -170,7 +171,7 @@ fn traces_rebuild_on_a_new_trace_and_on_a_change_of_detail() {
         "a zoom at the same detail keeps the traces"
     );
 
-    let middle = frame(&traces, 0.7).traces.expect("a flat line at the middle zoom");
+    let middle = frame(&traces, 0.7).traces.expect("a flat line at the Reduced step");
     assert!(!Arc::ptr_eq(&close, &middle), "the flat line is other data");
     assert!(frame(&traces, 0.2).traces.is_none(), "not drawn far out");
 
@@ -213,6 +214,7 @@ fn restyle_scene() -> Scene {
     let tile = |id: u32, x: f32, kind| ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: "Tile".into(),
         hover: HoverText::default(),
@@ -357,4 +359,70 @@ fn the_scene_holds_roles_not_colours() {
         (cable.signal_from, cable.signal_to),
         (loom_style::SignalRole::Audio, loom_style::SignalRole::Audio)
     );
+}
+
+/// Whether two frames hold the same built data.
+fn same<T>(a: &Option<Arc<T>>, b: &Option<Arc<T>>) -> bool {
+    Arc::ptr_eq(a.as_ref().unwrap(), b.as_ref().unwrap())
+}
+
+/// Two tiles, each with one knob, side by side.
+fn two_tiles() -> Scene {
+    let one = scene().modules()[0].clone();
+    let two = ModuleView {
+        id: 2,
+        position: Point::new(400.0, 0.0),
+        ..one.clone()
+    };
+    Scene::new(vec![one, two], Vec::new())
+}
+
+/// Every cache whose content depends on the step keys on the step and on
+/// the focused tile (visual-system.md, Level of detail): a focus move at
+/// Reduced rebuilds the traces, where the newly focused tile draws in
+/// full, and not the controls, which draw the same at Full and Reduced. At
+/// the header-and-jacks step it rebuilds the controls, which only the
+/// focused tile draws, and the title bars, which it leaves out. A second
+/// frame with nothing changed rebuilds nothing.
+#[test]
+fn a_focus_move_rebuilds_only_what_its_step_draws() {
+    let scene = two_tiles();
+    let none = BTreeSet::new();
+    let traces = crate::ScopeTraces::default();
+    let size = Size::new(800.0, 600.0);
+    let frame = |focused: u32, zoom: f32, cache: &FrameCache| {
+        let model = CanvasModel::new(&scene, &none)
+            .traces(&traces)
+            .focused_tile(Some(focused));
+        at_zoom(&model, zoom).frame(&model, size, cache)
+    };
+
+    let cache = FrameCache::default();
+    let first = frame(1, 0.7, &cache);
+    let moved = frame(2, 0.7, &cache);
+    assert!(same(&first.controls, &moved.controls), "Reduced: the controls stay");
+    assert!(!same(&first.traces, &moved.traces), "Reduced: the traces rebuild");
+    let again = frame(2, 0.7, &cache);
+    assert!(same(&moved.controls, &again.controls) && same(&moved.traces, &again.traces));
+
+    let cache = FrameCache::default();
+    let first = frame(1, 0.3, &cache);
+    let moved = frame(2, 0.3, &cache);
+    assert!(!same(&first.controls, &moved.controls), "far out: the controls rebuild");
+    assert_ne!(
+        first.bars, moved.bars,
+        "far out: the title bars leave the focused tile out"
+    );
+    let again = frame(2, 0.3, &cache);
+    assert!(same(&moved.controls, &again.controls) && same(&moved.traces, &again.traces));
+    assert!(Arc::ptr_eq(&moved.geometry, &again.geometry));
+    // Only the focused tile draws its knob far out.
+    // An arc's first number is its centre's x.
+    let knob_at = |frame: &CanvasFrame| {
+        let arcs = &frame.controls.as_ref().unwrap().arcs;
+        arcs.first()
+            .map(|arc| bytemuck::cast_slice::<_, f32>(std::slice::from_ref(arc))[0])
+    };
+    assert!(knob_at(&moved).is_some_and(|x| x > 400.0), "tile 2's knob");
+    assert!(knob_at(&first).is_some_and(|x| x < 400.0), "tile 1's knob");
 }

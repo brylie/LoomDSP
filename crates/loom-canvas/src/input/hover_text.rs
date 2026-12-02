@@ -58,9 +58,13 @@ impl CanvasModel<'_> {
             Some(Hit::Module(id)) => state
                 .cursor
                 .and_then(|world| {
+                    // A light or meter is not drawn at the header-and-jacks
+                    // step, but on the focused tile, so it shows no hover
+                    // text there, as it takes no press (handle.rs).
                     let display = self
                         .scene
                         .module(id)
+                        .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
                         .and_then(|m| m.display_at(world))
                         .filter(|&widget| self.has_hover_text(id, widget))
                         .map(|widget| HoverTarget::Control(id, widget));
@@ -105,13 +109,13 @@ impl CanvasModel<'_> {
     /// so it is checked first, as `press` does: there a press drags depth,
     /// and the cursor says so (modulation.md, Arc drag).
     pub(super) fn hover_interaction(&self, state: &CanvasInput) -> Cursor {
-        if state.cursor.is_some_and(|point| self.resize_at(point).is_some()) {
+        if state.cursor.is_some_and(|point| self.resize_at(state, point).is_some()) {
             return Cursor::ResizeDiagonal;
         }
         let on_range = state
             .hover
             .zip(state.cursor)
-            .and_then(|(hit, world)| self.depth_drag_at(&hit, world));
+            .and_then(|(hit, world)| self.depth_drag_at(state, &hit, world));
         if let Some((module, widget, part)) = on_range {
             if matches!(self.widget_kind(module, widget), Some(WidgetViewKind::XyPad { .. })) {
                 return drag_cursor(&ValueDrag::xy_axis(
@@ -177,9 +181,11 @@ impl CanvasModel<'_> {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
                 let at = self.scene.port_position(port)?;
+                // The jack's size is layout, from the one definition.
+                let (width, height) = loom_style::DARK.jack_size(view.shape);
                 let marker = Rect::new(
-                    Point::new(at.x - PORT_RADIUS, at.y - PORT_RADIUS),
-                    Size::new(2.0 * PORT_RADIUS, 2.0 * PORT_RADIUS),
+                    Point::new(at.x - width * 0.5, at.y - height * 0.5),
+                    Size::new(width, height),
                 );
                 // An output's hover text goes above its badge too, so it
                 // does not cover the count (#249).

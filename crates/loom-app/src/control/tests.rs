@@ -1381,8 +1381,7 @@ fn a_script_drags_a_range_arc() {
     };
     let resonance = |ui: &crate::ui_test::Ui| ui.app().session.controller.graph().node(ModuleId(4)).unwrap().params[1];
     let (before, value) = (depth(&ui), resonance(&ui));
-    // On the ring beside the knob: its centre is a grid step below the
-    // top of its cell, and the ring is about 12 units out.
+    // On the depth ring beside the knob.
     let index = ui
         .app()
         .session
@@ -1408,7 +1407,8 @@ fn a_script_drags_a_range_arc() {
         .unwrap();
     assert_eq!(index, 1);
     let rect = ui.app().session.scene.module(4).unwrap().widget_bounds(widget).unwrap();
-    let ring = Point::new(rect.center_x() + 12.0, rect.y + loom_canvas::GRID - 1.0);
+    let (centre, radius) = loom_canvas::knob_range_ring(rect, &loom_style::DARK);
+    let ring = Point::new(centre.x + radius, centre.y);
     let from = ui.canvas().to_window(ring);
     let line = format!(
         r#"{{"cmd": "drag", "from": [{}, {}], "to": [{}, {}], "steps": 6, "modifiers": ["shift"]}}"#,

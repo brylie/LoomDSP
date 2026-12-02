@@ -1,5 +1,7 @@
-//! The canvas's own marks, and the factors of the colours it mixes from
-//! other tokens. Its metrics join with #943 and #945.
+//! The canvas's own marks and metrics, and the factors of the colours it
+//! mixes from other tokens.
+
+use super::chrome::Shadow;
 
 crate::group! {
     /// The canvas's own marks and mixes.
@@ -22,8 +24,9 @@ crate::group! {
         part_focus: Colour,
         /// The grip that resizes a tile.
         grip: Colour,
-        /// The ring round the port under the pointer.
-        port_hover: Colour,
+        /// A port label at rest. Hover and focus raise it to
+        /// `surfaces.text` (visual-system.md, Jacks).
+        port_label: Colour,
         /// How far cables out of focus dim: their opacity.
         cable_dim: Ratio,
         /// The opacity of the tile-coloured veil over a control out of use.
@@ -47,8 +50,9 @@ crate::group! {
         jack: (Jack),
         /// The activity ring round a jack carrying signal.
         ring: (Ring),
-        /// The ring round the port under the pointer, outside the activity
-        /// ring (until #945 moves hover to the port's row).
+        /// The ring round the port under the pointer at the header-and-jacks
+        /// step, where the row is not drawn, outside where the activity
+        /// ring sits.
         hover_ring: (Ring),
         /// A selected tile's or cable's edge.
         selection: (Selection),
@@ -89,6 +93,29 @@ crate::group! {
         header_pad: Spacing,
         /// The room between a header's icon and the module name.
         header_icon_gap: Spacing,
+        /// The tile's grid, rows, and body (visual-system.md, Module
+        /// anatomy).
+        tile: (Tile),
+        /// The text on a tile, at 100% zoom.
+        text: (CanvasText),
+        /// The hover outline round a port's row.
+        row_hover: (RowHover),
+        /// The corner radius of the focus ring round a port's row.
+        row_focus_radius: Radius,
+        /// The room between the inner edge of a port row's focus ring and
+        /// its label's start (visual-system.md, Jacks).
+        label_inset: Spacing,
+        /// The assignment count badge above an output.
+        badge: (Badge),
+        /// A cable's width at 100% zoom, and the least it is drawn on
+        /// screen.
+        cable: (Cable),
+        /// The list a select opens over the canvas, in screen pixels.
+        select: (SelectPopup),
+        /// The field that types a value on a control, in screen pixels.
+        typed_field: (TypedField),
+        /// The outlines that pick out a modulation line's ends.
+        modulation: (ModulationLines),
         /// The hover text box over the canvas, in screen pixels at any zoom.
         hover: (Hover),
         /// The patch map's panel and its miniature.
@@ -399,18 +426,151 @@ crate::group! {
         short: Size,
         /// The hands' width: a mark.
         hand: Stroke,
-        /// The dot that stands in for the mark at middle zoom, its radius.
-        dot: Size,
+        /// How far an input's label moves along its row to make room for
+        /// the mark.
+        space: Spacing,
     }
 }
 
 crate::group! {
-    /// The sizes on screen below which a tile leaves a part out (visual
-    /// system, Level of detail; #945 adds the steps).
+    /// The sizes on screen below which a tile leaves a part out
+    /// (visual-system.md, Level of detail). Each over its size at 100%
+    /// is a step's edge as a zoom (`Style::detail_zooms`).
     pub struct Detail {
+        /// Port labels at least this on screen: the Full step.
+        full: Size,
+        /// Port labels at least this on screen: the Reduced step. Under it,
+        /// the header-and-jacks step.
+        reduced: Size,
+        /// A header's title is drawn as text while it is at least this on
+        /// screen, and as a bar below, at every step.
+        title: Size,
         /// A header's icon is drawn while it is at least this across on
         /// screen, at every step.
         icon: Size,
+    }
+}
+
+crate::group! {
+    /// A tile's grid and body, in world units, which are pixels at 100%
+    /// zoom (visual-system.md, Module anatomy). The grid, the header, the
+    /// row, the panel's top, and the padding are layout: the canvas reads
+    /// them from `DARK` when it builds, so a style changes no tile's size
+    /// (How the definition is built).
+    pub struct Tile {
+        /// The snap grid and the panel's unit.
+        grid: Size,
+        /// The header's height.
+        header: Size,
+        /// A port row's height: the port's pointer target.
+        row: Size,
+        /// The room between the last port row and the panel.
+        panel_top: Spacing,
+        /// The room under the panel, and under the last port row.
+        padding: Spacing,
+        /// The tile's corners.
+        radius: Radius,
+        /// The tile's edge: a mark, since it outlines the handle.
+        edge: Stroke,
+        /// The shadow under a tile.
+        shadow: (Shadow),
+    }
+}
+
+crate::group! {
+    /// The text on a tile, at 100% zoom (visual-system.md, Type scale).
+    pub struct CanvasText {
+        /// The module name, `CONTROL`.
+        title: Size,
+        /// Port labels, knob labels and values, face readouts, `SMALL`.
+        label: Size,
+        /// A port label's weight.
+        label_weight: Weight,
+        /// The header's badges (POLY) and the assignment count, `SMALL`.
+        badge: Size,
+        /// A badge's weight.
+        badge_weight: Weight,
+    }
+}
+
+crate::group! {
+    /// The hover outline round a port's row (visual-system.md, Jacks).
+    pub struct RowHover {
+        /// Its width: a mark.
+        width: Stroke,
+        /// Its corner radius.
+        radius: Radius,
+    }
+}
+
+crate::group! {
+    /// The assignment count badge: a pill above an output's jack.
+    pub struct Badge {
+        /// Its height.
+        height: Size,
+        /// The room either side of its number.
+        pad: Spacing,
+        /// The room between it and the jack below it.
+        gap: Spacing,
+    }
+}
+
+crate::group! {
+    /// A cable's width (visual-system.md, Cable widths).
+    pub struct Cable {
+        /// A mono cable's width at 100% zoom.
+        width: Size,
+        /// The least a mono cable is drawn on screen, at any zoom.
+        min: Size,
+    }
+}
+
+crate::group! {
+    /// The list a select opens over the canvas, in screen pixels.
+    pub struct SelectPopup {
+        /// One row's height: a pointer target.
+        row: Size,
+        /// The list's least width.
+        width: Size,
+        /// The list's corners.
+        radius: Radius,
+        /// The list's border: it only separates.
+        border: Rule,
+        /// The highlighted row's corners.
+        highlight_radius: Radius,
+        /// The scroll bar's corners.
+        bar_radius: Radius,
+    }
+}
+
+crate::group! {
+    /// The field that types a value on a control, in screen pixels.
+    pub struct TypedField {
+        /// Its width.
+        width: Size,
+        /// Its height: a pointer target.
+        height: Size,
+        /// The room inside it, left and right of its text.
+        padding: Spacing,
+        /// Its text's size.
+        text: Size,
+        /// Its corners, and its reason box's.
+        radius: Radius,
+        /// Its border, and its reason box's: it only separates.
+        border: Rule,
+        /// Its border while the text is bad: a mark.
+        warning_border: Stroke,
+    }
+}
+
+crate::group! {
+    /// The outlines that pick out a modulation line's ends (modulation.md,
+    /// Seeing assignments): marks.
+    pub struct ModulationLines {
+        /// The ring round a pinned badge.
+        pin_ring: Stroke,
+        /// The outline round a line's sources and targets.
+        end_outline: Stroke,
     }
 }
 
@@ -427,7 +587,7 @@ crate::group! {
 
 crate::group! {
     /// The hover text box over the canvas, in screen pixels at any zoom:
-    /// at middle zoom tile text is too small to read, and hover text is
+    /// at the header-and-jacks step tile text is not drawn, and hover text is
     /// what the player needs there.
     pub struct Hover {
         /// Its text's size.
@@ -439,5 +599,11 @@ crate::group! {
         /// The room between it and what it describes, and between it and the
         /// canvas's edge.
         gap: Spacing,
+        /// The room between its lines.
+        line_gap: Spacing,
+        /// Its corners.
+        radius: Radius,
+        /// Its border: it only separates.
+        border: Rule,
     }
 }

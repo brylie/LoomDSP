@@ -4,6 +4,7 @@
 use loom_canvas::{GRID, TILE_WIDTH, tile_size};
 use loom_core::ModuleNames;
 use loom_core::{Controller, LoomError, ModuleId, ModuleRole, Node};
+use loom_patch::{Direction, Hierarchy, ModulePath, Tile};
 use std::cmp::{Ordering, Reverse};
 use std::collections::BTreeMap;
 
@@ -42,47 +43,124 @@ fn column_starts(widths: &[f32]) -> Vec<f32> {
 /// order. Cables from a module to itself are left out.
 type Sources = BTreeMap<u32, Vec<(usize, u32)>>;
 
-/// Places modules without a position, by the rules in
-/// `docs/design/auto-placement.md`.
+/// Places every tile without a position, at every level of `hierarchy`, by
+/// the rules in `docs/design/auto-placement.md`: the modules a level shows
+/// and its structural tiles alike, its sub-patch instances, its Patch
+/// input and output port tiles, and its slots. Each level is laid out on
+/// its own, from the tiles and cables it draws, so a port-in tile, a
+/// source, lands in the first column and a port-out tile, a sink, in the
+/// last. A slot's part, which no level draws, takes its slot's place.
+///
+/// A level whose tiles all have positions is left as it is, and its scene
+/// is not built.
+pub fn auto_layout_levels(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    sizes: &BTreeMap<u32, (u8, u8)>,
+    positions: &mut BTreeMap<u32, (f32, f32)>,
+) {
+    let graph = controller.graph();
+    let hidden = hierarchy.hidden();
+    let mut levels = vec![ModulePath::root()];
+    while let Some(level) = levels.pop() {
+        let structural = hierarchy.structural_tiles(&level);
+        levels.extend(
+            structural
+                .iter()
+                .filter(|(_, tile)| matches!(tile, Tile::Instance(_)))
+                .map(|(id, _)| hierarchy.path_of(*id)),
+        );
+        let shown = graph
+            .nodes()
+            .map(|(id, _)| id)
+            .filter(|id| hierarchy.level_of(*id) == level && !hidden.contains(*id))
+            .chain(
+                structural
+                    .iter()
+                    .filter(|(_, tile)| !matches!(tile, Tile::Module))
+                    .map(|(id, _)| *id),
+            );
+        if !shown.into_iter().all(|id| positions.contains_key(&id.0)) {
+            let scene = crate::scene::build(controller, hierarchy, &level, positions, sizes);
+            let sink = |id: u32| match hierarchy.tile(graph, ModuleId(id)) {
+                Some(Tile::Port(Direction::Output, _)) => true,
+                Some(Tile::Module) => graph
+                    .node(ModuleId(id))
+                    .is_some_and(|node| matches!(node.descriptor.role, ModuleRole::AudioOutput)),
+                _ => false,
+            };
+            let tiles: BTreeMap<u32, LayoutTile> = scene
+                .modules()
+                .iter()
+                .map(|m| {
+                    let tile = LayoutTile {
+                        size: m.bounds().size(),
+                        sink: sink(m.id),
+                    };
+                    (m.id, tile)
+                })
+                .collect();
+            let mut sources: Sources = tiles.keys().map(|&id| (id, Vec::new())).collect();
+            for cable in scene.cables() {
+                if cable.from.0 != cable.to.0
+                    && tiles.contains_key(&cable.from.0)
+                    && let Some(list) = sources.get_mut(&cable.to.0)
+                {
+                    list.push((cable.to.1, cable.from.0));
+                }
+            }
+            place(&tiles, sources, positions);
+        }
+        // A slot's part shares its slot's place, as the files keep it.
+        for (id, tile) in &structural {
+            let part = hierarchy
+                .slot(*id)
+                .filter(|_| matches!(tile, Tile::Slot(_)))
+                .and_then(|slot| slot.part)
+                .and_then(|lid| hierarchy.id_at(&level, lid));
+            if let (Some(part), Some(&at)) = (part, positions.get(&id.0)) {
+                positions.entry(part.0).or_insert(at);
+            }
+        }
+    }
+}
+
+/// A tile as the auto layout places it: its size, and whether it is a
+/// sink that goes in the last column (rule 3).
+struct LayoutTile {
+    /// Its size in world units.
+    size: loom_ui_core::Size,
+    /// An audio output or a level's Patch output tile.
+    sink: bool,
+}
+
+/// Places the tiles of one level that have no position, given each
+/// tile's sources as `(input index, source tile)` (rules 1 to 5).
 ///
 /// Columns run left to right by signal flow ([`columns_by_flow`]), and
-/// audio outputs go in the last one. Each column is as wide as its widest
-/// tile (even tiles that already have a position count), so a wide panel
+/// sinks go in the last one. Each column is as wide as its widest tile
+/// (even tiles that already have a position count), so a wide panel
 /// never overlaps the next column. Within a column, tiles are sorted by the
 /// average height of their placed sources, and each one lines up with its
 /// main source (the one feeding its first connected input) when there is
-/// room. New modules go below the modules that already have positions, so
-/// nothing overlaps.
-pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, f32)>) {
-    let graph = controller.graph();
-    let mut sources: Sources = graph.nodes().map(|(id, _)| (id.0, Vec::new())).collect();
-    for (from, to) in graph.cables() {
-        if from.module != to.module
-            && let Some(list) = sources.get_mut(&to.module.0)
-        {
-            list.push((to.port, from.module.0));
-        }
-    }
+/// room. New tiles go below the level's tiles that already have positions,
+/// so nothing overlaps.
+fn place(tiles: &BTreeMap<u32, LayoutTile>, mut sources: Sources, positions: &mut BTreeMap<u32, (f32, f32)>) {
     for list in sources.values_mut() {
         list.sort_unstable();
     }
     let mut depth = columns_by_flow(&sources);
 
-    // Rule 3: audio outputs go in the last column, one right of everything
-    // else.
-    let is_output = |id: u32| {
-        graph
-            .node(ModuleId(id))
-            .is_some_and(|node| matches!(node.descriptor.role, ModuleRole::AudioOutput))
-    };
+    // Rule 3: sinks go in the last column, one right of everything else.
+    let is_sink = |id: u32| tiles.get(&id).is_some_and(|tile| tile.sink);
     let last = depth
         .iter()
-        .filter(|(id, _)| !is_output(**id))
+        .filter(|(id, _)| !is_sink(**id))
         .map(|(_, d)| d + 1)
         .max()
         .unwrap_or(0);
     for (id, d) in depth.iter_mut() {
-        if is_output(*id) {
+        if is_sink(*id) {
             *d = last;
         }
     }
@@ -90,16 +168,21 @@ pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, 
     let columns = depth.values().max().map_or(0, |d| d + 1);
     let mut widths = vec![TILE_WIDTH; columns];
     let mut by_column: Vec<Vec<u32>> = vec![Vec::new(); columns];
-    for (id, node) in graph.nodes() {
-        let column = depth.get(&id.0).copied().unwrap_or(0);
-        widths[column] = widths[column].max(size_of(node).width);
-        if !positions.contains_key(&id.0) {
-            by_column[column].push(id.0);
+    for (&id, tile) in tiles {
+        let column = depth.get(&id).copied().unwrap_or(0);
+        widths[column] = widths[column].max(tile.size.width);
+        if !positions.contains_key(&id) {
+            by_column[column].push(id);
         }
     }
     let starts = column_starts(&widths);
 
-    let top = positions.values().map(|p| p.1 + 10.0 * GRID).fold(0.0, f32::max);
+    // Below every placed tile of the level, by its own height: a tile is
+    // many grid units tall, more with many ports.
+    let top = tiles
+        .iter()
+        .filter_map(|(id, tile)| positions.get(id).map(|p| p.1 + tile.size.height + GAP))
+        .fold(0.0, f32::max);
     for (column, ids) in by_column.into_iter().enumerate() {
         // Rule 4: near the tiles that feed it. Tiles with no placed source
         // come last, by ID.
@@ -120,8 +203,7 @@ pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, 
             let main = sources[&id].iter().find_map(|(_, s)| positions.get(s)).map(|p| p.1);
             let y = main.map_or(next_y, |y| y.max(next_y));
             positions.insert(id, (starts[column], y));
-            let height = graph.node(ModuleId(id)).map_or(0.0, |node| size_of(node).height);
-            next_y = y + height + GAP;
+            next_y = y + tiles[&id].size.height + GAP;
         }
     }
 }
@@ -199,13 +281,12 @@ pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> 
 /// wrapping into blocks so the patch is roughly as wide as it is tall.
 pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, f32)>) {
     let ids: Vec<u32> = controller.graph().nodes().map(|(id, _)| id.0).collect();
-    let row_height = 6.0 * GRID + GAP;
-    // One pitch for every column, wide enough for the widest tile.
-    let widest = controller
-        .graph()
-        .nodes()
-        .map(|(_, node)| size_of(node).width)
-        .fold(TILE_WIDTH, f32::max);
+    // One pitch for every row, tall enough for the tallest tile, and one
+    // for every column, wide enough for the widest, so no two overlap.
+    let sizes = || controller.graph().nodes().map(|(_, node)| size_of(node));
+    let tallest = sizes().map(|size| size.height).fold(0.0, f32::max);
+    let row_height = tallest + GAP;
+    let widest = sizes().map(|size| size.width).fold(TILE_WIDTH, f32::max);
     let column = widest + COLUMN_GAP;
     // The first two modules (output and note) sit on the left.
     for (i, id) in ids.iter().take(2).enumerate() {

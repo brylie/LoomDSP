@@ -395,6 +395,7 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ),
         ("a refused field's border on a raised fill", ERROR_TEXT, RAISED, Mark),
         ("a family icon on a browser row", ICON_COLOUR, FLOATING_PANEL.fill, Mark),
+        ("a family icon in the inspector's title", ICON_COLOUR, PANEL_FILL, Mark),
         (
             "a family icon on the browser's highlighted row",
             ICON_COLOUR,

@@ -148,9 +148,9 @@ fn a_gap_clears_the_history() {
     assert!(points.iter().all(|p| p[1] < 0.0));
 }
 
-/// At the middle zoom, one point at the latest position.
+/// At the Reduced step, one point at the latest position.
 #[test]
-fn the_middle_zoom_is_one_point() {
+fn the_reduced_step_is_one_point() {
     let mut trace = XyTrace::new(RATE);
     feed(&mut trace, 0, &[[0.5, 0.5], [-0.5, 0.25]]);
     assert_eq!(trace.trace(100, 1.0, false, false).points, [[0.25, 0.25]]);

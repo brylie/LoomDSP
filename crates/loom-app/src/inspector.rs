@@ -264,6 +264,10 @@ pub enum UnknownLink {
 pub struct ModuleRows {
     pub id: u32,
     pub name: String,
+    /// The family icon before the name, 16 px, decorative: the name's text
+    /// and the description say the family (visual-system.md, Module
+    /// families; round G, G27).
+    pub icon: &'static str,
     /// The module's kind and ID, under its name.
     pub kind: String,
     pub description: &'static str,
@@ -1293,6 +1297,7 @@ impl App {
         Inspector::Module(ModuleRows {
             id,
             name: names.module(ModuleId(id)),
+            icon: d.family.icon(),
             kind: format!("{} #{id}", d.kind()),
             description: d.description,
             resets_clip: d

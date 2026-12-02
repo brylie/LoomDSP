@@ -6,13 +6,13 @@
 use super::*;
 
 /// Width of the field, in screen pixels.
-pub(crate) const FIELD_WIDTH_PX: f32 = 110.0;
-/// Height of the field, in screen pixels.
-pub(crate) const FIELD_HEIGHT_PX: f32 = 23.0;
+pub(crate) const FIELD_WIDTH_PX: f32 = loom_style::DARK.canvas.typed_field.width;
+/// Height of the field, in screen pixels: a pointer target.
+pub(crate) const FIELD_HEIGHT_PX: f32 = loom_style::DARK.canvas.typed_field.height;
 /// Text inside the field starts this far in, in screen pixels.
-pub(crate) const FIELD_PADDING_PX: f32 = 6.0;
+pub(crate) const FIELD_PADDING_PX: f32 = loom_style::DARK.canvas.typed_field.padding;
 /// Size of the field's text, in screen pixels.
-pub(crate) const FIELD_TEXT_PX: f32 = 12.0;
+pub(crate) const FIELD_TEXT_PX: f32 = loom_style::DARK.canvas.typed_field.text;
 
 /// The open field, on the focused control.
 #[derive(Debug, Clone, PartialEq)]

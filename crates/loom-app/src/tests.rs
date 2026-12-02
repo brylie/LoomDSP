@@ -338,8 +338,10 @@ fn help_text_lists_every_canvas_shortcut() {
         "Space or Enter",
         "Escape clears control focus",
         "Space toggles Run",
-        "Cmd/Ctrl+0",
-        "F or Home",
+        "Cmd+0 (Ctrl+0)",
+        "Cmd+= or Cmd++",
+        "Cmd+- (Ctrl+-)",
+        "Home or F",
         "press Escape",
         "Cmd/Ctrl+C",
         "V pastes",
@@ -520,7 +522,11 @@ fn adding_from_the_browser_is_one_undo_step_at_the_snapped_point() {
     assert_eq!(app.session.controller.graph().nodes().count(), before + 1);
     let id = *app.session.selection.iter().next().expect("the new module is selected");
     assert_eq!(app.session.selection.len(), 1);
-    assert_eq!(app.session.positions[&id], (252.0, 132.0));
+    // The pointer, snapped to the nearest grid corner.
+    assert_eq!(
+        app.session.positions[&id],
+        (17.0 * loom_canvas::GRID, 9.0 * loom_canvas::GRID)
+    );
 
     app.undo();
     assert_eq!(app.session.controller.graph().nodes().count(), before);
@@ -1207,7 +1213,10 @@ fn duplicate_from_the_keyboard_is_one_step_offset_by_two_grid_units() {
     assert_eq!(step_name(&app).as_deref(), Some("duplicate 2 modules"));
     let first = *app.session.selection.iter().next().unwrap();
     assert_ne!(first, sine.0);
-    assert_eq!(app.session.positions[&first], (24.0, 24.0));
+    assert_eq!(
+        app.session.positions[&first],
+        (2.0 * loom_canvas::GRID, 2.0 * loom_canvas::GRID)
+    );
     app.undo();
     assert_eq!(app.session.controller.graph().nodes().count(), before);
 }

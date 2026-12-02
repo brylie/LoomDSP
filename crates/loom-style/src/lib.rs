@@ -32,6 +32,7 @@ pub use colours::{MeterZone, SignalRole};
 pub use group::{Group, Icon, Kind, Path, Value, Visitor};
 pub use groups::*;
 pub use jacks::{JackBox, JackShape};
+pub use metrics::DetailZooms;
 
 #[doc(hidden)]
 pub use loom_ui_core::{Color as __Color, Weight as __Weight};

@@ -64,7 +64,7 @@ pub struct Floor {
 pub const FLOORS: [Floor; 11] = [
     Floor {
         name: "Text size",
-        binds: "type_scale sizes; the canvas's text sizes from #945",
+        binds: "type_scale sizes; the canvas's text sizes (canvas.text)",
         bound: "11 px at 100% zoom",
         reason: "The smallest size of the type scale (ADR-0053)",
         lands_with: 942,
@@ -417,12 +417,13 @@ pub fn focus_ring(style: &Style) -> Vec<String> {
     broken
 }
 
-/// Every text size of the type scale at least [`TEXT_SIZE`]. Returns what
-/// breaks it. The canvas's text sizes join with #945.
+/// Every text size of the type scale and of the canvas's text at least
+/// [`TEXT_SIZE`]. Returns what breaks it.
 pub fn text_size(style: &Style) -> Vec<String> {
     let mut broken = Vec::new();
     style.visit(|path, kind, value| {
-        let is_text = path.group() == Some("type_scale") && kind == crate::Kind::Size;
+        let group = path.group() == Some("type_scale") || path.to_string().starts_with("canvas.text.");
+        let is_text = group && kind == crate::Kind::Size;
         if let (true, Value::Number(size)) = (is_text, value)
             && size < TEXT_SIZE
         {
@@ -430,6 +431,17 @@ pub fn text_size(style: &Style) -> Vec<String> {
         }
     });
     broken
+}
+
+/// A port row at least [`PORT_ROW`] high at 100% zoom: the port's pointer
+/// target. Returns what breaks it.
+pub fn port_row(style: &Style) -> Vec<String> {
+    let row = style.canvas.tile.row;
+    if row < PORT_ROW {
+        vec![format!("canvas.tile.row: {row} px")]
+    } else {
+        Vec::new()
+    }
 }
 
 /// Every jack at least its floor at its outside edge. Returns what breaks
@@ -489,6 +501,7 @@ pub fn check(style: &Style) -> Vec<String> {
         jacks(style),
         ring_gap(style),
         mark_width(style),
+        port_row(style),
     ]
     .concat()
 }

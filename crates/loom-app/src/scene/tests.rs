@@ -238,6 +238,7 @@ fn no_built_in_radio_option_is_cut() {
         let module = ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
@@ -455,6 +456,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
         let module = ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
@@ -1382,4 +1384,183 @@ fn every_port_draws_its_types_shape() {
         assert_eq!(jack.rect()[2], style.canvas.jack.circle, "a circle's size");
         assert_eq!(jack.radius(), style.canvas.jack.circle * 0.5, "round");
     }
+}
+
+/// One pointer target on a tile, as the target report lists it.
+struct Target {
+    /// The tile's title.
+    tile: String,
+    /// What it is: a port, a control, a piece of a control, a badge, the
+    /// grip.
+    what: String,
+    /// Where a press takes it, in world units, which are pixels at 100%.
+    hit: loom_ui_core::Rect,
+}
+
+/// Every pointer target on `m`, with the hit area a press finds.
+fn targets_of(scene: &loom_canvas::Scene, m: &loom_canvas::ModuleView) -> Vec<Target> {
+    use loom_canvas::WidgetViewKind as K;
+    let style = &loom_style::DARK;
+    let mut out = Vec::new();
+    let mut add = |what: String, hit| {
+        out.push(Target {
+            tile: m.title.clone(),
+            what,
+            hit,
+        })
+    };
+    for (i, port) in m.inputs.iter().enumerate() {
+        add(format!("input {}", port.label), m.port_row(false, i));
+    }
+    for (i, port) in m.outputs.iter().enumerate() {
+        add(format!("output {}", port.label), m.port_row(true, i));
+        if let Some(badge) = scene.badge_target(m.id, i) {
+            add(format!("badge of {}", port.label), badge);
+        }
+    }
+    if let Some(grip) = loom_canvas::grip_target(m) {
+        add("resize grip".into(), grip);
+    }
+    for (i, w) in m.panel.widgets.iter().enumerate() {
+        let Some(rect) = m.widget_bounds(i).filter(|_| w.is_control()) else {
+            continue;
+        };
+        match &w.kind {
+            K::Range { vertical, .. } => {
+                for (t, name) in [(0.25, "low"), (0.75, "high")] {
+                    add(
+                        format!("{} {name} handle", w.label),
+                        loom_canvas::range_handle_target(rect, *vertical, t, style),
+                    );
+                }
+            }
+            K::Radio { options } => {
+                for (o, option) in options.iter().enumerate() {
+                    let hit = loom_canvas::option_bounds(&w.kind, rect, o, style).expect("an option");
+                    add(format!("{} option {option}", w.label), hit);
+                }
+            }
+            K::Segmented { options, .. } => {
+                for (o, option) in options.iter().enumerate() {
+                    add(
+                        format!("{} segment {option}", w.label),
+                        loom_canvas::segment_target(rect, o, options.len(), style),
+                    );
+                }
+            }
+            _ => add(format!("{} control", w.label), rect),
+        }
+    }
+    out
+}
+
+/// The target report (visual-system.md, Module anatomy, Pointer targets;
+/// #495 Part 2): every pointer target of every built-in module, and of the
+/// `test.` modules for the widgets no built-in uses, is at least 24 × 24 px
+/// at 100% zoom: each port's row, control, piece of a control, badge, and
+/// grip. The list of exceptions is empty. Each tile lays out in the
+/// anatomy's order: header, port rows, panel. Run with `--nocapture` to
+/// print the table.
+#[test]
+fn every_pointer_target_is_at_least_24_px() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut rows = Vec::new();
+    for (patch, test_modules) in [
+        ("examples/dev/all-modules.ron", false),
+        ("examples/dev/test-widgets.ron", true),
+    ] {
+        let mut args = crate::tests::app_args();
+        args.patch = Some(root.join(patch));
+        args.test_modules = test_modules;
+        let app = crate::App::new(args);
+        let scene = &app.session.scene;
+        for m in scene.modules() {
+            rows.extend(targets_of(scene, m));
+            // The anatomy's order, top to bottom: the header, the port
+            // rows, then the panel (visual-system.md, Module anatomy).
+            let top = m.position.y + loom_canvas::HEADER;
+            let rows_end = top + m.rows() as f32 * loom_canvas::ROW;
+            for i in 0..m.panel.widgets.len() {
+                if let Some(rect) = m.widget_bounds(i) {
+                    assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
+                }
+            }
+            let ports = (0..m.inputs.len()).map(|i| m.port_row(false, i));
+            for row in ports.chain((0..m.outputs.len()).map(|i| m.port_row(true, i))) {
+                assert!(row.y >= top && row.y + row.height <= rows_end, "{}", m.title);
+            }
+        }
+    }
+    let small: Vec<String> = rows
+        .iter()
+        .filter(|t| t.hit.width < loom_canvas::TARGET || t.hit.height < loom_canvas::TARGET)
+        .map(|t| format!("{}: {} is {} × {}", t.tile, t.what, t.hit.width, t.hit.height))
+        .collect();
+    println!("| Tile | Target | Width | Height |\n|---|---|---|---|");
+    for t in &rows {
+        println!("| {} | {} | {} | {} |", t.tile, t.what, t.hit.width, t.hit.height);
+    }
+    assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
+}
+
+/// No tracked patch has two tiles that overlap, at its top level or inside
+/// any sub-patch, after the tiles grew: the example and test patches and
+/// the built-in library (visual-system.md, Module anatomy, the criterion on overlapping tiles).
+/// It covers the patches with saved positions and those the auto layout
+/// places.
+#[test]
+fn no_tracked_patch_has_overlapping_tiles() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for dir in ["examples/patches", "examples/dev", "crates/loom-app/library"] {
+        for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
+            let path = entry.expect("an entry").path();
+            if path.extension().is_some_and(|e| e == "ron") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    assert!(files.len() > 10, "{files:?}");
+    let mut overlaps = Vec::new();
+    for file in &files {
+        let mut args = crate::tests::app_args();
+        args.patch = Some(file.clone());
+        args.test_modules = true;
+        let mut app = crate::App::new(args);
+        let mut levels = vec![loom_patch::ModulePath::root()];
+        while let Some(level) = levels.pop() {
+            if !level.is_root() {
+                let _ = app.send(crate::Message::OpenLevel(level.clone()));
+            }
+            let tiles = app.session.scene.modules();
+            for (i, a) in tiles.iter().enumerate() {
+                for b in &tiles[i + 1..] {
+                    if a.bounds()
+                        .intersection(b.bounds())
+                        .is_some_and(|r| r.width > 0.0 && r.height > 0.0)
+                    {
+                        overlaps.push(format!(
+                            "{}, level {:?}: {} overlaps {}",
+                            file.display(),
+                            level.0,
+                            a.title,
+                            b.title
+                        ));
+                    }
+                }
+                if a.hover.name.as_deref() == Some(loom_patch::SUBPATCH_KIND) {
+                    let lid = *app
+                        .session
+                        .hierarchy
+                        .path_of(ModuleId(a.id))
+                        .0
+                        .last()
+                        .expect("a local id");
+                    levels.push(level.child(lid));
+                }
+            }
+        }
+    }
+    assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
 }

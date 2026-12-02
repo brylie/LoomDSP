@@ -181,11 +181,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "RANGE_REACH",
-        "how far from a range handle's centre a press takes it: hit slop",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "BAR_REACH_ALONG",
         "how far past a track's ends a press takes its modulation bar: hit slop",
     ),
@@ -268,5 +263,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/loom-ui/src/slider.rs",
         "SAME_POSITION",
         "when two pointer positions count as one: a number tolerance",
+    ),
+    // #945: the zoom keys' step and the port's least reach on screen.
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "ZOOM_STEP",
+        "how far one wheel step or zoom key zooms: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "PORT_MIN_PX",
+        "how far a press reaches a port on screen at any zoom: hit slop",
     ),
 ];

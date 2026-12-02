@@ -70,12 +70,42 @@ pub(crate) fn canvas_nodes(
             // AccessKit's macOS adapter (0.27.2) does not pass it on.
             .action(Action::ShowContextMenu);
         let neighbours = ids.neighbours.get(&tile.id).filter(|text| !text.is_empty());
-        if let Some(description) = neighbours.or(tile.description.as_ref()) {
-            node = node.description(description.clone());
+        // A tile that runs as more than one voice says how many, as its
+        // header's POLY shows (visual-system.md, Module anatomy).
+        let voices = tile.voices.map(|voices| format!("{voices} voices."));
+        let description = [voices.as_ref(), neighbours.or(tile.description.as_ref())]
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !description.is_empty() {
+            node = node.description(description);
         }
         // Focus on a tile changes nothing (section 7, rule 9), but the
         // tile offers it, so a screen reader can put its cursor there.
         add(nodes, &tile_id(tile.id), node, tile_rect).focusable();
+        // A screen reader meets a tile's parts in the anatomy's order: the
+        // header (the tile's own node), the ports, then the panel's widgets
+        // (visual-system.md, Module anatomy, The layout).
+        for (&(_, output, _), port) in ids.ports.range((tile.id, false, 0)..=(tile.id, true, usize::MAX)) {
+            let mut access = Access::new(Role::Button, port.label.clone()).description(port.description.clone());
+            if output {
+                for to in &port.controls {
+                    if let Some(peer) = ids.ports.get(&(to.module, to.output, to.index)) {
+                        access = access.controlling(peer.id.clone());
+                    }
+                }
+            }
+            // The port's row, its pointer target (visual-system.md, Jacks).
+            let world = WorldRect {
+                x: port.row.x,
+                y: port.row.y,
+                width: port.row.width,
+                height: port.row.height,
+            };
+            add(nodes, &port.id, access, window(world)).focusable();
+        }
         for (index, widget) in tile.widgets.iter().enumerate() {
             // A note's text is the tile's description, read once there.
             if widget.hidden || widget.kind == "note" {
@@ -134,24 +164,6 @@ pub(crate) fn canvas_nodes(
                     built.focusable();
                 }
             }
-        }
-        for (&(_, output, _), port) in ids.ports.range((tile.id, false, 0)..=(tile.id, true, usize::MAX)) {
-            let mut access = Access::new(Role::Button, port.label.clone()).description(port.description.clone());
-            if output {
-                for to in &port.controls {
-                    if let Some(peer) = ids.ports.get(&(to.module, to.output, to.index)) {
-                        access = access.controlling(peer.id.clone());
-                    }
-                }
-            }
-            let radius = loom_canvas::PORT_HIT_RADIUS;
-            let world = WorldRect {
-                x: port.centre.x - radius,
-                y: port.centre.y - radius,
-                width: 2.0 * radius,
-                height: 2.0 * radius,
-            };
-            add(nodes, &port.id, access, window(world)).focusable();
         }
     }
     if let Some(map) = ids.map {

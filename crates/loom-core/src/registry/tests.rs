@@ -575,9 +575,11 @@ macro_rules! with_panel {
 
 #[test]
 fn accepts_a_panel_that_fits() {
+    // A radio takes two rows per choice and one for its label: 9 for
+    // four choices.
     let result = with_panel!(
         15,
-        6,
+        9,
         [
             Widget::knob(0, 0, "level"),
             Widget::toggle(3, 0, "on"),

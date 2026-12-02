@@ -31,10 +31,11 @@ pub const SCALE_MODULE: &str = "loom.pitch.scale";
 
 /// The canvas grid, in world units, as `loom_canvas::GRID`: the ports made
 /// from a dropped module's cables are placed on it. Repeated here because
-/// the UI crates are desktop only and this crate builds for the web.
-const GRID: f32 = 12.0;
+/// the UI crates are desktop only and this crate builds for the web; a test
+/// in `loom-app` checks the two are equal.
+pub const GRID: f32 = 15.0;
 /// A tile's width in world units, as `loom_canvas::TILE_WIDTH`.
-const TILE_WIDTH: f32 = 132.0;
+pub const TILE_WIDTH: f32 = 165.0;
 
 /// Why a library item could not be read.
 #[derive(Debug, Clone, PartialEq, Eq)]

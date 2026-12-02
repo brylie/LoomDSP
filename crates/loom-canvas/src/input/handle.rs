@@ -277,17 +277,20 @@ impl CanvasModel<'_> {
                 // While the measuring animation moves the camera, what is on
                 // screen is reported once it ends, as `frame` says.
                 if !self.animate {
-                    let lights = visible_lights(self.scene, &state.camera, bounds.size());
+                    let full_tile = state.full_tile(self);
+                    let lights = visible_lights(self.scene, &state.camera, bounds.size(), full_tile);
                     if state.reported_lights.as_ref() != Some(&lights) {
                         state.reported_lights = Some(lights.clone());
                         self.emit(out, CanvasEvent::VisibleDisplays(lights));
                     }
-                    let controls = visible_controls(self.scene, &state.camera, bounds.size());
+                    let controls = visible_controls(self.scene, &state.camera, bounds.size(), full_tile);
                     if state.reported_controls.as_ref() != Some(&controls) {
                         state.reported_controls = Some(controls.clone());
                         self.emit(out, CanvasEvent::VisibleControls(controls));
                     }
-                    let full = detail(state.camera.zoom) == Detail::Close;
+                    // Traces come in full while any tile draws at Full: each
+                    // tile then draws its own step from them.
+                    let full = detail(state.camera.zoom) == Detail::Full || full_tile.is_some();
                     if state.reported_full_traces.replace(full) != Some(full) {
                         self.emit(out, CanvasEvent::TraceDetail(full));
                     }
@@ -357,43 +360,48 @@ impl CanvasModel<'_> {
                     out.take();
                 }
             }
-            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if over => {
-                match *key {
-                    Key::Delete | Key::Backspace if !self.selection.is_empty() => {
-                        self.emit(out, CanvasEvent::Delete(self.selection.iter().copied().collect()));
-                        out.take();
-                    }
-                    Key::Home | Key::Character('f') => {
+            // The zoom keys work while the pointer is over the canvas, and
+            // wherever it is while the canvas holds the keys, or a shortcut
+            // the focused part left reaches it (visual-system.md, Zoom from
+            // the keyboard).
+            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if let Some(zoom) = zoom_key(key, *modifiers) => {
+                match zoom {
+                    ZoomKey::Frame => {
                         if let Some(world) = self.scene.bounds() {
                             state.camera.frame(world, bounds.size());
-                            out.redraw();
-                            self.emit(out, CanvasEvent::Camera(state.camera));
                         }
-                        out.take();
                     }
-                    // Cmd/Ctrl+0 resets the zoom to 100%, about the pointer
-                    // like the wheel, so what the user points at stays put.
-                    Key::Character('0') if modifiers.shortcut() => {
-                        let at = screen.unwrap_or(Point::new(bounds.width / 2.0, bounds.height / 2.0));
-                        state.camera.zoom_to(at, 1.0);
-                        out.redraw();
-                        self.emit(out, CanvasEvent::Camera(state.camera));
-                        out.take();
+                    ZoomKey::Actual | ZoomKey::In | ZoomKey::Out => {
+                        let at = self.zoom_anchor(state, screen.filter(|_| over), bounds);
+                        match zoom {
+                            ZoomKey::Actual => state.camera.zoom_to(at, 1.0),
+                            ZoomKey::In => state.camera.zoom_at(at, ZOOM_STEP),
+                            _ => state.camera.zoom_at(at, 1.0 / ZOOM_STEP),
+                        }
                     }
-                    Key::Character('a') if modifiers.shortcut() => {
-                        let all = self.scene.modules().iter().map(|m| m.id).collect();
-                        self.emit(out, CanvasEvent::Select(all));
-                        out.take();
-                    }
-                    _ => {}
                 }
+                out.redraw();
+                self.emit(out, CanvasEvent::Camera(state.camera));
+                out.take();
             }
+            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if over => match *key {
+                Key::Delete | Key::Backspace if !self.selection.is_empty() => {
+                    self.emit(out, CanvasEvent::Delete(self.selection.iter().copied().collect()));
+                    out.take();
+                }
+                Key::Character('a') if modifiers.shortcut() => {
+                    let all = self.scene.modules().iter().map(|m| m.id).collect();
+                    self.emit(out, CanvasEvent::Select(all));
+                    out.take();
+                }
+                _ => {}
+            },
             Event::Pointer(PointerEvent::Scrolled(delta)) if over => {
                 let Some(screen) = screen else { return };
                 match *delta {
                     // A mouse wheel zooms.
                     ScrollDelta::Lines { y, .. } => {
-                        state.camera.zoom_at(screen, 1.15_f32.powf(y));
+                        state.camera.zoom_at(screen, ZOOM_STEP.powf(y));
                     }
                     // A trackpad pans, or zooms with Ctrl or Cmd held.
                     ScrollDelta::Pixels { x, y } => {
@@ -834,7 +842,7 @@ impl CanvasModel<'_> {
         now: Instant,
         out: &mut Reaction,
     ) {
-        if let Some(tile) = self.resize_at(world) {
+        if let Some(tile) = self.resize_at(state, world) {
             self.select_for_edit(tile.id, out);
             state.focus.clear();
             self.begin(
@@ -858,7 +866,7 @@ impl CanvasModel<'_> {
         state.focus_first = false;
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
-        if let Some((module, widget, part)) = self.depth_drag_at(&hit, world) {
+        if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {
             // The selection stays as it is: a selected source module is one
             // way the drag picks its assignment (modulation.md, Arc drag).
             let drag = self.depth_scale(module, widget, part, state.camera.zoom);
@@ -1113,12 +1121,13 @@ impl CanvasModel<'_> {
                 }
                 // A meter's clip light clears on release, so a drag from it
                 // moves the tile and leaves it lit. A second press on the
-                // meter resets it. Far out neither is drawn, so a press only
-                // selects (panels.md, Meter widget).
+                // meter resets it. At the header-and-jacks step neither is
+                // drawn, but on the focused tile, so a press only selects
+                // (panels.md, Meter widget).
                 let module = self
                     .scene
                     .module(id)
-                    .filter(|_| detail(state.camera.zoom) != Detail::Far);
+                    .filter(|_| tile_detail(state.camera.zoom, id, state.full_tile(self)) != Detail::HeaderAndJacks);
                 let meter = module.and_then(|m| m.clip_meter_at(world));
                 let last = state.last_meter_click.take();
                 let again = meter.filter(|&widget| {
@@ -1163,6 +1172,18 @@ impl CanvasModel<'_> {
                 };
             }
         }
+    }
+
+    /// Where a zoom key holds the view still: the point under the pointer
+    /// while it is over the canvas, else the centre of the tile that holds
+    /// the focus or whose part does, else the view's centre.
+    fn zoom_anchor(&self, state: &CanvasInput, pointer: Option<Point>, bounds: Rect) -> Point {
+        pointer
+            .or_else(|| {
+                let tile = self.scene.module(state.full_tile(self)?)?;
+                Some(state.camera.to_screen(tile.bounds().center()))
+            })
+            .unwrap_or(Point::new(bounds.width / 2.0, bounds.height / 2.0))
     }
 
     /// Frames the whole scene at a readable zoom. A scene with no modules
@@ -1266,5 +1287,36 @@ impl CanvasModel<'_> {
                 area: bounds,
             },
         );
+    }
+}
+
+/// A key that zooms or frames the canvas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ZoomKey {
+    /// Cmd+0 (Ctrl+0): 100%.
+    Actual,
+    /// Cmd+= or Cmd++: one wheel step in.
+    In,
+    /// Cmd+-: one wheel step out.
+    Out,
+    /// Home or F, with no Cmd or Ctrl: frame the patch.
+    Frame,
+}
+
+/// The zoom key `key` is with `modifiers`, if any. Matched by the
+/// character typed, so `=` and `+` both zoom in, with or without Shift,
+/// and the number pad's `+` and `-` do the same. Home and F frame only
+/// with no Cmd or Ctrl held, so Cmd+F stays free.
+pub(super) fn zoom_key(key: &Key, modifiers: Modifiers) -> Option<ZoomKey> {
+    let command = modifiers.shortcut();
+    match key {
+        Key::Character('0') if command => Some(ZoomKey::Actual),
+        Key::Character('=' | '+') if command => Some(ZoomKey::In),
+        Key::Character('-') if command => Some(ZoomKey::Out),
+        Key::Home if !command && !modifiers.control => Some(ZoomKey::Frame),
+        Key::Character(c) if c.eq_ignore_ascii_case(&'f') && !command && !modifiers.control && !modifiers.alt => {
+            Some(ZoomKey::Frame)
+        }
+        _ => None,
     }
 }

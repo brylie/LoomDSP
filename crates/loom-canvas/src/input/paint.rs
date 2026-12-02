@@ -11,7 +11,6 @@
 
 use super::*;
 use crate::controls::PanelValues;
-use crate::scene::BADGE_TEXT_SIZE;
 use loom_ui::paint::{Align, Painter, Quad, TextPainter, TextRun, TextStyle, Vertical, Weight};
 
 /// The style of one line of plain interface text.
@@ -35,6 +34,14 @@ fn one_line(text: &str, size: f32, width: f32, align: Align, anchor: Point, colo
         wrap: false,
         colour,
         clip,
+    }
+}
+
+/// [`one_line`] at `weight`.
+fn weighted(run: TextRun<'_>, weight: Weight) -> TextRun<'_> {
+    TextRun {
+        style: TextStyle { weight, ..run.style },
+        ..run
     }
 }
 
@@ -62,7 +69,7 @@ impl CanvasModel<'_> {
     /// icons, How an icon is drawn).
     fn paint_header_icons(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn Painter) {
         let zoom = state.camera.zoom;
-        if self.style.icons.header * zoom < self.style.canvas.detail.icon {
+        if zoom < self.style.detail_zooms().icon {
             return;
         }
         let visible = state.camera.visible(bounds.size());
@@ -98,8 +105,10 @@ impl CanvasModel<'_> {
     }
 
     /// Paints the text on the tiles and in the badges, at the size the
-    /// zoom gives it. Text too small to read is left out (panels.md, Level
-    /// of detail).
+    /// zoom gives it, each tile at its own step: the focused tile at Full,
+    /// and at the header-and-jacks step only the title, as text while it is
+    /// at least `canvas.detail.title` on screen (visual-system.md, Level of
+    /// detail).
     fn paint_tile_text(&self, state: &CanvasInput, values: &PanelValues, bounds: Rect, painter: &mut dyn Painter) {
         let zoom = state.camera.zoom;
         // Quantise sizes so zooming does not create a new text layout every
@@ -107,11 +116,10 @@ impl CanvasModel<'_> {
         let quantise = |size: f32| (size * 2.0).round() / 2.0;
         self.paint_header_icons(state, bounds, painter);
         let title_px = quantise(TITLE_SIZE * zoom);
-        if title_px < TITLE_MIN_PX {
-            return;
-        }
+        let titles = zoom >= self.style.detail_zooms().title;
         let label_px = quantise(LABEL_SIZE * zoom);
-        let show_labels = label_px >= LABEL_MIN_PX;
+        let badge_px = quantise(crate::tile_text::BADGE_SIZE * zoom);
+        let steps = Steps::new(zoom, state.full_tile(self));
         let visible = state.camera.visible(bounds.size());
         let to_screen = |world: Point| {
             let s = state.camera.to_screen(world);
@@ -119,10 +127,18 @@ impl CanvasModel<'_> {
         };
         // The control whose value shows instead of its label.
         let active = state.value_shown();
+        // A port label brightens on its row's hover and focus
+        // (visual-system.md, Jacks).
+        let bright = |port: PortRef| Self::hovered_port(state) == Some(port) || self.focused_port == Some(port);
+        let text = &self.style.canvas.text;
 
         for module in self.scene.modules() {
             let tile = module.bounds();
             if !tile.intersects(visible) {
+                continue;
+            }
+            let step = steps.of(module.id);
+            if step == Detail::HeaderAndJacks && !titles {
                 continue;
             }
             let screen_tile = Rect::new(to_screen(tile.position()), tile.size() * zoom);
@@ -133,11 +149,20 @@ impl CanvasModel<'_> {
                 .filter(|(id, _)| *id == module.id)
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
             tile_text::for_each(module, self.style, |item| {
-                let (size, colour) = match item.kind {
-                    TextKind::Title => (title_px, self.style.surfaces.text),
-                    _ if !show_labels => return,
-                    // A box's live text, cut with "…" and never wrapped. The
-                    // bar at middle zoom stands in for it.
+                let (size, colour, weight) = match item.kind {
+                    TextKind::Title => (title_px, self.style.surfaces.text, Weight::Regular),
+                    _ if step == Detail::HeaderAndJacks => return,
+                    TextKind::Badge => (badge_px, self.style.surfaces.text_dim, text.badge_weight),
+                    TextKind::Port(port) => (
+                        label_px,
+                        if bright(port) {
+                            self.style.surfaces.text
+                        } else {
+                            self.style.canvas.port_label
+                        },
+                        text.label_weight,
+                    ),
+                    // A box's live text, cut with "…" and never wrapped.
                     TextKind::Value(widget) => {
                         let shown = self.box_text(values, module, widget);
                         let shown = crate::scene::fit_label(shown, item.width, crate::tile_text::LABEL_SIZE);
@@ -160,9 +185,9 @@ impl CanvasModel<'_> {
                             Some(WidgetViewKind::Segmented { .. })
                         ) && self.position(module.id, widget).round() as usize == option =>
                     {
-                        (label_px, self.style.surfaces.canvas)
+                        (label_px, self.style.surfaces.canvas, Weight::Regular)
                     }
-                    TextKind::Option(..) => (label_px, self.style.surfaces.text),
+                    TextKind::Option(..) => (label_px, self.style.surfaces.text, Weight::Regular),
                     // A button's label is on its face: light on the off
                     // face, dark on the orange face while on.
                     TextKind::Caption(widget)
@@ -179,42 +204,44 @@ impl CanvasModel<'_> {
                             } else {
                                 self.style.surfaces.text
                             },
+                            Weight::Regular,
                         )
                     }
-                    _ => (label_px, self.style.surfaces.text_dim),
+                    _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
-                painter.text(&one_line(
-                    substitute.as_deref().unwrap_or(&item.content),
-                    size,
-                    item.width * zoom,
-                    item.align,
-                    to_screen(item.anchor),
-                    if substitute.is_some() {
-                        self.style.surfaces.text
-                    } else {
-                        colour
-                    },
-                    clip,
+                painter.text(&weighted(
+                    one_line(
+                        substitute.as_deref().unwrap_or(&item.content),
+                        size,
+                        item.width * zoom,
+                        item.align,
+                        to_screen(item.anchor),
+                        if substitute.is_some() {
+                            self.style.surfaces.text
+                        } else {
+                            colour
+                        },
+                        clip,
+                    ),
+                    weight,
                 ));
             });
         }
 
         // Badge numbers usually sit outside their tile, so they are checked
         // against their own bounds, not the tile's, and clip to the canvas.
-        // They show exactly when port labels do (#249): with its own
-        // threshold, a badge could show as an empty pill beside labels.
-        // Zoomed out further, the pill alone shows.
-        let badge_px = quantise(BADGE_TEXT_SIZE * zoom);
-        if !show_labels {
-            return;
-        }
+        // They show exactly when their tile's port labels do (#249): with
+        // its own threshold, a badge could show as an empty pill beside
+        // labels. Zoomed out further, the pill alone shows.
         for module in self.scene.modules() {
+            if steps.of(module.id) == Detail::HeaderAndJacks {
+                continue;
+            }
             // A badge reaches past its tile's right edge by at most this
             // much: the gap after the port and a pill with several digits.
-            // A culling margin, on the behaviour list: derive it from the
-            // badge's tokens when #943 or #945 move them.
-            const BADGE_REACH: f32 = 40.0;
+            // A culling margin, on the behaviour list.
+            const BADGE_REACH: f32 = 60.0;
             if !module.bounds().expand(BADGE_REACH).intersects(visible) {
                 continue;
             }
@@ -225,14 +252,17 @@ impl CanvasModel<'_> {
                     .filter(|r| r.intersects(visible))
                 {
                     let label = port.badge.to_string();
-                    painter.text(&one_line(
-                        &label,
-                        badge_px,
-                        rect.width * zoom,
-                        Align::Center,
-                        to_screen(rect.center()),
-                        self.style.surfaces.canvas,
-                        bounds,
+                    painter.text(&weighted(
+                        one_line(
+                            &label,
+                            badge_px,
+                            rect.width * zoom,
+                            Align::Center,
+                            to_screen(rect.center()),
+                            self.style.surfaces.canvas,
+                            bounds,
+                        ),
+                        text.badge_weight,
                     ));
                 }
             }
@@ -271,8 +301,8 @@ impl CanvasModel<'_> {
                 rect: area,
                 fill: self.style.surfaces.control_body,
                 border: self.style.surfaces.tile_edge,
-                border_width: 1.0,
-                radius: 5.0,
+                border_width: self.style.canvas.select.border,
+                radius: self.style.canvas.select.radius,
             });
             let rows = (rect.height / SELECT_ROW_PX).round() as usize;
             for (index, option) in options.iter().enumerate().skip(popup.scroll).take(rows) {
@@ -284,7 +314,7 @@ impl CanvasModel<'_> {
                             Size::new(rect.width - 4.0, SELECT_ROW_PX - 2.0),
                         ),
                         self.style.surfaces.control_track,
-                        3.0,
+                        self.style.canvas.select.highlight_radius,
                     ));
                 }
                 let chosen = self.position(module, widget).round().max(0.0) as usize == index;
@@ -318,7 +348,7 @@ impl CanvasModel<'_> {
                         Size::new(3.0, (rect.height - 4.0) * share),
                     ),
                     self.style.surfaces.text_dim,
-                    1.5,
+                    self.style.canvas.select.bar_radius,
                 ));
             }
         }
@@ -364,10 +394,11 @@ impl CanvasModel<'_> {
         let text_clip = Rect::new(Point::new(left, area.y), Size::new(inner, area.height));
         painter.begin_layer(bounds);
         {
+            let look = &self.style.canvas.typed_field;
             let outline = if error.is_some() {
-                (self.style.roles.warning, 2.0)
+                (self.style.roles.warning, look.warning_border)
             } else {
-                (self.style.roles.value, 1.0)
+                (self.style.roles.value, look.border)
             };
             painter.quad(Quad {
                 angle: 0.0,
@@ -375,7 +406,7 @@ impl CanvasModel<'_> {
                 fill: self.style.surfaces.control_body,
                 border: outline.0,
                 border_width: outline.1,
-                radius: 4.0,
+                radius: look.radius,
             });
             if selection_end > selection_start {
                 painter.quad(Quad::filled(
@@ -408,8 +439,8 @@ impl CanvasModel<'_> {
                     rect: place,
                     fill: self.style.surfaces.control_body,
                     border: self.style.surfaces.tile_edge,
-                    border_width: 1.0,
-                    radius: 4.0,
+                    border_width: self.style.canvas.typed_field.border,
+                    radius: self.style.canvas.typed_field.radius,
                 });
                 painter.text(&line(
                     reason,
@@ -534,9 +565,9 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        const LINE_GAP: f32 = 3.0;
+        let line_gap = self.style.canvas.hover.line_gap;
         let width = lines.iter().map(|line| line.2.width).fold(0.0, f32::max);
-        let height = lines.iter().map(|line| line.2.height).sum::<f32>() + LINE_GAP * (lines.len() - 1) as f32;
+        let height = lines.iter().map(|line| line.2.height).sum::<f32>() + line_gap * (lines.len() - 1) as f32;
         let size = Size::new(
             width + 2.0 * self.style.canvas.hover.padding,
             height + 2.0 * self.style.canvas.hover.padding,
@@ -555,8 +586,8 @@ impl CanvasModel<'_> {
             rect: Rect::new(at, size),
             fill: self.style.surfaces.tile,
             border: self.style.surfaces.tile_edge,
-            border_width: 1.0,
-            radius: 4.0,
+            border_width: self.style.canvas.hover.border,
+            radius: self.style.canvas.hover.radius,
         });
         let mut y = at.y + self.style.canvas.hover.padding;
         for (text, style, room, colour) in lines {
@@ -571,7 +602,7 @@ impl CanvasModel<'_> {
                 colour,
                 clip: bounds,
             });
-            y += room.height + LINE_GAP;
+            y += room.height + line_gap;
         }
         painter.end_layer();
     }

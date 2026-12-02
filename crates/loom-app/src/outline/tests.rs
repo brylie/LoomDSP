@@ -501,6 +501,7 @@ fn ctrl_tab_leaves_a_range_part_for_the_next_region() {
         .expect("a built-in module");
     ui.app_mut().commit();
     ui.send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
+    ui.centre_on(id.0);
     ui.send(Message::Matrix(crate::matrix::Event::Tab(
         crate::matrix::Tab::Inspector,
     )));

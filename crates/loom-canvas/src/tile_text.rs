@@ -9,22 +9,28 @@
 //! centred on its anchor, and right-aligned text ends at it.
 
 use crate::controls::{fader_drawn, knob_centre, knob_drawn, light_centre, number_box, radio_centre, select_box};
-use crate::scene::{CLOCK_MARK_SPACE, GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
-use loom_style::Style;
+use crate::scene::{GRID, HEADER, ModuleView, PortRef, WidgetViewKind, fit_label, text_width};
+use loom_style::{DARK, Style};
 use loom_ui::paint::Align;
 use loom_ui_core::{Point, Rect, Size};
 use std::borrow::Cow;
 
-/// Title size in world units.
-pub const TITLE_SIZE: f32 = 11.0;
-/// Port label and caption size in world units.
-pub const LABEL_SIZE: f32 = 9.0;
+/// Title size in world units: `CONTROL` at 100% zoom.
+pub const TITLE_SIZE: f32 = DARK.canvas.text.title;
+/// Port label and caption size in world units: `SMALL` at 100% zoom.
+pub const LABEL_SIZE: f32 = DARK.canvas.text.label;
+/// A header badge's size in world units: `SMALL` at 100% zoom.
+pub const BADGE_SIZE: f32 = DARK.canvas.text.badge;
+/// The header badge a module that runs as more than one voice shows.
+pub const POLY: &str = "POLY";
 
 /// What a piece of tile text is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextKind {
     /// The module title, in the header.
     Title,
+    /// The header's POLY badge.
+    Badge,
     /// A placeholder's text marker.
     Unknown,
     /// A port's label.
@@ -35,7 +41,7 @@ pub enum TextKind {
     Option(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
-    /// at middle zoom, because the text lives in the panel values.
+    /// at the Reduced step, because the text lives in the panel values.
     Value(usize),
 }
 
@@ -96,20 +102,38 @@ pub fn header_icon(module: &ModuleView, style: &Style) -> Option<Rect> {
 }
 
 /// Calls `f` with every piece of text on a module's tile, in drawing order:
-/// title, port labels, then panel text.
+/// title, the header's badge, port labels, then panel text.
+///
+/// The header is the icon, the name, and POLY at the right (round G, G3).
+/// When room is short, POLY goes first: it shows only while the whole name,
+/// the gap, and the badge fit. Then the name is cut with "…".
 pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(TextItem<'a>)) {
     let tile = module.bounds();
     let pad = style.canvas.header_pad;
     // The name follows the header's icon, when the tile has one.
     let before = header_icon(module, style).map_or(0.0, |icon| icon.width + style.canvas.header_icon_gap);
+    let room = module.width() - 2.0 * pad - before;
+    let badge = text_width(POLY, BADGE_SIZE);
+    let poly = module.is_poly() && text_width(&module.title, TITLE_SIZE) + pad + badge <= room;
+    let width = if poly { room - pad - badge } else { room };
     f(TextItem {
         kind: TextKind::Title,
-        content: Cow::Borrowed(&module.title),
+        content: fit_label(&module.title, width, TITLE_SIZE),
         anchor: Point::new(tile.x + pad + before, tile.y + HEADER * 0.5),
         align: Align::Left,
         size: TITLE_SIZE,
-        width: module.width() - 2.0 * pad - before,
+        width,
     });
+    if poly {
+        f(TextItem {
+            kind: TextKind::Badge,
+            content: Cow::Borrowed(POLY),
+            anchor: Point::new(tile.x + module.width() - pad, tile.y + HEADER * 0.5),
+            align: Align::Right,
+            size: BADGE_SIZE,
+            width: badge,
+        });
+    }
 
     if module.unknown {
         f(TextItem {
@@ -129,7 +153,6 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // their line (panels.md, Labels and hover text; #455).
     let panel = panel_boxes(module, style);
 
-    let label_width = module.label_width();
     let ports = module
         .inputs
         .iter()
@@ -138,40 +161,18 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         .chain(module.outputs.iter().enumerate().map(|(i, p)| (true, i, p)));
     let mut port_boxes = Vec::new();
     for (output, index, port) in ports {
-        let y = if output {
-            module.output_position(index).y
+        // A label starts inside its row's focus ring, and runs inward to
+        // the ring's inner edge, short of the tile's middle, where it is
+        // cut (visual-system.md, Jacks). A clock mark moves it on.
+        let start = module.label_start(output, index);
+        let (x, y, align) = if output {
+            let at = module.output_position(index);
+            (at.x - start, at.y, Align::Right)
         } else {
-            module.input_position(index).y
+            let at = module.input_position(index);
+            (at.x + start, at.y, Align::Left)
         };
-        // A clock mark goes between the marker and the label, so the label
-        // moves right and has less room (panels.md, Clock mark).
-        let mark = if !output && port.follows_transport.is_some() {
-            CLOCK_MARK_SPACE
-        } else {
-            0.0
-        };
-        let (x, align) = if output {
-            (tile.x + module.width() - 9.0, Align::Right)
-        } else {
-            (tile.x + 9.0 + mark, Align::Left)
-        };
-        // A label may grow inward, into empty space on its row, as far as
-        // its half of the tile. A tile with an empty panel already gives
-        // each side half the tile.
-        let mut width = label_width - mark;
-        if !module.panel.widgets.is_empty() {
-            let row = line_box(tile.x, tile.width, y);
-            let middle = tile.center_x();
-            let on_row = panel.iter().map(|o| o.bounds).filter(|b| overlaps_line(*b, row));
-            let room = if output {
-                let edge = on_row.filter(|b| b.x < x).map(|b| b.x + b.width).fold(middle, f32::max);
-                x - edge - GAP
-            } else {
-                let edge = on_row.filter(|b| b.x + b.width > x).map(|b| b.x).fold(middle, f32::min);
-                edge - GAP - x
-            };
-            width = width.max(room);
-        }
+        let width = module.label_width(output, index);
         let item = TextItem {
             kind: TextKind::Port(PortRef {
                 module: module.id,
@@ -188,7 +189,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         f(item);
     }
 
-    let (inner_left, inner_right) = (tile.x + 9.0, tile.x + tile.width - 9.0);
+    let (inner_left, inner_right) = (tile.x + pad, tile.x + tile.width - pad);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
         let Some(rect) = module.widget_bounds(index) else {
             continue;
@@ -291,13 +292,14 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             // widget's right edge. It is cut with "…" like a caption, never
             // wrapped (#394): a word split over two lines is hard to read,
             // and the second line runs into the next option.
-            let option_width = rect.width - 12.0;
             for (i, option) in options.iter().enumerate() {
                 let centre = radio_centre(rect, i, style);
+                let start = radio_text_start(centre, style);
+                let option_width = rect.x + rect.width - start;
                 f(TextItem {
                     kind: TextKind::Option(index, i),
                     content: fit_label(option, option_width, LABEL_SIZE),
-                    anchor: Point::new(centre.x + 6.0, centre.y),
+                    anchor: Point::new(start, centre.y),
                     align: Align::Left,
                     size: LABEL_SIZE,
                     width: option_width,
@@ -350,7 +352,7 @@ impl TextItem<'_> {
     }
 }
 
-/// What the bar for a [`TextKind::Value`] measures, at middle zoom.
+/// What the bar for a [`TextKind::Value`] measures, at the Reduced step.
 const VALUE_STAND_IN: &str = "00000";
 
 /// Where a widget's live text goes, if it has any: the anchor, the alignment,
@@ -404,7 +406,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             WidgetViewKind::Range { vertical, .. } => fader_drawn(rect, *vertical, style),
             // The buttons, in a column below the caption row.
             WidgetViewKind::Radio { .. } => {
-                let right = radio_centre(rect, 0, style).x + 5.0;
+                let right = radio_text_start(radio_centre(rect, 0, style), style);
                 Rect::new(
                     Point::new(rect.x, rect.y + GRID),
                     Size::new(right - rect.x, rect.height - GRID),
@@ -434,11 +436,11 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
         });
         if let WidgetViewKind::Radio { options } = &widget.kind {
             for (i, option) in options.iter().enumerate() {
-                let centre = radio_centre(rect, i, style);
-                let width = text_width(option, LABEL_SIZE).min(rect.width - 12.0);
+                let start = radio_text_start(radio_centre(rect, i, style), style);
+                let width = text_width(option, LABEL_SIZE).min(rect.x + rect.width - start);
                 boxes.push(PanelBox {
                     owner,
-                    bounds: line_box(centre.x + 6.0, width, centre.y),
+                    bounds: line_box(start, width, centre_y(rect, i, style)),
                     text: true,
                 });
             }
@@ -448,7 +450,17 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
 }
 
 /// Space kept between a label that grew and what is beside it.
-const GAP: f32 = 3.0;
+const GAP: f32 = DARK.chrome.space.small;
+
+/// Where a radio option's text starts: past its dot and a little room.
+fn radio_text_start(centre: Point, style: &Style) -> f32 {
+    centre.x + style.canvas.controls.radio_dot + style.chrome.space.tight
+}
+
+/// The middle of radio option `i`'s row.
+fn centre_y(rect: Rect, i: usize, style: &Style) -> f32 {
+    radio_centre(rect, i, style).y
+}
 
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {

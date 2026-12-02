@@ -83,11 +83,12 @@ impl Camera {
     }
 
     /// Shows all of `world` inside a widget of this size, with a margin.
-    /// Never zooms in past 1.0, so small patches stay at natural size.
+    /// Never zooms in past the default zoom, so a small patch frames at the
+    /// zoom it opens at (visual-system.md, Default zoom).
     pub fn frame(&mut self, world: Rect, size: Size) {
         let zoom_x = (size.width - 2.0 * FRAME_MARGIN).max(1.0) / world.width.max(1.0);
         let zoom_y = (size.height - 2.0 * FRAME_MARGIN).max(1.0) / world.height.max(1.0);
-        self.zoom = zoom_x.min(zoom_y).min(1.0);
+        self.zoom = zoom_x.min(zoom_y).min(crate::input::DEFAULT_ZOOM);
         let centre = world.center();
         self.origin = Point::new(
             centre.x - size.width / (2.0 * self.zoom),

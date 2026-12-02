@@ -139,6 +139,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
     let module = ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id: 1,
         title: "Cramped".into(),
         hover: loom_canvas::HoverText::default(),

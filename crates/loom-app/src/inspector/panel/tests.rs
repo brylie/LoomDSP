@@ -1649,3 +1649,51 @@ fn a_phase_jack_takes_its_tint_on_a_raised_fill() {
         }
     }
 }
+
+/// The module's title starts with its family icon, 16 px, in the icons'
+/// colour, before the name (round G, G27; visual-system.md, Module
+/// families).
+#[test]
+fn the_title_starts_with_the_family_icon() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let filter = crate::canvas::canvas_style()
+        .icon(loom_core::Family::FiltersAndEffects.icon())
+        .expect("the filter icon");
+    let icon = ui
+        .painted(loom_ui::Layer::Panels)
+        .into_iter()
+        .find_map(|piece| match piece {
+            loom_ui::paint::testing::Painted::Icon(run) if run.icon.stroke == filter.0 => Some(run),
+            _ => None,
+        })
+        .expect("the family icon");
+    assert_eq!(icon.rect.width, crate::style::ICON_HEADER);
+    assert_eq!(icon.colour, crate::style::ICON_COLOUR);
+    let name = ui
+        .painted_texts(loom_ui::Layer::Panels)
+        .into_iter()
+        .find(|(text, _)| text == "SVF")
+        .expect("the name")
+        .1;
+    assert!(icon.rect.x + icon.rect.width <= name.x, "before the name");
+    assert!(
+        (icon.rect.center_y() - name.center_y()).abs() < 2.0,
+        "on the name's line"
+    );
+    // Decorative: it adds no node, so a screen reader meets the name as
+    // before: the inspector's column holds no image.
+    fn images(node: crate::ui_test::A11yNode<'_>, found: &mut Vec<String>) {
+        if node.role() == accesskit::Role::Image {
+            found.push(node.name().unwrap_or_default().to_string());
+        }
+        for child in node.children() {
+            images(child, found);
+        }
+    }
+    let tree = ui.a11y_tree();
+    let mut found = Vec::new();
+    images(tree.node_by_id(&ids::panel(4)), &mut found);
+    assert!(found.is_empty(), "{found:?}");
+}

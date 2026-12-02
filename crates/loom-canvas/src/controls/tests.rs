@@ -31,6 +31,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
@@ -78,7 +79,7 @@ fn a_dimmed_knob_and_fader_show_no_value() {
                 },
             );
         }
-        ControlGeometry::build(&scene, &values, &style)
+        ControlGeometry::build(&scene, &values, crate::Steps::default(), &style)
     };
     let value = packed(style.roles.value);
     let shown = build(false);
@@ -112,7 +113,7 @@ fn values_change_only_the_control_geometry() {
     let scene = scene();
     let style = loom_style::DARK;
     let mut values = PanelValues::new();
-    let before = ControlGeometry::build(&scene, &values, &style);
+    let before = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let scene_generation = scene.generation();
 
     values.set(
@@ -124,7 +125,7 @@ fn values_change_only_the_control_geometry() {
             ..WidgetValue::default()
         },
     );
-    let after = ControlGeometry::build(&scene, &values, &style);
+    let after = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     // The scene, and so the tile, port, and cable buffers, did not change.
     assert_eq!(scene.generation(), scene_generation);
     assert_ne!(after.key, before.key);
@@ -154,7 +155,7 @@ fn a_knob_at_its_minimum_shows_a_start_cap() {
                 ..WidgetValue::default()
             },
         );
-        ControlGeometry::build(&scene, &values, &style).arcs[1]
+        ControlGeometry::build(&scene, &values, crate::Steps::default(), &style).arcs[1]
     };
     let low = value_arc(0.0);
     assert_eq!(low.colour(), packed(style.roles.value), "in the value colour");
@@ -193,15 +194,15 @@ fn a_knob_range_draws_one_arc_and_no_dot() {
     let style = loom_style::DARK;
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::None));
-    let plain = ControlGeometry::build(&scene, &values, &style);
+    let plain = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     values.set(1, 0, modulated(0.5, ModulationMark::Range { low: 0.25, high: 0.75 }));
-    let ranged = ControlGeometry::build(&scene, &values, &style);
+    let ranged = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     assert_eq!(ranged.arcs.len(), plain.arcs.len() + 1);
     let arc = ranged.arcs.last().unwrap();
     let expected = ArcShape::new(
         knob_centre(scene.modules()[0].widget_bounds(0).unwrap(), &loom_style::DARK),
         loom_style::DARK.canvas.knob.range_radius,
-        1.5,
+        loom_style::DARK.canvas.knob.range_arc,
         loom_style::DARK.canvas.knob.start + loom_style::DARK.canvas.knob.sweep * 0.25,
         loom_style::DARK.canvas.knob.sweep * 0.5,
         style.roles.assignment,
@@ -220,7 +221,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
     values.set(1, 0, modulated(0.5, ModulationMark::Dot));
     values.set(1, 1, modulated(0.0, ModulationMark::Dot));
     values.set(1, 2, modulated(1.0, ModulationMark::Dot));
-    let lit = ControlGeometry::build(&scene, &values, &style);
+    let lit = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     for index in 0..3 {
         let mark = dot(&lit, &scene, index).expect("a dot");
         assert_eq!((mark.fill(), mark.border_width()), (colour, 0.0), "widget {index}");
@@ -233,7 +234,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
     }
     // Every assignment off: a hollow ring in the full colour, the same
     // size, so it keeps its contrast and differs by shape.
-    let off = ControlGeometry::build(&scene, &values, &style);
+    let off = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     for index in 0..3 {
         let ring = dot(&off, &scene, index).expect("a ring");
         assert_eq!(
@@ -243,7 +244,7 @@ fn dots_show_on_knobs_without_a_range_and_on_toggles_and_radios() {
         );
     }
     // Nothing modulated, no dots.
-    let plain = ControlGeometry::build(&scene, &PanelValues::new(), &style);
+    let plain = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
     assert!((0..3).all(|index| dot(&plain, &scene, index).is_none()));
 }
 
@@ -282,9 +283,9 @@ fn modulation_changes_only_the_control_geometry() {
     let scene_generation = scene.generation();
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::Range { low: 0.5, high: 0.75 }));
-    let before = ControlGeometry::build(&scene, &values, &style);
+    let before = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     values.set(1, 0, modulated(0.5, ModulationMark::Ring));
-    let after = ControlGeometry::build(&scene, &values, &style);
+    let after = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     assert_eq!(scene.generation(), scene_generation);
     assert_eq!(after.key.generations[0], before.key.generations[0]);
     assert_ne!(after.key.generations[1], before.key.generations[1]);
@@ -299,7 +300,7 @@ fn the_live_value_is_a_dot_on_the_range_arc() {
     let mut values = PanelValues::new();
     let range = ModulationMark::Range { low: 0.25, high: 0.75 };
     values.set(1, 0, modulated(0.5, range));
-    let without = ControlGeometry::build(&scene, &values, &style);
+    let without = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     values.set(
         1,
         0,
@@ -308,7 +309,7 @@ fn the_live_value_is_a_dot_on_the_range_arc() {
             ..modulated(0.5, range)
         },
     );
-    let with = ControlGeometry::build(&scene, &values, &style);
+    let with = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     assert_eq!(with.shapes.len(), without.shapes.len() + 1);
     assert_eq!(
         with.key.generations[0], without.key.generations[0],
@@ -381,6 +382,7 @@ fn the_peak_line_is_never_below_the_bar() {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
@@ -419,7 +421,7 @@ fn the_peak_line_is_never_below_the_bar() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&meter, &values, &loom_style::DARK);
+    let geometry = ControlGeometry::build(&meter, &values, crate::Steps::default(), &loom_style::DARK);
     // Track, bar, peak line.
     assert_eq!(geometry.shapes.len(), 3);
     let bar = geometry.shapes[1].rect();
@@ -442,6 +444,7 @@ fn stereo_meter_draws_two_tracks() {
             position: Point::ORIGIN,
             size: None,
             unknown: false,
+            voices: 1,
             inputs: Vec::new(),
             outputs: Vec::new(),
             panel: PanelView {
@@ -475,18 +478,23 @@ fn stereo_meter_draws_two_tracks() {
             ..WidgetValue::default()
         },
     );
-    let shapes = ControlGeometry::build(&meter, &values, &loom_style::DARK).shapes;
+    let shapes = ControlGeometry::build(&meter, &values, crate::Steps::default(), &loom_style::DARK).shapes;
     assert_eq!(shapes.len(), 4, "two tracks and the left bar and peak");
     assert!(shapes[0].rect()[0] < shapes[3].rect()[0]);
 }
 
+/// Each option takes two grid rows under the label row, so each is a
+/// 24 px target at 100% zoom (visual-system.md, Module anatomy).
 #[test]
 fn radio_rows() {
-    let rect = Rect::new(Point::ORIGIN, Size::new(36.0, 48.0));
+    let rect = Rect::new(Point::ORIGIN, Size::new(6.0 * GRID, 7.0 * GRID));
     assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0)), None);
     assert_eq!(radio_option(rect, 3, Point::new(5.0, GRID + 1.0)), Some(0));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID + 1.0)), Some(2));
-    assert_eq!(radio_option(rect, 3, Point::new(5.0, 4.0 * GRID + 1.0)), None);
+    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID - 1.0)), Some(0));
+    assert_eq!(radio_option(rect, 3, Point::new(5.0, 3.0 * GRID + 1.0)), Some(1));
+    assert_eq!(radio_option(rect, 3, Point::new(5.0, 5.0 * GRID + 1.0)), Some(2));
+    assert_eq!(radio_option(rect, 3, Point::new(5.0, 7.0 * GRID + 1.0)), None);
+    const { assert!(2.0 * GRID >= crate::scene::TARGET) };
 }
 
 /// A result preview is one joined line of equal-width pieces inside its
@@ -520,7 +528,7 @@ fn a_result_preview_is_one_joined_line() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&scene, &values, &loom_style::DARK);
+    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &loom_style::DARK);
 
     // The frame is the only shape; the curve is all lines.
     assert_eq!(geometry.shapes.len(), 1);
@@ -578,7 +586,7 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&scene, &values, &style);
+    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     assert!(!geometry.lines.is_empty());
     for line in &geometry.lines {
         assert_eq!(line.colour(), packed(style.roles.modulation));
@@ -607,7 +615,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
             ..WidgetValue::default()
         },
     );
-    let geometry = ControlGeometry::build(&scene, &values, &style);
+    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let bar = geometry
         .shapes
         .iter()
@@ -618,7 +626,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
 
 /// A fader's drag is along its track. Up raises a vertical one and right raises
 /// a horizontal one. The full range is at least 200 screen pixels, so a short
-/// fader at middle zoom is never coarse (panel-widgets.md, Fader).
+/// fader zoomed out is never coarse (panel-widgets.md, Fader).
 #[test]
 fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     let tall = Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID));
@@ -627,7 +635,7 @@ fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     let right = ValueDrag::fader(wide, false, 0.7, &loom_style::DARK);
     assert_eq!(up.along(Point::new(9.0, 40.0)), -40.0);
     assert_eq!(right.along(Point::new(9.0, 40.0)), 9.0);
-    assert_eq!(up.moved(0.0, 100.0, false), 0.5, "200 pixels at middle zoom");
+    assert_eq!(up.moved(0.0, 100.0, false), 0.5, "200 pixels zoomed out");
     assert_eq!(right.moved(0.0, 100.0, false), 0.5);
     assert!((up.moved(0.0, 100.0, true) - 0.05).abs() < 1e-6, "Shift is finer");
 
@@ -795,7 +803,7 @@ fn overlapping_range_handles_follow_the_first_movement() {
 /// thing (panel-widgets.md, Range).
 #[test]
 fn a_press_on_a_range_takes_what_is_under_it() {
-    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(72.0, 24.0));
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID));
     let at = |t: f32| range_point(rect, false, t, &loom_style::DARK);
     let take = |low, high, t| RangeGrab::at(rect, false, low, high, at(t), &loom_style::DARK);
     assert!(matches!(
@@ -813,7 +821,7 @@ fn a_press_on_a_range_takes_what_is_under_it() {
         })
     ));
     assert_eq!(take(0.2, 0.8, 0.5), Some(RangeGrab::Band));
-    assert_eq!(take(0.2, 0.8, 0.05), None, "outside the band");
+    assert_eq!(take(0.4, 0.8, 0.0), None, "outside the band");
     assert_eq!(take(0.5, 0.52, 0.5), Some(RangeGrab::Either));
     assert_eq!(RangeGrab::Band.reset(), ControlPart::Both);
     assert_eq!(RangeGrab::Either.reset(), ControlPart::Both);
@@ -828,8 +836,11 @@ fn a_press_on_a_range_takes_what_is_under_it() {
 #[test]
 fn a_range_has_a_bar_on_each_side() {
     for (vertical, rect) in [
-        (false, Rect::new(Point::new(0.0, 0.0), Size::new(72.0, 24.0))),
-        (true, Rect::new(Point::new(0.0, 0.0), Size::new(24.0, 72.0))),
+        (
+            false,
+            Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID)),
+        ),
+        (true, Rect::new(Point::new(0.0, 0.0), Size::new(2.0 * GRID, 6.0 * GRID))),
     ] {
         let low = range_bar_point(rect, vertical, ControlPart::Main, 0.5, &loom_style::DARK);
         let high = range_bar_point(rect, vertical, ControlPart::Second, 0.5, &loom_style::DARK);
@@ -875,7 +886,7 @@ fn a_ghost_adds_a_hollow_mark() {
     let style = loom_style::DARK;
     let mut values = PanelValues::new();
     values.set(1, 0, modulated(0.5, ModulationMark::None));
-    let without = ControlGeometry::build(&scene, &values, &style);
+    let without = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     values.set(
         1,
         0,
@@ -884,7 +895,7 @@ fn a_ghost_adds_a_hollow_mark() {
             ..modulated(0.5, ModulationMark::None)
         },
     );
-    let with = ControlGeometry::build(&scene, &values, &style);
+    let with = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     assert_eq!(with.shapes.len(), without.shapes.len() + 1);
     assert_eq!(
         with.key.generations[0], without.key.generations[0],
@@ -1006,7 +1017,7 @@ fn no_arrow_step_on_a_button_or_a_display() {
 /// An option's bounds hold the point a click on that option lands on.
 #[test]
 fn an_option_is_where_a_click_finds_it() {
-    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(6.0 * GRID, 4.0 * GRID));
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(6.0 * GRID, 7.0 * GRID));
     let options: Vec<String> = vec!["a".into(), "b".into(), "c".into()];
     let radio = WidgetViewKind::Radio {
         options: options.clone(),
@@ -1040,7 +1051,7 @@ fn a_knob_has_a_recessed_body_and_an_orange_pointer() {
             ..WidgetValue::default()
         },
     );
-    let built = ControlGeometry::build(&scene, &values, &style);
+    let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let knob = &style.canvas.knob;
     let body = built
         .shapes
@@ -1121,7 +1132,7 @@ fn no_handle_is_white_and_each_edge_reads() {
             },
         );
     }
-    let built = ControlGeometry::build(&scene, &values, &style);
+    let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
     let edge = packed(style.canvas.controls.handle_edge);
     let handles: Vec<_> = built.shapes.iter().filter(|s| s.border() == edge).collect();
     assert_eq!(handles.len(), 4, "the fader's, the range's two, and the point");

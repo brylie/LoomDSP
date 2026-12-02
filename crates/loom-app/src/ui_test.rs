@@ -1019,6 +1019,22 @@ impl Ui {
         messages
     }
 
+    /// Centres the canvas's view on tile `module`, as the outline does for
+    /// a tile it reaches, and draws: a module a test adds goes under the
+    /// placed ones, which may be past the canvas's edge at the default
+    /// zoom.
+    pub(crate) fn centre_on(&mut self, module: u32) {
+        let centre = self
+            .app()
+            .session
+            .scene
+            .module(module)
+            .map(|tile| tile.bounds().center());
+        let request = &mut self.app_mut().session.outline.centre;
+        *request = (request.0 + 1, centre);
+        self.redraw();
+    }
+
     /// Where the canvas is in the window, and its camera, read from its
     /// element as the window last laid it out.
     pub(crate) fn canvas(&mut self) -> CanvasView {

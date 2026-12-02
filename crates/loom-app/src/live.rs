@@ -431,9 +431,9 @@ impl ScopeTrace {
 
     /// What the canvas draws of the last [`ScopeTrace::update`]
     /// (`docs/design/panels.md`, Drawing the scope trace). With `full`
-    /// (close zoom), the points across the frame, shifted left by
+    /// (the Full step), the points across the frame, shifted left by
     /// [`ScopeTrace::offset`] so a periodic wave holds still. Otherwise
-    /// (middle zoom) only the level, for a flat line, in 256 steps so a
+    /// (the Reduced step) only the level, for a flat line, in 256 steps so a
     /// level that looks the same is the same.
     ///
     /// More than [`loom_canvas::MAX_TRACE_POINTS`] samples are reduced by

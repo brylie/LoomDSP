@@ -204,7 +204,10 @@ fn duplicate_keeps_incoming_links_and_drops_outgoing_ones() {
     }
     assert_eq!(
         positions[&new_sine.0],
-        (positions[&sine.0].0 + 24.0, positions[&sine.0].1 + 24.0)
+        (
+            positions[&sine.0].0 + 2.0 * loom_canvas::GRID,
+            positions[&sine.0].1 + 2.0 * loom_canvas::GRID
+        )
     );
 }
 

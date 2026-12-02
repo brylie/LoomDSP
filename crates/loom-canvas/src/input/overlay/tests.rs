@@ -10,8 +10,8 @@ use loom_style::{DARK, SignalRole};
 use loom_ui::paint::packed;
 
 /// The zooms the widths are checked at: the farthest out, the zoom a patch
-/// opens at (`READABLE_ZOOM`, until #945 sets the default zoom), and 100%.
-const ZOOMS: [f32; 3] = [MIN_ZOOM, READABLE_ZOOM, 1.0];
+/// opens at, and 100%.
+const ZOOMS: [f32; 3] = [MIN_ZOOM, DEFAULT_ZOOM, 1.0];
 
 /// A port of `shape`, carrying `role`.
 fn port(shape: PortShape, role: SignalRole) -> PortView {
@@ -30,6 +30,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
     ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
@@ -139,13 +140,13 @@ fn a_selected_tile_has_a_white_edge_at_every_zoom() {
     // the white covers it whole, so no grey band shows inside it.
     let close = model.overlay(&at(crate::camera::MAX_ZOOM), &LinesCache::default());
     let edges = ringed(&close, DARK.roles.selection);
-    assert_eq!(edges[0].border_width(), crate::gpu::TILE_EDGE);
+    assert_eq!(edges[0].border_width(), DARK.canvas.tile.edge);
     assert!(
         edges[0].border_width() > DARK.canvas.selection.edge / crate::camera::MAX_ZOOM,
         "wider than the token alone"
     );
     let white = packed(DARK.roles.selection);
-    let controls = crate::controls::ControlGeometry::build(&scene, &PanelValues::new(), &DARK);
+    let controls = crate::controls::ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &DARK);
     assert!(
         controls.shapes.iter().all(|s| s.fill() != white && s.border() != white),
         "no knob is white"
@@ -430,32 +431,134 @@ fn the_grip_and_the_marquee_take_their_marks() {
     assert_eq!(DARK.canvas.marquee.a, 0.08);
 }
 
-/// Hover keeps a ring round the port outside where its activity ring sits,
-/// sized by the jack's shape: its gap and its width are its tokens' on
-/// screen at every zoom.
+/// Hover and focus mark the port's row on one box (visual-system.md,
+/// Jacks, The port row's marks): for every jack shape, input and output,
+/// hovered, focused, and both, carrying and not, the focus ring's outer
+/// edge is the box from
+/// `Style::row_box` and the hover outline the same box, or 3.5 px inside it
+/// with focus too, within 0.5 px, each at its token's width on screen.
+/// Nothing is white.
 #[test]
-fn the_hover_ring_sits_outside_the_activity_ring() {
+fn the_row_marks_take_the_one_box() {
+    for shape in PortShape::ALL {
+        let scene = Scene::new(
+            vec![tile(1, 0.0, shape, Vec::new()), tile(2, 300.0, shape, Vec::new())],
+            vec![cable(1, 2)],
+        );
+        let none = BTreeSet::new();
+        for output in [false, true] {
+            let port = PortRef {
+                module: 1,
+                output,
+                index: 0,
+            };
+            let module = scene.module(1).unwrap();
+            let jack = scene.port_position(port).unwrap();
+            for zoom in ZOOMS {
+                let px = 1.0 / zoom;
+                let expected = DARK.row_box(shape, jack, module.bounds().center_x(), crate::scene::ROW, px);
+                let near = |a: Rect, b: Rect| {
+                    (a.x - b.x).abs() < 0.5 && (a.y - b.y).abs() < 0.5 && (a.width - b.width).abs() < 0.5
+                };
+                for (hover, focus, carrying) in [
+                    (true, false, false),
+                    (false, true, false),
+                    (true, true, false),
+                    (true, true, true),
+                ] {
+                    // Far out only the focused tile draws its rows; an
+                    // unfocused one rings the jack (the next test).
+                    if !focus && detail(zoom) == Detail::HeaderAndJacks {
+                        continue;
+                    }
+                    let mut model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
+                    if carrying {
+                        model.activity = vec![(1, 0)];
+                    }
+                    let state = CanvasInput {
+                        hover: hover.then_some(Hit::Port(port)),
+                        ..at(zoom)
+                    };
+                    let overlay = model.overlay(&state, &LinesCache::default());
+                    assert!(ringed(&overlay, Color::WHITE).is_empty(), "nothing white");
+                    let rings = ringed(&overlay, DARK.roles.focus);
+                    let outlines = ringed(&overlay, DARK.surfaces.control_edge);
+                    let what = format!("{shape:?}, output {output}, zoom {zoom}, hover {hover}, focus {focus}");
+                    assert_eq!(rings.len(), usize::from(focus), "{what}");
+                    assert_eq!(outlines.len(), usize::from(hover), "{what}");
+                    if focus {
+                        assert!(near(rect_of(&rings[0]), expected), "{what}: {:?}", rect_of(&rings[0]));
+                        // Its token's width on screen, unless the row on
+                        // screen is too small: then it fills the box
+                        // (Selection and focus, On screen at every zoom).
+                        let width = (DARK.chrome.focus.width * px).min(expected.height * 0.5);
+                        assert!((rings[0].border_width() - width).abs() < 0.1 * px, "{what}");
+                    }
+                    if hover {
+                        // Inside the ring with focus too, as far as the row
+                        // on screen has room: the inset gives way first.
+                        let line = DARK.canvas.row_hover.width * px;
+                        let inset = if focus {
+                            ((DARK.chrome.focus.width + DARK.canvas.row_hover.width) * px)
+                                .min((expected.height * 0.5 - line).max(0.0))
+                        } else {
+                            0.0
+                        };
+                        assert!(
+                            near(rect_of(&outlines[0]), expected.expand(-inset)),
+                            "{what}: {:?}",
+                            rect_of(&outlines[0])
+                        );
+                        let room = rect_of(&outlines[0]).height * 0.5;
+                        assert!((outlines[0].border_width() - line.min(room)).abs() < 0.1 * px, "{what}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// At the header-and-jacks step the row is not drawn, so hover rings the
+/// jack, outside where its activity ring sits: a mark only, at its tokens'
+/// gap and width on screen. The activity ring is not drawn there, but on
+/// the focused tile, which is at Full (visual-system.md, Jacks).
+#[test]
+fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
     let scene = pair();
     let none = BTreeSet::new();
-    let model = CanvasModel::new(&scene, &none);
     let port = PortRef {
         module: 1,
         output: true,
         index: 0,
     };
-    for zoom in ZOOMS {
+    for zoom in [MIN_ZOOM, READABLE_ZOOM.next_down()] {
+        let mut model = CanvasModel::new(&scene, &none);
+        model.activity = vec![(1, 0)];
         let state = CanvasInput {
             hover: Some(Hit::Port(port)),
             ..at(zoom)
         };
         let overlay = model.overlay(&state, &LinesCache::default());
-        let rings = ringed(&overlay, DARK.canvas.port_hover);
+        let rings = ringed(&overlay, DARK.surfaces.control_edge);
         assert_eq!(rings.len(), 1);
         let width = rings[0].border_width();
         assert!(on_screen(width, zoom, DARK.canvas.hover_ring.width), "at {zoom}");
         // From the activity ring's outer edge to the hover ring's inner edge.
         let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle) * 0.5;
         assert!(on_screen(gap, zoom, DARK.canvas.hover_ring.gap), "gap at {zoom}");
+        assert!(
+            ringed(&overlay, DARK.roles.light_on).is_empty(),
+            "no activity ring at {zoom}"
+        );
+        let focused = CanvasModel::new(&scene, &none).focused_tile(Some(1));
+        let mut focused = focused;
+        focused.activity = vec![(1, 0)];
+        let overlay = focused.overlay(&at(zoom), &LinesCache::default());
+        assert_eq!(
+            ringed(&overlay, DARK.roles.light_on).len(),
+            1,
+            "the focused tile's at {zoom}"
+        );
     }
 }
 
@@ -542,4 +645,43 @@ fn the_drop_target_is_a_dashed_orange_ring_outside_the_part() {
             );
         }
     }
+}
+
+/// The port row's box is layout, from the one definition, as the label it
+/// rings is: under a style with other gaps and focus widths, the focus
+/// ring's box is still the compile-time box, so the label and its ring
+/// cannot drift apart.
+#[test]
+fn the_row_box_does_not_follow_a_restyle() {
+    let scene = pair();
+    let none = BTreeSet::new();
+    let port = PortRef {
+        module: 1,
+        output: false,
+        index: 0,
+    };
+    let mut other = DARK;
+    other.canvas.ring.gap = 6.0;
+    other.chrome.focus.gap = 5.0;
+    let model = CanvasModel::new(&scene, &none).style(&other).focused_port(Some(port));
+    let overlay = model.overlay(&at(1.0), &LinesCache::default());
+    let rings = ringed(&overlay, other.roles.focus);
+    let module = scene.module(1).unwrap();
+    let jack = scene.port_position(port).unwrap();
+    let want = DARK.row_box(
+        PortShape::Circle,
+        jack,
+        module.bounds().center_x(),
+        crate::scene::ROW,
+        1.0,
+    );
+    assert_eq!(rect_of(&rings[0]), want);
+    let restyled = other.row_box(
+        PortShape::Circle,
+        jack,
+        module.bounds().center_x(),
+        crate::scene::ROW,
+        1.0,
+    );
+    assert_ne!(want, restyled, "the restyle would have moved it");
 }

@@ -244,6 +244,11 @@ pub struct Tile {
     /// Empty slots). Left out for other tiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// How many voices the module runs as, when more than one: its header
+    /// shows POLY, and a screen reader hears "N voices" (visual-system.md,
+    /// Module anatomy). Left out for one voice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voices: Option<u32>,
     pub bounds: Rect,
     /// One per input, from the top.
     pub inputs: Vec<Input>,
@@ -387,7 +392,7 @@ pub struct TraceShown {
     pub high: f32,
     /// The signal's level, from 0 to 1 (-60 dB to 0 dB). While the full
     /// trace is drawn only its points are compared, so this is the level
-    /// last sent; it is exact at the middle zoom, where the level is all
+    /// last sent; it is exact at the Reduced step, where the level is all
     /// that is drawn (`docs/design/panels.md`, Drawing the scope trace).
     pub level: f32,
 }
@@ -453,7 +458,8 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Port(port) if port.output => module.outputs.get(port.index).map(|p| &p.label),
             TextKind::Port(port) => module.inputs.get(port.index).map(|p| &p.label),
             TextKind::Caption(index) => module.panel.widgets.get(index).map(|w| &w.label),
-            TextKind::Title | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
+            TextKind::Title => Some(&module.title),
+            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
         };
         if label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));
@@ -695,6 +701,7 @@ impl App {
                         .hierarchy
                         .slot(loom_core::ModuleId(m.id))
                         .map(|_| m.hover.description.clone()),
+                    voices: m.is_poly().then_some(m.voices),
                     bounds: m.bounds().into(),
                     inputs: m
                         .inputs

@@ -53,6 +53,7 @@ fn scene_with_ports(widgets: Vec<WidgetView>, hover: HoverText) -> Scene {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
@@ -150,7 +151,8 @@ fn a_tile_paints_its_title_ports_and_captions() {
 }
 
 /// Zoomed out until the title is too small to read, the canvas paints no
-/// text. A little closer, titles show and labels do not.
+/// text. A little closer, at the header-and-jacks step, titles show and
+/// labels do not. At Reduced, labels show too.
 #[test]
 fn text_too_small_to_read_is_not_painted() {
     let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
@@ -174,7 +176,8 @@ fn text_too_small_to_read_is_not_painted() {
             .collect::<Vec<_>>()
     };
     assert!(at(0.2).is_empty());
-    assert_eq!(at(0.7), ["Osc"]);
+    assert_eq!(at(0.6), ["Osc"]);
+    assert!(at(0.7).len() > 1, "{:?}", at(0.7));
 }
 
 /// A knob with keyboard focus shows its value where its caption was, in
@@ -663,4 +666,40 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
         !below.painted.iter().any(|p| matches!(p, Painted::Icon(_))),
         "under its edge"
     );
+}
+
+/// The focused tile draws at Full at every step: its title, labels, and
+/// captions paint at the farthest zoom, the Reduced step, and the default
+/// zoom, while an unfocused copy far out paints none of them (visual-
+/// system.md, Level of detail, F4; criterion 936).
+#[test]
+fn the_focused_tile_paints_in_full_at_every_zoom() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let id = scene.modules()[0].id;
+    let texts = |model: &CanvasModel<'_>, zoom| {
+        let input = still(
+            model,
+            Still {
+                camera: Camera {
+                    origin: Point::ORIGIN,
+                    zoom,
+                },
+                ..Still::default()
+            },
+        );
+        painted(model, &input)
+            .texts()
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    let plain = CanvasModel::new(&scene, &none);
+    let full = texts(&plain, 1.0);
+    assert!(full.contains(&"gain".to_string()), "{full:?}");
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(id));
+    for zoom in [crate::camera::MIN_ZOOM, 0.6, 0.7, DEFAULT_ZOOM] {
+        assert_eq!(texts(&focused, zoom), full, "at {zoom}");
+    }
+    assert!(texts(&plain, crate::camera::MIN_ZOOM).is_empty());
 }

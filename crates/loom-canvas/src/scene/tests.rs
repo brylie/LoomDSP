@@ -15,6 +15,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
     ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: format!("m{id}"),
         hover: crate::scene::HoverText::default(),
@@ -191,7 +192,8 @@ fn growable_tiles_use_saved_dimensions() {
     let enlarged = m.widget_bounds(1).unwrap();
     assert_eq!(enlarged.width - scope.width, bounds.width - initial.width);
     assert_eq!(enlarged.height - scope.height, bounds.height - initial.height);
-    assert!(m.input_position(0).y > first_port.y);
+    // Ports keep their rows: the extra height goes to the displays.
+    assert_eq!(m.input_position(0).y, first_port.y);
     assert!(m.output_position(0).x > output.x);
     let scene = Scene::new(vec![m], Vec::new());
     assert!(scene.module(1).unwrap().bounds().contains(Point::new(
@@ -205,21 +207,23 @@ fn panels_widen_and_heighten_tiles() {
     let mut m = module(1, 0.0, 0.0);
     assert_eq!(m.width(), TILE_WIDTH);
     m.panel = PanelView {
-        width: 6,
+        width: 14,
         height: 8,
         widgets: vec![knob(0, 0), knob(3, 0)],
     };
-    // 4 + 6 + 4 grid units.
+    // The panel takes the tile's full width.
     assert_eq!(m.width(), 14.0 * GRID);
-    assert!(m.height() >= HEADER + 8.0 * GRID);
+    // Under the header and the two port rows.
+    assert!(m.height() >= HEADER + 2.0 * ROW + 8.0 * GRID);
     assert_eq!(m.height() % GRID, 0.0);
     // Outputs move to the new right edge.
     assert_eq!(m.output_position(0).x, 14.0 * GRID);
-    // The panel starts after the left label column.
+    // The panel starts at the tile's left edge, under the port rows.
     let first = m.widget_bounds(0).unwrap();
-    assert_eq!(first.x, 4.0 * GRID);
+    assert_eq!(first.x, 0.0);
+    assert!(first.y > m.input_position(1).y + ROW * 0.5);
     assert_eq!(first.width, 3.0 * GRID);
-    assert_eq!(m.widget_bounds(1).unwrap().x, 7.0 * GRID);
+    assert_eq!(m.widget_bounds(1).unwrap().x, 3.0 * GRID);
 }
 
 #[test]
@@ -230,7 +234,7 @@ fn narrow_panels_are_centred() {
         height: 1,
         widgets: Vec::new(),
     };
-    // 11 units wide, 8 for labels, 1 for the panel, 1 spare on each side.
+    // 11 units wide, 1 for the panel, 5 spare on each side.
     assert_eq!(m.panel_origin().x, 5.0 * GRID);
 }
 
@@ -277,13 +281,15 @@ fn narrow_letters_leave_room() {
     // A knob caption is 3 grid units wide (panels.md, Labels and hover
     // text): "Division" fits, "Bandpass" and "Resonance" are cut.
     let knob = 3.0 * GRID;
-    assert_eq!(fit_label("Division", knob, 9.0), "Division");
-    assert_eq!(fit_label("Bandpass", knob, 9.0), "Bandp…");
-    assert!(fit_label("Resonance", knob, 9.0).ends_with('…'));
-    assert_eq!(fit_label("", knob, 9.0), "");
-    // A port label column beside a panel is 37 world units.
-    assert_eq!(fit_label("Lowpass", 37.0, 9.0), "Lowpass");
-    assert_eq!(fit_label("Velocity", 37.0, 9.0), "Velocity");
+    let size = crate::tile_text::LABEL_SIZE;
+    assert_eq!(fit_label("Division", knob, size), "Division");
+    assert_eq!(fit_label("Bandpass", knob, size), "Bandp…");
+    assert!(fit_label("Resonance", knob, size).ends_with('…'));
+    assert_eq!(fit_label("", knob, size), "");
+    // A port label on the narrowest tile has room for these.
+    let column = module(1, 0.0, 0.0).label_width(false, 0);
+    assert_eq!(fit_label("Lowpass", column, size), "Lowpass");
+    assert_eq!(fit_label("Velocity", column, size), "Velocity");
 }
 
 #[test]
@@ -372,10 +378,16 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
     );
     let from = scene.module(1).unwrap().output_position(0);
     let to = scene.module(2).unwrap().input_position(0);
-    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 20.0);
+    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 25.0);
     let radius = TILE_WIDTH * 0.25;
-    assert_eq!(scene.hit_at_scale(point, radius, 0.05), Hit::Cable(0));
-    assert_eq!(scene.hit_at_scale(point, radius, 0.1), Hit::Nothing);
+    assert_eq!(
+        scene.hit_at_scale(point, radius, 0.05, crate::Steps::default(), &DARK.canvas.cable),
+        Hit::Cable(0)
+    );
+    assert_eq!(
+        scene.hit_at_scale(point, radius, 0.1, crate::Steps::default(), &DARK.canvas.cable),
+        Hit::Nothing
+    );
 }
 
 #[test]
@@ -387,7 +399,7 @@ fn box_selection() {
 
 #[test]
 fn snapping() {
-    assert_eq!(snap(Point::new(13.0, -7.0)), Point::new(12.0, -12.0));
+    assert_eq!(snap(Point::new(16.0, -8.0)), Point::new(15.0, -15.0));
 }
 
 /// A tile with two outputs, the second driving 12 assignments.
@@ -395,6 +407,7 @@ fn badged(id: u32, position: Point) -> ModuleView {
     let mut m = ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
@@ -417,7 +430,7 @@ fn a_badge_clears_its_port_and_cable() {
     assert_eq!(scene.badge_bounds(1, 0), None);
     let badge = scene.badge_bounds(1, 1).unwrap();
     let port = m.output_position(1);
-    assert!(badge.x > port.x + PORT_RADIUS);
+    assert!(badge.x > port.x + DARK.jack_reach(m.outputs[1].shape));
     assert!(badge.y + badge.height < port.y);
     // Wider than tall for two digits, and clear of the port above.
     assert!(badge.width > badge.height);
@@ -439,17 +452,15 @@ fn a_badge_moves_inside_its_tile_when_another_tile_is_close() {
     let badge = scene.badge_bounds(1, 1).unwrap();
     let port = scene.module(1).unwrap().output_position(1);
     assert!(
-        badge.x >= tile.x && badge.x + badge.width < port.x - PORT_RADIUS,
+        badge.x >= tile.x && badge.x + badge.width < port.x - DARK.jack_reach(PortShape::Circle),
         "{badge:?}"
     );
     assert!(badge.y + badge.height < port.y);
     let neighbour = scene.module(2).unwrap();
     for index in 0..neighbour.inputs.len() {
         let input = neighbour.input_position(index);
-        let reach = Rect::new(
-            Point::new(input.x - GRID, input.y - PORT_RADIUS),
-            Size::new(GRID + PORT_RADIUS, 2.0 * PORT_RADIUS),
-        );
+        let r = DARK.jack_reach(neighbour.inputs[index].shape);
+        let reach = Rect::new(Point::new(input.x - GRID, input.y - r), Size::new(GRID + r, 2.0 * r));
         assert!(!badge.intersects(reach), "badge {badge:?} covers input {index}");
     }
     assert!(!badge.intersects(neighbour.bounds()));
@@ -470,7 +481,7 @@ fn a_badge_moves_inside_its_tile_when_another_tile_is_close() {
     // badge goes back outside.
     scene.move_modules(&[2], Vector::new(3.0 * GRID, 0.0));
     let badge = scene.badge_bounds(1, 1).unwrap();
-    assert!(badge.x > port.x + PORT_RADIUS, "{badge:?}");
+    assert!(badge.x > port.x + DARK.jack_reach(PortShape::Circle), "{badge:?}");
 }
 
 /// A tile moved on top of an inside badge keeps its input: a click
@@ -828,4 +839,175 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
     let below = tile.widget_bounds(1).unwrap();
     assert!(below.y > before);
     assert!(below.y >= scope.y + scope.height);
+}
+
+/// The tile's geometry is read from the one definition when the canvas
+/// builds: each constant is its token, so the tokens and the tiles cannot
+/// drift (visual-system.md, How the definition is built).
+#[test]
+fn the_geometry_constants_are_the_tokens() {
+    let tile = &DARK.canvas.tile;
+    assert_eq!(GRID, tile.grid);
+    assert_eq!(HEADER, tile.header);
+    assert_eq!(ROW, tile.row);
+    assert_eq!(PADDING, tile.padding);
+    assert_eq!(PANEL_TOP, tile.panel_top);
+    assert_eq!(TILE_WIDTH, f32::from(MIN_COLUMNS) * tile.grid);
+    assert_eq!(crate::tile_text::TITLE_SIZE, DARK.canvas.text.title);
+    assert_eq!(crate::tile_text::LABEL_SIZE, DARK.canvas.text.label);
+    assert_eq!(crate::tile_text::BADGE_SIZE, DARK.canvas.text.badge);
+    assert_eq!(crate::input::DEFAULT_ZOOM, DARK.default_zoom());
+    assert_eq!(crate::input::READABLE_ZOOM, DARK.detail_zooms().reduced);
+}
+
+/// A port's row is its target at every zoom: its side's half of the tile,
+/// 26 high at 100%, from the tile's edge to its middle (visual-system.md,
+/// Jacks; criterion 919).
+#[test]
+fn a_ports_row_is_its_target() {
+    let scene = Scene::new(vec![module(1, 0.0, 0.0)], Vec::new());
+    let m = scene.module(1).unwrap();
+    for (output, index) in [(false, 0), (false, 1), (true, 0)] {
+        let row = m.port_row(output, index);
+        assert_eq!(row.height, ROW);
+        assert_eq!(row.width, m.width() * 0.5);
+        let port = PortRef {
+            module: 1,
+            output,
+            index,
+        };
+        for point in [
+            Point::new(row.x + 1.0, row.y + 1.0),
+            row.center(),
+            Point::new(row.x + row.width - 1.0, row.y + row.height - 1.0),
+        ] {
+            assert_eq!(scene.hit(point, PORT_HIT_RADIUS), Hit::Port(port), "{point:?}");
+        }
+    }
+    // The header is the handle.
+    assert_eq!(
+        scene.hit(Point::new(m.width() * 0.5, HEADER * 0.5), PORT_HIT_RADIUS),
+        Hit::Module(1)
+    );
+}
+
+/// A tile drawn later covers the port rows of a tile under it: a press on
+/// the upper tile's header there takes that tile, not the row below. The
+/// part of a jack's disc outside its own tile stays a target.
+#[test]
+fn a_covered_port_row_takes_no_press() {
+    let scene = Scene::new(vec![module(1, 0.0, 0.0), module(2, 40.0, 30.0)], Vec::new());
+    assert_eq!(scene.hit(Point::new(60.0, 50.0), PORT_HIT_RADIUS), Hit::Module(2));
+    let input = PortRef {
+        module: 1,
+        output: false,
+        index: 0,
+    };
+    // Where nothing covers it, the row is the port's.
+    assert_eq!(
+        scene.hit(Point::new(20.0, HEADER + 5.0), PORT_HIT_RADIUS),
+        Hit::Port(input)
+    );
+    // Its jack's disc outside the tile, left of its edge.
+    assert_eq!(
+        scene.hit(Point::new(-5.0, HEADER + 13.0), PORT_HIT_RADIUS),
+        Hit::Port(input)
+    );
+    // Jacks are drawn above every tile: tile 1's output jack, under tile 2,
+    // still takes a press on the jack as drawn, inside both tiles.
+    let output = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let jack = scene.module(1).unwrap().output_position(0);
+    let on_jack = Point::new(jack.x - 2.0, jack.y);
+    assert!(scene.module(2).unwrap().bounds().contains(on_jack));
+    assert_eq!(scene.hit(on_jack, PORT_HIT_RADIUS), Hit::Port(output));
+    // The rest of the grown radius, far out, inside both tiles, is tile 2's.
+    let on_radius = Point::new(jack.x - 15.0, jack.y);
+    assert!(on_radius.distance(jack) > DARK.jack_reach(PortShape::Circle));
+    assert_eq!(scene.hit(on_radius, 20.0), Hit::Module(2));
+}
+
+/// A badge's grown target, round its pill, gives way to every port but its
+/// own: a press there on the output above it takes that output, on its row
+/// and on its jack's disc, and a press on the badge's own output's disc
+/// takes the badge. The pill as drawn takes its own presses.
+#[test]
+fn a_badge_gives_way_to_the_output_above_it() {
+    let above = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let own = PortRef { index: 1, ..above };
+    // Outside the tile, the badge's target meets the disc of the output
+    // above: there the output takes the press.
+    let scene = Scene::new(vec![badged(1, Point::ORIGIN)], Vec::new());
+    let m = scene.module(1).unwrap();
+    let target = scene.badge_target(1, 1).unwrap();
+    let jack = m.output_position(0);
+    let on_disc = Point::new(target.x + 1.0, target.y + 1.0);
+    assert!(on_disc.distance(jack) < PORT_HIT_RADIUS, "{on_disc:?} {jack:?}");
+    assert_eq!(scene.hit(on_disc, PORT_HIT_RADIUS), Hit::Port(above));
+    assert_eq!(
+        scene.hit(scene.badge_bounds(1, 1).unwrap().center(), PORT_HIT_RADIUS),
+        Hit::Badge(own)
+    );
+    // Its own output's disc gives way to the badge.
+    let own_jack = m.output_position(1);
+    let near_own = Point::new(target.x + 1.0, target.y + target.height - 1.0);
+    assert!(near_own.distance(own_jack) < PORT_HIT_RADIUS && near_own.distance(jack) > PORT_HIT_RADIUS);
+    assert_eq!(scene.hit(near_own, PORT_HIT_RADIUS), Hit::Badge(own));
+    // Inside the tile, beside a close neighbour, the target meets the row
+    // of the output above: the row takes the press.
+    let left = badged(1, Point::ORIGIN);
+    let edge = left.bounds().x + left.bounds().width;
+    let scene = Scene::new(vec![left, badged(2, Point::new(edge + GRID, 0.0))], Vec::new());
+    let m = scene.module(1).unwrap();
+    let target = scene.badge_target(1, 1).unwrap();
+    let row = m.port_row(true, 0);
+    let pill = scene.badge_bounds(1, 1).unwrap();
+    let on_row = Point::new(target.x + 1.0, row.y + row.height - 1.0);
+    assert!(target.contains(on_row) && row.contains(on_row) && !pill.contains(on_row));
+    assert_eq!(scene.hit(on_row, PORT_HIT_RADIUS), Hit::Port(above));
+    assert_eq!(scene.hit(pill.center(), PORT_HIT_RADIUS), Hit::Badge(own));
+}
+
+/// How far a badge's own presses reach through its pill's centre, across
+/// and down, in world units: where a press there takes the badge.
+fn badge_reach(scene: &Scene) -> (f32, f32) {
+    let c = scene.badge_bounds(1, 1).unwrap().center();
+    let own = |p: Point| matches!(scene.hit(p, PORT_HIT_RADIUS), Hit::Badge(_));
+    let run = |dx: f32, dy: f32| {
+        [-1.0f32, 1.0]
+            .into_iter()
+            .map(|s| {
+                let mut k = 0.0;
+                while own(Point::new(c.x + s * k * dx, c.y + s * k * dy)) && k < 40.0 {
+                    k += 0.25;
+                }
+                k
+            })
+            .sum::<f32>()
+    };
+    (run(1.0, 0.0), run(0.0, 1.0))
+}
+
+/// The badge is Module anatomy's one listed exception to the 24 px target:
+/// its target is 24 px each way about its pill, but its margin gives way to
+/// the output above, so what stays the badge's is at least 23 × 24 px
+/// outside its tile and 21 × 19 px inside it beside a close neighbour. This
+/// test fails if either shrinks below what the spec lists.
+#[test]
+fn a_badges_own_target_is_its_listed_exception() {
+    let outside = Scene::new(vec![badged(1, Point::ORIGIN)], Vec::new());
+    let (across, down) = badge_reach(&outside);
+    assert!(across >= 23.0 && down >= 24.0, "outside: {across} × {down}");
+    let left = badged(1, Point::ORIGIN);
+    let edge = left.bounds().x + left.bounds().width;
+    let inside = Scene::new(vec![left, badged(2, Point::new(edge + GRID, 0.0))], Vec::new());
+    let (across, down) = badge_reach(&inside);
+    assert!(across >= 21.0 && down >= 19.0, "inside: {across} × {down}");
 }

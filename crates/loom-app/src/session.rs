@@ -122,7 +122,7 @@ pub(crate) struct PatchSession {
     /// Outputs carrying a signal (`docs/design/panels.md`, Signal activity
     /// on ports).
     pub(crate) carrying: BTreeSet<OutputRef>,
-    /// True while the canvas draws full scope traces (close zoom), false
+    /// True while the canvas draws full scope traces (a tile at the Full step), false
     /// when it draws only their level.
     pub(crate) full_traces: bool,
     /// Modules whose lights or meters are on screen, as the canvas reports.
