@@ -31,6 +31,8 @@ pub enum Message {
     Activity(bool),
     /// Chooses the patch map mode, or cycles it from the toolbar.
     Map(Option<crate::preferences::MapMode>),
+    /// Chooses reduced motion: Follow system, On, or Off.
+    ReducedMotion(crate::preferences::ReducedMotion),
     Audio(Change),
     /// Choose the audio input device.
     Input(InputChoice),
@@ -156,6 +158,7 @@ impl App {
             Message::Safety(mode) => self.choose_output_safety(mode),
             Message::Activity(on) => self.choose_activity(on),
             Message::Map(mode) => self.choose_map(mode),
+            Message::ReducedMotion(choice) => self.choose_reduced_motion(choice),
             Message::Audio(change) => self.change_audio(change),
             Message::Input(choice) => self.choose_audio_input(choice),
             Message::ClockSource(name) => self.choose_clock_source(name),
@@ -221,6 +224,19 @@ impl App {
             self.alerts.warn(error);
         } else {
             self.alerts.say(format!("Patch map: {mode}"));
+        }
+    }
+
+    /// Saves the reduced motion choice, which applies at once and never
+    /// touches the engine (preferences.md, Reduced motion).
+    fn choose_reduced_motion(&mut self, choice: crate::preferences::ReducedMotion) {
+        if self.rig.store.saved().reduced_motion == choice {
+            return;
+        }
+        let mut preferences = self.rig.store.saved().clone();
+        preferences.reduced_motion = choice;
+        if let Some(error) = self.rig.save(preferences) {
+            self.alerts.warn(error);
         }
     }
 

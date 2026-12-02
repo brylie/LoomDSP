@@ -154,6 +154,9 @@ pub struct CanvasModel<'a> {
     window_drag_line: bool,
     /// Physical pixels per window logical pixel.
     pub(crate) display_scale: f32,
+    /// True while motion is reduced: the player's choice resolved with the
+    /// system's setting, by the app (module-faces.md, Reduced motion).
+    pub(crate) reduced_motion: bool,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -190,6 +193,7 @@ pub struct DrawKey {
     still: Option<Still>,
     window_drag_line: bool,
     display_scale: f32,
+    reduced_motion: bool,
 }
 
 /// How a still image of the canvas starts: its camera, the control with
@@ -409,6 +413,7 @@ impl<'a> CanvasModel<'a> {
             still: None,
             window_drag_line: false,
             display_scale: 1.0,
+            reduced_motion: false,
         }
     }
 
@@ -447,6 +452,7 @@ impl<'a> CanvasModel<'a> {
             still,
             window_drag_line,
             display_scale,
+            reduced_motion,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -474,6 +480,7 @@ impl<'a> CanvasModel<'a> {
             still: *still,
             window_drag_line: *window_drag_line,
             display_scale: *display_scale,
+            reduced_motion: *reduced_motion,
         }
     }
 
@@ -705,6 +712,18 @@ impl<'a> CanvasModel<'a> {
     pub fn display_scale(mut self, scale: f32) -> Self {
         self.display_scale = scale;
         self
+    }
+
+    /// Whether motion is reduced (module-faces.md, Reduced motion): the
+    /// app resolves the player's choice with the system's setting.
+    pub fn reduced_motion(mut self, reduced: bool) -> Self {
+        self.reduced_motion = reduced;
+        self
+    }
+
+    /// True while motion is reduced.
+    pub fn is_motion_reduced(&self) -> bool {
+        self.reduced_motion
     }
 
     /// A screen reader's draft edit, applied when its key changes.

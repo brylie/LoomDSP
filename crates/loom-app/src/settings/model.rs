@@ -24,6 +24,10 @@ pub(crate) struct Model {
     pub activity: bool,
     /// Whether the miniature map is shown.
     pub patch_map: crate::preferences::MapMode,
+    /// The reduced motion choice.
+    pub reduced_motion: crate::preferences::ReducedMotion,
+    /// The line under it, which says what the choice does now.
+    pub reduced_motion_line: String,
     /// The audio section's parts, in screen order: its lists and notes.
     pub audio: Vec<Part>,
     /// The MIDI section's parts, in screen order: a switch per input and
@@ -220,6 +224,8 @@ impl App {
             safety_notes,
             activity: saved.show_activity,
             patch_map: saved.patch_map,
+            reduced_motion: saved.reduced_motion,
+            reduced_motion_line: saved.reduced_motion.line(self.window_now.motion).to_string(),
             audio: self.audio_parts(window),
             midi: self.midi_parts(window),
             panic: Panic {

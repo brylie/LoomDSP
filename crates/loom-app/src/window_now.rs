@@ -34,19 +34,38 @@ pub(crate) struct WindowNow {
     /// (`Context::focus_by_key`): a focus that reaches the canvas now came
     /// by the keys, so its tile shows the ring.
     pub(crate) by_key: bool,
+    /// The system's motion setting, as the window's driver last read it
+    /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
+    pub(crate) motion: loom_ui::Motion,
 }
 
 impl App {
     /// Reads what the window shows from the update's context.
     pub(crate) fn read_window(&mut self, cx: &loom_ui::Context<'_, Message>) {
+        let window = cx.holds(&crate::chrome::window_id());
+        // An update with no window, through `App::send` in tests, keeps the
+        // setting the window last gave.
+        let motion = if window {
+            cx.window().motion
+        } else {
+            self.window_now.motion
+        };
         self.window_now = WindowNow {
             canvas: crate::canvas::live_view(cx),
             typed: crate::canvas::live_typed(self, cx),
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
             stops: cx.focus_stops().to_vec(),
-            window: cx.holds(&crate::chrome::window_id()),
+            window,
             by_key: cx.focus_by_key(),
+            motion,
         };
+    }
+
+    /// Whether motion is reduced now: the player's choice in Preferences,
+    /// resolved with the system's setting (preferences.md, Reduced motion).
+    /// The canvas reads it; nothing reaches the engine.
+    pub(crate) fn motion_reduced(&self) -> bool {
+        self.rig.store.saved().reduced_motion.resolve(self.window_now.motion)
     }
 
     /// The text field that has the keys now.

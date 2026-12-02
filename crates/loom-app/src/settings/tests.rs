@@ -2161,3 +2161,42 @@ fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
         app.alerts.status()
     );
 }
+
+/// Under Follow system, the app follows the system's setting as the
+/// window's driver reports it, and its line says which; On and Off win over
+/// it; and the canvas's model carries the resolved value (preferences.md,
+/// Reduced motion).
+#[test]
+fn reduced_motion_follows_the_system_unless_chosen() {
+    use crate::preferences::ReducedMotion;
+    use loom_ui::Motion;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    assert!(!ui.app().motion_reduced(), "the harness's driver gives no setting");
+    ui.system_motion(Motion::Reduce);
+    assert!(ui.app().motion_reduced());
+    assert!(ui.app().canvas_model().is_motion_reduced());
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::Open));
+    let line = ui
+        .app()
+        .preferences_model()
+        .expect("Preferences is open")
+        .reduced_motion_line;
+    assert_eq!(line, "Your system asks for reduced motion");
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            ReducedMotion::Off,
+        )));
+    assert!(!ui.app().motion_reduced(), "Off wins over the system");
+    assert_eq!(ui.app().rig.store.saved().reduced_motion, ReducedMotion::Off);
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            ReducedMotion::FollowSystem,
+        )));
+    ui.system_motion(Motion::Allow);
+    assert!(!ui.app().motion_reduced());
+    assert!(!ui.app().canvas_model().is_motion_reduced());
+}

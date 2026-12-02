@@ -8,7 +8,7 @@
 
 use super::{Message, Model, Part, Picks};
 use crate::App;
-use crate::preferences::MapMode;
+use crate::preferences::{MapMode, ReducedMotion};
 use crate::style::{self, Role as ButtonRole};
 use loom_ui::access::{Access, Action, Role, States};
 use loom_ui::{Align, Element, Layer, Length, Select, SelectStyle, View};
@@ -156,6 +156,10 @@ impl App {
             let mode = MapMode::ALL.get(at)?;
             return Some(crate::Message::Preferences(Message::Map(Some(*mode))));
         }
+        if *id == part_id("reduced_motion") {
+            let choice = ReducedMotion::ALL.get(at)?;
+            return Some(crate::Message::Preferences(Message::ReducedMotion(*choice)));
+        }
         let model = self.preferences_model()?;
         model
             .audio
@@ -181,6 +185,7 @@ impl App {
         }
         stops.push(part_id("activity"));
         stops.push(part_id("patch_map"));
+        stops.push(part_id("reduced_motion"));
         for part in model.audio.iter().chain(&model.midi) {
             match part {
                 Part::Picks(picks) if !picks.options.is_empty() => {
@@ -303,6 +308,36 @@ fn build_contents(panel: &Panel) -> Element {
         .align_y(Align::Center)
         .width(Length::FILL),
     );
+    // Reduced motion, under Patch map, with the line that says what the
+    // choice does now (preferences.md, Reduced motion).
+    body.push(
+        Element::row([
+            Element::text("Reduced motion", style::BODY_TEXT).colour(looks.text),
+            Element::space(Length::FILL, Length::Shrink),
+            Element::select(Select::new(
+                "Reduced motion",
+                ReducedMotion::ALL
+                    .iter()
+                    .map(|choice| choice.label().to_string())
+                    .collect(),
+                ReducedMotion::ALL
+                    .iter()
+                    .position(|choice| *choice == model.reduced_motion),
+                looks.select,
+            ))
+            .key("reduced_motion"),
+        ])
+        .spacing(style::SPACE_ROW)
+        .align_y(Align::Center)
+        .width(Length::FILL),
+    );
+    body.push(note(
+        &super::model::Note {
+            key: "reduced-motion-line",
+            text: model.reduced_motion_line.clone(),
+        },
+        looks,
+    ));
     body.push(rule());
 
     body.push(heading("Audio output"));

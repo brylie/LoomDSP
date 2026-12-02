@@ -442,6 +442,13 @@ impl Ui {
         ui
     }
 
+    /// The system's motion setting, as a window's driver reports it
+    /// (ui-layer.md, section 2, rule 12): the test chooses it, never the
+    /// machine.
+    pub(crate) fn system_motion(&mut self, motion: loom_ui::Motion) {
+        self.turn(DriverEvent::Window(loom_ui::WindowEvent::Motion(motion)));
+    }
+
     /// One turn of the runtime for `event`, at the harness's time, then
     /// what comes of it until nothing waits: messages for the next turn,
     /// wake-ups, a deadline that has come, and the captures, drawn

@@ -706,6 +706,7 @@ impl App {
             .focused_tile(self.focused_tile())
             .focused_port(self.focused_port())
             .display_scale(self.window_scale)
+            .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())
             .traces(&self.session.traces)

@@ -167,6 +167,9 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
         loom_ui::WindowEvent::FileDropped(path) => Some(Message::FileDropped(path.clone())),
         loom_ui::WindowEvent::ScaleChanged(_) => Some(Message::WindowRescaled),
         loom_ui::WindowEvent::Graphics(graphics) => Some(Message::Graphics(*graphics)),
+        // The update reads the new setting from its context; the message
+        // only runs one, so the canvas and Preferences follow it.
+        loom_ui::WindowEvent::Motion(_) => Some(Message::SystemMotion),
         _ => None,
     }
 }

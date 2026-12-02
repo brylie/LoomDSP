@@ -324,6 +324,8 @@ enum Message {
     Canvas(CanvasEvent),
     /// The runtime has updated the window's scale.
     WindowRescaled,
+    /// The system's motion setting changed, as the window's driver read it.
+    SystemMotion,
     /// The toolbar's widest set was measured with the window's typesetter:
     /// the least width it needs (`App::widest_toolbar`).
     ToolbarMeasured(f32),
@@ -658,6 +660,7 @@ impl Message {
                 | Self::StartWatching
                 | Self::RetryCommit(_)
                 | Self::WindowRescaled
+                | Self::SystemMotion
                 | Self::ToolbarMeasured(_)
                 // Only says a refused paste in the status line.
                 | Self::FieldPasteRefused
@@ -734,6 +737,7 @@ impl Message {
                     | M::Safety(_)
                     | M::Activity(_)
                     | M::Map(_)
+                    | M::ReducedMotion(_)
                     | M::Audio(_)
                     | M::Input(_)
                     | M::Midi(..)
@@ -807,6 +811,7 @@ impl Message {
             | Self::StartWatching
             | Self::RetryCommit(_)
             | Self::WindowRescaled
+            | Self::SystemMotion
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -2435,7 +2440,7 @@ impl App {
             Message::Redo => self.redo(),
             Message::OpenBrowser => self.browser_key += 1,
             Message::Panic => self.panic(),
-            Message::WindowRescaled => {}
+            Message::WindowRescaled | Message::SystemMotion => {}
             Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),
