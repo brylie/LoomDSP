@@ -57,7 +57,7 @@ pub use controls::{
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceLayout, FaceValue, FaceView, HandlePlace, HandleView, axis_hz,
-    axis_position, octave_lines,
+    axis_position, name_box, name_places, octave_lines,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};

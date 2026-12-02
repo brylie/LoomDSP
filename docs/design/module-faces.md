@@ -241,6 +241,7 @@ Among the response curve's modules: Ladder's Slope (12, 18, or 24 dB) changes ho
 **SVF's responses.** SVF has four outputs at once and no mode. Its face draws the response of each patched output. With no output patched, it draws the low-pass response. The curves all take the Audio colour, and differ by where their names sit and by line weight, never by a second hue (designer, 2026-11-30, F7):
 
 - **Each name sits at its response's feature:** Lowpass at its pass band, Bandpass at its peak, Highpass at its pass band, Notch at its dip.
+- **No name meets the handle or its cutoff line.** A name whose feature lies under the handle, as a band-pass peak at the cutoff does, or across the dashed cutoff line, sits beside the line instead, to the right of the handle's target or else to its left, at the feature's height. Every name has a backing in the well's colour, so it never lies on a curve and keeps its contrast (SC 1.4.3).
 - **When two names would overlap,** as at the minimum size or with the cutoff near an edge, the names stack as a small legend at the face's right edge, in the order of the outputs.
 - **The curve of the focused or hovered output** is drawn 1 px thicker, so a player sees which name belongs to which curve. An output is focused when its port row has focus.
 - **The spoken line names every response drawn,** by its port's label, whatever fits on the face: "SVF: Lowpass and bandpass. Cutoff 1.2 kHz, resonance 0.40."

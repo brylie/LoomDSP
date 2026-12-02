@@ -309,35 +309,72 @@ pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
     face.handles.iter().flat_map(|handle| &handle.axes).nth(index)
 }
 
+/// The box a name takes, set at `anchor` with `align`, as the canvas
+/// paints it: centred on its anchor, or ending at it for the legend.
+pub fn name_box(text: &str, anchor: Point, align: loom_ui::paint::Align) -> Rect {
+    let size = crate::tile_text::LABEL_SIZE;
+    let width = crate::scene::text_width(text, size);
+    let height = size * LINE_HEIGHT;
+    let x = match align {
+        loom_ui::paint::Align::Right => anchor.x - width,
+        loom_ui::paint::Align::Center => anchor.x - width * 0.5,
+        _ => anchor.x,
+    };
+    Rect::new(Point::new(x, anchor.y - height * 0.5), Size::new(width, height))
+}
+
 /// Where each response's name sits: at its feature, as the app gives it,
-/// or, when two names would overlap, stacked as a legend at the face's
+/// or beside a handle's cutoff line when the feature lies under the handle
+/// or across the line, so no name meets a handle's target or the line; and
+/// when two names would still overlap, stacked as a legend at the face's
 /// right edge in output order (module-faces.md, SVF's responses, F7).
-pub fn name_places<'a>(layout: &FaceLayout, curves: &'a [FaceCurve]) -> Vec<(&'a str, Point, loom_ui::paint::Align)> {
+pub fn name_places<'a>(
+    layout: &FaceLayout,
+    curves: &'a [FaceCurve],
+    handles: &[HandlePlace],
+) -> Vec<(&'a str, Point, loom_ui::paint::Align)> {
     use loom_ui::paint::Align;
     let size = crate::tile_text::LABEL_SIZE;
     let curves: Vec<&FaceCurve> = curves.iter().filter(|curve| !curve.name.is_empty()).collect();
+    let well = layout.area.expand(-WELL_PADDING);
+    let inside = |b: &Rect| well.contains(b.position()) && well.contains(Point::new(b.x + b.width, b.y + b.height));
+    let shown: Vec<HandlePlace> = handles.iter().copied().filter(|place| place.shown).collect();
+    // A box is clear when it meets no handle's target and no cutoff line,
+    // which runs the plot's height through each handle.
+    let clear = |b: &Rect| {
+        shown.iter().all(|place| {
+            let target = layout.handle_target(*place);
+            let line = layout.handle_centre(*place).x;
+            b.intersection(target).is_none() && !(b.x <= line && line <= b.x + b.width)
+        })
+    };
+    let pad = LEGEND_PAD;
     let boxes: Vec<Rect> = curves
         .iter()
         .map(|curve| {
             let at = layout.at(curve.label[0], curve.label[1]);
-            let width = crate::scene::text_width(&curve.name, size);
-            Rect::new(
-                Point::new(at.x - width * 0.5, at.y - size * LINE_HEIGHT * 0.5),
-                Size::new(width, size * LINE_HEIGHT),
-            )
+            let feature = name_box(&curve.name, at, Align::Center);
+            if clear(&feature) {
+                return feature;
+            }
+            // Beside the line it meets: to the right of the handle's
+            // target, or else to its left.
+            shown
+                .iter()
+                .flat_map(|place| {
+                    let target = layout.handle_target(*place);
+                    let right = Rect::new(Point::new(target.x + target.width + pad, feature.y), feature.size());
+                    let left = Rect::new(Point::new(target.x - pad - feature.width, feature.y), feature.size());
+                    [right, left]
+                })
+                .find(|b| clear(b) && inside(b))
+                .unwrap_or(feature)
         })
         .collect();
-    let inside = |b: &Rect| {
-        layout.area.expand(-WELL_PADDING).contains(b.position())
-            && layout
-                .area
-                .expand(-WELL_PADDING)
-                .contains(Point::new(b.x + b.width, b.y + b.height))
-    };
     let apart = boxes
         .iter()
         .enumerate()
-        .all(|(i, a)| inside(a) && boxes[i + 1..].iter().all(|b| a.intersection(*b).is_none()));
+        .all(|(i, a)| inside(a) && clear(a) && boxes[i + 1..].iter().all(|b| a.intersection(*b).is_none()));
     if apart {
         return curves
             .iter()

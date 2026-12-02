@@ -956,3 +956,49 @@ fn the_reduced_band_covers_the_range_and_the_knob() {
         2_000.0,
     );
 }
+
+/// No response's name meets a handle's target or crosses its cutoff line:
+/// SVF at resonance 0.9 with Lowpass and Bandpass patched puts Bandpass's
+/// peak under the handle, so its name moves beside the line
+/// (module-faces.md, SVF's responses).
+#[test]
+fn no_name_meets_the_handle_or_its_cutoff_line() {
+    let (mut controller, svf) = one("loom.filter.svf");
+    controller.set_param_named(svf, "cutoff", 1_000.0).unwrap();
+    controller.set_param_named(svf, "resonance", 0.9).unwrap();
+    controller.commit().unwrap();
+    let node = controller.graph().node(svf).unwrap();
+    let d = node.descriptor;
+    let (index, face) = d.face().expect("a face");
+    let value = value(d, face, node, 48_000.0, &|output| {
+        matches!(output, "lowpass" | "bandpass")
+    });
+    let (width, height) = d.widget_size(&d.panel.widgets[index]);
+    let view = view(d, face, width, height, &node.params);
+    let rect = loom_ui_core::Rect::new(
+        loom_ui_core::Point::ORIGIN,
+        loom_ui_core::Size::new(
+            f32::from(width) * loom_canvas::GRID,
+            f32::from(height) * loom_canvas::GRID,
+        ),
+    );
+    let layout = loom_canvas::FaceLayout::new(rect, view.readout_rows);
+    let places = loom_canvas::name_places(&layout, &value.curves, &value.handles);
+    assert_eq!(places.len(), 2);
+    let boxes: Vec<_> = places
+        .iter()
+        .map(|(text, anchor, align)| loom_canvas::name_box(text, *anchor, *align))
+        .collect();
+    for place in value.handles.iter().filter(|place| place.shown) {
+        let target = layout.handle_target(*place);
+        let line = layout.handle_centre(*place).x;
+        for (b, (text, ..)) in boxes.iter().zip(&places) {
+            assert!(b.intersection(target).is_none(), "{text} meets the handle's target");
+            assert!(
+                !(b.x <= line && line <= b.x + b.width),
+                "{text} crosses the cutoff line"
+            );
+        }
+    }
+    assert!(boxes[0].intersection(boxes[1]).is_none(), "the names apart");
+}

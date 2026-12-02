@@ -134,25 +134,17 @@ impl CanvasModel<'_> {
                 }
                 continue;
             }
-            for (text, anchor, align) in crate::face::name_places(&layout, &value.curves) {
-                // A name in the legend gets a backing in the well's colour,
-                // so it never lies on a curve or the cutoff line, and keeps
-                // its contrast (module-faces.md, SVF's responses; SC 1.4.3).
-                if align == Align::Right {
-                    let width = crate::scene::text_width(text, LABEL_SIZE);
-                    let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
-                    let world = Rect::new(
-                        Point::new(anchor.x - width, anchor.y - height * 0.5),
-                        Size::new(width, height),
-                    )
-                    .expand(crate::face::LEGEND_PAD);
-                    let at = to_screen(world.position());
-                    painter.quad(Quad::filled(
-                        Rect::new(at, world.size() * zoom),
-                        self.style.surfaces.face_well,
-                        self.style.faces.well.radius * zoom * 0.5,
-                    ));
-                }
+            for (text, anchor, align) in crate::face::name_places(&layout, &value.curves, &value.handles) {
+                // Every name gets a backing in the well's colour, so it
+                // never lies on a curve and keeps its contrast
+                // (module-faces.md, SVF's responses; SC 1.4.3).
+                let world = crate::face::name_box(text, anchor, align).expand(crate::face::LEGEND_PAD);
+                let at = to_screen(world.position());
+                painter.quad(Quad::filled(
+                    Rect::new(at, world.size() * zoom),
+                    self.style.surfaces.face_well,
+                    self.style.faces.well.radius * zoom * 0.5,
+                ));
                 painter.text(&one_line(
                     text,
                     label_px,
