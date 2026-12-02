@@ -26,6 +26,7 @@ fn main() {
         size: 13.0,
         line_height: 1.25,
         weight: Weight::Regular,
+        tabular: false,
     };
     let button = |key: &str, label: &str| {
         Element::stack([Element::text(label, style)])

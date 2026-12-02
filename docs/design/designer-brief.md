@@ -92,4 +92,4 @@ The [roadmap](../product/roadmap.md) says what each milestone builds. M3, "Livin
 
 ## Wanted
 
-Explainers in [`docs/learn/`](../learn/README.md), suggested by the design canvas and not yet written: phase drawn as a ring, arithmetic as geometry, and a template for reference cards (an idea, a picture, its theory, and cited sources). Three more are planned with M2.5: colour roles and colour vision (with [#942](https://github.com/brylie/LoomDSP/issues/942)), reading a module face, and reduced motion (both with [#946](https://github.com/brylie/LoomDSP/issues/946)).
+Explainers in [`docs/learn/`](../learn/README.md), suggested by the design canvas and not yet written: phase drawn as a ring, arithmetic as geometry, and a template for reference cards (an idea, a picture, its theory, and cited sources). Three more came with M2.5: [colour roles and colour vision](../learn/colour-roles-and-colour-vision.md) (with [#942](https://github.com/brylie/LoomDSP/issues/942)), [reading a module face](../learn/reading-a-module-face.md), and [reduced motion](../learn/reduced-motion.md) (both with [#946](https://github.com/brylie/LoomDSP/issues/946)).

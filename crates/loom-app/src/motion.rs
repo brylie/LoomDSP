@@ -8,6 +8,8 @@
 //! the engine, so the sound is the same with it on and off.
 //!
 //! Each piece takes the time from its caller, so a test steps it.
+//!
+//! Explainer: `docs/learn/reduced-motion.md`.
 
 use std::time::{Duration, Instant};
 

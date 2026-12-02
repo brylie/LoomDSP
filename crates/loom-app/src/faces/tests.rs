@@ -876,3 +876,34 @@ fn with_reduced_motion_each_snapshot_says_its_age_and_why() {
     let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
     assert!(!face.contains(Trace::REDUCED_MOTION), "{face}");
 }
+
+/// A face is a group in the tree with or without handles, as Spectrum's
+/// has none, and each handle axis is a slider whose step is its knob
+/// twin's (module-faces.md, Its accessibility nodes).
+#[test]
+fn a_face_is_a_group_with_or_without_handles_and_a_slider_steps_as_its_twin() {
+    let mut ui = Ui::open("subtractive.ron");
+    let spectrum = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module("loom.display.spectrum")
+        .unwrap();
+    ui.app_mut().commit();
+    let tree = ui.a11y_tree();
+    let face = tree.node_by_id(&tile_id(spectrum.0).with("face"));
+    assert_eq!(face.role(), accesskit::Role::Group);
+    assert!(
+        face.children()
+            .iter()
+            .all(|child| child.role() != accesskit::Role::Slider),
+        "no handle, no slider"
+    );
+    let svf_face = tile_id(SVF_TILE).with("face");
+    for param in ["cutoff", "resonance"] {
+        let slider = tree.node_by_id(&svf_face.clone().with(param));
+        let knob = tree.node_by_id(&tile_id(SVF_TILE).with("param").with(param));
+        assert_eq!(slider.numeric_step(), knob.numeric_step(), "{param}");
+        assert_eq!(slider.range(), knob.range(), "{param}");
+    }
+}

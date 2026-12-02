@@ -10,6 +10,7 @@ pub(crate) const STYLE: TextStyle = TextStyle {
     size: 16.0,
     line_height: 1.0,
     weight: Weight::Regular,
+    tabular: false,
 };
 
 /// A fake text measure: every character is half the font size wide, a

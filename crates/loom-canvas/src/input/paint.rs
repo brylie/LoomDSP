@@ -19,6 +19,7 @@ fn plain(size: f32, line_height: f32) -> TextStyle {
         size,
         line_height,
         weight: Weight::Regular,
+        tabular: false,
     }
 }
 
@@ -41,6 +42,18 @@ fn one_line(text: &str, size: f32, width: f32, align: Align, anchor: Point, colo
 fn weighted(run: TextRun<'_>, weight: Weight) -> TextRun<'_> {
     TextRun {
         style: TextStyle { weight, ..run.style },
+        ..run
+    }
+}
+
+/// [`one_line`] in tabular figures, every digit one width, for a number
+/// that changes (module-faces.md, rule 8).
+fn tabular(run: TextRun<'_>) -> TextRun<'_> {
+    TextRun {
+        style: TextStyle {
+            tabular: true,
+            ..run.style
+        },
         ..run
     }
 }
@@ -166,20 +179,70 @@ impl CanvasModel<'_> {
                     });
                 let lines = crate::face::readouts(face, value, picked);
                 let height = crate::face::READOUT_ROW;
-                for (n, words) in lines.iter().enumerate() {
-                    // "…" only as a last resort: a built-in face has room
-                    // for every readout (module-faces.md, G8).
-                    let words = crate::scene::fit_label(words, row.width, LABEL_SIZE);
+                let space = crate::scene::text_width(" ", LABEL_SIZE);
+                for (n, axes) in lines.iter().enumerate() {
                     let y = row.y + (n as f32 + 0.5) * height;
-                    painter.text(&one_line(
-                        &words,
-                        label_px,
-                        row.width * zoom,
-                        Align::Left,
-                        to_screen(Point::new(row.x, y)),
-                        colour,
-                        clip,
-                    ));
+                    // Each readout is its label, then its number in tabular
+                    // figures, right-aligned in a box as wide as its widest
+                    // value, so a number that changes keeps its place
+                    // (module-faces.md, rule 8).
+                    let pieces: Vec<(&str, &str, f32)> = axes
+                        .iter()
+                        .filter_map(|&a| {
+                            let (label, number) = value.readouts.get(a)?;
+                            let widest = crate::face::axis(face, a).map_or(number.as_str(), |axis| &axis.widest);
+                            let box_width = crate::scene::text_width(widest, LABEL_SIZE)
+                                .max(crate::scene::text_width(number, LABEL_SIZE));
+                            Some((label.as_str(), number.as_str(), box_width))
+                        })
+                        .collect();
+                    let gap = space * 3.0;
+                    let total: f32 = pieces
+                        .iter()
+                        .map(|(label, _, box_width)| crate::scene::text_width(label, LABEL_SIZE) + space + box_width)
+                        .sum::<f32>()
+                        + gap * pieces.len().saturating_sub(1) as f32;
+                    if total > row.width {
+                        // "…" only as a last resort: a built-in face has
+                        // room for every readout (module-faces.md, G8).
+                        let words: Vec<String> = pieces.iter().map(|(l, v, _)| format!("{l} {v}")).collect();
+                        let joined = words.join("   ");
+                        let words = crate::scene::fit_label(&joined, row.width, LABEL_SIZE);
+                        painter.text(&one_line(
+                            &words,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y)),
+                            colour,
+                            clip,
+                        ));
+                        continue;
+                    }
+                    let mut x = row.x;
+                    for (label, number, box_width) in pieces {
+                        let label_width = crate::scene::text_width(label, LABEL_SIZE);
+                        painter.text(&one_line(
+                            label,
+                            label_px,
+                            label_width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(x, y)),
+                            colour,
+                            clip,
+                        ));
+                        x += label_width + space + box_width;
+                        painter.text(&tabular(one_line(
+                            number,
+                            label_px,
+                            box_width * zoom,
+                            Align::Right,
+                            to_screen(Point::new(x, y)),
+                            colour,
+                            clip,
+                        )));
+                        x += gap;
+                    }
                 }
             }
         }

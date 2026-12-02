@@ -35,6 +35,7 @@ fn run(text: &str, at: Point) -> TextRun<'_> {
             size: 12.0,
             line_height: 1.2,
             weight: Weight::Regular,
+            tabular: false,
         },
         wrap: false,
         colour: Color::WHITE,

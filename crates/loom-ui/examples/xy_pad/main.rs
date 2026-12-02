@@ -104,6 +104,7 @@ impl App for XyApp {
                 size: 12.0,
                 line_height: 1.3,
                 weight: loom_ui_core::Weight::Regular,
+                tabular: false,
             },
             colour: loom_ui_core::Color::rgb(0.1, 0.1, 0.1),
             background: loom_ui_core::Color::rgb(0.95, 0.95, 0.95),
@@ -207,6 +208,7 @@ const LABEL: TextStyle = TextStyle {
     size: 15.0,
     line_height: 1.3,
     weight: Weight::Regular,
+    tabular: false,
 };
 
 /// The pad's state: where the dot was when a drag began, while one holds

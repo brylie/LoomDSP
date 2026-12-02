@@ -238,3 +238,54 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         "the grid, the band, the cutoff line, and the handle at Full"
     );
 }
+
+/// No part of a face is white: white marks a selected module or cable, so
+/// no well, grid line, band, edge, handle, or curve is the selection white
+/// or the text colour, and the focus ring and the thick curve are overlay,
+/// built elsewhere (module-faces.md, rule 4).
+#[test]
+fn no_part_of_a_face_is_white() {
+    let rect = Rect::new(Point::ORIGIN, Size::new(165.0, 105.0));
+    let face = FaceView {
+        width: 11,
+        height: 7,
+        handles: vec![HandleView { axes: Vec::new() }],
+        readout_rows: 2,
+        measured: false,
+        name: "SVF response curve".into(),
+    };
+    let value = FaceValue {
+        curves: vec![FaceCurve {
+            name: "Lowpass".into(),
+            output: 0,
+            points: vec![0.8, 0.8, 0.5, 0.2],
+            label: [0.2, 0.9],
+        }],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+        }],
+        ..FaceValue::default()
+    };
+    let (mut shapes, mut lines) = (Vec::new(), Vec::new());
+    build(
+        rect,
+        &face,
+        Some(&value),
+        &[[0.3, 0.6]],
+        true,
+        &DARK,
+        &mut shapes,
+        &mut lines,
+    );
+    assert!(!shapes.is_empty() && !lines.is_empty());
+    for white in [DARK.roles.selection, DARK.surfaces.text] {
+        let white = loom_ui::paint::packed(white);
+        assert!(
+            shapes.iter().all(|s| s.border() != white && s.fill() != white),
+            "no shape is white"
+        );
+        assert!(lines.iter().all(|line| line.colour() != white), "no line is white");
+    }
+}

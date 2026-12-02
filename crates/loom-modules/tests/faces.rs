@@ -140,3 +140,74 @@ fn a_faces_magnitude_survives_nan_and_zero() {
         }
     }
 }
+
+/// The built modules for each face match the archetype each descriptor
+/// names: the response curve on SVF, One-Pole, Ladder, EQ, Crossover, and
+/// Spectrum, and no other face yet; Spectrum's face draws its spectrum, so
+/// its panel has no Spectrum widget beside it (module-faces.md, the
+/// archetype table).
+#[test]
+fn the_built_faces_match_their_archetype() {
+    let built = [
+        "loom.filter.svf",
+        "loom.filter.onepole",
+        "loom.filter.ladder",
+        "loom.eq.eq",
+        "loom.filter.crossover",
+        "loom.display.spectrum",
+    ];
+    let registry = loom_modules::registry();
+    let mut found = Vec::new();
+    for d in registry.iter() {
+        let Some((_, face)) = d.face() else { continue };
+        assert_eq!(face.kind, loom_core::FaceKind::ResponseCurve, "{}", d.id);
+        found.push(d.id);
+    }
+    found.sort_unstable();
+    let mut expected = built.to_vec();
+    expected.sort_unstable();
+    assert_eq!(found, expected);
+    let spectrum = registry.get("loom.display.spectrum").expect("Spectrum");
+    assert!(
+        !spectrum
+            .panel
+            .widgets
+            .iter()
+            .any(|w| matches!(w.kind, loom_core::WidgetKind::Spectrum)),
+        "no Spectrum widget beside the face"
+    );
+}
+
+/// A handle's axis hides with its twin under every mode: for every built-in
+/// face and every value of every choice parameter, each handle parameter's
+/// knob twin shows exactly when the parameter is used, so the face has
+/// handles only for the parameters its mode uses (module-faces.md, Modes).
+#[test]
+fn a_handles_axis_hides_with_its_twin_under_every_mode() {
+    for d in loom_modules::registry().iter() {
+        let Some((_, face)) = d.face() else { continue };
+        let defaults: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        for (mode, spec) in d
+            .params
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.options.choices.is_empty())
+        {
+            for option in 0..spec.options.choices.len() {
+                let mut values = defaults.clone();
+                values[mode] = spec.min + option as f32;
+                for param in face.handle_params() {
+                    let index = d.param_index(param).expect("a handle's parameter");
+                    let twin = d.panel.widgets.iter().find(|w| w.is_twin_of(param)).expect("a twin");
+                    assert_eq!(
+                        d.is_widget_shown(twin, &values),
+                        d.is_shown(index, &values),
+                        "{}: {param} with {} at {option}",
+                        d.id,
+                        spec.name
+                    );
+                }
+            }
+        }
+    }
+}

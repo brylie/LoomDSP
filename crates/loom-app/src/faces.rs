@@ -6,6 +6,8 @@
 //! a reading changes, never on the audio thread and never per frame: the
 //! curves are sampled from the module's own magnitude function, as a shape
 //! preview's sampler is.
+//!
+//! Explainer: `docs/learn/reading-a-module-face.md`.
 
 mod ring;
 pub(crate) use ring::BandRing;
@@ -37,6 +39,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                         param: param.to_string(),
                         twin,
                         second: d.panel.widgets[twin].is_second_piece(param),
+                        widest: widest_value(spec),
                     })
                 })
                 .collect(),
@@ -246,11 +249,8 @@ pub(crate) fn value(
         .handle_params()
         .filter_map(|p| d.param_index(p))
         .filter_map(|i| {
-            Some(format!(
-                "{} {}",
-                node.spec(i)?.label,
-                value_words(&node.spec(i)?, node.params[i])
-            ))
+            let spec = node.spec(i)?;
+            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
         })
         .collect();
     FaceValue {

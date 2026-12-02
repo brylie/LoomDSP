@@ -29,6 +29,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
         param: format!("p{twin}"),
         twin,
         second: false,
+        widest: "20000 Hz".into(),
     };
     HandleView {
         axes: std::iter::once(axis(along)).chain(across.map(axis)).collect(),
@@ -643,4 +644,104 @@ fn a_press_on_a_handle_shows_no_ring() {
     let focus = loom_ui::paint::packed(DARK.roles.focus);
     let overlay = canvas.overlay(&state, &LinesCache::default());
     assert!(overlay.shapes.iter().all(|s| s.border() != focus), "no ring");
+}
+
+/// A readout's number is in tabular figures, right-aligned in a box as wide
+/// as its widest value, so a value that changes from 800 Hz to 1200 Hz keeps
+/// its right edge, and the readout after it does not move (module-faces.md,
+/// rule 8).
+#[test]
+fn a_readouts_number_keeps_its_place() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    // A face wide enough for both readouts on one row.
+    let mut module = face_module(vec![handle(1, Some(2))]);
+    module.panel.width = 15;
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.width = 15;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let none = BTreeSet::new();
+    let place = HandlePlace {
+        x: 0.5,
+        y: 0.5,
+        shown: true,
+    };
+    let painted = |cutoff: &str| {
+        let mut values = values(&[place]);
+        let mut value = values.get(1, 0).cloned().unwrap();
+        value.face.as_mut().unwrap().readouts =
+            vec![("Cutoff".into(), cutoff.into()), ("Resonance".into(), "0.40".into())];
+        values.set(1, 0, value);
+        let model = CanvasModel::new(&scene, &none).values(&values);
+        let input = CanvasInput::still(&model, Still::default(), Instant::now());
+        let mut recorder = Recorder::default();
+        input.paint(&model, Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)), &mut recorder);
+        recorder
+            .painted
+            .into_iter()
+            .filter_map(|piece| match piece {
+                Painted::Text { text, run } => Some((text, run)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let find = |runs: &[(String, loom_ui::paint::TextRun<'static>)], text: &str| {
+        runs.iter()
+            .find(|(t, _)| t == text)
+            .map(|(_, run)| *run)
+            .unwrap_or_else(|| panic!("{text} in {runs:?}"))
+    };
+    let low = painted("800 Hz");
+    let high = painted("1200 Hz");
+    let (a, b) = (find(&low, "800 Hz"), find(&high, "1200 Hz"));
+    assert!(a.style.tabular && b.style.tabular, "tabular figures");
+    assert_eq!(a.align, loom_ui::paint::Align::Right);
+    assert_eq!(a.anchor, b.anchor, "the number's right edge stays");
+    assert_eq!(
+        find(&low, "Resonance").anchor,
+        find(&high, "Resonance").anchor,
+        "the next readout stays"
+    );
+}
+
+/// A focused face keeps its focus through a key it does not use, and a
+/// handle that a mode change hides hands its focus to the face itself
+/// (module-faces.md, A face as a focus stop).
+#[test]
+fn a_handle_a_mode_hides_hands_its_focus_to_the_face() {
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let now = Instant::now();
+    let both = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
+    let canvas = CanvasModel::new(&both, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let press = |canvas: &CanvasModel<'_>, state: &mut CanvasInput, k| {
+        drive(canvas, state, &key(k, Modifiers::NONE, None, false), Point::ORIGIN, now)
+    };
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(
+        state.focus.control(),
+        Some((1, 0)),
+        "a key it does not use keeps the focus"
+    );
+    press(&canvas, &mut state, Key::Enter);
+    press(&canvas, &mut state, Key::Right);
+    assert_eq!(state.focus.face_handle().map(|f| f.handle), Some(1));
+
+    // A mode change hides the second handle's twins.
+    let mut module = face_module(vec![handle(1, None), handle(2, Some(3))]);
+    module.panel.widgets[2].hidden = true;
+    module.panel.widgets[3].hidden = true;
+    let one = Scene::new(vec![module], Vec::new());
+    let canvas = CanvasModel::new(&one, &selected).values(&values);
+    press(&canvas, &mut state, Key::Character('q'));
+    assert_eq!(state.focus.control(), Some((1, 0)), "the face keeps the focus");
+    assert_eq!(
+        state.focus.face_handle(),
+        None,
+        "on the face itself, not a hidden handle"
+    );
 }

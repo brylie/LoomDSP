@@ -170,6 +170,7 @@ pub(crate) fn hint_style() -> crate::HintStyle {
             size: 12.0,
             line_height: 1.3,
             weight: Weight::Regular,
+            tabular: false,
         },
         colour: Color::rgb(0.1, 0.1, 0.1),
         background: Color::rgb(0.95, 0.95, 0.95),

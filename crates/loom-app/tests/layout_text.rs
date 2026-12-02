@@ -10,6 +10,7 @@ const STYLE: TextStyle = TextStyle {
     size: 12.0,
     line_height: 1.25,
     weight: Weight::Regular,
+    tabular: false,
 };
 
 /// A wrapping row of 50 labels, each keyed by its number.

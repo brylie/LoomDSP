@@ -1220,3 +1220,33 @@ fn the_part_only_rows_are_a_group_named_by_its_heading() {
         );
     }
 }
+
+/// A face on a slot's tile sits under its part, `canvas/<slot>/<part>/face`,
+/// and a swap of the part gives the face and its handles new node IDs, so a
+/// screen reader does not read the new filter's face as the old one's
+/// (module-faces.md, Its accessibility nodes).
+#[test]
+fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
+    use crate::a11y::tree::{SlotPart, part_id};
+    let (app, slot, _) = with_slot();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let svf = part_id(slot, SlotPart::Module("loom.filter.svf")).with("face");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&svf).role(), accesskit::Role::Group);
+    assert_eq!(
+        tree.node_by_id(&svf.clone().with("cutoff")).role(),
+        accesskit::Role::Slider
+    );
+    let before = (ui.node_of(&svf), ui.node_of(&svf.clone().with("cutoff")));
+    let _ = ui.app_mut().send(Message::SwapSlot {
+        slot,
+        to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
+    });
+    let ladder = part_id(slot, SlotPart::Module("loom.filter.ladder")).with("face");
+    let tree = ui.a11y_tree();
+    assert!(!tree.has_part_under(&svf), "the old part's face is gone");
+    assert_eq!(tree.node_by_id(&ladder).role(), accesskit::Role::Group);
+    let after = (ui.node_of(&ladder), ui.node_of(&ladder.clone().with("cutoff")));
+    assert_ne!(after.0, before.0, "the face has a new node ID");
+    assert_ne!(after.1, before.1, "and so does its handle");
+}

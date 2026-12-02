@@ -18,6 +18,7 @@ fn style() -> TextStyle {
         size: 12.0,
         line_height: 1.2,
         weight: Weight::Regular,
+        tabular: false,
     }
 }
 

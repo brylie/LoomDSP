@@ -87,6 +87,10 @@ pub struct AxisView {
     /// True when the twin is a range and this axis is its high piece, so
     /// the axis moves that piece.
     pub second: bool,
+    /// The widest its value's text gets, in the face's format: the width
+    /// of the box its readout's number sits in, so a number that changes
+    /// keeps its place (module-faces.md, rule 8).
+    pub widest: String,
 }
 
 /// What a face shows now, from the app: its curves, its handles' places,
@@ -101,9 +105,10 @@ pub struct FaceValue {
     /// The spoken line: drawn as text when the face is under its minimum
     /// size, and its hover text.
     pub line: String,
-    /// Each handle axis's readout, "Cutoff 1.2 kHz", in the order of the
-    /// face's axes, in the face's one format per unit (rule 8).
-    pub readouts: Vec<String>,
+    /// Each handle axis's readout, its label and its value, ("Cutoff",
+    /// "1.2 kHz"), in the order of the face's axes, in the face's one
+    /// format per unit (rule 8).
+    pub readouts: Vec<(String, String)>,
     /// What the app built this from, as a hash of the parameters, the
     /// patched outputs, and the sample rate: the app samples the curves
     /// again only when it changes. The canvas never reads it.
@@ -264,12 +269,12 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
     wrap(&text)
 }
 
-/// The readouts under the curve, in the knobs' words (G8), one string per
-/// row: each shown handle's axes from `value`'s readouts, on one row or one
-/// per axis as the face's rows say. A face with more than two handles, as
+/// The readouts under the curve, in the knobs' words (G8), as the axes on
+/// each row, indices into `value`'s readouts: each shown handle's axes, on
+/// one row or one per axis as the face's rows say. A face with more than two handles, as
 /// EQ's five, shows only the picked or hovered handle's, and nothing at
 /// rest.
-pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<String> {
+pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<Vec<usize>> {
     let handles: Vec<usize> = if face.handles.len() > 2 {
         picked.into_iter().collect()
     } else {
@@ -285,18 +290,23 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Ve
             Some(start)
         })
         .collect();
-    let words: Vec<String> = handles
+    let axes: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
-        .flat_map(|h| {
-            (starts[h]..starts[h] + face.handles[h].axes.len()).filter_map(|a| value.readouts.get(a).cloned())
-        })
+        .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
+        .filter(|&a| a < value.readouts.len())
         .collect();
     if face.readout_rows > 1 {
-        words
+        axes.into_iter().map(|a| vec![a]).collect()
     } else {
-        vec![words.join("   ")]
+        vec![axes]
     }
+}
+
+/// The face's axes in order, across its handles: what an index into
+/// [`FaceValue::readouts`] names.
+pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
+    face.handles.iter().flat_map(|handle| &handle.axes).nth(index)
 }
 
 /// Where each response's name sits: at its feature, as the app gives it,

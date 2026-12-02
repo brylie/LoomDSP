@@ -10,6 +10,7 @@ fn style(size: f32) -> TextStyle {
         size,
         line_height: 1.2,
         weight: Weight::Regular,
+        tabular: false,
     }
 }
 
@@ -132,9 +133,24 @@ fn each_part_of_the_style_keys_a_layout() {
         },
         None,
     );
+    text.measure("Mix", TextStyle { tabular: true, ..base }, None);
     text.measure("Mix", base, Some(50.0));
     text.measure("Max", base, None);
-    assert_eq!(text.take_built(), 6);
+    assert_eq!(text.take_built(), 7);
+}
+
+/// With tabular figures every digit is one width, so a number that changes
+/// keeps its place (module-faces.md, rule 8).
+#[test]
+fn tabular_figures_give_every_digit_one_width() {
+    let Some(mut text) = text() else { return };
+    let tabular = TextStyle {
+        tabular: true,
+        ..style(12.0)
+    };
+    let ones = text.measure("1111 Hz", tabular, None);
+    let eights = text.measure("8888 Hz", tabular, None);
+    assert!((ones.width - eights.width).abs() < 0.01, "{ones:?} {eights:?}");
 }
 
 /// A second canvas's text shares the process's font scan and sets text
