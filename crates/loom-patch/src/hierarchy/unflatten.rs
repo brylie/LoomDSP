@@ -262,17 +262,20 @@ impl Hierarchy {
             .filter(|exposed| {
                 let member = ModulePath::top(exposed.module);
                 if let Some(definition) = self.definition_at(&member) {
-                    return definition.exposed.iter().any(|e| e.name == exposed.param);
+                    return definition.exposed.iter().any(|e| e.outward() == exposed.item);
                 }
                 if let Some(slot) = self.slots.get(&member) {
-                    return slot.role.param(&exposed.param).is_some();
+                    return exposed.param().is_some_and(|param| slot.role.param(param).is_some());
                 }
                 let id = ModuleId(exposed.module);
                 !skip.contains(&id)
                     && self.path_of(id) == member
                     && graph.node(id).is_some_and(|node| match &node.unknown {
-                        Some(unknown) => unknown.params.contains_key(&exposed.param),
-                        None => node.parameter_index(&exposed.param).is_some(),
+                        Some(unknown) => match exposed.param() {
+                            Some(param) => unknown.params.contains_key(param),
+                            None => true,
+                        },
+                        None => crate::flatten::descriptor_has(node.descriptor, &exposed.item),
                     })
             })
             .cloned()

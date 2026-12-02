@@ -257,8 +257,11 @@ impl SubPatch {
                 return Some(format!("Copies is {}, above {MOST_MEMBERS}", self.copies));
             }
             for (name, amount) in &self.spread {
-                if !self.exposed.iter().any(|e| &e.name == name) {
+                let Some(spread) = self.exposed.iter().find(|e| &e.name == name) else {
                     return Some(format!("it spreads `{name}`, which it does not expose"));
+                };
+                if spread.param().is_none() {
+                    return Some(format!("it spreads `{name}`, which is not a parameter"));
                 }
                 if !(0.0..=1.0).contains(amount) {
                     return Some(format!("the spread of `{name}` is {amount}, outside 0 to 1"));

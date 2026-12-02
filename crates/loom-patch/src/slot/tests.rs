@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Patch, PatchCable};
+use crate::{ItemRef, Patch, PatchCable};
 use loom_core::roles;
 
 /// A patch with a Filter slot inside a Voice sub-patch: the spec's example
@@ -114,11 +114,17 @@ fn a_definition_fits_a_role_by_port_and_exposed_names() {
     wrong_unit.exposed[0] = Exposed {
         name: "cutoff".into(),
         module: 2,
-        param: "time".into(),
+        item: ItemRef::param("time"),
         range: None,
     };
     let found = wrong_unit.role_mismatches(&roles::FILTER, &registry, &patch.subpatches);
     assert_eq!(found[0].to_string(), "exposed `cutoff` is in s, not Hz");
+
+    // A display of the role's name is no parameter, so it fills nothing.
+    let mut a_display = comb.clone();
+    a_display.exposed[0].item = ItemRef::output("out");
+    let found = a_display.role_mismatches(&roles::FILTER, &registry, &patch.subpatches);
+    assert_eq!(found[0].to_string(), "no exposed `cutoff`");
 
     let mut no_port = comb.clone();
     no_port.modules.retain(|m| m.id != 4);
@@ -209,7 +215,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
     outer.exposed.push(Exposed {
         name: "cutoff".into(),
         module: 1,
-        param: "cutoff".into(),
+        item: ItemRef::param("cutoff"),
         range: None,
     });
     assert!(

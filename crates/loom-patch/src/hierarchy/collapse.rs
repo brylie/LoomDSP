@@ -185,7 +185,7 @@ impl Hierarchy {
                     .and_then(|n| n.descriptor.params.get(assignment.param))
                     .map_or(inner_param.clone(), |spec| spec.label.to_string());
                 let (lid, param) = self.slot_end_for_param(&instance_path, member.last(), &inner_param);
-                self.expose_on(&key, lid, &param, &label, None, stored);
+                self.expose_on(&key, lid, &ItemRef::param(param), &label, None, stored);
             } else if source_inside && !target_inside && self.level_of(assignment.target) == *level {
                 let source_path = self.path_of(assignment.source.module);
                 let member = instance_path.child(source_path.0[instance_path.0.len()]);
@@ -210,19 +210,22 @@ impl Hierarchy {
         if let Some(outer_key) = self.instances.get(level).map(|i| i.key.clone()) {
             let outer = self.definitions[&outer_key].clone();
             for entry in outer.exposed.iter().filter(|e| members.contains(&e.module)) {
-                let stored = outer
-                    .defaults
-                    .get(&(entry.module, entry.param.clone()))
+                let default = entry.param().map(|param| (entry.module, param.to_string()));
+                let stored = default
+                    .as_ref()
+                    .and_then(|key| outer.defaults.get(key))
                     .cloned()
                     .unwrap_or_default();
-                let name = self.expose_on(&key, entry.module, &entry.param, &entry.name, entry.range, stored);
+                let name = self.expose_on(&key, entry.module, &entry.item, &entry.name, entry.range, stored);
                 let outer = self.definitions.get_mut(&outer_key).expect("the enclosing definition");
                 if let Some(e) = outer.exposed.iter_mut().find(|e| e.name == entry.name) {
                     e.module = ilid;
-                    e.param = name.clone();
+                    e.item.name = name.clone();
                 }
-                outer.defaults.remove(&(entry.module, entry.param.clone()));
-                outer.defaults.insert((ilid, name), Stored::default());
+                if let Some(default) = default {
+                    outer.defaults.remove(&default);
+                    outer.defaults.insert((ilid, name), Stored::default());
+                }
             }
         } else if level.is_root() {
             // The top level's own surface (a library file opened on its
@@ -235,16 +238,16 @@ impl Hierarchy {
                 .cloned()
                 .collect();
             for entry in entries {
-                let carried = self.expose(graph, &instance_path, entry.module, &entry.param).ok();
+                let carried = self.expose(graph, &instance_path, entry.module, &entry.item).ok();
                 let index = self
                     .top_exposed
                     .iter()
-                    .position(|e| e.module == entry.module && e.param == entry.param)
+                    .position(|e| e.module == entry.module && e.item == entry.item)
                     .expect("the entry is still there");
                 match carried {
                     Some(name) => {
                         self.top_exposed[index].module = ilid;
-                        self.top_exposed[index].param = name;
+                        self.top_exposed[index].item.name = name;
                     }
                     None => {
                         self.top_exposed.remove(index);
@@ -310,31 +313,33 @@ impl Hierarchy {
         Ok(port)
     }
 
-    /// Exposes `param` of the member `lid` on the definition `key`, or
+    /// Exposes `item` of the member `lid` on the definition `key`, or
     /// finds it already exposed, and returns the exposed name: `label` made
     /// unique among the definition's names. `stored` is the member's own
-    /// value and range, kept for the file.
+    /// value and range, kept for the file when the item is a parameter.
     pub(super) fn expose_on(
         &mut self,
         key: &str,
         lid: u32,
-        param: &str,
+        item: &ItemRef,
         label: &str,
         range: Option<(f32, f32)>,
         stored: Stored,
     ) -> String {
         let definition = self.definitions.get_mut(key).expect("the definition exists");
-        if let Some(entry) = definition.exposed.iter().find(|e| e.module == lid && e.param == param) {
+        if let Some(entry) = definition.exposed.iter().find(|e| e.module == lid && e.item == *item) {
             return entry.name.clone();
         }
         let name = unique_name(label, |name| definition.exposed.iter().any(|e| e.name == name));
         definition.exposed.push(Exposed {
             name: name.clone(),
             module: lid,
-            param: param.to_string(),
+            item: item.clone(),
             range,
         });
-        definition.defaults.insert((lid, param.to_string()), stored);
+        if let Some(param) = item.as_param() {
+            definition.defaults.insert((lid, param.to_string()), stored);
+        }
         name
     }
 
@@ -520,11 +525,11 @@ impl Hierarchy {
         // patch's own surface does the same.
         if let (Some(inner), true) = (&inner, level.is_root()) {
             for entry in self.top_exposed.iter_mut().filter(|e| e.module == ilid) {
-                let Some(through) = inner.exposed.iter().find(|e| e.name == entry.param) else {
+                let Some(through) = inner.exposed.iter().find(|e| e.outward() == entry.item) else {
                     continue;
                 };
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
-                entry.param = through.param.clone();
+                entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
             }
             self.top_exposed.retain(|e| e.module != ilid);
@@ -533,18 +538,20 @@ impl Hierarchy {
             let outer = self.definitions.get_mut(&outer_key).expect("the enclosing definition");
             let mut moved = Vec::new();
             for entry in outer.exposed.iter_mut().filter(|e| e.module == ilid) {
-                let Some(through) = inner.exposed.iter().find(|e| e.name == entry.param) else {
+                let Some(through) = inner.exposed.iter().find(|e| e.outward() == entry.item) else {
                     continue;
                 };
-                let stored = inner
-                    .defaults
-                    .get(&(through.module, through.param.clone()))
+                let stored = through
+                    .param()
+                    .and_then(|param| inner.defaults.get(&(through.module, param.to_string())))
                     .cloned()
                     .unwrap_or_default();
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
-                entry.param = through.param.clone();
+                entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
-                moved.push(((entry.module, entry.param.clone()), stored));
+                if let Some(param) = entry.param() {
+                    moved.push(((entry.module, param.to_string()), stored));
+                }
             }
             outer.exposed.retain(|e| e.module != ilid);
             outer.defaults.retain(|(member, _), _| *member != ilid);

@@ -27,8 +27,9 @@ use crate::flatten::{FlatIds, ModulePath, port_name};
 use crate::library::{LeftOut, reachable_keys, rekey};
 use crate::modes::{MEMBER_PARAM, Mode, ModeSettings};
 use crate::{
-    Exposed, INPUT_KIND, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchMidiMapping,
-    PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, Slot, SubPatch, unique_name,
+    Exposed, INPUT_KIND, ItemKind, ItemRef, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable, PatchError,
+    PatchMidiMapping, PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, Slot,
+    SubPatch, unique_name,
 };
 use behind::{InputStep, Step};
 use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
@@ -39,7 +40,7 @@ pub use modes::{MEMBER_LID, PlayingMember};
 pub mod behind;
 mod collapse;
 mod exposed;
-pub use exposed::ItemIndex;
+pub use exposed::{ItemIndex, shown_item};
 mod library;
 mod links;
 mod query;
@@ -271,6 +272,9 @@ impl PartialEq for SyncMark {
 /// The status bar text when Expose is asked at the top level, which has no
 /// surface to expose onto.
 pub const EXPOSE_INSIDE_ONLY: &str = "Expose works inside a sub-patch";
+
+/// Why a display of a slot or of its part cannot be exposed.
+pub const DISPLAY_IN_SLOT: &str = "Displays inside a slot can't be exposed yet";
 
 /// The hierarchy of the open patch.
 #[derive(Debug, Clone, PartialEq)]
@@ -648,28 +652,29 @@ struct Level {
 fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, String), Stored> {
     let mut defaults = BTreeMap::new();
     for exposed in &definition.exposed {
+        let Some(through) = exposed.param() else { continue };
         let Some(member) = definition.modules.iter().find(|m| m.id == exposed.module) else {
             continue;
         };
         let (member, param) = match &member.slot {
-            None => (member, exposed.param.clone()),
+            None => (member, through.to_string()),
             Some(slot) => {
                 let part = slot
                     .part
                     .and_then(|part| definition.modules.iter().find(|m| m.id == part));
                 let Some(part) = part else {
-                    defaults.insert((exposed.module, exposed.param.clone()), Stored::default());
+                    defaults.insert((exposed.module, through.to_string()), Stored::default());
                     continue;
                 };
                 let own = if part.subpatch.is_some() {
-                    Some(exposed.param.clone())
+                    Some(through.to_string())
                 } else {
-                    crate::flatten::part_own_param(registry, &part.kind, crate::role_id(&slot.role), &exposed.param)
+                    crate::flatten::part_own_param(registry, &part.kind, crate::role_id(&slot.role), through)
                 };
                 match own {
                     Some(own) => (part, own),
                     None => {
-                        defaults.insert((exposed.module, exposed.param.clone()), Stored::default());
+                        defaults.insert((exposed.module, through.to_string()), Stored::default());
                         continue;
                     }
                 }
@@ -679,7 +684,7 @@ fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, Str
             value: member.params.get(&param).copied(),
             range: member.ranges.get(&param).copied(),
         };
-        defaults.insert((exposed.module, exposed.param.clone()), stored);
+        defaults.insert((exposed.module, through.to_string()), stored);
     }
     defaults
 }

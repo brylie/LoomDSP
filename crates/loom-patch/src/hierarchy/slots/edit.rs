@@ -137,23 +137,22 @@ impl Hierarchy {
         }
 
         // Exposures of the part: a role parameter's follows it onto the
-        // slot; another's goes.
+        // slot; another's goes, and so does a display's, which a slot cannot
+        // expose.
         let mut dropped = Vec::new();
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
             let definition = self.definitions.get_mut(&key).expect("the level's definition");
             let mut moved = Vec::new();
             for entry in definition.exposed.iter_mut().filter(|e| e.module == lid) {
-                match state.role_param_of(&entry.param) {
-                    Some(role_name) => {
-                        let stored = definition
-                            .defaults
-                            .remove(&(lid, entry.param.clone()))
-                            .unwrap_or_default();
+                let own = entry.param().map(str::to_string);
+                match own.as_deref().and_then(|own| Some((own, state.role_param_of(own)?))) {
+                    Some((own, role_name)) => {
+                        let stored = definition.defaults.remove(&(lid, own.to_string())).unwrap_or_default();
                         entry.module = slot_lid;
-                        entry.param = role_name.to_string();
+                        entry.item = ItemRef::param(role_name);
                         moved.push(((slot_lid, role_name.to_string()), stored));
                     }
-                    None => dropped.push(entry.param.clone()),
+                    None => dropped.push(entry.item.clone()),
                 }
             }
             definition.defaults.extend(moved);
@@ -162,9 +161,9 @@ impl Hierarchy {
             }
         } else {
             for entry in self.top_exposed.iter_mut().filter(|e| e.module == lid) {
-                if let Some(role_name) = state.role_param_of(&entry.param) {
+                if let Some(role_name) = entry.param().and_then(|own| state.role_param_of(own)) {
+                    entry.item = ItemRef::param(role_name);
                     entry.module = slot_lid;
-                    entry.param = role_name.to_string();
                 }
             }
             self.top_exposed.retain(|e| e.module != lid);
@@ -231,15 +230,15 @@ impl Hierarchy {
             self.slot_param_target(&slot_path, role_param)
                 .is_some_and(|(id, own)| graph.node(id).is_some_and(|n| n.parameter_index(&own).is_some()))
         };
-        let gone: Vec<String> = self
+        let gone: Vec<ItemRef> = self
             .exposures_on(&level, slot_lid)
             .into_iter()
-            .filter(|role_param| !has(role_param))
+            .filter(|item| !item.as_param().is_some_and(has))
             .collect();
         if !gone.is_empty() {
             self.drop_exposed(&level, slot_lid, Some(&gone));
             self.top_exposed
-                .retain(|e| !(level.is_root() && e.module == slot_lid && gone.contains(&e.param)));
+                .retain(|e| !(level.is_root() && e.module == slot_lid && gone.contains(&e.item)));
         }
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
             let definition = self.definitions.get_mut(&key).expect("the level's definition");
@@ -247,38 +246,38 @@ impl Hierarchy {
             for entry in definition.exposed.iter_mut().filter(|e| e.module == slot_lid) {
                 let stored = definition
                     .defaults
-                    .remove(&(slot_lid, entry.param.clone()))
+                    .remove(&(slot_lid, entry.item.name.clone()))
                     .unwrap_or_default();
                 entry.module = part;
-                entry.param = state.own_param(&entry.param);
-                moved.push(((part, entry.param.clone()), stored));
+                entry.item = ItemRef::param(state.own_param(&entry.item.name));
+                moved.push(((part, entry.item.name.clone()), stored));
             }
             definition.defaults.extend(moved);
         } else {
             for entry in self.top_exposed.iter_mut().filter(|e| e.module == slot_lid) {
                 entry.module = part;
-                entry.param = state.own_param(&entry.param);
+                entry.item = ItemRef::param(state.own_param(&entry.item.name));
             }
         }
         self.remove_slot_record(&slot_path, &state);
         Ok(transient)
     }
 
-    /// The parameter names exposed on the member `lid` of `level`: by the
-    /// level's definition, or by the patch's own surface at the top.
-    fn exposures_on(&self, level: &ModulePath, lid: u32) -> Vec<String> {
+    /// The items exposed on the member `lid` of `level`: by the level's
+    /// definition, or by the patch's own surface at the top.
+    fn exposures_on(&self, level: &ModulePath, lid: u32) -> Vec<ItemRef> {
         match self.definition_at(level) {
             Some(definition) => definition
                 .exposed
                 .iter()
                 .filter(|e| e.module == lid)
-                .map(|e| e.param.clone())
+                .map(|e| e.item.clone())
                 .collect(),
             None if level.is_root() => self
                 .top_exposed
                 .iter()
                 .filter(|e| e.module == lid)
-                .map(|e| e.param.clone())
+                .map(|e| e.item.clone())
                 .collect(),
             None => Vec::new(),
         }

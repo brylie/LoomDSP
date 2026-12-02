@@ -10,7 +10,7 @@ use loom_core::{
     Controller, DisplayKind, InputRef, ModuleDescriptor, ModuleId, OutputRef, ParamSpec, PortDefault, PortSpec,
     SignalType, WidgetKind,
 };
-use loom_patch::{Direction, End, Hierarchy, ModulePath, Tile};
+use loom_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
@@ -637,7 +637,7 @@ pub fn set_ghosts(
         }
         // The surfaces above it, as `surface::surface_live_values` walks them.
         let mut at = (ModuleId(module), spec.name.to_string());
-        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
             if let Some(item) = hierarchy.exposed_index(instance, &name)
                 && let Some(target) = crate::surface::item_target(graph, hierarchy, instance, item)
             {
@@ -1623,7 +1623,7 @@ pub fn build_with_clock(
                             view.hover.description = "Controlled by MIDI clock".into();
                         }
                         if w.is_control()
-                            && let Some((_, surface_name)) = hierarchy.exposure_of(id, w.bind())
+                            && let Some((_, surface_name)) = hierarchy.exposure_of(id, &ItemRef::param(w.bind()))
                         {
                             view.exposed = true;
                             view.hover.note = Some(format!("Exposed as {surface_name}"));
@@ -1804,7 +1804,7 @@ pub fn build_with_clock(
                         let mut panel = panel_for(node.descriptor, &node.params);
                         for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                             if w.is_control()
-                                && let Some((_, surface_name)) = hierarchy.exposure_of(part, w.bind())
+                                && let Some((_, surface_name)) = hierarchy.exposure_of(part, &ItemRef::param(w.bind()))
                             {
                                 view.exposed = true;
                                 view.hover.note = Some(format!("Exposed as {surface_name}"));

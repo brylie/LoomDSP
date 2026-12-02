@@ -35,7 +35,9 @@ fn sync_puts_assignments_in_file_order_and_renumbers_only_the_movers() {
     let inside = ModulePath::top(made.instance.0);
     let svf = hierarchy.id_at(&inside, 4).unwrap();
     let saw = hierarchy.id_at(&inside, 3).unwrap();
-    hierarchy.expose(controller.graph(), &inside, 4, "cutoff").unwrap();
+    hierarchy
+        .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
+        .unwrap();
     let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     // Outside first: the LFO, then the note. Then inside: the saw.
@@ -107,7 +109,9 @@ fn duplicate_assignments_settle_in_one_sync() {
     let inside = ModulePath::top(made.instance.0);
     let svf = hierarchy.id_at(&inside, 4).unwrap();
     let saw = hierarchy.id_at(&inside, 3).unwrap();
-    hierarchy.expose(controller.graph(), &inside, 4, "cutoff").unwrap();
+    hierarchy
+        .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
+        .unwrap();
     let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     let first = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.1).unwrap();
@@ -150,7 +154,9 @@ fn the_order_sync_survives_a_full_command_queue() {
     let inside = ModulePath::top(made.instance.0);
     let svf = hierarchy.id_at(&inside, 4).unwrap();
     let saw = hierarchy.id_at(&inside, 3).unwrap();
-    hierarchy.expose(controller.graph(), &inside, 4, "cutoff").unwrap();
+    hierarchy
+        .expose(controller.graph(), &inside, 4, &ItemRef::param("cutoff"))
+        .unwrap();
     let cutoff = controller.graph().node(svf).unwrap().parameter_index("cutoff").unwrap();
     let out = |module: ModuleId| OutputRef { module, port: 0 };
     let outer = controller.add_assignment(out(ModuleId(5)), svf, cutoff, 0.4).unwrap();
@@ -218,10 +224,10 @@ fn the_midi_limit_follows_the_outermost_surface_range() {
     file.subpatches.get_mut("voice").unwrap().exposed[0].range = Some((500.0, 1000.0));
     let (mut controller, mut hierarchy) = load(&file);
     assert_eq!(limit(&controller), Some((500.0, 1000.0)));
-    assert!(hierarchy.unexpose(&voice, 5, "cutoff"));
+    assert!(hierarchy.unexpose(&voice, 5, &ItemRef::param("cutoff")));
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(limit(&controller), Some((200.0, 2000.0)), "the Filter's own range");
-    assert!(hierarchy.unexpose(&voice.child(5), 3, "cutoff"));
+    assert!(hierarchy.unexpose(&voice.child(5), 3, &ItemRef::param("cutoff")));
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(limit(&controller), None, "no surface left");
 }
@@ -483,14 +489,17 @@ fn the_top_level_exposed_list_round_trips_and_drops_gone_modules() {
     // The new surface names the item by the parameter's label, as Expose
     // does; the top entry keeps its own name and points at that item.
     assert_eq!(
-        (saved.exposed[0].module, saved.exposed[0].param.as_str()),
+        (saved.exposed[0].module, saved.exposed[0].item.name.as_str()),
         (lid, "Gain")
     );
     assert_eq!(saved.exposed[0].name, "gain");
     let inner = &saved.subpatches["sub-patch"];
     assert_eq!(inner.exposed.len(), 1);
     assert_eq!(inner.exposed[0].name, "Gain");
-    assert_eq!((inner.exposed[0].module, inner.exposed[0].param.as_str()), (4, "gain"));
+    assert_eq!(
+        (inner.exposed[0].module, inner.exposed[0].item.name.as_str()),
+        (4, "gain")
+    );
     load(&saved);
     // Dissolved, the entry names the multiply again.
     hierarchy.dissolve(controller.graph(), made.instance).unwrap();

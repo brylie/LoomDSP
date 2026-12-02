@@ -1,6 +1,7 @@
 //! Edits surface parameters and follows them down to their targets.
 
 use super::*;
+use loom_core::{ModuleDescriptor, Widget, WidgetKind};
 
 /// What lies behind an exposure after following every nested surface and slot.
 enum Binding {
@@ -24,6 +25,20 @@ impl Binding {
 /// is a type of its own, so one cannot be passed for the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ItemIndex(pub usize);
+
+/// The thing a display widget of a module shows, when it can be exposed: a
+/// display value for a light, a readout, and a meter bound to one, and an
+/// output for a scope and any other meter. `None` for a control and for the
+/// displays a surface cannot show (panels.md, Exposed controls in a
+/// sub-patch).
+pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<ItemRef> {
+    match widget.kind {
+        WidgetKind::Light | WidgetKind::Readout { .. } => Some(ItemRef::display(widget.bind())),
+        WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
+        WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
+        _ => None,
+    }
+}
 
 impl Hierarchy {
     /// Every item the tile `instance` exposes, in the order exposed. Empty
@@ -81,19 +96,20 @@ impl Hierarchy {
     /// Follows the same chain for reading, editing, and explaining an unavailable control.
     fn binding(&self, instance: &ModulePath, exposed: &Exposed) -> Option<Binding> {
         let member = instance.child(exposed.module);
-        if exposed.param == MEMBER_PARAM
+        let param = exposed.param()?;
+        if param == MEMBER_PARAM
             && let Some(target) = self.member_target(&member)
         {
             return Some(Binding::Parameter(target));
         }
         if let Some(definition) = self.definition_at(&member) {
-            let inner = definition.exposed.iter().find(|e| e.name == exposed.param)?;
+            let inner = definition.exposed.iter().find(|e| e.name == param)?;
             return self.binding(&member, inner);
         }
         if self.slots.contains_key(&member) {
-            return self.slot_binding(&member, &exposed.param);
+            return self.slot_binding(&member, param);
         }
-        Some(Binding::Parameter((self.ids.get(&member)?, exposed.param.clone())))
+        Some(Binding::Parameter((self.ids.get(&member)?, param.to_string())))
     }
 
     /// Resolves a role parameter, including an exposed parameter on a sub-patch part.
@@ -145,7 +161,7 @@ impl Hierarchy {
         }
         let member = instance.child(exposed.module);
         if let Some(definition) = self.definition_at(&member)
-            && let Some(through) = definition.exposed.iter().find(|e| e.name == exposed.param)
+            && let Some(through) = definition.exposed.iter().find(|e| e.name == exposed.item.name)
         {
             chain.extend(self.range_chain(&member, through));
         }
@@ -178,20 +194,23 @@ impl Hierarchy {
         })
     }
 
-    /// The instance tile one level up that exposes `param` of the tile
-    /// `member` (a module's parameter, or a nested instance's exposed
-    /// name), and the name it has on that surface. `None` at the top level
-    /// or when it is not exposed.
-    pub fn exposure_of(&self, member: ModuleId, param: &str) -> Option<(ModuleId, String)> {
+    /// The instance tile one level up that exposes `item` of the tile
+    /// `member` (a module's, or a nested instance's by its exposed name),
+    /// and the name it has on that surface. `None` at the top level or when
+    /// it is not exposed.
+    pub fn exposure_of(&self, member: ModuleId, item: &ItemRef) -> Option<(ModuleId, String)> {
         let path = self.ids.path_of(member)?;
         let level = path.parent()?;
         let definition = self.definition_at(&level)?;
         // A slot's part is exposed through the slot, by the role's name.
-        let (lid, param) = self.slot_end_for_param(&level, path.last(), param);
-        let entry = definition
-            .exposed
-            .iter()
-            .find(|e| e.module == lid && e.param == param)?;
+        let (lid, item) = match item.as_param() {
+            Some(param) => {
+                let (lid, param) = self.slot_end_for_param(&level, path.last(), param);
+                (lid, ItemRef::param(param))
+            }
+            None => (path.last(), item.clone()),
+        };
+        let entry = definition.exposed.iter().find(|e| e.module == lid && e.item == item)?;
         Some((self.ids.get(&level)?, entry.name.clone()))
     }
 
@@ -201,7 +220,7 @@ impl Hierarchy {
     pub fn outermost_surface(&self, member: ModuleId, param: &str) -> Option<(ModuleId, ItemIndex)> {
         let mut found = None;
         let mut at = (member, param.to_string());
-        while let Some((instance, name)) = self.exposure_of(at.0, &at.1) {
+        while let Some((instance, name)) = self.exposure_of(at.0, &ItemRef::param(&at.1)) {
             let index = self.exposed_index(instance, &name)?;
             found = Some((instance, index));
             at = (instance, name);
@@ -228,17 +247,21 @@ impl Hierarchy {
         Some((self.ids.get(&instance)?, ItemIndex(index)))
     }
 
-    /// Exposes `param` of the member `member` of the definition at `level`
+    /// Exposes `item` of the member `member` of the definition at `level`
     /// on that definition's surface (sub-patches.md, Exposing). The member
-    /// is a module, and `param` one of its parameters, or a nested
-    /// instance, and `param` one of its exposed names. Returns the surface
-    /// name: the parameter's label, made unique. A parameter already
-    /// exposed keeps its name and nothing changes. Refused at the top
-    /// level, for a port, for a transient parameter, and for a name the
-    /// member does not have. The caller syncs and commits.
-    pub fn expose(&mut self, graph: &Graph, level: &ModulePath, member: u32, param: &str) -> Result<String, String> {
+    /// is a module, or a nested instance, whose exposed names are its
+    /// items. Returns the surface name: the item's label, made unique. An
+    /// item already exposed keeps its name and nothing changes. Refused at
+    /// the top level, for a port, for a transient parameter, for a display
+    /// inside a slot or with no widget, and for a name the member does not
+    /// have. The caller syncs and commits.
+    pub fn expose(&mut self, graph: &Graph, level: &ModulePath, member: u32, item: &ItemRef) -> Result<String, String> {
         let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
             return Err(EXPOSE_INSIDE_ONLY.to_string());
+        };
+        let Some(param) = item.as_param() else {
+            let label = self.display_label(graph, level, member, item)?;
+            return Ok(self.expose_on(&key, member, item, &label, None, Stored::default()));
         };
         // A slot's part is exposed through the slot, by the role's name;
         // a parameter only the part has is refused (sub-patches.md, Slots).
@@ -267,7 +290,12 @@ impl Hierarchy {
         let param = param.as_str();
         let path = level.child(member);
         let (label, stored) = if let Some(definition) = self.definition_at(&path) {
-            let Some(through) = definition.exposed.iter().find(|e| e.name == param).cloned() else {
+            let Some(through) = definition
+                .exposed
+                .iter()
+                .find(|e| e.name == param && e.item.kind == item.kind)
+                .cloned()
+            else {
                 return Err(format!("{} exposes no `{param}`", definition.metadata.name));
             };
             let value = self.exposed_value(graph, &path, &through);
@@ -328,48 +356,93 @@ impl Hierarchy {
                 }
             }
         };
-        Ok(self.expose_on(&key, member, param, &label, None, stored))
+        Ok(self.expose_on(&key, member, &ItemRef::param(param), &label, None, stored))
     }
 
-    /// Takes `param` of the member `member` off the surface of the
+    /// The label of a display of the member `member` of `level`, or why it
+    /// cannot be exposed: the player must see it inside first, so it needs a
+    /// widget there, and a slot's displays change with its part.
+    fn display_label(&self, graph: &Graph, level: &ModulePath, member: u32, item: &ItemRef) -> Result<String, String> {
+        let path = level.child(member);
+        if self.slots.contains_key(&path) || self.slot_owning(level, member).is_some() {
+            return Err(DISPLAY_IN_SLOT.to_string());
+        }
+        if let Some(definition) = self.definition_at(&path) {
+            let through = definition
+                .exposed
+                .iter()
+                .find(|e| e.name == item.name && e.item.kind == item.kind);
+            return match through {
+                Some(through) => Ok(through.name.clone()),
+                None => Err(format!("{} exposes no {item}", definition.metadata.name)),
+            };
+        }
+        if self.ports.contains_key(&path) {
+            return Err("a port has no displays".to_string());
+        }
+        let Some(node) = self.ids.get(&path).and_then(|id| graph.node(id)) else {
+            return Err(format!("there is no module {member}"));
+        };
+        let descriptor = node.descriptor;
+        let shown = descriptor
+            .panel
+            .widgets
+            .iter()
+            .any(|w| shown_item(descriptor, w).as_ref() == Some(item));
+        let label = match item.kind {
+            ItemKind::Display => descriptor
+                .displays
+                .iter()
+                .find(|d| d.name == item.name)
+                .map(|d| d.label),
+            ItemKind::Output => descriptor.outputs.iter().find(|o| o.name == item.name).map(|o| o.label),
+            ItemKind::Param => None,
+        };
+        match label {
+            Some(label) if shown => Ok(label.to_string()),
+            _ => Err(format!("{} shows no {item}", descriptor.name)),
+        }
+    }
+
+    /// Takes `item` of the member `member` off the surface of the
     /// definition at `level`, and off every surface above that re-exposed
     /// it. Exposures below, inside a nested member, stay. Returns whether
     /// it was exposed. The caller removes the assignments that reached it
     /// from other levels, syncs, and commits.
-    pub fn unexpose(&mut self, level: &ModulePath, member: u32, param: &str) -> bool {
+    pub fn unexpose(&mut self, level: &ModulePath, member: u32, item: &ItemRef) -> bool {
         let exposed = self
             .definition_at(level)
-            .is_some_and(|d| d.exposed.iter().any(|e| e.module == member && e.param == param));
+            .is_some_and(|d| d.exposed.iter().any(|e| e.module == member && e.item == *item));
         if exposed {
-            self.drop_exposed(level, member, Some(&[param.to_string()]));
+            self.drop_exposed(level, member, Some(std::slice::from_ref(item)));
         }
         exposed
     }
 
     /// Drops the enclosing definition's exposed entries that name `member`
-    /// (all of them, or only those on `names`), and the entries above that
+    /// (all of them, or only those on `items`), and the entries above that
     /// re-exposed them, level by level.
-    pub(super) fn drop_exposed(&mut self, level: &ModulePath, member: u32, names: Option<&[String]>) {
+    pub(super) fn drop_exposed(&mut self, level: &ModulePath, member: u32, items: Option<&[ItemRef]>) {
         let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
             return;
         };
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        let goes = |e: &Exposed| e.module == member && names.is_none_or(|names| names.contains(&e.param));
-        let gone: Vec<String> = definition
+        let goes = |e: &Exposed| e.module == member && items.is_none_or(|items| items.contains(&e.item));
+        let gone: Vec<ItemRef> = definition
             .exposed
             .iter()
             .filter(|e| goes(e))
-            .map(|e| e.name.clone())
+            .map(Exposed::outward)
             .collect();
         if gone.is_empty() {
             return;
         }
         definition.exposed.retain(|e| !goes(e));
-        definition
-            .defaults
-            .retain(|(m, param), _| !(*m == member && names.is_none_or(|names| names.contains(param))));
+        definition.defaults.retain(|(m, param), _| {
+            !(*m == member && items.is_none_or(|items| items.contains(&ItemRef::param(param))))
+        });
         if let Some(parent) = level.parent() {
             self.drop_exposed(&parent, level.last(), Some(&gone));
         }

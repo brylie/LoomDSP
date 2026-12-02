@@ -545,3 +545,44 @@ fn widgets_and_items_lead_to_each_other() {
     assert_eq!(widget_of(&hierarchy, tile, ItemIndex(3)), None);
     assert_eq!(widgets_of(&hierarchy, tile, "nothing").count(), 0);
 }
+
+/// An exposed display draws nothing yet, and does not move the widgets of
+/// the parameters around it: the widget at 0 is the first parameter, whatever
+/// displays come before it.
+#[test]
+fn an_exposed_display_draws_nothing_and_moves_no_other_widget() {
+    let text = THREE
+        .replace(
+            "exposed: [",
+            "exposed: [\n                Exposed(name: \"Out\", module: 1, output: \"out\"),",
+        )
+        .replace(
+            "Exposed(name: \"Cutoff\"",
+            "Exposed(name: \"Low\", module: 2, output: \"lowpass\"),\n                Exposed(name: \"Cutoff\"",
+        );
+    let patch = Patch::from_ron(&text).unwrap();
+    let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
+    let mut ids = loom_patch::FlatIds::new();
+    patch.load_with_ids(&mut controller, &mut ids).unwrap();
+    let hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
+    let tile = ModuleId(1);
+    let panel = surface_panel(controller.graph(), &hierarchy, tile);
+    let labels: Vec<&str> = panel.widgets.iter().map(|w| w.label.as_str()).collect();
+    assert_eq!(labels, ["Resonance", "Level 1", "Cutoff"]);
+    let items: Vec<(usize, usize)> = surface_widgets(&hierarchy, tile).map(|(w, i)| (w.0, i.0)).collect();
+    assert_eq!(items, [(0, 1), (1, 2), (2, 4)]);
+    for (widget, name) in [(0, "resonance"), (1, "level1"), (2, "cutoff")] {
+        let target = control_target(
+            controller.graph(),
+            &hierarchy,
+            1,
+            WidgetIndex(widget),
+            ControlPart::Main,
+        )
+        .unwrap();
+        assert_eq!(target.spec.name, name);
+        assert!(is_control(controller.graph(), &hierarchy, 1, widget));
+    }
+    assert_eq!(find_control(controller.graph(), &hierarchy, 1, "Low"), None);
+    assert!(!is_control(controller.graph(), &hierarchy, 1, 3));
+}

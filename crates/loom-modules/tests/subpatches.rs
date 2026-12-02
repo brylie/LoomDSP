@@ -243,7 +243,12 @@ fn assignments_from_both_sides_sum_as_the_file_loads_them() {
         hierarchy.sync(&mut parts.controller).unwrap();
         let inside = ModulePath::top(made.instance.0);
         hierarchy
-            .expose(parts.controller.graph(), &inside, 4, "cutoff")
+            .expose(
+                parts.controller.graph(),
+                &inside,
+                4,
+                &loom_patch::ItemRef::param("cutoff"),
+            )
             .unwrap();
         hierarchy.sync(&mut parts.controller).unwrap();
         let svf = hierarchy.id_at(&inside, 4).unwrap();

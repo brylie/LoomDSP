@@ -196,7 +196,7 @@ fn make_slot_from_the_tile_menu() {
     let voice = &saved.subpatches["voice"];
     let slot_lid = app.session.hierarchy.path_of(loom_core::ModuleId(slot)).last();
     assert_eq!(voice.exposed[0].module, slot_lid);
-    assert_eq!(voice.exposed[0].param, "cutoff");
+    assert_eq!(voice.exposed[0].item.name, "cutoff");
     // The Voice tile's surface control still moves the SVF's cutoff.
     let target = app
         .session
@@ -405,7 +405,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
         voice
             .exposed
             .iter()
-            .any(|e| e.module == slot_lid && e.param == "resonance")
+            .any(|e| e.module == slot_lid && e.param() == Some("resonance"))
     );
 }
 

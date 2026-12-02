@@ -605,19 +605,19 @@ fn every_mistake_is_refused_by_name() {
         ),
         (
             wrap(r#"modules: [], exposed: [Exposed(name: "x", module: 9, param: "cutoff")]"#, ""),
-            r#"in sub-patch "Def": exposed parameter `x`: there is no module 9"#,
+            r#"in sub-patch "Def": exposed item `x`: there is no module 9"#,
         ),
         (
             wrap(r#"modules: [PatchModule(id: 2, kind: "loom.osc.sine@1")], exposed: [Exposed(name: "x", module: 2, param: "cutoff")]"#, ""),
-            r#"in sub-patch "Def": exposed parameter `x`: module 2 has no parameter `cutoff`"#,
+            r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
             wrap(r#"modules: [PatchModule(id: 2, kind: "loom.math.mul@1")], exposed: [Exposed(name: "x", module: 2, param: "gain"), Exposed(name: "x", module: 2, param: "gain")]"#, ""),
-            r#"in sub-patch "Def": exposed parameter `x`: it is exposed twice"#,
+            r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
             wrap(r#"modules: [PatchModule(id: 2, kind: "loom.math.mul@1")], exposed: [Exposed(name: "x", module: 2, param: "gain", range: Some((1.0, 0.0)))]"#, ""),
-            r#"in sub-patch "Def": exposed parameter `x`: its range (1, 0) is not a finite span"#,
+            r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
             wrap(r#"modules: [PatchModule(id: 2, kind: "loom.clock.transport@1")]"#, ""),

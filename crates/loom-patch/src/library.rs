@@ -19,7 +19,10 @@
 //! a test passes a map, and the command line passes [`NoLibrary`].
 
 use crate::flatten::port_name;
-use crate::{Exposed, INPUT_KIND, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchModule, SubPatch, unique_name};
+use crate::{
+    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchModule, SubPatch,
+    unique_name,
+};
 use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -351,7 +354,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
     if definition
         .exposed
         .iter()
-        .any(|e| e.module == target.0 && e.param == target.1)
+        .any(|e| e.module == target.0 && e.param() == Some(target.1.as_str()))
     {
         return;
     }
@@ -367,7 +370,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
     definition.exposed.push(Exposed {
         name,
         module: target.0,
-        param: target.1.clone(),
+        item: ItemRef::param(&target.1),
         range: None,
     });
 }
@@ -513,10 +516,17 @@ fn refresh_table(
 struct Surface {
     inputs: BTreeSet<String>,
     outputs: BTreeSet<String>,
-    exposed: BTreeSet<String>,
+    /// Each exposed name and its kind: a name that now stands for another
+    /// kind of thing is gone for whoever used the old one.
+    exposed: BTreeMap<String, ItemKind>,
 }
 
 impl Surface {
+    /// True when `name` is an exposed parameter.
+    fn has_param(&self, name: &str) -> bool {
+        self.exposed.get(name) == Some(&ItemKind::Param)
+    }
+
     fn of(definition: &SubPatch) -> Self {
         let ports = |kind: &str, fallback: &str| -> BTreeSet<String> {
             definition
@@ -529,7 +539,11 @@ impl Surface {
         Self {
             inputs: ports(INPUT_KIND, "in"),
             outputs: ports(OUTPUT_KIND, "out"),
-            exposed: definition.exposed.iter().map(|e| e.name.clone()).collect(),
+            exposed: definition
+                .exposed
+                .iter()
+                .map(|e| (e.name.clone(), e.item.kind))
+                .collect(),
         }
     }
 }
@@ -568,6 +582,14 @@ fn levels_mut(patch: &mut Patch) -> Vec<LevelMut<'_>> {
     levels
 }
 
+/// What a note calls an exposed entry that went.
+fn exposed_word(entry: &Exposed) -> &'static str {
+    match entry.item.kind {
+        ItemKind::Param => "exposed parameter",
+        ItemKind::Display | ItemKind::Output => "exposed display",
+    }
+}
+
 /// After the definition `key` was replaced from its library file: drops
 /// everything, at every level, that names a port or an exposed parameter
 /// the fresh definition no longer has (a cable, an assignment, a MIDI
@@ -595,12 +617,12 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
             continue;
         }
         for module in level.modules.iter_mut().filter(|m| instances.contains(&m.id)) {
-            module.params.retain(|n, _| surface.exposed.contains(n));
-            module.ranges.retain(|n, _| surface.exposed.contains(n));
+            module.params.retain(|n, _| surface.has_param(n));
+            module.ranges.retain(|n, _| surface.has_param(n));
         }
         let stale_input = |end: &(u32, String)| instances.contains(&end.0) && !surface.inputs.contains(&end.1);
         let stale_output = |end: &(u32, String)| instances.contains(&end.0) && !surface.outputs.contains(&end.1);
-        let stale_exposed = |end: &(u32, String)| instances.contains(&end.0) && !surface.exposed.contains(&end.1);
+        let stale_exposed = |end: &(u32, String)| instances.contains(&end.0) && !surface.has_param(&end.1);
         level.cables.retain(|cable| {
             let stale = stale_input(&cable.to) || stale_output(&cable.from);
             if stale {
@@ -634,9 +656,10 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
         });
         let mut gone = BTreeSet::new();
         level.exposed.retain(|entry| {
-            let stale = stale_exposed(&(entry.module, entry.param.clone()));
+            let stale =
+                instances.contains(&entry.module) && surface.exposed.get(&entry.item.name) != Some(&entry.item.kind);
             if stale {
-                notes.push(note(&entry.param, "exposed parameter"));
+                notes.push(note(&entry.item.name, exposed_word(entry)));
                 gone.insert(entry.name.clone());
             }
             !stale
@@ -680,9 +703,9 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
             });
             let mut gone = BTreeSet::new();
             level.exposed.retain(|entry| {
-                let goes = stale(&(entry.module, entry.param.clone()));
+                let goes = instances.contains(&entry.module) && names.contains(&entry.item.name);
                 if goes {
-                    notes.push(note(&entry.param, "exposed parameter"));
+                    notes.push(note(&entry.item.name, exposed_word(entry)));
                     gone.insert(entry.name.clone());
                 }
                 !goes

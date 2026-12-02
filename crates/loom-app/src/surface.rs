@@ -16,7 +16,7 @@ use crate::App;
 use crate::modulation::Reach;
 use loom_canvas::{ControlPart, HoverText, PanelValues, PanelView, WidgetValue, WidgetView, WidgetViewKind};
 use loom_core::{Controller, Graph, ModuleId, ModuleNames, ParamRange, ParamSpec, WidgetKind};
-use loom_patch::{Exposed, Hierarchy, ItemIndex, ModulePath};
+use loom_patch::{Exposed, Hierarchy, ItemIndex, ItemRef, ModulePath};
 use std::collections::BTreeMap;
 
 /// The place of a widget on its tile's panel, as the canvas counts them. On
@@ -28,12 +28,15 @@ pub struct WidgetIndex(pub usize);
 
 /// Every widget on the surface of the sub-patch tile `instance`, with the
 /// item each shows. The one place that says which widget shows which item.
-/// Until a surface has a designed panel, each item has one widget, in the
-/// order the items were exposed.
+/// Until a surface has a designed panel, each exposed parameter has one
+/// widget, in the order the items were exposed. An exposed display has none
+/// yet.
 pub fn surface_widgets(hierarchy: &Hierarchy, instance: ModuleId) -> impl Iterator<Item = (WidgetIndex, ItemIndex)> {
     hierarchy
         .exposed_items(instance)
-        .map(|(item, _)| (WidgetIndex(item.0), item))
+        .filter(|(_, exposed)| exposed.param().is_some())
+        .enumerate()
+        .map(|(widget, (item, _))| (WidgetIndex(widget), item))
 }
 
 /// The item the widget `widget` of the sub-patch tile `instance` shows.
@@ -235,12 +238,12 @@ pub fn surface_kind(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, it
         return WidgetKind::Knob;
     };
     if hierarchy.definition_of(member_id).is_some() {
-        return match hierarchy.exposed_index(member_id, &exposed.param) {
+        return match hierarchy.exposed_index(member_id, &exposed.item.name) {
             Some(inner) => surface_kind(graph, hierarchy, member_id, inner),
             None => WidgetKind::Knob,
         };
     }
-    let Some(node) = graph.node(member_id) else {
+    let (Some(node), Some(param)) = (graph.node(member_id), exposed.param()) else {
         return WidgetKind::Knob;
     };
     let d = node.descriptor;
@@ -248,11 +251,11 @@ pub fn surface_kind(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, it
         .panel
         .widgets
         .iter()
-        .find(|w| w.is_control() && w.binds(&exposed.param) && w.params().count() == 1)
+        .find(|w| w.is_control() && w.binds(param) && w.params().count() == 1)
     {
         return w.kind;
     }
-    node.parameter_index(&exposed.param)
+    node.parameter_index(param)
         .and_then(|index| d.params.get(index))
         .map_or(WidgetKind::Knob, derived_kind)
 }
@@ -311,7 +314,9 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
             let (description, controls) = inner_text(graph, hierarchy, &path, exposed);
             // A surface item the enclosing sub-patch exposes again is an
             // exposed control too, with the mark and the note.
-            let further = hierarchy.exposure_of(instance, &exposed.name).map(|(_, name)| name);
+            let further = hierarchy
+                .exposure_of(instance, &exposed.outward())
+                .map(|(_, name)| name);
             let note = match &further {
                 Some(name) => format!("Controls {controls}. Exposed as {name}"),
                 None => format!("Controls {controls}"),
@@ -456,17 +461,19 @@ fn inner_text(graph: &Graph, hierarchy: &Hierarchy, instance: &ModulePath, expos
         .unwrap_or_default();
     let (member_name, param_label) = match member_id {
         Some(id) if hierarchy.definition_of(id).is_some() => {
-            (hierarchy.tile_name(id).unwrap_or_default(), exposed.param.clone())
+            (hierarchy.tile_name(id).unwrap_or_default(), exposed.item.name.clone())
         }
         Some(id) => match graph.node(id) {
             Some(node) => (
                 node.descriptor.name.to_string(),
-                node.parameter_index(&exposed.param)
-                    .map_or(exposed.param.clone(), |i| node.descriptor.params[i].label.to_string()),
+                node.parameter_index(&exposed.item.name)
+                    .map_or(exposed.item.name.clone(), |i| {
+                        node.descriptor.params[i].label.to_string()
+                    }),
             ),
-            None => (format!("module {}", exposed.module), exposed.param.clone()),
+            None => (format!("module {}", exposed.module), exposed.item.name.clone()),
         },
-        None => (format!("module {}", exposed.module), exposed.param.clone()),
+        None => (format!("module {}", exposed.module), exposed.item.name.clone()),
     };
     (description, format!("{member_name} › {param_label}"))
 }
@@ -540,7 +547,7 @@ pub fn surface_live_values(
     scope: &crate::scene::LiveScope<'_>,
 ) {
     let mut at = (target.0, target.1.to_string());
-    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
         if !scope.takes(instance, hierarchy) {
             at = (instance, name);
             continue;
@@ -564,7 +571,7 @@ pub fn surface_live_values(
 /// any level above it, is on a tile in `scope`, so its live dot moves.
 pub fn surface_in_scope(hierarchy: &Hierarchy, target: (ModuleId, &str), scope: &crate::scene::LiveScope<'_>) -> bool {
     let mut at = (target.0, target.1.to_string());
-    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
         if scope.takes(instance, hierarchy) {
             return true;
         }

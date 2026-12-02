@@ -4,7 +4,7 @@
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
-use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ModulePath, OUTPUT_KIND, Tile};
+use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
 use std::collections::BTreeSet;
 
@@ -558,7 +558,7 @@ impl App {
         self.edit(|app| {
             let mut name = None;
             if app.change_hierarchy("expose", |h, graph| {
-                name = Some(h.expose(graph, &level, member, &param)?);
+                name = Some(h.expose(graph, &level, member, &ItemRef::param(&param))?);
                 Ok(())
             }) && app.commit()
                 && let (Some(name), Some(surface)) = (name, surface)
@@ -587,7 +587,7 @@ impl App {
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
-                h.unexpose(&inside, exposed.module, &exposed.param);
+                h.unexpose(&inside, exposed.module, &exposed.item);
                 Ok(())
             }) {
                 return;

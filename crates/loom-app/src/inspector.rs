@@ -928,7 +928,7 @@ impl App {
         // Every surface with a range, from the inside out.
         let mut at = (ModuleId(module), node.descriptor.params.get(index)?.name.to_string());
         let mut chain = Vec::new();
-        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &loom_patch::ItemRef::param(&at.1)) {
             let range = hierarchy
                 .definition_of(instance)
                 .and_then(|d| d.exposed.iter().find(|e| e.name == name))
@@ -971,21 +971,23 @@ impl App {
         let hierarchy = &self.session.hierarchy;
         let level = hierarchy.level_of(ModuleId(tile));
         let surface = hierarchy.definition_at(&level)?.metadata.name.clone();
-        Some(match hierarchy.exposure_of(ModuleId(tile), param) {
-            // Unexpose names the item on the enclosing tile's surface.
-            Some((enclosing, name)) => ExposureRow {
-                module: enclosing.0,
-                index: hierarchy.exposed_index(enclosing, &name).map_or(index, |item| item.0),
-                name: Some(name),
-                surface,
+        Some(
+            match hierarchy.exposure_of(ModuleId(tile), &loom_patch::ItemRef::param(param)) {
+                // Unexpose names the item on the enclosing tile's surface.
+                Some((enclosing, name)) => ExposureRow {
+                    module: enclosing.0,
+                    index: hierarchy.exposed_index(enclosing, &name).map_or(index, |item| item.0),
+                    name: Some(name),
+                    surface,
+                },
+                None => ExposureRow {
+                    module: tile,
+                    index,
+                    name: None,
+                    surface,
+                },
             },
-            None => ExposureRow {
-                module: tile,
-                index,
-                name: None,
-                surface,
-            },
-        })
+        )
     }
 
     /// The inspector's rows for the slot tile `id`: its part, the Part
@@ -1496,7 +1498,7 @@ fn spread_rows(hierarchy: &loom_patch::Hierarchy, instance: ModuleId) -> Vec<Spr
     definition
         .exposed
         .iter()
-        .filter(|e| !loom_patch::Hierarchy::is_member_entry(e))
+        .filter(|e| e.param().is_some() && !loom_patch::Hierarchy::is_member_entry(e))
         .map(|e| SpreadRow {
             name: e.name.clone(),
             amount: modes.spread.get(&e.name).copied().unwrap_or(0.0),

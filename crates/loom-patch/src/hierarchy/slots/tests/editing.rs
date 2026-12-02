@@ -158,7 +158,7 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
     let voice = &saved.subpatches["voice"];
     let slot_lid = hierarchy.path_of(slot).last();
     assert_eq!(voice.exposed[0].module, slot_lid);
-    assert_eq!(voice.exposed[0].param, "cutoff");
+    assert_eq!(voice.exposed[0].item.name, "cutoff");
     let slot_module = voice.modules.iter().find(|m| m.is_slot()).unwrap();
     assert_eq!(slot_module.slot.as_ref().unwrap().part, Some(3));
     // Assignments and the mapping on the part are written through the slot.
@@ -380,15 +380,15 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
     let level = ModulePath::top(2);
     // Resonance is a role parameter: exposed as the slot's.
     let name = hierarchy
-        .expose(controller.graph(), &level, 3, "resonance")
+        .expose(controller.graph(), &level, 3, &ItemRef::param("resonance"))
         .expect("a role parameter");
     assert_eq!(name, "Resonance");
     let definition = hierarchy.definition_at(&level).unwrap();
     let entry = definition.exposed.iter().find(|e| e.name == "Resonance").unwrap();
-    assert_eq!((entry.module, entry.param.as_str()), (9, "resonance"));
+    assert_eq!((entry.module, entry.item.name.as_str()), (9, "resonance"));
     // Slope is the ladder's alone.
     assert_eq!(
-        hierarchy.expose(controller.graph(), &level, 3, "slope"),
+        hierarchy.expose(controller.graph(), &level, 3, &ItemRef::param("slope")),
         Err("Expose a Filter parameter: Slope is only on Ladder".to_string())
     );
     // After a swap to the SVF the exposure follows.
@@ -402,7 +402,7 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
     let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(1)).unwrap();
     assert_eq!((target.module, target.param.as_str()), (swapped.part, "resonance"));
     assert_eq!(
-        hierarchy.exposure_of(swapped.part, "resonance"),
+        hierarchy.exposure_of(swapped.part, &ItemRef::param("resonance")),
         Some((ModuleId(2), "Resonance".to_string()))
     );
 }
@@ -672,7 +672,9 @@ fn dissolve_drops_an_exposure_the_part_cannot_carry() {
     let level = ModulePath::top(2);
     let slot = inside(&hierarchy, 9);
     // Drive is a role parameter the ladder has: exposed on the slot.
-    hierarchy.expose(controller.graph(), &level, 3, "drive").unwrap();
+    hierarchy
+        .expose(controller.graph(), &level, 3, &ItemRef::param("drive"))
+        .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
     assert_eq!(hierarchy.definition_at(&level).unwrap().exposed.len(), 2);
@@ -695,7 +697,7 @@ fn dissolve_drops_an_exposure_the_part_cannot_carry() {
     let exposed = &hierarchy.definition_at(&level).unwrap().exposed;
     assert_eq!(exposed.len(), 1, "{exposed:?}");
     assert_eq!(
-        (exposed[0].module, exposed[0].param.as_str()),
+        (exposed[0].module, exposed[0].item.name.as_str()),
         (hierarchy.path_of(svf).last(), "cutoff")
     );
     let saved = written(&hierarchy, &controller);

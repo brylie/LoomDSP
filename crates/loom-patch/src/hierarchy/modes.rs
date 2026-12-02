@@ -113,7 +113,7 @@ impl Hierarchy {
                     Exposed {
                         name: MEMBER_PARAM.to_string(),
                         module: MEMBER_LID,
-                        param: MEMBER_PARAM.to_string(),
+                        item: ItemRef::param(MEMBER_PARAM),
                         range: (count > 1.0).then_some((1.0, count)),
                     },
                 );
@@ -336,8 +336,8 @@ impl Hierarchy {
             .get_mut(&parent_key)
             .expect("an instance has a definition");
         for exposed in &mut outer.exposed {
-            if exposed.module == path.last() && exposed.param == MEMBER_PARAM {
-                exposed.param = name.clone();
+            if exposed.module == path.last() && exposed.item.name == MEMBER_PARAM {
+                exposed.item.name = name.clone();
             }
         }
         if let Some(stored) = outer.defaults.remove(&(path.last(), MEMBER_PARAM.to_string())) {
@@ -360,6 +360,7 @@ impl Hierarchy {
         let values: Vec<(String, Option<f32>)> = outer
             .exposed
             .iter()
+            .filter(|e| e.param().is_some())
             .map(|e| (e.name.clone(), self.exposed_value(graph, path, e)))
             .collect();
         let member_lid = self.next_level_id(path);
@@ -408,7 +409,7 @@ impl Hierarchy {
             .map(|e| Exposed {
                 name: e.name.clone(),
                 module: member_lid,
-                param: e.name.clone(),
+                item: e.outward(),
                 range: None,
             })
             .collect();
@@ -468,11 +469,11 @@ impl Hierarchy {
             .exposed
             .iter()
             .filter_map(|e| {
-                let through = inner.exposed.iter().find(|i| i.name == e.param)?;
+                let through = inner.exposed.iter().find(|i| i.outward() == e.item)?;
                 Some(Exposed {
                     name: e.name.clone(),
                     module: through.module,
-                    param: through.param.clone(),
+                    item: through.item.clone(),
                     range: through.range.or(e.range),
                 })
             })
@@ -509,7 +510,7 @@ impl Hierarchy {
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        if !definition.exposed.iter().any(|e| e.name == name) {
+        if !definition.exposed.iter().any(|e| e.name == name && e.param().is_some()) {
             return;
         }
         let amount = if amount.is_finite() {

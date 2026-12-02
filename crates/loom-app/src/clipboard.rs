@@ -669,7 +669,7 @@ impl Group {
             Some(Member::Instance(instance)) => self
                 .definitions
                 .get(&instance.key)
-                .is_some_and(|d| d.exposed.iter().any(|e| e.name == name)),
+                .is_some_and(|d| d.exposed.iter().any(|e| e.name == name && e.param().is_some())),
             Some(Member::Slot(slot)) => slot.role.param(name).is_some(),
             None => false,
         }

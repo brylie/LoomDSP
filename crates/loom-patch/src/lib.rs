@@ -44,7 +44,7 @@ pub use metadata::Metadata;
 pub mod resolve;
 pub use resolve::{Layout, ResolveError, ResolveOptions, ResolvedModule};
 pub mod subpatch;
-pub use subpatch::{Exposed, INPUT_KIND, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
+pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
 pub mod slot;
@@ -54,7 +54,7 @@ pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
     Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, ItemIndex, LevelCable, Link, Port,
-    Removed, Stored, Tile,
+    Removed, Stored, Tile, shown_item,
 };
 pub mod library;
 pub use library::{LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};
@@ -441,7 +441,7 @@ pub enum PatchError {
         port: String,
     },
     /// An `exposed` entry that cannot be used.
-    #[error("exposed parameter `{name}`: {reason}")]
+    #[error("exposed item `{name}`: {reason}")]
     BadExposed {
         /// The exposed name.
         name: String,

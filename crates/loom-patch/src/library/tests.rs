@@ -787,3 +787,57 @@ fn refresh_drops_an_enclosing_exposure_of_a_name_the_file_no_longer_has() {
     assert!(nested.midi.is_empty(), "the mapping on the Rack's exposed name");
     loads(&nested);
 }
+
+/// A library file whose exposed name becomes a display is taken, and what
+/// used the name as a parameter goes with a note each: the enclosing entry,
+/// the values, and the mapping. The patch opens.
+#[test]
+fn refresh_drops_what_used_a_name_that_became_a_display() {
+    let text = r#"Patch(
+        version: 1,
+        subpatches: {
+            "rack": SubPatch(
+                metadata: Metadata(name: "Rack"),
+                modules: [
+                    PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), params: {"Level": 0.3}),
+                ],
+                exposed: [Exposed(name: "Level", module: 1, param: "Level")],
+            ),
+            "voice": SubPatch(
+                metadata: Metadata(name: "Voice"),
+                modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+                exposed: [Exposed(name: "Level", module: 1, param: "sustain")],
+                library: Some("Voices/Voice.ron"),
+            ),
+        },
+        modules: [
+            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("rack"), params: {"Level": 0.1}),
+            PatchModule(id: 2, kind: "loom.clock.transport@1"),
+        ],
+        midi: [PatchMidiMapping(target: (1, "Level"), channel: 0, controller: 7)],
+    )"#;
+    let file = r#"Patch(
+        version: 1,
+        metadata: Metadata(name: "Voice"),
+        modules: [PatchModule(id: 1, kind: "loom.env.envelope@1")],
+        exposed: [Exposed(name: "Level", module: 1, display: "level")],
+    )"#;
+    let mut nested = patch(text);
+    loads(&nested);
+    let notes = nested.refresh_linked(&library(&[("Voices/Voice.ron", file)]), &registry());
+    assert_eq!(
+        nested.subpatches["voice"].exposed[0].item,
+        ItemRef::display("level"),
+        "the library update was taken"
+    );
+    let notes: Vec<String> = notes.iter().map(ToString::to_string).collect();
+    for what in ["exposed parameter", "MIDI mapping"] {
+        let note = format!("Voice: the library file no longer has \"Level\"; its {what} was removed.");
+        assert!(notes.contains(&note), "{notes:?} lacks {note}");
+    }
+    assert!(nested.subpatches["rack"].exposed.is_empty());
+    assert!(nested.subpatches["rack"].modules[0].params.is_empty());
+    assert!(nested.modules[0].params.is_empty());
+    assert!(nested.midi.is_empty());
+    loads(&nested);
+}

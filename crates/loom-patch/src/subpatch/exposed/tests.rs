@@ -1,0 +1,71 @@
+//! Item keys in the file.
+
+use super::*;
+
+/// An item called `name` of module 3.
+fn exposed(name: &str, item: ItemRef, range: Option<(f32, f32)>) -> Exposed {
+    Exposed {
+        name: name.into(),
+        module: 3,
+        item,
+        range,
+    }
+}
+
+/// Each kind is written with its own key, as a plain string, and reads back
+/// the same.
+#[test]
+fn each_kind_has_its_own_key_in_the_file() {
+    let cases = [
+        (
+            exposed("Cutoff", ItemRef::param("cutoff"), Some((20.0, 8000.0))),
+            r#"(name:"Cutoff",module:3,param:"cutoff",range:Some((20.0,8000.0)))"#,
+        ),
+        (
+            exposed("Level", ItemRef::display("level"), None),
+            r#"(name:"Level",module:3,display:"level")"#,
+        ),
+        (
+            exposed("Out", ItemRef::output("out"), None),
+            r#"(name:"Out",module:3,output:"out")"#,
+        ),
+    ];
+    for (item, text) in cases {
+        assert_eq!(ron::to_string(&item).unwrap(), text);
+        assert_eq!(ron::from_str::<Exposed>(text).unwrap(), item);
+        // The example files write the name of the struct.
+        assert_eq!(ron::from_str::<Exposed>(&format!("Exposed{text}")).unwrap(), item);
+    }
+}
+
+/// An entry with no key, with two keys, or with a range on a display is
+/// refused, and the message names the item.
+#[test]
+fn a_bad_entry_is_refused_by_name() {
+    let cases = [
+        (
+            r#"(name: "Level", module: 3)"#,
+            "exposed item `Level` needs one of `param`, `display`, and `output`",
+        ),
+        (
+            r#"(name: "Level", module: 3, param: "gain", display: "level")"#,
+            "exposed item `Level` has more than one of `param`, `display`, and `output`",
+        ),
+        (
+            r#"(name: "Level", module: 3, display: "level", output: "out")"#,
+            "exposed item `Level` has more than one of `param`, `display`, and `output`",
+        ),
+        (
+            r#"(name: "Level", module: 3, display: "level", range: Some((0.0, 1.0)))"#,
+            "exposed item `Level` is a display, and only a parameter has a range",
+        ),
+        (
+            r#"(name: "Level", module: 3, output: "out", range: Some((0.0, 1.0)))"#,
+            "exposed item `Level` is a display, and only a parameter has a range",
+        ),
+    ];
+    for (text, words) in cases {
+        let error = ron::from_str::<Exposed>(text).unwrap_err().to_string();
+        assert!(error.contains(words), "{error} lacks {words}");
+    }
+}
