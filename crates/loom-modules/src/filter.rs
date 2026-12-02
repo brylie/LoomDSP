@@ -188,7 +188,9 @@ fn svf_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) 
     ) else {
         return f32::NAN;
     };
-    let cutoff = cutoff.clamp(5.0, sample_rate * 0.49);
+    // As the module does: a NaN cutoff is 1 kHz, and the rest is clamped.
+    let cutoff = if cutoff.is_nan() { 1_000.0 } else { cutoff }.clamp(5.0, sample_rate * 0.49);
+    let resonance = if resonance.is_nan() { 0.0 } else { resonance };
     svf::magnitude_db(
         response,
         cutoff,
@@ -399,6 +401,7 @@ fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f
     let (Some(&cutoff), Some(&response)) = (params.get(OnePole::CUTOFF), RESPONSES.get(response)) else {
         return f32::NAN;
     };
+    let cutoff = if cutoff.is_nan() { 1_000.0 } else { cutoff };
     one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
 }
 
@@ -621,8 +624,9 @@ fn ladder_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f3
         return f32::NAN;
     }
     let slope = slope_from(params[Ladder::SLOPE]);
+    let cutoff = params[Ladder::CUTOFF];
     let settings = ladder::Settings {
-        cutoff_hz: params[Ladder::CUTOFF].clamp(5.0, sample_rate * 0.45),
+        cutoff_hz: if cutoff.is_nan() { 1_000.0 } else { cutoff }.clamp(5.0, sample_rate * 0.45),
         feedback: params[Ladder::RESONANCE].clamp(0.0, 1.0) * slope.feedback_limit(),
         input_gain: LADDER_MAX_DRIVE.powf(params[Ladder::DRIVE].clamp(0.0, 1.0)),
         sample_rate,
@@ -886,8 +890,9 @@ fn crossover_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate:
         _ => return f32::NAN,
     };
     let top = sample_rate * 0.49;
-    let low = params[Crossover::LOW_SPLIT].clamp(1.0, top);
-    let high = params[Crossover::HIGH_SPLIT].clamp(1.0, top);
+    let hz = |value: f32, fallback: f32| if value.is_nan() { fallback } else { value }.clamp(1.0, top);
+    let low = hz(params[Crossover::LOW_SPLIT], 200.0);
+    let high = hz(params[Crossover::HIGH_SPLIT], 2_000.0);
     crossover::magnitude_db(band, low, high, at_hz, sample_rate)
 }
 

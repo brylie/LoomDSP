@@ -83,6 +83,33 @@ impl CanvasModel<'_> {
     }
 
     /// The knob twin an arrow on `axis` of handle `handle` moves, if that
+    /// axis is shown, and which piece of it: `Second` for a range's high.
+    fn axis_part(&self, module: u32, widget: usize, handle: usize, axis: Axis) -> Option<(usize, ControlPart)> {
+        let twin = self.axis_twin(module, widget, handle, axis)?;
+        let view = self
+            .scene
+            .module(module)?
+            .panel
+            .widgets
+            .get(widget)?
+            .face()?
+            .handles
+            .get(handle)?;
+        let pick = match axis {
+            Axis::Along => view.axes.first(),
+            Axis::Across => view.axes.get(1).or(view.axes.first()),
+        }?;
+        Some((
+            twin,
+            if pick.second {
+                ControlPart::Second
+            } else {
+                ControlPart::Main
+            },
+        ))
+    }
+
+    /// The knob twin an arrow on `axis` of handle `handle` moves, if that
     /// axis is shown.
     fn axis_twin(&self, module: u32, widget: usize, handle: usize, axis: Axis) -> Option<usize> {
         let tile = self.scene.module(module)?;
@@ -114,20 +141,35 @@ impl CanvasModel<'_> {
         } else {
             Axis::Across
         };
-        let Some(twin) = self.axis_twin(module, widget, handle, axis) else {
+        let Some((twin, part)) = self.axis_part(module, widget, handle, axis) else {
             return;
         };
         let Some(kind) = self.widget_kind(module, twin) else {
             return;
         };
         let up = matches!(key, Key::Up | Key::Right);
-        let main = self.part_position(module, twin, ControlPart::Main);
-        let Some(next) = arrow_step(kind, ControlPart::Main, main, 0.0, up, shift) else {
+        let (low, high) = (
+            self.part_position(module, twin, ControlPart::Main),
+            self.part_position(module, twin, ControlPart::Second),
+        );
+        // An arrow on the twin: a range's piece steps as the range's own
+        // arrow moves that piece, stopping at the other.
+        let next = if let WidgetViewKind::Range { .. } = kind {
+            Some(crate::controls::range_piece_step(part, low, high, up, shift))
+        } else {
+            arrow_step(kind, ControlPart::Main, low, 0.0, up, shift)
+        };
+        let Some((next_low, next_high)) = next else {
             return;
         };
         self.arrow_step(now, out);
-        if next.0 != main {
-            self.set_control(out, module, twin, next.0);
+        let (before, after) = if part == ControlPart::Second {
+            (high, next_high)
+        } else {
+            (low, next_low)
+        };
+        if after != before {
+            self.set_part(out, module, twin, part, after);
         }
     }
 
@@ -278,11 +320,13 @@ impl CanvasModel<'_> {
             return;
         }
         state.last_handle_click = Some((now, module, widget, handle));
-        let along = self.axis_twin(module, widget, handle, Axis::Along);
+        let along = self.axis_part(module, widget, handle, Axis::Along);
         let across = self
-            .axis_twin(module, widget, handle, Axis::Across)
+            .axis_part(module, widget, handle, Axis::Across)
             .filter(|twin| Some(*twin) != along);
-        let axis = |twin: Option<usize>| twin.map(|twin| (twin, self.part_position(module, twin, ControlPart::Main)));
+        let axis = |twin: Option<(usize, ControlPart)>| {
+            twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part)))
+        };
         self.begin(
             state,
             Interaction::Handle {
@@ -301,13 +345,13 @@ impl CanvasModel<'_> {
     pub(super) fn drag_handle(
         &self,
         module: u32,
-        axes: &mut [Option<(usize, f32)>; 2],
+        axes: &mut [Option<(usize, ControlPart, f32)>; 2],
         moved: Vector,
         fine: bool,
         out: &mut Reaction,
     ) {
         for (index, axis) in axes.iter_mut().enumerate() {
-            let Some((twin, position)) = axis else {
+            let Some((twin, part, position)) = axis else {
                 continue;
             };
             let delta = if index == 0 { moved.x } else { -moved.y };
@@ -319,7 +363,7 @@ impl CanvasModel<'_> {
                     CanvasEvent::SetControl {
                         module,
                         widget: *twin,
-                        part: ControlPart::Main,
+                        part: *part,
                         position: next,
                     },
                 );

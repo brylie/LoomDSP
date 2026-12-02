@@ -49,7 +49,8 @@ pub use controls::{
     xy_area, xy_edge_point,
 };
 pub use controls::{
-    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, segment_target,
+    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
+    segment_target,
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::{

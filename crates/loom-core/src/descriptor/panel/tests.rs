@@ -689,6 +689,28 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
     ];
     refused(&WHOLE, &BESIDE, 7, "above or beside the face");
+    // Two reads, until #947 keys a reading by its read.
+    static TWO_READS: FaceSpec = FaceSpec {
+        reads: &["level", "level"],
+        ..FACE
+    };
+    static TWO_READS_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &TWO_READS),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &TWO_READS_PANEL, 7, "at most one display value");
+    // A mode that is no choice parameter.
+    static MODE: FaceSpec = FaceSpec {
+        mode: Some("gain"),
+        ..FACE
+    };
+    static MODE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &MODE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &MODE_PANEL, 7, "mode `gain`");
     // No area.
     static EMPTY: [Widget; 3] = [
         Widget::face(0, 0, 0, 4, &FACE),
@@ -712,6 +734,7 @@ fn a_handle_twin_may_be_a_fader_a_number_or_a_range_piece() {
         ..NAMED
     };
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
-    assert!(is_twin(&Widget::range(0, 0, "cutoff", "gain", "Span"), "gain"));
-    assert!(!is_twin(&Widget::light(0, 0, "cutoff"), "cutoff"));
+    let range = Widget::range(0, 0, "cutoff", "gain", "Span");
+    assert!(range.is_twin_of("gain") && range.is_second_piece("gain") && !range.is_second_piece("cutoff"));
+    assert!(!Widget::light(0, 0, "cutoff").is_twin_of("cutoff"));
 }

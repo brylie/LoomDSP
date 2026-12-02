@@ -90,7 +90,10 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     // A handle's axis is its knob twin's: an arrow there, a value in the
     // twin's units (module-faces.md, A face as a panel widget; ADR-0055).
     if let Piece::Axis(n) = piece {
-        let Some(twin) = super::tree::face_axes(&detail.kind).get(n).map(|axis| axis.twin) else {
+        let Some((twin, second)) = super::tree::face_axes(&detail.kind)
+            .get(n)
+            .map(|axis| (axis.twin, axis.second))
+        else {
             return Vec::new();
         };
         let (Some(twin_widget), Some(twin_detail)) = (
@@ -104,30 +107,45 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         ) else {
             return Vec::new();
         };
-        let position = twin_widget.position;
+        // The piece of the twin the axis moves: a range's high is its
+        // second value.
+        let part = if second { ControlPart::Second } else { ControlPart::Main };
+        let (low, high) = (
+            twin_widget.position,
+            twin_widget.second.as_ref().map_or(0.0, |second| second.position),
+        );
+        let position = if second { high } else { low };
         let set_twin = |position: f32| {
             vec![CanvasEvent::SetControl {
                 module,
                 widget: twin,
                 position,
-                part: ControlPart::Main,
+                part,
             }]
         };
+        let up = request.action == Action::Increment;
         return match request.action {
             Action::Increment | Action::Decrement => {
-                match arrow_step(
-                    &twin_detail.kind,
-                    ControlPart::Main,
-                    position,
-                    0.0,
-                    request.action == Action::Increment,
-                    false,
-                ) {
-                    Some((next, _)) if next != position => set_twin(next),
+                let next = match &twin_detail.kind {
+                    WidgetViewKind::Range { .. } => {
+                        let (low, high) = loom_canvas::range_piece_step(part, low, high, up, false);
+                        Some(if second { high } else { low })
+                    }
+                    kind => arrow_step(kind, ControlPart::Main, position, 0.0, up, false).map(|(next, _)| next),
+                };
+                match next {
+                    Some(next) if next != position => set_twin(next),
                     _ => Vec::new(),
                 }
             }
-            Action::SetValue => sent(twin_detail.main.as_ref()).map(set_twin).unwrap_or_default(),
+            Action::SetValue => {
+                let spec = if second {
+                    twin_detail.second.as_ref()
+                } else {
+                    twin_detail.main.as_ref()
+                };
+                sent(spec).map(set_twin).unwrap_or_default()
+            }
             _ => Vec::new(),
         };
     }

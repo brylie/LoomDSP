@@ -109,3 +109,29 @@ fn each_face_draws_what_its_module_does() {
     }
     assert!(compared >= 25, "only {compared} comparisons ran");
 }
+
+/// Every face's magnitude gives a number or NaN, never a panic, for a
+/// parameter that is NaN or zero, and every response of every mode at
+/// once, so a broken value in a patch cannot stop the face drawing.
+#[test]
+fn a_faces_magnitude_survives_nan_and_zero() {
+    for descriptor in loom_modules::registry().iter() {
+        let Some((_, face)) = descriptor.face() else { continue };
+        let FaceDraw::ResponseCurve {
+            responses, magnitude, ..
+        } = face.draws
+        else {
+            continue;
+        };
+        for bad in [f32::NAN, 0.0] {
+            let params = vec![bad; descriptor.params.len()];
+            for index in 0..responses.len() {
+                for hz in [20.0, 1_000.0, 20_000.0] {
+                    // The check is that this returns: a debug build
+                    // asserts a positive cutoff deep in the filter math.
+                    std::hint::black_box(magnitude(&params, index, hz, SAMPLE_RATE));
+                }
+            }
+        }
+    }
+}

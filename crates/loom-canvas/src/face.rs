@@ -83,6 +83,9 @@ pub struct AxisView {
     /// shown exactly while its twin is, and moves exactly as an arrow on
     /// its twin does (module-faces.md, rule 1; ADR-0055).
     pub twin: usize,
+    /// True when the twin is a range and this axis is its high piece, so
+    /// the axis moves that piece.
+    pub second: bool,
 }
 
 /// What a face shows now, from the app: its curves, its handles' places,
@@ -410,12 +413,19 @@ pub(crate) fn curve_points<'a>(
     curve: &'a FaceCurve,
 ) -> impl Iterator<Item = (Point, Point)> + 'a {
     let last = curve.points.len().saturating_sub(1).max(1) as f32;
-    curve.points.windows(2).enumerate().map(move |(i, pair)| {
-        (
-            layout.at(i as f32 / last, pair[0]),
-            layout.at((i + 1) as f32 / last, pair[1]),
-        )
-    })
+    curve
+        .points
+        .windows(2)
+        .enumerate()
+        // A piece lying along the floor is not drawn: the response is
+        // below the axis there, not a flat line on it.
+        .filter(|(_, pair)| pair[0] > 0.0 || pair[1] > 0.0)
+        .map(move |(i, pair)| {
+            (
+                layout.at(i as f32 / last, pair[0]),
+                layout.at((i + 1) as f32 / last, pair[1]),
+            )
+        })
 }
 
 /// The thicker line over a curve while its face has focus and it is the

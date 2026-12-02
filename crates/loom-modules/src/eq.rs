@@ -222,7 +222,8 @@ fn response_db(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) ->
         return f32::NAN;
     }
     // The same limit as the audio.
-    let corner = |index: usize| params[index].clamp(1.0, sample_rate * TOP_OF_RATE);
+    // `max` takes a NaN to its floor, which `clamp` would pass on.
+    let corner = |index: usize| params[index].max(1.0).min(sample_rate * TOP_OF_RATE);
     let cut = |side: CutSide, index: usize, slope: usize| {
         slope_of(params[slope]).map_or(0.0, |slope| side.gain_db(corner(index), slope, at_hz, sample_rate))
     };

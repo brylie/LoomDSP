@@ -1100,7 +1100,7 @@ impl ModuleDescriptor {
                 return Err(format!("handle on `{param}`: a parameter is on two axes"));
             }
             seen.push(param);
-            if !widgets.iter().any(|w| is_twin(w, param)) {
+            if !widgets.iter().any(|w| w.is_twin_of(param)) {
                 return Err(format!(
                     "handle on `{param}`: needs a knob twin, a knob, fader, number, or range piece bound to it on the same panel"
                 ));
@@ -1112,6 +1112,11 @@ impl ModuleDescriptor {
                 .is_some_and(|i| self.params[i].options.integer && !self.params[i].options.choices.is_empty())
         {
             return Err(format!("mode `{mode}`: needs a parameter with choice names"));
+        }
+        // The app keys a face's reading by its widget until #947 keys it by
+        // the read too, so a face reads one display value at most.
+        if face.reads.len() > 1 {
+            return Err("a face reads at most one display value".to_string());
         }
         for read in face.reads {
             if self.display_index(read).is_none() {
@@ -1170,13 +1175,22 @@ impl ModuleDescriptor {
     }
 }
 
-/// True for a widget that is a knob twin of `param`: a knob, fader, or
-/// number bound to it, or one piece of a range (module-faces.md, rule 1).
-fn is_twin(widget: &Widget, param: &str) -> bool {
-    match widget.kind {
-        WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number => widget.bind == param,
-        WidgetKind::Range { .. } => widget.binds(param),
-        _ => false,
+impl Widget {
+    /// True for a widget that is a knob twin of `param`: a knob, fader, or
+    /// number bound to it, or one piece of a range (module-faces.md, rule
+    /// 1).
+    pub fn is_twin_of(&self, param: &str) -> bool {
+        match self.kind {
+            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number => self.bind == param,
+            WidgetKind::Range { .. } => self.binds(param),
+            _ => false,
+        }
+    }
+
+    /// True when `param` is a range's second piece, its high value, which
+    /// a handle on it moves as that piece.
+    pub fn is_second_piece(&self, param: &str) -> bool {
+        matches!(self.kind, WidgetKind::Range { high, .. } if high == param)
     }
 }
 

@@ -28,6 +28,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
         label: "Cutoff".into(),
         param: format!("p{twin}"),
         twin,
+        second: false,
     };
     HandleView {
         axes: std::iter::once(axis(along)).chain(across.map(axis)).collect(),

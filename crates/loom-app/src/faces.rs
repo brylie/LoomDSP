@@ -28,11 +28,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 .params()
                 .filter_map(|param| {
                     let spec = d.params.iter().find(|p| p.name == param)?;
-                    let twin = d.panel.widgets.iter().position(|w| is_twin(w, param))?;
+                    let twin = d.panel.widgets.iter().position(|w| w.is_twin_of(param))?;
                     Some(AxisView {
                         label: spec.label.to_string(),
                         param: param.to_string(),
                         twin,
+                        second: d.panel.widgets[twin].is_second_piece(param),
                     })
                 })
                 .collect(),
@@ -45,17 +46,6 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         readouts: !face.handles.is_empty(),
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
-    }
-}
-
-/// A face's knob twin for `param`, as the registry finds it: a knob, fader,
-/// or number bound to it, or a range piece.
-fn is_twin(widget: &loom_core::Widget, param: &str) -> bool {
-    match widget.kind {
-        WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number | WidgetKind::Range { .. } => {
-            widget.binds(param)
-        }
-        _ => false,
     }
 }
 
@@ -124,7 +114,9 @@ pub(crate) fn value(
             let points: Vec<f32> = (0..CURVE_POINTS)
                 .map(|i| {
                     let db = magnitude(params, index, axis_hz(i as f32 / last), sample_rate);
-                    if db.is_finite() { height(db) } else { 0.0 }
+                    // +inf is above the axis and -inf below it, as height
+                    // clamps them; only a NaN, no value, sits at the floor.
+                    if db.is_nan() { 0.0 } else { height(db) }
                 })
                 .collect();
             // A module with one output needs no name on its one curve.

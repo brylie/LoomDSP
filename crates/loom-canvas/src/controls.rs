@@ -145,6 +145,9 @@ pub enum ModulationMark {
     Ring,
 }
 
+/// One band of a face: the read it is for, and its two ends on the axis.
+type Band = (String, [f32; 2]);
+
 /// Live values for every widget, by module ID and widget index.
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
@@ -153,7 +156,7 @@ pub struct PanelValues {
     /// frequency a handle sets, by its parameter's name. A band runs from
     /// the knob's value to the value the module uses, as places on the
     /// face's axis (module-faces.md, The band). A live value.
-    bands: HashMap<(u32, usize, String), [f32; 2]>,
+    bands: HashMap<(u32, usize), Vec<Band>>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -211,15 +214,16 @@ impl PanelValues {
     /// `band[0]` to `band[1]` on the face's axis, from 0 to 1. The
     /// generation moves only if the band did.
     pub fn set_band(&mut self, module: u32, widget: usize, read: &str, band: Option<[f32; 2]>) {
-        let key = (module, widget, read.to_owned());
-        if self.bands.get(&key) != band.as_ref() {
-            match band {
-                Some(band) => self.bands.insert(key, band),
-                None => self.bands.remove(&key),
-            };
-            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            self.live = self.generation;
+        if self.band(module, widget, read) == band {
+            return;
         }
+        let list = self.bands.entry((module, widget)).or_default();
+        list.retain(|(name, _)| name != read);
+        if let Some(band) = band {
+            list.push((read.to_owned(), band));
+        }
+        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.live = self.generation;
     }
 
     /// Sets a face's description, as a live value: the live generation
@@ -237,9 +241,14 @@ impl PanelValues {
         self.face_texts.get(&(module, widget)).map(String::as_str)
     }
 
-    /// A face's band for `read`, if it has one.
+    /// A face's band for `read`, if it has one. It allocates nothing, so a
+    /// control rebuild can ask for every band.
     pub fn band(&self, module: u32, widget: usize, read: &str) -> Option<[f32; 2]> {
-        self.bands.get(&(module, widget, read.to_owned())).copied()
+        self.bands
+            .get(&(module, widget))?
+            .iter()
+            .find(|(name, _)| name == read)
+            .map(|(_, band)| *band)
     }
 
     /// A widget's value, if set.
@@ -2053,6 +2062,17 @@ pub fn arrow_step(
         }
         _ => None,
     }
+}
+
+/// A range's positions after one arrow key press on one piece, `Main` for
+/// the low and `Second` for the high, which stops at the other: what an
+/// arrow on a face handle whose twin is a range piece does.
+pub fn range_piece_step(part: ControlPart, low: f32, high: f32, up: bool, fine: bool) -> (f32, f32) {
+    let grab = RangeGrab::Handle {
+        part,
+        above: part == ControlPart::Second,
+    };
+    range_step(grab, low, high, up, fine)
 }
 
 /// A range's positions after one arrow key press on what `grab` holds.

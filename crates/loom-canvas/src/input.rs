@@ -979,8 +979,9 @@ enum Interaction {
         widget: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
-        /// Each axis's twin and its position now.
-        axes: [Option<(usize, f32)>; 2],
+        /// Each axis's twin, the piece of it the axis moves, and its
+        /// position now.
+        axes: [Option<(usize, ControlPart, f32)>; 2],
     },
     Turning {
         module: u32,
