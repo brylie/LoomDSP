@@ -1,0 +1,177 @@
+use super::*;
+
+/// A shape with an amount.
+type Shape = fn(f32, f32) -> f32;
+
+/// The three shapes that rise through the cycle, by name.
+const RISING: [(&str, Shape); 3] = [("bend", bend), ("s-curve", s_curve), ("skew", skew)];
+
+const AMOUNTS: [f32; 9] = [-1.0, -0.7, -0.5, -0.1, 0.0, 0.1, 0.5, 0.7, 1.0];
+
+/// Places all through the cycle: runs of neighbouring floats, where a rounding
+/// error shows as a step back, the smallest values, and the last ones before 1.
+fn places() -> Vec<f32> {
+    let mut places = vec![f32::MIN_POSITIVE, 1e-40, 1e-9];
+    for start in 0..1_000 {
+        let mut place = start as f32 / 1_000.0;
+        for _ in 0..100 {
+            places.push(place);
+            place = place.next_up();
+        }
+    }
+    let mut last = LAST;
+    for _ in 0..1_000 {
+        places.push(last);
+        last = last.next_down();
+    }
+    places.sort_by(f32::total_cmp);
+    places
+}
+
+/// Every shape starts at 0, never falls, and stays below 1, at every amount, so
+/// the cycles line up and the wraps stay the same.
+#[test]
+fn a_rising_phase_stays_rising_and_below_one() {
+    let places = places();
+    for (name, shape) in RISING {
+        for amount in AMOUNTS {
+            assert_eq!(shape(0.0, amount), 0.0, "{name} at {amount}");
+            let mut before = 0.0;
+            for &p in &places {
+                let x = shape(p, amount);
+                assert!(x >= before, "{name} at {amount} falls at {p}");
+                assert!(x < 1.0, "{name} at {amount} reaches 1 at {p}");
+                before = x;
+            }
+        }
+    }
+}
+
+/// Amount 0 gives back the phase bit for bit.
+#[test]
+fn amount_zero_changes_nothing() {
+    for (name, shape) in RISING {
+        for p in places() {
+            assert_eq!(shape(p, 0.0).to_bits(), p.to_bits(), "{name} at {p}");
+        }
+    }
+}
+
+/// The theory: the values of the curves at a few points.
+#[test]
+fn the_shapes_match_their_formulas() {
+    let close = |x: f32, y: f64| assert!((f64::from(x) - y).abs() < 1e-7, "{x} {y}");
+    // Schlick's bias with end slope 8: the middle goes to 1/9.
+    close(bend(0.5, 1.0), 1.0 / 9.0);
+    close(bend(0.5, -1.0), 8.0 / 9.0);
+    // Gain: half the bias of twice the phase, and turned over past the middle.
+    close(s_curve(0.25, 1.0), 1.0 / 18.0);
+    close(s_curve(0.5, 1.0), 0.5);
+    close(s_curve(0.75, 1.0), 17.0 / 18.0);
+    // Skew reaches the middle at its corner.
+    close(skew(15.0 / 16.0, 1.0), 0.5);
+    close(skew(1.0 / 16.0, -1.0), 0.5);
+    close(skew(0.75, 4.0 / 7.0), 0.5);
+}
+
+/// A positive amount moves the middle later in Bend and Skew, and slows the ends
+/// of the S-curve.
+#[test]
+fn a_positive_amount_is_slow_first() {
+    assert!(bend(0.5, 0.3) < 0.5);
+    assert!(skew(0.5, 0.3) < 0.5);
+    assert!(s_curve(0.25, 0.3) < 0.25);
+    assert!(s_curve(0.75, 0.3) > 0.75);
+}
+
+/// The opposite amount undoes Bend and S-curve. Skew's opposite does not, as its
+/// docs do not promise: it is checked so that the claim stays honest.
+#[test]
+fn the_opposite_amount_undoes_bend_and_s_curve() {
+    for amount in AMOUNTS {
+        for i in 0..1_000 {
+            let p = i as f32 / 1_000.0;
+            assert!((bend(bend(p, amount), -amount) - p).abs() < 1e-5, "bend {p} {amount}");
+            assert!(
+                (s_curve(s_curve(p, amount), -amount) - p).abs() < 1e-5,
+                "s-curve {p} {amount}"
+            );
+        }
+    }
+    assert!((skew(skew(0.8, 0.5), -0.5) - 0.8).abs() > 0.01);
+}
+
+/// No part of any shape runs more than 8 times as fast as its input, so a wrap
+/// shows as a jump of over half a cycle while the input moves less than 1/16 of
+/// a cycle per sample.
+#[test]
+fn the_slope_is_at_most_eight() {
+    let step = 1.0 / 4_096.0;
+    for (name, shape) in RISING {
+        for amount in AMOUNTS {
+            for i in 0..4_095 {
+                let (a, b) = (shape(i as f32 * step, amount), shape((i + 1) as f32 * step, amount));
+                assert!(b - a <= 8.0 * step + 1e-6, "{name} at {amount}, {i}");
+            }
+        }
+    }
+    for (name, shape) in RISING {
+        for amount in AMOUNTS {
+            // Just under 1/16 of a cycle per sample, so wraps fall at many places.
+            let mut phase = 0.0f32;
+            let mut before = shape(phase, amount);
+            for _ in 0..2_000 {
+                let next = phase + 0.0624;
+                let wraps = next >= 1.0;
+                phase = wrap(next);
+                let x = shape(phase, amount);
+                assert_eq!((x - before).abs() > 0.5, wraps, "{name} at {amount}, {phase}");
+                before = x;
+            }
+        }
+    }
+}
+
+/// Mirror goes up to just below 1 and back, and is even round the middle.
+#[test]
+fn mirror_goes_up_and_back() {
+    assert_eq!(mirror(0.0), 0.0);
+    assert_eq!(mirror(0.25), 0.5);
+    assert_eq!(mirror(0.5), LAST);
+    assert_eq!(mirror(0.75), 0.5);
+    for i in 1..512 {
+        let p = i as f32 / 1_024.0;
+        assert_eq!(mirror(p), mirror(1.0 - p), "{p}");
+    }
+}
+
+/// No shape ever gives 1: the middle of Mirror, and the last places of Bend with
+/// a negative amount, are where it would.
+#[test]
+fn no_shape_gives_exactly_one() {
+    assert!(mirror(0.5) < 1.0);
+    let mut p = LAST;
+    for _ in 0..10_000 {
+        for amount in [-1.0, -0.5] {
+            assert!(bend(p, amount) < 1.0, "{p} {amount}");
+        }
+        p = p.next_down();
+    }
+}
+
+/// The phase is wrapped, a bad phase gives 0, and a bad or huge amount is held.
+#[test]
+fn bad_values_stay_out() {
+    for (name, shape) in RISING {
+        assert_eq!(shape(2.25, 0.5), shape(0.25, 0.5), "{name}");
+        assert_eq!(shape(-0.75, 0.5), shape(0.25, 0.5), "{name}");
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(shape(bad, 0.5), 0.0, "{name}");
+        }
+        assert_eq!(shape(0.25, f32::NAN), 0.25, "{name}");
+        assert_eq!(shape(0.25, f32::INFINITY), shape(0.25, 1.0), "{name}");
+        assert_eq!(shape(0.25, -50.0), shape(0.25, -1.0), "{name}");
+    }
+    assert_eq!(mirror(f32::NAN), 0.0);
+    assert_eq!(mirror(-0.75), 0.5);
+}

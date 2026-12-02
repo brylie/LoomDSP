@@ -19,7 +19,7 @@ The conventions of `loom-dsp`, the crate of pure algorithms that modules wrap.
 | Several settings of one type | A struct with named fields, as in `envelope::Settings`, `limiter::Settings`, and `ladder::Settings`. | Four `f32` values in a row are easy to swap, and the compiler cannot see it. |
 | A choice | An enum, as in `Colour`, `Slope`, and `limiter::Mode`. | A bad value cannot compile. A `usize` slope could panic at run time. |
 | Units | Plain `f32` with the unit in the name, such as `cutoff_hz`. No newtypes yet. | Nobody needs them yet. |
-| Samples | `f32`. An algorithm may use `f64` inside. | It is what cables carry. `Phasor`, `Slew`, and `Dynamics` need `f64`: a small step on a large value rounds away in `f32`, and the state stalls. |
+| Samples | `f32`. An algorithm may use `f64` inside. | It is what cables carry. `Phasor`, `Slew`, and `Dynamics` need `f64`: a small step on a large value rounds away in `f32`, and the state stalls. The phase shapes in `phase::warp` need it too: in `f32` a rising phase gave results that step back by a rounding error. |
 | `new` | The only method that allocates. | The audio thread must never allocate. |
 | `copy_from` | An algorithm with heap memory has one. It returns false, with nothing changed, if the two have different room. It never allocates. | Stereo copies take state on the audio thread (ADR-0022), and a derived `clone_from` allocates. |
 
@@ -98,7 +98,8 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `prewarp`, `warped` | Zavalishin, as above | Read | Sections 3.7 and 3.8 |
 | `Ladder` | T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996 | Read | The loop of one-pole stages, and oscillation at `k = 4` for four stages. The paper does not give `k = 8` for three stages: that is from first principles, and a test checks that 8.4 sings |
 | `Ladder` | Zavalishin, as above | Read | Sections 3.6 to 3.9, 5.2, and 5.3: the stages, the loop with no unit delay (equation 5.8), and `k = 4`. The line that stands in for the `tanh` in the loop is from first principles |
-| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap` | None | First principles | Not applicable |
+| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap`, `phase::fraction`, `warp::skew`, `warp::mirror` | None | First principles | Not applicable |
+| `warp::bend`, `warp::s_curve` | C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", in *Graphics Gems IV*, Academic Press, 1994, pages 401 to 403 | Record | The entry in the Graphics and Game Gems Database, an index of the book's articles. Our search found no copy of the text. Tests check the curves' values, and that the opposite amount undoes them |
 | `saw`, `pulse`, `triangle` (two-sample step) | V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing Magazine 24(2), 2007, pages 116 to 125 | Record | Publisher record, DOI 10.1109/msp.2007.323276. We found no open copy of the text. Tests check the aliasing |
 | `triangle` (ramp, `poly_blamp`) | None | First principles | Half the integral of `poly_blep`, with time counted in samples |
 | `SlowWave`, `sine` | None | First principles | Not applicable |

@@ -19,6 +19,7 @@ use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
+use loom_dsp::phase::{fraction, warp};
 use loom_dsp::random::Rng;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
@@ -128,6 +129,20 @@ fn shapes_never_allocate() {
         saw.reset();
         pulse.reset(0.3);
         triangle.reset();
+    });
+}
+
+/// The phase helpers and every warp shape.
+#[test]
+fn phases_never_allocate() {
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let phase = fraction(i as u64, FRAMES as u64);
+            warp::bend(phase, 0.5);
+            warp::s_curve(phase, -0.5);
+            warp::skew(phase, 1.0);
+            warp::mirror(phase);
+        }
     });
 }
 

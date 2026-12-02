@@ -1,0 +1,121 @@
+//! Shapes that bend a phase: each takes a place in the cycle and gives another,
+//! so what the phase drives speeds up and slows down inside the cycle.
+//!
+//! Three of them start at 0, only rise, and end at 1, so the cycles still line
+//! up and the number of wraps stays the same. [`bend`] and [`s_curve`] are the
+//! bias and gain functions of C. Schlick, "Fast Alternatives to Perlin's Bias
+//! and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403. [`skew`] is
+//! two straight lines, and [`mirror`] runs up and back. Those two are from
+//! first principles.
+//!
+//! **Amount.** It runs from -1 to 1, and 0 changes nothing, bit for bit. A
+//! value outside is held at the end, and NaN counts as 0. At the ends the
+//! steepest part runs 8 times as fast as the input, and the flattest 8 times as
+//! slow. So a wrap stays a jump of over half a cycle, which is how a reader
+//! tells it from a step, while the amount holds still and the input moves less
+//! than 1/16 of a cycle per sample.
+//!
+//! **Range.** The phase is wrapped first, and NaN and infinity give 0. The
+//! result is from 0 up to but not including 1. The sums are in `f64` and are
+//! rounded to `f32` once, last, because in `f32` a rising phase gave results
+//! that step back by a rounding error.
+//!
+//! See `docs/learn/phase-and-cycles.md`.
+//!
+//! ```
+//! use loom_dsp::phase::warp;
+//!
+//! // A bend moves the middle of the cycle later.
+//! assert!(warp::bend(0.5, 1.0) < 0.5);
+//! // The opposite amount undoes it.
+//! let there = warp::bend(0.3, 0.6);
+//! assert!((warp::bend(there, -0.6) - 0.3).abs() < 1e-6);
+//! // A mirror goes up and back.
+//! assert_eq!(warp::mirror(0.25), 0.5);
+//! assert_eq!(warp::mirror(0.75), 0.5);
+//! ```
+
+use super::{LAST, wrap};
+
+/// How far the amount goes, for a steepest slope of 8: `(1 + x) / (1 - x)` is 8
+/// at 7/9.
+const BEND_RANGE: f64 = 7.0 / 9.0;
+/// How far the amount moves the corner of [`skew`] from the middle, for a
+/// steepest slope of 8: half a cycle in the last sixteenth.
+const SKEW_RANGE: f64 = 7.0 / 16.0;
+
+/// Slow, then fast with a positive amount; fast, then slow with a negative one.
+/// The amount with the opposite sign undoes it.
+#[inline]
+pub fn bend(phase: f32, amount: f32) -> f32 {
+    out(bias(place(phase), steepness(amount)))
+}
+
+/// Slow at both ends and fast in the middle with a positive amount, and the
+/// other way round with a negative one. The middle stays the middle. The amount
+/// with the opposite sign undoes it.
+#[inline]
+pub fn s_curve(phase: f32, amount: f32) -> f32 {
+    let (p, r) = (place(phase), steepness(amount));
+    out(if p < 0.5 {
+        0.5 * bias(2.0 * p, r)
+    } else {
+        1.0 - 0.5 * bias(2.0 - 2.0 * p, r)
+    })
+}
+
+/// Two straight lines that meet at the middle of the output: the first half of
+/// the cycle takes longer with a positive amount and shorter with a negative
+/// one. It is the swing of two steps per cycle.
+#[inline]
+pub fn skew(phase: f32, amount: f32) -> f32 {
+    let p = place(phase);
+    let corner = 0.5 + SKEW_RANGE * f64::from(held(amount));
+    out(if p < corner {
+        0.5 * p / corner
+    } else {
+        0.5 + 0.5 * (p - corner) / (1.0 - corner)
+    })
+}
+
+/// Up to the top in the first half of the cycle and back in the second, so what
+/// it drives plays forward, then backward. The output never wraps.
+#[inline]
+pub fn mirror(phase: f32) -> f32 {
+    out(1.0 - (2.0 * place(phase) - 1.0).abs())
+}
+
+/// The phase as a place in the cycle. NaN and infinity give 0.
+#[inline]
+fn place(phase: f32) -> f64 {
+    if phase.is_finite() { f64::from(wrap(phase)) } else { 0.0 }
+}
+
+/// The amount inside its range. NaN gives 0.
+#[inline]
+fn held(amount: f32) -> f32 {
+    if amount.is_nan() { 0.0 } else { amount.clamp(-1.0, 1.0) }
+}
+
+/// The slope of [`bias`] at the end of the cycle: 1/8 to 8, and 1 at amount 0.
+#[inline]
+fn steepness(amount: f32) -> f64 {
+    let x = BEND_RANGE * f64::from(held(amount));
+    (1.0 + x) / (1.0 - x)
+}
+
+/// Schlick's bias, written with its end slope `r`. It starts at slope `1 / r`.
+#[inline]
+fn bias(p: f64, r: f64) -> f64 {
+    p / (p + r * (1.0 - p))
+}
+
+/// Rounds to `f32` once, and holds the result below 1, where a phase just below
+/// 1 can round up to it.
+#[inline]
+fn out(p: f64) -> f32 {
+    (p as f32).min(LAST)
+}
+
+#[cfg(test)]
+mod tests;
