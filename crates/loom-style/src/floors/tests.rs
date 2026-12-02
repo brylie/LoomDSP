@@ -376,7 +376,10 @@ fn every_jack_outline_reads_on_the_tile() {
 /// Modulation tint of a second input, the orange of a handle or an offset,
 /// the warning red of Divide's guard line, the hands' white, and the dim
 /// text of a tick and a hollow rest; and the tick labels, dim text, at
-/// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15).
+/// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15). Phase
+/// Trigger's lamp when off is not among them: SC 1.4.11 exempts an
+/// inactive state, and an unlit lamp, like a light's off state, says only
+/// that nothing fired (#947 Checkpoint B review, item 17).
 #[test]
 fn every_face_mark_reads_on_the_well() {
     let well = DARK.surfaces.face_well;
