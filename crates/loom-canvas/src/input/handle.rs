@@ -1227,7 +1227,7 @@ impl CanvasModel<'_> {
         };
         if let Some((zoom, centre)) = self.opening {
             let zoom = zoom
-                .unwrap_or(self.style.detail_zooms().full)
+                .unwrap_or(DARK.detail_zooms().full)
                 .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
             let centre = centre.unwrap_or(world.center());
             state.camera = Camera {

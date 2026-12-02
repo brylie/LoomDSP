@@ -64,7 +64,8 @@ fn the_roles_are_the_twelve() {
 }
 
 /// A decoration, a shade, an inactive control, and a swatch are checked
-/// on nothing, and every text role of the floors is checked as text.
+/// on nothing, and every text role of the floors is checked as text, and
+/// as a mark only where a mark of its colour, never its text, is drawn.
 #[test]
 fn uses_and_floors_agree() {
     for entry in COLOUR_USES {
@@ -75,7 +76,7 @@ fn uses_and_floors_agree() {
     for text in crate::floors::TEXT_ROLES {
         let entry = colour_use(text.token).expect("a text role in the table");
         assert!(
-            !entry.on.is_empty() && entry.on.iter().all(|(_, floor)| *floor == Floor::Text),
+            entry.on.iter().any(|(_, floor)| *floor == Floor::Text),
             "{} is checked as text",
             text.token
         );
@@ -100,7 +101,8 @@ fn a_colour_under_its_floor_fails() {
 
 /// Each text role of the floors agrees with the uses table: its colour is
 /// its token's, read through the walk, and it is checked as text on the
-/// surfaces its `on` names (the canvas's three, or the panel).
+/// surfaces its `on` names (the canvas's three, those and the raised fill,
+/// or the panel).
 #[test]
 fn the_text_roles_agree_with_the_uses_table() {
     let list = tokens(&DARK);
@@ -112,9 +114,19 @@ fn the_text_roles_agree_with_the_uses_table() {
             text.token
         );
         let entry = colour_use(text.token).expect("in the table");
-        let surfaces: Vec<&str> = entry.on.iter().map(|(surface, _)| *surface).collect();
+        let surfaces: Vec<&str> = entry
+            .on
+            .iter()
+            .filter(|(_, floor)| *floor == Floor::Text)
+            .map(|(surface, _)| *surface)
+            .collect();
         let want: Vec<&str> = match text.on {
             crate::floors::TextOn::Canvas => crate::floors::canvas_surfaces(&DARK).iter().map(|(s, _)| *s).collect(),
+            crate::floors::TextOn::CanvasAndRaised => crate::floors::canvas_surfaces(&DARK)
+                .iter()
+                .map(|(s, _)| *s)
+                .chain(["chrome.raised"])
+                .collect(),
             crate::floors::TextOn::Panels => crate::floors::panel_surfaces(&DARK).iter().map(|(s, _)| *s).collect(),
         };
         assert_eq!(surfaces, want, "{}: checked where it is drawn", text.token);

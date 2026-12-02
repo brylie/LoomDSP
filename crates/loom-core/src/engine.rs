@@ -988,12 +988,15 @@ impl Engine {
     /// meter readings and scope chunks. Drops what does not fit.
     fn send_telemetry(&mut self, frames: usize) {
         for probe in &self.schedule.probes {
-            // SAFETY: probe buffers are output buffers of the schedule,
-            // `max_block` floats long, and `frames <= max_block`. No module
-            // is running, so nothing writes to them now.
+            // SAFETY: a probe buffer is one of the schedule's buffers: an
+            // output port's, or the default buffer that holds the
+            // transport's bar or beat phase. Every one is `max_block`
+            // floats long, and `frames <= max_block`. `run_block` has
+            // returned: it writes the phases at its start, modules only read
+            // them, and no module is running, so nothing writes to them now.
             let samples = unsafe { std::slice::from_raw_parts(probe.buffer, frames) };
-            // SAFETY: the optional right buffer has the same length and
-            // lifetime as the left buffer described above.
+            // SAFETY: the optional right buffer, only ever an output port's,
+            // has the same length and lifetime as the buffer above.
             let right = probe
                 .right
                 .map(|ptr| unsafe { std::slice::from_raw_parts(ptr, frames) });

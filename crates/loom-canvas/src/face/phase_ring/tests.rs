@@ -251,7 +251,7 @@ fn the_lamp_stays_inside_the_ring_at_the_smallest_size() {
         side * 0.5
     );
     let large = sized(false, Some(200.0), (11, 11));
-    assert_eq!(lamp_radius(&large, &picture, style), style.faces.ring.lamp);
+    assert_eq!(lamp_radius(&large, &picture), style.faces.ring.lamp);
 }
 
 /// A ring's "voice 1" sits beside the output's hand, on the hand's side,

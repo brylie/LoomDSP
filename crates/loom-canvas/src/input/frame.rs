@@ -114,7 +114,7 @@ impl CanvasInput {
 
         // A title too small to draw leaves a bar in its place, but on the
         // focused tile, which draws at Full.
-        let titles = camera.zoom < model.style.detail_zooms().title;
+        let titles = camera.zoom < DARK.detail_zooms().title;
         let bars = geometry.bars(steps.zoom, titles, steps.full);
         let overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
         // The overlay is built every frame.

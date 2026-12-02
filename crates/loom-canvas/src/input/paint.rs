@@ -406,7 +406,7 @@ impl CanvasModel<'_> {
     /// icons, How an icon is drawn).
     fn paint_header_icons(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn Painter) {
         let zoom = state.camera.zoom;
-        if zoom < self.style.detail_zooms().icon {
+        if zoom < DARK.detail_zooms().icon {
             return;
         }
         let visible = state.camera.visible(bounds.size());
@@ -453,7 +453,7 @@ impl CanvasModel<'_> {
         let quantise = |size: f32| (size * 2.0).round() / 2.0;
         self.paint_header_icons(state, bounds, painter);
         let title_px = quantise(TITLE_SIZE * zoom);
-        let titles = zoom >= self.style.detail_zooms().title;
+        let titles = zoom >= DARK.detail_zooms().title;
         let label_px = quantise(LABEL_SIZE * zoom);
         let badge_px = quantise(crate::tile_text::BADGE_SIZE * zoom);
         let steps = Steps::new(zoom, state.full_tile(self));
