@@ -15,8 +15,8 @@ use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Segments across a result preview. About one world unit per segment on a
-/// 12-grid-unit tile keeps its line smooth at close zoom.
+/// Segments across a result preview: about one world unit per segment
+/// across a wide preview keeps its line smooth at close zoom.
 const SHAPE_SEGMENTS: usize = 128;
 
 /// Light and meter values by module and widget, including the right meter side.

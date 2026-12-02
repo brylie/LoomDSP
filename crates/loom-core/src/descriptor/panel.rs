@@ -656,8 +656,8 @@ impl ButtonMode {
 
 impl ModuleDescriptor {
     /// Width and height of `widget` in grid units. Radio buttons are two
-    /// rows per choice name of their parameter, so each option is a 24 px
-    /// pointer target at 100% zoom (visual-system.md, Module anatomy), plus
+    /// rows per choice name of their parameter, so each option is at least a
+    /// 24 px pointer target at 100% zoom (30 px) (visual-system.md, Module anatomy), plus
     /// one for the label, and wide enough that the built-in choice names are
     /// not cut (#394).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {

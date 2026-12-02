@@ -69,8 +69,8 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | Delete modules | Select them and press Delete or Backspace. |
 | Add a module | Press **A** with the pointer over the canvas, or double-click empty canvas. Type part of a name, ID, category, or family, pick with the arrow keys, and press Enter. Try **Amplifier** for a VCA, **SVF** or **Ladder** for a filter, and **Envelope** for an ADSR. The module appears where the pointer was. **Add module** in the toolbar does the same at the centre of the canvas. Escape closes the browser. |
 | Pan | Right-drag, or scroll with two fingers on a trackpad. |
-| Zoom | Mouse wheel, or Cmd/Ctrl and scroll on a trackpad. With the pointer over the canvas, Cmd/Ctrl+0 goes back to 100%, keeping the point under the pointer in place. |
-| Show the whole patch | Press F or Home. |
+| Zoom | Mouse wheel, or Cmd/Ctrl and scroll on a trackpad. From the keyboard, Cmd/Ctrl+= (or +) zooms in and Cmd/Ctrl+- zooms out one step, and Cmd/Ctrl+0 goes to 100%. The keys work wherever the pointer is while the canvas holds the keys, and from a focused toolbar button. Over the canvas, the point under the pointer stays in place; otherwise the selected module does. |
+| Show the whole patch | Press F or Home. It fits every module in view, never zooming in past the zoom a patch opens at. |
 
 Patching takes effect while audio plays. The engine switches the graph between buffers and fades changes where it can. The bottom bar shows load and dropouts. See [live patching](../design/live-patching.md) for the rules.
 
