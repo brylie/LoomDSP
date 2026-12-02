@@ -31,8 +31,9 @@ Converts between decibels and level, and between pitch and frequency in Hz.
 
 ## Panel
 
-6 by 2 grid units.
+11 by 6 grid units.
 
+- Number line face
 - Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

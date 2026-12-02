@@ -28,6 +28,12 @@ Subtracts signal B from signal A.
 
 None.
 
+## Panel
+
+11 by 3 grid units.
+
+- Number line face
+
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it

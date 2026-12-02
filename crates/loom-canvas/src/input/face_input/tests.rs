@@ -989,3 +989,47 @@ fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
         }
     }
 }
+
+/// With more than one voice on its tile, a number line's one dot says
+/// "voice 1", so it is never read as the whole chord; with one voice it
+/// says nothing (module-faces.md, One voice).
+#[test]
+fn a_number_line_with_more_than_one_voice_says_voice_1() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let painted_voice = |voices: u32| {
+        let mut module = face_module(Vec::new());
+        module.voices = voices;
+        if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+            face.archetype = crate::face::Archetype::NumberLine;
+            face.readout_rows = 0;
+        }
+        let scene = Scene::new(vec![module], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let mut values = values(&[]);
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                face: Some(FaceValue {
+                    number_line: Some(crate::face::number_line::LinePicture::default()),
+                    ..FaceValue::default()
+                }),
+                ..WidgetValue::default()
+            },
+        );
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut recorder = Recorder::default();
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut recorder,
+        );
+        recorder
+            .painted
+            .iter()
+            .any(|p| matches!(p, Painted::Text { text, .. } if text == crate::face::number_line::VOICE_ONE))
+    };
+    assert!(painted_voice(3), "three voices: voice 1");
+    assert!(!painted_voice(1), "one voice: no label");
+}

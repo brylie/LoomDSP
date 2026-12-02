@@ -28,6 +28,12 @@ Divides signal A by signal B. Outputs 0 while B is near zero.
 
 None.
 
+## Panel
+
+11 by 4 grid units.
+
+- Number line face
+
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it

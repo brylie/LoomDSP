@@ -23,6 +23,11 @@ pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
 
+/// The label on a face's one dot while more than one voice arrives: a face
+/// shows voice 1 only until displays carry each voice (module-faces.md,
+/// One voice).
+pub const VOICE_ONE: &str = "voice 1";
+
 /// The still part of a number line, from the parameters and the patch:
 /// built on change, never per frame.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -29,8 +29,9 @@ None.
 
 ## Panel
 
-3 by 3 grid units.
+11 by 6 grid units.
 
+- Number line face, with handles on **Level** (`level`)
 - Knob: **Level** (`level`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

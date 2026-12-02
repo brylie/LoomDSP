@@ -32,8 +32,9 @@ Adds two signals and an offset.
 
 ## Panel
 
-3 by 3 grid units.
+11 by 6 grid units.
 
+- Number line face, with handles on **Offset** (`offset`)
 - Knob: **Offset** (`offset`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

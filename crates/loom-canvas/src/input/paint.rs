@@ -138,6 +138,19 @@ impl CanvasModel<'_> {
             // such as Divide's counts, in tabular figures, so a count that
             // grows keeps its place (module-faces.md, rule 8).
             if let Some(picture) = &value.number_line {
+                // One dot for the chord would read as the whole chord: it
+                // says which voice it is (module-faces.md, One voice).
+                if module.voices > 1 {
+                    painter.text(&one_line(
+                        crate::face::number_line::VOICE_ONE,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Left,
+                        to_screen(Point::new(inner.x, inner.y + LABEL_SIZE * 0.5)),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
                 for (text, anchor) in crate::face::number_line::tick_labels(&layout, picture) {
                     painter.text(&one_line(
                         text,

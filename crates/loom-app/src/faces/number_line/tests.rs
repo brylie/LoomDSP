@@ -485,3 +485,58 @@ fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
         .params;
     assert_eq!(&before, after, "no parameter moved");
 }
+
+/// With reduced motion on, a number line's dots move only at 250 ms
+/// boundaries, each showing the reading there, while its words carry the
+/// values (module-faces.md, the archetypes table, the number line's
+/// reduced-motion form).
+#[test]
+fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
+    use crate::preferences::ReducedMotion;
+    use std::time::{Duration, Instant};
+    let mut app = crate::ui_test::open_app("../dev/number-lines.ron");
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    assert!(app.motion_reduced());
+    let clamp = ModuleId(6);
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+        clamp.0,
+    ])));
+    let output = app.session.controller.output_ref(clamp, "out").unwrap();
+    let probe = app
+        .session
+        .engine
+        .live
+        .probe(output)
+        .expect("the face's probe on Clamp's out");
+    let dot_at = |app: &crate::App| {
+        app.session
+            .values
+            .line_live(clamp.0, 0)
+            .and_then(|live| live.marks.iter().find(|mark| mark.main).map(|mark| mark.at))
+    };
+    let set = |app: &mut crate::App, last: f32| {
+        app.session.meter_levels.insert(
+            probe,
+            crate::live::Level {
+                last,
+                ..crate::live::Level::default()
+            },
+        );
+        app.refresh_values();
+    };
+    // The next boundary takes the first reading.
+    app.clock.advance(Duration::from_millis(250));
+    set(&mut app, 0.0);
+    let first = dot_at(&app).expect("a dot");
+    // Within the step: the reading changes, the dot holds.
+    app.clock.advance(Duration::from_millis(100));
+    set(&mut app, 0.5);
+    assert_eq!(dot_at(&app), Some(first), "held between boundaries");
+    // At the boundary it takes the reading there.
+    app.clock.advance(Duration::from_millis(160));
+    set(&mut app, 0.5);
+    assert_ne!(dot_at(&app), Some(first), "stepped at 250 ms");
+}
