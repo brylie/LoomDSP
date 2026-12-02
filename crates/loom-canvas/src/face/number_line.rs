@@ -422,18 +422,53 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
     )
 }
 
-/// Where the "voice 1" label sits: beside the output's dot, on the side
-/// with room, level with the axis's tick labels' row above them, so it
-/// meets no arrow, which walks above the axis, and no tick label, which
-/// sits below it (module-faces.md, One voice; #947 fixes, item 5). Gives
-/// the anchor and whether the text runs left from it.
-pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark]) -> Option<(Point, bool)> {
+/// Where the "voice 1" label sits: its centre, in the tick labels' row
+/// under the axis, at the free place nearest the output's dot. Free means
+/// clear of every tick label in that row, of the output's dot, and of the
+/// offset's handle, and inside the ruler, so it meets no arrow, which walks
+/// above the axis (module-faces.md, One voice; #947 fixes, item 5). With no
+/// free place it sits at the one nearest the dot inside the ruler.
+pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark]) -> Option<Point> {
     let out = marks.iter().find(|mark| mark.main && mark.at.is_finite())?;
-    let at = point(layout, picture, usize::from(out.ruler), out.at);
-    let gap = DARK.faces.line.output_dot;
-    let left = out.at > 0.5;
-    let x = if left { at.x - gap } else { at.x + gap };
-    Some((Point::new(x, at.y + gap * 0.5), left))
+    let ruler = usize::from(out.ruler);
+    let at = point(layout, picture, ruler, out.at);
+    let label_size = crate::tile_text::LABEL_SIZE;
+    let half = crate::scene::text_width(VOICE_ONE, label_size) * 0.5;
+    let pad = DARK.faces.line.dot * 0.5;
+    let y = label_row(at);
+    let (left, right) = (
+        point(layout, picture, ruler, 0.0).x + half,
+        point(layout, picture, ruler, 1.0).x - half,
+    );
+    // Where the label's centre may not be: each box, widened by the
+    // label's half width and a pad.
+    let mut blocked: Vec<[f32; 2]> = tick_labels(layout, picture)
+        .filter(|(_, anchor)| (anchor.y - y).abs() < label_size * 0.5)
+        .map(|(text, anchor)| {
+            let reach = crate::scene::text_width(text, label_size) * 0.5 + pad + half;
+            [anchor.x - reach, anchor.x + reach]
+        })
+        .collect();
+    let round_reach = DARK.faces.line.output_dot * 0.5 + pad + half;
+    blocked.push([at.x - round_reach, at.x + round_reach]);
+    if let Some((on, [_, to])) = picture.offset.filter(|(on, _)| usize::from(*on) == ruler) {
+        let handle = point(layout, picture, usize::from(on), to).x;
+        blocked.push([handle - round_reach, handle + round_reach]);
+    }
+    let free = |x: f32| x >= left && x <= right && blocked.iter().all(|[low, high]| x <= *low || x >= *high);
+    let x = blocked
+        .iter()
+        .flat_map(|[low, high]| [*low, *high])
+        .chain([left, right])
+        .filter(|&x| free(x))
+        .min_by(|a, b| (a - at.x).abs().total_cmp(&(b - at.x).abs()))
+        .unwrap_or_else(|| (at.x + round_reach).clamp(left.min(right), right.max(left)));
+    Some(Point::new(x, y))
+}
+
+/// The y of the tick labels' row under an axis point `at`.
+fn label_row(at: Point) -> f32 {
+    at.y + TICK + crate::tile_text::LABEL_SIZE * 0.6
 }
 
 /// A dashed line from `from` to `to`, for a second input (G24).
@@ -480,10 +515,7 @@ pub fn tick_labels<'a>(
                 } else {
                     (left + right) * 0.5
                 };
-                (
-                    tick.label.as_str(),
-                    Point::new(x, at.y + TICK + crate::tile_text::LABEL_SIZE * 0.6),
-                )
+                (tick.label.as_str(), Point::new(x, label_row(at)))
             })
     })
 }

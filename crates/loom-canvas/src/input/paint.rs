@@ -169,13 +169,13 @@ impl CanvasModel<'_> {
                     .or_else(|| values.line_live(module.id, widget))
                     .map_or(&[][..], |live| &live.marks);
                 if module.voices > 1
-                    && let Some((anchor, left)) = crate::face::number_line::voice_label(&layout, picture, marks)
+                    && let Some(anchor) = crate::face::number_line::voice_label(&layout, picture, marks)
                 {
                     painter.text(&one_line(
                         crate::face::number_line::VOICE_ONE,
                         label_px,
                         inner.width * zoom,
-                        if left { Align::Right } else { Align::Left },
+                        Align::Center,
                         to_screen(anchor),
                         self.style.surfaces.text_dim,
                         clip,
