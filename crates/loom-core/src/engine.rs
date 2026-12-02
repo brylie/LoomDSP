@@ -1564,14 +1564,17 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
                     };
                     *last = value;
                     added += value;
-                    contributed = true;
+                    // A silent source's ramp at 0 adds nothing, so a depth 0
+                    // that fades in keeps the base bits (rule 9 of modulation.md).
+                    contributed |= !silent || value != 0.0;
                 }
                 // The last contribution of an assignment that left,
                 // ramping to 0. It counts until the ramp ends.
                 ModSource::Leaving { ramp, .. } => {
                     if !ramp.is_done() {
-                        added += ramp.next(0.0);
-                        contributed = true;
+                        let value = ramp.next(0.0);
+                        added += value;
+                        contributed |= value != 0.0;
                     }
                 }
             }

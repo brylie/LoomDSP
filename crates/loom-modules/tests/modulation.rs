@@ -767,13 +767,41 @@ fn settled_with_depth_zero(kind: &str, base: &[(&str, f32)], param: &str, setup:
 /// not, so a test at 5.0 passes with or without the exact value.
 #[test]
 fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
-    let [without, with] = settled_with_depth_zero("loom.mod.lfo", &[("rate", 2.0)], "rate", |_| {});
-    assert_eq!(with, without);
-    assert!(without.iter().any(|&sample| sample != 0.0));
+    // The fade that brings a new assignment in must not make the trip either.
+    for rate in [0.15, 0.7, 2.0, 3.3, 7.0, 13.0] {
+        let [without, with] = settled_with_depth_zero("loom.mod.lfo", &[("rate", rate)], "rate", |_| {});
+        assert_eq!(with, without, "{rate} Hz");
+        assert!(without.iter().any(|&sample| sample != 0.0));
+    }
 
     let [without, with] = settled_with_depth_zero("loom.eq.eq", &[("mid_q", 0.15)], "mid_q", noise_through_raised_mid);
     assert_eq!(with, without);
     assert!(without.iter().any(|&sample| sample != 0.0));
+}
+
+/// Taking a depth 0 assignment away adds nothing either: what leaves is 0, so
+/// its ramp keeps the knob's exact value (rule 9).
+#[test]
+fn removing_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
+    for rate in [0.15, 0.7, 2.0, 3.3, 7.0, 13.0] {
+        let run = |remove: bool| {
+            let mut rig = Rig::new("loom.mod.lfo", &[("rate", rate)]);
+            rig.listen("out", "out");
+            // A second silent one keeps the fill while the first leaves.
+            rig.assign("rate", 0.0);
+            rig.assign("rate", 0.0);
+            let zero = rig.assignments[0];
+            rig.parts.controller.commit().unwrap();
+            let mut out = rig.render(4_800).0;
+            if remove {
+                rig.parts.controller.remove_assignment(zero).unwrap();
+                rig.parts.controller.commit().unwrap();
+            }
+            out.extend(rig.render(4_800).0);
+            out
+        };
+        assert_eq!(run(true), run(false), "{rate} Hz");
+    }
 }
 
 /// A mute keeps fading when its first assignment arrives early in the fade.
