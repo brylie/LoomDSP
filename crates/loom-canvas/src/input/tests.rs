@@ -5246,3 +5246,123 @@ fn a_restyled_knob_draws_and_hits_its_range_arc_together() {
         "scripts aim at the new arc too"
     );
 }
+
+/// Sends one key event with the pointer away from the canvas, as when the
+/// canvas holds the keys and the pointer is elsewhere.
+fn drive_away(canvas: &CanvasModel<'_>, state: &mut CanvasInput, event: &Event) -> Vec<CanvasEvent> {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(event), None, bounds, Instant::now(), &mut out);
+    out.events
+}
+
+/// A key typed with `modifiers`, giving `c` as its character.
+fn char_key(c: char, modifiers: Modifiers) -> Event {
+    Event::Key(KeyEvent::Pressed {
+        key: Key::Character(c),
+        modifiers,
+        text: Some(c.to_string()),
+        repeat: false,
+        code: loom_ui_core::Code::Other,
+    })
+}
+
+/// The zoom keys work with the pointer over the canvas and with it away
+/// (visual-system.md, Zoom from the keyboard): Cmd+= and Cmd++ zoom in one
+/// wheel step, with or without Shift, Cmd+- out one step, and Cmd+0 to
+/// 100%. Over the canvas the point under the pointer holds still; away,
+/// the focused tile's centre; with no focused tile, the view's centre.
+#[test]
+fn the_zoom_keys_work_with_the_pointer_anywhere() {
+    let scene = chain();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let fresh = || {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = 0.5;
+        state
+    };
+    let shift = Modifiers {
+        shift: true,
+        ..command()
+    };
+    for event in [char_key('=', command()), char_key('+', shift), char_key('+', command())] {
+        let mut state = fresh();
+        let at = Point::new(300.0, 200.0);
+        let world = state.camera.to_world(at);
+        let events = drive(&canvas, &mut state, &event, at);
+        assert!(events.iter().any(|e| matches!(e, CanvasEvent::Camera(_))), "{events:?}");
+        assert!((state.camera.zoom - 0.5 * ZOOM_STEP).abs() < 1e-5);
+        let held = state.camera.to_screen(world);
+        assert!(
+            held.distance(at) < 1e-2,
+            "the point under the pointer holds still: {held:?}"
+        );
+    }
+    // Away from the canvas: the view's centre holds still.
+    let mut state = fresh();
+    let centre = Point::new(400.0, 300.0);
+    let world = state.camera.to_world(centre);
+    drive_away(&canvas, &mut state, &char_key('-', command()));
+    assert!((state.camera.zoom - 0.5 / ZOOM_STEP).abs() < 1e-5);
+    assert!(state.camera.to_screen(world).distance(centre) < 1e-2);
+    // With a focused tile, its centre holds still.
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(2));
+    let mut state = fresh();
+    let tile = scene.module(2).unwrap().bounds().center();
+    let before = state.camera.to_screen(tile);
+    drive_away(&focused, &mut state, &char_key('=', command()));
+    assert!(state.camera.to_screen(tile).distance(before) < 1e-2);
+    // Cmd+0 sets 100% from anywhere.
+    let mut state = fresh();
+    drive_away(&canvas, &mut state, &char_key('0', command()));
+    assert_eq!(state.camera.zoom, 1.0);
+    // Without Cmd, `-` and `=` do not zoom.
+    let mut state = fresh();
+    drive_away(&canvas, &mut state, &char_key('=', Modifiers::default()));
+    assert_eq!(state.camera.zoom, 0.5);
+}
+
+/// Home and F frame the patch with the pointer anywhere, never zooming in
+/// past the default zoom; Cmd+F does not frame, so it stays free for find.
+#[test]
+fn home_and_f_frame_the_patch_up_to_the_default_zoom() {
+    let scene = chain();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    for event in [key_event(Key::Home, true), char_key('f', Modifiers::default())] {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = 2.0;
+        drive_away(&canvas, &mut state, &event);
+        assert_eq!(
+            state.camera.zoom, DEFAULT_ZOOM,
+            "a small patch frames at the default zoom"
+        );
+        let visible = state.camera.visible(Size::new(800.0, 600.0));
+        for tile in scene.modules() {
+            assert!(visible.contains(tile.bounds().position()), "{}", tile.id);
+        }
+    }
+    let mut state = CanvasInput::default();
+    state.camera.zoom = 2.0;
+    drive_away(&canvas, &mut state, &char_key('f', command()));
+    assert_eq!(state.camera.zoom, 2.0, "Cmd+F does not frame");
+}
+
+/// With a control focused, Cmd+- zooms out and opens no value field: the
+/// canvas starts typing a value on `-` only with no modifier.
+#[test]
+fn command_minus_on_a_focused_control_zooms_and_types_nothing() {
+    let mut tile = module(1, 0.0);
+    tile.panel = panel();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let mut state = CanvasInput::default();
+    drive_away(&canvas, &mut state, &key_event(Key::Enter, true));
+    assert!(state.focused_control().is_some());
+    let zoom = state.camera.zoom;
+    drive_away(&canvas, &mut state, &char_key('-', command()));
+    assert!(state.focus.typed().is_none(), "no value field");
+    assert!((state.camera.zoom - zoom / ZOOM_STEP).abs() < 1e-5);
+}

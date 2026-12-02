@@ -5439,3 +5439,59 @@ fn a_screen_reader_reaching_a_tile_shows_the_ring() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), Some(4), "Click counts as the keyboard");
 }
+
+/// A screen reader meets a tile's parts in the anatomy's order: the
+/// header, which is the tile's own node, then its ports, inputs before
+/// outputs, then its panel's widgets (visual-system.md, Module anatomy,
+/// The layout). Each port's node is its row, a row high.
+#[test]
+fn a_tiles_nodes_follow_its_anatomy() {
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let tree = ui.a11y_tree();
+    let tile = tree.node_by_id(&tile_id(4));
+    let kinds: Vec<&str> = tile
+        .children()
+        .iter()
+        .map(|child| {
+            let id = child.ui_id().expect("a part with a UI ID");
+            match id.keys().get(tile_id(4).keys().len()).map(|key| key.to_string()) {
+                Some(key) if key.contains("input") => "input",
+                Some(key) if key.contains("output") => "output",
+                _ => "widget",
+            }
+        })
+        .collect();
+    let first_widget = kinds.iter().position(|&k| k == "widget").expect("a widget");
+    let last_input = kinds.iter().rposition(|&k| k == "input").expect("an input");
+    let first_output = kinds.iter().position(|&k| k == "output").expect("an output");
+    assert!(last_input < first_output && first_output < first_widget, "{kinds:?}");
+    assert!(kinds[first_widget..].iter().all(|&k| k == "widget"), "{kinds:?}");
+    let row = tree
+        .node_by_id(&tile_id(4).with("input").with("in"))
+        .bounds()
+        .expect("the port's bounds");
+    let zoom = f64::from(ui.canvas().camera.zoom) * f64::from(ui.app().window_scale);
+    assert!(
+        (row.height() - f64::from(loom_canvas::ROW) * zoom).abs() < 1.0,
+        "{row:?}"
+    );
+}
+
+/// A tile that runs as more than one voice says how many, as its POLY
+/// badge shows (visual-system.md, Module anatomy).
+#[test]
+fn a_poly_tile_says_its_voices() {
+    let mut ui = crate::ui_test::Ui::open("polysynth.ron");
+    let poly = ui
+        .app()
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find(|m| m.is_poly())
+        .map(|m| (m.id, m.voices))
+        .expect("a tile that runs as more than one voice");
+    let tree = ui.a11y_tree();
+    let description = tree.node_by_id(&tile_id(poly.0)).description().unwrap_or_default();
+    assert!(description.starts_with(&format!("{} voices.", poly.1)), "{description}");
+}

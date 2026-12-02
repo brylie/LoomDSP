@@ -803,7 +803,7 @@ fn overlapping_range_handles_follow_the_first_movement() {
 /// thing (panel-widgets.md, Range).
 #[test]
 fn a_press_on_a_range_takes_what_is_under_it() {
-    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(72.0, 24.0));
+    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(6.0 * GRID, 2.0 * GRID));
     let at = |t: f32| range_point(rect, false, t, &loom_style::DARK);
     let take = |low, high, t| RangeGrab::at(rect, false, low, high, at(t), &loom_style::DARK);
     assert!(matches!(
@@ -821,7 +821,7 @@ fn a_press_on_a_range_takes_what_is_under_it() {
         })
     ));
     assert_eq!(take(0.2, 0.8, 0.5), Some(RangeGrab::Band));
-    assert_eq!(take(0.2, 0.8, 0.05), None, "outside the band");
+    assert_eq!(take(0.4, 0.8, 0.0), None, "outside the band");
     assert_eq!(take(0.5, 0.52, 0.5), Some(RangeGrab::Either));
     assert_eq!(RangeGrab::Band.reset(), ControlPart::Both);
     assert_eq!(RangeGrab::Either.reset(), ControlPart::Both);

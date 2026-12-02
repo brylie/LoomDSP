@@ -834,3 +834,53 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
     assert!(below.y > before);
     assert!(below.y >= scope.y + scope.height);
 }
+
+/// The tile's geometry is read from the one definition when the canvas
+/// builds: each constant is its token, so the tokens and the tiles cannot
+/// drift (visual-system.md, How the definition is built).
+#[test]
+fn the_geometry_constants_are_the_tokens() {
+    let tile = &DARK.canvas.tile;
+    assert_eq!(GRID, tile.grid);
+    assert_eq!(HEADER, tile.header);
+    assert_eq!(ROW, tile.row);
+    assert_eq!(PADDING, tile.padding);
+    assert_eq!(PANEL_TOP, tile.panel_top);
+    assert_eq!(TILE_WIDTH, f32::from(MIN_COLUMNS) * tile.grid);
+    assert_eq!(crate::tile_text::TITLE_SIZE, DARK.canvas.text.title);
+    assert_eq!(crate::tile_text::LABEL_SIZE, DARK.canvas.text.label);
+    assert_eq!(crate::tile_text::BADGE_SIZE, DARK.canvas.text.badge);
+    assert_eq!(crate::input::DEFAULT_ZOOM, DARK.default_zoom());
+    assert_eq!(crate::input::READABLE_ZOOM, DARK.detail_zooms().reduced);
+}
+
+/// A port's row is its target at every zoom: its side's half of the tile,
+/// 26 high at 100%, from the tile's edge to its middle (visual-system.md,
+/// Jacks; criterion 919).
+#[test]
+fn a_ports_row_is_its_target() {
+    let scene = Scene::new(vec![module(1, 0.0, 0.0)], Vec::new());
+    let m = scene.module(1).unwrap();
+    for (output, index) in [(false, 0), (false, 1), (true, 0)] {
+        let row = m.port_row(output, index);
+        assert_eq!(row.height, ROW);
+        assert_eq!(row.width, m.width() * 0.5);
+        let port = PortRef {
+            module: 1,
+            output,
+            index,
+        };
+        for point in [
+            Point::new(row.x + 1.0, row.y + 1.0),
+            row.center(),
+            Point::new(row.x + row.width - 1.0, row.y + row.height - 1.0),
+        ] {
+            assert_eq!(scene.hit(point, PORT_HIT_RADIUS), Hit::Port(port), "{point:?}");
+        }
+    }
+    // The header is the handle.
+    assert_eq!(
+        scene.hit(Point::new(m.width() * 0.5, HEADER * 0.5), PORT_HIT_RADIUS),
+        Hit::Module(1)
+    );
+}

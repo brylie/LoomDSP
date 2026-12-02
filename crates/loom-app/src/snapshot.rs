@@ -244,6 +244,11 @@ pub struct Tile {
     /// Empty slots). Left out for other tiles.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// How many voices the module runs as, when more than one: its header
+    /// shows POLY, and a screen reader hears "N voices" (visual-system.md,
+    /// Module anatomy). Left out for one voice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voices: Option<u32>,
     pub bounds: Rect,
     /// One per input, from the top.
     pub inputs: Vec<Input>,
@@ -696,6 +701,7 @@ impl App {
                         .hierarchy
                         .slot(loom_core::ModuleId(m.id))
                         .map(|_| m.hover.description.clone()),
+                    voices: m.is_poly().then_some(m.voices),
                     bounds: m.bounds().into(),
                     inputs: m
                         .inputs

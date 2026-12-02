@@ -688,6 +688,9 @@ pub fn select() -> loom_ui::SelectStyle {
 /// An icon on a row, 12 px: a module browser row's, help's family line,
 /// and the warning and error triangles (`icons.row`).
 pub const ICON_ROW: f32 = DARK.icons.row;
+/// A family icon in a header, 16 px: a tile's and the inspector's title
+/// (`icons.header`).
+pub const ICON_HEADER: f32 = DARK.icons.header;
 /// The family icons' one colour (`icons.colour`).
 pub const ICON_COLOUR: loom_ui_core::Color = DARK.icons.colour;
 

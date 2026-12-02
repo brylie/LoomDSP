@@ -75,13 +75,18 @@ fn last(id: &UiId) -> IdKey {
 /// each parameter's row, Drives, and its ports.
 pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let looks = shown.looks;
+    let name = Element::text(m.name.clone(), style::HEADING_TEXT)
+        .colour(looks.text)
+        .width(Length::FILL);
+    // The family icon before the name, decorative: the name says the
+    // module, and its description the family (round G, G27).
+    let icon = style::icon_look(m.icon, style::ICON_COLOUR).map(|look| Element::icon(look, style::ICON_HEADER));
     let mut parts = vec![
-        Element::row([
-            Element::text(m.name.clone(), style::HEADING_TEXT)
-                .colour(looks.text)
-                .width(Length::FILL),
+        Element::row(icon.into_iter().chain([
+            name,
             button("help", "Help", &format!("Help for {}", m.name), ButtonRole::Secondary),
-        ])
+        ]))
+        .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
         .width(Length::FILL),
         body(m.description, looks.text)

@@ -667,3 +667,39 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
         "under its edge"
     );
 }
+
+/// The focused tile draws at Full at every step: its title, labels, and
+/// captions paint at the farthest zoom, the Reduced step, and the default
+/// zoom, while an unfocused copy far out paints none of them (visual-
+/// system.md, Level of detail, F4; criterion 936).
+#[test]
+fn the_focused_tile_paints_in_full_at_every_zoom() {
+    let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let none = BTreeSet::new();
+    let id = scene.modules()[0].id;
+    let texts = |model: &CanvasModel<'_>, zoom| {
+        let input = still(
+            model,
+            Still {
+                camera: Camera {
+                    origin: Point::ORIGIN,
+                    zoom,
+                },
+                ..Still::default()
+            },
+        );
+        painted(model, &input)
+            .texts()
+            .into_iter()
+            .map(str::to_string)
+            .collect::<Vec<_>>()
+    };
+    let plain = CanvasModel::new(&scene, &none);
+    let full = texts(&plain, 1.0);
+    assert!(full.contains(&"gain".to_string()), "{full:?}");
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(id));
+    for zoom in [crate::camera::MIN_ZOOM, 0.6, 0.7, DEFAULT_ZOOM] {
+        assert_eq!(texts(&focused, zoom), full, "at {zoom}");
+    }
+    assert!(texts(&plain, crate::camera::MIN_ZOOM).is_empty());
+}

@@ -3407,3 +3407,32 @@ fn leaving_the_window_forgets_the_pointer() {
     ui.step(&[Input::pointer(loom_ui_core::PointerEvent::LeftWindow)]);
     assert_eq!(ui.cursor, None);
 }
+
+/// Cmd+=, Cmd+-, and Cmd+0 zoom the canvas while a toolbar button holds
+/// the focus, about the view's centre, and the button keeps the focus;
+/// Home stays the toolbar's (visual-system.md, Zoom from the keyboard).
+#[test]
+fn the_zoom_keys_work_from_a_focused_toolbar_button() {
+    let mut ui = Ui::open("subtractive.ron");
+    // Tab onto the first tile, then Shift+Tab out of the canvas to the top
+    // run's last stop.
+    ui.tap(Key::Tab, Modifiers::NONE);
+    ui.tap(Key::Tab, Modifiers::SHIFT);
+    let button = ui.app().top_stops().last().cloned().expect("a toolbar stop");
+    assert_eq!(ui.runtime().focused(), Some(&button), "the button has the focus");
+    let shortcut = Modifiers::platform_shortcut();
+    let before = ui.canvas().camera.zoom;
+    ui.tap(Key::Character('='), shortcut);
+    let zoom = ui.canvas().camera.zoom;
+    assert!(
+        (zoom - before * loom_canvas::ZOOM_STEP).abs() < 1e-4,
+        "{before} to {zoom}"
+    );
+    assert_eq!(ui.runtime().focused(), Some(&button), "the button keeps the focus");
+    ui.tap(Key::Character('-'), shortcut);
+    assert!((ui.canvas().camera.zoom - before).abs() < 1e-4);
+    ui.tap(Key::Character('0'), shortcut);
+    assert_eq!(ui.canvas().camera.zoom, 1.0);
+    ui.tap(Key::Home, Modifiers::NONE);
+    assert_eq!(ui.canvas().camera.zoom, 1.0, "Home is the toolbar's there");
+}

@@ -47,14 +47,16 @@ pub use controls::{
     ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring, segment_centre,
     xy_area, xy_edge_point,
 };
-pub use controls::{arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point};
+pub use controls::{
+    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, segment_target,
+};
 pub use draft::{DraftSubmit, TypedDraft};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasModel, CanvasPointer, CanvasTyped, CanvasView,
     ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditGroupView, FrameCache, LearnView, MapGraph, MapLine, MapLineKind,
-    MapView, Moment, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, detail,
+    MapView, Moment, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP, detail,
 };
 pub use reaction::Reaction;
 pub use scene::{

@@ -349,3 +349,44 @@ fn a_number_box_holds_a_tempo_whole() {
     assert_eq!(fit_label("120.0 BPM", width, LABEL_SIZE), "120.0 BPM");
     assert_eq!(value_text_place(&WidgetViewKind::Toggle, rect, &loom_style::DARK), None);
 }
+
+/// The header is the icon, the name, and POLY at the right, with no family
+/// word. When room is short, POLY goes first; only then is the name cut
+/// (round G, G3).
+#[test]
+fn the_header_drops_poly_before_it_cuts_the_name() {
+    let kinds = |m: &ModuleView| -> Vec<(TextKind, String)> {
+        items(m)
+            .into_iter()
+            .filter(|item| matches!(item.kind, TextKind::Title | TextKind::Badge))
+            .map(|item| (item.kind, item.content.into_owned()))
+            .collect()
+    };
+    let mut mono = module();
+    mono.icon = Some("filters");
+    assert_eq!(kinds(&mono), [(TextKind::Title, "Filter".to_string())]);
+    let mut poly = mono.clone();
+    poly.voices = 4;
+    assert_eq!(
+        kinds(&poly),
+        [
+            (TextKind::Title, "Filter".to_string()),
+            (TextKind::Badge, POLY.to_string())
+        ]
+    );
+    let badge = items(&poly).into_iter().find(|i| i.kind == TextKind::Badge).unwrap();
+    assert_eq!(badge.align, Align::Right);
+    assert_eq!(badge.size, loom_style::DARK.canvas.text.badge);
+    assert!(badge.bounds().x + badge.bounds().width <= poly.bounds().x + poly.width());
+    // On the narrowest tile, a name that leaves no room for the badge
+    // keeps whole, and the badge goes.
+    poly.panel.width = crate::scene::MIN_COLUMNS;
+    poly.panel.widgets.clear();
+    poly.title = "Filterbank Eleven".into();
+    assert_eq!(kinds(&poly), [(TextKind::Title, "Filterbank Eleven".to_string())]);
+    // A name too long for the header is cut with "…", with no badge.
+    poly.title = "A very long module name indeed".into();
+    let cut = kinds(&poly);
+    assert_eq!(cut.len(), 1);
+    assert!(cut[0].1.ends_with('…'), "{cut:?}");
+}

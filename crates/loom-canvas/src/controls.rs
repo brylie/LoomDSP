@@ -27,8 +27,10 @@ pub(crate) fn range_ring_reach(style: &Style) -> std::ops::RangeInclusive<f32> {
 const MIN_THROW: f32 = 200.0;
 /// The fewest screen pixels per whole value on a number.
 const MIN_PIXELS_PER_STEP: f32 = 4.0;
-/// How far from a handle's centre, along the track, a press takes it.
-const RANGE_REACH: f32 = 4.5;
+/// How far from a handle's centre, along the track, a press takes it:
+/// half a pointer target, so each handle takes 24 px along its track at
+/// 100% zoom (visual-system.md, Module anatomy, Pointer targets).
+const RANGE_REACH: f32 = crate::scene::TARGET * 0.5;
 /// How far past either end of a track or an XY pad a press still takes
 /// its modulation bar: hit slop.
 const BAR_REACH_ALONG: f32 = 2.0;
@@ -1454,6 +1456,24 @@ fn range_distance(rect: Rect, vertical: bool, t: f32, world: Point, style: &Styl
     }
 }
 
+/// Where a press takes a range's handle at `t` of its travel: within
+/// [`RANGE_REACH`] of it along the track, across the whole widget `rect`.
+/// What the target report measures (visual-system.md, Module anatomy).
+pub fn range_handle_target(rect: Rect, vertical: bool, t: f32, style: &Style) -> Rect {
+    let at = range_point(rect, vertical, t, style);
+    if vertical {
+        Rect::new(
+            Point::new(rect.x, at.y - RANGE_REACH),
+            Size::new(rect.width, 2.0 * RANGE_REACH),
+        )
+    } else {
+        Rect::new(
+            Point::new(at.x - RANGE_REACH, rect.y),
+            Size::new(2.0 * RANGE_REACH, rect.height),
+        )
+    }
+}
+
 /// The handle nearer `world` along the track. A dropped cable goes to it, and
 /// that handle's hover text shows (panel-widgets.md, Range).
 pub(crate) fn range_nearest(
@@ -1768,8 +1788,17 @@ pub fn segment_centre(rect: Rect, index: usize, count: usize, style: &Style) -> 
 }
 
 /// The segment of a segmented control under a world point, if any.
+/// Where a press takes segment `index` of a segmented control in `rect`:
+/// its whole column, the caption row included, so it is a 24 px target at
+/// 100% zoom though the segment drawn is shorter (visual-system.md, Module
+/// anatomy, Pointer targets).
+pub fn segment_target(rect: Rect, index: usize, count: usize, style: &Style) -> Rect {
+    let segment = segment_rect(rect, index, count, style).expand(SEGMENT_SLOP);
+    Rect::new(Point::new(segment.x, rect.y), Size::new(segment.width, rect.height))
+}
+
 pub(crate) fn segment_at(rect: Rect, count: usize, point: Point, style: &Style) -> Option<usize> {
-    (0..count).find(|&i| segment_rect(rect, i, count, style).expand(SEGMENT_SLOP).contains(point))
+    (0..count).find(|&i| segment_target(rect, i, count, style).contains(point))
 }
 
 pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {

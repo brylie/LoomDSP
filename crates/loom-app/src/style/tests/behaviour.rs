@@ -181,11 +181,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/loom-canvas/src/controls.rs",
-        "RANGE_REACH",
-        "how far from a range handle's centre a press takes it: hit slop",
-    ),
-    behaviour(
-        "crates/loom-canvas/src/controls.rs",
         "BAR_REACH_ALONG",
         "how far past a track's ends a press takes its modulation bar: hit slop",
     ),
