@@ -250,6 +250,9 @@ pub enum RingForm {
         /// True when the phase is the transport's, so the line says where
         /// it comes from: "from the transport" (Clock).
         from_transport: bool,
+        /// The gate output that is low while the phase stands still, so the
+        /// line says "Stopped." (Clock to Phase).
+        running: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
     /// Reset, Phase Reverse, Phase Scale, Phase Shift).
@@ -296,6 +299,14 @@ impl RingForm {
         match *self {
             Self::One { output, .. } | Self::Two { output, .. } => Some(output),
             Self::Trigger { .. } | Self::Euclid { .. } => None,
+        }
+    }
+
+    /// The gate output that says whether its phase runs, if it has one.
+    pub fn running(&self) -> Option<&'static str> {
+        match *self {
+            Self::One { running, .. } => running,
+            _ => None,
         }
     }
 }
@@ -362,6 +373,7 @@ impl PartialEq for FaceDraw {
                 std::mem::discriminant(a) == std::mem::discriminant(b)
                     && a.input() == b.input()
                     && a.output() == b.output()
+                    && a.running() == b.running()
             }
             (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)

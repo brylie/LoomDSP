@@ -1186,6 +1186,9 @@ impl ModuleDescriptor {
                 if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
                     return Err(format!("ring on output `{output}`: no such output"));
                 }
+                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
+                    return Err(format!("ring that runs with `{gate}`: no such output"));
+                }
                 if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
                     return Err(format!(
                         "handle on `{}`: a phase ring's handles have one axis",

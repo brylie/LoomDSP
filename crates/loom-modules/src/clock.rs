@@ -146,6 +146,7 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
             output: "phase",
             words: "Cycle phase",
             from_transport: true,
+            running: None,
         },
     )
 };

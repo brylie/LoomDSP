@@ -207,7 +207,7 @@ These details were settled while building the module.
 | Input | `clock` (trigger, default 0) |
 | Outputs | `phase` (0 to 1 per clock period), `running` (gate) |
 | Parameters | none |
-| Panel | A light on `running` |
+| Panel | A phase ring face on `phase`, and a light on `running` ([module faces](module-faces.md#which-phase-ring-is-which)) |
 
 - **Period:** the number of samples between the last two triggers. Until the second trigger there is no period: `phase` stays 0 and `running` is low.
 - **On each trigger,** `phase` snaps to 0 and the period becomes the latest measured one at once. *Why snap:* the output stays aligned with the input; a gradual correction would drift for a while after every change.

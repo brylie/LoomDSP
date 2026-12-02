@@ -871,17 +871,20 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         };
         let d = node.descriptor;
         for w in d.panel.widgets {
-            let (output, inputs) = match w.face_spec().map(|face| face.draws) {
-                Some(loom_core::FaceDraw::NumberLine { form }) => (Some(form.output()), form.inputs()),
+            let (own, inputs) = match w.face_spec().map(|face| face.draws) {
+                Some(loom_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
                 Some(loom_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input.
                     let reads = !crate::faces::phase_ring::clocked(&form, node);
-                    (form.output(), form.input().filter(|_| reads).into_iter().collect())
+                    let inputs = form.input().filter(|_| reads).into_iter().collect();
+                    ([form.output(), form.running()], inputs)
                 }
                 _ => continue,
             };
-            if let Some(port) = output.and_then(|output| d.outputs.iter().position(|p| p.name == output)) {
-                outputs.push(OutputRef { module: id, port });
+            for name in own.into_iter().flatten() {
+                if let Some(port) = d.outputs.iter().position(|p| p.name == name) {
+                    outputs.push(OutputRef { module: id, port });
+                }
             }
             for name in inputs {
                 if let Some(port) = d.input_index(name)

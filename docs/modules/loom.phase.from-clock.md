@@ -30,8 +30,9 @@ None.
 
 ## Panel
 
-3 by 2 grid units.
+11 by 6 grid units.
 
+- Phase ring face
 - Light: **Running** (`running`): Lit while the clock runs.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
