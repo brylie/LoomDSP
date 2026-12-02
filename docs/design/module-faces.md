@@ -86,7 +86,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   - starts with the name and the mode, which are never cut;
   - when it does not all fit, drops the live values first, then the settings, from the end, and ends with "…" where it was cut;
   - shows in full in the face's hover text, and a screen reader always gets the whole line, as from a drawn face (rule 2).
-- **Ladder's response** is drawn by its response curve face, not by a read-only shape preview ([panel widgets](panel-widgets.md#read-only-shape-preview)).
+- **Ladder's and EQ's responses** are drawn by their response curve faces, not by read-only shape previews ([panel widgets](panel-widgets.md#read-only-shape-preview)), so no module draws its response twice (navigator, 2026-12-02).
 
 Which built modules use each of the faces M2.5 builds:
 
@@ -223,6 +223,7 @@ Among the response curve's modules: Ladder's Slope (12, 18, or 24 dB) changes ho
 - **A musical step is later work.** A parameter that declares its own step in its own terms, such as a semitone on a cutoff, for its knob, its number, its handle, and a screen reader alike, is not in M2.5.
 - **Its target** is at least 24 px across ([visual system](visual-system.md#the-style-definition), the floors).
 - **Its twins** are the Cutoff and Resonance knobs (rule 1).
+- **Readouts** (G8, Brylie's decision, 2026-12-01). A row under the curve, inside the face, says each handle's parameters in the knob's own words and value text: "Cutoff 1.2 kHz", "Resonance 0.40", never "Q" or a pitch rule such as "+0.1 = ×2". *Rule:* a face uses the same words as the knob. Only a face with handles has the row: SVF, Ladder, and One-Pole show their handle's parameters, and Crossover its splits. EQ, with five handles, shows the picked or hovered handle's section and nothing at rest. Spectrum has no handle, so no row: its peak is in its spoken line and S. A row wider than the face is cut with "…".
 
 **On each module that uses it:**
 
