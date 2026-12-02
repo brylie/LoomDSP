@@ -785,7 +785,7 @@ fn a_jack_moved_one_pixel_fails_the_gate() {
         let at = line.find('#').expect("a colour") + 1;
         let byte = u8::from_str_radix(&line[at..at + 2], 16).unwrap();
         // Up by `steps`, or down when that would pass 255.
-        let moved = format!("{:02x}", byte.checked_add(steps).unwrap_or(byte - steps));
+        let moved = format!("{:02x}", byte.checked_add(steps).unwrap_or_else(|| byte - steps));
         lines[jack] = format!("{}{moved}{}", &line[..at], &line[at + 2..]);
         lines
     };
