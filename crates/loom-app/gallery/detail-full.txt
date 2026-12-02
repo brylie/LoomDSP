@@ -89,8 +89,45 @@ Panels Begin(Rect { x: 382.0, y: 880.0, width: 1048.0, height: 16.0 })
 Panels text "no feedback loops" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels End
 Panels End
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 30.272728, y: 64.545456, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 24.545454, y: 56.363636, width: 135.0, height: 257.72726 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M2 5.5H7M4.5 3V8M9 11.5H14", fill: "" }, grid: 16.0, rect: Rect { x: 300.27274, y: 64.545456, width: 13.090909, height: 13.090909 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 294.54544, y: 56.363636, width: 135.0, height: 122.72728 } })
+Canvas.text text "SVF" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "In" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Bandpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Highpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text Quad(Quad { rect: Rect { x: 116.73001, y: 178.27272, width: 39.542725, height: 14.072728 }, fill: #22252bff, border: #00000000, border_width: 0.0, radius: 2.4545455, angle: 0.0 })
+Canvas.text text "Lowpass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "600 Hz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "0.50" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: true } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Multiply" style=TextStyle { size: 10.5, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "A" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "B" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Left vertical=Center wrap=false
+Canvas.text text "Out" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "Gain" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text Begin(Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 953.0, y: 719.0, width: 200.0, height: 150.0 }, fill: #22252bff, border: #454954ff, border_width: 1.0, radius: 4.0, angle: 0.0 })
+Canvas.text Segment(Segment { from: Point { x: 1029.9105, y: 733.96747 }, to: Point { x: 1078.3983, y: 728.77234 }, width: 1.25, colour: #8399ffff })
+Canvas.text Segment(Segment { from: Point { x: 1053.0, y: 735.12195 }, to: Point { x: 1078.3983, y: 728.77234 }, width: 1.25, colour: #35e6f5ff })
+Canvas.text Segment(Segment { from: Point { x: 1029.9105, y: 733.96747 }, to: Point { x: 1033.9055, y: 734.16724 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1037.9005, y: 734.36694 }, to: Point { x: 1041.8955, y: 734.5667 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Segment(Segment { from: Point { x: 1045.8905, y: 734.7665 }, to: Point { x: 1049.8856, y: 734.96625 }, width: 1.25, colour: #e86ac8ff })
+Canvas.text Quad(Quad { rect: Rect { x: 1021.252, y: 723.0, width: 17.317074, height: 21.934961 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1046.6504, y: 723.0, width: 12.699187, height: 24.243904 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1072.0487, y: 723.0, width: 12.699187, height: 11.544716 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1021.252, y: 838.44714, width: 13.85366, height: 26.552847 }, fill: #2b2e35ff, border: #777d88ff, border_width: 1.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1044.3414, y: 721.4607, width: 109.02488, height: 78.54683 }, fill: #00000000, border: #eceef2ff, border_width: 1.0, radius: 0.0, angle: 0.0 })
+Canvas.text End
 canvas.camera 300 -20 0.8181818
 canvas.background #1c1e23ff
+canvas.cable_dim 0.4
 canvas.scene.cables 495 49 660 49 #35e6f5ff #35e6f5ff 2.4 0 1.2 0
 canvas.scene.cables 225 49 660 75 #8399ffff #8399ffff 2.4 0 1.2 0
 canvas.scene.shapes 0 8 225 285 #00000059 #00000000 10 0 1 0 20 0 0 0

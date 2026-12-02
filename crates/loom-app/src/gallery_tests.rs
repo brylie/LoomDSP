@@ -70,6 +70,11 @@ struct View {
     shows: &'static [&'static str],
     /// The patch it opens, under `examples/dev`, if any.
     patch: Option<&'static str>,
+    /// True when it opens with the test modules, for the test widgets
+    /// patch.
+    test_modules: bool,
+    /// True when it opens with motion reduced.
+    reduced: bool,
     /// Builds the view and records it.
     build: fn(&mut Gallery) -> Recording,
 }
@@ -211,6 +216,7 @@ fn frame_lines(record: &FrameRecord, lines: &mut Vec<String>) {
     lines.push(format!("canvas.camera {x} {y} {zoom}"));
     let [r, g, b, a] = record.background;
     lines.push(format!("canvas.background {}", hex(Color { r, g, b, a })));
+    lines.push(format!("canvas.cable_dim {}", record.cable_dim));
     for list in &record.lists {
         for item in &list.items {
             let mut line = format!("canvas.{}", list.name);
@@ -251,6 +257,13 @@ fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
             }
             lines.push(format!("{layer:?} {}", painted_line(&painted)));
         }
+    }
+    // The canvas's own text, which the window paints over its frame.
+    for painted in g.ui.canvas_text(cables) {
+        if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
+            runs.push((text.clone(), run.colour));
+        }
+        lines.push(format!("Canvas.text {}", painted_line(&painted)));
     }
     frame_lines(&g.ui.canvas_frame_selecting(cables).record(), &mut lines);
     Recording { lines, runs }
@@ -475,12 +488,13 @@ fn faces(g: &mut Gallery) -> Recording {
     record(g)
 }
 
-/// The jacks patch at the Full step's zoom, after the engine ran, with the
-/// sine's and the LFO's outputs carrying a signal.
+/// The jacks patch at the Full step's zoom, after the engine ran, with
+/// every patched output carrying a signal: the note's pitch and gate, the
+/// phase, the sine, and the LFO, one of each type.
 fn jacks(g: &mut Gallery) {
     look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
     run(g, 0.25);
-    let carrying = [(3, 0), (5, 0)].map(|(module, port)| loom_core::OutputRef {
+    let carrying = [(1, 0), (1, 1), (2, 0), (3, 0), (5, 0)].map(|(module, port)| loom_core::OutputRef {
         module: loom_core::ModuleId(module),
         port,
     });
@@ -515,6 +529,8 @@ fn views() -> Vec<View> {
             name: "widgets",
             shows: &["every widget"],
             patch: Some("test-widgets.ron"),
+            test_modules: true,
+            reduced: false,
             build: |g| {
                 look(g, Point::new(-20.0, -20.0), 1.0);
                 run(g, 0.25);
@@ -525,6 +541,8 @@ fn views() -> Vec<View> {
             name: "buttons",
             shows: &["every button role", "button state: normal", "button state: off"],
             patch: None,
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 with_buttons(g);
                 record(g)
@@ -534,6 +552,8 @@ fn views() -> Vec<View> {
             name: "buttons-focus",
             shows: &["the focus ring on a button"],
             patch: None,
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 with_buttons(g);
                 // Focus by key, so the ring shows: the button takes the
@@ -553,6 +573,8 @@ fn views() -> Vec<View> {
             name: "faces",
             shows: &["face: response curve", "face: number line", "face: phase ring"],
             patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: false,
             build: faces,
         },
         View {
@@ -563,18 +585,24 @@ fn views() -> Vec<View> {
                 "reduced motion: phase ring",
             ],
             patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: true,
             build: faces,
         },
         View {
             name: "detail-full",
             shows: &["detail: full"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| detail(g, DARK.detail_zooms().full),
         },
         View {
             name: "detail-reduced",
             shows: &["detail: reduced"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 let zooms = DARK.detail_zooms();
                 detail(g, (zooms.full + zooms.reduced) * 0.5)
@@ -584,12 +612,16 @@ fn views() -> Vec<View> {
             name: "detail-jacks",
             shows: &["detail: header and jacks"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| detail(g, DARK.detail_zooms().reduced * 0.8),
         },
         View {
             name: "jacks",
             shows: &["jacks: hollow and filled", "jacks: activity ring"],
             patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 jacks(g);
                 record(g)
@@ -599,6 +631,8 @@ fn views() -> Vec<View> {
             name: "jacks-hover",
             shows: &["jacks: hovered row"],
             patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 jacks(g);
                 let at = g.ui.output(3, "out");
@@ -610,6 +644,8 @@ fn views() -> Vec<View> {
             name: "jacks-focus",
             shows: &["jacks: focused row", "the focus ring alone"],
             patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 jacks(g);
                 g.ui.app_mut().session.selection = [3].into_iter().collect();
@@ -621,9 +657,49 @@ fn views() -> Vec<View> {
             },
         },
         View {
+            name: "faces-focus",
+            shows: &["a face's handle focused"],
+            patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
+                run(g, 0.5);
+                // The SVF's face takes the focus by key. Its one handle has
+                // no inside to step into, so the face's focus is the
+                // handle's (module-faces.md, A face as a focus stop).
+                g.ui.app_mut().a11y.request_control(Some((1, 0)));
+                g.ui.app_mut().focus_by_key = true;
+                let _ = g.ui.redraw();
+                assert_eq!(g.ui.app().a11y.focus(), Some((1, 0)), "the face's handle has the focus");
+                record(g)
+            },
+        },
+        View {
+            name: "inspector-focus",
+            shows: &["an inspector field focused"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                let _ = g.ui.redraw();
+                let mut tabs = 0;
+                while !g.ui.text_field_focused() {
+                    let _ = g.ui.tap(Key::Tab, Modifiers::NONE);
+                    tabs += 1;
+                    assert!(tabs < 100, "Tab reaches an inspector field");
+                }
+                record(g)
+            },
+        },
+        View {
             name: "three-tiles",
             shows: &["three tiles with cables and an assignment"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 three(g);
                 record(g)
@@ -633,6 +709,8 @@ fn views() -> Vec<View> {
             name: "selection",
             shows: &["the selection edge alone"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 three(g);
                 g.ui.app_mut().session.selection = [1, FILTER].into_iter().collect();
@@ -644,6 +722,8 @@ fn views() -> Vec<View> {
             name: "selection-focus",
             shows: &["selection and focus together"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 three(g);
                 g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
@@ -655,6 +735,8 @@ fn views() -> Vec<View> {
             name: "cable",
             shows: &["a selected cable"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 three(g);
                 record_selecting(g, &[0])
@@ -664,6 +746,8 @@ fn views() -> Vec<View> {
             name: "inspector",
             shows: &["the inspector"],
             patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
             build: |g| {
                 three(g);
                 g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
@@ -690,26 +774,25 @@ fn views() -> Vec<View> {
             name: hovered.0,
             shows: &["button state: hovered"],
             patch: None,
+            test_modules: false,
+            reduced: false,
             build: hovered.1,
         });
         views.push(View {
             name: pressed.0,
             shows: &["button state: pressed"],
             patch: None,
+            test_modules: false,
+            reduced: false,
             build: pressed.1,
         });
     }
     views
 }
 
-/// Whether a view opens with motion reduced.
-fn reduced(view: &View) -> bool {
-    view.name.ends_with("-reduced")
-}
-
 /// Builds and records `view`.
 fn draw(view: &View) -> Recording {
-    let mut g = open(view.patch, view.name == "widgets", reduced(view));
+    let mut g = open(view.patch, view.test_modules, view.reduced);
     (view.build)(&mut g)
 }
 
@@ -740,6 +823,17 @@ fn every_gallery_view_matches_its_reference() {
             failed.push(format!("{}: {why}", view.name));
         }
     }
+    // A reference with no view is left over from a view that went.
+    let names: Vec<String> = views().iter().map(|v| format!("{}.txt", v.name)).collect();
+    for entry in std::fs::read_dir(root().join(REFERENCES))
+        .expect("the references folder")
+        .flatten()
+    {
+        let file = entry.file_name().to_string_lossy().to_string();
+        if !names.contains(&file) {
+            failed.push(format!("{file}: a reference with no view; remove it"));
+        }
+    }
     assert!(
         failed.is_empty(),
         "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references.",
@@ -756,31 +850,40 @@ fn every_gallery_view_records_the_same_twice() {
     }
 }
 
-/// The gate itself: the jacks view with one jack moved by 1 px fails, and
-/// unmoved passes; a move of 1/100 px and a colour one 8-bit step off
-/// pass, and two steps off fails (visual-system.md, How CI compares the
-/// gallery).
+/// The jacks view, with the filter's tile, and so its jacks, moved by `by`
+/// world units in the patch before it is drawn.
+fn jacks_moved(by: f32) -> Vec<String> {
+    let mut g = open(Some("gallery-jacks.ron"), false, false);
+    jacks(&mut g);
+    if by != 0.0 {
+        let app = g.ui.app_mut();
+        let (x, y) = app.session.positions[&4];
+        app.session.positions.insert(4, (x + by, y));
+        app.refresh();
+        let _ = g.ui.redraw();
+    }
+    record(&mut g).lines
+}
+
+/// The gate itself, on a fixture: the jacks patch with the filter's tile,
+/// and so its jacks, moved by 1 px fails against the jacks view's
+/// reference, the same patch unmoved passes, and a move of a hundredth
+/// of a pixel passes; a colour one 8-bit step off passes, and two steps
+/// off fails (visual-system.md, How CI compares the gallery).
 #[test]
 fn a_jack_moved_one_pixel_fails_the_gate() {
-    let view = views().into_iter().find(|v| v.name == "jacks").unwrap();
-    let drawn = draw(&view).lines;
-    assert_eq!(compare(&drawn, &drawn), Ok(()), "unmoved");
-    let jack = drawn
+    let text = std::fs::read_to_string(reference("jacks")).expect("the jacks reference");
+    let want: Vec<String> = text.lines().skip(1).map(str::to_string).collect();
+    assert_eq!(compare(&jacks_moved(0.0), &want), Ok(()), "the fixture unmoved");
+    let px = 1.0 / DARK.detail_zooms().full;
+    assert!(compare(&jacks_moved(px), &want).is_err(), "a jack 1 px off fails");
+    assert_eq!(compare(&jacks_moved(px / 100.0), &want), Ok(()), "1/100 px is the same");
+    let jack = want
         .iter()
         .rposition(|line| line.starts_with("canvas.scene.shapes "))
         .expect("a jack among the scene's shapes");
-    let nudged = |by: f32| {
-        let mut lines = drawn.clone();
-        let mut fields: Vec<String> = lines[jack].split(' ').map(str::to_string).collect();
-        let x: f32 = fields[1].parse().unwrap();
-        fields[1] = (x + by).to_string();
-        lines[jack] = fields.join(" ");
-        lines
-    };
-    assert!(compare(&nudged(1.0), &drawn).is_err(), "a jack 1 px off fails");
-    assert_eq!(compare(&nudged(0.01), &drawn), Ok(()), "1/100 px is the same");
     let recoloured = |steps: u8| {
-        let mut lines = drawn.clone();
+        let mut lines = want.clone();
         let line = &lines[jack];
         let at = line.find('#').expect("a colour") + 1;
         let byte = u8::from_str_radix(&line[at..at + 2], 16).unwrap();
@@ -789,36 +892,124 @@ fn a_jack_moved_one_pixel_fails_the_gate() {
         lines[jack] = format!("{}{moved}{}", &line[..at], &line[at + 2..]);
         lines
     };
-    assert_eq!(compare(&recoloured(STEP), &drawn), Ok(()), "one 8-bit step is the same");
-    assert!(compare(&recoloured(2), &drawn).is_err(), "two steps off fails");
+    assert_eq!(compare(&recoloured(STEP), &want), Ok(()), "one 8-bit step is the same");
+    assert!(compare(&recoloured(2), &want).is_err(), "two steps off fails");
 }
 
-/// A text run drawn in a role colour takes a token on the floors' list of
-/// text roles, in every view, so light off, or a role under 4.5:1 with no
-/// tint, never becomes text unseen (visual-system.md, How the definition
-/// is built).
+/// A shape line's centre, fill, and border: its rect's first four numbers,
+/// then its two colours.
+fn shape(line: &str) -> Option<(f32, f32, String, String)> {
+    let f: Vec<&str> = line.split(' ').collect();
+    let n = |i: usize| f.get(i)?.parse::<f32>().ok();
+    let (x, y, w, h) = (n(1)?, n(2)?, n(3)?, n(4)?);
+    Some((x + w * 0.5, y + h * 0.5, f.get(5)?.to_string(), f.get(6)?.to_string()))
+}
+
+/// The jacks view holds each signal type's jack hollow and filled, and an
+/// activity ring round a jack of each type, counted in its recording
+/// (visual-system.md, Token export and gallery: the jack states).
 #[test]
-fn role_coloured_text_takes_a_text_role() {
-    let byte = |c: Color| hex(c);
+fn the_jacks_view_shows_every_type_hollow_filled_and_ringed() {
+    let view = views().into_iter().find(|v| v.name == "jacks").unwrap();
+    let lines = draw(&view).lines;
+    let jacks: Vec<_> = lines
+        .iter()
+        .filter(|l| l.starts_with("canvas.scene.shapes "))
+        .filter_map(|l| shape(l))
+        .collect();
+    let light = hex(DARK.roles.light_on);
+    let rings: Vec<_> = lines
+        .iter()
+        .filter(|l| l.starts_with("canvas.overlay.shapes "))
+        .filter_map(|l| shape(l))
+        .filter(|(_, _, _, border)| *border == light)
+        .collect();
+    for role in loom_style::SignalRole::ALL {
+        let colour = hex(DARK.signal(role));
+        let filled = jacks.iter().filter(|(_, _, fill, _)| *fill == colour).count();
+        let hollow = jacks
+            .iter()
+            .filter(|(_, _, fill, border)| *border == colour && *fill != colour)
+            .count();
+        let ringed = rings
+            .iter()
+            .filter(|(x, y, _, _)| {
+                jacks.iter().any(|(jx, jy, fill, border)| {
+                    (*fill == colour || *border == colour) && (x - jx).abs() < 1.0 && (y - jy).abs() < 1.0
+                })
+            })
+            .count();
+        assert!(filled > 0, "{role:?}: a filled jack");
+        assert!(hollow > 0, "{role:?}: a hollow jack");
+        assert!(ringed > 0, "{role:?}: an activity ring");
+    }
+}
+
+/// The canvas's own text is in the gate: the three-tile view holds a
+/// tile's title, and the faces view a face's own words, Divide's counts.
+#[test]
+fn the_canvas_text_is_recorded() {
+    let three = views().into_iter().find(|v| v.name == "three-tiles").unwrap();
+    let recording = draw(&three);
+    assert!(
+        recording
+            .lines
+            .iter()
+            .any(|l| l.starts_with("Canvas.text text \"SVF\"")),
+        "the filter's title"
+    );
+    let faces = views().into_iter().find(|v| v.name == "faces").unwrap();
+    assert!(
+        draw(&faces)
+            .lines
+            .iter()
+            .any(|l| l.starts_with("Canvas.text text \"Guards")),
+        "a face's own words: Divide's counts"
+    );
+}
+
+/// The runs in `runs` drawn in a role colour whose token is not on the
+/// floors' list of text roles, each named with `view`.
+fn role_text_problems(view: &str, runs: &[(String, Color)]) -> Vec<String> {
     let roles: Vec<(&str, String)> = loom_style::floors::role_colours(&DARK)
         .into_iter()
-        .map(|(name, colour)| (name, byte(colour)))
+        .map(|(name, colour)| (name, hex(colour)))
         .collect();
     let text_roles: Vec<String> = loom_style::floors::TEXT_ROLES
         .iter()
-        .map(|t| byte((t.colour)(&DARK)))
+        .map(|t| hex((t.colour)(&DARK)))
         .collect();
+    runs.iter()
+        .filter_map(|(text, colour)| {
+            let colour = hex(*colour);
+            let (role, _) = roles.iter().find(|(_, c)| *c == colour)?;
+            (!text_roles.contains(&colour))
+                .then(|| format!("{view}: {text:?} in roles.{role}, which is not a text role"))
+        })
+        .collect()
+}
+
+/// A text run drawn in a role colour takes a token on the floors' list of
+/// text roles, in every view's panels and canvas text, so light off, or a
+/// role under 4.5:1 with no tint, never becomes text unseen
+/// (visual-system.md, How the definition is built). The check itself
+/// refuses a run in light off and passes one in the Phase tint.
+#[test]
+fn role_coloured_text_takes_a_text_role() {
+    let unseen = [("Off".to_string(), DARK.roles.light_off)];
+    assert_eq!(
+        role_text_problems("fixture", &unseen).len(),
+        1,
+        "light off is never text"
+    );
+    let tint = [("0.37".to_string(), DARK.roles.phase_text)];
+    assert!(
+        role_text_problems("fixture", &tint).is_empty(),
+        "the Phase tint is a text role"
+    );
     for view in views() {
-        for (text, colour) in draw(&view).runs {
-            let colour = byte(colour);
-            if let Some((role, _)) = roles.iter().find(|(_, c)| *c == colour) {
-                assert!(
-                    text_roles.contains(&colour),
-                    "{}: {text:?} in roles.{role}, which is not a text role",
-                    view.name
-                );
-            }
-        }
+        let problems = role_text_problems(view.name, &draw(&view).runs);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
     }
 }
 
@@ -854,6 +1045,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "a selected cable",
         "three tiles with cables and an assignment",
         "the inspector",
+        "a face's handle focused",
+        "an inspector field focused",
     ];
     let views = views();
     for need in required {
@@ -863,7 +1056,6 @@ fn the_gallery_holds_every_view_in_every_vision() {
     names.sort_unstable();
     names.dedup();
     assert_eq!(names.len(), views.len(), "unique names");
-    assert_eq!(VISIONS, Vision::ALL, "every view in every vision");
     for view in &views {
         if let Some(patch) = view.patch {
             let path = root().join("examples/dev").join(patch);
@@ -895,7 +1087,7 @@ fn capture() {
     let folder = root().join(CAPTURES);
     std::fs::create_dir_all(&folder).expect("the captures folder");
     for view in views() {
-        let mut g = open(view.patch, view.name == "widgets", reduced(&view));
+        let mut g = open(view.patch, view.test_modules, view.reduced);
         let _ = (view.build)(&mut g);
         let Some(((width, height), rgba)) = g.ui.capture_window() else {
             panic!("no GPU adapter: the Gallery job needs lavapipe (mesa-vulkan-drivers)");

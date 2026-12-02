@@ -871,6 +871,29 @@ impl Ui {
         self.canvas_frame_selecting(&[])
     }
 
+    /// What the canvas paints as text now, its titles, port words, values,
+    /// and faces' words, through a recording painter: the canvas's own
+    /// paint list, which the window paints over the canvas's frame, with
+    /// `cables` selected on its model as [`Ui::canvas_frame_selecting`].
+    pub(crate) fn canvas_text(&mut self, cables: &[usize]) -> Vec<loom_ui::paint::testing::Painted> {
+        self.lay_out_panels();
+        let bounds = self
+            .runtime()
+            .bounds(&canvas_id())
+            .expect("the window has a patch canvas");
+        let element = self
+            .runtime
+            .custom::<CanvasElement>(&canvas_id())
+            .expect("the canvas has its state");
+        let mut recorder = loom_ui::paint::testing::Recorder::default();
+        element.input().paint(
+            &self.runtime.app().canvas_model().selected_cables(cables),
+            bounds,
+            &mut recorder,
+        );
+        recorder.painted
+    }
+
     /// [`Ui::canvas_frame`] with the cables `cables` selected on the
     /// canvas's model. The app selects no cable yet; the canvas draws a
     /// selected one, and the gallery shows that look (visual-system.md,
