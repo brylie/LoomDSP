@@ -49,7 +49,7 @@ impl Samples {
         let channels = channels
             .into_iter()
             .map(|mut channel| {
-                clean(&mut channel, &mut cleaned);
+                cleaned.clean(&mut channel);
                 channel.into_boxed_slice()
             })
             .collect();
@@ -93,17 +93,19 @@ impl Samples {
     }
 }
 
-/// Makes one channel safe to play.
-fn clean(channel: &mut [f32], cleaned: &mut Cleaned) {
-    for sample in channel {
-        if !sample.is_finite() {
-            *sample = 0.0;
-            cleaned.silenced += 1;
-        } else if sample.abs() > Samples::LIMIT {
-            *sample = sample.clamp(-Samples::LIMIT, Samples::LIMIT);
-            cleaned.limited += 1;
-        } else if sample.abs() < Samples::SMALLEST {
-            *sample = 0.0;
+impl Cleaned {
+    /// Makes `samples` safe to play, and counts what that changed.
+    pub fn clean(&mut self, samples: &mut [f32]) {
+        for sample in samples {
+            if !sample.is_finite() {
+                *sample = 0.0;
+                self.silenced += 1;
+            } else if sample.abs() > Samples::LIMIT {
+                *sample = sample.clamp(-Samples::LIMIT, Samples::LIMIT);
+                self.limited += 1;
+            } else if sample.abs() < Samples::SMALLEST {
+                *sample = 0.0;
+            }
         }
     }
 }

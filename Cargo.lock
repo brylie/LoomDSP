@@ -2127,6 +2127,8 @@ version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
  "cpal",
+ "hound",
+ "libc",
  "loom-analysis",
  "loom-core",
  "loom-modules",
@@ -2137,6 +2139,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "rtrb",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

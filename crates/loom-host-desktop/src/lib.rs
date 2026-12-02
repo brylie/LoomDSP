@@ -22,6 +22,8 @@
 
 #![warn(missing_docs)]
 
+pub mod audio_file;
+pub mod audio_folder;
 mod capture;
 mod midi_clock;
 mod midi_inputs;

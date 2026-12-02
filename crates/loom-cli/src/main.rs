@@ -240,7 +240,7 @@ fn main() -> ExitCode {
 /// Prepares the patch for all CLI playback paths and reports the chosen definitions.
 fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<PreparedPatch> {
     let library = library.map(|root| FolderLibrary { root: root.to_owned() });
-    let loaded = load(path)?.prepare(
+    let mut loaded = load(path)?.prepare(
         loom_modules::registry(),
         config,
         library.as_ref().map(|folder| folder as &dyn Library),
@@ -251,6 +251,9 @@ fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Res
             loom_patch::LoadLevel::Note => "note",
         };
         eprintln!("{level}: {note}");
+    }
+    for text in loom_host_desktop::audio_file::load_all(&mut loaded.parts.controller) {
+        eprintln!("warning: {text}");
     }
     Ok(loaded)
 }

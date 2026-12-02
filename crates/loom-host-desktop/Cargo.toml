@@ -16,10 +16,14 @@ loom-core.workspace = true
 loom-patch.workspace = true
 loom-rt.workspace = true
 cpal.workspace = true
+hound.workspace = true
 loom-analysis.workspace = true
 midir.workspace = true
 rtrb.workspace = true
 thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6.2"
@@ -30,5 +34,6 @@ objc2-foundation = "0.3.2"
 workspace = true
 
 [dev-dependencies]
-loom-modules.workspace = true
+loom-modules = { workspace = true, features = ["test-modules"] }
 loom-test.workspace = true
+tempfile.workspace = true
