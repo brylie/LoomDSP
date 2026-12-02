@@ -32,6 +32,7 @@ fn placeholder() -> Held {
             kind: "future.effect@3".into(),
             params: BTreeMap::new(),
             ranges: BTreeMap::new(),
+            data: Default::default(),
             inputs: vec!["input".into(), "side".into()],
             outputs: vec!["wet".into()],
             parameters: vec!["amount".into(), "tone".into(), "mix".into()],

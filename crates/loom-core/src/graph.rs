@@ -17,6 +17,9 @@ pub struct UnknownModule {
     pub params: BTreeMap<String, f32>,
     /// Original selected ranges, preserved without interpretation.
     pub ranges: BTreeMap<String, (f32, f32)>,
+    /// Original data by slot name, as the patch's own text. Nothing here
+    /// reads it.
+    pub data: BTreeMap<String, crate::RawData>,
     /// Inputs named by cables, in first-seen order.
     pub inputs: Vec<String>,
     /// Outputs named by cables or assignments, in first-seen order.
@@ -157,6 +160,9 @@ pub struct Node {
     pub params: Vec<f32>,
     /// Current data, one value per [`ModuleDescriptor::data`] slot.
     pub(crate) data: Vec<crate::SlotData>,
+    /// Data in the patch that this build does not know, by slot name, as the
+    /// patch's own text. Kept to be written back, and never read here.
+    pub raw_data: BTreeMap<String, crate::RawData>,
     /// Engine slot holding the instance. `None` for engine-handled roles.
     pub(crate) slot: Option<usize>,
     /// The selected control range of each parameter, or `None` for one that
@@ -204,6 +210,7 @@ impl Node {
             label: None,
             params: descriptor.default_params(),
             data: vec![crate::SlotData::Empty; descriptor.data.len()],
+            raw_data: BTreeMap::new(),
             slot,
             copy_slots: BTreeMap::new(),
             ranges: descriptor.params.iter().map(ParamSpec::default_range).collect(),

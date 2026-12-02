@@ -680,6 +680,7 @@ fn instance(id: u32, key: &str) -> loom_patch::PatchModule {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     }
 }
 
@@ -846,6 +847,7 @@ fn duplicate_and_cut_carry_a_sub_patch_tile_and_paste_leaves_the_transport_out()
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     let inside = app.session.hierarchy.path_of(ModuleId(voice));
     app.show_level(&inside);

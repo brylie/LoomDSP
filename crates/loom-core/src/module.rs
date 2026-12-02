@@ -378,10 +378,7 @@ impl<'a> PortIo<'a> {
     /// audio thread).
     #[inline]
     pub fn buffer(&self, index: usize) -> Option<&'a crate::Buffer> {
-        match self.data.get(index)? {
-            crate::SlotData::Buffer(buffer) => Some(buffer),
-            crate::SlotData::Empty => None,
-        }
+        self.data.get(index)?.buffer().map(|buffer| &**buffer)
     }
 
     /// Width of a bundle input. An unconnected input has one mono default voice.

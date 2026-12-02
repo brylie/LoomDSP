@@ -107,6 +107,7 @@ fn add(graph: &mut Graph, id: u32, descriptor: &'static ModuleDescriptor) -> Mod
             label: None,
             params: Vec::new(),
             data: Vec::new(),
+            raw_data: BTreeMap::new(),
             slot: matches!(descriptor.role, ModuleRole::Dsp(_)).then_some(id.0 as usize),
             ranges: Vec::new(),
             limits: Vec::new(),

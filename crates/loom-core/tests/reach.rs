@@ -179,6 +179,7 @@ fn unknown_module_outputs_silence_at_each_block_size() {
                     kind: "example.missing@1".into(),
                     params: Default::default(),
                     ranges: Default::default(),
+                    data: Default::default(),
                     inputs: vec!["signal".into()],
                     outputs: vec!["result".into()],
                     parameters: vec![],

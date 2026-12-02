@@ -185,6 +185,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     outer.modules.push(crate::PatchModule {
         id: 2,
@@ -196,6 +197,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     outer.modules.push(crate::PatchModule {
         id: 3,
@@ -207,6 +209,7 @@ fn an_exposed_slot_parameter_has_the_roles_kind() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     outer.cables.push(PatchCable {
         from: (2, "out".into()),

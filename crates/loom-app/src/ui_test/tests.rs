@@ -815,6 +815,7 @@ fn placeholder_label_is_editable_and_undoable() {
             kind: "future.effect@1".into(),
             params: Default::default(),
             ranges: Default::default(),
+            data: Default::default(),
             inputs: vec![],
             outputs: vec![],
             parameters: vec![],

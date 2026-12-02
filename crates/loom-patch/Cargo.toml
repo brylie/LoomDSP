@@ -24,7 +24,7 @@ spdx.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-loom-modules.workspace = true
+loom-modules = { workspace = true, features = ["test-modules"] }
 
 [lints]
 workspace = true

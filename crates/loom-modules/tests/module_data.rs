@@ -243,3 +243,33 @@ fn a_rebuilt_engine_keeps_data() {
     assert_eq!(render(&mut rebuilt, SETTLE, 256).0[SETTLE - 512..], [0.25; 512]);
     assert_eq!(Arc::strong_count(&buffer), 3, "this test, the graph, and 1 instance");
 }
+
+/// A new engine at another rate keeps the audio and is silent until it is
+/// converted. Frames, which have no rate, play at once.
+#[test]
+fn audio_waits_for_its_conversion_after_a_rate_change() {
+    let mut parts = engine(EngineConfig::default());
+    let reader = reader(&mut parts);
+    let c = &mut parts.controller;
+    c.set_data(reader, slot("audio"), audio(&[&[0.25; 480]])).unwrap();
+    c.set_data(reader, slot("table"), audio(&[&[0.5; 4]])).unwrap();
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(44_100.0)
+    };
+    let mut parts = c.rebuild(config).unwrap();
+    assert_eq!(render(&mut parts, SETTLE, 512).0[SETTLE - 512..], [0.5; 512]);
+
+    let c = &mut parts.controller;
+    let [(module, index, limits)] = c.audio_to_convert()[..] else {
+        panic!("one slot waits");
+    };
+    assert_eq!((module, index), (reader, slot("audio")));
+    let old = c.graph().node(module).unwrap().data(index).unwrap().buffer().unwrap();
+    let converted = Buffer::convert(Arc::clone(old.source()), &limits, 44_100.0, &|| false).unwrap();
+    c.set_data(module, index, SlotData::Buffer(Arc::new(converted)))
+        .unwrap();
+    assert!(c.audio_to_convert().is_empty());
+    // Frame 0 of the converted audio, next to the silence before it.
+    assert!(render(&mut parts, 512, 512).0[0] > 0.6);
+}

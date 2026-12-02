@@ -505,6 +505,7 @@ impl Patch {
         };
         let inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
         let mut warnings = ctx.warnings;
+        warnings.extend(self.refused_data());
         if !ctx.unknown_kinds.is_empty() {
             warnings.push(LoadWarning::UnknownModules {
                 kinds: ctx.unknown_kinds,

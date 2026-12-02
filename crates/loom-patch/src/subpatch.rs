@@ -172,6 +172,7 @@ impl PatchModule {
             position: None,
             size: None,
             ranges: BTreeMap::new(),
+            data: BTreeMap::new(),
         }
     }
 

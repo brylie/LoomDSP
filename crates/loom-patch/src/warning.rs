@@ -50,6 +50,16 @@ pub enum LoadWarning {
         /// The new Transport's module ID.
         module: u32,
     },
+    /// Data in the file that is not kept, so a save loses it
+    /// (`docs/design/module-data.md`).
+    DataNotKept {
+        /// The module's ID in the patch.
+        module: u32,
+        /// The data slot's name.
+        slot: String,
+        /// Why it is not kept.
+        reason: crate::Refusal,
+    },
     /// A saved range on a parameter that offers no ranges is ignored.
     RangeIgnored {
         /// The module's ID in the patch.
@@ -167,10 +177,10 @@ pub enum LoadWarning {
 }
 
 impl LoadWarning {
-    /// How serious it is. Only unknown modules change what the patch plays.
+    /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {
-            Self::UnknownModules { .. } => LoadLevel::Warning,
+            Self::UnknownModules { .. } | Self::DataNotKept { .. } => LoadLevel::Warning,
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -210,6 +220,13 @@ impl fmt::Display for LoadWarning {
                 f,
                 "the patch had no Transport, so one was added as module {module} (120 BPM, 4/4, running)"
             ),
+            Self::DataNotKept { module, slot, reason } => {
+                let slot = crate::data::name::shown(slot);
+                write!(
+                    f,
+                    "module {module}: its data \"{slot}\" is not kept, because {reason}. Saving the patch loses it."
+                )
+            }
             Self::RangeIgnored { module, param } => write!(
                 f,
                 "module {module}: parameter `{param}` offers no ranges, so its saved range is ignored"

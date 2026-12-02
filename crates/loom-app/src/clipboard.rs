@@ -89,7 +89,7 @@ impl SlotMember {
 enum Member {
     /// A module, in the same resolved form a patch loads with, so the
     /// clipboard holds no name lookups of its own (#651).
-    Module(ResolvedModule),
+    Module(Box<ResolvedModule>),
     /// A sub-patch tile.
     Instance(InstanceMember),
     /// A slot with its backing part, one visible tile.
@@ -255,7 +255,11 @@ impl Group {
         let mut members: Vec<Member> = Vec::new();
         let mut definitions = BTreeMap::new();
         for (id, node) in graph.nodes().filter(|(id, _)| selected.contains(&id.0)) {
-            members.push(Member::Module(ResolvedModule::from_node(id, node, layout(id))));
+            members.push(Member::Module(Box::new(ResolvedModule::from_node(
+                id,
+                node,
+                layout(id),
+            ))));
         }
         for (id, tile) in hierarchy.structural_tiles(level) {
             if !selected.contains(&id.0) {
@@ -475,7 +479,7 @@ impl Group {
             if member.unknown.as_ref().is_some_and(|unknown| unknown.inputs.len() > 64) {
                 return Err("a placeholder cannot have more than 64 inputs".into());
             }
-            members.push(Member::Module(member));
+            members.push(Member::Module(Box::new(member)));
         }
         members.sort_by_key(Member::id);
         let group = Self {
@@ -554,6 +558,7 @@ impl Group {
                     position: instance.layout.position,
                     size: instance.layout.size,
                     ranges: BTreeMap::new(),
+                    data: Default::default(),
                 },
                 Member::Slot(slot) => {
                     patch.modules.extend(slot.part.iter().cloned());

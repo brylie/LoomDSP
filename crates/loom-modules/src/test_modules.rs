@@ -18,8 +18,8 @@
 
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
-    LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
-    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget,
+    FillsRole, LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
+    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, roles,
 };
 use loom_rt::Smoothed;
 
@@ -625,7 +625,7 @@ pub static DATA: ModuleDescriptor = ModuleDescriptor {
         buffer_slot("table", 1, 2.0, Some(4), true),
         buffer_slot("scratch", 1, 1.0, None, false),
     ],
-    roles: &[],
+    roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
 /// A buffer slot of [`DATA`].

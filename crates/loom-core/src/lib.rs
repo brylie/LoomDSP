@@ -48,7 +48,7 @@ mod width;
 
 pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, create_engine};
-pub use data::{Buffer, SlotData};
+pub use data::{AudioFile, Buffer, Cleaned, ConvertError, RawData, Samples, SlotData};
 pub use descriptor::{
     BufferSpec, ButtonMode, Channels, CountChoices, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind,
     DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family, Handle, LineForm, LineValue, MAX_BUFFER_SECONDS,

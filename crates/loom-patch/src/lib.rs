@@ -36,6 +36,8 @@ use loom_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub mod data;
+pub use data::{DataPlace, MAX_RAW_DATA, PatchBuffer, PatchData, Refusal};
 mod level;
 mod prepare;
 pub use prepare::PreparedPatch;
@@ -156,6 +158,10 @@ pub struct PatchModule {
     /// value fits, else the smallest range that holds it.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ranges: BTreeMap<String, (f32, f32)>,
+    /// Data by slot name (`docs/design/module-data.md`). A slot at its
+    /// default is not written.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub data: BTreeMap<String, PatchData>,
 }
 
 /// Writes a present tile size as a plain tuple in the patch format.
@@ -575,10 +581,23 @@ impl Patch {
     /// RON has one depth limit for a whole file, so the top level and each
     /// definition are printed on their own and joined.
     pub fn to_ron(&self) -> Result<String, PatchError> {
-        let mut canonical = self.clone();
-        canonical.canonicalise();
+        // Another mark only when the patch itself holds the first one.
+        for mark in 0..1000 {
+            let mut canonical = self.clone();
+            canonical.canonicalise();
+            let taken = canonical.take_raw_data(mark);
+            if let Some(text) = data::put_back(&canonical.into_text()?, &taken) {
+                return Ok(text);
+            }
+        }
+        Err(ron::Error::Message("the patch holds every mark".to_string()).into())
+    }
+
+    /// The text of a canonical patch.
+    fn into_text(mut self) -> Result<String, PatchError> {
+        let canonical = &mut self;
         let definitions = std::mem::take(&mut canonical.subpatches);
-        let mut text = pretty(&canonical)?;
+        let mut text = pretty(&*canonical)?;
         if !definitions.is_empty() {
             let mut table = String::from("    subpatches: {\n");
             for (key, definition) in &definitions {

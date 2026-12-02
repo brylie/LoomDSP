@@ -52,7 +52,7 @@ loom-style = { path = "crates/loom-style", version = "0.1.0" }
 rtrb = "0.4"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
-ron = "0.12"
+ron = "0.12.3"
 # SPDX licence expressions in patch files (patch-metadata.md, ADR-0023).
 spdx = "0.13"
 # JSON for `loom-app --dump-ui`.

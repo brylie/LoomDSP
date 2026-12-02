@@ -86,11 +86,12 @@ impl Controller {
             rebuilt.limits.clone_from(&node.limits);
             rebuilt.params = node.descriptor.saved_values(&node.params);
             rebuilt.data.clone_from(&node.data);
+            rebuilt.raw_data.clone_from(&node.raw_data);
             if let Some(fresh) = rebuilt.slot.and_then(|slot| next.slots.fresh_mut(slot)) {
                 for (index, &value) in rebuilt.params.iter().enumerate() {
                     fresh.module.set_param(index, value);
                 }
-                fresh.data = rebuilt.data.clone().into_boxed_slice();
+                fresh.data = Self::engine_data(rebuilt, next.config.sample_rate);
             }
         }
         next.graph.cables.clone_from(&self.graph.cables);

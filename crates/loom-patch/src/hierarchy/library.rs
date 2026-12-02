@@ -183,6 +183,7 @@ impl Hierarchy {
             position: None,
             size: None,
             ranges: BTreeMap::new(),
+            data: Default::default(),
         });
         let mut notes = temp.settle_panels(controller.registry());
         let flat = temp.flatten(controller.registry(), &mut FlatIds::new())?;

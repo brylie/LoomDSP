@@ -12,7 +12,7 @@
 //! Nothing here reaches the engine. The flattener routes the slot's ports
 //! and parameters to the part's (`flatten.rs`) and adds nothing.
 
-use crate::{Exposed, INPUT_KIND, OUTPUT_KIND, PatchModule, SubPatch};
+use crate::{Exposed, INPUT_KIND, OUTPUT_KIND, PatchData, PatchModule, SubPatch};
 use loom_core::{ParamKind, Registry, RoleDescriptor, RoleMismatch, SignalType};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -48,8 +48,8 @@ impl std::fmt::Display for PartKey {
 }
 
 /// What a held part would need to come back: its values and control
-/// ranges by its own names (for a sub-patch, its exposed names). Later its
-/// data too ([module data](../../../docs/design/module-data.md)).
+/// ranges by its own names (for a sub-patch, its exposed names), and a
+/// module's data ([module data](../../../docs/design/module-data.md)).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Held {
     /// Parameter values by the part's own names. Omitted when empty.
@@ -59,6 +59,9 @@ pub struct Held {
     /// Omitted when empty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ranges: BTreeMap<String, (f32, f32)>,
+    /// A module's data by slot name. Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub data: BTreeMap<String, PatchData>,
 }
 
 /// The `slot` field of a slot module.

@@ -1,0 +1,209 @@
+//! The names of audio files (`docs/design/module-data.md`, Buffer data).
+//!
+//! A patch names its audio as a folder next to it and a file in that folder. A
+//! patch can come from anyone, so a name is checked when it is read and again
+//! before anything is written, copied, or deleted.
+
+use super::DataPlace;
+
+/// Longest folder name, in bytes.
+const MAX_FOLDER: usize = 100;
+/// Longest file name, in bytes.
+const MAX_FILE: usize = 200;
+/// Longest middle of a name this app makes, before it is cut.
+const MAX_MIDDLE: usize = 120;
+/// What is kept of a middle that is cut.
+const CUT_MIDDLE: usize = 60;
+
+/// The end of every audio folder's name.
+pub const FOLDER_END: &str = ".audio";
+
+/// A name that is not allowed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BadName;
+
+/// The folder and the file of a reference, checked.
+///
+/// # Errors
+///
+/// A name that could reach outside the patch's folder, or that some system
+/// does not accept.
+pub fn split(reference: &str) -> Result<(&str, &str), BadName> {
+    let (folder, file) = reference.split_once('/').ok_or(BadName)?;
+    if folder_is_allowed(folder) && file_is_allowed(file) {
+        Ok((folder, file))
+    } else {
+        Err(BadName)
+    }
+}
+
+/// Checks a reference, as [`split`].
+///
+/// # Errors
+///
+/// As [`split`].
+pub fn check(reference: &str) -> Result<(), BadName> {
+    split(reference).map(|_| ())
+}
+
+/// Whether `name` is an audio folder's name: one plain name, as a player may
+/// give a patch in any language.
+pub fn folder_is_allowed(name: &str) -> bool {
+    name.len() <= MAX_FOLDER
+        && name.ends_with(FOLDER_END)
+        && !name.starts_with('.')
+        && !name.starts_with(' ')
+        && !name.chars().any(|c| matches!(c, '/' | '\\' | ':') || is_hidden(c))
+        && !is_reserved(name)
+}
+
+/// Whether `name` is an audio file's name.
+pub fn file_is_allowed(name: &str) -> bool {
+    name.len() <= MAX_FILE
+        && name.ends_with(".wav")
+        && !name.starts_with('.')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'%' | b'~' | b'.' | b'-'))
+        && !is_reserved(name)
+}
+
+/// A character a player cannot see, or that changes how the text around it
+/// reads: control characters and the direction marks.
+pub fn is_hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+}
+
+/// Text from a file or a dialog as a message shows it: with no hidden
+/// characters, and cut when it is long.
+pub fn shown(text: &str) -> String {
+    const MOST: usize = 80;
+    let mut shown: String = text.chars().filter(|&c| !is_hidden(c)).take(MOST).collect();
+    if text.chars().count() > MOST {
+        shown.push('…');
+    }
+    shown
+}
+
+/// Whether Windows keeps this name for a device, whatever follows the dot.
+fn is_reserved(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end();
+    let upper = stem.to_ascii_uppercase();
+    if matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$") {
+        return true;
+    }
+    let Some(number) = upper.strip_prefix("COM").or_else(|| upper.strip_prefix("LPT")) else {
+        return false;
+    };
+    matches!(
+        number,
+        "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "\u{b9}" | "\u{b2}" | "\u{b3}"
+    )
+}
+
+/// The name of the audio folder of a patch file whose name, without `.ron`, is
+/// `stem`. A name that cannot be used as it is loses its unusable characters,
+/// and a long one is cut, so every patch can save its audio.
+pub fn folder_of(stem: &str) -> String {
+    let mut kept: String = stem
+        .chars()
+        .map(|c| {
+            if matches!(c, '/' | '\\' | ':') || is_hidden(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    while kept.len() > MAX_FOLDER - FOLDER_END.len() {
+        kept.pop();
+    }
+    if kept.is_empty() || kept.starts_with(['.', ' ']) || is_reserved(&kept) {
+        kept.insert(0, '_');
+        while kept.len() > MAX_FOLDER - FOLDER_END.len() {
+            kept.pop();
+        }
+    }
+    kept + FOLDER_END
+}
+
+/// The file name of one entry's audio: `a-<where>-<slot>.<n>.wav`. Everything
+/// but ASCII letters and digits is written as `%` and two hexadecimal digits.
+/// `<where>` is the module's ID; in a sub-patch, its definition's key, `.`, and
+/// the ID; for a part a slot holds, with `.held.` and the module kind after it.
+pub fn file_of(place: &DataPlace, n: u32) -> String {
+    format!("a-{}.{n}.wav", middle(place))
+}
+
+/// The part of a file name that says whose audio it is. A long one is cut and
+/// ends in a hash of the whole.
+pub fn middle(place: &DataPlace) -> String {
+    let id = place.module.to_string();
+    let mut parts: Vec<&str> = place.definition.as_deref().into_iter().collect();
+    parts.push(&id);
+    if let Some(kind) = &place.held {
+        parts.extend(["held", kind.as_str()]);
+    }
+    let encoded: Vec<String> = parts.iter().map(|part| encode(part)).collect();
+    let middle = format!("{}-{}", encoded.join("."), encode(&place.slot));
+    if middle.len() <= MAX_MIDDLE {
+        return middle;
+    }
+    let whole = format!("{}-{}", parts.join("."), place.slot);
+    format!("{}~{:016x}", &middle[..CUT_MIDDLE], fnv1a(whole.as_bytes()))
+}
+
+/// `text` with everything but ASCII letters and digits as `%XX`.
+fn encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+/// The 64-bit FNV-1a hash (Fowler, Noll, and Vo). Written out because a file
+/// name must not change when Rust's own hash does.
+fn fnv1a(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+/// The number in a file name of the form this app writes, or `None` for any
+/// other name. A name that was cut may end inside a `%XX`.
+pub fn number_in(file: &str) -> Option<u32> {
+    if !file_is_allowed(file) {
+        return None;
+    }
+    let (middle, number) = file.strip_prefix("a-")?.strip_suffix(".wav")?.rsplit_once('.')?;
+    let plain = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+    let number: u32 = plain.then(|| number.parse().ok())??;
+    let (body, hashed) = match middle.split_once('~') {
+        Some((body, hash)) => (
+            body,
+            hash.len() == 16 && hash.bytes().all(|b| b.is_ascii_hexdigit()) && body.len() == CUT_MIDDLE,
+        ),
+        None => (middle, middle.contains('-') && percents_are_whole(middle)),
+    };
+    let letters = body
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'%'));
+    (hashed && letters && !body.is_empty()).then_some(number)
+}
+
+/// Whether every `%` is followed by two hexadecimal digits.
+fn percents_are_whole(text: &str) -> bool {
+    text.split('%').skip(1).all(|rest| {
+        let digits = rest.as_bytes();
+        digits.len() >= 2 && digits[..2].iter().all(u8::is_ascii_hexdigit)
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,171 @@
+//! Module data in stacks, slots, and library items (module-data.md, Copies and
+//! Modules that go away).
+
+use super::*;
+use crate::flatten::COPY_STEP;
+use crate::{Mode, PartKey, PatchData};
+use loom_core::{Buffer, EngineConfig, EngineParts, Registry, SlotData, create_engine};
+use std::path::Path;
+use std::sync::Arc;
+
+/// A patch with a stack of two `voice`s, each with one `test.data`, and a
+/// Source slot that plays another.
+const PATCH: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Data"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            mode: Stack,
+            copies: 2,
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out")),
+                PatchModule(id: 2, kind: "test.data@1"),
+            ],
+            cables: [PatchCable(from: (2, "out"), to: (1, "in"))],
+        ),
+    },
+    modules: [
+        PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+        PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("voice")),
+        PatchModule(id: 8, kind: "test.data@1"),
+        PatchModule(id: 10, kind: "test.data@1"),
+        PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.source@1", part: Some(10)))),
+    ],
+    cables: [
+        PatchCable(from: (7, "out"), to: (3, "in")),
+        PatchCable(from: (9, "out"), to: (3, "in")),
+    ],
+)"#;
+
+/// An engine with the test modules too, and `PATCH` in it.
+fn load() -> (EngineParts, Hierarchy) {
+    let mut registry = Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(Arc::new(registry), EngineConfig::default());
+    let patch = Patch::from_ron(PATCH).unwrap();
+    let mut ids = FlatIds::new();
+    patch.load_with_ids(&mut parts.controller, &mut ids).unwrap();
+    let graph = parts.controller.graph();
+    let hierarchy = Hierarchy::from_patch(&patch, graph, ids, parts.controller.registry()).unwrap();
+    (parts, hierarchy)
+}
+
+/// Syncs and commits, and plays one block.
+fn commit(parts: &mut EngineParts, hierarchy: &mut Hierarchy) {
+    hierarchy.sync(&mut parts.controller).unwrap();
+    parts.controller.commit().unwrap();
+    let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+    parts.engine.process(&mut left, &mut right);
+}
+
+/// The audio of `module`'s first slot.
+fn audio(parts: &EngineParts, module: ModuleId) -> Option<Arc<Buffer>> {
+    let value = parts.controller.graph().node(module)?.data(0)?;
+    value.buffer().cloned()
+}
+
+/// Some audio.
+fn some_audio() -> Arc<Buffer> {
+    Arc::new(Buffer::new(vec![vec![0.5; 4]], 48_000.0))
+}
+
+/// Puts `buffer` in `module`'s first slot.
+fn set(parts: &mut EngineParts, module: ModuleId, buffer: &Arc<Buffer>) {
+    let value = SlotData::Buffer(Arc::clone(buffer));
+    parts.controller.set_data(module, 0, value).unwrap();
+}
+
+/// Every copy of a stack reads the one allocation copy 0 has: copies there when
+/// the audio comes, and copies added later. A patch written back holds it once.
+#[test]
+fn stack_copies_share_one_allocation() {
+    let (mut parts, mut hierarchy) = load();
+    let id = |hierarchy: &Hierarchy, path: &[u32]| hierarchy.ids().get(&ModulePath(path.to_vec()));
+    let first = id(&hierarchy, &[7, 2]).unwrap();
+    let buffer = some_audio();
+    set(&mut parts, first, &buffer);
+    commit(&mut parts, &mut hierarchy);
+    hierarchy.set_copies(ModuleId(7), 4).unwrap();
+    commit(&mut parts, &mut hierarchy);
+    for copy in 1..4 {
+        let copy = id(&hierarchy, &[7, COPY_STEP + copy, 2]).unwrap();
+        assert!(Arc::ptr_eq(&audio(&parts, copy).unwrap(), &buffer));
+    }
+    let patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
+    assert_eq!(patch.subpatches["voice"].modules[1].data.len(), 1);
+
+    // A clear reaches every copy too, and so does a change of mode and back.
+    parts.controller.set_data(first, 0, SlotData::Empty).unwrap();
+    commit(&mut parts, &mut hierarchy);
+    let copy = id(&hierarchy, &[7, COPY_STEP + 3, 2]).unwrap();
+    assert!(audio(&parts, copy).is_none());
+    set(&mut parts, first, &buffer);
+    let name = |kind: &str| kind.to_string();
+    for mode in [Mode::Single, Mode::Stack] {
+        let graph = parts.controller.graph();
+        hierarchy.set_mode(graph, ModuleId(7), mode, &name).unwrap();
+        commit(&mut parts, &mut hierarchy);
+    }
+    hierarchy.set_copies(ModuleId(7), 2).unwrap();
+    commit(&mut parts, &mut hierarchy);
+    let copy = id(&hierarchy, &[7, COPY_STEP + 1, 2]).unwrap();
+    assert!(Arc::ptr_eq(&audio(&parts, copy).unwrap(), &buffer));
+}
+
+/// A part keeps its audio while its slot plays another part, also through a
+/// file, and plays it again when it comes back.
+#[test]
+fn a_swap_and_back_keeps_the_audio() {
+    let (mut parts, mut hierarchy) = load();
+    let layout = |_: u32| Layout::default();
+    let slot = ModuleId(9);
+    let buffer = some_audio();
+    let part = hierarchy.part_of_slot(slot).unwrap();
+    set(&mut parts, part, &buffer);
+    commit(&mut parts, &mut hierarchy);
+    hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "loom.osc.sine@1")
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    hierarchy.finish_all_fades(&mut parts.controller);
+    commit(&mut parts, &mut hierarchy);
+    let key = PartKey::Module("test.data@1".into());
+    let held = &hierarchy.slot(slot).unwrap().held[&key].data;
+    assert!(matches!(&held["audio"], PatchData::Buffer(held) if held.audio.as_ref() == Some(&buffer)));
+    let mut patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
+    let mut names = Vec::new();
+    patch.each_data(|place, _, _| names.push(crate::data::name::file_of(place, 1)));
+    assert_eq!(names, ["a-9.held.test%2Edata%401-audio.1.wav"]);
+
+    let back = hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "test.data@1")
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    assert!(Arc::ptr_eq(&audio(&parts, back.part).unwrap(), &buffer));
+}
+
+/// Audio a library item names is looked for in the library's folder, not next
+/// to the open patch.
+#[test]
+fn a_library_item_keeps_its_folder() {
+    let (mut parts, mut hierarchy) = load();
+    let mut item = Patch::from_ron(
+        r#"Patch(version: 1, metadata: Metadata(name: "Item"), modules: [
+            PatchModule(id: 1, kind: "loom.struct.output@1", label: Some("out")),
+            PatchModule(id: 2, kind: "test.data@1", data: {"audio": Buffer(file: "Item.audio/a-2-audio.1.wav")}),
+        ], cables: [PatchCable(from: (2, "out"), to: (1, "in"))])"#,
+    )
+    .unwrap();
+    item.set_data_base(Path::new("/library"));
+    let inserted = hierarchy
+        .insert(&mut parts.controller, &ModulePath(Vec::new()), &item, Some("Item"))
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    let inside = hierarchy.ids().get(&ModulePath(vec![inserted.instance.0, 2])).unwrap();
+    let node = parts.controller.graph().node(inside).unwrap();
+    let file = node.data(0).unwrap().file().unwrap();
+    assert_eq!(file.file, "Item.audio/a-2-audio.1.wav");
+    assert_eq!(file.base.as_deref(), Some(Path::new("/library")));
+}

@@ -577,6 +577,7 @@ fn a_label_change_is_a_step_named_for_the_module() {
             kind: "future.effect@1".into(),
             params: BTreeMap::new(),
             ranges: BTreeMap::new(),
+            data: Default::default(),
             inputs: Vec::new(),
             outputs: Vec::new(),
             parameters: Vec::new(),

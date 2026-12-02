@@ -318,6 +318,7 @@ impl<'a> Ports<'a> {
             position,
             size: None,
             ranges: BTreeMap::new(),
+            data: Default::default(),
         });
         (id, name)
     }

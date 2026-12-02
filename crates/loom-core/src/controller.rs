@@ -558,7 +558,7 @@ impl Controller {
         }
         node.copy_slots.insert(key, slot);
         // Every copy reads the same allocations (module-data.md, Copies).
-        let data = node.data.clone().into_boxed_slice();
+        let data = Self::engine_data(node, self.config.sample_rate);
         (
             slot,
             Fresh {

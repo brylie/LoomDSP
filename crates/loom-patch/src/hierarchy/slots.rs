@@ -11,6 +11,7 @@
 //! undo snapshot, and removed once every fade reports it is done.
 
 use super::*;
+use crate::resolve::resolve_data;
 use crate::slot::FADE_KIND;
 use crate::{Held, PartKey};
 use loom_core::{FillsRole, OutputRef, ParamRange, RoleDescriptor};

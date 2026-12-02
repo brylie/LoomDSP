@@ -228,6 +228,7 @@ fn from_patch_leaves_patch_wide_modules_out_and_turns_their_cables_into_ports() 
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     loads(&nested);
 }
@@ -247,6 +248,7 @@ fn a_patch_wide_module_with_no_cables_leaves_no_port() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let (definition, left_out) = SubPatch::from_patch(&file, &registry(), None);
     assert_eq!(definition.modules.len(), 5);
@@ -291,6 +293,7 @@ fn from_definition_carries_the_nested_definitions() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let table: BTreeMap<String, SubPatch> = [
         ("inner".to_string(), inner.clone()),
@@ -410,6 +413,7 @@ fn fingerprints_ignore_nested_keys_and_see_nested_changes() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let table_a: BTreeMap<String, SubPatch> = [("a".to_string(), inner.clone())].into_iter().collect();
     let mut outer_b = outer.clone();
@@ -466,6 +470,7 @@ fn refresh_drops_a_transport_the_file_gained_with_a_note() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     voice.cables.push(PatchCable {
         from: (9, "beat-phase".to_string()),
@@ -520,6 +525,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     linked.subpatches.insert("filter".to_string(), other.clone());
     linked.modules.push(PatchModule {
@@ -532,6 +538,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let mut voice = patch(VOICE);
     voice.subpatches.insert("filter".to_string(), SubPatch::new("Filter"));
@@ -545,6 +552,7 @@ fn refresh_gives_the_file_s_nested_definitions_free_keys() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let library: BTreeMap<String, Patch> = [("Voices/Voice.ron".to_string(), voice)].into_iter().collect();
     linked.refresh_linked(&library, &registry());
@@ -575,6 +583,7 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let mut b = Patch::new("B");
     let mut a_def = SubPatch::new("A");
@@ -590,6 +599,7 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let library: BTreeMap<String, Patch> = [("A.ron".to_string(), a), ("B.ron".to_string(), b)]
         .into_iter()
@@ -622,6 +632,7 @@ fn a_link_loop_keeps_the_stored_copy_with_a_note_naming_the_loop() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     let library: BTreeMap<String, Patch> = [("Voices/Voice.ron".to_string(), selfish)].into_iter().collect();
     let mut linked = patch(LINKED);
@@ -666,6 +677,7 @@ fn refresh_drops_what_names_a_port_or_exposed_name_the_file_no_longer_has() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     linked.modulation.push(crate::PatchModulation {
         source: (5, "out".to_string()),

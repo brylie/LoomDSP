@@ -1705,6 +1705,7 @@ fn session_keeps_saved_tile_dimensions() {
         position: None,
         size: Some((24, 16)),
         ranges: Default::default(),
+        data: Default::default(),
     });
     let loaded = Loaded::read(
         EngineConfig::default(),
@@ -1750,6 +1751,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
                 kind: "future.effect@1".into(),
                 params: BTreeMap::from([("amount".into(), 0.5)]),
                 ranges: BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: vec!["amount".into()],

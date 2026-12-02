@@ -39,6 +39,7 @@ fn unknown_module_never_allocates() {
             kind: "future.effect@1".into(),
             params: Default::default(),
             ranges: Default::default(),
+            data: Default::default(),
             inputs: vec!["in".into()],
             outputs: vec!["out".into()],
             parameters: vec![],

@@ -953,6 +953,7 @@ fn every_inspector_node_is_named_placed_and_acts() {
                 kind: "future.effect@1".into(),
                 params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
                 ranges: std::collections::BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: vec!["amount".into()],
