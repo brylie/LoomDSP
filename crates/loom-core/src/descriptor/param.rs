@@ -604,21 +604,64 @@ impl ParamSpec {
     /// Maps a control's position, from 0 to 1, to a value. The position is
     /// clamped to 0 to 1, and the result is in range and rounded for whole
     /// numbers, as by [`ParamSpec::clamp`]. NaN gives the default.
+    ///
+    /// Code that maps every sample keeps a [`ParamSpec::mapper`] instead: it gives
+    /// the same value, to the last bit, for less work.
     pub fn denormalize(&self, position: f32) -> f32 {
+        self.mapper().denormalize(position)
+    }
+
+    /// This parameter's [`denormalize`](Self::denormalize) with what does not
+    /// change worked out once, for code that maps every sample. Make a new one when
+    /// the bounds change.
+    pub fn mapper(&self) -> ParamMapper {
+        ParamMapper {
+            spec: *self,
+            span: match self.options.mapping {
+                ParamMapping::Linear => f64::from(self.max - self.min),
+                ParamMapping::Logarithmic => (f64::from(self.max) / f64::from(self.min)).log2(),
+                ParamMapping::Decibels { floor } => f64::from(gain_to_db(self.max) - floor),
+            },
+        }
+    }
+}
+
+/// Maps a control's position to a parameter's value, as
+/// [`ParamSpec::denormalize`] does. Made by [`ParamSpec::mapper`], which takes the
+/// one logarithm a mapping needs, so each sample pays for one power only.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ParamMapper {
+    /// The parameter, with the bounds of its selected range.
+    spec: ParamSpec,
+    /// The whole travel: in the parameter's units for a linear mapping, in octaves
+    /// for a logarithmic one, and in dB for a decibel one. Octaves need the
+    /// double precision: a rounding step there is multiplied by the value, so a
+    /// wide range in single precision is off by more than a millionth. The other
+    /// two hold an `f32` exactly.
+    span: f64,
+}
+
+impl ParamMapper {
+    /// The value at `position`. See [`ParamSpec::denormalize`].
+    #[inline]
+    pub fn denormalize(&self, position: f32) -> f32 {
+        let spec = &self.spec;
         if position.is_nan() {
-            return self.default;
+            return spec.default;
         }
         let t = position.clamp(0.0, 1.0);
-        let value = match self.options.mapping {
-            ParamMapping::Linear => self.min + t * (self.max - self.min),
-            ParamMapping::Logarithmic => self.min * (self.max / self.min).powf(t),
+        let value = match spec.options.mapping {
+            ParamMapping::Linear => spec.min + t * self.span as f32,
+            // The ends of the travel are exactly the bounds, with no rounding
+            // from going through octaves or dB and back.
+            ParamMapping::Logarithmic if t == 0.0 => spec.min,
+            ParamMapping::Logarithmic if t == 1.0 => spec.max,
+            ParamMapping::Logarithmic => spec.min * ((f64::from(t) * self.span) as f32).exp2(),
             ParamMapping::Decibels { .. } if t == 0.0 => 0.0,
-            // The top of the travel is exactly the maximum, with no rounding
-            // from going through dB and back.
-            ParamMapping::Decibels { .. } if t == 1.0 => self.max,
-            ParamMapping::Decibels { floor } => db_to_gain(floor + t * (gain_to_db(self.max) - floor)),
+            ParamMapping::Decibels { .. } if t == 1.0 => spec.max,
+            ParamMapping::Decibels { floor } => db_to_gain(floor + t * self.span as f32),
         };
-        self.clamp(value)
+        spec.clamp(value)
     }
 }
 

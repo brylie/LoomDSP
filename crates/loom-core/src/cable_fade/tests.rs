@@ -294,20 +294,22 @@ fn runtime(id: u32, depth: f32, source_polarity: crate::descriptor::Polarity) ->
 
 /// A fill with key `key` and the given sources, reading nothing.
 fn fill(key: FillKey, sources: Vec<ModSource>) -> crate::compile::ParamFill {
+    let spec = crate::descriptor::ParamSpec {
+        name: "p",
+        label: "P",
+        description: "A test parameter.",
+        min: -1.0,
+        max: 1.0,
+        default: 0.0,
+        unit: "",
+        options: crate::descriptor::ParamOptions::DEFAULT,
+    };
     crate::compile::ParamFill {
         key,
         slot: 0,
         param: 0,
-        spec: crate::descriptor::ParamSpec {
-            name: "p",
-            label: "P",
-            description: "A test parameter.",
-            min: -1.0,
-            max: 1.0,
-            default: 0.0,
-            unit: "",
-            options: crate::descriptor::ParamOptions::DEFAULT,
-        },
+        spec,
+        mapper: spec.mapper(),
         base: 0.0,
         smooth: None,
         buffer: std::ptr::null_mut(),

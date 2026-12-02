@@ -136,6 +136,8 @@ pub(crate) struct ParamFill {
     /// The parameter limited to its selected range, so modulation maps and
     /// clamps inside it (control-ranges.md, rules 4, 5, and 8).
     pub spec: ParamSpec,
+    /// `spec`'s mapping, made once (#387).
+    pub mapper: ParamMapper,
     pub base: f32,
     pub smooth: Option<Smoothed>,
     pub buffer: *mut f32,

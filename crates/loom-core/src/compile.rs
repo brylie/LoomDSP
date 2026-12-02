@@ -35,7 +35,7 @@
 //! allocates the buffers and resolves every index into a pointer. Steps work
 //! with buffer indices, so only the last one touches memory.
 
-use crate::descriptor::{Channels, ModuleRole, ParamSpec, Polarity, PortDefault};
+use crate::descriptor::{Channels, ModuleRole, ParamMapper, ParamSpec, Polarity, PortDefault};
 use crate::graph::{AssignmentId, Graph, InputRef, ModuleId, Node, OutputRef};
 use crate::midi_map::{MidiMapOp, MidiMappingId};
 use crate::module::RightPtr;

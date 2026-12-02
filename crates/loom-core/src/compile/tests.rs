@@ -603,6 +603,7 @@ fn schedule_with_fills(keys: &[FillKey], target: impl Fn(FillKey) -> f32) -> Sch
             slot: key.module().0,
             param: key.param() as u16,
             spec: SPEC,
+            mapper: SPEC.mapper(),
             base: 0.75,
             smooth: Some(smooth),
             buffer: std::ptr::null_mut(),
