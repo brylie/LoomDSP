@@ -775,8 +775,10 @@ fn snap(value: f32, scale: f32) -> f32 {
 }
 
 /// Paints a text field: its selection, its text, and its caret when
-/// `focused`, from its editor's layout, in a layer cut to `shows`, with its
-/// text's start at the corner of `content`, slid left by its scroll.
+/// `focused`, from its editor's layout or, for a single-line field, the
+/// painter's own measure where it has one ([`Painter::field_geometry`]), in
+/// a layer cut to `shows`, with its text's start at the corner of
+/// `content`, slid left by its scroll.
 #[allow(clippy::too_many_arguments)]
 fn paint_field(
     state: &FieldState,
@@ -788,9 +790,16 @@ fn paint_field(
     style: &PanelStyle,
     scale: f32,
 ) {
-    let start = Point::new(content.x - state.scroll(), content.y);
+    let many = state.lines() == crate::field::Lines::Many;
+    // A painter with a measure of its own places a single-line field's
+    // parts by it; the window's painter keeps the editor's.
+    let geometry = (!many)
+        .then(|| painter.field_geometry(&state.painted(text.style)))
+        .flatten()
+        .unwrap_or_else(|| state.geometry());
+    let start = Point::new(content.x - geometry.scroll, content.y);
     painter.begin_layer(shows);
-    for rect in state.selection() {
+    for rect in &geometry.selection {
         painter.quad(Quad {
             angle: 0.0,
             rect: Rect::new(Point::new(start.x + rect.x, start.y + rect.y), rect.size()),
@@ -821,14 +830,13 @@ fn paint_field(
     // A multi-line field's text wraps at the width its editor wraps at, so
     // the letters sit on the lines its caret and selection do (section 8,
     // rule 7); a single-line field's runs on, to scroll inside its box.
-    let many = state.lines() == crate::field::Lines::Many;
     painter.text(&TextRun {
         text: state.text(),
         anchor: start,
         bounds: if many {
             Size::new(state.shown_width(), content.height)
         } else {
-            Size::new(state.text_width().max(content.width), content.height)
+            Size::new(geometry.text_width.max(content.width), content.height)
         },
         align: Align::Left,
         vertical: Vertical::Top,
@@ -842,7 +850,7 @@ fn paint_field(
     // Text the input method is composing is underlined, as the platforms
     // show it (section 8, rule 4): one line of a physical pixel at the
     // foot of each box it covers, in the text colour.
-    for rect in state.preedit_boxes() {
+    for rect in &geometry.preedit {
         painter.quad(Quad {
             angle: 0.0,
             rect: Rect::new(
@@ -855,7 +863,7 @@ fn paint_field(
             radius: 0.0,
         });
     }
-    if focused && let Some(caret) = state.caret() {
+    if focused && let Some(caret) = geometry.caret {
         painter.quad(Quad {
             angle: 0.0,
             rect: Rect::new(

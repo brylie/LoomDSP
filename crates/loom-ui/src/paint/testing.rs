@@ -103,6 +103,44 @@ impl Painter for Recorder {
     fn end_layer(&mut self) {
         self.painted.push(Painted::End);
     }
+
+    /// A single-line field's parts placed by the fixed measure, as its
+    /// text is, so a recording reads no font: the selection's and the
+    /// composed text's boxes across their characters, the caret at its
+    /// character's left edge, one line high, and the scroll a new field
+    /// would take to keep the caret a margin inside its width.
+    fn field_geometry(&mut self, field: &FieldText<'_>) -> Option<FieldGeometry> {
+        let line = self.measure("", field.style, None).height;
+        let mut x = |byte: usize| {
+            self.measure(field.text.get(..byte).unwrap_or(field.text), field.style, None)
+                .width
+        };
+        let mut boxes = |from: usize, to: usize| {
+            let (left, right) = (x(from.min(to)), x(from.max(to)));
+            (from != to).then(|| Rect::new(Point::new(left, 0.0), Size::new(right - left, line)))
+        };
+        let selection = boxes(field.anchor, field.focus).into_iter().collect();
+        let preedit = field
+            .preedit
+            .and_then(|(from, to)| boxes(from, to))
+            .into_iter()
+            .collect();
+        let caret_x = x(field.focus);
+        let text_width = x(field.text.len());
+        let margin = field.caret_margin;
+        let scroll = if field.width <= 2.0 * margin {
+            0.0
+        } else {
+            (caret_x - field.width + margin).clamp(0.0, (text_width + margin - field.width).max(0.0))
+        };
+        Some(FieldGeometry {
+            scroll,
+            text_width,
+            selection,
+            caret: (field.anchor == field.focus).then(|| Rect::new(Point::new(caret_x, 0.0), Size::new(1.0, line))),
+            preedit,
+        })
+    }
 }
 
 /// Every character is half the font size wide, and a line is
