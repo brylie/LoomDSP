@@ -14,7 +14,7 @@
 //! one-sample triggers). It sends while a light fades, then nothing.
 //!
 //! With reduced motion on (module-faces.md, Reduced motion), a trigger
-//! light holds at full for [`STEP`](crate::motion::STEP) with no fade, a
+//! light holds at full for [`crate::motion::STEP`] with no fade, a
 //! light drawn at its brightness steps every 250 ms, and a face's read
 //! keeps the range of the last second's readings in a [`BandRing`], sent
 //! when a quarter second ends. Meters and readouts are the same either way.
