@@ -74,3 +74,4 @@ Patch(
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
 - [Clamp](loom.level.clamp.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

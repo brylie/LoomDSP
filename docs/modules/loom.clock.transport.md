@@ -95,3 +95,4 @@ Patch(
 - [Clock and transport](../design/clock.md)
 - [Clock](loom.clock.clock.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

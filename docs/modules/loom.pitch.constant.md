@@ -64,3 +64,4 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [MIDI Note](loom.midi.note.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

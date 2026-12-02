@@ -70,3 +70,4 @@ Patch(
 
 - [Add](loom.math.add.md)
 - [Scale](loom.level.scale.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

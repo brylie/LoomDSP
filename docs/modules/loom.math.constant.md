@@ -66,3 +66,4 @@ Patch(
 
 - [Pitch Constant](loom.pitch.constant.md)
 - [Level Constant](loom.level.constant.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

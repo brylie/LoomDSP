@@ -73,3 +73,4 @@ Patch(
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
 - [Button](loom.ui.button.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

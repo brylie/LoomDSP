@@ -68,3 +68,4 @@ Patch(
 
 - [Amplifier](loom.level.amp.md)
 - [Convert](loom.math.convert.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

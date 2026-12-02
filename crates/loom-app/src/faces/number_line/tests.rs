@@ -726,3 +726,13 @@ fn wrap_labels_its_zones_one() {
     let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|t| t.label.as_str()).collect();
     assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
 }
+
+/// A count says "once", "N times" grouped by thousands, and at the cap
+/// "at least 9,999,999 times" (#947 fixes, item 18).
+#[test]
+fn a_spoken_count_says_once_times_and_at_least() {
+    assert_eq!(said_count(1.0, false), "once");
+    assert_eq!(said_count(0.0, false), "0 times");
+    assert_eq!(said_count(12_345.0, false), "12,345 times");
+    assert_eq!(said_count(3.0, true), "at least 9,999,999 times");
+}

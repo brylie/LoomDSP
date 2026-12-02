@@ -71,3 +71,4 @@ Patch(
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase Shift](loom.phase.shift.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

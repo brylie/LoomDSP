@@ -794,3 +794,29 @@ fn fade_pointers_must_lie_inside_the_schedule() {
     });
     assert!(!schedule.fade_pointers_inside());
 }
+
+/// A probe on a transport phase keeps that phase's buffer while it exists,
+/// with no input reading it, and the buffer goes with the probe; the probe
+/// reads the kept buffer (telemetry.md, How it works, step 3; #947 fixes,
+/// item 20).
+#[test]
+fn a_kept_transport_buffer_goes_with_its_probe() {
+    let graph = Graph::default();
+    let compile_with = |probes: &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>| {
+        compile(&graph, probes, &BTreeMap::new(), &BTreeMap::new(), 48_000.0, 64).0
+    };
+    let probes: BTreeMap<ProbeId, (ProbeTarget, ProbeKind)> = [
+        (ProbeId(1), (ProbeTarget::BarPhase, ProbeKind::Meter)),
+        (ProbeId(2), (ProbeTarget::BeatPhase, ProbeKind::Meter)),
+    ]
+    .into_iter()
+    .collect();
+    let kept = compile_with(&probes);
+    let bar = kept.transport.bar_phase.expect("kept while probed") as *const f32;
+    let beat = kept.transport.beat_phase.expect("kept while probed") as *const f32;
+    let reads: Vec<*const f32> = kept.probes.iter().map(|probe| probe.buffer).collect();
+    assert_eq!(reads, [bar, beat], "each probe reads its kept buffer");
+    let gone = compile_with(&BTreeMap::new());
+    assert!(gone.transport.bar_phase.is_none() && gone.transport.beat_phase.is_none());
+    assert!(gone.probes.is_empty());
+}

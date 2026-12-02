@@ -81,3 +81,4 @@ Patch(
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase Trigger](loom.phase.trigger.md)
 - [Phase Reverse](loom.phase.reverse.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

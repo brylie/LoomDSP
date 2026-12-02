@@ -512,6 +512,30 @@ pub(crate) fn count_text(count: f32, capped: bool) -> String {
     if capped { format!("{text}+") } else { text }
 }
 
+/// A count as a face says it (#947 fixes, item 18): "once", "N times"
+/// with its thousands grouped, and "at least 9,999,999 times" once the
+/// module's count has stopped at the cap.
+pub(crate) fn said_count(count: f32, capped: bool) -> String {
+    let grouped = |n: u64| {
+        let digits = n.to_string();
+        let mut out = String::new();
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i).is_multiple_of(3) {
+                out.push(',');
+            }
+            out.push(c);
+        }
+        out
+    };
+    if capped {
+        return format!("at least {} times", grouped(COUNT_CAP as u64));
+    }
+    match count.max(0.0) as u64 {
+        1 => "once".to_string(),
+        n => format!("{} times", grouped(n)),
+    }
+}
+
 /// The settings a number line says on focus, as sentences: Clamp's limits
 /// and Scale's factor and offset (module-faces.md, the spoken lines).
 pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Vec<String> {
@@ -568,9 +592,9 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
             }
             if let Some([(guards, guards_cap), (clips, clips_cap)]) = now.counts {
                 words.push(format!(
-                    "Guarded {} times, clipped {} times.",
-                    count_text(guards, guards_cap),
-                    count_text(clips, clips_cap)
+                    "Guarded {}, clipped {}.",
+                    said_count(guards, guards_cap),
+                    said_count(clips, clips_cap)
                 ));
             }
         }

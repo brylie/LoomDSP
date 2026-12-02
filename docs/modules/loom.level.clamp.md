@@ -73,3 +73,4 @@ Patch(
 
 - [Scale](loom.level.scale.md)
 - [Output safety](../learn/output-safety.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

@@ -86,3 +86,4 @@ Patch(
 - [Euclidean rhythms](../learn/euclidean-rhythms.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Phase Scale](loom.phase.scale.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

@@ -72,3 +72,4 @@ Patch(
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Why feedback FM turns to noise](../learn/feedback-fm.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

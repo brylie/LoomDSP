@@ -64,7 +64,14 @@ Patch(
 )
 ```
 
+## Its face
+
+Divide's face is a number line: A, B, and the output as dots on one axis, B's dot a hollow ring and the output's larger and ringed. A red line at zero marks the guard: while B is within 1e-9 of zero, the output is 0. Under the line, two counts: how many times B came that close (guards), and how many times a result was too large to store and was held at the largest value (clips). A count counts events, not samples, so a B held at 0 counts once.
+
+To start the counts again, press **Reset counts** in the inspector, or double-click the face. A reset is not an undo step: the counts are readings, not settings. They also start again when the patch opens. See [Reading a module face](../learn/reading-a-module-face.md).
+
 ## See also
 
 - [Multiply](loom.math.mul.md)
 - [Scale](loom.level.scale.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

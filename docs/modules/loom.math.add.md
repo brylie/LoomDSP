@@ -73,3 +73,4 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](loom.math.sub.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

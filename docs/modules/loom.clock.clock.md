@@ -84,3 +84,4 @@ Patch(
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Phase Trigger](loom.phase.trigger.md)
 - [Clock Divide](loom.logic.divide.md)
+- [Reading a module face](../learn/reading-a-module-face.md)
