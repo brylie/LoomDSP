@@ -33,6 +33,7 @@ mod clock_output;
 mod midi_map;
 mod module;
 mod names;
+pub mod offline;
 mod panic;
 mod registry;
 pub mod role;

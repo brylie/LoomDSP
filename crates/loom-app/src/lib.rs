@@ -1253,11 +1253,8 @@ impl App {
             .idle_mut()
             .expect("an audio device plays the engine");
         let (mut left, mut right) = (vec![0.0; CHUNK], vec![0.0; CHUNK]);
-        let mut remaining = frames;
-        while remaining > 0 {
-            let n = remaining.min(CHUNK);
+        for (_, n) in loom_core::offline::blocks(frames, CHUNK) {
             engine.process(&mut left[..n], &mut right[..n]);
-            remaining -= n;
         }
         // What a tick would do after the engine ran.
         self.finish_due_fades();
