@@ -88,6 +88,8 @@ The status line holds one of these values and nothing else. The date line is the
 | [0050](0050-a-machine-wide-queue-for-test-runs.md) | A machine-wide queue for the test runs of the local check | Accepted |
 | [0051](0051-the-local-check-tests-only-what-a-change-can-reach.md) | The local check tests only the crates a change can reach | Accepted |
 | [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054) | Accepted |
-| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055) | Accepted |
-| [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate | Accepted |
+| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056) | Accepted |
+| [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate (the canvas's layout read from the model superseded by ADR-0057) | Accepted |
 | [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
+| [0056](0056-the-header-shows-no-family-word.md) | The header shows no family word | Accepted |
+| [0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) | Tile geometry is fixed by the dark style | Accepted |

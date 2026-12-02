@@ -4,7 +4,7 @@ Why a digital bell gets narrower near the top of the range, why a filter's curve
 
 - **Kind:** explainer.
 - **Used by:** [Dynamics, EQ, and Crossover specification](../design/dynamics-eq-crossover.md).
-- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, `response_preview` in `crates/loom-modules/src/eq.rs`.
+- **Code:** `Shape::gain_db` in `crates/loom-dsp/src/filter/eq.rs`, and EQ's response curve face (`response_db` in `crates/loom-modules/src/eq.rs`).
 - **Sources:** R. Bristow-Johnson, "Audio EQ Cookbook". V. Zavalishin, "The Art of VA Filter Design". M. Vicanek, ["Matched Second Order Digital Filters"](https://www.vicanek.de/articles/BiquadFits.pdf), 2016, which describes Orfanidis's design.
 
 ## The top of the range is squeezed

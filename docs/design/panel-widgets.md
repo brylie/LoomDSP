@@ -492,7 +492,7 @@ A buffer drawn as its outline, with markers for where a module reads.
 
 ### Face
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947); ADR-0053). Implemented with #946 for the response curve: `WidgetKind::Face`, drawn by `loom-canvas/src/face.rs`. What each face draws, its spoken line, and its reduced-motion form are in [module faces](module-faces.md); this section is the widget.
+**Status:** Implemented ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947); ADR-0053). The response curve with #946, the number line and the phase ring with #947: `WidgetKind::Face`, drawn by `loom-canvas/src/face.rs`. What each face draws, its spoken line, and its reduced-motion form are in [module faces](module-faces.md); this section is the widget.
 
 A face is a picture of what the module does with its settings and signals: one of the twelve archetypes of ADR-0053. It is a widget like the others (ADR-0013's one panel model): it sits on the panel's grid and fills its area, so a tile, a sub-patch's derived panel, and later a front panel show it with no second system.
 

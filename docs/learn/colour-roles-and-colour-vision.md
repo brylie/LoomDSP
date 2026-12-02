@@ -8,9 +8,9 @@ Every cable and jack in LoomDSP has a colour, and every colour means one thing. 
 
 ## One colour, one meaning
 
-A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange-red, gate yellow, and phase violet. Some colours mean a state instead: the orange of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
+A player looking at a patch asks first what each cable carries: sound, a slow control signal, a pitch, a gate, or a phase. So each of these five signal types has a colour: audio cyan, modulation blue, pitch orange, gate yellow, and phase violet. Some colours mean a state instead: the orange of a value you can turn, the pink of a modulation assignment, the blue of keyboard focus, the white of a selection, the red of a warning, and the green and grey of a lit and an unlit lamp. Twelve colours, twelve meanings. We call them **roles**.
 
-A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/LoomDSP/issues/942), and neutral headers with their family icons come with [#944](https://github.com/brylie/LoomDSP/issues/944).
+A colour that means two things means neither. Before the design system of M2.5, audio and warnings shared one red, a pitch cable sat beside the orange of a knob's value, and each module family coloured its header, so headers competed with cables for the same hues. The design gives a module's family its name and an icon instead, and leaves colour for what moves through the patch: the role colours came with [#942](https://github.com/brylie/LoomDSP/issues/942), and neutral headers with their family icons came with [#944](https://github.com/brylie/LoomDSP/issues/944).
 
 ## Contrast: can you see it at all
 

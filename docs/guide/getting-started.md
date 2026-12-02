@@ -76,19 +76,21 @@ Patching takes effect while audio plays. The engine switches the graph between b
 
 ## Reading a patch
 
-Signals flow from left to right. Each port's colour shows its signal type, and its shape gives a second cue for people who do not see all colours:
+Signals flow from left to right. Each port's colour shows its signal type, and its shape is a second cue, so no type rests on colour alone:
 
 | Signal | Colour | Port shape | Typical range |
 |---|---|---|---|
-| Audio | Red | Round | -1 to 1 |
-| Modulation | Blue | Round | -1 to 1, or 0 to 1 |
-| Pitch | Orange | Square | 0.1 per octave, 0 is middle C |
-| Phase | Purple | Round | 0 to 1, wrapping |
+| Audio | Cyan | Circle | -1 to 1 |
+| Modulation | Periwinkle | Diamond | -1 to 1, or 0 to 1 |
+| Pitch | Orange | Pill | 0.1 per octave, 0 is middle C |
 | Gate | Yellow | Square | High above 0.5 |
+| Phase | Violet | Ring with a hand | 0 to 1, wrapping |
 
 Any output can connect to any input. The colour, shape, and range help you choose a match. The signal rules are in [ADR-0007](../adr/0007-polymorphic-signal-model.md).
 
-- **Filled ports** have a cable. **Rings** are free.
+- **A filled jack** has a cable; **a hollow jack** has none. A green ring round a jack means a signal is on it now.
+- **The header** shows the module's family icon and its name, and POLY when it plays more than one voice. Hover the header to read the family.
+- **A white edge** marks the selected module. **A blue ring** shows where the keyboard is, so it appears only when you move with the keys or a screen reader.
 - **Cables run behind the tiles, dimmed.** Point at a cable, a port, or a module to bring its cables to the front at full brightness. Selected modules keep their cables bright. Nothing else changes as you move the pointer, so you can follow one connection across a busy patch.
 - **A dashed signal cable** marks a one-sample delay inserted to break feedback. You can choose the break yourself with **1-Sample Delay**. See [feedback loops](../learn/feedback-loops.md).
 - **A clock mark** identifies a Transport default on an unpatched input. Hover the port to see its default. For example, Euclidean Rhythm in Phase mode follows the bar phase with no cable. An oscillator's Phase input uses the oscillator's own phase by default. See [normals](../learn/normals.md).
@@ -103,7 +105,9 @@ Click a numeric control and type an exact value. For example, click SVF Cutoff, 
 
 ### A filter's face
 
-SVF, Ladder, One-Pole, EQ, and Crossover draw their response curve on the tile: how loud each frequency comes out. Drag the round handle to move the cutoff left and right and the resonance up and down, or select the face with Tab and use the arrow keys, which move it as the Cutoff and Resonance knobs do. A pink band shows how far a cable or a modulation moves the cutoff now. With the face focused, press **S** to hear its whole state in the status line, which a screen reader speaks. See [Reading a module face](../learn/reading-a-module-face.md).
+SVF, Ladder, One-Pole, EQ, and Crossover draw their response curve on the tile, and Spectrum draws the spectrum it hears: how loud each frequency comes out. Drag the round handle to move the cutoff left and right and the resonance up and down, or select the face with Tab and use the arrow keys, which move it as the Cutoff and Resonance knobs do. A pink band shows how far a cable or a modulation moves the cutoff now. With the face focused, press **S** to hear its whole state in the status line, which a screen reader speaks. See [Reading a module face](../learn/reading-a-module-face.md).
+
+Other modules draw other faces. A number line (Add, Subtract, Divide, Clamp, Scale, Convert, and the constants) shows its inputs as arrows that walk along an axis to the output's dot; Divide also counts the times it guarded against zero or clipped, and a double-click or **Reset counts** in the inspector clears them. A phase ring (Phase, Clock, Transport, Euclidean Rhythm, and the phase tools) shows where in its cycle a phase is, with a white hand. When a module plays several voices, its face shows voice 1 and says so. When many faces move at once, a face may say **Simplified** until there is room to draw it in full.
 
 ## Follow modulation and open a sub-patch
 
