@@ -105,13 +105,13 @@ impl CanvasModel<'_> {
     /// so it is checked first, as `press` does: there a press drags depth,
     /// and the cursor says so (modulation.md, Arc drag).
     pub(super) fn hover_interaction(&self, state: &CanvasInput) -> Cursor {
-        if state.cursor.is_some_and(|point| self.resize_at(point).is_some()) {
+        if state.cursor.is_some_and(|point| self.resize_at(state, point).is_some()) {
             return Cursor::ResizeDiagonal;
         }
         let on_range = state
             .hover
             .zip(state.cursor)
-            .and_then(|(hit, world)| self.depth_drag_at(&hit, world));
+            .and_then(|(hit, world)| self.depth_drag_at(state, &hit, world));
         if let Some((module, widget, part)) = on_range {
             if matches!(self.widget_kind(module, widget), Some(WidgetViewKind::XyPad { .. })) {
                 return drag_cursor(&ValueDrag::xy_axis(

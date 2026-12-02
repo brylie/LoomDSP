@@ -5372,3 +5372,111 @@ fn command_minus_on_a_focused_control_zooms_and_types_nothing() {
     drive_away(&canvas, &mut state, &char_key('=', command()));
     assert_eq!(state.camera.zoom, zoom, "the field keeps Cmd+=");
 }
+
+/// A tile at the header-and-jacks step draws no control, so a press where
+/// one sits takes the tile: a drag there moves it and turns no hidden knob.
+/// The same press on the focused tile, which draws at Full, takes the
+/// knob (panels.md, Level of detail).
+#[test]
+fn far_out_a_press_on_a_hidden_control_takes_the_tile() {
+    let mut tile = module(2, 0.0);
+    tile.panel = panel();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let knob = scene.module(2).unwrap().widget_bounds(0).unwrap().center();
+    let press = |canvas: &CanvasModel<'_>| {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = 0.3;
+        let at = state.camera.to_screen(knob);
+        let hit = canvas.hit(&state, knob);
+        drive(canvas, &mut state, &click(PointerButton::Left), at);
+        (hit, state.interaction)
+    };
+    let (hit, interaction) = press(&CanvasModel::new(&scene, &none));
+    assert_eq!(hit, Hit::Module(2));
+    assert!(matches!(interaction, Interaction::Moving { .. }), "{interaction:?}");
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(2));
+    let (hit, interaction) = press(&focused);
+    assert_eq!(hit, Hit::Widget { module: 2, widget: 0 });
+    assert!(matches!(interaction, Interaction::Turning { .. }), "{interaction:?}");
+}
+
+/// The resize grip takes a press over its 24 px square in the tile's
+/// corner, but only where the tile itself would take it: a control in that
+/// corner keeps its press. The hit test runs first, then the grip.
+#[test]
+fn the_grip_takes_its_corner_but_not_a_control_there() {
+    let mut tile = module(2, 0.0);
+    tile.panel = PanelView {
+        width: 9,
+        height: 7,
+        widgets: vec![
+            widget(WidgetViewKind::Scope, 0),
+            WidgetView {
+                y: 5,
+                ..widget(WidgetViewKind::Toggle, 6)
+            },
+        ],
+    };
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let m = scene.module(2).unwrap();
+    let grip = crate::scene::grip_target(m).expect("a growable tile");
+    let toggle = m.widget_bounds(1).unwrap();
+    let both = grip
+        .intersection(toggle)
+        .expect("the toggle reaches into the grip's square");
+    let press = |world: Point| {
+        let mut state = CanvasInput::default();
+        let at = state.camera.to_screen(world);
+        drive(&canvas, &mut state, &click(PointerButton::Left), at);
+        state.interaction
+    };
+    let on_toggle = press(both.center());
+    assert!(!matches!(on_toggle, Interaction::Resizing { .. }), "{on_toggle:?}");
+    let corner = Point::new(grip.x + grip.width - 1.0, grip.y + grip.height - 1.0);
+    assert!(!toggle.contains(corner));
+    assert!(matches!(press(corner), Interaction::Resizing { .. }));
+}
+
+/// A knob's value ring and its depth ring take separate presses: over a
+/// grid of points round a modulated knob, each press inside the knob's
+/// cell starts exactly one drag, depth on the band from just outside the
+/// value ring to just past the depth ring, and value everywhere else
+/// (visual-system.md, Module anatomy).
+#[test]
+fn a_knobs_two_rings_take_separate_presses() {
+    let (scene, values) = modulated_scene();
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).values(&values);
+    let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    let centre = crate::controls::knob_centre(rect, &loom_style::DARK);
+    let knob = &loom_style::DARK.canvas.knob;
+    let band = knob.radius + knob.range_press_inside..=knob.range_press_outside + knob.range_radius;
+    let (mut depth, mut value) = (0, 0);
+    for i in -40..=40 {
+        for j in -40..=40 {
+            let world = Point::new(centre.x + i as f32 * 0.5, centre.y + j as f32 * 0.5);
+            if !rect.contains(world) {
+                continue;
+            }
+            let mut state = CanvasInput::default();
+            let at = state.camera.to_screen(world);
+            drive(&canvas, &mut state, &click(PointerButton::Left), at);
+            let distance = world.distance(centre);
+            match state.interaction {
+                Interaction::Depth { .. } => {
+                    depth += 1;
+                    assert!(band.contains(&distance), "depth at {distance}");
+                }
+                Interaction::Turning { .. } => {
+                    value += 1;
+                    assert!(!band.contains(&distance), "value at {distance}");
+                }
+                ref other => panic!("{other:?} at {distance}"),
+            }
+        }
+    }
+    assert!(depth > 0 && value > 0, "{depth} depth presses, {value} value presses");
+}

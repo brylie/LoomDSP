@@ -842,7 +842,7 @@ impl CanvasModel<'_> {
         now: Instant,
         out: &mut Reaction,
     ) {
-        if let Some(tile) = self.resize_at(world) {
+        if let Some(tile) = self.resize_at(state, world) {
             self.select_for_edit(tile.id, out);
             state.focus.clear();
             self.begin(
@@ -866,7 +866,7 @@ impl CanvasModel<'_> {
         state.focus_first = false;
         // The ring of a modulated knob reaches a little past the knob's
         // cell, so it is found before the hit test's answer is used.
-        if let Some((module, widget, part)) = self.depth_drag_at(&hit, world) {
+        if let Some((module, widget, part)) = self.depth_drag_at(state, &hit, world) {
             // The selection stays as it is: a selected source module is one
             // way the drag picks its assignment (modulation.md, Arc drag).
             let drag = self.depth_scale(module, widget, part, state.camera.zoom);

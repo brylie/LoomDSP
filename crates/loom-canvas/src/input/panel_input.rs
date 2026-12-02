@@ -66,42 +66,42 @@ impl CanvasModel<'_> {
         Some(&self.scene.module(module)?.panel.widgets.get(widget)?.kind)
     }
 
-    /// Finds the topmost growable tile whose bottom-right grip is under the pointer.
-    pub(super) fn resize_at(&self, point: Point) -> Option<&crate::scene::ModuleView> {
+    /// The growable tile whose resize grip a press at `point` takes: the
+    /// hit test runs first, and the grip takes only a press its own tile
+    /// would take, so a port row or a control in the grip's corner keeps
+    /// its press (`crate::scene::grip_target`).
+    pub(super) fn resize_at(&self, state: &CanvasInput, point: Point) -> Option<&crate::scene::ModuleView> {
+        let Hit::Module(id) = self.hit(state, point) else {
+            return None;
+        };
         self.scene
-            .modules()
-            .iter()
-            .rev()
-            .find(|tile| tile.bounds().contains(point))
-            .filter(|tile| {
-                let bounds = tile.bounds();
-                // The grip takes a press over a 24 px square in the tile's
-                // corner, larger than its mark (visual-system.md, Module
-                // anatomy, Pointer targets).
-                let side = crate::scene::TARGET;
-                tile.is_growable()
-                    && Rect::new(
-                        Point::new(bounds.x + bounds.width - side, bounds.y + bounds.height - side),
-                        Size::new(side, side),
-                    )
-                    .contains(point)
-            })
+            .module(id)
+            .filter(|tile| crate::scene::grip_target(tile).is_some_and(|grip| grip.contains(point)))
     }
 
     /// The modulated knob whose ring a press at `world` would grab to drag
     /// depth, given what the hit test found there. Not in MIDI learn mode.
     /// `press` and the hover cursor both ask this one method, so the cursor
     /// always tells the truth about the press (#198 was the two disagreeing).
-    pub(super) fn depth_drag_at(&self, hit: &Hit, world: Point) -> Option<(u32, usize, ControlPart)> {
+    pub(super) fn depth_drag_at(
+        &self,
+        state: &CanvasInput,
+        hit: &Hit,
+        world: Point,
+    ) -> Option<(u32, usize, ControlPart)> {
         if self.learn.is_some() || !matches!(hit, Hit::Widget { .. } | Hit::Module(_)) {
             return None;
         }
-        self.range_ring_at(world)
+        self.range_ring_at(state, world)
     }
 
-    /// The modulated knob whose range ring is under `world`, if any.
-    pub(super) fn range_ring_at(&self, world: Point) -> Option<(u32, usize, ControlPart)> {
+    /// The modulated knob whose range ring is under `world`, if any, on a
+    /// tile that draws its controls at its step.
+    pub(super) fn range_ring_at(&self, state: &CanvasInput, world: Point) -> Option<(u32, usize, ControlPart)> {
         let module = self.scene.modules().iter().rev().find(|m| m.bounds().contains(world))?;
+        if self.steps(state).of(module.id) == crate::Detail::HeaderAndJacks {
+            return None;
+        }
         (0..module.panel.widgets.len()).find_map(|w| Some((module.id, w, self.range_ring_part(module.id, w, world)?)))
     }
 

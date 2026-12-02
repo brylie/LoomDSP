@@ -477,8 +477,17 @@ impl<'a> CanvasModel<'a> {
 
     /// What the pointer hits, with cables at their actual rendered width.
     fn hit(&self, state: &CanvasInput, world: Point) -> Hit {
-        self.scene
-            .hit_at_scale(world, state.hit_radius(), state.camera.zoom * self.display_scale)
+        self.scene.hit_at_scale(
+            world,
+            state.hit_radius(),
+            state.camera.zoom * self.display_scale,
+            self.steps(state),
+        )
+    }
+
+    /// The step each tile draws at now: the zoom's, but the focused tile's.
+    pub(crate) fn steps(&self, state: &CanvasInput) -> Steps {
+        Steps::new(state.camera.zoom, state.full_tile(self))
     }
 
     /// Starts the canvas with this camera and focus instead of framing the

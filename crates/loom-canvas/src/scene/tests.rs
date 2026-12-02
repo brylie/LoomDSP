@@ -380,8 +380,14 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
     let to = scene.module(2).unwrap().input_position(0);
     let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 25.0);
     let radius = TILE_WIDTH * 0.25;
-    assert_eq!(scene.hit_at_scale(point, radius, 0.05), Hit::Cable(0));
-    assert_eq!(scene.hit_at_scale(point, radius, 0.1), Hit::Nothing);
+    assert_eq!(
+        scene.hit_at_scale(point, radius, 0.05, crate::Steps::default()),
+        Hit::Cable(0)
+    );
+    assert_eq!(
+        scene.hit_at_scale(point, radius, 0.1, crate::Steps::default()),
+        Hit::Nothing
+    );
 }
 
 #[test]
@@ -883,4 +889,73 @@ fn a_ports_row_is_its_target() {
         scene.hit(Point::new(m.width() * 0.5, HEADER * 0.5), PORT_HIT_RADIUS),
         Hit::Module(1)
     );
+}
+
+/// A tile drawn later covers the port rows of a tile under it: a press on
+/// the upper tile's header there takes that tile, not the row below. The
+/// part of a jack's disc outside its own tile stays a target.
+#[test]
+fn a_covered_port_row_takes_no_press() {
+    let scene = Scene::new(vec![module(1, 0.0, 0.0), module(2, 40.0, 30.0)], Vec::new());
+    assert_eq!(scene.hit(Point::new(60.0, 50.0), PORT_HIT_RADIUS), Hit::Module(2));
+    let input = PortRef {
+        module: 1,
+        output: false,
+        index: 0,
+    };
+    // Where nothing covers it, the row is the port's.
+    assert_eq!(
+        scene.hit(Point::new(20.0, HEADER + 5.0), PORT_HIT_RADIUS),
+        Hit::Port(input)
+    );
+    // Its jack's disc outside the tile, left of its edge.
+    assert_eq!(
+        scene.hit(Point::new(-5.0, HEADER + 13.0), PORT_HIT_RADIUS),
+        Hit::Port(input)
+    );
+}
+
+/// A badge's grown target, round its pill, gives way to every port but its
+/// own: a press there on the output above it takes that output, on its row
+/// and on its jack's disc, and a press on the badge's own output's disc
+/// takes the badge. The pill as drawn takes its own presses.
+#[test]
+fn a_badge_gives_way_to_the_output_above_it() {
+    let above = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let own = PortRef { index: 1, ..above };
+    // Outside the tile, the badge's target meets the disc of the output
+    // above: there the output takes the press.
+    let scene = Scene::new(vec![badged(1, Point::ORIGIN)], Vec::new());
+    let m = scene.module(1).unwrap();
+    let target = scene.badge_target(1, 1).unwrap();
+    let jack = m.output_position(0);
+    let on_disc = Point::new(target.x + 1.0, target.y + 1.0);
+    assert!(on_disc.distance(jack) < PORT_HIT_RADIUS, "{on_disc:?} {jack:?}");
+    assert_eq!(scene.hit(on_disc, PORT_HIT_RADIUS), Hit::Port(above));
+    assert_eq!(
+        scene.hit(scene.badge_bounds(1, 1).unwrap().center(), PORT_HIT_RADIUS),
+        Hit::Badge(own)
+    );
+    // Its own output's disc gives way to the badge.
+    let own_jack = m.output_position(1);
+    let near_own = Point::new(target.x + 1.0, target.y + target.height - 1.0);
+    assert!(near_own.distance(own_jack) < PORT_HIT_RADIUS && near_own.distance(jack) > PORT_HIT_RADIUS);
+    assert_eq!(scene.hit(near_own, PORT_HIT_RADIUS), Hit::Badge(own));
+    // Inside the tile, beside a close neighbour, the target meets the row
+    // of the output above: the row takes the press.
+    let left = badged(1, Point::ORIGIN);
+    let edge = left.bounds().x + left.bounds().width;
+    let scene = Scene::new(vec![left, badged(2, Point::new(edge + GRID, 0.0))], Vec::new());
+    let m = scene.module(1).unwrap();
+    let target = scene.badge_target(1, 1).unwrap();
+    let row = m.port_row(true, 0);
+    let pill = scene.badge_bounds(1, 1).unwrap();
+    let on_row = Point::new(target.x + 1.0, row.y + row.height - 1.0);
+    assert!(target.contains(on_row) && row.contains(on_row) && !pill.contains(on_row));
+    assert_eq!(scene.hit(on_row, PORT_HIT_RADIUS), Hit::Port(above));
+    assert_eq!(scene.hit(pill.center(), PORT_HIT_RADIUS), Hit::Badge(own));
 }

@@ -784,6 +784,22 @@ impl ModuleView {
 /// The least pointer target at 100% zoom, each way (WCAG 2.2, SC 2.5.8).
 pub const TARGET: f32 = loom_style::floors::HANDLE_TARGET;
 
+/// Where a press takes a growable tile's resize grip: a [`TARGET`] square
+/// in its bottom-right corner, larger than the grip's mark (visual-system.md,
+/// Module anatomy, Pointer targets). `None` for a tile that does not grow.
+/// A port row or a control in that corner keeps its press: the canvas asks
+/// the hit test first, and the grip takes only a press the tile itself
+/// would take.
+pub fn grip_target(module: &ModuleView) -> Option<Rect> {
+    let b = module.bounds();
+    module.is_growable().then(|| {
+        Rect::new(
+            Point::new(b.x + b.width - TARGET, b.y + b.height - TARGET),
+            Size::new(TARGET, TARGET),
+        )
+    })
+}
+
 /// `rect` grown about its centre to at least [`TARGET`] each way.
 pub fn at_least_target(rect: Rect) -> Rect {
     let grow = |size: f32| (TARGET - size).max(0.0) * 0.5;
@@ -1110,17 +1126,25 @@ impl Scene {
         self.modules.iter().map(ModuleView::bounds).reduce(|a, b| a.union(b))
     }
 
-    /// What is under a world point. Ports win over tiles, because they sit
-    /// on the tile edges. Tiles drawn later win over earlier ones.
+    /// What is under a world point, with every tile at Full. Ports win
+    /// over tiles, because they sit on the tile edges. Tiles drawn later win
+    /// over earlier ones.
     pub fn hit(&self, point: Point, port_radius: f32) -> Hit {
-        self.hit_at_scale(point, port_radius, 1.0)
+        self.hit_at_scale(point, port_radius, 1.0, crate::Steps::default())
     }
 
-    /// Hit-tests at the current number of physical pixels per world unit.
-    pub(crate) fn hit_at_scale(&self, point: Point, port_radius: f32, px_per_world: f32) -> Hit {
-        // Badges sit beside their own port. They win over that tile's ports,
-        // so a click on one never starts a cable. A tile moved on top of a
-        // badge keeps its ports: those win over the badge (#249).
+    /// Hit-tests at the current number of physical pixels per world unit,
+    /// with each tile at its step in `steps`: a tile at the header-and-jacks
+    /// step draws no control, so its panel takes no control's press and
+    /// moves the tile; its port rows stay targets at every step
+    /// (visual-system.md, Jacks; panels.md, Level of detail).
+    pub(crate) fn hit_at_scale(&self, point: Point, port_radius: f32, px_per_world: f32, steps: crate::Steps) -> Hit {
+        // Badges sit beside their own port. The pill as drawn wins over its
+        // own tile's ports, so a click on it never starts a cable, though
+        // an inside badge lies over the row of the output above. Its grown
+        // target, round the pill, wins only over its own output: there the
+        // other ports keep their presses. A port of another tile, moved on
+        // top of a badge, wins over it (#249).
         let badge = self.modules.iter().rev().find_map(|module| {
             (0..module.outputs.len()).find_map(|index| {
                 self.badge_target(module.id, index)
@@ -1132,14 +1156,23 @@ impl Scene {
                     })
             })
         });
+        let on_pill = badge
+            .and_then(|b| self.badge_bounds(b.module, b.index))
+            .is_some_and(|pill| pill.contains(point));
         let r2 = port_radius * port_radius;
         let near = |p: Point| {
             let d = point - p;
             d.x * d.x + d.y * d.y <= r2
         };
         let mut best: Option<(f32, PortRef)> = None;
-        for module in self.modules.iter().rev() {
+        for (at, module) in self.modules.iter().enumerate().rev() {
             let b = module.bounds();
+            // A tile drawn later covers this one's rows there; the part of a
+            // jack's disc outside its own tile stays a target.
+            let covered = self.modules[at + 1..]
+                .iter()
+                .any(|later| later.bounds().contains(point));
+            let inside = b.contains(point);
             // Quick reject: ports stick out of the tile by at most the radius.
             if point.x < b.x - port_radius
                 || point.x > b.x + b.width + port_radius
@@ -1172,7 +1205,9 @@ impl Scene {
             // A port takes a press on its row, or near its jack outside the
             // tile, at every zoom (visual-system.md, Jacks).
             for (p, port) in ports {
-                if near(p) || module.port_row(port.output, port.index).contains(point) {
+                let on_row = !covered && module.port_row(port.output, port.index).contains(point);
+                let on_disc = near(p) && (!covered || !inside);
+                if on_disc || on_row {
                     let d = point - p;
                     let dist = d.x * d.x + d.y * d.y;
                     if best.is_none_or(|(bd, _)| dist < bd) {
@@ -1182,7 +1217,9 @@ impl Scene {
             }
         }
         match (badge, best) {
-            (Some(badge), Some((_, port))) if port.module != badge.module => return Hit::Port(port),
+            (Some(badge), Some((_, port))) if port.module != badge.module || (!on_pill && port != badge) => {
+                return Hit::Port(port);
+            }
             (Some(badge), _) => return Hit::Badge(badge),
             (None, Some((_, port))) => return Hit::Port(port),
             (None, None) => {}
@@ -1190,8 +1227,11 @@ impl Scene {
         for module in self.modules.iter().rev() {
             if module.bounds().contains(point) {
                 // Controls take the press; lights and empty panel space
-                // belong to the tile, so dragging them moves it.
-                let control = (0..module.panel.widgets.len()).find(|&i| {
+                // belong to the tile, so dragging them moves it. A tile at
+                // the header-and-jacks step draws no control, so its panel
+                // is the tile's.
+                let drawn = steps.of(module.id) != crate::Detail::HeaderAndJacks;
+                let control = (0..module.panel.widgets.len()).filter(|_| drawn).find(|&i| {
                     module.panel.widgets[i].is_control() && module.widget_bounds(i).is_some_and(|b| b.contains(point))
                 });
                 return match control {

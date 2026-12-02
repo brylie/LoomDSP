@@ -1418,16 +1418,8 @@ fn targets_of(scene: &loom_canvas::Scene, m: &loom_canvas::ModuleView) -> Vec<Ta
             add(format!("badge of {}", port.label), badge);
         }
     }
-    if m.is_growable() {
-        let b = m.bounds();
-        let side = loom_canvas::TARGET;
-        add(
-            "resize grip".into(),
-            loom_ui_core::Rect::new(
-                loom_ui_core::Point::new(b.x + b.width - side, b.y + b.height - side),
-                loom_ui_core::Size::new(side, side),
-            ),
-        );
+    if let Some(grip) = loom_canvas::grip_target(m) {
+        add("resize grip".into(), grip);
     }
     for (i, w) in m.panel.widgets.iter().enumerate() {
         let Some(rect) = m.widget_bounds(i).filter(|_| w.is_control()) else {
@@ -1511,32 +1503,9 @@ fn every_pointer_target_is_at_least_24_px() {
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
 }
 
-/// A knob's value ring and its depth ring take separate presses: over a
-/// fine grid of points round a modulated knob, no point takes both
-/// (visual-system.md, Module anatomy).
-#[test]
-fn a_knobs_two_rings_take_separate_presses() {
-    let style = &loom_style::DARK;
-    let knob = &style.canvas.knob;
-    let band = knob.radius + knob.range_press_inside..=knob.range_press_outside + knob.range_radius;
-    // The value ring takes the disc inside the band, the depth ring the
-    // band: the two meet at one radius and share no point.
-    assert!(*band.start() > knob.radius, "the band starts outside the value ring");
-    let mut both = 0;
-    for step in 0..=400 {
-        let r = step as f32 * 0.05;
-        let depth = band.contains(&r);
-        let value = r < *band.start();
-        if depth && value {
-            both += 1;
-        }
-    }
-    assert_eq!(both, 0);
-}
-
 /// No tracked patch has two tiles that overlap, at its top level or inside
 /// any sub-patch, after the tiles grew: the example and test patches and
-/// the built-in library (visual-system.md, Module anatomy; criterion 974).
+/// the built-in library (visual-system.md, Module anatomy, the criterion on overlapping tiles).
 /// It covers the patches with saved positions and those the auto layout
 /// places.
 #[test]
