@@ -34,8 +34,9 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 ## Panel
 
-3 by 3 grid units.
+11 by 9 grid units.
 
+- Response curve face, with handles on **Cutoff** (`cutoff`)
 - Knob: **Cutoff** (`cutoff`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

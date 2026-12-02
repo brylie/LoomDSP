@@ -1718,3 +1718,45 @@ fn panic_with_a_full_command_queue_still_silences() {
         "silent from 10 ms after the press"
     );
 }
+
+/// The same run with reduced motion `on` or off: a held note on a patch
+/// with modulation, its displays on screen and live frames between steps,
+/// as the window would send them. Returns the tape.
+fn reduced_motion_run(on: bool) -> Vec<f32> {
+    use crate::preferences::ReducedMotion;
+    let mut run = Setup::new(
+        if on { "motion-on" } else { "motion-off" },
+        PatchFrom::Example("subtractive.ron"),
+    )
+    .start();
+    run.app.preferences(Prefs::ReducedMotion(if on {
+        ReducedMotion::On
+    } else {
+        ReducedMotion::Off
+    }));
+    assert_eq!(run.app.motion_reduced(), on);
+    let shown: Vec<u32> = run.app.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
+    let _ = run
+        .app
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(shown)));
+    run.hold();
+    for _ in 0..30 {
+        run.play(0.033);
+        let _ = run.app.send(Message::LiveFrame);
+    }
+    run.left()
+}
+
+/// Reduced motion changes what the canvas draws, never the sound: the same
+/// run gives a bit-identical tape with it on and off (module-faces.md,
+/// Reduced motion: it changes motion only).
+#[test]
+fn the_sound_is_the_same_with_reduced_motion_on_and_off() {
+    let (on, off) = (reduced_motion_run(true), reduced_motion_run(false));
+    assert!(peak(&on) > 0.0, "the note plays");
+    assert_eq!(on.len(), off.len());
+    assert!(
+        on.iter().zip(&off).all(|(a, b)| a.to_bits() == b.to_bits()),
+        "bit-identical"
+    );
+}

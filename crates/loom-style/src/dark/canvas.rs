@@ -3,7 +3,7 @@
 use super::{hex, hexa};
 use crate::{
     Badge, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map, ModulationLines,
-    Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TypedField,
+    Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
 };
 use loom_ui_core::{Color, Weight};
 
@@ -23,6 +23,13 @@ pub(crate) const CANVAS: Canvas = Canvas {
     assignment_off_alpha: 0.4,
     trace_bright_mix: 0.5,
     trace_dim_mix: 0.7,
+    trace: TraceLines {
+        width: 1.2,
+        min_px: 1.0,
+        inset: 2.0,
+        peak_width: 0.8,
+        xy_fadest: 0.15,
+    },
     grid_dot_spacing: 30.0,
     grid_dot_radius: 0.9,
     grid_dot_fade: 8.0,

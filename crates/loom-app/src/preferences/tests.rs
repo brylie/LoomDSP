@@ -12,6 +12,7 @@ fn a_full_file_reads_back() {
         output_safety: OutputSafety::Clean,
         show_activity: false,
         patch_map: MapMode::Always,
+        reduced_motion: ReducedMotion::On,
         audio: AudioPrefs {
             device: DeviceChoice::Named("MOTU M4".into()),
             input: InputChoice::Named("Microphone".into()),
@@ -36,6 +37,7 @@ fn a_full_file_reads_back() {
     output_safety: "clean",
     show_activity: false,
     patch_map: Always,
+    reduced_motion: On,
     audio: (
         device: Named("MOTU M4"),
         input: Named("Microphone"),
@@ -239,4 +241,50 @@ fn the_default_path_follows_each_os() {
         );
     }
     assert_eq!(path_for(Os::Windows, env(&[])), None);
+}
+
+/// Reduced motion reads back; a value the app does not know falls back to
+/// Follow system alone, with a note; and a file with none follows the
+/// system (preferences.md, Reduced motion).
+#[test]
+fn reduced_motion_reads_and_falls_back_to_follow_system() {
+    let (preferences, notes) = parse("(reduced_motion: Off)").unwrap();
+    assert_eq!(preferences.reduced_motion, ReducedMotion::Off);
+    assert!(notes.is_empty());
+    let (preferences, _) = parse("()").unwrap();
+    assert_eq!(preferences.reduced_motion, ReducedMotion::FollowSystem);
+    let (preferences, notes) = parse("(reduced_motion: Sometimes, patch_map: Hidden)").unwrap();
+    assert_eq!(preferences.reduced_motion, ReducedMotion::FollowSystem);
+    assert_eq!(
+        preferences.patch_map,
+        MapMode::Hidden,
+        "the other fields keep their values"
+    );
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("reduced_motion"), "{notes:?}");
+}
+
+/// On and Off are themselves; Follow system reduces for the system's
+/// Reduce and, while the first read is on its way, for Reading; it shows
+/// full motion for Allow and Unknown (preferences.md, How the app knows
+/// the system's setting).
+#[test]
+fn reduced_motion_resolves_with_the_system() {
+    use loom_ui::Motion;
+    for system in [Motion::Reduce, Motion::Allow, Motion::Unknown, Motion::Reading] {
+        assert!(ReducedMotion::On.resolve(system));
+        assert!(!ReducedMotion::Off.resolve(system));
+    }
+    assert!(ReducedMotion::FollowSystem.resolve(Motion::Reduce));
+    assert!(ReducedMotion::FollowSystem.resolve(Motion::Reading));
+    assert!(!ReducedMotion::FollowSystem.resolve(Motion::Allow));
+    assert!(!ReducedMotion::FollowSystem.resolve(Motion::Unknown));
+    assert_eq!(
+        ReducedMotion::FollowSystem.line(Motion::Unknown),
+        "Your system gives no setting, so full motion is shown. Choose On to reduce it."
+    );
+    assert_eq!(
+        ReducedMotion::FollowSystem.line(Motion::Reading),
+        "Reading your system's setting."
+    );
 }

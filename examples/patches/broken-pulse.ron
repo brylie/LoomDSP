@@ -26,7 +26,7 @@ Patch(
         PatchModule(id: 7, kind: "loom.filter.svf@1", params: {"cutoff": 245.0, "resonance": 0.48}, position: Some((165.0, 30.0))),
         PatchModule(id: 8, kind: "loom.level.amp@1", params: {"gain": 0.4}, position: Some((495.0, -30.0))),
         PatchModule(id: 9, kind: "loom.io.audio-out@1", position: Some((540.0, 345.0))),
-        PatchModule(id: 10, kind: "loom.display.meter@1", params: {"view": 1.0}, position: Some((120.0, 330.0))),
+        PatchModule(id: 10, kind: "loom.display.meter@1", params: {"view": 1.0}, position: Some((120.0, 360.0))),
     ],
     cables: [
         PatchCable(from: (1, "jump"), to: (3, "reset")),

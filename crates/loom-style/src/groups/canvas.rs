@@ -38,6 +38,9 @@ crate::group! {
         trace_bright_mix: Ratio,
         /// How far a scope's dim trace mixes from light off toward light on.
         trace_dim_mix: Ratio,
+        /// The lines of scopes, level histories, spectra, and XY scopes, and
+        /// of the curves on faces and shape previews.
+        trace: (TraceLines),
         /// The room between the grid's dots, in world units.
         grid_dot_spacing: Size,
         /// A grid dot's radius, in screen pixels at a display scale of 1.
@@ -605,5 +608,25 @@ crate::group! {
         radius: Radius,
         /// Its border: it only separates.
         border: Rule,
+    }
+}
+
+crate::group! {
+    /// The lines a live display draws (panels.md, Drawing the scope trace).
+    /// The inset is layout, read from `DARK` at compile time; the rest is
+    /// look.
+    pub struct TraceLines {
+        /// A trace's width, in world units: a line of data, not a mark, so
+        /// its kind is a size, under no mark floor.
+        width: Size,
+        /// The thinnest a trace is drawn, in physical pixels.
+        min_px: Size,
+        /// How far the trace sits inside its widget's rectangle.
+        inset: Spacing,
+        /// The width of the lighter second line: a level history's peak or a
+        /// spectrum's hold.
+        peak_width: Size,
+        /// How bright an XY scope's oldest point is, from 0 to 1.
+        xy_fadest: Ratio,
     }
 }

@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 
 /// The dependencies users of the crate get: the required ones, then the
 /// shell's.
-const ALLOWED: [&str; 15] = [
+const ALLOWED: [&str; 18] = [
     "dependencies.loom-ui-core.workspace",
     "dependencies.taffy.workspace",
     "dependencies.accesskit",
@@ -45,10 +45,26 @@ const ALLOWED: [&str; 15] = [
     "dependencies.arboard",
     "target.'cfg(target_os = \"linux\")'.dependencies.wl-clipboard-rs",
     "target.'cfg(target_os = \"linux\")'.dependencies.rustix",
+    "target.'cfg(target_os = \"linux\")'.dependencies.zbus",
+    "target.'cfg(target_os = \"macos\")'.dependencies.objc2-app-kit",
+    "target.'cfg(target_os = \"windows\")'.dependencies.windows-sys",
 ];
 
 /// The shell's dependencies, each optional and turned on only by `shell`.
-const SHELL_DEPENDENCIES: [&str; 4] = ["winit", "wgpu", "pollster", "accesskit_winit"];
+const SHELL_DEPENDENCIES: [&str; 7] = [
+    "winit",
+    "wgpu",
+    "pollster",
+    "accesskit_winit",
+    "objc2-app-kit",
+    "windows-sys",
+    "zbus",
+];
+
+/// The crates that read the system's motion setting, as code names them,
+/// which only the shell's `motion` files may (ui-layer.md, section 2, rule
+/// 12).
+const MOTION: [&str; 3] = ["objc2_app_kit", "windows_sys", "zbus"];
 
 /// The clipboard's dependencies, each optional and turned on only by
 /// `clipboard`: `arboard` everywhere, and on Linux the crates that read
@@ -254,6 +270,17 @@ fn the_style_definition_is_not_a_dependency() {
 fn only_the_clipboard_names_its_crates() {
     let (scanned, found) = scan(&CLIPBOARD, |path| {
         path != Path::new("clipboard.rs") && !path.starts_with("clipboard")
+    });
+    assert!(scanned >= 1, "the scan found the crate's files, not {scanned}");
+    assert_eq!(found, Vec::<String>::new());
+}
+
+/// Only the shell's motion read names the platform crates it reads the
+/// system's motion setting with.
+#[test]
+fn only_the_motion_read_names_its_crates() {
+    let (scanned, found) = scan(&MOTION, |path| {
+        path != Path::new("shell/motion.rs") && !path.starts_with("shell/motion")
     });
     assert!(scanned >= 1, "the scan found the crate's files, not {scanned}");
     assert_eq!(found, Vec::<String>::new());

@@ -19,6 +19,7 @@ fn plain(size: f32, line_height: f32) -> TextStyle {
         size,
         line_height,
         weight: Weight::Regular,
+        tabular: false,
     }
 }
 
@@ -45,6 +46,18 @@ fn weighted(run: TextRun<'_>, weight: Weight) -> TextRun<'_> {
     }
 }
 
+/// [`one_line`] in tabular figures, every digit one width, for a number
+/// that changes (module-faces.md, rule 8).
+fn tabular(run: TextRun<'_>) -> TextRun<'_> {
+    TextRun {
+        style: TextStyle {
+            tabular: true,
+            ..run.style
+        },
+        ..run
+    }
+}
+
 impl CanvasInput {
     /// Paints everything above the GPU shapes, back to front: tile text,
     /// then the open choice list, the open typed field, and hover text,
@@ -62,6 +75,245 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// Paints a tile's faces' words (module-faces.md): each response's name
+    /// at its feature, or the names as a legend at the right edge when two
+    /// would overlap; the readouts under the curve (G8); and, for a face
+    /// under its minimum size, its spoken line as text, cut from the end.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_face_text(
+        &self,
+        state: &CanvasInput,
+        module: &crate::scene::ModuleView,
+        values: &PanelValues,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn Painter,
+    ) {
+        let colour = self.style.canvas.port_label;
+        for (widget, view) in module.panel.widgets.iter().enumerate() {
+            let (Some(face), Some(rect)) = (view.face(), module.widget_bounds(widget)) else {
+                continue;
+            };
+            let Some(value) = values.get(module.id, widget).and_then(|v| v.face.as_ref()) else {
+                continue;
+            };
+            let layout = crate::face::FaceLayout::new(rect, face.readout_rows);
+            let inner = rect.expand(-crate::face::WELL_PADDING);
+            // A face that measures with nothing to show says so, rather than
+            // drawing an empty grid (module-faces.md, Spectrum's face).
+            let silent = self
+                .traces
+                .and_then(|traces| traces.get(module.id, widget))
+                .is_none_or(|trace| trace.points.is_empty());
+            if face.measured && layout.fits && silent {
+                painter.text(&one_line(
+                    crate::face::NO_SIGNAL,
+                    label_px,
+                    layout.plot.width * zoom,
+                    Align::Center,
+                    to_screen(layout.plot.center()),
+                    self.style.surfaces.text_dim,
+                    clip,
+                ));
+            }
+            if !layout.fits {
+                let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
+                for (row, line) in lines.iter().enumerate() {
+                    let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
+                    painter.text(&one_line(
+                        line,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Left,
+                        to_screen(Point::new(inner.x, y)),
+                        colour,
+                        clip,
+                    ));
+                }
+                continue;
+            }
+            for (text, anchor, align) in crate::face::name_places(&layout, &value.curves, &value.handles) {
+                // Every name gets a backing in the well's colour, so it
+                // never lies on a curve and keeps its contrast
+                // (module-faces.md, SVF's responses; SC 1.4.3).
+                let world = crate::face::name_box(text, anchor, align).expand(crate::face::LEGEND_PAD);
+                let at = to_screen(world.position());
+                painter.quad(Quad::filled(
+                    Rect::new(at, world.size() * zoom),
+                    self.style.surfaces.face_well,
+                    self.style.faces.well.radius * zoom * 0.5,
+                ));
+                painter.text(&one_line(
+                    text,
+                    label_px,
+                    inner.width * zoom,
+                    align,
+                    to_screen(anchor),
+                    colour,
+                    clip,
+                ));
+            }
+            if let Some(row) = layout.readouts {
+                let picked = state
+                    .focus
+                    .face_handle()
+                    .filter(|_| state.focus.control() == Some((module.id, widget)))
+                    .map(|face| face.handle)
+                    .or(match state.hover {
+                        Some(Hit::Handle {
+                            module: m,
+                            widget: w,
+                            handle,
+                        }) if (m, w) == (module.id, widget) => Some(handle),
+                        _ => None,
+                    });
+                let lines = crate::face::readouts(face, value, picked);
+                let height = crate::face::READOUT_ROW;
+                let space = crate::scene::text_width(" ", LABEL_SIZE);
+                for (n, axes) in lines.iter().enumerate() {
+                    let y = row.y + (n as f32 + 0.5) * height;
+                    // Each readout is its label, then its number in tabular
+                    // figures, right-aligned in a box as wide as its widest
+                    // value, so a number that changes keeps its place
+                    // (module-faces.md, rule 8).
+                    let pieces: Vec<(&str, &str, f32)> = axes
+                        .iter()
+                        .filter_map(|&a| {
+                            let (label, number) = value.readouts.get(a)?;
+                            let widest = crate::face::axis(face, a).map_or(number.as_str(), |axis| &axis.widest);
+                            let box_width = crate::scene::text_width(widest, LABEL_SIZE)
+                                .max(crate::scene::text_width(number, LABEL_SIZE));
+                            Some((label.as_str(), number.as_str(), box_width))
+                        })
+                        .collect();
+                    let gap = space * 3.0;
+                    let total: f32 = pieces
+                        .iter()
+                        .map(|(label, _, box_width)| crate::scene::text_width(label, LABEL_SIZE) + space + box_width)
+                        .sum::<f32>()
+                        + gap * pieces.len().saturating_sub(1) as f32;
+                    if total > row.width {
+                        // "…" only as a last resort: a built-in face has
+                        // room for every readout (module-faces.md, G8).
+                        let words: Vec<String> = pieces.iter().map(|(l, v, _)| format!("{l} {v}")).collect();
+                        let joined = words.join("   ");
+                        let words = crate::scene::fit_label(&joined, row.width, LABEL_SIZE);
+                        painter.text(&one_line(
+                            &words,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y)),
+                            colour,
+                            clip,
+                        ));
+                        continue;
+                    }
+                    let mut x = row.x;
+                    for (label, number, box_width) in pieces {
+                        let label_width = crate::scene::text_width(label, LABEL_SIZE);
+                        painter.text(&one_line(
+                            label,
+                            label_px,
+                            label_width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(x, y)),
+                            colour,
+                            clip,
+                        ));
+                        x += label_width + space + box_width;
+                        painter.text(&tabular(one_line(
+                            number,
+                            label_px,
+                            box_width * zoom,
+                            Align::Right,
+                            to_screen(Point::new(x, y)),
+                            colour,
+                            clip,
+                        )));
+                        x += gap;
+                    }
+                }
+            }
+        }
+    }
+
+    /// The marks in a display's bottom right corner: while motion is
+    /// reduced, each still snapshot's age, "1 s ago" (module-faces.md,
+    /// Reduced motion, The age label), and else "Simplified" on a face the
+    /// frame budget stepped down (rule 5). Each is in the dim text on a
+    /// backing of its area's own fill, so it keeps its contrast over a
+    /// trace.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_corner_marks(
+        &self,
+        state: &CanvasInput,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn Painter,
+    ) {
+        let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
+        let pad = crate::face::LEGEND_PAD;
+        for (widget, view) in module.panel.widgets.iter().enumerate() {
+            let text = if self.reduced_motion && view.is_snapshot() {
+                crate::Trace::SNAPSHOT_AGE
+            } else if view.face().is_some() && state.is_simplified(module.id, widget) {
+                crate::SIMPLIFIED
+            } else {
+                continue;
+            };
+            let Some(rect) = module.widget_bounds(widget).filter(|_| !view.hidden) else {
+                continue;
+            };
+            let width = crate::scene::text_width(text, LABEL_SIZE);
+            let (area, fill) = match view.face() {
+                Some(face) => (
+                    crate::face::FaceLayout::new(rect, face.readout_rows).plot,
+                    self.style.surfaces.face_well,
+                ),
+                None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),
+            };
+            let right = area.x + area.width - pad;
+            let middle = area.y + area.height - pad - height * 0.5;
+            let backing = Rect::new(
+                Point::new(right - width, middle - height * 0.5),
+                Size::new(width, height),
+            )
+            .expand(pad);
+            painter.quad(Quad::filled(
+                Rect::new(to_screen(backing.position()), backing.size() * zoom),
+                fill,
+                self.style.faces.well.radius * zoom * 0.5,
+            ));
+            painter.text(&one_line(
+                text,
+                label_px,
+                width * zoom,
+                Align::Right,
+                to_screen(Point::new(right, middle)),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// [`Self::paint_tile_text`], for a test that reads the paint list.
+    #[cfg(test)]
+    pub(crate) fn paint_tile_text_for_tests(
+        &self,
+        state: &CanvasInput,
+        values: &PanelValues,
+        bounds: Rect,
+        painter: &mut dyn Painter,
+    ) {
+        self.paint_tile_text(state, values, bounds, painter);
+    }
+
     /// Paints each tile's header icon before its name, in `icons.colour`,
     /// while the icon is at least `canvas.detail.icon` across on screen,
     /// whatever the title does: zoomed out, its shape is the last cue to a
@@ -227,6 +479,12 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            // A face's words are part of its Full picture; at Reduced it
+            // draws its main mark only (panel-widgets.md, rule 9).
+            if step == Detail::Full {
+                self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
+                self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
+            }
         }
 
         // Badge numbers usually sit outside their tile, so they are checked
@@ -464,14 +722,16 @@ impl CanvasModel<'_> {
         let Some(target) = state.hover_text.shown() else {
             return;
         };
-        let Some((label, hover, value, world)) = self.hover_content(target) else {
+        let Some((label, hover, value, world)) = self.hover_content(state, target) else {
             return;
         };
         // A port with a clock mark says which transport signal it follows
         // (panels.md, Clock mark on transport inputs).
         let follows = match target {
             HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) => None,
+            HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) | HoverTarget::Handle(..) => {
+                None
+            }
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted

@@ -104,6 +104,27 @@ pub enum WindowEvent {
     /// (ui-layer.md, section 2, rule 12). The patch and the audio carry on
     /// throughout; the app says so in its status line.
     Graphics(Graphics),
+    /// The system's motion setting, as the driver read it (ui-layer.md,
+    /// section 2, rule 12). The runtime stores it as it stores a resize.
+    Motion(Motion),
+}
+
+/// The system's reduced-motion setting, as a driver reads it (ui-layer.md,
+/// section 2, rule 12; preferences.md, Reduced motion).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Motion {
+    /// The system asks for reduced motion.
+    Reduce,
+    /// The system shows full motion.
+    Allow,
+    /// The system gives no setting, or the driver cannot read it: a
+    /// headless harness, a plugin's host window, or a read that failed.
+    #[default]
+    Unknown,
+    /// The first read is on its way, for at most 500 ms: only a driver
+    /// whose read can wait (the desktop portal on Linux) reports it, and
+    /// the app treats it as reduced, the safe side.
+    Reading,
 }
 
 /// What happened to the window's graphics device.
@@ -129,6 +150,8 @@ pub struct WindowState {
     /// How long one frame of its display lasts. A driver that knows the
     /// display's rate sets it; the rest keep [`WindowState::FRAME`].
     pub frame: Duration,
+    /// The system's motion setting, as the driver last reported it.
+    pub motion: Motion,
 }
 
 impl WindowState {
@@ -144,6 +167,7 @@ impl WindowState {
             scale: 1.0,
             focused: true,
             frame: Self::FRAME,
+            motion: Motion::Unknown,
         }
     }
 }

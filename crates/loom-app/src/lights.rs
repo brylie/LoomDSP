@@ -13,12 +13,20 @@
 //! values, because a read takes them (`docs/design/panels.md`, Lights for
 //! one-sample triggers). It sends while a light fades, then nothing.
 //!
+//! With reduced motion on (module-faces.md, Reduced motion), a trigger
+//! light holds at full for [`crate::motion::STEP`] with no fade, a
+//! light drawn at its brightness steps every 250 ms, and a face's read
+//! keeps the range of the last second's readings in a [`BandRing`], sent
+//! when a quarter second ends. Meters and readouts are the same either way.
+//!
 //! Which lights are on screen is a list the app sets after each update
 //! ([`Watch`]). The thread follows the list and keeps each light's state by
 //! light ([`Tracker`]), so a pan or zoom neither restarts it nor disturbs a
 //! light that stays (`docs/design/panels.md`, Redraw, A pan or zoom does not
 //! disturb a light).
 
+use crate::faces::BandRing;
+use crate::motion::{STEP, Stepped};
 use crate::watcher::{Outlet, Watched};
 use loom_core::{DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, Widget, WidgetKind};
 use std::collections::HashMap;
@@ -47,8 +55,43 @@ pub struct Entry {
     /// meter on a display value may read outside 0 to 1.
     pub range: Option<DisplayRange>,
     /// The range that says how the light writes its value, if it is a
-    /// readout (see [`readout`]).
+    /// readout (see [`readout`]), or a face's read.
     pub readout: Option<DisplayRange>,
+    /// True for a face's read, which keeps the range of its last second
+    /// while motion is reduced (module-faces.md, The band). A face's read
+    /// is compared as a readout is, so `readout` alone cannot tell it.
+    pub face: bool,
+    /// True while motion is reduced: the app sets it with the list, so a
+    /// change reaches the running thread at once.
+    pub reduced: bool,
+}
+
+/// What the light thread sends: every light on the list as drawn and, while
+/// motion is reduced, each face's range over the last second, by its read.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sent {
+    /// Every light on the list, as drawn.
+    pub values: Vec<(Light, f32)>,
+    /// Each face's lowest and highest reading over the last second, while
+    /// motion is reduced.
+    pub ranges: Vec<(Light, [f32; 2])>,
+}
+
+impl From<Vec<(Light, f32)>> for Sent {
+    fn from(values: Vec<(Light, f32)>) -> Self {
+        Self {
+            values,
+            ranges: Vec::new(),
+        }
+    }
+}
+
+impl std::ops::Deref for Sent {
+    type Target = [(Light, f32)];
+
+    fn deref(&self) -> &Self::Target {
+        &self.values
+    }
 }
 
 /// The lights on screen, with the reader of the engine whose table they
@@ -63,11 +106,12 @@ impl OnScreen {
     /// Reads every light once, as stored, with no thread: for `--frames`. A
     /// trigger light reads 1.0 if it fired since the last read, with no fade,
     /// so a trigger that fired during the run shows lit.
-    pub fn read(&self) -> Vec<(Light, f32)> {
+    pub fn read(&self) -> Sent {
         self.lights
             .iter()
             .map(|entry| (entry.light, self.reader.read(entry.source)))
-            .collect()
+            .collect::<Vec<_>>()
+            .into()
     }
 }
 
@@ -102,7 +146,15 @@ struct Kept {
     source: DisplaySource,
     /// The step last sent, if any.
     last: Option<i32>,
+    /// The face range last sent, if any.
+    last_range: Option<[f32; 2]>,
     fade: Fade,
+    /// A trigger light's hold, while motion is reduced.
+    lit: Held,
+    /// A brightness light's step, while motion is reduced.
+    stepped: Stepped,
+    /// A face read's last second, while motion is reduced.
+    ring: BandRing,
     hold: ReadoutHold,
 }
 
@@ -117,8 +169,8 @@ pub struct Tracker {
 /// What one read shows, when it differs from what was sent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Change {
-    /// Every light on the list, as drawn.
-    pub snapshot: Vec<(Light, f32)>,
+    /// Every light on the list, as drawn, and the faces' ranges.
+    pub snapshot: Sent,
     /// The step each one shows, in the same order.
     steps: Vec<Option<i32>>,
 }
@@ -136,38 +188,79 @@ impl Tracker {
         self.kept.retain(|light, kept| listed.get(light) == Some(&kept.source));
         let mut values = Vec::with_capacity(lights.len());
         let mut last = Vec::with_capacity(lights.len());
+        let mut ranges = Vec::new();
+        let mut range_moved = false;
         for (entry, &reading) in lights.iter().zip(readings) {
             let new = !self.kept.contains_key(&entry.light);
             let kept = self.kept.entry(entry.light).or_insert_with(|| Kept {
                 source: entry.source,
                 last: None,
+                last_range: None,
                 fade: Fade::default(),
+                lit: Held::default(),
+                stepped: Stepped::default(),
+                ring: BandRing::default(),
                 hold: ReadoutHold::default(),
             });
+            let reading = if new && entry.source.kind() == DisplayKind::Trigger {
+                0.0
+            } else {
+                reading
+            };
+            let brightness = entry.range.is_none() && entry.readout.is_none();
             let mut value = match entry.source.kind() {
-                DisplayKind::Trigger => kept.fade.brightness(if new { 0.0 } else { reading }, now),
+                DisplayKind::Trigger if entry.reduced => kept.lit.brightness(reading, now),
+                DisplayKind::Trigger => kept.fade.brightness(reading, now),
+                DisplayKind::Level if entry.reduced && brightness => kept.stepped.held(reading, now),
                 DisplayKind::Level => reading,
             };
-            if let Some(range) = &entry.readout {
+            // Full motion forgets the last second, so reduced motion turned
+            // on again starts a fresh one.
+            if !entry.reduced {
+                kept.ring = BandRing::default();
+                kept.last_range = None;
+            }
+            if entry.face && entry.reduced {
+                // The ring takes every read, before the readout hold thins
+                // them, and its range shows the last second's.
+                kept.ring.push(reading, now);
+                value = kept.stepped.held(reading, now);
+                if let Some(range) = kept.ring.range() {
+                    ranges.push((entry.light, range));
+                    range_moved |= kept.last_range != Some(range);
+                }
+            } else if let Some(range) = &entry.readout {
                 value = kept.hold.held(value, range, now);
             }
             values.push(value);
             last.push(kept.last);
         }
-        let ranges: Vec<_> = lights.iter().map(|entry| entry.range).collect();
+        let meters: Vec<_> = lights.iter().map(|entry| entry.range).collect();
         let readouts: Vec<_> = lights.iter().map(|entry| entry.readout).collect();
-        let steps = changed(&last, &values, &ranges, &readouts)?;
+        let steps = match changed(&last, &values, &meters, &readouts) {
+            Some(steps) => steps,
+            None if range_moved => last,
+            None => return None,
+        };
         Some(Change {
-            snapshot: lights.iter().map(|entry| entry.light).zip(values).collect(),
+            snapshot: Sent {
+                values: lights.iter().map(|entry| entry.light).zip(values).collect(),
+                ranges,
+            },
             steps,
         })
     }
 
     /// `change` reached the app: its steps are what the lights show now.
     pub fn sent(&mut self, change: &Change) {
-        for ((light, _), &step) in change.snapshot.iter().zip(&change.steps) {
+        for ((light, _), &step) in change.snapshot.values.iter().zip(&change.steps) {
             if let Some(kept) = self.kept.get_mut(light) {
                 kept.last = step;
+            }
+        }
+        for (light, range) in &change.snapshot.ranges {
+            if let Some(kept) = self.kept.get_mut(light) {
+                kept.last_range = Some(*range);
             }
         }
     }
@@ -231,6 +324,31 @@ impl Fade {
     }
 }
 
+/// A trigger light's hold while motion is reduced: lit at full when it
+/// fires, then dark [`STEP`] later with no fade, at any tempo. A fire within
+/// the hold keeps it lit (module-faces.md, Reduced motion).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Held {
+    lit_at: Option<Instant>,
+}
+
+impl Held {
+    /// Brightness at `now`, after a read of `reading`: 1 within [`STEP`]
+    /// of the last fire, else 0.
+    pub fn brightness(&mut self, reading: f32, now: Instant) -> f32 {
+        if reading > 0.0 {
+            self.lit_at = Some(now);
+        }
+        match self.lit_at {
+            Some(at) if now.saturating_duration_since(at) < STEP => 1.0,
+            _ => {
+                self.lit_at = None;
+                0.0
+            }
+        }
+    }
+}
+
 /// Brightness as drawn: 256 levels.
 pub fn level(value: f32) -> u8 {
     (value.clamp(0.0, 1.0) * 255.0).round() as u8
@@ -289,7 +407,7 @@ pub fn changed(
 /// turn goes: wait, check closed, read the table, compare, and send. It
 /// waits on the list for up to [`INTERVAL`], so a new list is read at once,
 /// and a dropped handle ends the thread at once.
-pub fn run(watch: &Watch, tx: Outlet<Vec<(Light, f32)>>) {
+pub fn run(watch: &Watch, tx: Outlet<Sent>) {
     let mut tracker = Tracker::default();
     // Nothing seen yet, so the first wait returns at once.
     let mut seen = None;

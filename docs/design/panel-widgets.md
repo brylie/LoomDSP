@@ -366,6 +366,7 @@ One signal against another: the first moves the trace left and right, the second
 - **Screen reader:** the label, and "XY scope of" the two input labels.
 - **Redraw:** every frame while on screen and the signal moves. A still or silent signal draws no frames.
 - **Reduced step:** the frame and a single point at the latest position.
+- **Reduced motion:** a still snapshot of the trace, refreshed at most once a second and labelled "1 s ago" ([module faces, Reduced motion](module-faces.md#reduced-motion)).
 - **Size:** 6 × 6 grid units, resizable with the tile ([panels](panels.md#resizable-tiles)). The frame, the cross, and the trace stay in the largest centred square of the widget. *Why:* both axes then have the same scale, so a circle stays a circle and `rotate` looks like 45 degrees. A stretched frame would draw a circle as an ellipse, which reads as a different phase.
 - **Explainer:** `docs/learn/reading-an-xy-scope.md` (phase, stereo width, and why a circle means a quarter cycle), written with the widget and linked from this section and the module's help.
 - **Acceptance criteria**, following the checklist in [Acceptance criteria](#acceptance-criteria): the registry refuses an XY scope bound to anything but two outputs of its own module; a sine on `x` and a quarter-cycle-later sine on `y` draw a circle (geometry test on the point list); the frame stays square on a grown tile; equal signals draw a diagonal and, with `rotate`, a vertical line; points outside `range` clamp to the edge and never wrap; two samples in a trace always come from the same block (paired-probe test); the widget is in `App::ui_snapshot`; the Reduced step draws the frame and one point; a silent or still signal draws no frames; the widget is on a test module from [#208](https://github.com/brylie/LoomDSP/issues/208).
@@ -380,7 +381,7 @@ How loud a signal has been over the last seconds ([#97](https://github.com/bryli
 - **Drawing:** the RMS level from −60 to 0 dB over a time window, newest at the right, as a filled shape; the peak as a lighter line above it. Colour is not the only signal: peak and RMS differ in fill (rule 8).
 - **Levels:** each column holds the true RMS and peak of its frames, with none of the meter's one-second fall. A tone that stops scrolls away, so the history reaches the floor after one full window. A stereo output uses the higher side in each column.
 - **Data:** the telemetry thread keeps the history, one column per 1/100 of the window, and places each reading by its frame stamp. A column with no reading shows the floor. A reading that is not finite is skipped. The thread wakes the UI when a column it would draw moves more than half a physical pixel. This avoids frames caused by rounding noise on a steady tone. A silent history draws no frames (rule 7). [Redraw rules](panels.md#drawing-the-scope-trace)
-- **Pointer:** a display (rule 1). **Reduced step:** the RMS shape only. **Starting size:** 9 × 6, growable, so it matches the meter's height beside it.
+- **Pointer:** a display (rule 1). **Reduced step:** the RMS shape only. **Reduced motion:** a still snapshot, refreshed at most once a second and labelled "1 s ago" ([module faces, Reduced motion](module-faces.md#reduced-motion)). **Starting size:** 9 × 6, growable, so it matches the meter's height beside it.
 - **Used by** the Level Meter (below).
 
 **Level Meter options** (settled; the module is in [panels](panels.md#level-meter-module)): `view`: 0 Meter (default), 1 Meter and history. `window`: 0 1 s, 1 5 s (default), 2 30 s. Both are choices, kept in the inspector. With history, the panel is 12 × 6, with the level history beside the meter. With Meter, the history's columns close up and the panel is 3 × 6 again. The tile widens in place, as one undo step with the parameter edit. It never moves a neighbour, so it can overlap one until the user moves it. A size the user saved is kept, so going back to Meter restores it. *Why an option and not a new module:* it is the same probe and the same job; the merge rule of ADR-0017 makes it one type with a setting.
@@ -398,6 +399,7 @@ The frequency content of a signal ([#109](https://github.com/brylie/LoomDSP/issu
 - **Columns:** 256, fixed on the telemetry thread, whatever the tile's width, so a resize needs no new analysis. A column takes the highest bin inside it. A low column can be narrower than a bin, and holds none. It is interpolated in dB between its two neighbouring bins, so the line stays continuous. The line stops at half the sample rate.
 - **Drawing:** one line, log frequency from 20 Hz to 20 kHz across, −90 to 0 dB up. Bins are reduced to one value per drawn column (the highest), so low and high frequencies read alike. After a peak, the line falls at 20 dB per second. *Why:* a raw spectrum flickers too fast to read.
 - **Tilt:** Flat, or +4.5 dB per octave around 1 kHz, so a full mix reads closer to level across the range. It changes only the drawing.
+- **Reduced motion:** a still snapshot, refreshed at most once a second and labelled "1 s ago" ([module faces, Reduced motion](module-faces.md#reduced-motion)).
 - **Hold:** an optional peak line that stays for 2 s, then falls at 20 dB per second.
 - **Data and redraw:** the thread wakes the UI when a column it would draw moves more than half a physical pixel, so a steady tone stops waking the UI once its line settles. A silent spectrum draws no frames (rule 7). [Redraw rules](panels.md#drawing-the-scope-trace)
 - **Pointer:** a display. **Full step:** a faint grid at 100 Hz, 1 kHz, and 10 kHz. **Reduced step:** the line only, no grid. **Starting size:** 9 × 5, growable.
@@ -490,7 +492,7 @@ A buffer drawn as its outline, with markers for where a module reads.
 
 ### Face
 
-**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947); ADR-0053). What each face draws, its spoken line, and its reduced-motion form are in [module faces](module-faces.md); this section is the widget.
+**Status:** Agreed at the M2.5 plan sign-off, 2026-11-30 ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947); ADR-0053). Implemented with #946 for the response curve: `WidgetKind::Face`, drawn by `loom-canvas/src/face.rs`. What each face draws, its spoken line, and its reduced-motion form are in [module faces](module-faces.md); this section is the widget.
 
 A face is a picture of what the module does with its settings and signals: one of the twelve archetypes of ADR-0053. It is a widget like the others (ADR-0013's one panel model): it sits on the panel's grid and fills its area, so a tile, a sub-patch's derived panel, and later a front panel show it with no second system.
 
@@ -564,7 +566,7 @@ Every widget is done when this checklist passes for it, written as tests as for 
 - [ ] Keyboard use reaches every part, with a visible focus ring (rule 4, NFR-UX-01).
 - [ ] Modulation shows as rule 3 says, tested on the geometry.
 - [ ] The UI snapshot (`App::ui_snapshot`) reports the widget, its value as text, and its world place, so the control channel can find it.
-- [ ] The level-of-detail steps follow rule 9. For the widgets that exist, Implemented with #945 (`text_too_small_to_read_is_not_painted`, `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`); a face's steps come with #946, which ticks this line.
+- [x] The level-of-detail steps follow rule 9. For the widgets that exist, Implemented with #945 (`text_too_small_to_read_is_not_painted`, `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`); a face's steps with #946 (`a_face_at_reduced_draws_its_main_mark_only`, `a_handle_at_reduced_takes_no_press`).
 - [ ] Nothing redraws while nothing it shows changes (rule 7).
 - [ ] The test modules from [#208](https://github.com/brylie/LoomDSP/issues/208) gain the widget.
 
@@ -581,7 +583,7 @@ Widget-specific checks:
 | Readout, meter on a display value | Text uses the display value's unit; the meter follows the display value at rule 7's rate. |
 | Level history | A tone that stops shows RMS falling to the floor over the window; a silent input sends the UI nothing; a steady tone stops sending once settled. |
 | Spectrum | A 1 kHz sine peaks in the column holding 1 kHz, within one bin; hold keeps the peak for 2 s; a silent input sends the UI nothing; a steady tone stops sending once settled; one sample that is not finite does not spoil the line. |
-| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated. |
+| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated, and with reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion)). |
 | Step grid | Rows, ring, and keys layouts give the same cell for the same key presses; ring and keys are refused on value lanes; Alt-drag draws values. |
 | Waveform | The outline is built once per buffer change; markers set their parameters; frames draw the strip and the current frame. |
 | Larger view | Opens from the corner mark, Ctrl+Enter, and (waveform) double-click; edits in it show on the tile at once; Escape closes it. |

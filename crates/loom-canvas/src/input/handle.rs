@@ -248,6 +248,13 @@ impl CanvasModel<'_> {
                                 // the inspector follows.
                                 self.select_for_edit(module, out);
                                 state.focus.set(module, widget, true);
+                                // A Focus on a handle's slider picks the
+                                // handle inside its face.
+                                if let Some(handle) = self.focus_handle {
+                                    state
+                                        .focus
+                                        .set_face_handle(Some(super::focus::FaceFocus { handle, grab: false }));
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;
@@ -540,6 +547,12 @@ impl CanvasModel<'_> {
                             self.emit(out, event);
                         }
                     }
+                    Interaction::Handle { module, last, axes, .. } => {
+                        let moved = screen - *last;
+                        *last = screen;
+                        let module = *module;
+                        self.drag_handle(module, axes, moved, state.modifiers.shift, out);
+                    }
                     Interaction::Pad {
                         module,
                         widget,
@@ -648,6 +661,7 @@ impl CanvasModel<'_> {
                         | Interaction::Resizing { .. }
                         | Interaction::Turning { .. }
                         | Interaction::Pad { .. }
+                        | Interaction::Handle { .. }
                         | Interaction::Range { .. }
                         | Interaction::Wiring { .. }
                         | Interaction::Depth { .. }
@@ -767,6 +781,7 @@ impl CanvasModel<'_> {
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
                     | Interaction::Pad { .. }
+                    | Interaction::Handle { .. }
                     | Interaction::Range { .. }
                     | Interaction::Depth { .. } => {}
                 }
@@ -883,10 +898,13 @@ impl CanvasModel<'_> {
             );
             return;
         }
-        if !matches!(hit, Hit::Widget { .. }) {
+        if !matches!(hit, Hit::Widget { .. } | Hit::Handle { .. }) {
             state.focus.clear();
         }
         match hit {
+            Hit::Handle { module, widget, handle } => {
+                self.press_handle(state, (module, widget, handle), screen, now, out);
+            }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
                     && self.is_control(module, widget)
@@ -1194,9 +1212,24 @@ impl CanvasModel<'_> {
     }
 
     fn frame(&self, state: &mut CanvasInput, size: Size) {
-        if let Some(world) = self.scene.bounds() {
-            state.camera.frame_readable(world, size, READABLE_ZOOM);
+        let Some(world) = self.scene.bounds() else {
+            return;
+        };
+        if let Some((zoom, centre)) = self.opening {
+            let zoom = zoom
+                .unwrap_or(self.style.detail_zooms().full)
+                .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
+            let centre = centre.unwrap_or(world.center());
+            state.camera = Camera {
+                origin: Point::new(
+                    centre.x - size.width / (2.0 * zoom),
+                    centre.y - size.height / (2.0 * zoom),
+                ),
+                zoom,
+            };
+            return;
         }
+        state.camera.frame_readable(world, size, READABLE_ZOOM);
     }
 
     /// Opens the menu of the tile the keys are on, at the tile's top-left

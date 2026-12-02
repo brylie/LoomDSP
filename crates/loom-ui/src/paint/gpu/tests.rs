@@ -19,6 +19,7 @@ fn run(text: &str, at: Point) -> TextRun<'_> {
             size: 12.0,
             line_height: 1.2,
             weight: Weight::Regular,
+            tabular: false,
         },
         wrap: false,
         colour: Color::WHITE,
@@ -161,6 +162,7 @@ fn big(text: &str, at: Point) -> TextRun<'_> {
             size: 24.0,
             line_height: 1.2,
             weight: Weight::Regular,
+            tabular: false,
         },
         bounds: Size::new(300.0, 40.0),
         ..run(text, at)
@@ -294,6 +296,7 @@ fn a_panel_draws_its_box_border_text_and_clip_on_the_gpu() {
         size: 24.0,
         line_height: 1.2,
         weight: Weight::Regular,
+        tabular: false,
     };
     let fill = Color::rgb(1.0, 0.0, 0.0);
     let border = Color::rgb(0.0, 0.0, 1.0);

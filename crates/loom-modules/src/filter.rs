@@ -4,12 +4,49 @@ use crate::cached::Cached;
 use crate::mix::stereo_port;
 use loom_core::signal::pitch;
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::{crossover, ladder, one_pole, svf};
 use loom_rt::Smoothed;
+
+/// The cutoff a filter used on its last sample, voice 1, after its cutoff
+/// input and every assignment: what a response curve's band reads
+/// (module-faces.md, The band). It is the same at any block size, because it
+/// is one sample's value.
+const fn cutoff_display(max: f32) -> DisplaySpec {
+    DisplaySpec {
+        name: "cutoff",
+        label: "Cutoff",
+        description: "The cutoff the filter uses now, after its cutoff input and assignments.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max,
+            unit: "Hz",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+    }
+}
+
+/// A filter face's dB axis, bottom and top: room for a resonant peak above
+/// 0 dB and four octaves of a 12 dB slope below (module-faces.md; navigator,
+/// 2026-12-02, Q5).
+const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
+
+/// The grid rows a response curve face takes on a filter's panel: its curve
+/// and one row of readouts under it (module-faces.md, A face on a tile).
+const FACE_ROWS: u8 = 6;
+
+/// The rows of a face whose two handle parameters take a readout row
+/// each, as SVF's and Ladder's do at 11 units (G8).
+const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
+
+/// A filter face's width: the tile's own minimum, 11 units, so it grows no
+/// tile and has room for its readouts.
+const FACE_COLUMNS: u8 = 11;
 
 /// `loom.filter.svf`: state variable filter with lowpass, bandpass,
 /// highpass, and notch outputs.
@@ -106,13 +143,70 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
     // Eight units wide with the knobs centred: the gutters give the
     // Resonance caption and the Bandpass and Highpass labels room (#455).
-    panel: Panel::new(8, 3, &[Widget::knob(1, 0, "cutoff"), Widget::knob(4, 0, "resonance")]),
-    displays: &[],
+    panel: Panel::new(
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 3,
+        &[
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &SVF_FACE),
+            Widget::knob(2, TWO_READOUT_ROWS, "cutoff"),
+            Widget::knob(6, TWO_READOUT_ROWS, "resonance"),
+        ],
+    ),
+    displays: &[cutoff_display(24_000.0)],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
+
+/// SVF's face: the response of each output, with one handle for the cutoff
+/// and the resonance (module-faces.md, The response curve's handle).
+static SVF_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::both("cutoff", "resonance")],
+    reads: &["cutoff"],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["lowpass", "bandpass", "highpass", "notch"],
+        magnitude: svf_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
+    },
+};
+
+/// SVF's damping for a resonance: 0 to 1 maps to `k` = 2 to 0.02, a Q from
+/// 0.5 to 50.
+fn svf_damping(resonance: f32) -> f32 {
+    2.0 - 1.98 * resonance
+}
+
+/// The magnitude of SVF's response `response`, in output order, for the
+/// face: the cutoff and resonance knobs' values, as the module uses them.
+fn svf_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    const RESPONSES: [svf::Response; 4] = [
+        svf::Response::Low,
+        svf::Response::Band,
+        svf::Response::High,
+        svf::Response::Notch,
+    ];
+    let (Some(&cutoff), Some(&resonance), Some(&response)) = (
+        params.get(Svf::CUTOFF),
+        params.get(Svf::RESONANCE),
+        RESPONSES.get(response),
+    ) else {
+        return f32::NAN;
+    };
+    // As the module does: a NaN cutoff is 1 kHz, and the rest is clamped.
+    let cutoff = if cutoff.is_nan() { 1_000.0 } else { cutoff }.clamp(5.0, sample_rate * 0.49);
+    let resonance = if resonance.is_nan() { 0.0 } else { resonance };
+    svf::magnitude_db(
+        response,
+        cutoff,
+        svf_damping(resonance.clamp(0.0, 1.0)),
+        at_hz,
+        sample_rate,
+    )
+}
 
 #[derive(Clone)]
 struct Svf {
@@ -120,6 +214,8 @@ struct Svf {
     cutoff: Smoothed,
     resonance: Smoothed,
     filter: svf::Svf,
+    /// The cutoff the last sample used, in Hz: the `cutoff` display value.
+    used_cutoff: f32,
 }
 
 impl Svf {
@@ -142,6 +238,7 @@ impl Svf {
                 SVF.params[Self::RESONANCE].options.smooth_seconds,
             ),
             filter: svf::Svf::new(),
+            used_cutoff: SVF.params[Self::CUTOFF].default,
         }
     }
 }
@@ -168,8 +265,8 @@ impl Module for Svf {
             // Infinity is clamped as usual.
             let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(5.0, nyquist_limit);
             let resonance = resonance_param.at_or(i, self.resonance.tick());
-            // Resonance 0..1 maps to damping k = 2..0.02 (Q from 0.5 to 50).
-            let coefficients = svf::Coefficients::new(cutoff_hz, 2.0 - 1.98 * resonance, self.sample_rate);
+            let coefficients = svf::Coefficients::new(cutoff_hz, svf_damping(resonance), self.sample_rate);
+            self.used_cutoff = cutoff_hz;
 
             let x = input[i];
             let x = loom_dsp::guard(x);
@@ -189,6 +286,11 @@ impl Module for Svf {
         }
     }
 
+    /// The cutoff the last sample used (module-faces.md, The band).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used_cutoff;
+    }
+
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             // The cutoff glides in pitch. The engine glides in the knob's
@@ -206,6 +308,7 @@ impl Module for Svf {
         let (cutoff, resonance) = (self.cutoff.target(), self.resonance.target());
         self.cutoff.reset(cutoff);
         self.resonance.reset(resonance);
+        self.used_cutoff = pitch::to_hz(cutoff);
     }
 }
 
@@ -271,13 +374,44 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     .logarithmic()
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "cutoff")]),
-    displays: &[],
+    panel: Panel::new(
+        FACE_COLUMNS,
+        FACE_ROWS + 3,
+        &[
+            Widget::face(0, 0, FACE_COLUMNS, FACE_ROWS, &ONEPOLE_FACE),
+            Widget::knob(4, FACE_ROWS, "cutoff"),
+        ],
+    ),
+    displays: &[cutoff_display(24_000.0)],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
     }],
 };
+
+/// One-Pole's face: its two responses, with one handle for the cutoff.
+static ONEPOLE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::along("cutoff")],
+    reads: &["cutoff"],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["lowpass", "highpass"],
+        magnitude: onepole_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
+    },
+};
+
+/// The magnitude of One-Pole's response `response`, in output order.
+fn onepole_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    const RESPONSES: [one_pole::Response; 2] = [one_pole::Response::Low, one_pole::Response::High];
+    let (Some(&cutoff), Some(&response)) = (params.get(OnePole::CUTOFF), RESPONSES.get(response)) else {
+        return f32::NAN;
+    };
+    let cutoff = if cutoff.is_nan() { 1_000.0 } else { cutoff };
+    one_pole::magnitude_db(response, cutoff.clamp(0.5, sample_rate * 0.49), at_hz, sample_rate)
+}
 
 /// State for `loom.filter.onepole`: the smoothed cutoff and the filter.
 #[derive(Clone)]
@@ -286,6 +420,8 @@ struct OnePole {
     /// The cutoff in pitch units, smoothed over 10 ms.
     cutoff: Smoothed,
     filter: one_pole::OnePole,
+    /// The cutoff the last sample used, in Hz: the `cutoff` display value.
+    used_cutoff: f32,
 }
 
 impl OnePole {
@@ -301,6 +437,7 @@ impl OnePole {
                 ONEPOLE.params[Self::CUTOFF].options.smooth_seconds,
             ),
             filter: one_pole::OnePole::new(),
+            used_cutoff: ONEPOLE.params[Self::CUTOFF].default,
         }
     }
 }
@@ -325,6 +462,7 @@ impl Module for OnePole {
             // cutoff for that frame instead. Infinity is clamped as usual.
             let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(0.5, nyquist_limit);
             let coefficients = one_pole::Coefficients::new(cutoff_hz, self.sample_rate);
+            self.used_cutoff = cutoff_hz;
             let x = input[i];
             let x = loom_dsp::guard(x);
             let outputs = self.filter.tick(x, coefficients);
@@ -337,6 +475,11 @@ impl Module for OnePole {
         if index == Self::CUTOFF {
             self.cutoff.set_target(pitch::from_hz(value));
         }
+    }
+
+    /// The cutoff the last sample used (module-faces.md, The band).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used_cutoff;
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
@@ -353,6 +496,7 @@ impl Module for OnePole {
         self.filter.reset();
         let cutoff = self.cutoff.target();
         self.cutoff.reset(cutoff);
+        self.used_cutoff = pitch::to_hz(cutoff);
     }
 }
 
@@ -449,45 +593,54 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
     panel: Panel::new(
-        11,
-        10,
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 5,
         &[
-            Widget::shape(0, 0, 11, "out", "Response", |params, x, _| ladder_preview(params, x)),
-            Widget::segmented(0, 5, 11, "slope"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
+            Widget::segmented(0, TWO_READOUT_ROWS, FACE_COLUMNS, "slope"),
             // One unit apart, so "Resonance" fits between its neighbours.
-            Widget::knob(0, 7, "cutoff"),
-            Widget::knob(4, 7, "resonance"),
-            Widget::knob(8, 7, "drive"),
+            Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
+            Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
+            Widget::knob(8, TWO_READOUT_ROWS + 2, "drive"),
         ],
     ),
-    displays: &[],
+    displays: &[cutoff_display(24_000.0)],
     roles: &[FillsRole::of(&roles::FILTER)],
 };
 
-/// The ladder's small-signal response for the tile. The horizontal axis is
-/// logarithmic frequency from 20 Hz to 20 kHz. The closed-loop transfer is
-/// `1 / ((1 + j f/fc)^N + k)` (docs/learn/ladder-filter.md). Drive and
-/// nonlinear saturation depend on the input, so this remains schematic.
-fn ladder_preview(params: &[f32], x: f32) -> f32 {
-    if params.len() != LADDER.params.len() {
-        return 0.0;
-    }
-    let (cutoff, resonance, slope) = (params[Ladder::CUTOFF], params[Ladder::RESONANCE], params[Ladder::SLOPE]);
-    let frequency = 20.0 * 1000.0_f32.powf(x.clamp(0.0, 1.0));
-    let ratio = frequency / cutoff.max(20.0);
-    let slope = slope_from(slope);
-    let mut real = 1.0;
-    let mut imaginary = 0.0;
-    for _ in 0..slope.stages() {
-        (real, imaginary) = (real - imaginary * ratio, imaginary + real * ratio);
-    }
-    let feedback = resonance.clamp(0.0, 1.0) * slope.feedback_limit();
-    let magnitude = 1.0 / ((real + feedback).powi(2) + imaginary.powi(2)).sqrt();
-    ((20.0 * magnitude.log10() + 60.0) / 72.0).clamp(0.0, 1.0)
-}
+/// Ladder's face: its small-signal response at the knobs' slope, with one
+/// handle for the cutoff and the resonance.
+static LADDER_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::both("cutoff", "resonance")],
+    reads: &["cutoff"],
+    mode: Some("slope"),
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        magnitude: ladder_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
+    },
+};
 
-#[cfg(test)]
-mod preview_tests;
+/// The ladder's response to a quiet input, for the face: the cutoff,
+/// resonance, drive, and slope knobs' values as the module uses them. The
+/// saturation depends on the input's level, so a loud input bends it
+/// (docs/learn/ladder-filter.md).
+fn ladder_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    if response != 0 || params.len() != LADDER.params.len() {
+        return f32::NAN;
+    }
+    let slope = slope_from(params[Ladder::SLOPE]);
+    let cutoff = params[Ladder::CUTOFF];
+    let settings = ladder::Settings {
+        cutoff_hz: if cutoff.is_nan() { 1_000.0 } else { cutoff }.clamp(5.0, sample_rate * 0.45),
+        feedback: params[Ladder::RESONANCE].clamp(0.0, 1.0) * slope.feedback_limit(),
+        input_gain: LADDER_MAX_DRIVE.powf(params[Ladder::DRIVE].clamp(0.0, 1.0)),
+        sample_rate,
+    };
+    ladder::magnitude_db(slope, settings, at_hz)
+}
 
 /// The slope a knob or a modulated value selects. Rounds to the nearest of 0,
 /// 1, and 2, and NaN gives 0.
@@ -513,6 +666,8 @@ struct Ladder {
     /// The knob's slope. Modulation counts for one frame only.
     slope: ladder::Slope,
     filter: ladder::Ladder,
+    /// The cutoff the last sample used, in Hz: the `cutoff` display value.
+    used_cutoff: f32,
 }
 
 impl Ladder {
@@ -535,6 +690,7 @@ impl Ladder {
             drive: Smoothed::new(0.0, config.sample_rate, params[Self::DRIVE].options.smooth_seconds),
             slope: ladder::Slope::Db24,
             filter: ladder::Ladder::new(config.sample_rate),
+            used_cutoff: params[Self::CUTOFF].default,
         }
     }
 }
@@ -560,6 +716,7 @@ impl Module for Ladder {
             let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i]);
             // `clamp` passes NaN through. Use a safe cutoff for that frame.
             let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(5.0, nyquist_limit);
+            self.used_cutoff = cutoff_hz;
             let resonance = resonance_param.at_or(i, self.resonance.tick()).clamp(0.0, 1.0);
             let drive = drive_param.at_or(i, self.drive.tick()).clamp(0.0, 1.0);
             let slope = slope_param.map_or(i, self.slope, slope_from);
@@ -597,6 +754,11 @@ impl Module for Ladder {
         }
     }
 
+    /// The cutoff the last sample used (module-faces.md, The band).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used_cutoff;
+    }
+
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
@@ -613,6 +775,7 @@ impl Module for Ladder {
         self.resonance.reset(self.resonance.target());
         self.drive.reset(self.drive.target());
         self.filter.reset(self.slope);
+        self.used_cutoff = pitch::to_hz(self.cutoff.target());
     }
 }
 
@@ -688,17 +851,58 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
-        6,
-        5,
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 5,
         &[
-            Widget::segmented(0, 0, 6, "bands"),
-            Widget::knob(0, 2, "low_split"),
-            Widget::knob(3, 2, "high_split"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &CROSSOVER_FACE),
+            Widget::segmented(2, TWO_READOUT_ROWS, 6, "bands"),
+            Widget::knob(2, TWO_READOUT_ROWS + 2, "low_split"),
+            Widget::knob(6, TWO_READOUT_ROWS + 2, "high_split"),
         ],
     ),
     displays: &[],
     roles: &[],
 };
+
+/// Crossover's face: each band's response, with a handle for each split.
+/// With two bands the mid band is silent and the High split knob hidden, so
+/// the face draws two bands and no High split handle (module-faces.md,
+/// Modes).
+static CROSSOVER_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::along("low_split"), Handle::along("high_split")],
+    reads: &[],
+    mode: Some("bands"),
+    draws: FaceDraw::ResponseCurve {
+        responses: &["low", "mid", "high"],
+        magnitude: crossover_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: true,
+    },
+};
+
+/// The magnitude of Crossover's band `response`, in output order, at the
+/// knobs' band count. NaN for the mid band with two bands, which is silent
+/// and not drawn.
+fn crossover_magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    if params.len() != CROSSOVER.params.len() {
+        return f32::NAN;
+    }
+    let three = params[Crossover::BANDS] >= 0.5;
+    let band = match (response, three) {
+        (0, true) => crossover::Band::Low,
+        (0, false) => crossover::Band::Lower,
+        (1, true) => crossover::Band::Mid,
+        (2, true) => crossover::Band::High,
+        (2, false) => crossover::Band::Upper,
+        _ => return f32::NAN,
+    };
+    let top = sample_rate * 0.49;
+    let hz = |value: f32, fallback: f32| if value.is_nan() { fallback } else { value }.clamp(1.0, top);
+    let low = hz(params[Crossover::LOW_SPLIT], 200.0);
+    let high = hz(params[Crossover::HIGH_SPLIT], 2_000.0);
+    crossover::magnitude_db(band, low, high, at_hz, sample_rate)
+}
 
 /// State for `loom.filter.crossover`.
 #[derive(Clone)]

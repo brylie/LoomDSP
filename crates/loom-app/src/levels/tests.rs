@@ -1445,7 +1445,7 @@ fn a_mapping_row_says_its_range_is_a_share_of_the_exposed_range() {
     };
     app.session.controller.map_midi(control, svf, cutoff).unwrap();
     app.commit();
-    let note = "Low and High are a share of 200.0 Hz to 2000 Hz, the range exposed on Filter.";
+    let note = "Low and High are a share of 200 Hz to 2.0 kHz, the range exposed on Filter.";
     let inner = inspector_text(&mut app, svf.0);
     assert!(inner.contains(note), "the inner row: {inner}");
     let surface = inspector_text(&mut app, 2);

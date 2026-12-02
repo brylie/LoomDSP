@@ -61,7 +61,8 @@ fn a_disabled_button_says_why() {
     app.commit();
     let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::SetControl {
         module,
-        widget: 0,
+        // The Cutoff knob: the face is widget 0.
+        widget: 1,
         position: 0.25,
         part: loom_canvas::ControlPart::Main,
     }));

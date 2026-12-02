@@ -568,7 +568,7 @@ impl App {
             return Some(row.value);
         }
         let node = self.session.controller.graph().node(ModuleId(module))?;
-        Some(crate::param::format(&node.spec(index)?, *node.params.get(index)?))
+        Some(crate::param::format_exact(&node.spec(index)?, *node.params.get(index)?))
     }
 
     /// The part of this parameter's value field, as the inspector shows it,

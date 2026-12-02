@@ -49,3 +49,27 @@ fn reset_clears_the_state() {
     filter.reset();
     assert_eq!(filter, OnePole::new());
 }
+
+/// [`magnitude_db`] gives what a sine measures through the filter, within
+/// 0.05 dB, and the low-pass is 3 dB down at the cutoff.
+#[test]
+fn magnitude_db_is_what_the_filter_measures() {
+    for cutoff in [5.0, 1_000.0, 12_000.0] {
+        let coefficients = Coefficients::new(cutoff, RATE);
+        for hz in [20.0, 300.0, 1_000.0, 4_000.0, 18_000.0] {
+            for (response, pick) in [
+                (Response::Low, (|o: Outputs| o.low) as fn(Outputs) -> f32),
+                (Response::High, |o: Outputs| o.high),
+            ] {
+                let mut filter = OnePole::new();
+                let measured = 20.0 * tone_gain(f64::from(hz), 1.0, |x| pick(filter.tick(x, coefficients))).log10();
+                let computed = f64::from(magnitude_db(response, cutoff, hz, RATE));
+                assert!(
+                    (measured - computed).abs() < 0.05,
+                    "{response:?} at {hz} Hz, cutoff {cutoff}: {measured} against {computed}"
+                );
+            }
+        }
+    }
+    assert!((magnitude_db(Response::Low, 1_000.0, 1_000.0, RATE) + 3.0103).abs() < 0.01);
+}

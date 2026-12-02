@@ -118,6 +118,12 @@ impl Style {
         with_alpha(self.surfaces.tile, self.canvas.veil)
     }
 
+    /// A face's band: the modulation assignment colour at
+    /// `faces.band_alpha` (module-faces.md, The band; G11).
+    pub const fn face_band(&self) -> Color {
+        with_alpha(self.roles.assignment, self.faces.band_alpha)
+    }
+
     /// A light's fill at `brightness`, from light off (0) to light on (1).
     pub fn light(&self, brightness: f32) -> Color {
         mix(self.roles.light_off, self.roles.light_on, brightness)

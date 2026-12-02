@@ -360,6 +360,17 @@ pub struct Widget {
     /// out for other widgets, and for a scope with no trace yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<TraceShown>,
+    /// While motion is reduced, the label on a display's still snapshot,
+    /// `1 s ago`: on the scope, the level history, the XY Scope, the
+    /// Spectrum widget, and Spectrum's face. Left out otherwise
+    /// (module-faces.md, Reduced motion).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age: Option<String>,
+    /// A face's handles: each one's target, the square that takes a press,
+    /// in world units, in the face's handle order. A screen reader's slider
+    /// for a handle's axis is there. Empty for other widgets.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub handles: Vec<Rect>,
     /// For a control with nothing behind it, such as one bound to an empty
     /// slot, why it does nothing: `Filter has no part.`. Left out for every
     /// other widget (sub-patches.md, Empty slots).
@@ -489,6 +500,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::XyScope => "xy_scope",
         WidgetViewKind::Shape { .. } => "shape",
         WidgetViewKind::Button => "button",
+        WidgetViewKind::Face(_) => "face",
     }
 }
 
@@ -678,6 +690,7 @@ impl App {
 
     /// Reads the visible models, with outline rows on request.
     fn snapshot_models(&self, include_outline: bool) -> UiSnapshot {
+        let reduced = self.motion_reduced();
         let tiles = self
             .session
             .scene
@@ -762,7 +775,11 @@ impl App {
                                 right: value.right,
                                 clip: value.clip,
                                 hold: value.hold,
-                                text: value.text,
+                                // A face's words are a live value of their own.
+                                text: match self.session.values.face_text(m.id, index) {
+                                    Some(text) => text.to_string(),
+                                    None => value.text,
+                                },
                                 modulation: value.modulation.into(),
                                 live: value.live,
                                 second: value.second.map(|second| SecondShown {
@@ -771,7 +788,20 @@ impl App {
                                     modulation: second.modulation.into(),
                                     live: second.live,
                                 }),
-                                trace: self.session.traces.get(m.id, index).map(TraceShown::from),
+                                trace: self.face_trace(m.id, index).map(TraceShown::from),
+                                age: (reduced && w.is_snapshot() && !w.hidden)
+                                    .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
+                                handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
+                                    (Some(face), Some(bounds), Some(shown)) => {
+                                        let layout = loom_canvas::FaceLayout::new(bounds, face.readout_rows);
+                                        shown
+                                            .handles
+                                            .iter()
+                                            .map(|place| Rect::from(layout.handle_target(*place)))
+                                            .collect()
+                                    }
+                                    _ => Vec::new(),
+                                },
                                 inert: w.inert.then(|| w.hover.description.clone()),
                             }
                         })

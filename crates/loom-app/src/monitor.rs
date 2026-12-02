@@ -5,6 +5,12 @@
 //!
 //! Every message to the app redraws the window, so draining telemetry on a
 //! UI timer would draw frames even when every meter is silent.
+//!
+//! While motion is reduced, the scopes, level histories, spectra, and XY
+//! traces go out as still snapshots, at most once a second and only when
+//! what they draw changed (module-faces.md, Reduced motion, The four
+//! displays). The thread drains at the same rate, so no queue fills, and
+//! meters, peaks, and activity go out as before.
 
 mod xy_distance;
 
@@ -60,6 +66,9 @@ pub struct WatchList {
     /// True when scopes draw full traces (the Full step), false for a flat
     /// line at their level (the Reduced step).
     pub full_traces: bool,
+    /// True while motion is reduced: traces go out as snapshots, at most
+    /// once a second.
+    pub reduced_motion: bool,
 }
 
 /// What one scope on screen shows.
@@ -204,6 +213,12 @@ pub struct Watcher {
     activity: HashMap<ProbeId, Activity>,
     shown_activity: HashMap<ProbeId, bool>,
     last_activity_read: Option<Instant>,
+    /// While motion is reduced, when the next snapshot of the traces may
+    /// go out.
+    next_snapshot: Option<Instant>,
+    /// The snapshot time an update now held by the caller would set, once
+    /// it is sent.
+    pending_snapshot: Option<Instant>,
 }
 
 impl Watcher {
@@ -393,8 +408,34 @@ impl Watcher {
             .collect()
     }
 
+    /// While motion is reduced, keeps `update`'s traces back until a second
+    /// has passed since the last snapshot went out. What was held is not
+    /// marked sent, so the next snapshot shows the latest picture, and a
+    /// silent display, which sends nothing, keeps its last snapshot.
+    pub fn hold_snapshots(&mut self, watch: &WatchList, update: &mut Update, now: Instant) {
+        self.pending_snapshot = None;
+        let traced = !(update.traces.is_empty()
+            && update.histories.is_empty()
+            && update.spectra.is_empty()
+            && update.xy.is_empty());
+        if !watch.reduced_motion || !traced {
+            return;
+        }
+        if self.next_snapshot.is_some_and(|next| now < next) {
+            update.traces.clear();
+            update.histories.clear();
+            update.spectra.clear();
+            update.xy.clear();
+        } else {
+            self.pending_snapshot = Some(now + crate::motion::SNAPSHOT);
+        }
+    }
+
     /// Notes that the UI has `update`, so it is not sent again.
     pub fn sent(&mut self, update: &Update) {
+        if let Some(next) = self.pending_snapshot.take() {
+            self.next_snapshot = Some(next);
+        }
         for (probe, level) in &update.levels {
             self.shown_levels.insert(*probe, steps(*level));
         }
@@ -767,6 +808,7 @@ pub fn run(monitor: &Monitor, tx: Outlet<Update>) {
             Instant::now(),
         );
         update.xy = watcher.take_pairs(&watch, telemetry.pairs(), monitor.sample_rate);
+        watcher.hold_snapshots(&watch, &mut update, Instant::now());
         if !update.is_empty() {
             match tx.try_send(update.clone()) {
                 Ok(()) => watcher.sent(&update),

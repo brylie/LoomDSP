@@ -150,16 +150,42 @@ pub(crate) fn canvas_nodes(
             }
             let Some(detail) = detail else { continue };
             for piece in pieces(&detail.kind) {
-                let piece_rect = widget
-                    .bounds
-                    .and_then(|rect| piece_bounds(widget, detail, piece, rect))
+                // A handle's axis is where its handle is: its target.
+                let handle_rect = match piece {
+                    Piece::Axis(n) => crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
+                        .and_then(|h| widget.handles.get(h))
+                        .copied(),
+                    _ => None,
+                };
+                let piece_rect = handle_rect
+                    .or_else(|| widget.bounds.and_then(|rect| piece_bounds(widget, detail, piece, rect)))
                     .map_or(bounds, window);
-                let built = add(
-                    nodes,
-                    &piece_id(widget_id, &detail.kind, piece),
-                    piece_access(widget, detail, piece),
-                    piece_rect,
-                );
+                // A handle's axis is a slider named "Cutoff handle", with
+                // its twin's value, range, and step, so what it says and
+                // what an arrow does cannot differ (module-faces.md, Its
+                // accessibility nodes). An axis whose twin a mode hides is
+                // not there.
+                let access = match piece {
+                    Piece::Axis(n) => {
+                        let Some(axis) = crate::a11y::tree::face_axes(&detail.kind).get(n).copied() else {
+                            continue;
+                        };
+                        let Some(twin) = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden) else {
+                            continue;
+                        };
+                        let twin_detail = ids.detail(tile.id, axis.twin);
+                        let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
+                        let spec = twin_detail.and_then(|d| d.main.as_ref());
+                        let access = slider(format!("{} handle", axis.label), kind, spec, twin.position);
+                        if twin.text.is_empty() {
+                            access
+                        } else {
+                            access.description(twin.text.clone())
+                        }
+                    }
+                    _ => piece_access(widget, detail, piece),
+                };
+                let built = add(nodes, &piece_id(widget_id, &detail.kind, piece), access, piece_rect);
                 if control {
                     built.focusable();
                 }
@@ -292,6 +318,16 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
     let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
     let role = control_role(&detail.kind);
     let access = match &detail.kind {
+        // A face is a group named by its module, its kind, and its mode,
+        // a name that does not move; its settings and live values are its
+        // description, kept current at most every 250 ms, never through a
+        // live region (module-faces.md, rule 2). It is a focus stop, as
+        // `canvas_nodes` makes every control.
+        WidgetViewKind::Face(face) => {
+            return Access::new(Role::Group, face.name.clone())
+                .description(widget.text.clone())
+                .live();
+        }
         WidgetViewKind::Knob { .. } | WidgetViewKind::Fader { .. } | WidgetViewKind::Number { .. } => {
             slider(detail.name.clone(), &detail.kind, detail.main.as_ref(), widget.position)
         }
@@ -349,6 +385,21 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
     };
+    // A still snapshot says its age and why after its values, so a player
+    // who does not point learns why it is still and where to change it; a
+    // face says them in its own words (module-faces.md, Reduced motion).
+    if let Some(age) = widget
+        .age
+        .as_ref()
+        .filter(|_| !matches!(detail.kind, WidgetViewKind::Face(_)))
+    {
+        let why = format!("{age}. {}", loom_canvas::Trace::REDUCED_MOTION);
+        description = Some(match description {
+            Some(values) if values.ends_with('.') => format!("{values} {why}"),
+            Some(values) => format!("{values}. {why}"),
+            None => why,
+        });
+    }
     match description {
         Some(description) => access.description(description),
         None => access,
@@ -381,6 +432,8 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
                 None => access,
             }
         }
+        // Built by `canvas_nodes` from the twin it moves.
+        Piece::Axis(_) => Access::label(detail.name.clone()),
         Piece::Second => {
             let second = widget.second.as_ref();
             let position = second.map_or(0.0, |second| second.position);
@@ -401,7 +454,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
 fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect) -> Option<WorldRect> {
     let core = Rect::new(Point::new(rect.x, rect.y), Size::new(rect.width, rect.height));
     let found = match piece {
-        Piece::Whole => None,
+        Piece::Whole | Piece::Axis(_) => None,
         Piece::Option(index) => option_bounds(&detail.kind, core, index, crate::canvas::canvas_style()),
         Piece::Main => part_bounds(
             &detail.kind,

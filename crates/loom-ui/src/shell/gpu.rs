@@ -270,6 +270,7 @@ impl Gpu {
             size: logical,
             scale,
             capture: false,
+            clock: std::time::Instant::now,
         });
         window.pre_present_notify();
         texture.present();
@@ -352,6 +353,7 @@ pub(crate) fn capture(
         size: Size::new(width as f32 / scale, height as f32 / scale),
         scale,
         capture: true,
+        clock: std::time::Instant::now,
     });
     let row = width as usize * 4;
     let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT as usize;

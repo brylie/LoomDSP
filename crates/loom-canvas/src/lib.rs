@@ -29,9 +29,11 @@
 //! The application owns the data. It builds a [`Scene`], passes it in a
 //! [`CanvasModel`], and applies the [`CanvasEvent`]s the canvas reports.
 
+mod budget;
 mod camera;
 mod controls;
 mod draft;
+mod face;
 mod gpu;
 mod hover;
 mod input;
@@ -42,15 +44,21 @@ pub mod stats;
 mod tile_text;
 mod trace;
 
+pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
     ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring, segment_centre,
     xy_area, xy_edge_point,
 };
 pub use controls::{
-    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, segment_target,
+    arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
+    segment_target,
 };
 pub use draft::{DraftSubmit, TypedDraft};
+pub use face::{
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceLayout, FaceValue, FaceView, HandlePlace, HandleView, axis_hz,
+    axis_position, name_box, name_places, octave_lines,
+};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
@@ -62,7 +70,7 @@ pub use reaction::Reaction;
 pub use scene::{
     CableView, CableWidth, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, MIN_COLUMNS, ModulationView, ModuleView,
     PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET, TILE_WIDTH,
-    TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, tile_size,
+    TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width, tile_size,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

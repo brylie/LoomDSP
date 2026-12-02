@@ -5,6 +5,8 @@
 extend-exclude = ["*.lock", "*.png", "target/", ".agents/"]
 
 [default.extend-words]
+# Udo Zölzer, editor of DAFX, cited in the filter explainers.
+Udo = "Udo"
 # A resonance of the vocal tract; formant filters shape sounds toward vowels.
 formant = "formant"
 # Creative Commons NoDerivatives, as in the SPDX licence CC-BY-ND-4.0.

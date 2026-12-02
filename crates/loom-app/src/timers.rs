@@ -254,10 +254,21 @@ impl App {
             at,
             message: timer.message(at),
         });
-        match (self.recovery_deadline(), timer) {
+        // A face's reading goes after its time (module-faces.md, Reading a
+        // face's whole state): a deadline from state, not a timer.
+        let reading = self.alerts.reading_deadline().map(|at| loom_ui::Deadline {
+            at,
+            message: Message::ReadingDone,
+        });
+        let first = match (self.recovery_deadline(), timer) {
             (Some(question), Some(timer)) if timer.at < question.at => Some(timer),
             (Some(question), _) => Some(question),
             (None, timer) => timer,
+        };
+        match (first, reading) {
+            (Some(first), Some(reading)) if reading.at < first.at => Some(reading),
+            (Some(first), _) => Some(first),
+            (None, reading) => reading,
         }
     }
 }

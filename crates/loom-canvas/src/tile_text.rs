@@ -487,8 +487,9 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Select { .. }
         | WidgetViewKind::Segmented { .. } => rect.y + GRID * 0.5,
-        // A note's text is its caption, in its one row.
-        WidgetViewKind::Note { .. } => rect.center_y(),
+        // A note's text is its caption, in its one row. A face has no
+        // caption: its words are its own (module-faces.md).
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
     }
 }
 

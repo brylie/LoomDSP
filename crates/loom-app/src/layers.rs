@@ -65,6 +65,7 @@ impl Layers<App> for AppLayers {
             scale: frame.scale,
             capture: frame.capture,
             generation: frame.generation,
+            clock: Some(frame.clock),
         };
         if self.painter.as_ref().is_none_or(|painter| !painter.draws(&target)) {
             self.painter = Some(WindowPainter::new(frame.device, frame.format, frame.generation));

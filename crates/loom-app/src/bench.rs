@@ -28,8 +28,9 @@ pub struct Options {
     #[arg(long, group = "measuring")]
     pub bench: bool,
     /// Like --bench, but the camera stays still: measures the cost of
-    /// drawing the patch as it is.
-    #[arg(long, group = "measuring")]
+    /// drawing the patch as it is. The run opens at the default zoom, the
+    /// edge of the Full step, or at --zoom, around --center.
+    #[arg(long, groups = ["measuring", "camera"])]
     pub measure: bool,
     /// Print the same numbers without forcing a redraw: counts only the
     /// frames the app draws by itself. An idle patch should draw none.
@@ -44,6 +45,11 @@ pub struct Options {
     /// built and how long a build took to each line.
     #[arg(long, requires = "measuring")]
     pub measure_tree: bool,
+    /// With --generate: cable an LFO into every SVF's cutoff and put a
+    /// Spectrum on the output, so the faces move, to measure the moving
+    /// faces' frame budget.
+    #[arg(long, requires = "generate")]
+    pub moving: bool,
 }
 
 /// Measures the in-memory patch snapshot autosave builds on the UI thread.
@@ -251,6 +257,9 @@ struct Window {
     /// second, and since the first line on the final one, as its averages
     /// are, so start-up work is left out.
     panel_builds: u64,
+    /// The frame budget's cost of one unit as last measured, and the faces
+    /// it has stepped down now (`loom_canvas::stats::face_budget`).
+    face_budget: (Duration, u64),
 }
 
 impl Window {
@@ -265,6 +274,7 @@ impl Window {
             causes: FrameCauses::default(),
             cpu: 0.0,
             panel_builds: 0,
+            face_budget: stats::face_budget(),
         }
     }
 }
@@ -282,6 +292,8 @@ fn since(a: RenderCounts, b: RenderCounts) -> RenderCounts {
         text_uploads: b.text_uploads - a.text_uploads,
         glyph_rasters: b.glyph_rasters - a.glyph_rasters,
         glyph_skips: b.glyph_skips - a.glyph_skips,
+        face_draws: b.face_draws - a.face_draws,
+        face_skips: b.face_skips - a.face_skips,
     }
 }
 
@@ -301,7 +313,7 @@ fn line(w: &Window) -> String {
     format!(
         "fps={fps:.1} avg_ms={average_ms:.2} worst_ms={:.2} frames={} panel_builds={} scene_builds={} control_builds={} \
          scene_uploads={} control_uploads={} overlay_uploads={} trace_uploads={} \
-         text_uploads={} glyph_rasters={} glyph_skips={} \
+         text_uploads={} glyph_rasters={} glyph_skips={} face_draws={} face_skips={} face_unit_ns={} faces_simplified={} \
          causes=tick:{},live:{},meters:{},lights:{},control:{},input:{},redraw:{},forced:{},audio:{},lifecycle:{},other:{} cpu={:.1}",
         w.worst.as_secs_f64() * 1000.0,
         t.frames,
@@ -315,6 +327,10 @@ fn line(w: &Window) -> String {
         t.text_uploads,
         t.glyph_rasters,
         t.glyph_skips,
+        t.face_draws,
+        t.face_skips,
+        w.face_budget.0.as_nanos(),
+        w.face_budget.1,
         w.causes.0[0],
         w.causes.0[1],
         w.causes.0[2],

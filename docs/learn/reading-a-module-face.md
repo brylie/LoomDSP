@@ -1,0 +1,61 @@
+# Reading a module face
+
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. This explainer teaches how to read one, and why it is drawn the way it is.
+
+The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
+
+## What the curve is
+
+Play a sine through a filter and measure how loud it comes out. Do it at every frequency, and plot the gain in decibels against the frequency. That plot is the filter's **magnitude response**, and it is the curve on the face.
+
+- **0 dB** means the sine comes out as loud as it went in.
+- **−6 dB** is half the amplitude. **−12 dB** is a quarter.
+- **Above 0 dB** means the filter makes that frequency louder, as a resonant peak or an EQ boost does.
+
+For a low-pass filter the curve is flat below the cutoff and falls above it. For a high-pass it is the mirror image. A band-pass has a hill at the cutoff, and a notch has a dip.
+
+## Why the axes are bent
+
+**The frequency axis is logarithmic.** Each octave, a doubling of frequency, takes the same width: 20 Hz to 40 Hz is as wide as 10 kHz to 20 kHz. That is how we hear pitch: an octave sounds like the same step anywhere. On a straight axis, everything below 1 kHz, where most notes live, would be squeezed into the left twentieth of the face. The faint vertical lines are the octaves.
+
+**The level axis is in decibels.** A decibel scale is logarithmic too, so a filter's slope is a straight line. A one-pole low-pass falls 6 dB for each octave above its cutoff; SVF's two-pole outputs fall 12 dB per octave; Ladder at 24 dB slope falls 24 dB per octave. On the face, those are lines of three different steepnesses, which you can compare at a glance. On a linear axis they would all look like a cliff into zero.
+
+The filters draw from −48 to +24 dB. EQ draws ±24 dB, because its sections boost and cut by the same amounts. A curve below −48 dB is at the floor, and the face stops drawing it there rather than drawing a line along the bottom edge.
+
+## What resonance does to the curve
+
+Resonance feeds the filter's output back into itself. Near the cutoff the feedback adds in step with the input, so that frequency comes out louder: a peak. More resonance makes the peak taller and narrower. At high resonance a ladder filter's peak is so tall that it rings, and at the top it sings on its own ([How a ladder filter sings](ladder-filter.md)).
+
+That is why the handle's height is resonance, not the curve's height. The handle sits at the cutoff across, and at the resonance knob's place up and down. The curve's peak and the handle meet at moderate resonance and part at high resonance, which is a reminder that the knob's value and the peak's height are different things.
+
+## Why the curve is exact, not a sketch
+
+Each curve is drawn from the module's own maths: `magnitude_db` in `loom-dsp` takes the parameters and a frequency and gives the gain the code really applies. A test plays a sine through each filter and checks that what comes out matches the curve. So the face never shows a textbook shape that the module does not have.
+
+This matters most near the top of the range. A digital filter's response depends on the sample rate: close to half of it, a bell gets narrower and a cutoff behaves differently from its analogue model ([Filters near half the sample rate](filters-near-half-the-sample-rate.md)). A face drawn from an analogue formula would be wrong there. One drawn from the module's own maths is right, so the curve moves a little when the sample rate changes, as the sound does.
+
+## The pink band: what moves the cutoff now
+
+A cable into the cutoff input, or a modulation assignment on the cutoff, moves the frequency the filter really uses. The **band** shows how far: it runs from the frequency the knob sets to the frequency the module uses, in the modulation colour, behind the curve. An LFO into the cutoff makes the band's far edge sweep with it.
+
+The module publishes the cutoff it used as a display value, about 30 times a second. So the band shows where the cutoff goes, not every sample: a very fast modulation shows as an edge that jumps about its range. The face's description says the same in words: "Cutoff input moves the cutoff 1.2 to 1.8 kHz."
+
+With [reduced motion](reduced-motion.md) the band does not sweep. It is the range of the last second and the knob's frequency, as a still shape: every place the moving band reached in that second.
+
+## Names on the curve
+
+SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass above its flat pass band, a band-pass above its peak, a notch by its dip. A name never sits on the handle or across its dashed cutoff line: it moves beside the line instead. Every name has a backing in the face's colour, so no name lies on a line, and it sits just off its curve, so the backing hides none of it. When two names would still overlap, they move to a legend in the top right corner. A module with one output, such as Ladder, needs no names.
+
+## Reading it without the picture
+
+The picture is one way in. The same facts are words: a screen reader reads the face's name ("SVF response curve") and then its description, the responses, the settings, and what moves the cutoff. **S** on a focused face puts the whole state in the status line, once per press, so it is spoken without talking over the music. Each handle is a slider that moves exactly as its knob does ([Reading a patch by ear](reading-a-patch-by-ear.md)).
+
+## Prior art
+
+Most graphic equalisers and many synthesizer filters draw a response curve over a log-frequency grid. Bitwig's EQ devices, for example, draw the summed curve with a draggable point per band. A Eurorack filter module draws nothing; its panel holds only knobs, and the player learns the response by ear. A face aims for the first while keeping the second: every handle has a knob, and every picture has words.
+
+## Sources
+
+- Julius O. Smith III, *Introduction to Digital Filters with Audio Applications*, CCRMA, Stanford (online book), chapters on frequency response and the bilinear transform.
+- Robert Bristow-Johnson, *Cookbook formulae for audio EQ biquad filter coefficients* (the "Audio EQ Cookbook"), for the bell and shelf responses and their frequency warping.
+- Udo Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011, chapter 2, on filters and their magnitude responses.

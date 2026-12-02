@@ -101,11 +101,19 @@ Click a tile to select it. The inspector shows its parameters. Frequencies and t
 
 Click a numeric control and type an exact value. For example, click SVF Cutoff, type `1.6k`, then press Enter to set 1,600 Hz. Undo returns to the previous value.
 
+### A filter's face
+
+SVF, Ladder, One-Pole, EQ, and Crossover draw their response curve on the tile: how loud each frequency comes out. Drag the round handle to move the cutoff left and right and the resonance up and down, or select the face with Tab and use the arrow keys, which move it as the Cutoff and Resonance knobs do. A pink band shows how far a cable or a modulation moves the cutoff now. With the face focused, press **S** to hear its whole state in the status line, which a screen reader speaks. See [Reading a module face](../learn/reading-a-module-face.md).
+
 ## Follow modulation and open a sub-patch
 
 Open [`modulation.ron`](../../examples/patches/modulation.ron) and find the badge next to the LFO's output. Hover to see where the assignment goes, then click the badge to pin the dashed modulation line. Open **Matrix** to see the source, target, depth, and polarity. Escape clears the pin. To make an assignment of your own, drag an output directly onto a knob. See [modulation](../design/modulation.md#seeing-assignments).
 
 For a playable voice with its wiring tucked inside, add **Synth voice** from the module browser. Patch MIDI Note's Pitch, Gate, and Velocity to the voice, then patch its output into Audio Out. Play a note or use **Hold note**. Double-click the voice's title to see its parts. Use the breadcrumb to go back up. The tile's context menu can swap compatible parts such as its filter. See [built-in sub-patches](../design/sub-patches.md#built-in-abstractions-agreed-2026-11-14).
+
+## Preferences
+
+Open **Preferences** with Cmd+, (Ctrl+, on Windows and Linux) to choose audio and MIDI devices and output safety. **Reduced motion** follows your computer's setting; choose **On** to keep scopes, spectra, and faces still. The sound never changes. See [Reduced motion](../learn/reduced-motion.md).
 
 ## Saving
 

@@ -120,3 +120,37 @@ fn is_deterministic() {
     };
     assert_eq!(run(), run());
 }
+
+/// Which output of a filter's sample a test reads.
+type Pick = fn(Outputs) -> f32;
+
+/// [`magnitude_db`] gives what a sine measures through the filter, for every
+/// response, within 0.05 dB, at frequencies on both sides of the cutoff
+/// (module-faces.md: a face draws the module's own response).
+#[test]
+fn magnitude_db_is_what_the_filter_measures() {
+    let pick: [(Response, Pick); 4] = [
+        (Response::Low, |o| o.low),
+        (Response::Band, |o| o.band),
+        (Response::High, |o| o.high),
+        (Response::Notch, |o| o.notch),
+    ];
+    for (cutoff, damping) in [(1_000.0, 1.414), (300.0, 0.2), (8_000.0, 0.7)] {
+        let coefficients = Coefficients::new(cutoff, damping, SAMPLE_RATE);
+        for hz in [50.0, 200.0, 700.0, 1_400.0, 5_000.0, 15_000.0] {
+            for (response, output) in pick {
+                let mut filter = Svf::new();
+                let measured = tone_gain(f64::from(hz), 1.0, |x| output(filter.tick(x, coefficients)));
+                let measured = 20.0 * measured.max(1e-12).log10();
+                let computed = f64::from(magnitude_db(response, cutoff, damping, hz, SAMPLE_RATE));
+                // A notch far down is measured through rounding noise.
+                if measured > -60.0 {
+                    assert!(
+                        (measured - computed).abs() < 0.05,
+                        "{response:?} at {hz} Hz, cutoff {cutoff}: {measured} against {computed}"
+                    );
+                }
+            }
+        }
+    }
+}

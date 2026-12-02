@@ -88,6 +88,11 @@ pub(crate) struct Access {
     /// with each request, and the control. The canvas acts when the key
     /// changes.
     focus_request: (u64, Option<(u32, usize)>),
+    /// The handle a focus request picks inside a face: a screen reader's
+    /// Focus on a handle's slider.
+    pub(crate) focus_handle: Option<usize>,
+    /// The handle picked inside the focused face, as the canvas last said.
+    pub(crate) handle: Option<usize>,
     /// Where the canvas is, with its camera, as of the last update: where a
     /// tile's menu opens when a screen reader asks for it.
     pub(crate) canvas: Option<loom_canvas::CanvasView>,
@@ -106,6 +111,8 @@ impl Access {
         // The old patch's module IDs mean nothing in the new one.
         self.focus = None;
         self.focus_request.1 = None;
+        self.focus_handle = None;
+        self.handle = None;
         self.typed = None;
         self.typed_request.1 = None;
     }
@@ -281,7 +288,13 @@ impl crate::App {
                 // drawn, so the kind agrees with the names `locate` takes.
                 let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
                     || crate::surface::is_inert(hierarchy, tile.id, index);
-                let kind = if !control {
+                let face = graph
+                    .node(ModuleId(part))
+                    .and_then(|node| node.descriptor.panel.widgets.get(index))
+                    .is_some_and(|w| w.face_spec().is_some());
+                let kind = if face {
+                    tree::WidgetKey::Face
+                } else if !control {
                     tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
                 } else if on_module {
                     tree::WidgetKey::Param
@@ -293,6 +306,7 @@ impl crate::App {
             ids.add_tile(tile.id, &under, widgets);
             if let Some((module, widget)) = self.a11y.focus.filter(|(module, _)| *module == tile.id) {
                 ids.set_focus(module, widget);
+                ids.focus_handle = self.a11y.handle;
             }
             // What each widget is: its kind from the scene the canvas
             // draws, and its range from the parameter the control moves.
@@ -655,6 +669,7 @@ impl crate::App {
             // nothing (ui-layer.md, section 7, rules 9 and 20).
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
                 self.a11y.focus_request = (self.a11y.focus_request.0 + 1, Some(control));
+                self.a11y.focus_handle = actions::focus_handle(&ids, target);
                 self.effect(loom_ui::Effects::redraw());
                 // The keys go with the focus, by the path a press on the
                 // canvas takes: the matrix lets go of them, and a text

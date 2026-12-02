@@ -275,4 +275,25 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PORT_MIN_PX",
         "how far a press reaches a port on screen at any zoom: hit slop",
     ),
+    // #946: the faces' frequency axis says what the picture means.
+    behaviour(
+        "crates/loom-canvas/src/face.rs",
+        "AXIS_LOW_HZ",
+        "the response curve's axis starts at 20 Hz: what the picture means",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face.rs",
+        "AXIS_HIGH_HZ",
+        "the response curve's axis ends at 20 kHz: what the picture means",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/face.rs",
+        "LINE_HEIGHT",
+        "a face's text rows as a share of the text size, which fitting the spoken line counts: measuring",
+    ),
+    behaviour(
+        "crates/loom-app/src/faces.rs",
+        "PASS_BAND",
+        "how far a pass band may fall and still be one, where a response's name sits: measuring",
+    ),
 ];

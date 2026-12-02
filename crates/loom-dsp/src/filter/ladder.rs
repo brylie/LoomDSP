@@ -26,7 +26,7 @@
 //! assert!(ladder.tick(0.5, coefficients).is_finite());
 //! ```
 
-use super::prewarp;
+use super::{prewarp, to_db, warped};
 
 /// The number of one-pole stages the ladder always runs.
 const STAGES: usize = 4;
@@ -289,6 +289,28 @@ impl Ladder {
         self.saturation = if y.abs() < 1e-4 { 1.0 } else { y.tanh() / y };
         y
     }
+}
+
+/// The small-signal magnitude at `at_hz`, in dB, for a settled slope: with
+/// N stages `1 / (1 + s)` and feedback `k`, the loop is
+/// `input_gain / ((1 + s)^N + k)` at the warped frequency (see [`warped`]).
+/// The saturation in the loop is left out, so this is the response to a
+/// quiet input, which a louder one bends. Sources: T. Stilson and J. Smith,
+/// "Analyzing the Moog VCF with Considerations for Digital Implementation",
+/// Proc. ICMC 1996; V. Zavalishin, "The Art of VA Filter Design".
+#[inline]
+pub fn magnitude_db(slope: Slope, settings: Settings, at_hz: f32) -> f32 {
+    let w = warped(
+        at_hz,
+        prewarp(settings.cutoff_hz, settings.sample_rate),
+        settings.sample_rate,
+    );
+    // (1 + j w)^N, one stage at a time.
+    let (mut real, mut imaginary) = (1.0f32, 0.0f32);
+    for _ in 0..slope.stages() {
+        (real, imaginary) = (real - imaginary * w, imaginary + real * w);
+    }
+    to_db(settings.input_gain / f32::hypot(real + settings.feedback, imaginary))
 }
 
 #[cfg(test)]

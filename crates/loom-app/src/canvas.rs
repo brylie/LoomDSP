@@ -124,6 +124,9 @@ pub(crate) struct CanvasElement {
     keys_seen: u64,
     /// The moment of the last call, from which a sync is due at once.
     last_now: Option<Instant>,
+    /// The number of the canvas's last frame handed to the frame budget,
+    /// so each frame's time is handed once.
+    measured: Option<u64>,
     /// The modifier keys the canvas was last told of: the host gives the
     /// held keys with each moment, and the canvas hears a change as an
     /// event of its own.
@@ -149,6 +152,8 @@ struct FocusKey {
     level: u64,
     selection: Vec<u32>,
     control: Option<(u32, usize)>,
+    /// The handle picked inside a focused face: its slider is the part.
+    handle: Option<usize>,
     port: Option<loom_canvas::PortRef>,
     typed: Option<(u32, usize)>,
     covered: bool,
@@ -173,6 +178,7 @@ impl CanvasElement {
             pressed_elsewhere: app.pressed_elsewhere,
             keys_seen: app.canvas_keys.last,
             last_now: None,
+            measured: None,
             modifiers: loom_ui_core::Modifiers::NONE,
             ticked: None,
             focused: std::cell::RefCell::new(None),
@@ -190,6 +196,7 @@ impl CanvasElement {
             level: app.session.level_key,
             selection: app.session.selection.iter().copied().collect(),
             control: app.a11y.focus(),
+            handle: app.a11y.handle,
             port: app.session.outline.focus_port,
             typed,
             covered: !app.pointer_reaches_window(),
@@ -232,6 +239,12 @@ impl CanvasElement {
     #[cfg(any(test, feature = "test-ui"))]
     pub(crate) fn input(&self) -> &CanvasInput {
         &self.input
+    }
+
+    /// The canvas's frame cache, for a test that reads what a frame built.
+    #[cfg(any(test, feature = "test-ui"))]
+    pub(crate) fn cache(&self) -> &FrameCache {
+        &self.cache
     }
 
     /// Syncs the canvas with the app: tells it the window lost the keys,
@@ -312,6 +325,13 @@ impl Custom<App> for CanvasElement {
         let model = app.canvas_model();
         let at = canvas_moment(moment);
         self.last_now = Some(moment.now);
+        // The shell timed the canvas's last frame: with the units that
+        // frame built, the frame budget learns what a unit costs
+        // (ui-layer.md, section 3, rule 9).
+        if let Some(frame) = moment.frame.filter(|frame| Some(frame.number) != self.measured) {
+            self.measured = Some(frame.number);
+            self.input.frame_measured(frame.took, self.cache.built());
+        }
         // The held modifiers first, so a Shift drag is fine from its first
         // move.
         let mut reaction = Reaction::default();
@@ -706,9 +726,11 @@ impl App {
             .focused_tile(self.focused_tile())
             .focused_port(self.focused_port())
             .display_scale(self.window_scale)
+            .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())
             .traces(&self.session.traces)
+            .newest(&self.session.face_traces)
             .activity(
                 self.session
                     .carrying
@@ -723,6 +745,7 @@ impl App {
             .browser_key(self.browser_key)
             .focus_policy(self.canvas_focus_policy())
             .focus_request(self.a11y.focus_request().0, self.a11y.focus_request().1)
+            .focus_handle(self.a11y.focus_handle)
             .edit_group(match self.session.edits.arrow_group() {
                 // A screen reader's group waits as a released arrow group
                 // does, so the canvas is shown both as an open group: it
@@ -746,6 +769,9 @@ impl App {
             .learn(self.session.learn.shown());
         if let Some(still) = self.still {
             model = model.still(still);
+        }
+        if let Some((zoom, centre)) = self.opening {
+            model = model.opening(zoom, centre);
         }
         model
     }

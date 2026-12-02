@@ -26,6 +26,9 @@ pub struct Preferences {
     pub show_activity: bool,
     /// When to show the miniature overview of the patch.
     pub patch_map: MapMode,
+    /// Whether what moves on its own on the canvas steps instead
+    /// (preferences.md, Reduced motion).
+    pub reduced_motion: ReducedMotion,
     pub audio: AudioPrefs,
     pub midi: MidiPrefs,
     /// The MIDI message that runs panic (panic.md, MIDI trigger). It
@@ -48,12 +51,71 @@ impl Default for Preferences {
             output_safety: OutputSafety::default(),
             show_activity: true,
             patch_map: MapMode::Auto,
+            reduced_motion: ReducedMotion::FollowSystem,
             audio: AudioPrefs::default(),
             midi: MidiPrefs::default(),
             panic: None,
             author: String::new(),
             licence: None,
             library: None,
+        }
+    }
+}
+
+/// The player's choice for reduced motion (preferences.md, Reduced motion):
+/// the system's setting, or on or off whatever it says.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReducedMotion {
+    /// Follow the computer's setting, read when the app starts and each
+    /// time its window gains focus.
+    #[default]
+    FollowSystem,
+    /// Reduce motion, whatever the system says.
+    On,
+    /// Full motion, whatever the system says.
+    Off,
+}
+
+impl ReducedMotion {
+    /// Every choice, in the list's order.
+    pub const ALL: [Self; 3] = [Self::FollowSystem, Self::On, Self::Off];
+
+    /// The choice's name in the list.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::FollowSystem => "Follow system",
+            Self::On => "On",
+            Self::Off => "Off",
+        }
+    }
+
+    /// Whether motion is reduced, with the system's setting `system`. On
+    /// and Off are themselves; Follow system reduces for `Reduce`, and for
+    /// `Reading`, while the first read is on its way, the safe side; it
+    /// shows full motion for `Allow` and `Unknown`.
+    pub fn resolve(self, system: loom_ui::Motion) -> bool {
+        match self {
+            Self::On => true,
+            Self::Off => false,
+            Self::FollowSystem => matches!(system, loom_ui::Motion::Reduce | loom_ui::Motion::Reading),
+        }
+    }
+
+    /// The line under the list (preferences.md, Reduced motion).
+    pub fn line(self, system: loom_ui::Motion) -> &'static str {
+        match (self, system) {
+            (Self::On, _) => {
+                "Nothing on the canvas sweeps, scrolls, or flashes. Scopes, histories, and spectra show still snapshots."
+            }
+            (Self::Off, _) => "Faces, modulated marks, lights, scopes, histories, and spectra move as the patch plays.",
+            (Self::FollowSystem, loom_ui::Motion::Reduce) => {
+                "Your system asks for reduced motion. Choose Off to override."
+            }
+            (Self::FollowSystem, loom_ui::Motion::Allow) => "Your system shows full motion.",
+            (Self::FollowSystem, loom_ui::Motion::Reading) => "Reading your system's setting.",
+            (Self::FollowSystem, loom_ui::Motion::Unknown) => {
+                "Your system gives no setting, so full motion is shown. Choose On to reduce it."
+            }
         }
     }
 }
@@ -273,6 +335,12 @@ fn parse(text: &str) -> Result<(Preferences, Vec<String>), String> {
             "patch_map" => {
                 preferences.patch_map = field(&mut notes, "patch_map", &raw, &MapMode::Auto, |_| true);
             }
+            "reduced_motion" => {
+                preferences.reduced_motion =
+                    field(&mut notes, "reduced_motion", &raw, &ReducedMotion::FollowSystem, |_| {
+                        true
+                    });
+            }
             "show_activity" => {
                 preferences.show_activity = field(&mut notes, "show_activity", &raw, &true, |_| true);
             }
@@ -445,6 +513,7 @@ struct FileOut<'a> {
     output_safety: &'static str,
     show_activity: bool,
     patch_map: MapMode,
+    reduced_motion: ReducedMotion,
     audio: AudioOut<'a>,
     midi: &'a MidiPrefs,
     panic: Option<PanicPref>,
@@ -469,6 +538,7 @@ pub fn to_text(preferences: &Preferences) -> String {
         output_safety: preferences.output_safety.name(),
         show_activity: preferences.show_activity,
         patch_map: preferences.patch_map,
+        reduced_motion: preferences.reduced_motion,
         audio: AudioOut {
             device: &preferences.audio.device,
             input: &preferences.audio.input,

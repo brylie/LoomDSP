@@ -867,7 +867,8 @@ impl App {
                 None => "Not used in this mode".to_string(),
             }
         });
-        let shown = param::format(spec, value);
+        // The field keeps the value's precision for typing.
+        let shown = param::format_exact(spec, value);
         let field = (matches!(mode, ParamMode::Edit { .. }) && spec.options.choices.is_empty()).then(|| {
             match self
                 .session

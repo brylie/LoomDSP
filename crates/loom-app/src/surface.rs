@@ -145,7 +145,12 @@ pub fn widget_binds(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usi
 pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> Option<String> {
     let tile = part_tile(hierarchy, tile);
     match graph.node(ModuleId(tile)) {
-        Some(node) => Some(node.descriptor.panel.widgets.get(widget)?.bind().to_string()),
+        // A face binds no name: the control channel names it `face`, as its
+        // UI ID does (module-faces.md, A face as a panel widget).
+        Some(node) => {
+            let w = node.descriptor.panel.widgets.get(widget)?;
+            Some(if w.face_spec().is_some() { FACE } else { w.bind() }.to_string())
+        }
         None => Some(
             hierarchy
                 .definition_of(ModuleId(tile))?
@@ -156,6 +161,9 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
         ),
     }
 }
+
+/// The name the control channel gives a module's face, one per panel.
+pub const FACE: &str = "face";
 
 /// The word for the kind of the display widget at `widget` on `tile`
 /// (`targets::display_word`): `value` for one with no module's panel to

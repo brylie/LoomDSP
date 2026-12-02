@@ -193,13 +193,14 @@ fn renders_the_whole_window_with_a_selection() {
 }
 
 /// --size and --scale set the image size, and the canvas options apply to
-/// the canvas inside the window.
+/// the canvas inside the window. The zoom leaves room for SVF's knobs below
+/// its face, since the view centres on the focused module.
 #[test]
 fn renders_the_window_at_a_size_with_canvas_options() {
     let image = |name, focus| {
         window(
             name,
-            &["--size", "640x400", "--scale", "2", "--zoom", "2", "--focus", focus],
+            &["--size", "640x400", "--scale", "2", "--zoom", "1.2", "--focus", focus],
         )
     };
     let Some((width, height, cutoff)) = image("window-cutoff.png", "4:cutoff") else {

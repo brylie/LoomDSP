@@ -38,6 +38,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod faces;
 mod file_commands;
 mod files;
 mod gestures;
@@ -63,6 +64,7 @@ mod menus;
 mod modes;
 mod modulation;
 mod monitor;
+mod motion;
 mod offscreen;
 mod outline;
 mod overlays;
@@ -230,7 +232,10 @@ impl Args {
     /// Where the patch comes from.
     fn source(&self) -> Source<'_> {
         match (&self.patch, self.generate) {
-            (_, Some(n)) => Source::Generated(n),
+            (_, Some(modules)) => Source::Generated(layout::Generate {
+                modules,
+                moving: self.bench.moving,
+            }),
             (Some(path), None) => Source::File(path),
             (None, None) => Source::Empty,
         }
@@ -323,6 +328,8 @@ enum Message {
     Canvas(CanvasEvent),
     /// The runtime has updated the window's scale.
     WindowRescaled,
+    /// The system's motion setting changed, as the window's driver read it.
+    SystemMotion,
     /// The toolbar's widest set was measured with the window's typesetter:
     /// the least width it needs (`App::widest_toolbar`).
     ToolbarMeasured(f32),
@@ -454,8 +461,9 @@ enum Message {
     Audio(audio_watch::Event),
     /// A frame while live modulated values are on screen.
     LiveFrame,
-    /// New brightness for lights on screen.
-    Lights(Vec<(lights::Light, f32)>),
+    /// New brightness for lights on screen, and, while motion is reduced,
+    /// each face's range over the last second.
+    Lights(lights::Sent),
     /// New levels for meter probes.
     Meters(Vec<(ProbeId, live::Level)>),
     /// What the telemetry thread found that changed on screen: meter levels
@@ -586,6 +594,8 @@ enum Message {
     FileDropped(PathBuf),
     /// The moment for collecting a drop is over.
     DropsDone,
+    /// A face's reading in the status line is due to go.
+    ReadingDone,
     /// The clipboard was read for a paste at a world point, not yet snapped
     /// (`docs/design/clipboard.md`).
     /// `generation` is the engine's when the read began: a result that
@@ -655,6 +665,7 @@ impl Message {
                 | Self::StartWatching
                 | Self::RetryCommit(_)
                 | Self::WindowRescaled
+                | Self::SystemMotion
                 | Self::ToolbarMeasured(_)
                 // Only says a refused paste in the status line.
                 | Self::FieldPasteRefused
@@ -731,6 +742,7 @@ impl Message {
                     | M::Safety(_)
                     | M::Activity(_)
                     | M::Map(_)
+                    | M::ReducedMotion(_)
                     | M::Audio(_)
                     | M::Input(_)
                     | M::Midi(..)
@@ -804,6 +816,7 @@ impl Message {
             | Self::StartWatching
             | Self::RetryCommit(_)
             | Self::WindowRescaled
+            | Self::SystemMotion
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -834,7 +847,8 @@ impl Message {
             | Self::AskRecovery
             // These say they were ignored, so they must arrive.
             | Self::FileDropped(_)
-            | Self::DropsDone => true,
+            | Self::DropsDone
+            | Self::ReadingDone => true,
             // The canvas ends what it was doing when it loses input. Those
             // must land, or a button stays held behind the question.
             Self::Canvas(event) => matches!(
@@ -1028,6 +1042,13 @@ struct App {
     /// How the canvas starts, for a still image of the window
     /// (`--screenshot-window`). `None` in the app.
     still: Option<loom_canvas::Still>,
+    /// Whether motion was reduced at the last update, so a change of the
+    /// resolved setting refreshes what follows it once.
+    motion_seen: Option<bool>,
+    /// The zoom and centre a measured run opens at, in place of fitting
+    /// the patch (`--measure`, with `--zoom` and `--center`). `None` in the
+    /// app.
+    opening: Option<(Option<f32>, Option<loom_ui_core::Point>)>,
     /// A shortcut on the patch waiting for the check that no text field
     /// has focus (`shortcut.rs`).
     pending_shortcut: Option<shortcut::Shortcut>,
@@ -1076,7 +1097,7 @@ struct App {
 /// Where a patch comes from.
 enum Source<'a> {
     Empty,
-    Generated(usize),
+    Generated(layout::Generate),
     File(&'a Path),
     /// A recovery copy (`docs/design/autosave.md`).
     Recovered(Box<Patch>),
@@ -1271,6 +1292,13 @@ impl App {
             shown.insert(widget, (level.rms, level.peak, level.right));
         }
         let dragging = self.session.gestures.depth_target();
+        // The faces' ranges show only while motion is reduced; full motion
+        // forgets them, so turning it on again starts a fresh second.
+        let reduced = self.motion_reduced();
+        if !reduced {
+            self.session.face_ranges.clear();
+            self.session.band_rings.clear();
+        }
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1278,6 +1306,7 @@ impl App {
             &shown,
             &self.session.clip_holds,
             dragging,
+            reduced.then_some(&self.session.face_ranges),
         );
         scene::set_ghosts(
             &mut self.session.values,
@@ -1285,6 +1314,7 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
+        self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
         self.publish_watch();
     }
@@ -1445,6 +1475,7 @@ impl App {
             xy,
             peak_resets: self.peak_resets(),
             full_traces: self.session.full_traces,
+            reduced_motion: self.motion_reduced(),
         };
         // An equal list changes nothing, so the thread is not woken.
         self.session.engine.monitor.watch(list);
@@ -1516,13 +1547,40 @@ impl App {
 
     /// Gives each new trace from the telemetry thread to the widgets that show
     /// its probe. `shown` is each widget with its probe, if it has one.
+    /// A moving face's picture goes to the faces' own store, which the
+    /// canvas takes from on the frame budget's tick, unless motion is
+    /// reduced, when it is a snapshot drawn as it comes.
     fn give_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>, shown: &[((u32, usize), Option<ProbeId>)]) {
+        let budgeted = !self.motion_reduced();
         for (probe, trace) in traces {
             for &((module, widget), showing) in shown {
-                if showing == Some(probe) {
+                if showing != Some(probe) {
+                    continue;
+                }
+                if budgeted && self.is_moving_face((module, widget)) {
+                    self.session.face_traces.set(module, widget, trace.clone());
+                } else {
                     self.session.traces.set(module, widget, trace.clone());
                 }
             }
+        }
+        // A measured face's words follow its spectrum, as a live value.
+        let graph = self.session.controller.graph();
+        let mut texts = Vec::new();
+        for &((module, widget), _) in shown {
+            if let Some(node) = graph.node(loom_core::ModuleId(module))
+                && node
+                    .descriptor
+                    .panel
+                    .widgets
+                    .get(widget)
+                    .is_some_and(|w| w.face_spec().is_some_and(|face| face.measured_output().is_some()))
+            {
+                texts.push((module, widget, self.measured_text(module, widget, node)));
+            }
+        }
+        for (module, widget, text) in texts {
+            self.session.values.set_face_text(module, widget, text);
         }
     }
 
@@ -1699,6 +1757,19 @@ impl App {
             );
         }
         self.read_window(cx);
+        // A change of the resolved motion, from the system or from
+        // Preferences, or the first update with a system already set to
+        // reduce, reaches the faces and both watcher threads at once.
+        let reduced = self.motion_reduced();
+        if self.motion_seen != Some(reduced) {
+            self.motion_seen = Some(reduced);
+            // Reduced motion draws snapshots through the traces, so the
+            // faces' newest pictures go.
+            if reduced {
+                self.session.face_traces = loom_canvas::ScopeTraces::new();
+            }
+            self.refresh_values();
+        }
         // Where the canvas is and its open value field, for a screen
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
@@ -2415,6 +2486,10 @@ impl App {
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),
             Message::DropsDone => self.drops_done(),
+            Message::ReadingDone => {
+                let now = self.clock.now();
+                self.alerts.expire_reading(now);
+            }
             Message::ProbeMenu(message) => {
                 if let (Some(menu), probe_menu::Message::Pick(probe)) = (self.overlays.take_probe_menu(), message) {
                     self.add_probe(probe, menu.output, menu.world);
@@ -2428,6 +2503,9 @@ impl App {
             Message::OpenBrowser => self.browser_key += 1,
             Message::Panic => self.panic(),
             Message::WindowRescaled => {}
+            // The faces' bands and the watchers follow the new setting at
+            // once (preferences.md, Reduced motion).
+            Message::SystemMotion => self.refresh_values(),
             Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),
@@ -2462,12 +2540,12 @@ impl App {
             Message::BenchDone => self.quit = true,
             Message::Frame(now) => {
                 self.meter.record(now);
-                self.update_live_values();
+                self.update_live_values(now);
                 self.session.controller.collect_garbage();
                 self.update_dropouts(now);
             }
             Message::LiveFrame => {
-                self.update_live_values();
+                self.update_live_values(self.clock.now());
                 if !self.rig.input.feedback_warned() && self.rig.input.port().is_some() {
                     self.sync_audio_input();
                 }

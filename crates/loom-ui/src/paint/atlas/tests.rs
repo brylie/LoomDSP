@@ -23,6 +23,7 @@ fn painted(text: &str, at: Point) -> Option<PaintList> {
         size: 12.0,
         line_height: 1.2,
         weight: Weight::Regular,
+        tabular: false,
     };
     let mut list = PaintList::new(ALL);
     let mut painter = ListPainter::new(&canvas, &mut list);

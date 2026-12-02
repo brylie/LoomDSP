@@ -9,8 +9,8 @@ fn tokens(style: &Style) -> Vec<(String, Kind, Value)> {
 }
 
 /// The walk reaches every token of every group: the count of tokens under
-/// each group's path equals the count the macro gives the group, an empty
-/// group included, and the whole walk equals the style's count.
+/// each group's path equals the count the macro gives the group, and the
+/// whole walk equals the style's count.
 #[test]
 fn the_walk_reaches_every_field_of_every_group() {
     let mut walked: BTreeMap<String, usize> = BTreeMap::new();
@@ -33,8 +33,6 @@ fn the_walk_reaches_every_field_of_every_group() {
         assert_eq!(walked.get(group).copied().unwrap_or(0), leaves, "{group}");
     }
     assert_eq!(tokens(&DARK).len(), Style::LEAVES);
-    assert_eq!(Faces::LEAVES, 0, "an empty group has no token");
-    assert_eq!(walked.get("faces"), None, "and the walk meets none");
 }
 
 /// Each token has one path, made of its group and field joined by dots,
@@ -57,6 +55,9 @@ fn every_token_has_one_path_and_a_kind() {
     assert_eq!(kind("swatches.base.red"), Some(Kind::Colour));
     assert_eq!(kind("buttons.plain.normal.fill"), Some(Kind::Colour));
     assert_eq!(kind("canvas.cable_dim"), Some(Kind::Ratio));
+    assert_eq!(kind("faces.curve.width"), Some(Kind::Stroke));
+    assert_eq!(kind("faces.min.response_curve.1"), Some(Kind::Size));
+    assert_eq!(kind("canvas.trace.width"), Some(Kind::Size));
 }
 
 /// The fingerprint is the same for equal styles and moves when any one

@@ -53,10 +53,10 @@ fn applying_a_watched_message_makes_room_for_the_next() {
         waker,
         Message::Lights,
         move |outlet| {
-            let _ = sent.send(outlet.try_send(Vec::new()));
+            let _ = sent.send(outlet.try_send(Vec::new().into()));
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
             while std::time::Instant::now() < deadline {
-                if outlet.try_send(Vec::new()).is_ok() {
+                if outlet.try_send(Vec::new().into()).is_ok() {
                     let _ = sent.send(Ok(()));
                     return;
                 }
@@ -199,7 +199,7 @@ fn every_watcher_starts_from_what_it_reads() {
         Message::Midi,
         Message::MidiPoll,
         Message::BenchDone,
-        Message::Lights(Vec::new()),
+        Message::Lights(Vec::new().into()),
     ] {
         app.watched_message_taken(&message);
     }
@@ -600,7 +600,7 @@ fn every_engine_reading_from_a_replaced_engine_is_dropped() {
                 ledgers.monitor.clone(),
                 Message::Telemetry(crate::monitor::Update::default()),
             ),
-            (ledgers.lights.clone(), Message::Lights(vec![((1, 0), 1.0)])),
+            (ledgers.lights.clone(), Message::Lights(vec![((1, 0), 1.0)].into())),
             (ledgers.audio.clone(), Message::Audio(stats)),
             (ledgers.input.clone(), Message::InputAudio(input)),
         ]
@@ -621,7 +621,7 @@ fn every_engine_reading_from_a_replaced_engine_is_dropped() {
         assert!(app.watched_message_taken(fresh), "taken: {fresh:?}");
     }
     assert!(
-        app.watched_message_taken(&Message::Lights(Vec::new())),
+        app.watched_message_taken(&Message::Lights(Vec::new().into())),
         "a reading no watcher sent is taken"
     );
 }

@@ -76,6 +76,7 @@ impl App for Countdown {
                 size: 12.0,
                 line_height: 1.3,
                 weight: loom_ui_core::Weight::Regular,
+                tabular: false,
             },
             colour: loom_ui_core::Color::rgb(0.1, 0.1, 0.1),
             background: loom_ui_core::Color::rgb(0.95, 0.95, 0.95),
@@ -177,11 +178,13 @@ const COUNT: TextStyle = TextStyle {
     size: 28.0,
     line_height: 1.2,
     weight: Weight::Bold,
+    tabular: false,
 };
 const STATUS: TextStyle = TextStyle {
     size: 14.0,
     line_height: 1.3,
     weight: Weight::Regular,
+    tabular: false,
 };
 
 /// The card's key in its panel.

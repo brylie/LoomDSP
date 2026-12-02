@@ -247,12 +247,19 @@ fn a_flat_eq_leaves_the_input_untouched() {
     }
 }
 
-/// The EQ's panel curve agrees with what it measures.
+/// The magnitude EQ's face draws its curve from.
+fn eq_magnitude() -> loom_core::Magnitude {
+    let (_, face) = EQ.face().expect("EQ has a face");
+    let loom_core::FaceDraw::ResponseCurve { magnitude, .. } = face.draws else {
+        panic!("EQ's face computes its curve");
+    };
+    magnitude
+}
+
+/// The EQ's face curve agrees with what it measures.
 #[test]
 fn the_eq_curve_agrees_with_the_sound() {
-    let loom_core::WidgetKind::Shape { sample, .. } = EQ.panel.widgets[0].kind else {
-        panic!("the first widget is the curve");
-    };
+    let magnitude = eq_magnitude();
     let param = |name: &str, fallback: f32| match name {
         "low_gain" => 6.0,
         "mid_gain" => -9.0,
@@ -272,8 +279,7 @@ fn the_eq_curve_agrees_with_the_sound() {
         }
         let render = harness.render();
         let measured = db(peak(render.output("out"), 24_000) / 0.1);
-        let x = (hz / 20.0).log10() / 3.0;
-        let drawn = sample(&values, x, RATE) * 48.0 - 24.0;
+        let drawn = magnitude(&values, 0, hz, RATE);
         // A sine's peak between samples reads a little low.
         assert!(
             (measured - drawn).abs() < 0.2,
@@ -287,9 +293,7 @@ fn the_eq_curve_agrees_with_the_sound() {
 /// at 20 kHz, at 44.1 kHz.
 #[test]
 fn the_eq_curve_agrees_with_the_sound_near_the_top_of_the_range() {
-    let loom_core::WidgetKind::Shape { sample, .. } = EQ.panel.widgets[0].kind else {
-        panic!("the first widget is the curve");
-    };
+    let magnitude = eq_magnitude();
     let values: Vec<f32> = EQ
         .params
         .iter()
@@ -314,8 +318,7 @@ fn the_eq_curve_agrees_with_the_sound_near_the_top_of_the_range() {
             let power: f32 = out[out.len() - tail..].iter().map(|x| x * x).sum::<f32>() / tail as f32;
             // A sine of amplitude 0.1 has a power of 0.005.
             let measured = 10.0 * (power / 0.005).log10();
-            let x = (hz / 20.0).log10() / 3.0;
-            let drawn = sample(&values, x, rate) * 48.0 - 24.0;
+            let drawn = magnitude(&values, 0, hz, rate);
             assert!(
                 (measured - drawn).abs() < 0.2,
                 "{rate} Hz, at {hz} Hz: heard {measured}, drawn {drawn}"
@@ -327,9 +330,7 @@ fn the_eq_curve_agrees_with_the_sound_near_the_top_of_the_range() {
 /// The curve stays finite at a sample rate too low for its 20 kHz axis.
 #[test]
 fn the_eq_curve_stays_finite_at_a_low_sample_rate() {
-    let loom_core::WidgetKind::Shape { sample, .. } = EQ.panel.widgets[0].kind else {
-        panic!("the first widget is the curve");
-    };
+    let magnitude = eq_magnitude();
     let values: Vec<f32> = EQ
         .params
         .iter()
@@ -340,8 +341,9 @@ fn the_eq_curve_stays_finite_at_a_low_sample_rate() {
         })
         .collect();
     for step in 0..=100 {
-        let y = sample(&values, step as f32 / 100.0, 22_050.0);
-        assert!((0.0..=1.0).contains(&y), "at {step}: {y}");
+        let hz = 20.0 * 1_000.0f32.powf(step as f32 / 100.0);
+        let db = magnitude(&values, 0, hz, 22_050.0);
+        assert!(db.is_finite(), "at {hz} Hz: {db}");
     }
 }
 

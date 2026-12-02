@@ -16,7 +16,7 @@
 //! assert!(outputs.low.is_finite());
 //! ```
 
-use super::prewarp;
+use super::{prewarp, to_db, warped};
 
 /// The filter's settings for one sample. Computing them costs a tangent, so a
 /// caller with a fixed cutoff computes them once.
@@ -106,6 +106,38 @@ impl Svf {
             notch: v2 + high,
         }
     }
+}
+
+/// One of the filter's four responses, for [`magnitude_db`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Response {
+    /// [`Outputs::low`].
+    Low,
+    /// [`Outputs::band`].
+    Band,
+    /// [`Outputs::high`].
+    High,
+    /// [`Outputs::notch`].
+    Notch,
+}
+
+/// The magnitude of one response at `at_hz`, in dB, for the cutoff and
+/// damping [`Coefficients::new`] takes: the analogue prototype's
+/// `1 / (s² + k s + 1)` times `1`, `s`, `s²`, or `s² + 1`, at the warped
+/// frequency, which is exactly the digital filter's (see [`warped`]).
+/// Source: V. Zavalishin, "The Art of VA Filter Design", the state variable
+/// filter's transfer functions.
+#[inline]
+pub fn magnitude_db(response: Response, cutoff_hz: f32, damping: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    let w = warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate);
+    let denominator = f32::hypot(1.0 - w * w, damping * w);
+    let numerator = match response {
+        Response::Low => 1.0,
+        Response::Band => w,
+        Response::High => w * w,
+        Response::Notch => (1.0 - w * w).abs(),
+    };
+    to_db(numerator / denominator)
 }
 
 #[cfg(test)]

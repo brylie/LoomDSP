@@ -134,6 +134,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         dev_tools,
         // Set only on the screenshot path, which never replaces the patch.
         still: _,
+        // The run's, not the patch's: a measured run opens there once.
+        opening: _,
+        // The window's: the setting outlives every patch.
+        motion_seen: _,
         // Set and taken within one `update`.
         pending_shortcut: _,
         // The window's, so it stays, but the tiles' node IDs are dropped.
@@ -205,9 +209,14 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Rebuilt from the new patch, as the scene is.
         values: _,
         lights,
+        face_ranges,
+        band_rings,
+        // A step boundary: whichever patch, the next dot steps on time.
+        live_step: _,
         meter_levels,
         clip_holds,
         traces,
+        face_traces,
         carrying,
         full_traces,
         visible_displays,
@@ -245,10 +254,12 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(linked_before.is_none());
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
+    assert!(face_ranges.is_empty() && band_rings.is_empty());
     assert!(!run_driven);
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
     assert!(traces.get(added.0, 0).is_none());
+    assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());
     assert!(*full_traces);
     assert!(visible_displays.is_empty());

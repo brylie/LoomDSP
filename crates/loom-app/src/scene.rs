@@ -22,6 +22,11 @@ const SHAPE_SEGMENTS: usize = 128;
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
 
+/// Each face's lowest and highest reading over the last second, in Hz, by
+/// module, widget, and the index of the handle parameter it moves, while
+/// motion is reduced (module-faces.md, The band).
+pub type FaceRanges = BTreeMap<(u32, usize, usize), [f32; 2]>;
+
 /// The role of a signal type (ADR-0007, ADR-0052): the scene's ports and
 /// cables hold it, and the canvas draws it in the role's colour from the
 /// style definition (ADR-0054). A trigger is a Gate port and a level a
@@ -208,6 +213,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
+                WidgetKind::Face { face, width, height } => {
+                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                }
                 WidgetKind::Shape { width, .. } => WidgetViewKind::Shape {
                     width,
                     signal: d
@@ -467,7 +475,7 @@ pub fn update_panel_values(
     hierarchy: &Hierarchy,
     shown: &ShownValues,
 ) {
-    update_panel_values_dragging(values, controller, hierarchy, shown, &ClipHolds::default(), None);
+    update_panel_values_dragging(values, controller, hierarchy, shown, &ClipHolds::default(), None, None);
 }
 
 /// Which tiles' live dots a refresh moves.
@@ -629,9 +637,138 @@ pub fn set_ghosts(
     }
 }
 
+/// Sets one face's picture, description, and bands. The picture is built
+/// again only when its parameters, patched outputs, or rate changed. Each
+/// band runs from the knob to what the module uses: `reading`, its display
+/// value, or for a face that reads none, the modulated parameter; with
+/// reduced motion, the last second's range from `reduced` (module-faces.md,
+/// The band). The description and the bands are live values (rule 2).
+fn fill_face(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    reading: Option<f32>,
+    reduced: Option<&FaceRanges>,
+) {
+    let d = node.descriptor;
+    let sample_rate = controller.config().sample_rate;
+    let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
+    let key = crate::faces::value_key(d, node, sample_rate, &patched);
+    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
+        Some(kept) if kept.key == key => kept.clone(),
+        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+    };
+    let slot = hierarchy.slot_of_part(id);
+    // Its description: the settings, what moves each frequency, and the
+    // closing sentence (module-faces.md, rule 2).
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    let mut bands = Vec::new();
+    for handle in face.handles {
+        let Some(along) = d.param_index(handle.along) else {
+            continue;
+        };
+        let used = match reduced.and_then(|ranges| ranges.get(&(id.0, index, along))) {
+            Some(range) => Some(*range),
+            None => if face.reads.is_empty() {
+                crate::faces::modulated_hz(controller, id, node, along)
+            } else {
+                reading
+            }
+            .map(|hz| [hz, hz]),
+        };
+        let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
+        description.extend(crate::faces::band_sentence(sources, node, along, used, sample_rate));
+        let band = crate::faces::band(sources, node.params[along], used, sample_rate);
+        bands.push((handle.along, band));
+    }
+    // A measured face's words come with its spectrum, so they are set only
+    // before the first (module-faces.md, Spectrum's face).
+    let measured = face.measured_output().is_some();
+    if measured {
+        description.push("Silent.".to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    // The picture is steady; the words move with the readings, so they are
+    // a live value (module-faces.md, rule 2).
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let text = description.join(" ");
+    if !measured || values.face_text(id.0, index).is_none() {
+        if let Some(slot) = slot {
+            values.set_face_text(slot.0, index, text.clone());
+        }
+        values.set_face_text(id.0, index, text);
+    }
+    for (along, band) in bands {
+        if let Some(slot) = slot {
+            values.set_band(slot.0, index, along, band);
+        }
+        values.set_band(id.0, index, along, band);
+    }
+    if let Some(slot) = slot {
+        values.set(slot.0, index, value.clone());
+    }
+    values.set(id.0, index, value);
+}
+
+/// The faces that read no display value and whose handle frequencies an
+/// enabled assignment moves, in `scope`: EQ's sections and Crossover's
+/// splits. Their band follows `Controller::modulated`, which no light
+/// reading brings, so a live frame moves it (module-faces.md, The band).
+/// Each comes with the handle parameters an assignment moves.
+pub fn modulated_faces<'g>(
+    controller: &'g Controller,
+    hierarchy: &'g Hierarchy,
+    scope: LiveScope<'g>,
+) -> impl Iterator<Item = (ModuleId, usize, Vec<usize>)> + 'g {
+    let graph = controller.graph();
+    graph
+        .nodes()
+        .filter(move |(id, _)| scope.takes(*id, hierarchy))
+        .flat_map(move |(id, node)| {
+            let d = node.descriptor;
+            d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
+                let face = w.face_spec().filter(|face| face.reads.is_empty())?;
+                let moved: Vec<usize> = face
+                    .handles
+                    .iter()
+                    .filter_map(|handle| d.param_index(handle.along))
+                    .filter(|&along| crate::faces::BandSources::of(graph, id, node, along).assignments > 0)
+                    .collect();
+                (!moved.is_empty()).then_some((id, index, moved))
+            })
+        })
+}
+
+/// Moves the bands and descriptions of [`modulated_faces`], for the
+/// refresh on every live frame. Values that did not change keep the
+/// generation, so the canvas rebuilds nothing.
+pub fn update_face_bands(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+    reduced: Option<&FaceRanges>,
+) {
+    let faces: Vec<_> = modulated_faces(controller, hierarchy, scope).collect();
+    for (id, index, _) in faces {
+        let Some(node) = controller.graph().node(id) else {
+            continue;
+        };
+        let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
+            continue;
+        };
+        fill_face(values, controller, hierarchy, (id, node, index, face), None, reduced);
+    }
+}
+
 /// As [`update_panel_values`], while the arc of a knob is dragged: that
 /// knob's arc shows only `dragging`, the assignment being changed, so the
-/// user sees what moves (`docs/design/modulation.md`, Arc drag).
+/// user sees what moves (`docs/design/modulation.md`, Arc drag). `reduced`
+/// holds the faces' ranges over the last second while motion is reduced.
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
     controller: &Controller,
@@ -639,6 +776,7 @@ pub fn update_panel_values_dragging(
     shown: &ShownValues,
     holds: &ClipHolds,
     dragging: Option<loom_core::AssignmentId>,
+    reduced: Option<&FaceRanges>,
 ) {
     let reaches = crate::modulation::reaches(controller.graph());
     let sample_rate = controller.config().sample_rate;
@@ -653,6 +791,15 @@ pub fn update_panel_values_dragging(
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;
+            // A face's picture, and its bands: each handle's frequency from
+            // the knob to what the module uses, from its `cutoff` reading
+            // or, for a face that reads none, the modulated parameter
+            // (module-faces.md, The band). The band is a live value.
+            if let WidgetKind::Face { face, .. } = w.kind {
+                let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
+                fill_face(values, controller, hierarchy, (id, node, index, face), reading, reduced);
+                continue;
+            }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
                 WidgetValue {
                     shape: (0..=SHAPE_SEGMENTS)
@@ -1059,10 +1206,16 @@ pub fn spectrum_outputs(controller: &Controller, modules: &[u32]) -> Vec<Spectru
         let d = node.descriptor;
         let on = |name: &str| d.param_index(name).is_some_and(|i| node.params[i] >= 0.5);
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            if w.kind != WidgetKind::Spectrum {
+            // The Spectrum widget, or a face that measures, as Spectrum's
+            // does from the same probe (module-faces.md, Spectrum's face).
+            let measured = w.face_spec().and_then(|face| face.measured_output());
+            if w.kind != WidgetKind::Spectrum && measured.is_none() {
                 continue;
             }
-            let Some(port) = d.outputs.iter().position(|p| p.name == w.bind()) else {
+            let Some(probed) = w.probed_output() else {
+                continue;
+            };
+            let Some(port) = d.outputs.iter().position(|p| p.name == probed) else {
                 continue;
             };
             spectra.push(SpectrumOutput {

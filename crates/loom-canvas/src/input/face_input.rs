@@ -1,0 +1,376 @@
+//! A face's keys and handles (module-faces.md, A face as a focus stop, A
+//! face as a panel widget).
+//!
+//! A face is one focus stop. With one handle the arrows move it; with several
+//! it has an inside, as every composite widget does (panel-widgets.md, rule
+//! 4). Every arrow on a handle's axis is an arrow on its knob twin: the
+//! twin's `arrow_step`, and the twin's value event, so the handle and the
+//! knob cannot step apart (ADR-0055). Home, End, Page Up, and Page Down are
+//! not the handle's: they go on to the canvas. S reads the face's whole
+//! state into the status line, once per press.
+
+use super::focus::FaceFocus;
+use super::panel_input::KeyPress;
+use super::*;
+use crate::face::{FaceLayout, FaceValue, FaceView};
+
+/// Which way an arrow moves a handle: along its main axis, or across it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Axis {
+    /// Left and Right: the `along` parameter.
+    Along,
+    /// Up and Down: the `across` parameter, or `along` on a handle with
+    /// none, as on a knob.
+    Across,
+}
+
+impl CanvasModel<'_> {
+    /// The face at widget `widget` of `module`, with its layout and its
+    /// values, if the widget is a face and is drawn.
+    pub(crate) fn face_parts(&self, module: u32, widget: usize) -> Option<(&FaceView, FaceLayout, &FaceValue)> {
+        let tile = self.scene.module(module)?;
+        let face = tile.panel.widgets.get(widget)?.face()?;
+        let rect = tile.widget_bounds(widget)?;
+        let value = self.values?.get(module, widget)?.face.as_ref()?;
+        Some((face, FaceLayout::new(rect, face.readout_rows), value))
+    }
+
+    /// True when handle `handle` of the face at `widget` has an axis shown:
+    /// a handle's axis shows exactly while its knob twin does
+    /// (module-faces.md, Its place on a tile).
+    pub(crate) fn handle_shown(&self, module: u32, widget: usize, handle: usize) -> bool {
+        let Some(tile) = self.scene.module(module) else {
+            return false;
+        };
+        let Some(face) = tile.panel.widgets.get(widget).and_then(WidgetView::face) else {
+            return false;
+        };
+        face.handles.get(handle).is_some_and(|view| {
+            view.axes
+                .iter()
+                .any(|axis| tile.panel.widgets.get(axis.twin).is_some_and(|twin| !twin.hidden))
+        })
+    }
+
+    /// The face handle whose target holds `world` on tile `module`: the
+    /// widget and the handle. The last handle drawn wins where two meet.
+    pub(super) fn handle_at(&self, module: u32, world: Point) -> Option<(usize, usize)> {
+        let tile = self.scene.module(module)?;
+        (0..tile.panel.widgets.len()).find_map(|widget| {
+            let (_, layout, value) = self.face_parts(module, widget)?;
+            if !layout.fits {
+                return None;
+            }
+            (0..value.handles.len()).rev().find_map(|handle| {
+                let place = value.handles[handle];
+                (place.shown
+                    && self.handle_shown(module, widget, handle)
+                    && layout.handle_target(place).contains(world))
+                .then_some((widget, handle))
+            })
+        })
+    }
+
+    /// The shown handles of the face at `widget`, in order.
+    fn shown_handles(&self, module: u32, widget: usize) -> Vec<usize> {
+        let count = self
+            .scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget))
+            .and_then(WidgetView::face)
+            .map_or(0, |face| face.handles.len());
+        (0..count).filter(|&h| self.handle_shown(module, widget, h)).collect()
+    }
+
+    /// The knob twin an arrow on `axis` of handle `handle` moves, if that
+    /// axis is shown, and which piece of it: `Second` for a range's high.
+    fn axis_part(&self, module: u32, widget: usize, handle: usize, axis: Axis) -> Option<(usize, ControlPart)> {
+        let twin = self.axis_twin(module, widget, handle, axis)?;
+        let view = self
+            .scene
+            .module(module)?
+            .panel
+            .widgets
+            .get(widget)?
+            .face()?
+            .handles
+            .get(handle)?;
+        let pick = match axis {
+            Axis::Along => view.axes.first(),
+            Axis::Across => view.axes.get(1).or(view.axes.first()),
+        }?;
+        Some((
+            twin,
+            if pick.second {
+                ControlPart::Second
+            } else {
+                ControlPart::Main
+            },
+        ))
+    }
+
+    /// The knob twin an arrow on `axis` of handle `handle` moves, if that
+    /// axis is shown.
+    fn axis_twin(&self, module: u32, widget: usize, handle: usize, axis: Axis) -> Option<usize> {
+        let tile = self.scene.module(module)?;
+        let view = tile.panel.widgets.get(widget)?.face()?.handles.get(handle)?;
+        let pick = match axis {
+            Axis::Along => view.axes.first(),
+            Axis::Across => view.axes.get(1).or(view.axes.first()),
+        }?;
+        tile.panel
+            .widgets
+            .get(pick.twin)
+            .filter(|twin| !twin.hidden)
+            .map(|_| pick.twin)
+    }
+
+    /// Moves a handle's axis as an arrow on its knob twin does: the twin's
+    /// own step, Shift finer, and the twin's value event.
+    fn step_handle(
+        &self,
+        (module, widget): (u32, usize),
+        handle: usize,
+        key: Key,
+        shift: bool,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        let axis = if matches!(key, Key::Left | Key::Right) {
+            Axis::Along
+        } else {
+            Axis::Across
+        };
+        let Some((twin, part)) = self.axis_part(module, widget, handle, axis) else {
+            return;
+        };
+        let Some(kind) = self.widget_kind(module, twin) else {
+            return;
+        };
+        let up = matches!(key, Key::Up | Key::Right);
+        let (low, high) = (
+            self.part_position(module, twin, ControlPart::Main),
+            self.part_position(module, twin, ControlPart::Second),
+        );
+        // An arrow on the twin: a range's piece steps as the range's own
+        // arrow moves that piece, stopping at the other.
+        let next = if let WidgetViewKind::Range { .. } = kind {
+            Some(crate::controls::range_piece_step(part, low, high, up, shift))
+        } else {
+            arrow_step(kind, ControlPart::Main, low, 0.0, up, shift)
+        };
+        let Some((next_low, next_high)) = next else {
+            return;
+        };
+        self.arrow_step(now, out);
+        let (before, after) = if part == ControlPart::Second {
+            (high, next_high)
+        } else {
+            (low, next_low)
+        };
+        if after != before {
+            self.set_part(out, module, twin, part, after);
+        }
+    }
+
+    /// A key on a focused face. True if the face used it. Tab leaves the face
+    /// from any state and goes on to the panel's Tab; Home, End, and the
+    /// Page keys go on to the canvas.
+    pub(super) fn face_keys(
+        &self,
+        state: &mut CanvasInput,
+        press: KeyPress<'_>,
+        now: Instant,
+        out: &mut Reaction,
+    ) -> bool {
+        let KeyPress {
+            key,
+            modifiers,
+            text,
+            repeat,
+        } = press;
+        let Some((module, widget)) = state.focus.control() else {
+            return false;
+        };
+        if self.face_parts(module, widget).is_none() || self.learn.is_some() {
+            return false;
+        }
+        if modifiers.shortcut() || modifiers.alt {
+            return false;
+        }
+        // S reads the face's whole state, once per press: key repeat posts
+        // nothing (module-faces.md, Reading a face's whole state).
+        if text.is_some_and(|t| t.eq_ignore_ascii_case("s")) {
+            if !repeat {
+                self.emit(out, CanvasEvent::ReadFace { module, widget });
+            }
+            return true;
+        }
+        let handles = self.shown_handles(module, widget);
+        let inside = state.focus.face_handle();
+        match *key {
+            Key::Tab => {
+                state.focus.set_face_handle(None);
+                false
+            }
+            named @ (Key::Up | Key::Down | Key::Left | Key::Right) => {
+                match (handles.as_slice(), inside) {
+                    // No handle: the arrows do nothing, and the face keeps
+                    // its focus.
+                    ([], _) => {}
+                    // One handle moves, picked by a press or not: a face
+                    // with one handle has no inside. A grabbed one moves.
+                    ([only], _) => self.step_handle((module, widget), *only, named, modifiers.shift, now, out),
+                    (_, Some(FaceFocus { handle, grab: true })) => {
+                        self.step_handle((module, widget), handle, named, modifiers.shift, now, out)
+                    }
+                    // Inside, the arrows move between handles and stop at
+                    // the ends.
+                    (_, Some(FaceFocus { handle, grab: false })) => {
+                        let at = handles.iter().position(|&h| h == handle).unwrap_or(0);
+                        let next = if matches!(named, Key::Right | Key::Down) {
+                            (at + 1).min(handles.len() - 1)
+                        } else {
+                            at.saturating_sub(1)
+                        };
+                        state.focus.set_face_handle(Some(FaceFocus {
+                            handle: handles[next],
+                            grab: false,
+                        }));
+                    }
+                    // Several handles, outside: nothing moves until Enter.
+                    (_, None) => {}
+                }
+                true
+            }
+            Key::Enter | Key::Space if handles.len() > 1 => {
+                if !repeat {
+                    match inside {
+                        None if *key == Key::Enter => state.focus.set_face_handle(Some(FaceFocus {
+                            handle: handles[0],
+                            grab: false,
+                        })),
+                        Some(face) => state.focus.set_face_handle(Some(FaceFocus {
+                            grab: !face.grab,
+                            ..face
+                        })),
+                        None => {}
+                    }
+                }
+                true
+            }
+            // An accidental Space or Enter on a face never reaches Run.
+            Key::Enter | Key::Space => true,
+            Key::Escape => match inside {
+                Some(face) if face.grab => {
+                    state.focus.set_face_handle(Some(FaceFocus { grab: false, ..face }));
+                    true
+                }
+                Some(_) if handles.len() > 1 => {
+                    state.focus.set_face_handle(None);
+                    true
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// A press on a face's handle: the tile is selected, the face takes the
+    /// focus with no ring, as a press on the twin does, and a drag moves
+    /// the handle's parameters through their twins. A second press soon
+    /// after resets them (panel-widgets.md, Face).
+    pub(super) fn press_handle(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget, handle): (u32, usize, usize),
+        screen: Point,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        self.select_for_edit(module, out);
+        state.focus.set(module, widget, false);
+        state.focus.set_face_handle(Some(FaceFocus { handle, grab: false }));
+        let twins: Vec<usize> = [Axis::Along, Axis::Across]
+            .into_iter()
+            .filter_map(|axis| self.axis_twin(module, widget, handle, axis))
+            .fold(Vec::new(), |mut twins, twin| {
+                if !twins.contains(&twin) {
+                    twins.push(twin);
+                }
+                twins
+            });
+        // A double-click is two presses on the same handle: two handles of
+        // one face are two targets.
+        let double = state
+            .last_handle_click
+            .is_some_and(|(at, m, w, h)| (m, w, h) == (module, widget, handle) && now - at < DOUBLE_CLICK);
+        if double {
+            state.last_handle_click = None;
+            for twin in twins {
+                self.emit(
+                    out,
+                    CanvasEvent::ResetControl {
+                        module,
+                        widget: twin,
+                        part: ControlPart::Main,
+                    },
+                );
+            }
+            return;
+        }
+        state.last_handle_click = Some((now, module, widget, handle));
+        let along = self.axis_part(module, widget, handle, Axis::Along);
+        let across = self
+            .axis_part(module, widget, handle, Axis::Across)
+            .filter(|twin| Some(*twin) != along);
+        let axis = |twin: Option<(usize, ControlPart)>| {
+            twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part)))
+        };
+        self.begin(
+            state,
+            Interaction::Handle {
+                module,
+                widget,
+                last: screen,
+                axes: [axis(along), axis(across)],
+            },
+            out,
+        );
+    }
+
+    /// A handle dragged by `moved` screen pixels: across moves `along`,
+    /// up moves `across`, each through its knob twin's throw, Shift 10
+    /// times finer (module-faces.md, How a handle moves).
+    pub(super) fn drag_handle(
+        &self,
+        module: u32,
+        axes: &mut [Option<(usize, ControlPart, f32)>; 2],
+        moved: Vector,
+        fine: bool,
+        out: &mut Reaction,
+    ) {
+        for (index, axis) in axes.iter_mut().enumerate() {
+            let Some((twin, part, position)) = axis else {
+                continue;
+            };
+            let delta = if index == 0 { moved.x } else { -moved.y };
+            let next = ValueDrag::KNOB.moved(*position, delta, fine);
+            if next != *position {
+                *position = next;
+                self.emit(
+                    out,
+                    CanvasEvent::SetControl {
+                        module,
+                        widget: *twin,
+                        part: *part,
+                        position: next,
+                    },
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

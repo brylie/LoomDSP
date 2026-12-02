@@ -12,6 +12,7 @@ impl App {
     /// this engine's table, or `None` when there are none.
     pub(crate) fn watched_lights(&self) -> Option<lights::OnScreen> {
         let graph = self.session.controller.graph();
+        let reduced = self.motion_reduced();
         let lights: Vec<lights::Entry> = self
             .session
             .visible_displays
@@ -19,17 +20,27 @@ impl App {
             .filter_map(|&id| Some((id, graph.node(ModuleId(id))?.descriptor)))
             .flat_map(|(id, d)| {
                 d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
+                    // A face reads the display value its band needs, under
+                    // its own widget (module-faces.md, The band).
+                    // A frequency changes by any amount, so it is compared
+                    // as a readout is, exactly, at most every 100 ms.
+                    if let Some(face) = w.face_spec() {
+                        let display = face.reads.first().and_then(|read| d.display_index(read))?;
+                        return Some(((id, index), display, None, Some(d.displays[display].range), true));
+                    }
                     let display = (!w.is_control()).then(|| d.display_index(w.bind()))??;
-                    Some(((id, index), display, lights::range(d, w), lights::readout(d, w)))
+                    Some(((id, index), display, lights::range(d, w), lights::readout(d, w), false))
                 })
             })
-            .filter_map(|(light, display, range, readout)| {
+            .filter_map(|(light, display, range, readout, face)| {
                 let source = self.session.controller.display_source(ModuleId(light.0), display)?;
                 Some(lights::Entry {
                     light,
                     source,
                     range,
                     readout,
+                    face,
+                    reduced,
                 })
             })
             .collect();
@@ -71,9 +82,24 @@ impl App {
     /// [`App::set_visible_displays`] set it dark. A level light takes every
     /// reading, as its last value is the best guess until the next one
     /// (`docs/design/panels.md`, Redraw).
-    pub(crate) fn take_lights(&mut self, readings: Vec<(lights::Light, f32)>) {
+    pub(crate) fn take_lights(&mut self, readings: lights::Sent) {
+        // A face's range is kept by the handle parameter its read moves
+        // (module-faces.md, The band).
+        for ((module, widget), range) in &readings.ranges {
+            let graph = self.session.controller.graph();
+            let Some(node) = graph.node(ModuleId(*module)) else {
+                continue;
+            };
+            let d = node.descriptor;
+            let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
+                continue;
+            };
+            for along in face.handles.iter().filter_map(|handle| d.param_index(handle.along)) {
+                self.session.face_ranges.insert((*module, *widget, along), *range);
+            }
+        }
         let mut watched = None;
-        for (light, value) in readings {
+        for (light, value) in readings.values {
             if self.is_trigger_light(light) && !watched.get_or_insert_with(|| self.watched_triggers()).contains(&light)
             {
                 continue;
@@ -84,14 +110,43 @@ impl App {
 
     /// Moves the live dots of the controls on screen, as the canvas last
     /// reported them, or of every control before it reported
-    /// ([`scene::LiveScope`](crate::scene::LiveScope)).
-    pub(crate) fn update_live_values(&mut self) {
+    /// ([`scene::LiveScope`](crate::scene::LiveScope)), and the bands of
+    /// the faces an assignment moves. With reduced motion on they move only
+    /// at 250 ms boundaries, each showing its value there, and a face's
+    /// band is the range of the last second's values (module-faces.md,
+    /// Reduced motion). A face's ring takes every frame's value, so it
+    /// misses no more than full motion would.
+    pub(crate) fn update_live_values(&mut self, now: std::time::Instant) {
+        let reduced = self.motion_reduced();
         let session = &mut self.session;
-        crate::scene::update_live_values(
+        let scope = crate::scene::LiveScope::of(session.visible_controls.as_ref());
+        if reduced {
+            let faces: Vec<_> = crate::scene::modulated_faces(&session.controller, &session.hierarchy, scope).collect();
+            for (id, index, moved) in faces {
+                for along in moved {
+                    let ring = session.band_rings.entry((id.0, index, along)).or_default();
+                    let node = session.controller.graph().node(id);
+                    if let Some(hz) =
+                        node.and_then(|node| crate::faces::modulated_hz(&session.controller, id, node, along))
+                    {
+                        ring.push(hz, now);
+                    }
+                    if let Some(range) = ring.range() {
+                        session.face_ranges.insert((id.0, index, along), range);
+                    }
+                }
+            }
+        }
+        // The dots step at 250 ms boundaries; the bands at the ring's.
+        if !reduced || session.live_step.open(now, crate::motion::STEP) {
+            crate::scene::update_live_values(&mut session.values, &session.controller, &session.hierarchy, scope);
+        }
+        crate::scene::update_face_bands(
             &mut session.values,
             &session.controller,
             &session.hierarchy,
-            crate::scene::LiveScope::of(session.visible_controls.as_ref()),
+            scope,
+            reduced.then_some(&session.face_ranges),
         );
     }
 
@@ -159,6 +214,9 @@ pub(crate) fn window_message(event: &loom_ui::WindowEvent) -> Option<Message> {
         loom_ui::WindowEvent::FileDropped(path) => Some(Message::FileDropped(path.clone())),
         loom_ui::WindowEvent::ScaleChanged(_) => Some(Message::WindowRescaled),
         loom_ui::WindowEvent::Graphics(graphics) => Some(Message::Graphics(*graphics)),
+        // The update reads the new setting from its context; the message
+        // only runs one, so the canvas and Preferences follow it.
+        loom_ui::WindowEvent::Motion(_) => Some(Message::SystemMotion),
         _ => None,
     }
 }

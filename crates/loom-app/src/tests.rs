@@ -1594,7 +1594,7 @@ fn a_meter_says_its_value_past_its_range() {
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
-    let _ = app.send(Message::Lights(vec![((dynamics.0, meter), -60.0)]));
+    let _ = app.send(Message::Lights(vec![((dynamics.0, meter), -60.0)].into()));
     let widget = tile_widget(&app, dynamics, meter);
     assert_eq!(widget.position, 0.0);
     assert_eq!(widget.text, "Reduction: -60.0 dB");

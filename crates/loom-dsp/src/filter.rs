@@ -29,3 +29,23 @@ pub fn prewarp(cutoff_hz: f32, sample_rate: f32) -> f32 {
     );
     (PI * cutoff_hz / sample_rate).tan()
 }
+
+/// Where `at_hz` lands on an analogue prototype's normalised frequency axis,
+/// for a filter whose integrator gain is `g` ([`prewarp`]). The digital
+/// filter's magnitude at `at_hz` is the prototype's at this value, exactly,
+/// because the bilinear transform maps one axis onto the other. Frequencies
+/// at or above half of `sample_rate` are taken just below it, where the warp
+/// has its pole. Source: V. Zavalishin, "The Art of VA Filter Design",
+/// the bilinear transform's frequency warping.
+#[inline]
+pub fn warped(at_hz: f32, g: f32, sample_rate: f32) -> f32 {
+    let at = at_hz.clamp(f32::MIN_POSITIVE, sample_rate * 0.499);
+    (PI * at / sample_rate).tan() / g
+}
+
+/// A magnitude as decibels, with silence taken as -240 dB, so a response
+/// with a zero (a notch at its centre) gives a number, not minus infinity.
+#[inline]
+pub fn to_db(magnitude: f32) -> f32 {
+    20.0 * magnitude.max(1e-12).log10()
+}

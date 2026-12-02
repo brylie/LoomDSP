@@ -4,6 +4,93 @@ use super::*;
 
 mod marks;
 
+impl CanvasModel<'_> {
+    /// A face's marks over the scene (module-faces.md): the thicker curve
+    /// of the response the handles sit on while the face has the focus, and
+    /// of a response whose output's row has the focus or the pointer; and,
+    /// for keyboard focus, the face's ring or its picked handle's. Every
+    /// ring lies inside the face's area with its outer edge 2 px in, its
+    /// width the token's on screen, so it never covers a port row or a
+    /// control.
+    fn face_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let p = &self.style;
+        let px = 1.0 / state.camera.zoom;
+        let focused = state.focus.control();
+        let ports = [Self::hovered_port(state), self.focused_port];
+        for module in self.scene.modules() {
+            if self.steps(state).of(module.id) != Detail::Full {
+                continue;
+            }
+            for widget in 0..module.panel.widgets.len() {
+                let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
+                    continue;
+                };
+                if !layout.fits {
+                    continue;
+                }
+                let has_focus = focused == Some((module.id, widget));
+                for (index, curve) in value.curves.iter().enumerate() {
+                    let on_row = ports
+                        .iter()
+                        .flatten()
+                        .any(|port| port.module == module.id && port.output && port.index == curve.output);
+                    let handles_sit_here = index == 0 && !value.handles.is_empty();
+                    if on_row || (has_focus && handles_sit_here) {
+                        overlay.shapes.extend(crate::face::emphasis(&layout, curve, self.style));
+                    }
+                }
+                if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
+                    continue;
+                }
+                let inner = layout.area.expand(-crate::face::FOCUS_INSET * px);
+                let width = p.chrome.focus.width * px;
+                let picked = state.focus.face_handle().and_then(|face| {
+                    value
+                        .handles
+                        .get(face.handle)
+                        .filter(|place| place.shown)
+                        .map(|place| (face, *place))
+                });
+                match picked {
+                    Some((face, place)) => {
+                        let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
+                        let ring = keep_inside(layout.handle_rect(place).expand(reach), inner);
+                        let width = if face.grab { width * 2.0 } else { width };
+                        overlay.shapes.push(marks::ring(
+                            ring,
+                            ring.width.min(ring.height) * 0.5,
+                            width,
+                            p.roles.focus,
+                        ));
+                    }
+                    None => overlay
+                        .shapes
+                        .push(marks::ring(inner, p.faces.well.radius, width, p.roles.focus)),
+                }
+            }
+        }
+    }
+}
+
+/// `rect` moved, as little as it can, to lie inside `bounds`; a rect larger
+/// than `bounds` is centred on it.
+fn keep_inside(rect: Rect, bounds: Rect) -> Rect {
+    let fit = |start: f32, size: f32, low: f32, room: f32| {
+        if size >= room {
+            low + (room - size) * 0.5
+        } else {
+            start.clamp(low, low + room - size)
+        }
+    };
+    Rect::new(
+        Point::new(
+            fit(rect.x, rect.width, bounds.x, bounds.width),
+            fit(rect.y, rect.height, bounds.y, bounds.height),
+        ),
+        rect.size(),
+    )
+}
+
 /// The mapping label that replaces a caption in MIDI learn mode, if this text
 /// is the caption of a mapped control (midi-learn.md, Making a mapping).
 pub(crate) fn learned_label(learn: Option<&LearnView>, module: u32, kind: TextKind) -> Option<&str> {
@@ -246,6 +333,7 @@ impl CanvasModel<'_> {
             ));
         }
         self.row_marks(state, &mut overlay);
+        self.face_marks(state, &mut overlay);
         // The focus ring shows for keyboard focus only. After a click or a
         // drag the pointer already shows where the user is, and the ring
         // would only crowd the value text (#92).
@@ -254,7 +342,8 @@ impl CanvasModel<'_> {
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
             // A control that went inert under the focus, such as one bound
-            // to a slot whose part was just removed, gets no ring.
+            // to a slot whose part was just removed, gets no ring. A face
+            // draws its own (`face_marks`).
             && view.is_control()
         {
             let (ring, radius) = focus_ring(&view.kind, rect, self.style);

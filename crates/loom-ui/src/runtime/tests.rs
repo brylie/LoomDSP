@@ -327,6 +327,12 @@ fn window_events_become_messages_or_window_state() {
     harness.step(DriverEvent::Window(WindowEvent::Resized(Size::new(1024.0, 768.0))));
     harness.step(DriverEvent::Window(WindowEvent::ScaleChanged(2.0)));
     harness.step(DriverEvent::Window(WindowEvent::Focused(false)));
+    harness.step(DriverEvent::Window(WindowEvent::Motion(crate::Motion::Reduce)));
+    assert_eq!(
+        harness.runtime().window().motion,
+        crate::Motion::Reduce,
+        "the system's motion setting is window state, as a resize is"
+    );
     let window = harness.runtime().window();
     assert_eq!(
         (window.size, window.scale, window.focused),

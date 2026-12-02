@@ -18,9 +18,22 @@ pub struct FrameCache {
     controls: RefCell<Option<Arc<ControlGeometry>>>,
     traces: RefCell<Option<Arc<TraceGeometry>>>,
     lines: LinesCache,
+    /// The units the last frame built: the instances and segments it
+    /// rebuilt, not those it kept from an earlier frame, for the frame
+    /// budget (`budget.rs`).
+    built: std::cell::Cell<u32>,
     /// The canvas's text and its layouts. Borrowed only inside each call
     /// that sets text (`loom_ui::paint::ListPainter`).
     text: RefCell<Typesetter>,
+}
+
+impl FrameCache {
+    /// The units the last frame built, for the frame budget: the shell's
+    /// time for that frame, divided by them, is what a unit costs
+    /// ([`CanvasInput::frame_measured`]).
+    pub fn built(&self) -> u32 {
+        self.built.get()
+    }
 }
 
 impl CanvasInput {
@@ -30,6 +43,7 @@ impl CanvasInput {
     /// [`CanvasRenderer::prepare`](crate::CanvasRenderer::prepare).
     pub fn frame(&self, model: &CanvasModel<'_>, size: Size, cache: &FrameCache) -> CanvasFrame {
         let camera = self.camera;
+        let mut built = 0_usize;
 
         let geometry = {
             let mut cache = cache.geometry.borrow_mut();
@@ -37,9 +51,10 @@ impl CanvasInput {
             match cache.as_ref() {
                 Some(g) if g.key == key => g.clone(),
                 _ => {
-                    let built = Arc::new(Geometry::build(model.scene, model.styled()));
-                    *cache = Some(built.clone());
-                    built
+                    let geometry = Arc::new(Geometry::build(model.scene, model.styled()));
+                    built += geometry.cables.len() + geometry.shapes.len();
+                    *cache = Some(geometry.clone());
+                    geometry
                 }
             }
         };
@@ -56,31 +71,43 @@ impl CanvasInput {
             let key = BuildKey::new(
                 model.scene.generation(),
                 values.generation(),
-                steps.for_controls(),
+                steps.for_controls(model.scene.has_faces()),
                 model.style_key,
             );
             let mut cache = cache.controls.borrow_mut();
             match cache.as_ref() {
                 Some(c) if c.key == key => c.clone(),
                 _ => {
-                    let built = Arc::new(ControlGeometry::build(model.scene, values, steps, model.styled()));
-                    *cache = Some(built.clone());
-                    built
+                    let mut controls = ControlGeometry::build(model.scene, values, steps, model.styled());
+                    // Kept under the key it was looked up by, which folds
+                    // the steps as the controls draw them.
+                    controls.key = key;
+                    let controls = Arc::new(controls);
+                    built += controls.arcs.len() + controls.shapes.len() + controls.lines.len();
+                    *cache = Some(controls.clone());
+                    controls
                 }
             }
         });
 
         // Scope traces: full at Full, a flat line at Reduced, and not drawn
         // at the header-and-jacks step (panels.md, Drawing the scope trace).
+        // A moving face draws the picture the frame budget let it draw, so
+        // the key follows the budget's pictures too (`budget.rs`).
         let traces = model.traces.filter(|_| any).map(|traces| {
-            let key = BuildKey::new(model.scene.generation(), traces.generation(), steps, model.style_key);
+            let generation = crate::trace::traces_generation(traces, &self.faces);
+            let key = BuildKey::new(model.scene.generation(), generation, steps, model.style_key);
             let mut cache = cache.traces.borrow_mut();
             match cache.as_ref() {
                 Some(t) if t.key == key => t.clone(),
                 _ => {
-                    let built = Arc::new(TraceGeometry::build(model.scene, traces, steps, model.styled()));
-                    *cache = Some(built.clone());
-                    built
+                    let mut geometry =
+                        TraceGeometry::build(model.scene, traces, &self.faces, model.newest, steps, model.styled());
+                    geometry.key = key;
+                    let geometry = Arc::new(geometry);
+                    built += geometry.segments.len() + geometry.fills.len();
+                    *cache = Some(geometry.clone());
+                    geometry
                 }
             }
         });
@@ -89,12 +116,16 @@ impl CanvasInput {
         // focused tile, which draws at Full.
         let titles = camera.zoom < model.style.detail_zooms().title;
         let bars = geometry.bars(steps.zoom, titles, steps.full);
+        let overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
+        // The overlay is built every frame.
+        built += overlay.cables.len() + overlay.shapes.len();
+        cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));
 
         CanvasFrame {
             geometry,
             controls,
             traces,
-            overlay: model.overlay_in(self, &cache.lines, camera.visible(size)),
+            overlay,
             bars,
             camera,
             // Cables out of focus dim by the style's opacity. It never

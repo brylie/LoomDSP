@@ -1,6 +1,9 @@
 //! Panels: the widgets on a module tile and the checks that keep them valid.
 
-use super::{DisplayKind, DisplaySpec, MAX_DISPLAYS, ModuleDescriptor, ParamMapping, ParamSpec, ShownWhen};
+use super::{
+    DisplayKind, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, MAX_DISPLAYS, ModuleDescriptor, ParamMapping,
+    ParamSpec, ShownWhen,
+};
 
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
@@ -73,8 +76,12 @@ impl Widget {
 
     /// True if this widget shows the item named `name`, as either of its
     /// parameters. A button's `mode` and `hold` do not count, because the
-    /// button does not show them.
+    /// button does not show them. A face binds nothing, the empty name
+    /// included.
     pub fn binds(&self, name: &str) -> bool {
+        if self.face_spec().is_some() {
+            return false;
+        }
         self.bind == name || self.second() == Some(name)
     }
 
@@ -391,11 +398,60 @@ impl Widget {
         }
     }
 
-    /// True for widgets bound to a parameter.
+    /// A face: a picture of what the module does, filling `width` by
+    /// `height` grid units (module-faces.md, A face as a panel widget). It
+    /// binds no name: its parameters are reached through
+    /// [`Widget::handles`], so a lookup of the control for a parameter finds
+    /// the handle's knob twin, never the face.
+    pub const fn face(x: u8, y: u8, width: u8, height: u8, face: &'static FaceSpec) -> Self {
+        Self {
+            kind: WidgetKind::Face { face, width, height },
+            x,
+            y,
+            bind: "",
+            caption: None,
+            shown_when: None,
+        }
+    }
+
+    /// The handles of a face, each with its parameter names; none for any
+    /// other widget.
+    pub const fn handles(&self) -> &'static [Handle] {
+        match self.kind {
+            WidgetKind::Face { face, .. } => face.handles,
+            _ => &[],
+        }
+    }
+
+    /// The face's description, if this widget is one.
+    pub const fn face_spec(&self) -> Option<&'static FaceSpec> {
+        match self.kind {
+            WidgetKind::Face { face, .. } => Some(face),
+            _ => None,
+        }
+    }
+
+    /// The output whose probe this widget reads: a meter's, scope's, level
+    /// history's, spectrum's, or XY scope's `bind`, or the output a measured
+    /// face draws. The code that places probes reads this, never `bind`,
+    /// since a face binds nothing (module-faces.md, A face as a panel
+    /// widget). A meter on a display value names no output, but this cannot
+    /// tell; [`ModuleDescriptor::meter_display`] can.
+    pub const fn probed_output(&self) -> Option<&'static str> {
+        match self.kind {
+            WidgetKind::Face { face, .. } => face.measured_output(),
+            _ if self.shows_output() => Some(self.bind),
+            _ => None,
+        }
+    }
+
+    /// True for widgets bound to a parameter. A face is not one: its handles
+    /// edit parameters whose control is the knob twin.
     pub const fn is_control(&self) -> bool {
         !matches!(
             self.kind,
-            WidgetKind::Light
+            WidgetKind::Face { .. }
+                | WidgetKind::Light
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
                 | WidgetKind::Scope
@@ -498,6 +554,16 @@ pub enum WidgetKind {
         /// True for a vertical track, false for a horizontal one.
         vertical: bool,
     },
+    /// A module face (module-faces.md). Not a control: [`Widget::binds`] is
+    /// false for every name and [`Widget::params`] gives nothing.
+    Face {
+        /// What it draws, its handles, and what it reads.
+        face: &'static FaceSpec,
+        /// Width in panel grid units.
+        width: u8,
+        /// Height in panel grid units.
+        height: u8,
+    },
     /// A large button for whole-number parameters from 0 to 1.
     ///
     /// The widget's `bind` is the toggle latch. `mode` names the parameter
@@ -580,6 +646,18 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && al == bl,
             (Self::Button { mode: am, hold: ah }, Self::Button { mode: bm, hold: bh }) => am == bm && ah == bh,
+            (
+                Self::Face {
+                    face: a,
+                    width: aw,
+                    height: ah,
+                },
+                Self::Face {
+                    face: b,
+                    width: bw,
+                    height: bh,
+                },
+            ) => a == b && aw == bw && ah == bh,
             _ => false,
         }
     }
@@ -674,6 +752,7 @@ impl ModuleDescriptor {
             WidgetKind::Spectrum => (9, 5),
             WidgetKind::XyScope { .. } => (6, 6),
             WidgetKind::Shape { width, .. } => (width, 5),
+            WidgetKind::Face { width, height, .. } => (width, height),
             WidgetKind::Toggle | WidgetKind::Light => (3, 2),
             WidgetKind::Select => (6, 2),
             WidgetKind::Segmented { width } => (width, 2),
@@ -703,6 +782,17 @@ impl ModuleDescriptor {
         let value = self.effective_value(mode, values);
         let choice = (value - self.params[mode].min).round();
         when.choices.iter().any(|&c| c as f32 == choice)
+    }
+
+    /// The face on this module's panel, with its widget index, if it has one
+    /// (module-faces.md, A face as a panel widget: the descriptor names its
+    /// face in its panel, so there is no second field to keep in step).
+    pub fn face(&self) -> Option<(usize, &'static FaceSpec)> {
+        self.panel
+            .widgets
+            .iter()
+            .enumerate()
+            .find_map(|(index, widget)| widget.face_spec().map(|face| (index, face)))
     }
 
     /// The display value a meter shows, or `None` for any other widget and for
@@ -817,7 +907,12 @@ impl ModuleDescriptor {
         }
         let panel = &self.panel;
         for (i, widget) in panel.widgets.iter().enumerate() {
-            let name = |problem: &str| format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind);
+            let name = |problem: &str| match widget.kind {
+                // A face binds no name, and its kind's debug text holds the
+                // whole spec, so it is named by what it is.
+                WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
+                _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
+            };
             if let Some(when) = widget.shown_when {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));
@@ -922,6 +1017,11 @@ impl ModuleDescriptor {
                     }
                     _ => {}
                 }
+            } else if let WidgetKind::Face { face, width, height } = widget.kind {
+                if width == 0 || height == 0 {
+                    return Err(name("a face needs a width and a height"));
+                }
+                self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Readout { width } = widget.kind {
                 let Some(display) = self.displays.iter().find(|display| display.name == widget.bind) else {
                     return Err(name("a readout needs a display value"));
@@ -964,9 +1064,100 @@ impl ModuleDescriptor {
                 let (ox, oy, ow, oh) = (u16::from(other.x), u16::from(other.y), u16::from(ow), u16::from(oh));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 if !apart {
-                    return Err(name(&format!("overlaps `{}`", other.bind)));
+                    let other = if other.face_spec().is_some() {
+                        "face"
+                    } else {
+                        other.bind
+                    };
+                    return Err(name(&format!("overlaps `{other}`")));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks the face at widget `index` (module-faces.md, A face as a panel
+    /// widget, The registry checks it): one face per panel, handles on the
+    /// module's own mapped one-number parameters, each with a twin, reads
+    /// among the module's display values, the archetype's own rules, and no
+    /// control above it.
+    fn check_face(&self, index: usize, face: &FaceSpec) -> Result<(), String> {
+        let widgets = self.panel.widgets;
+        if widgets[..index].iter().any(|w| w.face_spec().is_some()) {
+            return Err("a panel holds at most one face".to_string());
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for param in face.handle_params() {
+            let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
+                return Err(format!("handle on `{param}`: no such parameter"));
+            };
+            if spec.options.integer || !spec.options.choices.is_empty() {
+                return Err(format!(
+                    "handle on `{param}`: a handle needs a mapped number, not a whole number or a choice"
+                ));
+            }
+            if seen.contains(&param) {
+                return Err(format!("handle on `{param}`: a parameter is on two axes"));
+            }
+            seen.push(param);
+            if !widgets.iter().any(|w| w.is_twin_of(param)) {
+                return Err(format!(
+                    "handle on `{param}`: needs a knob twin, a knob, fader, number, or range piece bound to it on the same panel"
+                ));
+            }
+        }
+        if let Some(mode) = face.mode
+            && !self
+                .param_index(mode)
+                .is_some_and(|i| self.params[i].options.integer && !self.params[i].options.choices.is_empty())
+        {
+            return Err(format!("mode `{mode}`: needs a parameter with choice names"));
+        }
+        // The app keys a face's reading by its widget until #947 keys it by
+        // the read too, so a face reads one display value at most.
+        if face.reads.len() > 1 {
+            return Err("a face reads at most one display value".to_string());
+        }
+        for read in face.reads {
+            if self.display_index(read).is_none() {
+                return Err(format!("reads `{read}`: no such display value"));
+            }
+        }
+        match face.draws {
+            FaceDraw::ResponseCurve { responses, .. } => {
+                if responses.is_empty() {
+                    return Err("a response curve names at least one response".to_string());
+                }
+                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
+                    return Err(format!("response `{missing}`: no such output"));
+                }
+            }
+            FaceDraw::Measured { output } => {
+                if !self.outputs.iter().any(|p| p.name == output) {
+                    return Err(format!("measures `{output}`: no such output"));
+                }
+            }
+        }
+        if face.kind == FaceKind::ResponseCurve {
+            for handle in face.handles {
+                let hz = self
+                    .param_index(handle.along)
+                    .is_some_and(|i| self.params[i].unit == "Hz");
+                if !hz {
+                    return Err(format!(
+                        "handle on `{}`: a response curve's handle runs along a frequency in Hz",
+                        handle.along
+                    ));
+                }
+            }
+        }
+        let face_widget = &widgets[index];
+        let bottom = u16::from(face_widget.y) + u16::from(self.widget_size(face_widget).1);
+        if let Some(above) = widgets.iter().find(|w| w.is_control() && u16::from(w.y) < bottom) {
+            return Err(format!(
+                "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",
+                above.bind
+            ));
         }
         Ok(())
     }
@@ -981,6 +1172,25 @@ impl ModuleDescriptor {
             WidgetKind::Range { high, .. } if high == name => self.param_index(w.bind),
             _ => None,
         })
+    }
+}
+
+impl Widget {
+    /// True for a widget that is a knob twin of `param`: a knob, fader, or
+    /// number bound to it, or one piece of a range (module-faces.md, rule
+    /// 1).
+    pub fn is_twin_of(&self, param: &str) -> bool {
+        match self.kind {
+            WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number => self.bind == param,
+            WidgetKind::Range { .. } => self.binds(param),
+            _ => false,
+        }
+    }
+
+    /// True when `param` is a range's second piece, its high value, which
+    /// a handle on it moves as that piece.
+    pub fn is_second_piece(&self, param: &str) -> bool {
+        matches!(self.kind, WidgetKind::Range { high, .. } if high == param)
     }
 }
 

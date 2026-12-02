@@ -38,6 +38,15 @@ impl Style {
         (horizontal - self.scroll_gutter()).max(0.0)
     }
 
+    /// How far a face keeps its handles in from its edges, at 100% zoom: the
+    /// handle's half size, the focus ring's gap and width, and the face's
+    /// focus inset, so a focused handle at the end of its axis keeps its
+    /// whole ring inside the face (module-faces.md, A face as a focus
+    /// stop).
+    pub const fn face_handle_margin(&self) -> f32 {
+        self.faces.handle.size * 0.5 + self.chrome.focus.gap + self.chrome.focus.width + self.faces.focus_inset
+    }
+
     /// The edges of the level-of-detail steps, as zooms, worked out once
     /// from two tokens each and never rounded, so the default zoom and the
     /// Full step's edge are one number.

@@ -242,7 +242,8 @@ fn step_6_a_shortcut_runs_in_its_keys_own_turn() {
     )]);
     assert_eq!(modules(&ui), before + 1, "Cmd+D duplicated the tile");
     // The frame drawn after it may report what is on screen now, the new
-    // tile's controls among it, in a turn of its own.
+    // tile's controls and displays among it, in one turn of its own: a
+    // tile with a face reports both from that one frame.
     let reports = log
         .iter()
         .filter(|message| {
@@ -253,7 +254,8 @@ fn step_6_a_shortcut_runs_in_its_keys_own_turn() {
                 )
             )
         })
-        .count();
+        .count()
+        .min(1);
     assert_eq!(ui.runtime().counts().turns, turns + 1 + reports as u64, "in one turn");
 }
 

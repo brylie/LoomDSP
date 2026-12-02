@@ -47,7 +47,14 @@ fn named_values_show_their_names() {
 
 #[test]
 fn formats_with_units() {
-    assert_eq!(format(&CUTOFF, 1000.0), "1000 Hz");
+    assert_eq!(format(&CUTOFF, 1000.0), "1.0 kHz");
+    assert_eq!(format(&CUTOFF, 600.4), "600 Hz");
+    assert_eq!(format(&CUTOFF, 0.3), "0.30 Hz");
+    assert_eq!(
+        format_exact(&CUTOFF, 1000.0),
+        "1000 Hz",
+        "a value field keeps its precision"
+    );
     assert_eq!(format(&GAIN, 0.25), "0.250");
 }
 
@@ -139,9 +146,9 @@ fn a_whole_number_shows_no_decimals_on_any_range() {
 fn logarithmic_and_decibel_parameters_keep_todays_text() {
     let narrow = CUTOFF.in_range(loom_core::ParamRange::new(100.0, 100.05));
     assert_eq!(format(&narrow, 100.0), format(&CUTOFF, 100.0));
-    assert_eq!(format(&narrow, 100.0), "100.0 Hz");
+    assert_eq!(format_exact(&narrow, 100.0), "100.0 Hz");
     let low = CUTOFF.in_range(loom_core::ParamRange::new(0.5, 0.55));
-    assert_eq!(format(&low, 0.5004), "0.500 Hz");
+    assert_eq!(format_exact(&low, 0.5004), "0.500 Hz");
     let level = param("level", 0.0, 2.0, 1.0, "").decibels();
     let narrow = level.in_range(loom_core::ParamRange::new(0.0, 0.05));
     assert_eq!(format(&narrow, 1.0), format(&level, 1.0));

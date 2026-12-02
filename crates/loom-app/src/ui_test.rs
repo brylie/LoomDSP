@@ -362,6 +362,35 @@ impl Ui {
         self.offscreen().is_some()
     }
 
+    /// Draws one frame offscreen as the window shows one, timed by `clock`
+    /// as the shell's clock times it, so each custom element's next moment
+    /// carries the time. False with no GPU.
+    pub(crate) fn draw_timed(&mut self, clock: fn() -> Instant) -> bool {
+        self.lay_out_now();
+        let scale = self.runtime.window().scale;
+        let size = self.runtime.window().size;
+        let Self {
+            runtime,
+            offscreen,
+            text,
+            ..
+        } = self;
+        let Some(offscreen) = offscreen.get_or_insert_with(Offscreen::new).as_mut() else {
+            return false;
+        };
+        let (_, mut panels) = runtime.parts();
+        offscreen.window(&mut panels, text, size, scale, Some(clock)).is_some()
+    }
+
+    /// The canvas element's input state and frame cache, for a test.
+    pub(crate) fn canvas_parts(&self) -> (&loom_canvas::CanvasInput, &loom_canvas::FrameCache) {
+        let element = self
+            .runtime
+            .custom::<CanvasElement>(&canvas_id())
+            .expect("the canvas has its state");
+        (element.input(), element.cache())
+    }
+
     /// The GPU for captures, made the first time one is asked for.
     fn offscreen(&mut self) -> Option<&mut Offscreen> {
         self.offscreen.get_or_insert_with(Offscreen::new).as_mut()
@@ -401,7 +430,13 @@ impl Ui {
 
     /// Draws the first frame of an app built by the test, for example one
     /// that plays with `--fake-audio`.
-    pub(crate) fn with_app(mut app: App) -> Self {
+    pub(crate) fn with_app(app: App) -> Self {
+        Self::with_app_and_motion(app, loom_ui::Motion::Unknown)
+    }
+
+    /// [`Ui::with_app`], with the system's motion setting already `motion`
+    /// when the window opens, as a driver that read it at start reports it.
+    pub(crate) fn with_app_and_motion(mut app: App, motion: loom_ui::Motion) -> Self {
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
@@ -415,7 +450,8 @@ impl Ui {
                 }
             })
         };
-        let window = WindowState::new(WINDOW);
+        let mut window = WindowState::new(WINDOW);
+        window.motion = motion;
         let mut ui = Self {
             runtime: Runtime::new(app, window, wake),
             driver: UiDriver::default(),
@@ -440,6 +476,13 @@ impl Ui {
         ui.turn(DriverEvent::Woken);
         ui.redraw();
         ui
+    }
+
+    /// The system's motion setting, as a window's driver reports it
+    /// (ui-layer.md, section 2, rule 12): the test chooses it, never the
+    /// machine.
+    pub(crate) fn system_motion(&mut self, motion: loom_ui::Motion) {
+        self.turn(DriverEvent::Window(loom_ui::WindowEvent::Motion(motion)));
     }
 
     /// One turn of the runtime for `event`, at the harness's time, then
@@ -525,7 +568,7 @@ impl Ui {
             let offscreen = offscreen.get_or_insert_with(Offscreen::new).as_mut();
             let (_, mut panels) = runtime.parts();
             match offscreen {
-                Some(offscreen) => offscreen.window(&mut panels, text, size, scale).and_then(|rgba| {
+                Some(offscreen) => offscreen.window(&mut panels, text, size, scale, None).and_then(|rgba| {
                     let (width, height) = crate::offscreen::physical(size, scale);
                     loom_ui::effect::Image::new(width, height, scale, rgba)
                 }),

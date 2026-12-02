@@ -99,6 +99,13 @@ pub struct GpuFrame<'a> {
     pub target: Target,
     /// True for a capture rather than a frame shown.
     pub capture: bool,
+    /// The host's clock, with which [`Panels::prepare_gpu`] times each
+    /// element's prepare and hands the time to its next [`Moment`](crate::Moment)'s
+    /// `frame`. The window's shell gives one
+    /// ([`shell::Frame::clock`](crate::shell::Frame)); a capture or a host
+    /// that measures nothing gives `None`. The runtime never reads a clock
+    /// of its own.
+    pub clock: Option<fn() -> std::time::Instant>,
 }
 
 /// The device and format an element last prepared for.
@@ -161,7 +168,16 @@ impl<A: App> Panels<'_, A> {
             if above {
                 gpu.prepare_above(self.app, &at);
             } else {
+                // The shell's clock times the element's frame, a capture's
+                // never (ui-layer.md, section 3, rule 9).
+                let clock = frame.clock.filter(|_| !frame.capture);
+                let started = clock.map(|clock| clock());
                 gpu.prepare(self.app, &at);
+                if let (Some(clock), Some(started)) = (clock, started) {
+                    let took = clock().saturating_duration_since(started);
+                    let id = id.clone();
+                    self.customs.set_frame(&id, took);
+                }
             }
         }
     }

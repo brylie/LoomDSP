@@ -1311,6 +1311,9 @@ fn a_script_reads_the_typed_field_from_the_snapshot() {
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
     ui.redraw();
+    // The SVF's tile is tall with its face: its knob may be below the view.
+    ui.centre_on(id.0);
+    ui.redraw();
     let at = ui.control(id.0, "cutoff");
     ui.move_to(at);
     ui.press();

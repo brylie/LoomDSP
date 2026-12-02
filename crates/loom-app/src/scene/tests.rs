@@ -175,6 +175,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         &BTreeMap::new(),
         &ClipHolds::default(),
         Some(off),
+        None,
     );
     let value = values.get(filter.0, knob).unwrap();
     assert!(value.live.is_some());
@@ -688,7 +689,9 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
         parts.controller.set_param_named(eq, "mid_gain", 12.0).unwrap();
         let mut values = PanelValues::new();
         update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
-        values.get(eq.0, 0).unwrap().shape.clone()
+        values.get(eq.0, 0).unwrap().face.as_ref().unwrap().curves[0]
+            .points
+            .clone()
     };
     let (low, high) = (curve(44_100.0), curve(96_000.0));
     // At 20 kHz, the right edge of the curve, the bell measures 1.6 dB at

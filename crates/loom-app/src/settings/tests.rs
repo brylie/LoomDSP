@@ -2161,3 +2161,111 @@ fn boot_retries_a_refused_fixed_buffer_at_the_selected_rate() {
         app.alerts.status()
     );
 }
+
+/// Under Follow system, the app follows the system's setting as the
+/// window's driver reports it, and its line says which; On and Off win over
+/// it; and the canvas's model carries the resolved value (preferences.md,
+/// Reduced motion).
+#[test]
+fn reduced_motion_follows_the_system_unless_chosen() {
+    use crate::preferences::ReducedMotion;
+    use loom_ui::Motion;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    assert!(!ui.app().motion_reduced(), "the harness's driver gives no setting");
+    ui.system_motion(Motion::Reduce);
+    assert!(ui.app().motion_reduced());
+    assert!(ui.app().canvas_model().is_motion_reduced());
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::Open));
+    let line = ui
+        .app()
+        .preferences_model()
+        .expect("Preferences is open")
+        .reduced_motion_line;
+    assert_eq!(line, "Your system asks for reduced motion. Choose Off to override.");
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            ReducedMotion::Off,
+        )));
+    assert!(!ui.app().motion_reduced(), "Off wins over the system");
+    assert_eq!(ui.app().rig.store.saved().reduced_motion, ReducedMotion::Off);
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            ReducedMotion::FollowSystem,
+        )));
+    ui.system_motion(Motion::Allow);
+    assert!(!ui.app().motion_reduced());
+    assert!(!ui.app().canvas_model().is_motion_reduced());
+}
+
+/// On reaches the light thread's list and the telemetry thread's watch as
+/// reduced motion whatever the system reports, and Off as full motion even
+/// when the system asks to reduce, at once (preferences.md, Reduced
+/// motion).
+#[test]
+fn a_motion_choice_reaches_the_watchers_whatever_the_system_reports() {
+    use crate::preferences::ReducedMotion;
+    use loom_ui::Motion;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let shown: Vec<u32> = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .map(|(id, _)| id.0)
+        .collect();
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(shown)));
+    let watchers = |ui: &crate::ui_test::Ui| {
+        let lights = ui.app().watched_lights().expect("lights on screen").lights;
+        assert!(!lights.is_empty());
+        let monitor = ui.app().session.engine.monitor.watched().reduced_motion;
+        (
+            lights.iter().all(|entry| entry.reduced),
+            lights.iter().any(|entry| entry.reduced),
+            monitor,
+        )
+    };
+    for (system, choice, reduced) in [
+        (Motion::Allow, ReducedMotion::On, true),
+        (Motion::Reduce, ReducedMotion::Off, false),
+        (Motion::Reduce, ReducedMotion::FollowSystem, true),
+    ] {
+        ui.system_motion(system);
+        ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            choice,
+        )));
+        let (all, any, monitor) = watchers(&ui);
+        assert_eq!(
+            (all, any, monitor),
+            (reduced, reduced, reduced),
+            "{system:?} with {choice:?}"
+        );
+    }
+}
+
+/// A system already set to reduce motion when the window opens sends no
+/// change, yet the telemetry thread's list and the light thread's list say
+/// reduced motion from the first update (preferences.md, Reduced motion).
+#[test]
+fn a_system_set_to_reduce_at_start_reaches_the_watchers() {
+    let text = std::fs::read_to_string(crate::ui_test::example_path("subtractive.ron")).unwrap();
+    let mut ui = crate::ui_test::Ui::with_app_and_motion(crate::tests::app_with_text(&text), loom_ui::Motion::Reduce);
+    assert!(ui.app().motion_reduced());
+    // Before anything else sends the list again.
+    assert!(ui.app().session.engine.monitor.watched().reduced_motion);
+    let shown: Vec<u32> = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .map(|(id, _)| id.0)
+        .collect();
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(shown)));
+    let lights = ui.app().watched_lights().expect("lights on screen").lights;
+    assert!(lights.iter().all(|entry| entry.reduced));
+}

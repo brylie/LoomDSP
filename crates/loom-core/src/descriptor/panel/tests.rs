@@ -488,3 +488,253 @@ fn widget_builders_set_kind_place_and_names() {
         })
     );
 }
+
+/// A response curve for the face tests: one handle, cutoff along and gain
+/// across, and the `low` output's response.
+fn flat(_: &[f32], _: usize, _: f32, _: f32) -> f32 {
+    0.0
+}
+
+/// The face a filter-like module would have.
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::both("cutoff", "gain")],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["low"],
+        magnitude: flat,
+        range_db: [-48.0, 24.0],
+        every_response: false,
+    },
+};
+
+/// A face binds no name, takes no typed value, and is not a control, so
+/// every lookup of the control for its parameters finds the knob twin
+/// (module-faces.md, A face is not a control).
+#[test]
+fn a_face_is_not_a_control() {
+    let face = Widget::face(0, 0, 8, 4, &FACE);
+    assert!(!face.is_control());
+    assert!(!face.binds("cutoff") && !face.binds("gain") && !face.binds(""));
+    assert_eq!(face.params().count(), 0);
+    assert_eq!(face.handles(), FACE.handles);
+    assert_eq!(face.probed_output(), None);
+    assert_eq!(Widget::scope(0, 0, "low").probed_output(), Some("low"));
+    assert_eq!(Widget::knob(0, 0, "gain").probed_output(), None);
+    assert_eq!(
+        FACE.handle_params().collect::<Vec<_>>(),
+        ["cutoff", "gain"],
+        "along, then across"
+    );
+    static PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &FACE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    let module = ModuleDescriptor {
+        panel: Panel::new(8, 7, &PANEL),
+        ..NAMED
+    };
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    assert_eq!(
+        module.face().map(|(index, face)| (index, face.kind)),
+        Some((0, FaceKind::ResponseCurve))
+    );
+    assert_eq!(module.widget_size(&PANEL[0]), (8, 4));
+    assert!(module.is_widget_shown(&PANEL[0], &[]));
+}
+
+/// A measured face names the output its probe reads, as a spectrum does.
+#[test]
+fn a_measured_face_names_its_probed_output() {
+    static MEASURED: FaceSpec = FaceSpec {
+        kind: FaceKind::ResponseCurve,
+        handles: &[],
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::Measured { output: "high" },
+    };
+    static PANEL: [Widget; 1] = [Widget::face(0, 0, 9, 5, &MEASURED)];
+    let module = ModuleDescriptor {
+        panel: Panel::new(9, 5, &PANEL),
+        ..NAMED
+    };
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    assert_eq!(PANEL[0].probed_output(), Some("high"));
+    assert!(MEASURED.responses().is_empty());
+}
+
+/// The registry refuses each kind of bad face, with a message that names
+/// the face (module-faces.md, The registry checks it).
+#[test]
+fn the_registry_refuses_each_bad_face() {
+    static WHOLE: [ParamSpec; 3] = [GAIN, CUTOFF, param("steps", 0.0, 4.0, 0.0, "").integer()];
+    static FLAT_HZ: [ParamSpec; 3] = [GAIN, CUTOFF, param("time", 1.0, 10.0, 1.0, "ms")];
+    let refused = |params: &'static [ParamSpec], widgets: &'static [Widget], height: u8, expected: &str| {
+        let module = ModuleDescriptor {
+            params,
+            panel: Panel::new(15, height, widgets),
+            displays: &[],
+            ..NAMED
+        };
+        let error = module.check_panel().unwrap_err();
+        assert!(error.contains("panel widget `face` (response curve)"), "{error}");
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    };
+    // Two faces on one panel.
+    static TWO: [Widget; 4] = [
+        Widget::face(0, 0, 8, 4, &FACE),
+        Widget::face(8, 0, 7, 4, &FACE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &TWO, 7, "at most one face");
+    // A handle on a parameter the module does not have.
+    static NO_PARAM: FaceSpec = FaceSpec {
+        handles: &[Handle::along("nothing")],
+        ..FACE
+    };
+    static NO_PARAM_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_PARAM)];
+    refused(&WHOLE, &NO_PARAM_PANEL, 4, "no such parameter");
+    // A handle on a whole number.
+    static WHOLE_FACE: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "steps")],
+        ..FACE
+    };
+    static WHOLE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &WHOLE_FACE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "steps"),
+    ];
+    refused(&WHOLE, &WHOLE_PANEL, 7, "not a whole number or a choice");
+    // One parameter on two axes.
+    static TWICE: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "cutoff")],
+        ..FACE
+    };
+    static TWICE_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &TWICE), Widget::knob(0, 4, "cutoff")];
+    refused(&WHOLE, &TWICE_PANEL, 7, "on two axes");
+    // No knob twin for the across parameter.
+    static NO_TWIN: [Widget; 2] = [Widget::face(0, 0, 8, 4, &FACE), Widget::knob(0, 4, "cutoff")];
+    refused(&WHOLE, &NO_TWIN, 7, "needs a knob twin");
+    // A read that is no display value.
+    static READS: FaceSpec = FaceSpec {
+        reads: &["level"],
+        ..FACE
+    };
+    static READS_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &READS),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &READS_PANEL, 7, "no such display value");
+    // A response that is no output.
+    static NO_RESPONSE: FaceSpec = FaceSpec {
+        draws: FaceDraw::ResponseCurve {
+            responses: &["band"],
+            magnitude: flat,
+            range_db: [-48.0, 24.0],
+            every_response: false,
+        },
+        ..FACE
+    };
+    static NO_RESPONSE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &NO_RESPONSE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &NO_RESPONSE_PANEL, 7, "no such output");
+    // A response curve with none.
+    static NONE: FaceSpec = FaceSpec {
+        draws: FaceDraw::ResponseCurve {
+            responses: &[],
+            magnitude: flat,
+            range_db: [-48.0, 24.0],
+            every_response: false,
+        },
+        ..FACE
+    };
+    static NONE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &NONE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &NONE_PANEL, 7, "at least one response");
+    // A measured output the module does not have.
+    static MEASURES: FaceSpec = FaceSpec {
+        handles: &[],
+        draws: FaceDraw::Measured { output: "band" },
+        ..FACE
+    };
+    static MEASURES_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &MEASURES)];
+    refused(&WHOLE, &MEASURES_PANEL, 4, "measures `band`");
+    // A response curve's handle along something that is not a frequency.
+    static TIME: FaceSpec = FaceSpec {
+        handles: &[Handle::along("time")],
+        ..FACE
+    };
+    static TIME_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &TIME), Widget::knob(0, 4, "time")];
+    refused(&FLAT_HZ, &TIME_PANEL, 7, "frequency in Hz");
+    // A control above the face, and one beside it.
+    static ABOVE: [Widget; 3] = [
+        Widget::knob(0, 0, "gain"),
+        Widget::face(0, 3, 8, 4, &FACE),
+        Widget::knob(0, 7, "cutoff"),
+    ];
+    refused(&WHOLE, &ABOVE, 10, "above or beside the face");
+    static BESIDE: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &FACE),
+        Widget::knob(9, 0, "gain"),
+        Widget::knob(0, 4, "cutoff"),
+    ];
+    refused(&WHOLE, &BESIDE, 7, "above or beside the face");
+    // Two reads, until #947 keys a reading by its read.
+    static TWO_READS: FaceSpec = FaceSpec {
+        reads: &["level", "level"],
+        ..FACE
+    };
+    static TWO_READS_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &TWO_READS),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &TWO_READS_PANEL, 7, "at most one display value");
+    // A mode that is no choice parameter.
+    static MODE: FaceSpec = FaceSpec {
+        mode: Some("gain"),
+        ..FACE
+    };
+    static MODE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &MODE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &MODE_PANEL, 7, "mode `gain`");
+    // No area.
+    static EMPTY: [Widget; 3] = [
+        Widget::face(0, 0, 0, 4, &FACE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &EMPTY, 7, "a width and a height");
+}
+
+/// A handle's twin may be a fader, a number, or one piece of a range, as
+/// well as a knob (module-faces.md, The registry checks it).
+#[test]
+fn a_handle_twin_may_be_a_fader_a_number_or_a_range_piece() {
+    static TWINS: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &FACE),
+        Widget::fader_horizontal(0, 4, "cutoff"),
+        Widget::number(0, 6, "gain"),
+    ];
+    let module = ModuleDescriptor {
+        panel: Panel::new(8, 8, &TWINS),
+        ..NAMED
+    };
+    assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
+    let range = Widget::range(0, 0, "cutoff", "gain", "Span");
+    assert!(range.is_twin_of("gain") && range.is_second_piece("gain") && !range.is_second_piece("cutoff"));
+    assert!(!Widget::light(0, 0, "cutoff").is_twin_of("cutoff"));
+}

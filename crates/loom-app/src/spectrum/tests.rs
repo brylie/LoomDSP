@@ -184,3 +184,28 @@ fn a_gap_drops_the_waiting_samples() {
     feed(&mut analyser, 10_000, &sine(1000.0, 0.5, 10_000, 3000.0 / RATE));
     assert_eq!(analyser.trace(false, false), loom_canvas::Trace::default());
 }
+
+/// A spectrum's peak is the highest bin, as measured before the tilt: a
+/// sine's frequency within one bin and its level within 1.5 dB, the same
+/// with the tilt on as off; and no peak while silent (module-faces.md,
+/// Spectrum's face).
+#[test]
+fn the_peak_is_the_highest_bin_before_the_tilt() {
+    let mut analyser = SpectrumAnalyser::new(RATE);
+    assert_eq!(
+        analyser.trace(false, false).peak,
+        None,
+        "silent before the first analysis"
+    );
+    let amplitude = 10f32.powf(-12.0 / 20.0);
+    feed(&mut analyser, 0, &sine(220.0, amplitude, 0, 0.5));
+    let [hz, level] = analyser.trace(false, false).peak.expect("a peak");
+    let bin = RATE / SIZE as f32;
+    assert!((hz - 220.0).abs() <= bin, "{hz} Hz");
+    assert!((level + 12.0).abs() <= 1.5, "{level} dB");
+    assert_eq!(
+        analyser.trace(true, true).peak,
+        Some([hz, level]),
+        "the tilt changes no word"
+    );
+}

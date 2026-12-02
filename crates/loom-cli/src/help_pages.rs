@@ -468,6 +468,39 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             format!("XY scope: {} across, {} up", output(w.bind()), output(y))
         }
         WidgetKind::Shape { label, .. } => format!("Shape preview: {} (read-only)", name(label, w.bind())),
+        // A face: its kind, and what its handles move or what it measures
+        // (module-faces.md).
+        WidgetKind::Face { face, .. } => {
+            let kind = face.kind.words();
+            let kind = format!("{}{}", kind[..1].to_uppercase(), &kind[1..]);
+            match face.measured_output() {
+                Some(output) => {
+                    let output = d
+                        .outputs
+                        .iter()
+                        .find(|p| p.name == output)
+                        .map_or_else(|| format!("`{output}`"), port_name);
+                    // A face that measures draws what its output carries,
+                    // not a response the parameters set.
+                    format!(
+                        "Face: the spectrum measured at {output}, drawn as a {}",
+                        face.kind.words()
+                    )
+                }
+                None => {
+                    let handles: Vec<String> = face
+                        .handle_params()
+                        .filter_map(|param| d.params.iter().find(|p| p.name == param))
+                        .map(|p| name(p.label, p.name))
+                        .collect();
+                    if handles.is_empty() {
+                        format!("{kind} face")
+                    } else {
+                        format!("{kind} face, with handles on {}", handles.join(", "))
+                    }
+                }
+            }
+        }
         _ => format!("Widget: `{}`", w.bind()),
     }
 }

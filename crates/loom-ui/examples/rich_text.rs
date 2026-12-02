@@ -19,6 +19,7 @@ fn main() {
         size: 13.0,
         line_height: 1.4,
         weight: Weight::Regular,
+        tabular: false,
     };
     let blue = Color::rgb(0.45, 0.7, 1.0);
     let link = |words: &str, key: &str| {

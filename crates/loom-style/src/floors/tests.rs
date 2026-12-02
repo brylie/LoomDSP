@@ -175,6 +175,42 @@ fn a_port_row_holds_its_floor() {
     assert_eq!(port_row(&short), ["canvas.tile.row: 16 px"]);
 }
 
+/// A face handle's target is at least 24 px, and a smaller one fails.
+#[test]
+fn a_handle_target_holds_its_floor() {
+    assert_eq!(handle_target(&DARK), Vec::<String>::new());
+    let mut small = DARK;
+    small.faces.handle.target = 20.0;
+    assert_eq!(handle_target(&small), ["faces.handle.target: 20 px"]);
+}
+
+/// Each face kind's minimum size holds its floor, and a smaller one fails.
+#[test]
+fn a_face_size_holds_its_floor() {
+    assert_eq!(face_size(&DARK), Vec::<String>::new());
+    let mut small = DARK;
+    small.faces.min.response_curve[1] = 40.0;
+    small.faces.min.phase_ring_two = 60.0;
+    assert_eq!(
+        face_size(&small),
+        [
+            "faces.min.response_curve.1: 40 px, under 48",
+            "faces.min.phase_ring_two: 60 px, under 72"
+        ]
+    );
+}
+
+/// A face's band ends in a line of the full assignment colour, a mark at
+/// 3:1 or more on the face's well, where the band's fill at its opacity is
+/// not (module-faces.md, The band).
+#[test]
+fn a_bands_edge_is_a_mark_on_the_well() {
+    let ratio = crate::measure::contrast_ratio(DARK.roles.assignment, DARK.surfaces.face_well);
+    assert!(ratio >= 3.0, "{ratio}");
+    // The edge is a Stroke, so the mark width floor holds it at 1.5 px.
+    assert!(mark_width(&DARK).iter().all(|broken| !broken.contains("band_edge")));
+}
+
 /// A port label at rest reads on the tile: the board's `#C5CBD3`, 8.3:1.
 #[test]
 fn a_port_label_reads_on_the_tile() {
@@ -204,7 +240,7 @@ fn the_floors_table_names_each_floor_once() {
     assert_eq!(names.len(), FLOORS.len());
     let landed: Vec<&str> = FLOORS
         .iter()
-        .filter(|f| matches!(f.lands_with, 942 | 943 | 945))
+        .filter(|f| matches!(f.lands_with, 942 | 943 | 945 | 946))
         .map(|f| f.name)
         .collect();
     assert_eq!(
@@ -218,7 +254,9 @@ fn the_floors_table_names_each_floor_once() {
             "Mark width",
             "Jack",
             "Activity ring gap",
-            "Port row"
+            "Port row",
+            "Handle target",
+            "A face's size"
         ]
     );
     assert!(

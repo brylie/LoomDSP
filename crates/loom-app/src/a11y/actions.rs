@@ -87,6 +87,68 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     );
     let two_numbers = matches!(detail.kind, WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. });
     let range = matches!(detail.kind, WidgetViewKind::Range { .. });
+    // A handle's axis is its knob twin's: an arrow there, a value in the
+    // twin's units (module-faces.md, A face as a panel widget; ADR-0055).
+    if let Piece::Axis(n) = piece {
+        let Some((twin, second)) = super::tree::face_axes(&detail.kind)
+            .get(n)
+            .map(|axis| (axis.twin, axis.second))
+        else {
+            return Vec::new();
+        };
+        let (Some(twin_widget), Some(twin_detail)) = (
+            snapshot
+                .tiles
+                .iter()
+                .find(|t| t.id == module)
+                .and_then(|t| t.widgets.get(twin))
+                .filter(|w| !w.hidden),
+            ids.detail(module, twin),
+        ) else {
+            return Vec::new();
+        };
+        // The piece of the twin the axis moves: a range's high is its
+        // second value.
+        let part = if second { ControlPart::Second } else { ControlPart::Main };
+        let (low, high) = (
+            twin_widget.position,
+            twin_widget.second.as_ref().map_or(0.0, |second| second.position),
+        );
+        let position = if second { high } else { low };
+        let set_twin = |position: f32| {
+            vec![CanvasEvent::SetControl {
+                module,
+                widget: twin,
+                position,
+                part,
+            }]
+        };
+        let up = request.action == Action::Increment;
+        return match request.action {
+            Action::Increment | Action::Decrement => {
+                let next = match &twin_detail.kind {
+                    WidgetViewKind::Range { .. } => {
+                        let (low, high) = loom_canvas::range_piece_step(part, low, high, up, false);
+                        Some(if second { high } else { low })
+                    }
+                    kind => arrow_step(kind, ControlPart::Main, position, 0.0, up, false).map(|(next, _)| next),
+                };
+                match next {
+                    Some(next) if next != position => set_twin(next),
+                    _ => Vec::new(),
+                }
+            }
+            Action::SetValue => {
+                let spec = if second {
+                    twin_detail.second.as_ref()
+                } else {
+                    twin_detail.main.as_ref()
+                };
+                sent(spec).map(set_twin).unwrap_or_default()
+            }
+            _ => Vec::new(),
+        };
+    }
     match (request.action, piece) {
         (Action::Increment | Action::Decrement, Piece::Whole)
             if one_number || matches!(detail.kind, WidgetViewKind::Select { .. }) =>
@@ -164,6 +226,16 @@ pub(crate) fn focus_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) ->
         .is_some_and(|w| !w.hidden);
     let control = ids.get(module, index).is_some_and(|own| !ids.is_live(own));
     (shown && control).then_some((module, index))
+}
+
+/// The handle of a face a screen reader's Focus on `id` picks: the handle
+/// of the axis slider it names, or `None` for any other node.
+pub(crate) fn focus_handle(ids: &WidgetIds, id: &UiId) -> Option<usize> {
+    let (module, index, piece) = ids.find_piece(id)?;
+    let Piece::Axis(n) = piece else {
+        return None;
+    };
+    super::tree::face_handle_of_axis(&ids.detail(module, index)?.kind, n)
 }
 
 /// A range handle's new position: `sent`, stopped at the other handle. The

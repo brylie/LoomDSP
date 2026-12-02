@@ -1,0 +1,708 @@
+//! Module faces in the app (module-faces.md): what the canvas draws for a
+//! face, worked out from the descriptor's [`FaceSpec`], the node's
+//! parameters, and the patch.
+//!
+//! Everything here runs on the control thread when a parameter, a cable, or
+//! a reading changes, never on the audio thread and never per frame: the
+//! curves are sampled from the module's own magnitude function, as a shape
+//! preview's sampler is.
+//!
+//! Explainer: `docs/learn/reading-a-module-face.md`.
+
+mod ring;
+pub(crate) use ring::BandRing;
+
+use loom_canvas::{AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, axis_hz, axis_position};
+use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind};
+
+/// Points sampled across a response curve's axis: smooth at the largest
+/// face's width on screen, and few enough to sample on every change.
+pub(crate) const CURVE_POINTS: usize = 97;
+
+/// The status note while the frame budget has any face stepped down
+/// (module-faces.md, rule 5).
+pub(crate) const SIMPLIFIED_NOTE: &str = "Some faces are simplified to keep the frame rate.";
+
+/// The sentence a face's description ends with (module-faces.md, rule 2).
+pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
+
+/// The face's view for the scene: its size, its handles with their knob
+/// twins, whether it has a row of readouts, and its stable name.
+pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let handles = face
+        .handles
+        .iter()
+        .map(|handle| HandleView {
+            axes: handle
+                .params()
+                .filter_map(|param| {
+                    let spec = d.params.iter().find(|p| p.name == param)?;
+                    let twin = d.panel.widgets.iter().position(|w| w.is_twin_of(param))?;
+                    Some(AxisView {
+                        label: spec.label.to_string(),
+                        param: param.to_string(),
+                        twin,
+                        second: d.panel.widgets[twin].is_second_piece(param),
+                        widest: widest_value(spec),
+                    })
+                })
+                .collect(),
+        })
+        .collect();
+    FaceView {
+        width,
+        height,
+        handles,
+        readout_rows: readout_rows(d, face, width),
+        measured: face.measured_output().is_some(),
+        name: name(d, face, values),
+    }
+}
+
+/// The widest a parameter's value text gets, in the face's format: its
+/// text at its minimum, its maximum, and its default, the longest.
+fn widest_value(spec: &loom_core::ParamSpec) -> String {
+    [spec.min, spec.max, spec.default]
+        .into_iter()
+        .map(|value| value_words(spec, value))
+        .max_by(|a, b| loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE)))
+        .unwrap_or_default()
+}
+
+/// The text size of a face's readouts: the canvas's label size.
+const LABEL_SIZE: f32 = loom_style::DARK.canvas.text.label;
+
+/// The readout lines a face shows at once at their widest: every handle
+/// parameter, or one handle's on a face with more than two handles, which
+/// shows only the picked one's (G8).
+pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    let words = |handle: &loom_core::Handle| -> Vec<String> {
+        handle
+            .params()
+            .filter_map(|p| d.params.iter().find(|spec| spec.name == p))
+            .map(|spec| format!("{} {}", spec.label, widest_value(spec)))
+            .collect()
+    };
+    if face.handles.len() > 2 {
+        face.handles
+            .iter()
+            .map(words)
+            .max_by(|a, b| {
+                let width = |w: &Vec<String>| loom_canvas::text_width(&w.join("   "), LABEL_SIZE);
+                width(a).total_cmp(&width(b))
+            })
+            .unwrap_or_default()
+    } else {
+        face.handles.iter().flat_map(words).collect()
+    }
+}
+
+/// How many rows of readouts a face takes: none with no handle, one where
+/// every readout it shows at once fits on one row at 11 px, and else one
+/// per handle parameter, so no readout on a built-in face is cut (G8;
+/// navigator, 2026-12-02).
+pub(crate) fn readout_rows(d: &ModuleDescriptor, face: &FaceSpec, width: u8) -> u8 {
+    let lines = widest_readouts(d, face);
+    if lines.is_empty() {
+        return 0;
+    }
+    let room = f32::from(width) * loom_canvas::GRID - 2.0 * loom_style::DARK.faces.well.padding;
+    if loom_canvas::text_width(&lines.join("   "), LABEL_SIZE) <= room {
+        1
+    } else {
+        u8::try_from(lines.len()).unwrap_or(u8::MAX)
+    }
+}
+
+/// A face's stable name: its module, its kind of face, and its mode, such
+/// as "Ladder response curve, 24 dB slope" (module-faces.md, rule 2). Its
+/// values never enter it, so a value that moves never renames the node.
+pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
+    let base = format!("{} {}", d.name, face.kind.words());
+    let mode = face.mode.and_then(|mode| {
+        let index = d.param_index(mode)?;
+        let spec = &d.params[index];
+        let choice = spec.choice_name(values.get(index).copied().unwrap_or(spec.default))?;
+        Some(format!("{choice} {}", spec.label.to_lowercase()))
+    });
+    match mode {
+        Some(mode) => format!("{base}, {mode}"),
+        None => base,
+    }
+}
+
+/// The responses a face draws, by index in its responses: each patched
+/// output's, or the first when none is patched; or every response the mode
+/// has, for a face that draws them all (module-faces.md, SVF's responses).
+fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> Vec<usize> {
+    let FaceDraw::ResponseCurve {
+        responses,
+        magnitude,
+        every_response,
+        ..
+    } = face.draws
+    else {
+        return Vec::new();
+    };
+    let there = |index: &usize| !magnitude(params, *index, 1_000.0, sample_rate).is_nan();
+    if every_response {
+        return (0..responses.len()).filter(there).collect();
+    }
+    let chosen: Vec<usize> = (0..responses.len())
+        .filter(|&i| patched(responses[i]))
+        .filter(there)
+        .collect();
+    if chosen.is_empty() { vec![0] } else { chosen }
+}
+
+/// The key a face's picture is cached on: its module's parameters, which
+/// of its outputs are patched, and the sample rate. Equal keys give equal
+/// pictures, so the curves are sampled again only when one changes.
+pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for param in &node.params {
+        param.to_bits().hash(&mut hasher);
+    }
+    for output in d.outputs {
+        patched(output.name).hash(&mut hasher);
+    }
+    sample_rate.to_bits().hash(&mut hasher);
+    hasher.finish()
+}
+
+/// What a face shows now: its curves, its handles' places, and its spoken
+/// line in sentences. `patched` says whether an output has a cable. It runs
+/// when its key changes ([`value_key`]), on the control thread.
+pub(crate) fn value(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    sample_rate: f32,
+    patched: &dyn Fn(&str) -> bool,
+) -> FaceValue {
+    let params = &node.params;
+    let mut curves = Vec::new();
+    if let FaceDraw::ResponseCurve {
+        responses,
+        magnitude,
+        range_db,
+        ..
+    } = face.draws
+    {
+        let height = |db: f32| ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(0.0, 1.0);
+        for index in drawn(face, params, sample_rate, patched) {
+            let last = (CURVE_POINTS - 1) as f32;
+            let points: Vec<f32> = (0..CURVE_POINTS)
+                .map(|i| {
+                    let db = magnitude(params, index, axis_hz(i as f32 / last), sample_rate);
+                    // +inf is above the axis and -inf below it, as height
+                    // clamps them; only a NaN, no value, sits at the floor.
+                    if db.is_nan() { 0.0 } else { height(db) }
+                })
+                .collect();
+            // A module with one output needs no name on its one curve.
+            let name = if d.outputs.len() > 1 {
+                d.outputs
+                    .iter()
+                    .find(|p| p.name == responses[index])
+                    .map_or(responses[index], |p| p.label)
+                    .to_string()
+            } else {
+                String::new()
+            };
+            let label = feature(&points);
+            let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
+            curves.push(FaceCurve {
+                name,
+                output,
+                points,
+                label,
+            });
+        }
+    }
+    let handles = face
+        .handles
+        .iter()
+        .map(|handle| {
+            let shown = handle
+                .params()
+                .filter_map(|p| d.param_index(p))
+                .any(|i| d.is_shown(i, params));
+            let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
+            let y = match handle.across.and_then(|p| d.param_index(p)) {
+                // The across parameter through its twin's own mapping.
+                Some(i) => node.control_spec(i).map_or(0.0, |spec| {
+                    crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
+                }),
+                // On the curves drawn, at the handle's frequency: where a
+                // crossover's two bands cross at its split, the higher.
+                None => curves
+                    .iter()
+                    .map(|curve| height_at(&curve.points, x))
+                    .reduce(f32::max)
+                    .unwrap_or(0.5),
+            };
+            HandlePlace { x, y, shown }
+        })
+        .collect();
+    let parts = spoken(d, face, node, &curves);
+    // Each handle axis's readout, in the face's fixed formats, in the
+    // order of the face's axes.
+    let readouts = face
+        .handle_params()
+        .filter_map(|p| d.param_index(p))
+        .filter_map(|i| {
+            let spec = node.spec(i)?;
+            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
+        })
+        .collect();
+    FaceValue {
+        readouts,
+        key: value_key(d, node, sample_rate, patched),
+        curves,
+        handles,
+        line: parts.join(" "),
+        parts,
+    }
+}
+
+/// A curve's height at `x` on the axis, between its samples.
+fn height_at(points: &[f32], x: f32) -> f32 {
+    let Some(last) = points.len().checked_sub(1).filter(|&last| last > 0) else {
+        return points.first().copied().unwrap_or(0.5);
+    };
+    let at = x.clamp(0.0, 1.0) * last as f32;
+    let i = (at.floor() as usize).min(last - 1);
+    let t = at - i as f32;
+    points[i] + (points[i + 1] - points[i]) * t
+}
+
+/// How far a pass band may fall below its end's level, in the curve's
+/// height (a 0 to 1 share of the dB axis), and still be pass band: about
+/// 3 dB on a filter face's 72 dB axis.
+const PASS_BAND: f32 = 0.04;
+
+/// Where a response's name sits, as a place on the face's axes
+/// (module-faces.md, SVF's responses, F7; G14): a low-pass's and a
+/// high-pass's on their flat pass band, never on a resonant peak; a
+/// band-pass's at its peak; a notch's over its dip. The shape says which:
+/// a response high at its left end and low at its right is a low-pass, the
+/// other way a high-pass, low at both ends a band-pass, and high at both
+/// ends with a deep dip a notch.
+fn feature(points: &[f32]) -> [f32; 2] {
+    let last = points.len().saturating_sub(1).max(1) as f32;
+    let (Some(&left), Some(&right)) = (points.first(), points.last()) else {
+        return [0.5, 0.5];
+    };
+    let (high, top) = points.iter().enumerate().fold(
+        (0, f32::MIN),
+        |(at, best), (i, &y)| if y > best { (i, y) } else { (at, best) },
+    );
+    let (low, bottom) = points.iter().enumerate().fold(
+        (0, f32::MAX),
+        |(at, best), (i, &y)| if y < best { (i, y) } else { (at, best) },
+    );
+    // The middle of the run, from `start` going by `step`, that stays within
+    // PASS_BAND of `level`: the flat part of a pass band.
+    let pass_band = |start: usize, step: isize, level: f32| {
+        let mut end = start;
+        while let Some(next) = end.checked_add_signed(step).filter(|&n| n < points.len()) {
+            if (points[next] - level).abs() > PASS_BAND {
+                break;
+            }
+            end = next;
+        }
+        (start + end) / 2
+    };
+    let edge = PASS_BAND * 2.0;
+    let at = if left > right + edge {
+        pass_band(0, 1, left)
+    } else if right > left + edge {
+        pass_band(points.len() - 1, -1, right)
+    } else if top - left.max(right) > edge {
+        high
+    } else if left.min(right) - bottom > edge {
+        low
+    } else {
+        high
+    };
+    // Just above the curve where the name sits, or over a dip, at the level
+    // of the response's ends.
+    let level = if at == low && at != high {
+        left.max(right)
+    } else {
+        points[at]
+    };
+    let x = (at as f32 / last).clamp(0.15, 0.85);
+    [x, (level + 0.12).min(0.9)]
+}
+
+/// The spoken line in sentences: the name, then the responses drawn, then
+/// the settings in the knobs' words (module-faces.md, rule 2; G8).
+fn spoken(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurve]) -> Vec<String> {
+    let mut parts = vec![format!("{}.", name(d, face, &node.params))];
+    if d.outputs.len() > 1 && !curves.is_empty() {
+        let names: Vec<String> = curves.iter().map(|c| c.name.to_lowercase()).collect();
+        parts.push(format!("{}.", sentence_case(&join_and(&names))));
+    }
+    let settings = settings(d, face, node);
+    if !settings.is_empty() {
+        parts.push(format!("{}.", settings.join(", ")));
+    }
+    parts
+}
+
+/// Each shown handle parameter in its knob's words: "Cutoff 1.2 kHz",
+/// "resonance 0.40" (G8: a face uses the same words as the knob).
+pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<String> {
+    face.handle_params()
+        .filter_map(|param| d.param_index(param))
+        .filter(|&i| d.is_shown(i, &node.params))
+        .enumerate()
+        .filter_map(|(n, i)| {
+            let spec = node.spec(i)?;
+            let label = if n == 0 {
+                spec.label.to_string()
+            } else {
+                spec.label.to_lowercase()
+            };
+            Some(format!("{label} {}", value_words(&spec, node.params[i])))
+        })
+        .collect()
+}
+
+/// "a", "a and b", "a, b, and c".
+fn join_and(items: &[String]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.clone(),
+        [a, b] => format!("{a} and {b}"),
+        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
+    }
+}
+
+/// `text` with its first letter capital.
+fn sentence_case(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
+}
+
+/// True when an output of module `id` named `output` has a cable.
+pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> bool {
+    let Some(port) = d.outputs.iter().position(|p| p.name == output) else {
+        return false;
+    };
+    graph.cables().any(|(from, _)| from.module == id && from.port == port)
+}
+
+/// What moves a handle's frequency now: a cable into the module's input
+/// of the parameter's name, and the enabled assignments on the parameter.
+/// Both the band and its sentence ask this, so they agree
+/// (module-faces.md, The band).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BandSources {
+    /// A cable reaches the input of the parameter's name.
+    pub(crate) input: bool,
+    /// How many enabled assignments act on the parameter.
+    pub(crate) assignments: usize,
+}
+
+impl BandSources {
+    /// What moves parameter `along` of module `id` now.
+    pub(crate) fn of(graph: &Graph, id: ModuleId, node: &Node, along: usize) -> Self {
+        let d = node.descriptor;
+        let name = d.params[along].name;
+        let input = d
+            .inputs
+            .iter()
+            .position(|p| p.name == name)
+            .is_some_and(|port| graph.cables().any(|(_, to)| to.module == id && to.port == port));
+        let assignments = graph
+            .assignments()
+            .filter(|(_, a)| a.target == id && a.param == along && a.enabled)
+            .count();
+        Self { input, assignments }
+    }
+
+    /// True when something moves the frequency.
+    pub(crate) fn any(self) -> bool {
+        self.input || self.assignments > 0
+    }
+}
+
+/// The frequency the module uses when it plays the knob's `knob_hz` with
+/// nothing moving it: a module keeps its cutoff below a share of the
+/// sample rate, as Ladder keeps 0.45 of it, so a knob above that is
+/// compared at the module's ceiling. A reading at least as high as the
+/// lowest such ceiling, 0.45, is taken as the ceiling.
+fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
+    let ceiling = sample_rate * 0.45;
+    if knob_hz >= used && used >= ceiling {
+        used
+    } else {
+        knob_hz
+    }
+}
+
+/// The frequency the assignments give parameter `along` now, in Hz.
+/// `Controller::modulated` gives a knob position from 0 to 1, so it is
+/// mapped back through the parameter's range. `None` when nothing
+/// modulates it.
+pub(crate) fn modulated_hz(controller: &loom_core::Controller, id: ModuleId, node: &Node, along: usize) -> Option<f32> {
+    let position = controller.modulated(id, along)?;
+    Some(node.spec(along)?.denormalize(position))
+}
+
+/// The frequencies the module used, lowest and highest, in Hz: one reading
+/// twice while motion is full, or the last second's range while it is
+/// reduced. `None` unless both are positive numbers.
+fn used_span(used: Option<[f32; 2]>) -> Option<[f32; 2]> {
+    used.filter(|span| span.iter().all(|hz| hz.is_finite() && *hz > 0.0))
+}
+
+/// The band of one handle: from the knob's frequency to the one the module
+/// uses, as places on the axis, or `None` when nothing moves it or they
+/// agree. `used` is the module's reading in Hz, its `cutoff` display value
+/// or the modulated value of the parameter, as a lowest and highest: the
+/// one reading twice, or with reduced motion the last second's range, when
+/// the band is every place the moving band reached in that second, from
+/// the knob's frequency and the range's two ends. A knob still gliding to a
+/// new value is no source, so it shows no band (module-faces.md, The band).
+pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<[f32; 2]>, sample_rate: f32) -> Option<[f32; 2]> {
+    if !sources.any() {
+        return None;
+    }
+    let [low, high] = used_span(used)?;
+    let knob = knob_as_played(knob_hz, high, sample_rate);
+    let (from, to) = if low == high {
+        (knob, high)
+    } else {
+        (knob.min(low), knob.max(high))
+    };
+    let (from, to) = (axis_position(from), axis_position(to));
+    ((to - from).abs() > 1e-4).then_some([from, to])
+}
+
+/// The sentence that says what moves a handle's frequency now, and how
+/// far: "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
+/// (module-faces.md, The band). `None` while nothing moves it.
+pub(crate) fn band_sentence(
+    sources: BandSources,
+    node: &Node,
+    along: usize,
+    used: Option<[f32; 2]>,
+    sample_rate: f32,
+) -> Option<String> {
+    let spec = node.spec(along)?;
+    let knob = node.params[along];
+    let [used_low, used_high] = used_span(used)?;
+    let knob = knob_as_played(knob, used_high, sample_rate);
+    let (low, high) = (knob.min(used_low), knob.max(used_high));
+    if !sources.any() || high - low <= knob * 1e-3 {
+        return None;
+    }
+    let BandSources { input, assignments } = sources;
+    let mut sources = Vec::new();
+    if input {
+        sources.push(format!("{} input", spec.label));
+    }
+    match assignments {
+        0 => {}
+        1 => sources.push("1 assignment".to_string()),
+        n => sources.push(format!("{n} assignments")),
+    }
+    let verb = if sources.len() == 1 { "moves" } else { "move" };
+    Some(format!(
+        "{} {verb} the {} {} to {}.",
+        sentence_case(&sources.join(" and ")),
+        spec.label.to_lowercase(),
+        crate::param::format(&spec, low),
+        crate::param::format(&spec, high),
+    ))
+}
+
+/// A parameter's value in a face's one fixed format for its unit (rule 8;
+/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB with
+/// its sign always and one decimal, and any other number with two
+/// decimals and its unit. So every face says a value of one unit the same
+/// way, whatever the knob's range.
+pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
+    match spec.unit {
+        "Hz" => hz_words(value),
+        "dB" => format!("{value:+.1} dB"),
+        "" => format!("{value:.2}"),
+        unit => format!("{value:.2} {unit}"),
+    }
+}
+
+/// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".
+pub(crate) fn hz_words(hz: f32) -> String {
+    crate::param::hz_text(hz)
+}
+
+/// A level in the face's spoken words: "minus 12 dB", "0 dB".
+fn db_words(db: f32) -> String {
+    let rounded = db.round();
+    if rounded < 0.0 {
+        format!("minus {} dB", -rounded)
+    } else {
+        format!("{rounded} dB")
+    }
+}
+
+/// Spectrum's words after its name: the peak, "Peak at 220 Hz, minus 12
+/// dB.", or "Silent." before its first analysis and while nothing is above
+/// the floor; then the settings that change the drawing, each only while it
+/// is on (module-faces.md, Spectrum's face).
+pub(crate) fn spectrum_words(peak: Option<[f32; 2]>, tilt: bool, hold: bool) -> Vec<String> {
+    let mut words = vec![match peak {
+        Some([hz, db]) => format!("Peak at {}, {}.", hz_words(hz), db_words(db)),
+        None => "Silent.".to_string(),
+    }];
+    if tilt {
+        words.push("Tilt 4.5 dB per octave.".to_string());
+    }
+    if hold {
+        words.push("Hold on.".to_string());
+    }
+    words
+}
+
+/// Whether the choice parameter `name` of `node` is on.
+fn is_on(node: &Node, name: &str) -> bool {
+    node.descriptor.param_index(name).is_some_and(|i| node.params[i] >= 0.5)
+}
+
+impl crate::App {
+    /// A moving face's newest picture: from the faces' own store, or, while
+    /// motion is reduced, the snapshot in the traces.
+    pub(crate) fn face_trace(&self, module: u32, widget: usize) -> Option<&loom_canvas::Trace> {
+        self.session
+            .face_traces
+            .get(module, widget)
+            .or_else(|| self.session.traces.get(module, widget))
+    }
+
+    /// True for a face that draws a moving picture from a probe: Spectrum's
+    /// (module-faces.md, Spectrum's face).
+    pub(crate) fn is_moving_face(&self, (module, widget): (u32, usize)) -> bool {
+        self.session
+            .scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .and_then(|w| w.face())
+            .is_some_and(|face| face.measured)
+    }
+
+    /// A measured face's words, from its spectrum trace now.
+    pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+        let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
+        spectrum_words(peak, is_on(node, "tilt"), is_on(node, "hold"))
+    }
+
+    /// A measured face's description: its words from the spectrum now,
+    /// then, while motion is reduced, its snapshot's age and why, and the
+    /// closing sentence (module-faces.md, Reduced motion, The age label says
+    /// why). It changes only when the snapshot does, so at most once a
+    /// second while motion is reduced.
+    pub(crate) fn measured_text(&self, module: u32, widget: usize, node: &Node) -> String {
+        let mut words = self.measured_words(module, widget, node);
+        if self.motion_reduced() {
+            words.push(format!("{}.", loom_canvas::Trace::SNAPSHOT_AGE));
+            words.push(loom_canvas::Trace::REDUCED_MOTION.to_string());
+        }
+        words.push(PRESS_S.to_string());
+        words.join(" ")
+    }
+
+    /// Sets every measured face's description on the scene's tiles from its
+    /// spectrum now, so a change of the motion setting reaches it with no
+    /// new spectrum. A slot's tile shows its part's face.
+    pub(crate) fn refresh_measured_texts(&mut self) {
+        let graph = self.session.controller.graph();
+        let mut texts = Vec::new();
+        for module in self.session.scene.modules() {
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                if !view.face().is_some_and(|face| face.measured) {
+                    continue;
+                }
+                let id = self
+                    .session
+                    .hierarchy
+                    .slot(ModuleId(module.id))
+                    .and_then(|slot| slot.part)
+                    .map_or(ModuleId(module.id), ModuleId);
+                if let Some(node) = graph.node(id) {
+                    texts.push((module.id, widget, self.measured_text(module.id, widget, node)));
+                }
+            }
+        }
+        for (module, widget, text) in texts {
+            self.session.values.set_face_text(module, widget, text);
+        }
+    }
+
+    /// The face's whole line, with every live value as it is now: what S
+    /// reads, and what the face's description holds before its closing
+    /// sentence (module-faces.md, Reading a face's whole state).
+    pub(crate) fn face_line(&self, module: u32, widget: usize) -> Option<String> {
+        let controller = &self.session.controller;
+        let graph = controller.graph();
+        // A slot's tile draws its part's face under the slot's id.
+        let id = self
+            .session
+            .hierarchy
+            .slot(ModuleId(module))
+            .and_then(|slot| slot.part)
+            .map_or(ModuleId(module), ModuleId);
+        let node = graph.node(id)?;
+        let d = node.descriptor;
+        let face = d.panel.widgets.get(widget)?.face_spec()?;
+        let patched = |output: &str| is_patched(graph, id, d, output);
+        let value = value(d, face, node, controller.config().sample_rate, &patched);
+        let mut line = value.parts;
+        if face.measured_output().is_some() {
+            line.extend(self.measured_words(module, widget, node));
+            return Some(line.join(" "));
+        }
+        let reading = self.session.lights.get(&(id.0, widget)).copied();
+        let rate = controller.config().sample_rate;
+        for handle in face.handles {
+            let Some(along) = d.param_index(handle.along) else {
+                continue;
+            };
+            // What shows: with reduced motion, the last second's range.
+            let used = self
+                .session
+                .face_ranges
+                .get(&(id.0, widget, along))
+                .copied()
+                .or_else(|| {
+                    let used = if face.reads.is_empty() {
+                        modulated_hz(controller, id, node, along)
+                    } else {
+                        reading
+                    };
+                    used.map(|hz| [hz, hz])
+                });
+            let sources = BandSources::of(graph, id, node, along);
+            line.extend(band_sentence(sources, node, along, used, rate));
+        }
+        Some(line.join(" "))
+    }
+
+    /// S on a focused face: its whole line, once, as a status a screen
+    /// reader speaks (module-faces.md, Reading a face's whole state).
+    pub(crate) fn read_face(&mut self, module: u32, widget: usize) {
+        if let Some(line) = self.face_line(module, widget) {
+            let now = self.clock.now();
+            self.alerts.read_out(line, now);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

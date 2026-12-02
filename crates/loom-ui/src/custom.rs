@@ -317,6 +317,25 @@ pub struct Moment {
     pub now: Instant,
     /// The modifier keys held, as last reported.
     pub modifiers: Modifiers,
+    /// How long the element's last frame took to prepare, building and
+    /// uploading what it draws, as the host's clock measured it
+    /// ([`GpuFrame::clock`](crate::GpuFrame)). `None` before its first
+    /// measured frame, and from a host that measures none. The runtime
+    /// reads no clock itself: the shell gives one. For an element that
+    /// shares a frame budget among its parts (ui-layer.md, section 3,
+    /// rule 9).
+    pub frame: Option<FrameTime>,
+}
+
+/// How long one of an element's frames took to prepare, as the host's clock
+/// measured it, and which frame it was: the number moves with each frame
+/// measured, so an element takes each time once, even two that are equal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameTime {
+    /// Counts the element's measured frames, from 1.
+    pub number: u64,
+    /// How long building and uploading the frame took.
+    pub took: std::time::Duration,
 }
 
 impl Moment {
@@ -341,6 +360,7 @@ impl Moment {
             bounds,
             now,
             modifiers,
+            frame: None,
         }
     }
 }
@@ -455,6 +475,8 @@ struct Hosted<A: App> {
     /// A deadline it gave that did not move past its tick, which the
     /// schedule leaves out until it gives a later one.
     stuck: Option<Instant>,
+    /// Its last measured prepare, which its moments carry.
+    frame: Option<FrameTime>,
     /// A layout placed, moved, or resized it since its last
     /// [`CustomEvent::Placed`].
     placed: bool,
@@ -515,6 +537,7 @@ impl<A: App> Customs<A> {
                         bounds,
                         state,
                         stuck: None,
+                        frame: None,
                         placed: true,
                         built: None,
                         live: None,
@@ -710,6 +733,20 @@ impl<A: App> Customs<A> {
     /// window.
     pub(crate) fn bounds(&self, id: &UiId) -> Option<Rect> {
         self.elements.get(id).map(|hosted| hosted.bounds)
+    }
+
+    /// How long the element `id`'s last measured prepare took.
+    pub(crate) fn frame(&self, id: &UiId) -> Option<FrameTime> {
+        self.elements.get(id).and_then(|hosted| hosted.frame)
+    }
+
+    /// Notes how long the element `id`'s prepare took.
+    #[cfg(feature = "gpu")]
+    pub(crate) fn set_frame(&mut self, id: &UiId, took: std::time::Duration) {
+        if let Some(hosted) = self.elements.get_mut(id) {
+            let number = hosted.frame.map_or(1, |frame| frame.number + 1);
+            hosted.frame = Some(FrameTime { number, took });
+        }
     }
 }
 

@@ -248,14 +248,35 @@ fn mean_source_y(list: &[(usize, u32)], positions: &BTreeMap<u32, (f32, f32)>) -
     (!ys.is_empty()).then(|| ys.iter().sum::<f32>() / ys.len() as f32)
 }
 
-/// Builds about `n` modules in voices of five: note, phase, saw, filter,
-/// gain. Only the first voice is audible. For performance tests.
-pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> {
+/// A generated test patch: about how many modules, and whether its faces
+/// move (`--generate N --moving`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Generate {
+    /// About how many modules.
+    pub modules: usize,
+    /// True to cable one LFO into every SVF's cutoff input and put a
+    /// Spectrum on every third voice's filter, so the faces' bands and
+    /// many moving faces move, for the frame budget's measurement
+    /// (module-faces.md, rule 5).
+    pub moving: bool,
+}
+
+/// With `--moving`, a Spectrum listens to every this many voices' filter,
+/// so many faces move at once for the frame budget's measurement.
+pub const SPECTRUM_EVERY: usize = 3;
+
+/// Builds about `n` modules in voices of four after a note and an output:
+/// phase, saw, filter, gain. Only the first voice is audible. For
+/// performance tests. With `moving`, an LFO moves every filter's cutoff,
+/// and a Spectrum listens to every [`SPECTRUM_EVERY`]th voice's filter,
+/// whose output sounds with no note.
+pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Generate) -> Result<(), LoomError> {
     let c = controller;
     let out = c.add_module("loom.io.audio-out")?;
     let note = c.add_module("loom.midi.note")?;
     let mut made = 2;
     let mut voice = 0;
+    let mut filters = Vec::new();
     while made + 4 <= n {
         let phase = c.add_module("loom.phase.generator")?;
         let saw = c.add_module("loom.osc.saw")?;
@@ -265,6 +286,7 @@ pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> 
         c.connect_named(phase, "phase", saw, "phase")?;
         c.connect_named(saw, "out", svf, "in")?;
         c.connect_named(svf, "lowpass", mul, "a")?;
+        filters.push(svf);
         c.connect_named(note, "gate", mul, "b")?;
         c.set_param_named(mul, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
         if voice == 0 {
@@ -273,33 +295,78 @@ pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> 
         made += 4;
         voice += 1;
     }
+    // Last, so the voices keep their rows (`generated_layout`).
+    if moving {
+        let lfo = c.add_module("loom.mod.lfo")?;
+        for (v, svf) in filters.iter().enumerate() {
+            c.connect_named(lfo, "out", *svf, "cutoff")?;
+            // The gain after the filter silences it until a note plays, so
+            // the Spectrum listens before it.
+            if v % SPECTRUM_EVERY == 0 {
+                let spectrum = c.add_module("loom.display.spectrum")?;
+                c.connect_named(*svf, "lowpass", spectrum, "in")?;
+            }
+        }
+    }
     c.commit()?;
     Ok(())
 }
 
 /// Places voices of a generated patch in a grid of rows, one voice per row,
-/// wrapping into blocks so the patch is roughly as wide as it is tall.
+/// wrapping into blocks so the patch is roughly as wide as it is tall. With
+/// `--moving`, the LFO sits under the note, and each Spectrum in the free
+/// fifth column of its filter's row.
 pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, f32)>) {
-    let ids: Vec<u32> = controller.graph().nodes().map(|(id, _)| id.0).collect();
+    let graph = controller.graph();
+    let extra = |id: u32| {
+        graph
+            .node(loom_core::ModuleId(id))
+            .is_some_and(|node| matches!(node.descriptor.id, "loom.mod.lfo" | "loom.display.spectrum"))
+    };
+    let ids: Vec<u32> = graph.nodes().map(|(id, _)| id.0).filter(|id| !extra(*id)).collect();
     // One pitch for every row, tall enough for the tallest tile, and one
     // for every column, wide enough for the widest, so no two overlap.
-    let sizes = || controller.graph().nodes().map(|(_, node)| size_of(node));
+    let sizes = || graph.nodes().map(|(_, node)| size_of(node));
     let tallest = sizes().map(|size| size.height).fold(0.0, f32::max);
     let row_height = tallest + GAP;
     let widest = sizes().map(|size| size.width).fold(TILE_WIDTH, f32::max);
     let column = widest + COLUMN_GAP;
-    // The first two modules (output and note) sit on the left.
+    // The first two modules (output and note) sit on the left, and the
+    // LFO under them.
     for (i, id) in ids.iter().take(2).enumerate() {
         positions.insert(*id, (0.0, i as f32 * row_height));
     }
     let voices: Vec<&[u32]> = ids[2.min(ids.len())..].chunks(4).collect();
     let per_block = ((voices.len() as f32).sqrt() * 1.6).ceil().max(1.0) as usize;
+    let at = |v: usize, j: usize| {
+        let (block, row) = (v / per_block, v % per_block);
+        let x = column * (1.5 + (block * 5 + j) as f32);
+        ((x / GRID).round() * GRID, row as f32 * row_height)
+    };
     for (v, voice) in voices.iter().enumerate() {
-        let block = v / per_block;
-        let row = v % per_block;
         for (j, id) in voice.iter().enumerate() {
-            let x = column * (1.5 + (block * 5 + j) as f32);
-            positions.insert(*id, ((x / GRID).round() * GRID, row as f32 * row_height));
+            positions.insert(*id, at(v, j));
+        }
+    }
+    for (id, node) in graph.nodes() {
+        match node.descriptor.id {
+            "loom.mod.lfo" => {
+                positions.insert(id.0, (0.0, 2.0 * row_height));
+            }
+            "loom.display.spectrum" => {
+                // Beside the filter it listens to.
+                let filter = graph
+                    .cables()
+                    .find(|(_, to)| to.module == id)
+                    .map(|(from, _)| from.module.0);
+                if let Some(v) = voices
+                    .iter()
+                    .position(|voice| filter.is_some_and(|f| voice.contains(&f)))
+                {
+                    positions.insert(id.0, at(v, 4));
+                }
+            }
+            _ => {}
         }
     }
 }

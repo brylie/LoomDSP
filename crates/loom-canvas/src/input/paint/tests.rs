@@ -703,3 +703,49 @@ fn the_focused_tile_paints_in_full_at_every_zoom() {
     }
     assert!(texts(&plain, crate::camera::MIN_ZOOM).is_empty());
 }
+
+/// While motion is reduced, a scope labels its still snapshot "1 s ago" in
+/// the dim text at the bottom right of its drawing area, and its hover
+/// text says why; with full motion it has no label (module-faces.md,
+/// Reduced motion, The age label).
+#[test]
+fn a_snapshot_is_labelled_with_its_age_while_motion_is_reduced() {
+    let scene = scene(vec![widget(WidgetViewKind::Scope, "scope")]);
+    let none = BTreeSet::new();
+    let full = CanvasModel::new(&scene, &none);
+    let texts = painted(&full, &still(&full, Still::default())).texts().join("|");
+    assert!(!texts.contains(crate::Trace::SNAPSHOT_AGE), "{texts}");
+
+    let reduced = CanvasModel::new(&scene, &none).reduced_motion(true);
+    let recorder = painted(&reduced, &still(&reduced, Still::default()));
+    let area = crate::trace::trace_area(scene.module(1).unwrap().widget_bounds(0).unwrap());
+    let on_screen = Rect::new(Point::new(BOUNDS.x + area.x, BOUNDS.y + area.y), area.size());
+    let at = recorder
+        .painted
+        .iter()
+        .position(|piece| matches!(piece, Painted::Text { text, .. } if text == crate::Trace::SNAPSHOT_AGE))
+        .expect("the age label");
+    let (Painted::Quad(backing), Painted::Text { run, .. }) = (&recorder.painted[at - 1], &recorder.painted[at]) else {
+        panic!("a backing, then the label");
+    };
+    assert_eq!(run.colour, loom_style::DARK.surfaces.text_dim);
+    assert_eq!(run.align, Align::Right);
+    assert_eq!(backing.fill, loom_style::DARK.surfaces.canvas, "the area's own fill");
+    assert!(on_screen.contains(run.anchor), "inside the drawing area: {run:?}");
+    assert!(
+        run.anchor.x > on_screen.center().x && run.anchor.y > on_screen.center().y,
+        "bottom right"
+    );
+
+    let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    let hovered = still(
+        &reduced,
+        Still {
+            pointer: Some(centre),
+            hover_text: true,
+            ..Still::default()
+        },
+    );
+    let texts = painted(&reduced, &hovered).texts().join("|");
+    assert!(texts.contains(crate::Trace::REDUCED_MOTION), "{texts}");
+}

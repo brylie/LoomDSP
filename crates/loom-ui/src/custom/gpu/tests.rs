@@ -291,6 +291,7 @@ fn draw(harness: &mut Harness<Pads>, device: &wgpu::Device, queue: &wgpu::Queue,
         generation,
         target: target(height),
         capture: true,
+        clock: None,
     };
     let mut renderer = PaintRenderer::new(device, format);
     renderer.prepare(device, queue, &list, target(height));
@@ -568,5 +569,67 @@ fn drawing_above_prepares_with_the_whole_targets_viewport() {
         state.above_viewport,
         Some([0.0, 0.0, WIDTH as f32, HEIGHT as f32]),
         "the whole target, not the pad's 60 by 40"
+    );
+}
+
+/// A clock for the timing test: each read is 3 ms after the last, from a
+/// fixed start, so a prepare between two reads takes 3 ms.
+fn stepping_clock() -> Instant {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static START: OnceLock<Instant> = OnceLock::new();
+    static READS: AtomicU32 = AtomicU32::new(0);
+    let reads = READS.fetch_add(1, Ordering::Relaxed);
+    *START.get_or_init(Instant::now) + std::time::Duration::from_millis(3) * reads
+}
+
+/// The host's clock times each element's prepare, and the element's next
+/// moment carries the time; a capture is never timed, and a host with no
+/// clock gives none (ui-layer.md, section 3, rule 9).
+#[test]
+fn the_hosts_clock_times_an_elements_frame_for_its_next_moment() {
+    let Some((device, queue)) = device() else {
+        assert!(!gpu_required(), "LOOM_REQUIRE_GPU is set, but there is no GPU adapter");
+        eprintln!("skipped: no GPU adapter");
+        return;
+    };
+    let text = RefCell::new(Typesetter::new());
+    let mut harness = harness(
+        &text,
+        Pads {
+            broken: false,
+            above: false,
+        },
+    );
+    let pad = UiId::panel("main").with("pad");
+    let (_, plan) = paint(&mut harness, &text, HEIGHT);
+    let frame = |capture, clock| GpuFrame {
+        device: &device,
+        queue: &queue,
+        format: FORMAT,
+        generation: 1,
+        target: target(HEIGHT),
+        capture,
+        clock,
+    };
+    let (_, mut panels) = harness.parts();
+    panels.prepare_gpu(&plan, &frame(true, Some(stepping_clock)));
+    panels.prepare_gpu(&plan, &frame(false, None));
+    assert_eq!(
+        panels.customs.frame(&pad),
+        None,
+        "a capture and a host with no clock time nothing"
+    );
+    panels.prepare_gpu(&plan, &frame(false, Some(stepping_clock)));
+    let three = std::time::Duration::from_millis(3);
+    let first = crate::custom::FrameTime { number: 1, took: three };
+    assert_eq!(panels.customs.frame(&pad), Some(first));
+    let moment = panels.custom_moment(&pad, None).expect("a moment after a turn");
+    assert_eq!(moment.frame, Some(first));
+    // A second frame of the same length is still a new one.
+    panels.prepare_gpu(&plan, &frame(false, Some(stepping_clock)));
+    assert_eq!(
+        panels.customs.frame(&pad),
+        Some(crate::custom::FrameTime { number: 2, took: three })
     );
 }

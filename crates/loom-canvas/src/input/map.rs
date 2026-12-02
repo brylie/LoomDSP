@@ -282,6 +282,7 @@ impl CanvasModel<'_> {
             size: map.text_size,
             weight: Weight::Regular,
             line_height: self.style.canvas.map.line_height,
+            tabular: false,
         };
         if cache.as_ref().is_none_or(|art| {
             art.generation != generation

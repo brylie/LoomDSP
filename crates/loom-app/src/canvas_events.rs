@@ -57,6 +57,7 @@ impl App {
     pub(crate) fn apply_canvas_event(&mut self, event: CanvasEvent) {
         match event {
             CanvasEvent::PointerDown => {}
+            CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
                 self.session
@@ -75,7 +76,19 @@ impl App {
                 }
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
+            CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            // The status line says once that faces are simplified, and the
+            // note goes when the last steps back up, if it still shows
+            // (module-faces.md, rule 5).
+            CanvasEvent::FacesSimplified(true) => self.alerts.say(crate::faces::SIMPLIFIED_NOTE),
+            CanvasEvent::FacesSimplified(false) => {
+                if self.alerts.status() == crate::faces::SIMPLIFIED_NOTE {
+                    self.alerts.say("");
+                }
+            }
             CanvasEvent::FocusChanged(control) => {
+                // A handle picked in the new focus follows as its own event.
+                self.a11y.handle = None;
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }
@@ -353,7 +366,7 @@ impl App {
                 self.session.visible_controls = Some(ids.into_iter().collect());
                 // A control that comes on screen shows its live dot where it
                 // is now, not where it was when it left.
-                self.update_live_values();
+                self.update_live_values(self.clock.now());
             }
             CanvasEvent::TraceDetail(full) => {
                 self.session.full_traces = full;
