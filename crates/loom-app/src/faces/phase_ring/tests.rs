@@ -83,6 +83,11 @@ fn each_phase_ring_says_its_line() {
         line(&c, reset, &both(0.37, false, 0.12)),
         "Phase Reset phase ring. Input 0.37, output 0.12."
     );
+    let mirror = add(&mut c, "loom.phase.mirror", &[]);
+    assert_eq!(
+        line(&c, mirror, &both(0.37, true, 0.74)),
+        "Phase Mirror phase ring. Input: bar phase 0.37, output 0.74."
+    );
     let trigger = add(&mut c, "loom.phase.trigger", &[]);
     let input = RingInputs {
         input: Some((0.8, true)),
@@ -193,7 +198,7 @@ fn clock_to_phase_reads_whether_it_runs() {
 
 /// The transport drives Transport's and Clock's rings, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
-/// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
+/// Phase Mirror, Reset, Reverse, Scale, Shift, and Warp; not Phase's own ring, a ring
 /// cabled from another output, nor Euclidean Rhythm in Clock mode
 /// (module-faces.md, Reduced motion).
 #[test]
@@ -210,11 +215,19 @@ fn which_rings_the_transport_drives() {
     let unpatched = add(&mut c, "loom.phase.reset", &[]);
     c.connect_named(clock, "phase", shift, "phase").unwrap();
     c.connect_named(shift, "phase", scale, "phase").unwrap();
+    let warp = add(&mut c, "loom.phase.warp", &[]);
+    let mirror = add(&mut c, "loom.phase.mirror", &[]);
+    let after = add(&mut c, "loom.phase.reset", &[]);
+    c.connect_named(clock, "phase", warp, "phase").unwrap();
+    c.connect_named(warp, "phase", mirror, "phase").unwrap();
+    c.connect_named(mirror, "phase", after, "phase").unwrap();
     c.connect_named(lfo, "out", reverse, "phase").unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
     assert!(driven(&c, t) && driven(&c, clock), "Transport and Clock");
     assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
     assert!(driven(&c, shift) && driven(&c, scale), "Clock, through Shift");
+    assert!(driven(&c, mirror), "Clock, through Warp");
+    assert!(driven(&c, after), "Clock, through Warp and Mirror");
     assert!(!driven(&c, phase), "Phase's own ring");
     assert!(!driven(&c, reverse), "a ring cabled from an LFO");
     assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
@@ -574,21 +587,47 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
     show(&mut ui, vec![1]);
     assert!(transport_probe(&ui, ProbeTarget::BeatPhase).is_some());
 
-    // 120 BPM: a beat each 500 ms. Read every 33 ms of audio for 3 s, each
-    // with a second refresh 16 ms later that brings no reading.
+    assert_a_step_per_beat(&mut ui, 1);
+}
+
+/// With motion reduced, Phase Mirror's hand steps once per beat too, driven by
+/// the bar phase through Phase Shift, although its output never wraps
+/// (module-faces.md, Reduced motion; #576).
+#[test]
+fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
+    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    ));
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+            12,
+        ])));
+    assert!(
+        transport_probe(&ui, loom_core::ProbeTarget::BeatPhase).is_some(),
+        "the transport drives it"
+    );
+    assert_a_step_per_beat(&mut ui, 12);
+}
+
+/// Plays at 120 BPM, where a beat takes 500 ms, and checks that the hand of
+/// module `ring` moves once per beat. It reads every 33 ms of audio for 3 s,
+/// each with a second refresh 16 ms later that brings no reading.
+fn assert_a_step_per_beat(ui: &mut crate::ui_test::Ui, ring: u32) {
     let start = std::time::Instant::now();
     let mut gate = crate::motion::Gate::default();
     let mut shown = None;
     let mut changes = Vec::new();
     for n in 0..90_u64 {
-        run_and_read(&mut ui, 0.033);
+        run_and_read(ui, 0.033);
         for offset in [0, 16] {
             let ms = n * 33 + offset;
             let now = start + Duration::from_millis(ms);
             let boundary = gate.open(now, crate::motion::STEP);
             let readings = ui.app().face_readings();
             let held = ui.app_mut().step_rings(&readings, boundary, now);
-            let output = held.get(&(1, 0)).and_then(|inputs| inputs.output);
+            let output = held.get(&(ring, 0)).and_then(|inputs| inputs.output);
             if output != shown {
                 shown = output;
                 changes.push(ms);

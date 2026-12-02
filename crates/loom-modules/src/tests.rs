@@ -98,6 +98,7 @@ fn panels_follow_the_spec() {
                 ("loom.gate.euclid", "source"),
                 ("loom.route.selector", "mode"),
                 ("loom.phase.wrap", "mode"),
+                ("loom.phase.warp", "shape"),
                 ("loom.mix.crossfade", "law"),
                 ("loom.mix.mixer", "mute1"),
                 ("loom.mix.mixer", "mute2"),

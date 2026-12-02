@@ -20,9 +20,11 @@ Patch(
         PatchModule(id: 9, kind: "loom.gate.euclid@1", position: Some((300.0, 630.0))),
         PatchModule(id: 10, kind: "loom.gate.euclid@1", params: {"source": 1.0, "steps": 8.0, "hits": 3.0, "rotation": 1.0}, position: Some((660.0, 630.0))),
         PatchModule(id: 11, kind: "loom.phase.from-clock@1", position: Some((0.0, 630.0))),
+        PatchModule(id: 12, kind: "loom.phase.mirror@1", position: Some((1200.0, 330.0))),
     ],
     cables: [
         PatchCable(from: (3, "phase"), to: (7, "phase")),
+        PatchCable(from: (5, "phase"), to: (12, "phase")),
         PatchCable(from: (3, "trigger"), to: (10, "clock")),
         PatchCable(from: (3, "trigger"), to: (11, "clock")),
     ],

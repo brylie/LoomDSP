@@ -1,0 +1,77 @@
+# Phase Mirror
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed.
+
+| | |
+|---|---|
+| ID | `loom.phase.mirror` |
+| Version | 1 |
+| Family | Time and rhythm |
+| Category | Phase |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Phase** (`phase`) | phase | bar phase | The phase to mirror. With no cable, it follows the bar. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Phase** (`phase`) | phase | unipolar | The phase, up from 0 to almost 1 and back down. |
+
+## Parameters
+
+None.
+
+## Panel
+
+11 by 5 grid units.
+
+- Phase ring face
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Use it to play anything that reads a phase forward, then backward: a pattern, a clip, or a slow sweep that comes back the way it went.
+
+It does not wrap, so a [Phase Trigger](loom.phase.trigger.md) after it fires on the first frame only, if the phase starts at 0. For an event per cycle, take the phase from before the mirror. For one at the turn, put a [Phase Shift](loom.phase.shift.md) of 0.5 before the trigger.
+
+The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](loom.phase.scale.md) at **Multiply** 2 into [Phase Wrap and Fold](loom.phase.wrap.md) in Fold mode almost does the same, but it reaches 1.
+
+## Example patch
+
+A pattern of five hits in eight steps, forward and then backward in each bar.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "There And Back"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.phase.mirror@1"),
+        PatchModule(id: 2, kind: "loom.gate.euclid@1", params: {"steps": 8, "hits": 5}),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.08}),
+        PatchModule(id: 4, kind: "loom.osc.noise@1"),
+        PatchModule(id: 5, kind: "loom.level.amp@1"),
+        PatchModule(id: 6, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "phase"), to: (2, "phase")),
+        PatchCable(from: (2, "trigger"), to: (3, "gate")),
+        PatchCable(from: (4, "out"), to: (5, "in")),
+        PatchCable(from: (3, "out"), to: (5, "level")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase)
+- [Phase Reverse](loom.phase.reverse.md)
+- [Phase Warp](loom.phase.warp.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

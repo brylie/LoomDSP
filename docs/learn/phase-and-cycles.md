@@ -86,7 +86,7 @@ When a module starts, there is no earlier sample to compare with. LoomDSP fires 
 
 Some phases move smoothly back and forth and never jump:
 
-- **Ping-pong.** The phase goes 0 to 1 to 0 to 1, like Grid's Ø Mirror. A looper set to ping-pong reads its clip this way.
+- **Ping-pong.** The phase goes 0 to 1 to 0 to 1, like Grid's Ø Mirror and our Phase Mirror. A looper set to ping-pong reads its clip this way.
 - **Scrubbing.** An LFO, envelope, or knob moves a read position back and forth over part of a clip, like scratching a record.
 - **Holding.** The phase stops, or drifts slowly.
 
@@ -110,6 +110,25 @@ The answer is to look at what *makes* the ping-pong. A mirror is driven by an or
 - A shift by 0.5, then Phase Trigger, on the input marks the top one.
 
 In a phase-driven patch there is almost always a plain wrapping phase upstream. Take events from it, not from the shaped output.
+
+## Bending a phase
+
+A phase moves at one speed from 0 to 1. Bend it, and the same cycle has a fast part and a slow part. Draw the old phase along the bottom and the new one up the side: a straight line changes nothing, and a curve moves time.
+
+| Shape | What it does to time | Use it to |
+|---|---|---|
+| Bend | One end is slow, the other is fast | Make a pattern rush or drag across a bar |
+| S-curve | The middle is fast and the ends slow, or the other way | Ease a sweep in and out |
+| Skew | The first half is longer than the second, or the other way | Swing two steps |
+| Mirror | Up, then back | Play a pattern or a clip forward, then backward |
+
+Three rules keep a bent phase a phase:
+
+- **It starts at 0 and ends at 1, and only rises.** Then the cycles still line up, and a Phase Trigger after it fires at the same moment. A curve that went down for a moment would play a piece backward. Mirror does that on purpose, so it does not wrap at all.
+- **It never gets too steep.** The wrap rule asks for a jump of more than half a cycle. Where a curve runs 100 times as fast as its input, two samples in the middle of the cycle can be that far apart, and the jump at the end can be shorter than that. So our curves stop at 8 times.
+- **It never reaches 1.** The place 1 is the place 0. A value just below 1 can round up to 1, so a reader would be at the wrong end of the cycle for a sample. Our curves hold the last number below 1 instead.
+
+On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
 
 ## Who should report the end of a cycle
 
@@ -148,7 +167,10 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom.logic.divide` (Clock Divide) | Passes on every Nth trigger. |
 | `loom_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `loom_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| Phase Scale, fold, reset ([#31](https://github.com/brylie/LoomDSP/issues/31)) | Planned: multiply, mirror, and reset a phase. |
+| `loom.phase.scale`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
+| `loom.phase.shift`, `loom.phase.reverse` | Move a phase along its cycle, and run it backward. |
+| `loom.phase.warp` (Phase Warp), `loom.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
+| `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading
 

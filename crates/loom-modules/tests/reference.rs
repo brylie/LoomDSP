@@ -597,6 +597,47 @@ fn phase_reverse() {
         .check(reference!("phase_reverse"));
 }
 
+/// Reference render for `loom.phase.warp` with a bend.
+#[test]
+fn phase_warp() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("amount", 0.6)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp"));
+}
+
+/// Reference render for `loom.phase.warp` with the S-curve.
+#[test]
+fn phase_warp_s_curve() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("shape", 1.0)
+        .param("amount", -0.8)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp_s_curve"));
+}
+
+/// Reference render for `loom.phase.warp` with the skew.
+#[test]
+fn phase_warp_skew() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("shape", 2.0)
+        .param("amount", 0.3)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp_skew"));
+}
+
+/// Reference render for `loom.phase.mirror`: a phase run up and back.
+#[test]
+fn phase_mirror() {
+    Harness::new(&phase::MIRROR)
+        .seconds(0.1)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_mirror"));
+}
+
 /// Reference render for `loom.phase.from-clock`: a clock that starts, slows
 /// down, stops, and starts again.
 #[test]
@@ -906,6 +947,8 @@ fn every_dsp_module_has_a_reference_test() {
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
+        &phase::WARP,
+        &phase::MIRROR,
         &phase::FROM_CLOCK,
         &time::DELAY,
         &time::ALLPASS,

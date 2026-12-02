@@ -615,7 +615,7 @@ Every module belongs to one of eight families. The module browser lists modules 
 | Sources | A wave | Sine, Saw, Pulse, Triangle, Noise |
 | Filters and effects | A falling curve | SVF, Ladder, One-Pole, EQ, Crossover, Dynamics, Delay Line, All-Pass |
 | Modulation | A contour | Envelope, LFO, Random, Sample and Hold |
-| Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Chance, Euclidean Rhythm, Phase, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Trigger, Phase Wrap and Fold |
+| Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Clock to Phase, Counter, Step Select, Chance, Euclidean Rhythm, Gate Shaper, Phase, Phase Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift, Phase Trigger, Phase Warp, Phase Wrap and Fold |
 | Notes and pitch | A note | Pitch Constant |
 | Logic and math | A plus and a minus | Add, Subtract, Multiply, Divide, Constant, Convert, Compare, Logic, Memory |
 | Level and routing | Two faders | Amplifier, Clamp, Level Constant, Scale, Slew, Mixer, Crossfade, Join, Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |

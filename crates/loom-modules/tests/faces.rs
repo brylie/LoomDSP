@@ -146,8 +146,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// curve on SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
-/// Phase, Phase Reset, Reverse, Scale, Shift, and Trigger, Clock,
-/// Transport, and Euclidean Rhythm; Spectrum's face draws its
+/// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
+/// Clock to Phase, Transport, and Euclidean Rhythm; Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
@@ -174,6 +174,7 @@ fn the_built_faces_match_their_archetype() {
         ("loom.phase.generator", PhaseRing),
         ("loom.phase.reset", PhaseRing),
         ("loom.phase.reverse", PhaseRing),
+        ("loom.phase.mirror", PhaseRing),
         ("loom.phase.scale", PhaseRing),
         ("loom.phase.shift", PhaseRing),
         ("loom.phase.trigger", PhaseRing),
@@ -404,6 +405,7 @@ fn the_phase_rings_have_exactly_their_handles() {
         ("loom.phase.generator", &[][..]),
         ("loom.phase.reset", &[]),
         ("loom.phase.reverse", &[]),
+        ("loom.phase.mirror", &[]),
         ("loom.phase.scale", &[]),
         ("loom.phase.shift", &["offset"]),
         ("loom.phase.trigger", &[]),

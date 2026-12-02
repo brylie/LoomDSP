@@ -3,12 +3,12 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift and reverse, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md).
 - **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby).
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/loom-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
@@ -149,7 +149,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Phase shift and Phase reverse (MT-PHASE-05)
 
-Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The rest of Phase warp (bend, S-curve, skew, mirror) comes later.
+Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
 `loom.phase.shift`:
 
@@ -173,6 +173,46 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Panel | empty |
 
 - The output is `fract(1 − phase)`, so an input of 0 gives 0. *Why:* Phase Trigger's first-frame rule (a phase of exactly 0 on the first frame fires) keeps working on a reversed phase.
+
+## Phase warp and Phase mirror (MT-PHASE-05)
+
+Two more forms of the Phase warp type. They move time inside the cycle, and leave the length of the cycle alone. [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase) explains the idea.
+
+`loom.phase.warp`:
+
+| | |
+|---|---|
+| Input | `phase` (phase, default **bar phase**) |
+| Output | `phase` |
+| Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
+| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a segmented control for `shape`, a knob for `amount`, and two readouts, "At 1/4" and "At 3/4": the output where the input is a quarter and three quarters through its cycle |
+
+- **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
+- **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
+- **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
+- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror has no amount, so it is its own module.
+- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed, and the slowest at one eighth. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
+- **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
+- **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
+- **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
+- A non-finite phase gives 0.
+- **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
+- The curves are in `loom_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- **Out of scope:** smoothing. It delays the phase, and no use needs it.
+
+`loom.phase.mirror`:
+
+| | |
+|---|---|
+| Input | `phase` (phase, default **bar phase**) |
+| Output | `phase` |
+| Parameters | none |
+| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which) |
+
+- The output is `1 − |2 × phase − 1|`: up in the first half of the cycle, back down in the second, at twice the speed.
+- **It never wraps** while its input moves smoothly. A jump of the input is still a jump. An event per cycle comes from the phase before the mirror ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
+- **Its first 0 fires Phase Trigger,** by the first-frame rule, and no later one does.
+- **Its top is the last value below 1.** Phase Scale at Multiply 2 into Phase Wrap and Fold in Fold mode almost does the same, but Fold reaches 1, which is the place 0.
 
 ## Macro (MT-UI-02)
 
@@ -305,6 +345,17 @@ Phase shift and reverse:
 - [x] Shift by −0.3, then Phase Trigger, fires when a slow phase passes 0.3, rising and falling (test).
 - [x] Reverse turns 0 into 0 and 0.25 into 0.75 (test).
 
+Phase warp and Phase mirror:
+
+- [x] Each shape plays its curve, and amount 0 passes the phase bit for bit (test).
+- [x] The wraps stay on the same samples at every shape, at amounts −1, −0.5, 0.5, and 1, on a rising and a falling phase (test).
+- [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
+- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
+- [x] The amount glides over 5 ms, and the readouts follow it (test).
+- [x] Mirror goes up and back, and Phase Trigger after it fires on the first frame only (test).
+- [x] Mirror's ring says its line, and under reduced motion its hand steps once per beat (test).
+- [x] The outputs are the same at block sizes 1, 77, and 512 (reference tests).
+
 Macro:
 
 - [x] The output equals the knob, and one Macro assigned to three parameters moves all three (test).
@@ -345,7 +396,7 @@ Gate shaper:
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
 - Per-lane rate and direction in the sequencer (M3, FR-LIB-14).
-- The rest of Phase warp (bend, S-curve, skew, mirror, smoothing).
+- Phase warp's smoothing. It delays the phase, and no use needs it.
 
 ## Open points
 

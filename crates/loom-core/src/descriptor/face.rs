@@ -255,7 +255,7 @@ pub enum RingForm {
         running: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
-    /// Reset, Phase Reverse, Phase Scale, Phase Shift).
+    /// Mirror, Phase Reset, Phase Reverse, Phase Scale, Phase Shift).
     Two {
         /// The phase input.
         input: &'static str,

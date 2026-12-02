@@ -49,6 +49,8 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &phase::RESET,
     &phase::SHIFT,
     &phase::REVERSE,
+    &phase::WARP,
+    &phase::MIRROR,
     &phase::FROM_CLOCK,
     &lfo::LFO,
     &osc::SINE,

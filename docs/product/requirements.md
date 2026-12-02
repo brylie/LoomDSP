@@ -75,7 +75,7 @@ The first library should be small and composable. Phase 1 needs enough to build 
 
 | ID | Requirement | Priority | Phase | Rationale |
 |---|---|---|---|---|
-| FR-LIB-01 | Phase: phase generator, phase scaler, phase wrap/fold. Phase reset (MT-PHASE-04) comes in M2. | Must | M1 | Core of the phase-driven model. The tutorial does not need phase reset, so it waits for M2 (#155). |
+| FR-LIB-01 | Phase: phase generator, phase scaler, phase wrap/fold. Phase reset (MT-PHASE-04) comes in M2. Phase warp and Phase mirror (MT-PHASE-05) come in M3. | Must | M1 | Core of the phase-driven model. The tutorial does not need phase reset, so it waits for M2 (#155). |
 | FR-LIB-02 | Oscillators/shapers: sine, saw, pulse, triangle (band-limited), wavetable reader, noise. | Must | M1 | Basic sound sources. |
 | FR-LIB-03 | Filters: state variable filter (LP/HP/BP/notch), one-pole, ladder-style lowpass. | Must | M1 | Basic subtractive synthesis. |
 | FR-LIB-04 | Envelopes and LFOs: ADSR, AD, LFO (phase driven), sample and hold, slew. | Must | M1 | Basic modulation. |

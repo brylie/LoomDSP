@@ -1,0 +1,95 @@
+# Phase Warp
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+Speeds a phase up and slows it down inside its cycle. The cycles still line up.
+
+| | |
+|---|---|
+| ID | `loom.phase.warp` |
+| Version | 1 |
+| Family | Time and rhythm |
+| Category | Phase |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Phase** (`phase`) | phase | bar phase | The phase to bend. With no cable, it follows the bar. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Phase** (`phase`) | phase | unipolar | The bent phase, from 0 to 1. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Shape** (`shape`) | Bend, S-curve, or Skew | Bend | Bend: one end is faster. S-curve: the middle or the ends are. Skew: the halves differ in length. |
+| **Amount** (`amount`) | -1 to 1 | 0 | How far to bend, and which way. 0 changes nothing. |
+
+## Panel
+
+12 by 10 grid units.
+
+- Shape preview: **Curve** (`phase`) (read-only)
+- Segmented control: **Shape** (`shape`)
+- Knob: **Amount** (`amount`)
+- Readout: **At 1/4** (`quarter`): The output where the input is a quarter through its cycle.
+- Readout: **At 3/4** (`three_quarters`): The output where the input is three quarters through its cycle.
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+Put it between a phase and what reads it. The cycle keeps its length, and time inside it speeds up and slows down.
+
+- **Bend** makes a pattern slow at the start of the bar and fast at the end, or the other way with a negative **Amount**.
+- **S-curve** eases a sweep in and out. With a negative amount, the sweep rushes at both ends.
+- **Skew** swings: of two steps, the first is longer, or the second.
+
+On an oscillator's phase, it changes the tone, because the wave is read unevenly.
+
+At 0 it changes nothing. The knob's ends make the fastest part 8 times as fast.
+
+**At 1/4** and **At 3/4** say in numbers where the curve is. At 0 they show 0.25 and 0.75.
+
+A [Phase Trigger](loom.phase.trigger.md) after it fires at the same moment as before it. This holds while **Amount** stands still. Moving it quickly moves the phase, and that can look like a wrap.
+
+Two of them with opposite amounts undo each other, for Bend and S-curve.
+
+## Example patch
+
+A beat's phase drives eight hits, and the skew gives them a swing.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Swung Hits"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
+        PatchModule(id: 2, kind: "loom.phase.warp@1", params: {"shape": 2, "amount": 0.4}),
+        PatchModule(id: 3, kind: "loom.gate.euclid@1", params: {"steps": 2, "hits": 2}),
+        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.06}),
+        PatchModule(id: 5, kind: "loom.osc.noise@1"),
+        PatchModule(id: 6, kind: "loom.level.amp@1"),
+        PatchModule(id: 7, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "phase"), to: (2, "phase")),
+        PatchCable(from: (2, "phase"), to: (3, "phase")),
+        PatchCable(from: (3, "trigger"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (6, "in")),
+        PatchCable(from: (4, "out"), to: (6, "level")),
+        PatchCable(from: (6, "out"), to: (7, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase)
+- [Phase Mirror](loom.phase.mirror.md)
+- [Phase Shift](loom.phase.shift.md)

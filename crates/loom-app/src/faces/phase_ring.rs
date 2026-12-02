@@ -282,7 +282,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// True when the transport drives the ring at `widget` of module `id`:
 /// Transport's and Clock's rings, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
-/// directly or through a chain of Phase Reset, Reverse, Scale, and Shift,
+/// directly or through a chain of Phase Mirror, Reset, Reverse, Scale, Shift, and Warp,
 /// each of which keeps the transport's timing (module-faces.md, Reduced
 /// motion). Euclidean Rhythm in Clock mode counts a clock, not a phase, so
 /// it is never driven. Phase's own ring runs at its own frequency.
@@ -305,11 +305,13 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
 /// True when phase input `name` of module `id` carries the transport's
 /// timing; `depth` stops a chain that loops.
 fn input_is_driven(controller: &Controller, id: ModuleId, name: &str, depth: usize) -> bool {
-    const CHAIN: [&str; 4] = [
+    const CHAIN: [&str; 6] = [
+        "loom.phase.mirror",
         "loom.phase.reset",
         "loom.phase.reverse",
         "loom.phase.scale",
         "loom.phase.shift",
+        "loom.phase.warp",
     ];
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {
