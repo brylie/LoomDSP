@@ -118,6 +118,10 @@ pub struct CanvasModel<'a> {
     focused_port: Option<PortRef>,
     pub(crate) values: Option<&'a PanelValues>,
     pub(crate) traces: Option<&'a ScopeTraces>,
+    /// The newest pictures of the moving faces, as the app hands them
+    /// over: a store apart from `traces`, whose changes move no key, so a
+    /// picture the frame budget holds back costs no rebuild (`budget.rs`).
+    pub(crate) newest: Option<&'a ScopeTraces>,
     /// Outputs that currently carry a signal; their cable inputs follow.
     activity: Vec<(u32, usize)>,
     /// The style definition the canvas reads every colour from (ADR-0054).
@@ -400,6 +404,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: None,
             values: None,
             traces: None,
+            newest: None,
             activity: Vec::new(),
             style: &loom_style::DARK,
             style_key: dark_key(),
@@ -441,6 +446,9 @@ impl<'a> CanvasModel<'a> {
             focused_port,
             values,
             traces,
+            // A new picture there is drawn only from the frame budget's
+            // tick, which asks for its own frame.
+            newest: _,
             activity,
             style,
             style_key: _,
@@ -535,7 +543,7 @@ impl<'a> CanvasModel<'a> {
                 }
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),
-                    newest: self.traces.and_then(|traces| traces.get(module.id, widget)),
+                    newest: self.newest.and_then(|newest| newest.get(module.id, widget)),
                     key: self
                         .values
                         .and_then(|values| values.get(module.id, widget))
@@ -637,6 +645,15 @@ impl<'a> CanvasModel<'a> {
     /// The app draws output drags in its window layer, including the canvas.
     pub fn window_drag_line(mut self, enabled: bool) -> Self {
         self.window_drag_line = enabled;
+        self
+    }
+
+    /// Sets the moving faces' newest pictures, a store apart from the
+    /// traces: the canvas takes from it only on the frame budget's tick, so
+    /// a new picture there asks for no frame and rebuilds nothing until then
+    /// (module-faces.md, rule 5).
+    pub fn newest(mut self, newest: &'a ScopeTraces) -> Self {
+        self.newest = Some(newest);
         self
     }
 
@@ -1441,7 +1458,9 @@ impl CanvasInput {
     /// each face shows its snapshot as it comes, so nothing is held.
     fn tick_faces(&mut self, model: &CanvasModel<'_>, now: Instant, out: &mut Reaction) {
         if model.reduced_motion {
-            self.faces.clear();
+            if let Some(simplified) = self.faces.clear() {
+                out.emit(CanvasEvent::FacesSimplified(simplified));
+            }
             return;
         }
         let faces = model.moving_faces(self);

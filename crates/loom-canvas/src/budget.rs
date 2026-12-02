@@ -113,9 +113,14 @@ pub struct FrameBudget {
     faces: HashMap<(u32, usize), Kept>,
     /// When the next tick is due, after the first.
     next: Option<Instant>,
-    /// What one unit costs, as a running mean of the frames measured.
-    /// `None` before the first: then every face fits.
+    /// What one unit costs: the frames' time over their units, each sum
+    /// a running total that fades by a quarter a frame, so a frame weighs
+    /// as much as the work it did, and a small frame, such as a hover's,
+    /// moves the cost little. `None` before the first: then every face fits.
     unit: Option<Duration>,
+    /// The faded totals of the frames' time, in seconds, and of their
+    /// units, which `unit` is the ratio of.
+    totals: (f64, f64),
     /// True when a frame was measured since the last tick.
     measured: bool,
 }
@@ -127,11 +132,10 @@ impl FrameBudget {
         if units == 0 {
             return;
         }
-        let now = took / units;
-        self.unit = Some(match self.unit {
-            Some(unit) => (unit * 3 + now) / 4,
-            None => now,
-        });
+        let (time, work) = self.totals;
+        let totals = (time * 0.75 + took.as_secs_f64(), work * 0.75 + f64::from(units));
+        self.totals = totals;
+        self.unit = Some(Duration::from_secs_f64(totals.0 / totals.1));
         self.measured = true;
     }
 
@@ -297,12 +301,25 @@ impl MovingFaces {
 
     /// Forgets every face, as when motion is reduced and each face shows
     /// its snapshot as it comes.
-    pub fn clear(&mut self) {
+    /// Gives `false` when a face was reported stepped down, so the status
+    /// note goes.
+    pub fn clear(&mut self) -> Option<bool> {
         if !self.drawn.is_empty() {
             self.drawn.clear();
             self.version += 1;
         }
         self.budget.retain(|_| false);
+        self.report()
+    }
+
+    /// Whether any face is stepped down, when that differs from what was
+    /// last reported.
+    fn report(&mut self) -> Option<bool> {
+        let simplified = self.budget.simplified().next().is_some();
+        (simplified != self.reported).then(|| {
+            self.reported = simplified;
+            simplified
+        })
     }
 
     /// Runs a tick at `now` if one is due and has work: each face with a
@@ -314,8 +331,11 @@ impl MovingFaces {
         let shown: Vec<(u32, usize)> = faces.iter().map(|face| face.face).collect();
         self.drawn.retain(|face, _| shown.contains(face));
         self.budget.retain(|face| shown.contains(&face));
+        // A stepped-down face that left, as one deleted or zoomed past the
+        // Full step, takes its mark with it.
         if !self.waiting(faces) || !self.budget.due(now) {
-            return (false, None);
+            let report = self.report();
+            return (report.is_some(), report);
         }
         let candidates: Vec<Candidate> = faces
             .iter()
@@ -347,11 +367,7 @@ impl MovingFaces {
         if !granted.is_empty() {
             self.version += 1;
         }
-        let simplified = self.budget.simplified().next().is_some();
-        let report = (simplified != self.reported).then(|| {
-            self.reported = simplified;
-            simplified
-        });
+        let report = self.report();
         (!granted.is_empty() || report.is_some(), report)
     }
 }

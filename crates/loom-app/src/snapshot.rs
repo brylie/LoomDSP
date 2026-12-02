@@ -788,7 +788,7 @@ impl App {
                                     modulation: second.modulation.into(),
                                     live: second.live,
                                 }),
-                                trace: self.session.traces.get(m.id, index).map(TraceShown::from),
+                                trace: self.face_trace(m.id, index).map(TraceShown::from),
                                 age: (reduced && w.is_snapshot() && !w.hidden)
                                     .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
                                 handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {

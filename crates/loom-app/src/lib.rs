@@ -1547,10 +1547,19 @@ impl App {
 
     /// Gives each new trace from the telemetry thread to the widgets that show
     /// its probe. `shown` is each widget with its probe, if it has one.
+    /// A moving face's picture goes to the faces' own store, which the
+    /// canvas takes from on the frame budget's tick, unless motion is
+    /// reduced, when it is a snapshot drawn as it comes.
     fn give_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>, shown: &[((u32, usize), Option<ProbeId>)]) {
+        let budgeted = !self.motion_reduced();
         for (probe, trace) in traces {
             for &((module, widget), showing) in shown {
-                if showing == Some(probe) {
+                if showing != Some(probe) {
+                    continue;
+                }
+                if budgeted && self.is_moving_face((module, widget)) {
+                    self.session.face_traces.set(module, widget, trace.clone());
+                } else {
                     self.session.traces.set(module, widget, trace.clone());
                 }
             }
@@ -1754,6 +1763,11 @@ impl App {
         let reduced = self.motion_reduced();
         if self.motion_seen != Some(reduced) {
             self.motion_seen = Some(reduced);
+            // Reduced motion draws snapshots through the traces, so the
+            // faces' newest pictures go.
+            if reduced {
+                self.session.face_traces = loom_canvas::ScopeTraces::new();
+            }
             self.refresh_values();
         }
         // Where the canvas is and its open value field, for a screen

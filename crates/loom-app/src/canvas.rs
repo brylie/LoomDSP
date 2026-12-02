@@ -726,6 +726,7 @@ impl App {
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())
             .traces(&self.session.traces)
+            .newest(&self.session.face_traces)
             .activity(
                 self.session
                     .carrying

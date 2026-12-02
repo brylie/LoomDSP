@@ -216,6 +216,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         meter_levels,
         clip_holds,
         traces,
+        face_traces,
         carrying,
         full_traces,
         visible_displays,
@@ -258,6 +259,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
     assert!(traces.get(added.0, 0).is_none());
+    assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());
     assert!(*full_traces);
     assert!(visible_displays.is_empty());

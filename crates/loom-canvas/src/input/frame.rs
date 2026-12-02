@@ -78,7 +78,11 @@ impl CanvasInput {
             match cache.as_ref() {
                 Some(c) if c.key == key => c.clone(),
                 _ => {
-                    let controls = Arc::new(ControlGeometry::build(model.scene, values, steps, model.styled()));
+                    let mut controls = ControlGeometry::build(model.scene, values, steps, model.styled());
+                    // Kept under the key it was looked up by, which folds
+                    // the steps as the controls draw them.
+                    controls.key = key;
+                    let controls = Arc::new(controls);
                     built += controls.arcs.len() + controls.shapes.len() + controls.lines.len();
                     *cache = Some(controls.clone());
                     controls
@@ -91,19 +95,16 @@ impl CanvasInput {
         // A moving face draws the picture the frame budget let it draw, so
         // the key follows the budget's pictures too (`budget.rs`).
         let traces = model.traces.filter(|_| any).map(|traces| {
-            let generation = traces.generation() ^ self.faces.version().rotate_left(32);
+            let generation = crate::trace::traces_generation(traces, &self.faces);
             let key = BuildKey::new(model.scene.generation(), generation, steps, model.style_key);
             let mut cache = cache.traces.borrow_mut();
             match cache.as_ref() {
                 Some(t) if t.key == key => t.clone(),
                 _ => {
-                    let geometry = Arc::new(TraceGeometry::build(
-                        model.scene,
-                        traces,
-                        &self.faces,
-                        steps,
-                        model.styled(),
-                    ));
+                    let mut geometry =
+                        TraceGeometry::build(model.scene, traces, &self.faces, model.newest, steps, model.styled());
+                    geometry.key = key;
+                    let geometry = Arc::new(geometry);
                     built += geometry.segments.len() + geometry.fills.len();
                     *cache = Some(geometry.clone());
                     geometry

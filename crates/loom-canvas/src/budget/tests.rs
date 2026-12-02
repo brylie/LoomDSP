@@ -131,10 +131,12 @@ fn a_tick_with_no_frame_counts_as_room() {
     assert_eq!(budget.pace((1, 0)), Pace::Full);
 }
 
-/// Before any frame was measured every face fits, and a unit's cost is a
-/// running mean of the frames measured.
+/// Before any frame was measured every face fits, and a unit's cost is the
+/// frames' time over their units, so a small frame weighs as little as the
+/// work it did: a hover's frame of 10 units at 1 ms barely moves a cost
+/// learned from frames of 10,000 units at 10 ms.
 #[test]
-fn a_units_cost_follows_the_frames_measured() {
+fn a_units_cost_is_weighted_by_the_work_each_frame_did() {
     let mut budget = FrameBudget::default();
     let now = Instant::now();
     assert_eq!(
@@ -143,12 +145,18 @@ fn a_units_cost_follows_the_frames_measured() {
         "unmeasured: it fits"
     );
     budget.measured(Duration::from_millis(4), 4);
-    budget.measured(Duration::from_millis(8), 4);
-    assert_eq!(budget.unit, Some(Duration::from_micros(1_250)));
+    assert_eq!(budget.unit, Some(Duration::from_millis(1)));
+    let mut budget = FrameBudget::default();
+    for _ in 0..8 {
+        budget.measured(Duration::from_millis(10), 10_000);
+    }
+    budget.measured(Duration::from_millis(1), 10);
+    let unit = budget.unit.expect("a cost").as_nanos();
+    assert!((1_000..1_100).contains(&unit), "about 1 µs, not 100 µs: {unit} ns");
     budget.measured(Duration::from_millis(5), 0);
     assert_eq!(
-        budget.unit,
-        Some(Duration::from_micros(1_250)),
+        budget.unit.map(|u| u.as_nanos()),
+        Some(unit),
         "an empty frame tells nothing"
     );
 }
@@ -204,4 +212,42 @@ fn a_still_screen_steps_a_face_back_up_and_the_ticks_stop() {
     assert!(!faces.is_simplified((1, 0)), "back at full pace");
     assert_eq!(faces.picture((1, 0)), Some(&trace), "the still picture drawn");
     assert!(!faces.waiting(&still), "nothing waits, so no deadline");
+}
+
+/// "Simplified" never sticks: a stepped-down face that is deleted, or
+/// zoomed past the Full step, leaves the faces, and the canvas reports that
+/// none is stepped down; so does turning reduced motion on.
+#[test]
+fn a_stepped_down_face_that_leaves_reports_none_simplified() {
+    let picture = |y: f32| crate::Trace {
+        points: vec![[0.0, 0.0], [0.5, y], [1.0, 0.0]],
+        ..crate::Trace::default()
+    };
+    let pictures: Vec<crate::Trace> = (0..3).map(|n| picture(n as f32 / 10.0)).collect();
+    let face = |newest| MovingFace {
+        face: (1, 0),
+        newest,
+        key: Some(7),
+        focused: false,
+        selected: false,
+        area: 100.0,
+    };
+    let start = Instant::now();
+    let step_down = |faces: &mut MovingFaces| {
+        let mut reports = Vec::new();
+        for (n, picture) in pictures.iter().enumerate() {
+            faces.budget.measured(Duration::from_millis(30), 3);
+            reports.push(faces.tick(start + TICK * n as u32, &[face(Some(picture))]).1);
+        }
+        assert!(reports.contains(&Some(true)), "{reports:?}");
+    };
+    // Deleted, or past the Full step: it is no longer among the faces.
+    let mut faces = MovingFaces::default();
+    step_down(&mut faces);
+    assert_eq!(faces.tick(start + TICK * 3, &[]), (true, Some(false)));
+    // Reduced motion turned on.
+    let mut faces = MovingFaces::default();
+    step_down(&mut faces);
+    assert_eq!(faces.clear(), Some(false));
+    assert_eq!(faces.clear(), None, "said once");
 }

@@ -543,6 +543,7 @@ impl App {
         self.session.engine.monitor =
             crate::monitor::Monitor::new(telemetry, self.session.controller.config().sample_rate, self.generation);
         self.session.traces = loom_canvas::ScopeTraces::new();
+        self.session.face_traces = loom_canvas::ScopeTraces::new();
         self.session.engine.live = crate::live::Live::showing_activity();
         self.session
             .engine
@@ -575,6 +576,7 @@ impl App {
         self.session.engine.monitor =
             crate::monitor::Monitor::new(telemetry, self.session.controller.config().sample_rate, self.generation);
         self.session.traces = loom_canvas::ScopeTraces::new();
+        self.session.face_traces = loom_canvas::ScopeTraces::new();
         self.session.engine.live = crate::live::Live::showing_activity();
         self.session
             .engine

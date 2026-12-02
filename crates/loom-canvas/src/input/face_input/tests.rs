@@ -779,12 +779,12 @@ fn a_moving_faces_picture_waits_for_the_shared_tick() {
     };
     let mut state = CanvasInput::default();
     let first = showing(0.1);
-    let model = CanvasModel::new(&scene, &none).values(&values).traces(&first);
+    let model = CanvasModel::new(&scene, &none).values(&values).newest(&first);
     state.handle(&model, &Event::Redraw, moment(0));
     assert_eq!(state.faces.picture((1, 0)), Some(&picture(0.1)), "the first at once");
 
     let second = showing(0.2);
-    let model = CanvasModel::new(&scene, &none).values(&values).traces(&second);
+    let model = CanvasModel::new(&scene, &none).values(&values).newest(&second);
     state.handle(&model, &Event::Redraw, moment(10));
     assert_eq!(state.faces.picture((1, 0)), Some(&picture(0.1)), "held until the tick");
     let due = state.next_deadline(&model).expect("the tick's deadline");
@@ -797,7 +797,7 @@ fn a_moving_faces_picture_waits_for_the_shared_tick() {
     let mut reported = Vec::new();
     for n in 0..3_u64 {
         let next = showing(0.3 + n as f32 / 10.0);
-        let model = CanvasModel::new(&scene, &none).values(&values).traces(&next);
+        let model = CanvasModel::new(&scene, &none).values(&values).newest(&next);
         state.frame_measured(Duration::from_millis(30), 3);
         reported.extend(state.handle(&model, &Event::Redraw, moment(68 + n * 34)).events);
     }
@@ -808,9 +808,114 @@ fn a_moving_faces_picture_waits_for_the_shared_tick() {
     let last = showing(0.9);
     let model = CanvasModel::new(&scene, &none)
         .values(&values)
-        .traces(&last)
+        .newest(&last)
         .reduced_motion(true);
     state.handle(&model, &Event::Redraw, moment(200));
     assert_eq!(state.faces.picture((1, 0)), None, "the app's picture, as it comes");
     assert!(!state.is_simplified(1, 0));
+}
+
+/// A picture the frame budget holds back costs nothing: handed over between
+/// ticks, it moves no key, so the next frames keep the same traces and
+/// build none, until the tick takes it (module-faces.md, rule 5).
+#[test]
+fn a_held_picture_rebuilds_no_traces() {
+    use crate::stats::RenderCounts;
+    use crate::{FrameCache, Moment, ScopeTraces, Trace};
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.measured = true;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let none = BTreeSet::new();
+    let values = values(&[]);
+    let traces = ScopeTraces::new();
+    let showing = |y: f32| {
+        let mut newest = ScopeTraces::new();
+        newest.set(
+            1,
+            0,
+            Trace {
+                points: vec![[0.0, 0.0], [0.5, y], [1.0, 0.0]],
+                ..Trace::default()
+            },
+        );
+        newest
+    };
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let start = Instant::now();
+    let moment = |ms: u64| Moment {
+        pointer: None,
+        bounds,
+        now: start + Duration::from_millis(ms),
+    };
+    let size = bounds.size();
+    let cache = FrameCache::default();
+    let mut state = CanvasInput::default();
+    let first = showing(0.1);
+    let model = CanvasModel::new(&scene, &none)
+        .values(&values)
+        .traces(&traces)
+        .newest(&first);
+    state.handle(&model, &Event::Redraw, moment(0));
+    let drawn = state.frame(&model, size, &cache).traces.expect("traces");
+
+    // A newer picture between ticks.
+    let second = showing(0.2);
+    let model = CanvasModel::new(&scene, &none)
+        .values(&values)
+        .traces(&traces)
+        .newest(&second);
+    state.handle(&model, &Event::Redraw, moment(10));
+    let before = RenderCounts::this_thread().trace_builds;
+    for _ in 0..2 {
+        let frame = state.frame(&model, size, &cache);
+        assert!(
+            std::sync::Arc::ptr_eq(&drawn, frame.traces.as_ref().expect("traces")),
+            "the same traces"
+        );
+    }
+    assert_eq!(RenderCounts::this_thread().trace_builds, before, "no trace built");
+    let overlay_only = cache.built();
+    // The tick takes it, and only then are the traces built again.
+    state.handle(&model, &Event::Redraw, moment(34));
+    let frame = state.frame(&model, size, &cache);
+    assert!(!std::sync::Arc::ptr_eq(&drawn, frame.traces.as_ref().expect("traces")));
+    assert!(cache.built() > overlay_only, "the tick's frame builds the traces");
+}
+
+/// A frame with nothing new reuses the controls it built, at every level
+/// of detail, with faces on the patch or none: each cache keeps what it
+/// built under the key it looks it up by.
+#[test]
+fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
+    use crate::FrameCache;
+    use crate::stats::RenderCounts;
+    let plain = Scene::new(
+        vec![ModuleView {
+            panel: PanelView {
+                width: 9,
+                height: 3,
+                widgets: vec![widget(WidgetViewKind::Knob { steps: 0 }, 0, 0)],
+            },
+            ..face_module(Vec::new())
+        }],
+        Vec::new(),
+    );
+    let faced = Scene::new(vec![face_module(Vec::new())], Vec::new());
+    let none = BTreeSet::new();
+    let values = values(&[]);
+    for scene in [&plain, &faced] {
+        for zoom in [1.0, 0.75, 0.3] {
+            let model = CanvasModel::new(scene, &none).values(&values);
+            let mut state = CanvasInput::default();
+            state.camera.zoom = zoom;
+            let cache = FrameCache::default();
+            let size = Size::new(800.0, 600.0);
+            let _ = state.frame(&model, size, &cache);
+            let before = RenderCounts::this_thread().control_builds;
+            let _ = state.frame(&model, size, &cache);
+            assert_eq!(RenderCounts::this_thread().control_builds, before, "zoom {zoom}");
+        }
+    }
 }

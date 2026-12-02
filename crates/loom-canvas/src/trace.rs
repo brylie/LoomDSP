@@ -229,6 +229,12 @@ pub(crate) struct TraceGeometry {
     pub fills: Vec<Shape>,
 }
 
+/// The generation the traces are built from: the app's traces and the
+/// version of the moving faces' pictures, so either moving builds again.
+pub(crate) fn traces_generation(traces: &ScopeTraces, faces: &crate::budget::MovingFaces) -> u64 {
+    traces.generation() ^ faces.version().rotate_left(32)
+}
+
 impl TraceGeometry {
     /// Builds the traces, each tile's at its step in `steps`. At Full,
     /// each is a line through its points. At Reduced, each is a flat line
@@ -237,6 +243,7 @@ impl TraceGeometry {
         scene: &Scene,
         traces: &ScopeTraces,
         faces: &crate::budget::MovingFaces,
+        newest: Option<&ScopeTraces>,
         steps: crate::Steps,
         style: impl Into<crate::gpu::Styled<'s>>,
     ) -> Self {
@@ -258,9 +265,11 @@ impl TraceGeometry {
                 if !widget.kind.draws_a_trace() {
                     continue;
                 }
-                // A moving face draws the picture the frame budget let it.
+                // A moving face draws the picture the frame budget let it,
+                // or, where it takes no ticks, its newest as it stands.
                 let trace = faces
                     .picture((module.id, index))
+                    .or_else(|| newest.and_then(|newest| newest.get(module.id, index)))
                     .or_else(|| traces.get(module.id, index));
                 let (Some(rect), Some(trace)) = (module.widget_bounds(index), trace) else {
                     continue;
@@ -354,7 +363,9 @@ impl TraceGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), steps, style_key),
+            // The moving faces' pictures are drawn too, so their version is
+            // part of what this was built from (`budget.rs`).
+            key: crate::gpu::BuildKey::new(scene.generation(), traces_generation(traces, faces), steps, style_key),
             segments,
             fills,
         }

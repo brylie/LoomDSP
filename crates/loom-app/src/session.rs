@@ -130,6 +130,12 @@ pub(crate) struct PatchSession {
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: loom_canvas::ScopeTraces,
+    /// The newest pictures of the moving faces, Spectrum's, apart from
+    /// `traces`: the canvas takes from here only on the frame budget's
+    /// tick, so a new picture rebuilds nothing until then (module-faces.md,
+    /// rule 5). Empty while motion is reduced, when faces show snapshots
+    /// through `traces`.
+    pub(crate) face_traces: loom_canvas::ScopeTraces,
     /// Outputs carrying a signal (`docs/design/panels.md`, Signal activity
     /// on ports).
     pub(crate) carrying: BTreeSet<OutputRef>,
@@ -297,6 +303,7 @@ impl PatchSession {
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             traces: loom_canvas::ScopeTraces::new(),
+            face_traces: loom_canvas::ScopeTraces::new(),
             carrying: BTreeSet::new(),
             full_traces: true,
             visible_displays: Vec::new(),

@@ -577,9 +577,29 @@ fn is_on(node: &Node, name: &str) -> bool {
 }
 
 impl crate::App {
+    /// A moving face's newest picture: from the faces' own store, or, while
+    /// motion is reduced, the snapshot in the traces.
+    pub(crate) fn face_trace(&self, module: u32, widget: usize) -> Option<&loom_canvas::Trace> {
+        self.session
+            .face_traces
+            .get(module, widget)
+            .or_else(|| self.session.traces.get(module, widget))
+    }
+
+    /// True for a face that draws a moving picture from a probe: Spectrum's
+    /// (module-faces.md, Spectrum's face).
+    pub(crate) fn is_moving_face(&self, (module, widget): (u32, usize)) -> bool {
+        self.session
+            .scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .and_then(|w| w.face())
+            .is_some_and(|face| face.measured)
+    }
+
     /// A measured face's words, from its spectrum trace now.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
-        let peak = self.session.traces.get(module, widget).and_then(|trace| trace.peak);
+        let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(peak, is_on(node, "tilt"), is_on(node, "hold"))
     }
 
