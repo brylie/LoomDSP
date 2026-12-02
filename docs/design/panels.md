@@ -30,7 +30,8 @@ Every panel uses the same widget set.
 | Knob | Continuous values. Shows modulation depth as an arc (FR-MOD-04). |
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
-| Radio buttons | A few choices shown at once, such as filter slopes 6, 12, 18, 24 dB. |
+| Segmented control | Two to four short named choices, shown at once in one row. |
+| Radio buttons | Five named choices, shown at once. |
 | Select list | Many choices, as a menu. |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
@@ -873,7 +874,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 - [ ] Deriving the panel twice from one descriptor gives equal panels (test).
 - [ ] The registry refuses a hint outside its parameter's group, with a message that names the parameter (test).
 - [ ] The registry refuses a hand-written module panel that leaves out a parameter without an "inspector only" hint, with a message that names the parameter (test).
-- [ ] A test module with a 2-choice named parameter gets radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
+- [ ] A test module with a 2-choice named parameter gets a segmented control, a 5-choice named parameter radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
 
 ## Exposed controls in a sub-patch
 

@@ -65,7 +65,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
 
-*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
+*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons are the exception: no catalogue entry with a settled list of choices uses them, and they stay because a [default panel](panels.md#default-panels) picks them for five named choices, where a segmented control would be too wide and a select list would hide the names. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
 
 ## Bindings
 
@@ -73,7 +73,7 @@ Today a widget binds to a parameter, a display value, or one output (panels.md, 
 
 | Binding | Used by | New? | What it needs |
 |---|---|---|---|
-| One parameter | Knob, fader, number, toggle, radio, select list, button | No | Choice names for whole-number parameters ([#160](https://github.com/brylie/LoomDSP/issues/160), [#99](https://github.com/brylie/LoomDSP/issues/99)), so the select list and radio buttons can show words. |
+| One parameter | Knob, fader, number, toggle, segmented control, radio, select list, button | No | Choice names for whole-number parameters ([#160](https://github.com/brylie/LoomDSP/issues/160), [#99](https://github.com/brylie/LoomDSP/issues/99)), so the select list, the segmented control, and radio buttons can show words. |
 | Two parameters | XY pad, range | Yes | Two names on one widget. The registry checks both. A range's two parameters must have the same range and mapping, because they share one track. |
 | Parameter as a marker | Waveform (start, end, loop points). Later: handles on a curve. | Yes | A widget part bound to a parameter, drawn on a data view. |
 | Parameter as a handle | Face (M2.5) | Yes | A handle on a face, with one axis or two, each bound to a parameter that also has a one-number widget on the same panel, its twin ([Face](#face)). |
@@ -106,7 +106,7 @@ These rules hold for every widget. Each widget section below says only what diff
 
 1. **The same gesture means the same thing everywhere.** Each group has one set of gestures, and the groups follow the M1 widgets (panels.md, Interaction):
 
-   | Gesture | One number (knob, fader, number), XY pad, range, and the parts of a data editor (see below) | One choice (toggle, radio buttons, select list) | Display, and empty space in a display |
+   | Gesture | One number (knob, fader, number), XY pad, range, and the parts of a data editor (see below) | One choice (toggle, segmented control, radio buttons, select list) | Display, and empty space in a display |
    |---|---|---|---|
    | Drag | Changes the value | Moves the tile | Moves the tile |
    | Shift-drag | 10 times finer | | |
@@ -121,7 +121,7 @@ These rules hold for every widget. Each widget section below says only what diff
    | Value | Range | Live value | When all assignments are off |
    |---|---|---|---|
    | One number (knob, fader, number) | Arc or bar beside the control | Dot on the arc or bar | Hollow ring, no range |
-   | One choice (toggle, radio, select list, button) | None. A filled dot beside the control. | None | Hollow ring |
+   | One choice (toggle, segmented control, radio, select list, button) | None. A filled dot beside the control. | None | Hollow ring |
    | Two numbers (XY pad) | A bar along each axis | A hollow point in the pad | Hollow ring at that axis's edge, no bar for it |
    | Two numbers on one axis (range) | A bar beside the track for each handle | A thin line at each handle's live value | Hollow ring at that handle, no bar for it |
    | Marker on a data view | A band along the marker's axis | A thin line | Hollow ring on the marker |
@@ -202,11 +202,11 @@ A value shown as text, such as "120.0 BPM" or "7". For parameters where the exac
 
 ## One choice
 
-Toggle and radio buttons are Implemented. The select list joins them. All three bind to a whole-number parameter, and the radio buttons and the select list are two ways to show the same thing.
+Toggle, segmented control, radio buttons, and select list are Implemented. All four bind to a whole-number parameter, and the last three are ways to show the same named choices.
 
 ### Choice names
 
-A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Radio buttons and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a radio button switched for a select list must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
+A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a segmented control switched for a select list must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
 
 ### Select list
 
@@ -230,7 +230,7 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 
 ### Segmented control
 
-**Status:** Agreed, M1 ([#453](https://github.com/brylie/LoomDSP/issues/453)).
+**Status:** Implemented ([#453](https://github.com/brylie/LoomDSP/issues/453)).
 
 A row of joined buttons, one per choice name. The chosen one is filled in the value colour; the others are outlined. All choices are visible, and one click picks any of them.
 
@@ -518,9 +518,9 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 |---|---|
 | Fader | MT-MIX-01 levels, MT-MIX-02, MT-UI-02, MT-EQ-01 band gains, MT-ARR-06, MT-SRC-03 group levels |
 | Number | MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-ARR-01 and MT-ARR-02 length in bars, TR-07 seed |
-| Segmented control | MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes |
-| Radio buttons | MT-DELAY-04 time change, MT-LOGIC-01 mode, TR-02 timebase, TR-03 retrigger |
-| Select list | MT-SRC-08 unison voices, MT-SRC-02 colour, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-02 operation, MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space, MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality |
+| Segmented control | MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes |
+| Radio buttons | MT-LOGIC-01 mode, until its list of choices is settled (two are built, and they are a segmented control). No other entry |
+| Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-02 operation, MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space, MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality |
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
