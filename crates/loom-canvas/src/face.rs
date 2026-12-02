@@ -355,12 +355,16 @@ pub fn octave_lines() -> impl Iterator<Item = f32> {
 /// control buffer as lights do, and a band must lie behind the curve it
 /// tints. The focus rings and the thicker curve under focus or hover are
 /// the overlay's. A face under its minimum size draws its well only; its
-/// words are text in the paint list.
+/// words are text in the paint list. At the Reduced step (`full` false) it
+/// draws only its main mark, the well and its curves (panel-widgets.md,
+/// rule 9).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build(
     rect: Rect,
     face: &FaceView,
     value: Option<&FaceValue>,
     bands: &[[f32; 2]],
+    full: bool,
     style: &Style,
     shapes: &mut Vec<Shape>,
     lines: &mut Vec<Segment>,
@@ -377,6 +381,7 @@ pub(crate) fn build(
         return;
     };
     let plot = layout.plot;
+    let bands = if full { bands } else { &[] };
     for &[low, high] in bands {
         let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
         shapes.push(Shape::new(
@@ -387,7 +392,7 @@ pub(crate) fn build(
             0.0,
         ));
     }
-    for x in octave_lines() {
+    for x in octave_lines().filter(|_| full) {
         let at = layout.at(x, 0.0);
         let width = style.faces.grid_width;
         shapes.push(Shape::new(
@@ -405,7 +410,7 @@ pub(crate) fn build(
             lines.push(Segment::with_width(from, to, audio, layout.area, width, min_px));
         }
     }
-    for place in value.handles.iter().filter(|place| place.shown) {
+    for place in value.handles.iter().filter(|place| full && place.shown) {
         cutoff_line(&layout, *place, style, shapes);
         let handle = layout.handle_rect(*place);
         shapes.push(Shape::new(

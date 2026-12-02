@@ -317,7 +317,9 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
-            if step != Detail::HeaderAndJacks {
+            // A face's words are part of its Full picture; at Reduced it
+            // draws its main mark only (panel-widgets.md, rule 9).
+            if step == Detail::Full {
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
             }
         }

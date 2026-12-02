@@ -328,7 +328,7 @@ impl ControlGeometry {
         let styled = style.into();
         let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::ControlBuilds);
-        let steps = steps.for_controls();
+        let steps = steps.for_controls(scene.has_faces());
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
@@ -947,7 +947,8 @@ impl ControlGeometry {
                             .filter_map(|handle| handle.axes.first())
                             .filter_map(|axis| values.band(module.id, index, &axis.param))
                             .collect();
-                        crate::face::build(rect, face, value, &bands, style, &mut shapes, &mut lines);
+                        let full = steps.of(module.id) == crate::Detail::Full;
+                        crate::face::build(rect, face, value, &bands, full, style, &mut shapes, &mut lines);
                     }
                 }
             }

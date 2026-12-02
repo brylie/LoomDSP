@@ -124,7 +124,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
     };
     let drawn = |style: &Style| {
         let (mut shapes, mut lines) = (Vec::new(), Vec::new());
-        build(rect, &face, Some(&value), &[], style, &mut shapes, &mut lines);
+        build(rect, &face, Some(&value), &[], true, style, &mut shapes, &mut lines);
         shapes
             .into_iter()
             .find(|s| s.fill() == loom_ui::paint::packed(style.roles.value) && s.radius() > 0.0)
@@ -185,4 +185,56 @@ fn names_stack_as_a_legend_when_they_would_overlap() {
             .all(|(_, _, align)| *align == loom_ui::paint::Align::Right)
     );
     assert!(legend[0].1.y < legend[1].1.y, "in output order, down the right edge");
+}
+
+/// At the Reduced step a face draws only its main mark: its well and its
+/// curves, with no grid, band, cutoff line, or handle (panel-widgets.md,
+/// rule 9).
+#[test]
+fn a_face_at_reduced_draws_its_main_mark_only() {
+    let rect = Rect::new(Point::ORIGIN, Size::new(165.0, 105.0));
+    let face = FaceView {
+        width: 11,
+        height: 7,
+        handles: vec![HandleView { axes: Vec::new() }],
+        readout_rows: 2,
+        measured: false,
+        name: "SVF response curve".into(),
+    };
+    let value = FaceValue {
+        curves: vec![FaceCurve {
+            name: "Lowpass".into(),
+            output: 0,
+            points: vec![0.8, 0.8, 0.5, 0.2],
+            label: [0.2, 0.9],
+        }],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+        }],
+        ..FaceValue::default()
+    };
+    let draw = |full| {
+        let (mut shapes, mut lines) = (Vec::new(), Vec::new());
+        build(
+            rect,
+            &face,
+            Some(&value),
+            &[[0.3, 0.6]],
+            full,
+            &DARK,
+            &mut shapes,
+            &mut lines,
+        );
+        (shapes.len(), lines.len())
+    };
+    let (full_shapes, full_lines) = draw(true);
+    let (reduced_shapes, reduced_lines) = draw(false);
+    assert_eq!(reduced_shapes, 1, "the well alone");
+    assert_eq!(reduced_lines, full_lines, "the curve stays");
+    assert!(
+        full_shapes > 1 + 9,
+        "the grid, the band, the cutoff line, and the handle at Full"
+    );
 }

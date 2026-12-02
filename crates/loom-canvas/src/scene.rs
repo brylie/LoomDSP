@@ -922,6 +922,9 @@ pub struct Scene {
     generation: u64,
     overlay_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
+    /// True when a tile holds a face, whose picture differs at the Full
+    /// and Reduced steps, so the control cache keys on the step.
+    faces: bool,
 }
 
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -970,6 +973,9 @@ impl Scene {
     /// Cables that refer to unknown modules or ports are skipped when drawn.
     pub fn new(modules: Vec<ModuleView>, cables: Vec<CableView>) -> Self {
         let index = modules.iter().enumerate().map(|(i, m)| (m.id, i)).collect();
+        let faces = modules
+            .iter()
+            .any(|m| m.panel.widgets.iter().any(|w| w.face().is_some()));
         let mut scene = Self {
             modules,
             index,
@@ -979,9 +985,15 @@ impl Scene {
             generation: next_generation(),
             overlay_generation: next_generation(),
             non_live_controls: HashSet::new(),
+            faces,
         };
         scene.place_badges();
         scene
+    }
+
+    /// True when a tile holds a face.
+    pub fn has_faces(&self) -> bool {
+        self.faces
     }
 
     /// Marks structural controls that take edits but never MIDI learn or modulation.

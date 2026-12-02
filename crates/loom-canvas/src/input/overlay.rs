@@ -18,7 +18,7 @@ impl CanvasModel<'_> {
         let focused = state.focus.control();
         let ports = [Self::hovered_port(state), self.focused_port];
         for module in self.scene.modules() {
-            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+            if self.steps(state).of(module.id) != Detail::Full {
                 continue;
             }
             for widget in 0..module.panel.widgets.len() {

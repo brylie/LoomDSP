@@ -502,7 +502,8 @@ impl<'a> CanvasModel<'a> {
             &self.style.canvas.cable,
         );
         if let Hit::Module(module) = hit
-            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            // A handle is drawn, and so hit, only at Full.
+            && self.steps(state).of(module) == Detail::Full
             && let Some((widget, handle)) = self.handle_at(module, world)
         {
             return Hit::Handle { module, widget, handle };
@@ -1544,11 +1545,14 @@ impl Steps {
         }
     }
 
-    /// These steps as a cache sees them when it draws the same at Full and
-    /// Reduced, as the controls do: every tile at Full until the
-    /// header-and-jacks step.
-    pub fn for_controls(self) -> Self {
-        if self.zoom == Detail::HeaderAndJacks {
+    /// These steps as the control cache sees them. The controls draw the
+    /// same at Full and Reduced, so with no face every tile is at Full
+    /// until the header-and-jacks step, and a focus move at Reduced
+    /// rebuilds nothing. A face draws only its main mark at Reduced, so
+    /// with `faces` the cache keys on the steps themselves
+    /// (panel-widgets.md, rule 9).
+    pub fn for_controls(self, faces: bool) -> Self {
+        if faces || self.zoom == Detail::HeaderAndJacks {
             self
         } else {
             Self::default()

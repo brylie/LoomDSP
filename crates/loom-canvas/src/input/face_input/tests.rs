@@ -542,3 +542,21 @@ fn a_double_click_is_two_presses_on_one_handle() {
         "the same handle resets both its axes"
     );
 }
+
+/// A handle is drawn only at Full, so at the Reduced step a press there is
+/// the tile's (panel-widgets.md, rule 9).
+#[test]
+fn a_handle_at_reduced_takes_no_press() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let none = BTreeSet::new();
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &none).values(&values);
+    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let centre = layout.handle_centre(MIDDLE);
+    let mut state = CanvasInput::default();
+    assert!(matches!(canvas.hit(&state, centre), Hit::Handle { .. }), "at Full");
+    let zooms = DARK.detail_zooms();
+    state.camera.zoom = (zooms.full + zooms.reduced) * 0.5;
+    assert_eq!(canvas.steps(&state).of(1), Detail::Reduced);
+    assert_eq!(canvas.hit(&state, centre), Hit::Module(1), "at Reduced");
+}

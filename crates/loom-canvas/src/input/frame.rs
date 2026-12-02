@@ -56,7 +56,7 @@ impl CanvasInput {
             let key = BuildKey::new(
                 model.scene.generation(),
                 values.generation(),
-                steps.for_controls(),
+                steps.for_controls(model.scene.has_faces()),
                 model.style_key,
             );
             let mut cache = cache.controls.borrow_mut();
