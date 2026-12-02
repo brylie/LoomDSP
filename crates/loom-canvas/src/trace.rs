@@ -46,6 +46,11 @@ pub struct Trace {
     /// The signal's level from 0 to 1 (-60 dB to 0 dB). At the Reduced step
     /// the scope is a flat line with this brightness.
     pub level: f32,
+    /// A spectrum's peak: the frequency in Hz and the level in dB of the
+    /// highest bin of the last analysis, as measured before the tilt.
+    /// `None` before the first analysis and while no bin is above the
+    /// floor (module-faces.md, Spectrum's face).
+    pub peak: Option<[f32; 2]>,
 }
 
 impl Trace {

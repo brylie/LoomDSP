@@ -72,6 +72,8 @@ pub struct SpectrumAnalyser {
     hold: Vec<f32>,
     /// Seconds each column's hold still stays.
     hold_left: Vec<f32>,
+    /// The width of one bin, in Hz: the sample rate over the analysis size.
+    per_bin: f32,
 }
 
 impl SpectrumAnalyser {
@@ -99,6 +101,7 @@ impl SpectrumAnalyser {
             line: vec![FLOOR_DB; count],
             hold: vec![FLOOR_DB; count],
             hold_left: vec![0.0; count],
+            per_bin: sample_rate.max(1.0) / SIZE as f32,
         }
     }
 
@@ -159,6 +162,17 @@ impl SpectrumAnalyser {
         if silent(&self.line) && (!hold || silent(&self.hold)) {
             return loom_canvas::Trace::default();
         }
+        // The highest bin, before the tilt, so the words give the true level
+        // whatever the drawing's tilt (module-faces.md, Spectrum's face). DC,
+        // bin 0, is no frequency on the axis.
+        let peak = self
+            .bins
+            .iter()
+            .enumerate()
+            .skip(1)
+            .filter(|&(_, &db)| db > FLOOR_DB)
+            .max_by(|a, b| a.1.total_cmp(b.1))
+            .map(|(bin, &db)| [bin as f32 * self.per_bin, db]);
         let drawn = |line: &[f32]| {
             line.iter()
                 .zip(&self.columns)
@@ -177,6 +191,7 @@ impl SpectrumAnalyser {
         loom_canvas::Trace {
             points: drawn(&self.line),
             second: if hold { drawn(&self.hold) } else { Vec::new() },
+            peak,
             ..Default::default()
         }
     }

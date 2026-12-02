@@ -508,3 +508,22 @@ fn a_sliders_bounds_are_its_handles_target() {
     let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).unwrap();
     assert_eq!(tile.widgets[0].handles.len(), 1, "one handle's target in the snapshot");
 }
+
+/// Spectrum's words: the peak in the face's fixed formats, "Silent." with
+/// none, and the drawing's settings only while each is on
+/// (module-faces.md, Spectrum's face).
+#[test]
+fn spectrum_says_its_peak_or_silent() {
+    assert_eq!(
+        spectrum_words(Some([220.0, -12.3]), false, false),
+        ["Peak at 220 Hz, minus 12 dB."]
+    );
+    assert_eq!(
+        spectrum_words(Some([1_234.0, 0.2]), false, false),
+        ["Peak at 1.2 kHz, 0 dB."]
+    );
+    assert_eq!(
+        spectrum_words(None, true, true),
+        ["Silent.", "Tilt 4.5 dB per octave.", "Hold on."]
+    );
+}

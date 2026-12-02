@@ -683,6 +683,13 @@ pub fn update_panel_values_dragging(
                     let band = crate::faces::band(sources, node.params[along], used, sample_rate);
                     bands.push((handle.along, band));
                 }
+                // A measured face's words come with its spectrum, so they
+                // are set only before the first (module-faces.md,
+                // Spectrum's face).
+                let measured = face.measured_output().is_some();
+                if measured {
+                    description.push("Silent.".to_string());
+                }
                 description.push(crate::faces::PRESS_S.to_string());
                 // The picture is steady; the words move with the readings,
                 // so they are a live value (module-faces.md, rule 2).
@@ -691,10 +698,12 @@ pub fn update_panel_values_dragging(
                     ..WidgetValue::default()
                 };
                 let text = description.join(" ");
-                if let Some(slot) = slot {
-                    values.set_face_text(slot.0, index, text.clone());
+                if !measured || values.face_text(id.0, index).is_none() {
+                    if let Some(slot) = slot {
+                        values.set_face_text(slot.0, index, text.clone());
+                    }
+                    values.set_face_text(id.0, index, text);
                 }
-                values.set_face_text(id.0, index, text);
                 for (along, band) in bands {
                     if let Some(slot) = slot {
                         values.set_band(slot.0, index, along, band);

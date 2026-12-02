@@ -462,7 +462,55 @@ pub(crate) fn band_sentence(
     ))
 }
 
+/// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".
+pub(crate) fn hz_words(hz: f32) -> String {
+    if hz >= 1_000.0 {
+        format!("{:.1} kHz", hz / 1_000.0)
+    } else {
+        format!("{} Hz", hz.round())
+    }
+}
+
+/// A level in the face's spoken words: "minus 12 dB", "0 dB".
+fn db_words(db: f32) -> String {
+    let rounded = db.round();
+    if rounded < 0.0 {
+        format!("minus {} dB", -rounded)
+    } else {
+        format!("{rounded} dB")
+    }
+}
+
+/// Spectrum's words after its name: the peak, "Peak at 220 Hz, minus 12
+/// dB.", or "Silent." before its first analysis and while nothing is above
+/// the floor; then the settings that change the drawing, each only while it
+/// is on (module-faces.md, Spectrum's face).
+pub(crate) fn spectrum_words(peak: Option<[f32; 2]>, tilt: bool, hold: bool) -> Vec<String> {
+    let mut words = vec![match peak {
+        Some([hz, db]) => format!("Peak at {}, {}.", hz_words(hz), db_words(db)),
+        None => "Silent.".to_string(),
+    }];
+    if tilt {
+        words.push("Tilt 4.5 dB per octave.".to_string());
+    }
+    if hold {
+        words.push("Hold on.".to_string());
+    }
+    words
+}
+
+/// Whether the choice parameter `name` of `node` is on.
+fn is_on(node: &Node, name: &str) -> bool {
+    node.descriptor.param_index(name).is_some_and(|i| node.params[i] >= 0.5)
+}
+
 impl crate::App {
+    /// A measured face's words, from its spectrum trace now.
+    pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+        let peak = self.session.traces.get(module, widget).and_then(|trace| trace.peak);
+        spectrum_words(peak, is_on(node, "tilt"), is_on(node, "hold"))
+    }
+
     /// The face's whole line, with every live value as it is now: what S
     /// reads, and what the face's description holds before its closing
     /// sentence (module-faces.md, Reading a face's whole state).
@@ -482,6 +530,10 @@ impl crate::App {
         let patched = |output: &str| is_patched(graph, id, d, output);
         let value = value(d, face, node, controller.config().sample_rate, &patched);
         let mut line = value.parts;
+        if face.measured_output().is_some() {
+            line.extend(self.measured_words(module, widget, node));
+            return Some(line.join(" "));
+        }
         let reading = self.session.lights.get(&(id.0, widget)).copied();
         let rate = controller.config().sample_rate;
         for handle in face.handles {

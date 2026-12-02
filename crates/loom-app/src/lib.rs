@@ -1533,6 +1533,26 @@ impl App {
                 }
             }
         }
+        // A measured face's words follow its spectrum, as a live value.
+        let graph = self.session.controller.graph();
+        let mut texts = Vec::new();
+        for &((module, widget), _) in shown {
+            if let Some(node) = graph.node(loom_core::ModuleId(module))
+                && node
+                    .descriptor
+                    .panel
+                    .widgets
+                    .get(widget)
+                    .is_some_and(|w| w.face_spec().is_some_and(|face| face.measured_output().is_some()))
+            {
+                let mut words = self.measured_words(module, widget, node);
+                words.push(crate::faces::PRESS_S.to_string());
+                texts.push((module, widget, words.join(" ")));
+            }
+        }
+        for (module, widget, text) in texts {
+            self.session.values.set_face_text(module, widget, text);
+        }
     }
 
     /// Takes new scope traces from the telemetry thread.

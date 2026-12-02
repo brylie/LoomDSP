@@ -213,6 +213,9 @@ fn square(centre: Point, side: f32) -> Rect {
 /// clear of its text: layout.
 pub const LEGEND_PAD: f32 = DARK.faces.focus_inset;
 
+/// What a face that measures shows with no signal, in `text_dim`.
+pub const NO_SIGNAL: &str = "No signal";
+
 /// The height of a line of a face's text, as a share of its size.
 pub const LINE_HEIGHT: f32 = 1.2;
 

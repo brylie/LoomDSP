@@ -88,6 +88,23 @@ impl CanvasModel<'_> {
             };
             let layout = crate::face::FaceLayout::new(rect, face.readout_rows);
             let inner = rect.expand(-crate::face::WELL_PADDING);
+            // A face that measures with nothing to show says so, rather than
+            // drawing an empty grid (module-faces.md, Spectrum's face).
+            let silent = self
+                .traces
+                .and_then(|traces| traces.get(module.id, widget))
+                .is_none_or(|trace| trace.points.is_empty());
+            if face.measured && layout.fits && silent {
+                painter.text(&one_line(
+                    crate::face::NO_SIGNAL,
+                    label_px,
+                    layout.plot.width * zoom,
+                    Align::Center,
+                    to_screen(layout.plot.center()),
+                    self.style.surfaces.text_dim,
+                    clip,
+                ));
+            }
             if !layout.fits {
                 let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
