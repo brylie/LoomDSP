@@ -323,11 +323,12 @@ pub fn name_box(text: &str, anchor: Point, align: loom_ui::paint::Align) -> Rect
     Rect::new(Point::new(x, anchor.y - height * 0.5), Size::new(width, height))
 }
 
-/// Where each response's name sits: at its feature, as the app gives it,
-/// or beside a handle's cutoff line when the feature lies under the handle
-/// or across the line, so no name meets a handle's target or the line; and
-/// when two names would still overlap, stacked as a legend at the face's
-/// right edge in output order (module-faces.md, SVF's responses, F7).
+/// Where each response's name sits: just above its feature, as the app
+/// gives it, or below where the top has no room, so its backing covers no
+/// curve; beside a handle's cutoff line when that would meet the handle,
+/// the line, or a curve; and when two names would still overlap, stacked
+/// as a legend at the face's right edge in output order (module-faces.md,
+/// SVF's responses, F7).
 pub fn name_places<'a>(
     layout: &FaceLayout,
     curves: &'a [FaceCurve],
@@ -349,14 +350,25 @@ pub fn name_places<'a>(
         })
     };
     let pad = LEGEND_PAD;
+    // Every curve's samples on the face, so no name's backing hides one.
+    let samples: Vec<Point> = curves
+        .iter()
+        .flat_map(|curve| curve_points(layout, curve).map(|(from, _)| from))
+        .collect();
+    let off_curves = |b: &Rect| samples.iter().all(|p| !b.expand(pad).contains(*p));
+    let clear = |b: &Rect| clear(b) && off_curves(b);
+    let height = size * LINE_HEIGHT;
     let boxes: Vec<Rect> = curves
         .iter()
         .map(|curve| {
             let at = layout.at(curve.label[0], curve.label[1]);
-            let feature = name_box(&curve.name, at, Align::Center);
-            if clear(&feature) {
-                return feature;
+            let lift = height * 0.5 + 2.0 * pad;
+            let above = name_box(&curve.name, Point::new(at.x, at.y - lift), Align::Center);
+            let below = name_box(&curve.name, Point::new(at.x, at.y + lift), Align::Center);
+            if let Some(found) = [above, below].into_iter().find(|b| clear(b) && inside(b)) {
+                return found;
             }
+            let feature = above;
             // Beside the line it meets: to the right of the handle's
             // target, or else to its left.
             shown

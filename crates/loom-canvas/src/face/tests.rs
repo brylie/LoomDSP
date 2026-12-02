@@ -175,7 +175,10 @@ fn names_stack_as_a_legend_when_they_would_overlap() {
     };
     let apart = [curve("Lowpass", 0, [0.2, 0.7]), curve("Highpass", 2, [0.8, 0.3])];
     let places = name_places(&layout, &apart, &[]);
-    assert_eq!(places[0].1, layout.at(0.2, 0.7));
+    // Just above its feature, so its backing covers no curve.
+    let feature = layout.at(0.2, 0.7);
+    assert_eq!(places[0].1.x, feature.x);
+    assert!(places[0].1.y < feature.y, "above: {:?} over {feature:?}", places[0].1);
     assert_eq!(places[0].2, loom_ui::paint::Align::Center);
     let close = [curve("Lowpass", 0, [0.5, 0.5]), curve("Bandpass", 1, [0.52, 0.5])];
     let legend = name_places(&layout, &close, &[]);

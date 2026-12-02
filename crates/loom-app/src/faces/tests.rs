@@ -1001,6 +1001,17 @@ fn no_name_meets_the_handle_or_its_cutoff_line() {
         }
     }
     assert!(boxes[0].intersection(boxes[1]).is_none(), "the names apart");
+    // No name's backing hides a curve: each sits just above or below its
+    // feature, off every curve.
+    for curve in &value.curves {
+        let last = (curve.points.len() - 1) as f32;
+        for (i, &y) in curve.points.iter().enumerate().filter(|(_, y)| **y > 0.0) {
+            let point = layout.at(i as f32 / last, y);
+            for (b, (text, ..)) in boxes.iter().zip(&places) {
+                assert!(!b.contains(point), "{text} covers the {} curve", curve.name);
+            }
+        }
+    }
 }
 
 /// A frequency reads the same on a knob and on its face, in one format:
@@ -1086,4 +1097,86 @@ fn the_shells_frame_time_reaches_the_frame_budget() {
         cost.abs_diff(expected) < std::time::Duration::from_nanos(2),
         "{cost:?} against {expected:?}"
     );
+}
+
+/// The window point of a world point on the canvas, as the window shows it.
+fn on_screen(ui: &mut Ui, world: loom_ui_core::Point) -> loom_ui_core::Point {
+    let view = ui.canvas();
+    let at = view.camera.to_screen(world);
+    loom_ui_core::Point::new(view.bounds.x + at.x, view.bounds.y + at.y)
+}
+
+/// The example patch at 100%, the Full step, where a face's handle takes a
+/// press, with the pointer over SVF's face.
+fn svf_at_full() -> Ui {
+    let mut ui = Ui::open("subtractive.ron");
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).expect("the SVF tile");
+    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
+    let bounds = face.bounds.expect("the face's bounds");
+    let centre = on_screen(
+        &mut ui,
+        loom_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    );
+    ui.move_to(centre);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
+    ui
+}
+
+/// The SVF tile's face handle, as its target's centre, and its tile's place.
+fn svf_handle(ui: &mut Ui) -> (loom_ui_core::Point, (f32, f32)) {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).expect("the SVF tile");
+    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
+    let target = face.handles[0];
+    let centre = loom_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
+    let place = ui.app().session.positions[&SVF_TILE];
+    (on_screen(ui, centre), place)
+}
+
+/// A drag on SVF's handle moves its twins, the cutoff and the resonance, by
+/// their mappings, and not the tile (module-faces.md, How a handle moves;
+/// headless `Ui` test on SVF).
+#[test]
+fn a_drag_on_svfs_handle_moves_its_twins_and_not_the_tile() {
+    let mut ui = svf_at_full();
+    let svf = ModuleId(SVF_TILE);
+    let param = |ui: &Ui, name: &str| {
+        let node = ui.app().session.controller.graph().node(svf).unwrap();
+        node.params[node.descriptor.param_index(name).unwrap()]
+    };
+    let (cutoff, resonance) = (param(&ui, "cutoff"), param(&ui, "resonance"));
+    let (handle, place) = svf_handle(&mut ui);
+    ui.drag(handle, loom_ui_core::Point::new(handle.x + 40.0, handle.y - 30.0), 8);
+    assert!(param(&ui, "cutoff") > cutoff, "right raises the cutoff");
+    assert!(param(&ui, "resonance") > resonance, "up raises the resonance");
+    assert_eq!(ui.app().session.positions[&SVF_TILE], place, "the tile stays");
+}
+
+/// A drag on SVF's face away from its handle moves the tile and no
+/// parameter (module-faces.md, A face as a focus stop).
+#[test]
+fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
+    let mut ui = svf_at_full();
+    let svf = ModuleId(SVF_TILE);
+    let before = ui.app().session.controller.graph().node(svf).unwrap().params.clone();
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).unwrap();
+    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
+    let bounds = face.bounds.expect("the face's bounds");
+    // The face's left edge, inside, at its middle: far from the handle.
+    let world = loom_ui_core::Point::new(bounds.x + 12.0, bounds.y + bounds.height / 2.0);
+    let (handle, place) = svf_handle(&mut ui);
+    let from = on_screen(&mut ui, world);
+    assert!((from.x - handle.x).abs() > 40.0, "away from the handle");
+    ui.drag(from, loom_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
+    assert_ne!(ui.app().session.positions[&SVF_TILE], place, "the tile moved");
+    let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
+    assert_eq!(&before, after, "no parameter moved");
 }
