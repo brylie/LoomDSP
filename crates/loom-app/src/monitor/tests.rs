@@ -922,3 +922,22 @@ fn with_reduced_motion_a_trace_goes_out_at_most_once_a_second() {
     }
     assert!(levels > 100, "the meter still moves on every change: {levels}");
 }
+
+/// A level whose peak and RMS hold still is sent when its last sample
+/// moves, as a Constant turned from +0.3 to -0.3 or a square LFO does: a
+/// face's dot follows the last sample (module-faces.md, The probe's
+/// reading; #947 fixes, item 1).
+#[test]
+fn a_level_whose_last_sample_changes_sign_is_sent() {
+    let probe = ProbeId(1);
+    let level = |last: f32| Level {
+        rms: 0.3,
+        peak: 0.3,
+        right: None,
+        last,
+    };
+    let mut shown = HashMap::new();
+    shown.insert(probe, steps(level(0.3)));
+    assert!(changed(&shown, &[(probe, level(0.3))]).is_empty(), "nothing moved");
+    assert_eq!(changed(&shown, &[(probe, level(-0.3))]).len(), 1, "the sign changed");
+}

@@ -35,6 +35,7 @@ pub(crate) const FACES: Faces = Faces {
         tick: 4.0,
         tick_width: 1.5,
         dot: 8.0,
+        output_dot: 14.0,
         arrow_width: 3.0,
         arrow_head: 5.0,
         dash: [4.0, 3.0],

@@ -126,7 +126,7 @@ pub enum End {
 /// the end it is past, if it is.
 pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
     let span = high - low;
-    if !value.is_finite() || span == 0.0 {
+    if !value.is_finite() || !span.is_finite() || span == 0.0 {
         return (0.0, None);
     }
     let at = (value - low) / span;
@@ -299,8 +299,16 @@ fn bracket(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut 
 }
 
 /// The live marks, for the overlay: each arrow, link, and dot, and the
-/// arrow at a ruler's end for a value past it. At the Reduced step
+/// marker a value past a ruler's end draws there. At the Reduced step
 /// (`full` false) only the main mark, the output's dot (rule 7).
+///
+/// Marks read apart by form as well as colour (WCAG 2.2, SC 1.4.1; #947
+/// fixes, items 3, 6, 7, and 21): a second input's dot is a hollow ring,
+/// drawn under the first input's, so a shared place stays legible; the
+/// output's dot is larger and ringed; B's arrow walks one lane above A's,
+/// so a B that walks back is never hidden under A; a value past an end
+/// draws its marker below the axis, apart from a walk's head above it; and
+/// an arrow shorter than its head keeps a stub, so it never vanishes.
 pub(crate) fn marks(
     layout: &FaceLayout,
     picture: &LinePicture,
@@ -310,16 +318,21 @@ pub(crate) fn marks(
 ) -> Vec<Shape> {
     let line = &style.faces.line;
     let mut shapes = Vec::new();
-    // Arrows walk just above the axis, so they never hide a dot on it.
-    let lift = line.dot;
+    // Arrows walk just above the axis, so they never hide a dot on it; a
+    // second input's one lane higher.
+    let lane = line.dot;
     let shown = |mark: &&LineMark| {
-        if full {
-            !(mark.main && picture.dot_is_handle)
-        } else {
-            mark.main
-        }
+        mark.at.is_finite()
+            && if full {
+                !(mark.main && picture.dot_is_handle)
+            } else {
+                mark.main
+            }
     };
-    for mark in marks.iter().filter(shown) {
+    // The second input first, so the first draws over it.
+    let mut order: Vec<&LineMark> = marks.iter().filter(shown).collect();
+    order.sort_by_key(|mark| !mark.second);
+    for mark in order {
         let ruler = usize::from(mark.ruler);
         let colour = if mark.second && mark.role == SignalRole::Modulation {
             style.roles.modulation_text
@@ -328,26 +341,36 @@ pub(crate) fn marks(
         };
         let at = point(layout, picture, ruler, mark.at);
         match mark.kind {
-            MarkKind::Dot => {
-                let dot = line.dot;
-                shapes.push(Shape::new(
-                    Rect::new(Point::new(at.x - dot * 0.5, at.y - dot * 0.5), Size::new(dot, dot)),
-                    dot * 0.5,
-                    colour,
-                    Color::TRANSPARENT,
-                    0.0,
-                ));
+            MarkKind::Dot if mark.main => {
+                // The result: a ring in its colour round a filled dot.
+                let ring = line.output_dot;
+                shapes.push(round(at, ring, style.surfaces.face_well, colour, line.tick_width));
+                shapes.push(round(at, line.dot, colour, Color::TRANSPARENT, 0.0));
             }
+            MarkKind::Dot if mark.second => {
+                shapes.push(round(at, line.dot, style.surfaces.face_well, colour, line.tick_width));
+            }
+            MarkKind::Dot => shapes.push(round(at, line.dot, colour, Color::TRANSPARENT, 0.0)),
             MarkKind::Arrow { from } => {
+                let lift = if mark.second { 2.0 * lane } else { lane };
                 let tail = point(layout, picture, ruler, from);
                 let (tail, tip) = (Point::new(tail.x, tail.y - lift), Point::new(at.x, at.y - lift));
-                if mark.second {
-                    dashed(tail, tip, style, colour, &mut shapes);
-                } else {
-                    shapes.push(segment(tail, tip, line.arrow_width, colour));
-                }
                 if (tip.x - tail.x).abs() > line.arrow_head {
+                    if mark.second {
+                        dashed(tail, tip, style, colour, &mut shapes);
+                    } else {
+                        shapes.push(segment(tail, tip, line.arrow_width, colour));
+                    }
                     head(tip, (tip.x - tail.x).signum(), style, colour, &mut shapes);
+                } else {
+                    // Too short for its head: a stub across its lane.
+                    let half = line.arrow_head * 0.5;
+                    shapes.push(segment(
+                        Point::new(tip.x, tip.y - half),
+                        Point::new(tip.x, tip.y + half),
+                        line.arrow_width,
+                        colour,
+                    ));
                 }
             }
             MarkKind::Link { from } => {
@@ -360,11 +383,23 @@ pub(crate) fn marks(
                 End::Low => -1.0,
                 End::High => 1.0,
             };
-            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y);
+            // Below the axis, past the end: apart from a walk's head.
+            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + lane);
             head(tip, direction, style, colour, &mut shapes);
         }
     }
     shapes
+}
+
+/// A round mark of side `side` at `at`, filled, with an edge.
+fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Shape {
+    Shape::new(
+        Rect::new(Point::new(at.x - side * 0.5, at.y - side * 0.5), Size::new(side, side)),
+        side * 0.5,
+        fill,
+        edge,
+        edge_width,
+    )
 }
 
 /// A dashed line from `from` to `to`, for a second input (G24).

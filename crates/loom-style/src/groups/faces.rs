@@ -108,8 +108,12 @@ crate::group! {
         tick: Size,
         /// A tick's width: a mark, in `text_dim`.
         tick_width: Stroke,
-        /// A dot's side, for an input or the output.
+        /// A dot's side, for an input.
         dot: Size,
+        /// The output's dot: larger, and ringed round its fill, so the
+        /// result reads apart from the inputs by form, not colour alone
+        /// (WCAG 2.2, SC 1.4.1; #947 fixes, item 3).
+        output_dot: Size,
         /// An arrow's width: A solid, B dashed (G24).
         arrow_width: Stroke,
         /// An arrow head's arm, and the arrow at an axis's end that says a

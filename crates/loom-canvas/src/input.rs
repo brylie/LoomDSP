@@ -187,8 +187,8 @@ pub struct DrawKey {
     focused_port: Option<PortRef>,
     values: Option<u64>,
     traces: Option<u64>,
-    /// The faces' live marks, while motion is reduced: the app steps them,
-    /// and the frame budget holds nothing, so a step must draw.
+    /// The faces' live words and marks: a change draws a frame, with
+    /// marks the budget holds drawn as held, and builds no control.
     marks: Option<u64>,
     activity: Vec<(u32, usize)>,
     style: Style,
@@ -485,7 +485,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: *focused_port,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
-            marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
+            marks: values.map(PanelValues::marks_generation),
             activity: activity.clone(),
             style: (*style).clone(),
             frame_key: *frame_key,

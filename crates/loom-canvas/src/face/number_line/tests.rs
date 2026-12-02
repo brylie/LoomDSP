@@ -78,9 +78,13 @@ fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
     assert_eq!(full.len(), 6);
     assert_eq!(reduced.len(), 1, "the axis alone");
     let live = [dot(0.2, false), dot(0.7, true)];
-    assert_eq!(marks(&layout, &picture, &live, true, style).len(), 2);
+    assert_eq!(
+        marks(&layout, &picture, &live, true, style).len(),
+        3,
+        "an input's dot, the output's ring and dot"
+    );
     let main = marks(&layout, &picture, &live, false, style);
-    assert_eq!(main.len(), 1, "the output's dot");
+    assert_eq!(main.len(), 2, "the output's ring and dot");
 }
 
 /// A constant's dot is its handle: at the Full step the handle shows it,
@@ -95,7 +99,7 @@ fn a_constants_dot_is_its_handle_at_full() {
     };
     let live = [dot(0.7, true)];
     assert!(marks(&layout(), &picture, &live, true, style).is_empty());
-    assert_eq!(marks(&layout(), &picture, &live, false, style).len(), 1);
+    assert_eq!(marks(&layout(), &picture, &live, false, style).len(), 2);
 }
 
 /// A value past an end adds an arrow at that end, two arms, so a player
@@ -109,8 +113,8 @@ fn a_value_past_an_end_draws_an_arrow_there() {
     };
     assert_eq!(
         marks(&layout(), &picture(), &[past], true, style).len(),
-        3,
-        "a dot and two arms"
+        4,
+        "the output's ring and dot, and two arms"
     );
 }
 
@@ -212,4 +216,74 @@ fn no_tick_label_meets_an_end_arrow() {
         let centre = x + w * 0.5;
         assert!(centre < left || centre > right, "an arm at {centre} lies past an end");
     }
+}
+
+/// A, B, and the output read apart by form, not colour alone: B's dot is
+/// a hollow ring, drawn first so A's draws over it at a shared place, and
+/// the output's dot is larger and ringed (WCAG 2.2, SC 1.4.1; #947 fixes,
+/// item 3).
+#[test]
+fn a_b_and_the_output_differ_by_form() {
+    let style = &loom_style::DARK;
+    let well = loom_ui::paint::packed(style.surfaces.face_well);
+    let a = dot(0.5, false);
+    let b = LineMark {
+        second: true,
+        ..dot(0.5, false)
+    };
+    let out = dot(0.5, true);
+    let shapes = marks(&layout(), &picture(), &[a, b, out], true, style);
+    // B first, hollow: filled with the well, edged.
+    assert_eq!(shapes[0].fill(), well, "B is a hollow ring, under A");
+    assert_ne!(shapes[1].fill(), well, "A is filled, over B");
+    let [_, _, side_a, _] = shapes[1].rect();
+    let [_, _, side_out, _] = shapes[2].rect();
+    assert!(side_out > side_a, "the output's ring is larger than an input's dot");
+    assert_eq!(shapes[2].fill(), well, "the output's ring");
+}
+
+/// B's arrow walks one lane above A's, so a B that walks back is never
+/// hidden under A; a value past an end draws its marker below the axis,
+/// apart from a walk's head above it; an arrow shorter than its head
+/// keeps a stub (#947 fixes, items 6, 7, and 21).
+#[test]
+fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
+    let style = &loom_style::DARK;
+    let layout = layout();
+    let axis = layout.at(0.5, LEVEL_ONE).y;
+    let a = LineMark {
+        kind: MarkKind::Arrow { from: 0.5 },
+        ..dot(0.9, false)
+    };
+    let b = LineMark {
+        kind: MarkKind::Arrow { from: 0.9 },
+        second: true,
+        ..dot(0.6, false)
+    };
+    let centre_y = |shape: &Shape| {
+        let [_, y, _, h] = shape.rect();
+        y + h * 0.5
+    };
+    let a_shapes = marks(&layout, &picture(), &[a], true, style);
+    let b_shapes = marks(&layout, &picture(), &[b], true, style);
+    let a_lane = centre_y(&a_shapes[0]);
+    let b_lane = centre_y(&b_shapes[0]);
+    assert!(
+        a_lane < axis && b_lane < a_lane,
+        "A above the axis, B above A: {axis} {a_lane} {b_lane}"
+    );
+    let past = LineMark {
+        past: Some(End::High),
+        ..dot(1.0, false)
+    };
+    let shapes = marks(&layout, &picture(), &[past], true, style);
+    assert!(
+        shapes[1..].iter().all(|arm| centre_y(arm) > axis),
+        "the end marker below the axis"
+    );
+    let short = LineMark {
+        kind: MarkKind::Arrow { from: 0.5 },
+        ..dot(0.5, false)
+    };
+    assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
 }

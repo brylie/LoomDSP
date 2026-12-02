@@ -168,7 +168,9 @@ pub struct PanelValues {
     /// Each phase ring's live phases, step, and lamp, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
-    /// Moves when a number line's or a ring's live marks change.
+    /// Moves when a face's live words or a number line's or a ring's live
+    /// marks change: what the draw key reads for them, and the control
+    /// buffer's key does not.
     marks: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
@@ -239,12 +241,16 @@ impl PanelValues {
     }
 
     /// Sets a face's description, as a live value: the live generation
-    /// moves only if the words changed, and the steady one never.
+    /// and the faces' version move only if the words changed. The
+    /// generation the control buffer keys on never does, so a face whose
+    /// words move with its readings rebuilds no control (#947 fixes, item
+    /// 2); a screen reader gets the words at most every 250 ms, as every
+    /// live value (ui-layer.md, section 7, rule 7).
     pub fn set_face_text(&mut self, module: u32, widget: usize, text: String) {
         if self.face_texts.get(&(module, widget)) != Some(&text) {
             self.face_texts.insert((module, widget), text);
-            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            self.live = self.generation;
+            self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.marks += 1;
         }
     }
 
@@ -350,8 +356,9 @@ impl PanelValues {
         self.get(module, widget).map_or(0.0, |v| v.peak)
     }
 
-    /// Moves whenever a number line's or a ring's live marks change: what
-    /// draws them while motion is reduced.
+    /// Moves whenever a face's live words, or a number line's or a ring's
+    /// live marks, change: the draw key reads it, so they draw, and the
+    /// control buffer's key does not, so they rebuild no control.
     pub fn marks_generation(&self) -> u64 {
         self.marks
     }

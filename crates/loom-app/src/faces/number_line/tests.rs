@@ -540,3 +540,56 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
     set(&mut app, 0.5);
     assert_ne!(dot_at(&app), Some(first), "stepped at 250 ms");
 }
+
+/// A number line whose readings move rebuilds no control: its marks and
+/// its words move the faces' version, which the draw key reads, and not
+/// the generation the control buffer keys on (#947 fixes, item 2).
+#[test]
+fn a_moving_number_line_draws_and_rebuilds_no_control() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let clamp = ModuleId(6);
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+            clamp.0,
+        ])));
+    let output = ui.app().session.controller.output_ref(clamp, "out").unwrap();
+    let probe = ui.app().session.engine.live.probe(output).expect("the face's probe");
+    let set = |ui: &mut Ui, last: f32| {
+        ui.app_mut().session.meter_levels.insert(
+            probe,
+            crate::live::Level {
+                last,
+                ..crate::live::Level::default()
+            },
+        );
+        ui.app_mut().refresh_values();
+    };
+    set(&mut ui, 0.2);
+    let generation = ui.app().session.values.generation();
+    let key = ui.app().canvas_model().draw_key();
+    set(&mut ui, -0.4);
+    assert_eq!(ui.app().session.values.generation(), generation, "no control rebuilds");
+    assert_ne!(ui.app().canvas_model().draw_key(), key, "a frame draws the new dot");
+}
+
+/// A value that is not a number draws no mark, and a Hertz ruler whose
+/// low end is 0 or below places nothing past its low end (#947 fixes,
+/// item 19).
+#[test]
+fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
+    let mut c = controller();
+    let add_id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(add_id).unwrap();
+    let now = LineInputs {
+        inputs: vec![Some(f32::NAN), Some(0.0)],
+        output: Some(f32::NAN),
+        counts: None,
+    };
+    assert!(marks(node.descriptor, &form_of(&c, add_id), node, &now).is_empty());
+    let ruler = Ruler {
+        range: [0.0, 1_000.0],
+        unit: RulerUnit::Hertz,
+    };
+    assert_eq!(place(&ruler, 100.0), (0.0, Some(End::Low)));
+}

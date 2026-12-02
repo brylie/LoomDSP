@@ -366,7 +366,8 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
     let params = &node.params;
     let rulers = rulers(form, node);
     let first = rulers[0];
-    let input = |i: usize| now.inputs.get(i).copied().flatten();
+    // A value that is not a number draws no mark (#947 fixes, item 19).
+    let input = |i: usize| now.inputs.get(i).copied().flatten().filter(|v| v.is_finite());
     let mark = |ruler: u8, kind: MarkKind, value: f32, role: SignalRole, second: bool, main: bool| {
         let (at, past) = place(&rulers[usize::from(ruler)], value);
         LineMark {
@@ -428,7 +429,7 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
         }
         LineForm::Constant { .. } => {}
     }
-    if let Some(out) = now.output {
+    if let Some(out) = now.output.filter(|v| v.is_finite()) {
         let on = if rulers.len() > 1 { 1 } else { 0 };
         let mut dot = mark(on, MarkKind::Dot, out, out_role, false, true);
         if let LineForm::Convert { .. } = form {
