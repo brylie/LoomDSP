@@ -272,9 +272,9 @@ impl Typesetter {
         }
     }
 
-    /// A typesetter whose interface family is the system's monospace one
-    /// ([`monospace_fonts`]): for a test that proves a recording, laid out
-    /// with a fixed measure, reads no font.
+    /// A typesetter whose interface family is the system's monospace one,
+    /// in a font collection of its own, scanned once: for a test that
+    /// proves a recording, laid out with a fixed measure, reads no font.
     pub fn in_monospace() -> Self {
         Self {
             fonts: monospace_fonts(),
