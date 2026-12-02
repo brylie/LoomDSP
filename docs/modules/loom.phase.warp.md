@@ -62,7 +62,7 @@ Two of them with opposite amounts undo each other, for Bend and S-curve.
 
 ## Example patch
 
-A beat's phase drives eight hits, and the skew gives them a swing.
+A beat's phase drives two hits, and the skew gives them a swing.
 
 ```ron
 Patch(

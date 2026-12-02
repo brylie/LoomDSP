@@ -126,12 +126,16 @@ fn warp_preview(params: &[f32], x: f32) -> f32 {
 /// Which way the phase bends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
+    /// One end of the cycle is faster than the other.
     Bend,
+    /// The middle and the ends differ in speed.
     SCurve,
+    /// Two straight lines.
     Skew,
 }
 
 impl Shape {
+    /// The choice at a value of the `shape` parameter.
     fn from_value(value: f32) -> Self {
         // NaN is under both, as 0 is.
         if value >= 1.5 {
@@ -143,6 +147,7 @@ impl Shape {
         }
     }
 
+    /// Where a place in the cycle goes.
     fn apply(self, phase: f32, amount: f32) -> f32 {
         match self {
             Self::Bend => warp::bend(phase, amount),
@@ -165,6 +170,7 @@ impl PhaseWarp {
     const SHAPE: usize = WARP.param_index("shape").unwrap();
     const AMOUNT: usize = WARP.param_index("amount").unwrap();
 
+    /// At the default settings.
     fn new(config: &ModuleConfig) -> Self {
         Self {
             shape: Shape::Bend,

@@ -19,6 +19,7 @@ struct Played {
     ends: Vec<usize>,
 }
 
+/// A module configuration at a sample rate.
 fn config(rate: f32) -> ModuleConfig {
     ModuleConfig {
         sample_rate: rate,
@@ -399,7 +400,7 @@ fn notes_follow_the_tempo() {
         assert_eq!(note_gate(at, rate("1 bar"), 0.0), (10, 2_010));
         // The delay's names start with None, so each rate is one further on.
         assert_eq!(note_gate(at, rate("1/16"), rate("1/4") + 1.0), (510, 635));
-        assert_eq!(note_gate(at, rate("1/16"), rate("4 bars") + 1.0 + 6.0), (2_010, 2_135));
+        assert_eq!(note_gate(at, rate("1/16"), rate("1 bar") + 1.0), (2_010, 2_135));
         assert_eq!(note_gate(transport(60.0, running), rate("1/4"), 0.0), (10, 1_010));
     }
     assert_eq!(DELAY_NAMES[0], "None");

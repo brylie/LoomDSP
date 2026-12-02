@@ -110,7 +110,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
         },
         DisplaySpec {
             name: "wrapped",
-            label: "Wrapped",
+            label: "Wrap",
             description: "Flashes each time it starts again.",
             kind: DisplayKind::Trigger,
             range: DisplayRange::UNIT,

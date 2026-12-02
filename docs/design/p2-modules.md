@@ -111,7 +111,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
 | Parameters | `mode`, "Gate length": 0 Fixed (default), 1 From input. `unit`, "Times in": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 10 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
-| Panel | Segmented controls for `mode`, `unit`, and `retrigger`. Knobs for the two times, in seconds or in notes ([which controls show](panels.md)). A light for the shaped gate |
+| Panel | Segmented controls for `mode`, `unit`, and `retrigger`. Knobs for the two times, in seconds or in notes, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. A light for the shaped gate |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
 - **Fixed:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
@@ -123,7 +123,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 10 s delay holds 51 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
-- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. Adding a gate moves at most 511 others, and with a steady delay none. The worst burst, 12,000 edges per second that each go to the front of a full queue, takes at most 27 µs of a block of 128 samples, which lasts 2,667 µs at 48 kHz (measured on an Apple silicon laptop with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`).
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. Adding a gate moves at most 511 others, and with a steady delay none. The worst burst, 12,000 edges per second that each go to the front of a full queue, takes about 25 µs of a block of 128 samples, which lasts 2,667 µs at 48 kHz (measured on an Apple silicon laptop with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`).
 - `length` and `delay` are not smoothed: each is read once per gate.
 - [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
 

@@ -38,7 +38,7 @@ Moves one step on each trigger and starts again after the last. The phase gives 
 
 - Number: **Steps** (`n`)
 - Readout: **Step** (`step`): The step it is on, counted from 1.
-- Light: **Wrapped** (`wrapped`): Flashes each time it starts again.
+- Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 - Segmented control: **First trigger** (`first`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

@@ -141,11 +141,12 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::light(9, 0, "gate"),
             Widget::segmented(0, 2, 9, "unit"),
             Widget::segmented(0, 4, 9, "retrigger"),
-            // Two of these show, by the unit (ADR-0030).
+            // Two of these show, by the unit (ADR-0030), so the tile can call
+            // both pairs by the same short names.
             Widget::knob(0, 6, "length"),
             Widget::knob(3, 6, "delay"),
-            Widget::knob(6, 6, "length_note"),
-            Widget::knob(9, 6, "delay_note"),
+            Widget::knob(6, 6, "length_note").captioned("Length"),
+            Widget::knob(9, 6, "delay_note").captioned("Delay"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -208,6 +209,7 @@ impl Shaper {
     const LENGTH_NOTE: usize = SHAPER.param_index("length_note").unwrap();
     const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
 
+    /// At the default settings, with no gate.
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: f64::from(config.sample_rate),

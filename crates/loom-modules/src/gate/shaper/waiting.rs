@@ -28,6 +28,7 @@ pub(super) struct Waiting {
 }
 
 impl Waiting {
+    /// An empty queue.
     pub fn new() -> Self {
         Self {
             gates: [Gate { start: 0, length: None }; CAPACITY],

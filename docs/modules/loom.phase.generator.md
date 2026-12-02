@@ -49,13 +49,11 @@ Patch Phase into the phase input of several oscillators and they stay exactly in
 
 ## Which phase source?
 
-| You want a phase that follows | Use |
-|---|---|
-| A pitch | Phase, this module |
-| A slow rate in Hz | The **Phase** output of [LFO](loom.mod.lfo.md) |
-| A note length, such as 1/4 | [Clock](loom.clock.clock.md) |
-| The bar or the beat | [Transport](loom.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
-| Triggers from somewhere else | [Clock to Phase](loom.phase.from-clock.md) |
+- **A pitch:** Phase, this module.
+- **A slow rate in Hz:** the **Phase** output of [LFO](loom.mod.lfo.md).
+- **A note length, such as 1/4:** [Clock](loom.clock.clock.md).
+- **The bar or the beat:** [Transport](loom.clock.transport.md), or no cable. Many phase inputs follow the bar by themselves.
+- **Triggers from somewhere else:** [Clock to Phase](loom.phase.from-clock.md).
 
 ## Example patch
 

@@ -58,8 +58,8 @@ While **Enable** is low, every gate is low. The step goes on underneath, so it c
 
 Use two, and a third to choose between them. For 16 steps:
 
-1. Patch the phase into a third Step Select with 2 steps. Its gates go to **Enable** on the first two.
-2. Patch the same phase through [Phase Scale](loom.phase.scale.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
+- Patch the phase into a third Step Select with 2 steps. Its gates go to **Enable** on the first two.
+- Patch the same phase through [Phase Scale](loom.phase.scale.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
 
 ## A reversed phase
 
