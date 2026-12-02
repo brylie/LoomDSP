@@ -814,9 +814,11 @@ impl CanvasModel<'_> {
         // (panels.md, Clock mark on transport inputs).
         let follows = match target {
             HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) | HoverTarget::Handle(..) => {
-                None
-            }
+            HoverTarget::Control(..)
+            | HoverTarget::Second(..)
+            | HoverTarget::Title(_)
+            | HoverTarget::Handle(..)
+            | HoverTarget::Grip(_) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted

@@ -1,0 +1,1118 @@
+//! The gallery (visual-system.md, Token export and gallery; NFR-OSS-10):
+//! a set of views the app's own code draws, compared with stored
+//! references in CI, so a change that moves a mark by accident shows.
+//!
+//! - **What a view gives the gate:** the panels' paint list, through the
+//!   recording painter, and the canvas frame's instance data
+//!   (`CanvasFrame::record`), as plain lines. No GPU, and the same on every
+//!   system.
+//! - **The same on every system:** each view lays out with the recording
+//!   painter's fixed text measure, never the system's fonts. Text runs are
+//!   compared by their text and style, with no position.
+//! - **Pinned time:** the harness's clock moves only as a view moves it,
+//!   the engine runs a fixed number of frames, and its readings are fed to
+//!   the app straight from the monitor.
+//! - **Repository files only:** every patch is under `examples/dev`, and
+//!   the preferences file is written in a temporary folder, its "Your name"
+//!   fixed to `Gallery`.
+//! - **The gate:** numbers equal within 1/64 of a logical pixel, colours
+//!   within one 8-bit step. `LOOM_UPDATE_GALLERY=1` writes the references
+//!   on purpose, as reference renders are.
+//! - **Pictures for people:** with `LOOM_GALLERY_CAPTURE=1`, each view is
+//!   drawn with the real fonts and saved as a PNG in the normal vision and
+//!   the three colour-vision simulations, under the workspace's
+//!   `target/gallery`. The Gallery job in CI attaches them; they are never
+//!   compared.
+
+use crate::preferences::{Preferences, ReducedMotion};
+use crate::ui_test::Ui;
+use crate::{App, Args};
+use loom_canvas::FrameRecord;
+use loom_style::DARK;
+use loom_style::measure::Vision;
+use loom_ui::paint::TextRun;
+use loom_ui::paint::testing::Painted;
+use loom_ui_core::{Color, Key, Modifiers, Point, UiId};
+use std::path::PathBuf;
+
+/// Where the references live, from the repository's root.
+const REFERENCES: &str = "crates/loom-app/gallery";
+
+/// Set to 1 to write the references on purpose.
+const UPDATE: &str = "LOOM_UPDATE_GALLERY";
+
+/// Set to 1 to save each view as PNG files for people.
+const CAPTURE: &str = "LOOM_GALLERY_CAPTURE";
+
+/// Where the PNG files go, from the repository's root: a fixed folder under the
+/// build output, never a path from outside.
+const CAPTURES: &str = "target/gallery";
+
+/// How close two numbers must be: 1/64 of a logical pixel.
+const PLACE: f64 = 1.0 / 64.0;
+
+/// How far one colour channel may move: one 8-bit step.
+const STEP: u8 = 1;
+
+/// The repository's root.
+fn root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The views also shown in each colour-vision simulation, as PNG files.
+const VISIONS: [Vision; 4] = Vision::ALL;
+
+/// One view of the gallery: its name, what it shows, and how it is built.
+struct View {
+    /// Its name, which is its reference's file name.
+    name: &'static str,
+    /// What it shows, for the list's own test.
+    shows: &'static [&'static str],
+    /// The patch it opens, under `examples/dev`, if any.
+    patch: Option<&'static str>,
+    /// True when it opens with the test modules, for the test widgets
+    /// patch.
+    test_modules: bool,
+    /// True when it opens with motion reduced.
+    reduced: bool,
+    /// Builds the view and records it.
+    build: fn(&mut Gallery) -> Recording,
+}
+
+/// A view's window, with its preferences folder kept for its life.
+struct Gallery {
+    /// The window.
+    ui: Ui,
+    /// The temporary folder that holds the view's preferences file.
+    _prefs: tempfile::TempDir,
+}
+
+/// What a view drew: its lines for the gate, and its text runs' colours
+/// for the text-role check.
+struct Recording {
+    /// The lines.
+    lines: Vec<String>,
+    /// Each text run's colour, with its text.
+    runs: Vec<(String, Color)>,
+}
+
+/// The app on `patch` from `examples/dev`, with test modules when
+/// `test_modules`, and motion reduced when `reduced`, laid out with the
+/// fixed text measure.
+fn open(patch: Option<&str>, test_modules: bool, reduced: bool) -> Gallery {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let preferences = Preferences {
+        author: "Gallery".into(),
+        reduced_motion: if reduced { ReducedMotion::On } else { ReducedMotion::Off },
+        ..Preferences::default()
+    };
+    let path = dir.path().join("preferences.ron");
+    std::fs::write(&path, crate::preferences::to_text(&preferences)).expect("the preferences written");
+    let app = App::new(Args {
+        patch: patch.map(|patch| root().join("examples/dev").join(patch)),
+        test_modules,
+        devices: crate::devices::Options {
+            preferences: Some(path),
+            ..crate::devices::Options::default()
+        },
+        ..crate::tests::app_args()
+    });
+    let mut ui = Ui::with_fixed_text(app);
+    ui.app_mut().follow_motion();
+    let _ = ui.redraw();
+    Gallery { ui, _prefs: dir }
+}
+
+/// Points the canvas at `origin` in world units with `zoom`, as a level's
+/// kept camera does.
+fn look(g: &mut Gallery, origin: Point, zoom: f32) {
+    let app = g.ui.app_mut();
+    let level = app.session.level.clone();
+    app.session.cameras.insert(level, loom_canvas::Camera { origin, zoom });
+    app.session.level_key += 1;
+    let _ = g.ui.redraw();
+}
+
+/// Runs the engine for `seconds` of audio, hands the app the readings it
+/// made, and refreshes what the faces show, all at the harness's own time.
+fn run(g: &mut Gallery, seconds: f32) {
+    let rate = g.ui.app().session.engine.stream.sample_rate();
+    g.ui.app_mut().process((seconds * rate).round() as usize);
+    let levels = g.ui.app().session.engine.monitor.read();
+    g.ui.app_mut().session.meter_levels.extend(levels);
+    g.ui.app_mut().refresh_values();
+    g.ui.wait(loom_canvas::TICK * 2);
+    let _ = g.ui.redraw();
+}
+
+/// A colour as eight hex digits, one 8-bit step per channel.
+fn hex(colour: Color) -> String {
+    let byte = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() as u8;
+    format!(
+        "#{:02x}{:02x}{:02x}{:02x}",
+        byte(colour.r),
+        byte(colour.g),
+        byte(colour.b),
+        byte(colour.a)
+    )
+}
+
+/// `text` with each `Color { r: .., g: .., b: .., a: .. }` written as its
+/// hex, so the gate compares a colour by its 8-bit steps.
+fn hexify(text: &str) -> String {
+    const OPEN: &str = "Color { r: ";
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(OPEN) {
+        out.push_str(&rest[..start]);
+        let after = &rest[start..];
+        let Some(end) = after.find(" }") else {
+            break;
+        };
+        let channels: Vec<f32> = after[OPEN.len() - 3..end]
+            .split(", ")
+            .filter_map(|part| part.split(": ").nth(1)?.parse().ok())
+            .collect();
+        match channels.as_slice() {
+            [r, g, b, a] => out.push_str(&hex(Color {
+                r: *r,
+                g: *g,
+                b: *b,
+                a: *a,
+            })),
+            _ => out.push_str(&after[..end + 2]),
+        }
+        rest = &after[end + 2..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A text run's style, colour, alignment, and wrap: everything but its
+/// place, which the system font moves.
+fn run_style(run: &TextRun<'_>) -> String {
+    hexify(&format!(
+        "style={:?} colour={:?} align={:?} vertical={:?} wrap={}",
+        run.style, run.colour, run.align, run.vertical, run.wrap
+    ))
+}
+
+/// One painted item as a line.
+fn painted_line(painted: &Painted) -> String {
+    match painted {
+        Painted::Text { text, run } => format!("text {text:?} {}", run_style(run)),
+        Painted::Spans { text, spans, run } => {
+            format!("spans {text:?} {} {}", hexify(&format!("{spans:?}")), run_style(run))
+        }
+        other => hexify(&format!("{other:?}")),
+    }
+}
+
+/// A frame's instance data as lines: its camera and background, then each
+/// item of each list, its colour quads as hex and its other numbers as
+/// they are.
+fn frame_lines(record: &FrameRecord, lines: &mut Vec<String>) {
+    let [x, y, zoom] = record.camera;
+    lines.push(format!("canvas.camera {x} {y} {zoom}"));
+    let [r, g, b, a] = record.background;
+    lines.push(format!("canvas.background {}", hex(Color { r, g, b, a })));
+    lines.push(format!("canvas.cable_dim {}", record.cable_dim));
+    for list in &record.lists {
+        for item in &list.items {
+            let mut line = format!("canvas.{}", list.name);
+            for (index, quad) in item.chunks(4).enumerate() {
+                if list.colours.contains(&index) && quad.len() == 4 {
+                    line.push(' ');
+                    line.push_str(&hex(Color {
+                        r: quad[0],
+                        g: quad[1],
+                        b: quad[2],
+                        a: quad[3],
+                    }));
+                } else {
+                    for number in quad {
+                        line.push_str(&format!(" {number}"));
+                    }
+                }
+            }
+            lines.push(line);
+        }
+    }
+}
+
+/// Records the window now: every layer's paint list, then the canvas's
+/// frame, with `cables` selected on the canvas's model.
+fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
+    let mut lines = Vec::new();
+    let mut runs = Vec::new();
+    for layer in [
+        loom_ui::Layer::Canvas,
+        loom_ui::Layer::Panels,
+        loom_ui::Layer::Overlays,
+        loom_ui::Layer::Question,
+    ] {
+        for painted in g.ui.painted(layer) {
+            if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
+                runs.push((text.clone(), run.colour));
+            }
+            lines.push(format!("{layer:?} {}", painted_line(&painted)));
+        }
+    }
+    // The canvas's own text, which the window paints over its frame.
+    for painted in g.ui.canvas_text(cables) {
+        if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
+            runs.push((text.clone(), run.colour));
+        }
+        lines.push(format!("Canvas.text {}", painted_line(&painted)));
+    }
+    frame_lines(&g.ui.canvas_frame_selecting(cables).record(), &mut lines);
+    Recording { lines, runs }
+}
+
+/// Records the window now.
+fn record(g: &mut Gallery) -> Recording {
+    record_selecting(g, &[])
+}
+
+/// A part of a line: a number, a colour, or anything else.
+#[derive(Debug, PartialEq)]
+enum Part {
+    /// A number.
+    Number(f64),
+    /// A colour's four 8-bit steps.
+    Colour([u8; 4]),
+    /// Any other text.
+    Text(String),
+}
+
+/// `line` cut into numbers, colours, and the text between.
+fn parts(line: &str) -> Vec<Part> {
+    let chars: Vec<char> = line.chars().collect();
+    let mut parts = Vec::new();
+    let mut text = String::new();
+    let mut i = 0;
+    let flush = |text: &mut String, parts: &mut Vec<Part>| {
+        if !text.is_empty() {
+            parts.push(Part::Text(std::mem::take(text)));
+        }
+    };
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '#' && i + 9 <= chars.len() && chars[i + 1..i + 9].iter().all(char::is_ascii_hexdigit) {
+            flush(&mut text, &mut parts);
+            let digits: String = chars[i + 1..i + 9].iter().collect();
+            let byte = |n: usize| u8::from_str_radix(&digits[n * 2..n * 2 + 2], 16).unwrap_or(0);
+            parts.push(Part::Colour([byte(0), byte(1), byte(2), byte(3)]));
+            i += 9;
+            continue;
+        }
+        let starts_number = c.is_ascii_digit() || (c == '-' && chars.get(i + 1).is_some_and(char::is_ascii_digit));
+        let in_word = i > 0 && (chars[i - 1].is_ascii_alphabetic() || chars[i - 1] == '_');
+        if starts_number && !in_word {
+            flush(&mut text, &mut parts);
+            let start = i;
+            i += 1;
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || chars[i] == '.'
+                    || ((chars[i] == 'e' || chars[i] == 'E') && i + 1 < chars.len())
+                    || ((chars[i] == '-' || chars[i] == '+') && matches!(chars[i - 1], 'e' | 'E')))
+            {
+                i += 1;
+            }
+            let number: String = chars[start..i].iter().collect();
+            match number.parse() {
+                Ok(n) => parts.push(Part::Number(n)),
+                Err(_) => text.push_str(&number),
+            }
+            continue;
+        }
+        text.push(c);
+        i += 1;
+    }
+    flush(&mut text, &mut parts);
+    parts
+}
+
+/// Why line `have` is not line `want`, if it is not: a number more than
+/// [`PLACE`] apart, a colour channel more than [`STEP`] apart, or other
+/// text that differs.
+fn differs(have: &str, want: &str) -> Option<String> {
+    let (a, b) = (parts(have), parts(want));
+    if a.len() != b.len() {
+        return Some("a different shape".into());
+    }
+    for (x, y) in a.iter().zip(&b) {
+        match (x, y) {
+            (Part::Number(x), Part::Number(y)) if (x - y).abs() > PLACE => {
+                return Some(format!("{x} where the reference has {y}"));
+            }
+            (Part::Colour(x), Part::Colour(y)) if x.iter().zip(y).any(|(p, q)| p.abs_diff(*q) > STEP) => {
+                return Some(format!("a colour {x:?} where the reference has {y:?}"));
+            }
+            (Part::Text(x), Part::Text(y)) if x != y => return Some(format!("{x:?} where the reference has {y:?}")),
+            (Part::Number(_), Part::Number(_))
+            | (Part::Colour(_), Part::Colour(_))
+            | (Part::Text(_), Part::Text(_)) => {}
+            _ => return Some("a different kind of part".into()),
+        }
+    }
+    None
+}
+
+/// The gate: `have`, what a view drew now, against `want`, its reference.
+/// The first line that differs, with why, or nothing.
+fn compare(have: &[String], want: &[String]) -> Result<(), String> {
+    for (n, (a, b)) in have.iter().zip(want).enumerate() {
+        if let Some(why) = differs(a, b) {
+            return Err(format!("line {}: {why}\n  drawn:     {a}\n  reference: {b}", n + 1));
+        }
+    }
+    if have.len() != want.len() {
+        return Err(format!("{} lines where the reference has {}", have.len(), want.len()));
+    }
+    Ok(())
+}
+
+/// A view's reference file.
+fn reference(name: &str) -> PathBuf {
+    root().join(REFERENCES).join(format!("{name}.txt"))
+}
+
+/// A view's lines as its reference file holds them: a heading, then one
+/// line each, ending with one newline.
+fn file_text(name: &str, lines: &[String]) -> String {
+    let mut text = format!("# gallery view: {name}; written by `{UPDATE}=1 cargo test -p loom-app gallery_tests`\n");
+    for line in lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
+}
+
+/// The tile ids of the faces patch, the jacks patch, and the three-tile
+/// patch that views select, focus, or hover.
+const FILTER: u32 = 2;
+
+/// Each role, with the name its gallery button carries.
+const ROLES: [(crate::style::Role, &str); 4] = [
+    (crate::style::Role::Primary, "Primary"),
+    (crate::style::Role::Secondary, "Secondary"),
+    (crate::style::Role::Danger, "Danger"),
+    (crate::style::Role::Plain, "Plain"),
+];
+
+/// The gallery's button panel: one button of each role, and beside it the
+/// same role turned off, built with the app's looks as the toolbar builds
+/// its buttons.
+fn buttons(view: &mut loom_ui::View) {
+    use loom_ui::Element;
+    use loom_ui::access::{Access, Action, Role, States};
+    view.panel_with(UiId::panel("gallery-buttons"), loom_ui::Layer::Panels, (), |_| {
+        let button = |role: crate::style::Role, key: &'static str, label: &'static str, on: bool| {
+            let access = if on {
+                Access::new(Role::Button, label).action(Action::Click)
+            } else {
+                Access::new(Role::Button, label).states(States {
+                    disabled: true,
+                    ..States::default()
+                })
+            };
+            Element::text(label, crate::style::CONTROL_TEXT)
+                .padding(crate::style::BUTTON_PADDING)
+                .radius(role.tokens().radius)
+                .looks(role.looks())
+                .key(key)
+                .focusable()
+                .access(access)
+        };
+        // Over the canvas, clear of the toolbar.
+        let room = loom_ui::Padding {
+            top: 120.0,
+            right: 0.0,
+            bottom: 0.0,
+            left: 40.0,
+        };
+        Element::column(ROLES.map(|(role, name)| {
+            let off: &'static str = match name {
+                "Primary" => "Primary off",
+                "Secondary" => "Secondary off",
+                "Danger" => "Danger off",
+                _ => "Plain off",
+            };
+            Element::row([button(role, name, name, true), button(role, off, off, false)])
+        }))
+        .padding(room)
+    });
+}
+
+thread_local! {
+    /// Set while the focus view moves the focus to the secondary button:
+    /// the tick it sends then carries the focus there, and no other tick
+    /// does.
+    static FOCUSING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The button panel over an empty patch.
+fn with_buttons(g: &mut Gallery) {
+    g.ui.with_test_panels(crate::test_panels::TestPanels {
+        view: buttons,
+        clicked: |_| None,
+        // The focus view's tick moves the focus to the secondary button, as
+        // a view's focus effect does.
+        focuses: |message| {
+            (matches!(message, crate::Message::Tick) && FOCUSING.with(std::cell::Cell::get))
+                .then(|| UiId::panel("gallery-buttons").with("Secondary"))
+        },
+        fields: |_, _| None,
+    });
+    let _ = g.ui.redraw();
+}
+
+/// The button panel, with the pointer on the button `name`, pressed when
+/// `press` is true.
+fn button_in(g: &mut Gallery, name: &str, press: bool) -> Recording {
+    with_buttons(g);
+    let at = g.ui.text(name).expect("the button").center();
+    let _ = g.ui.move_to(at);
+    if press {
+        let _ = g.ui.press();
+    }
+    record(g)
+}
+
+/// The faces patch at the Full step's zoom, after the engine ran.
+fn faces(g: &mut Gallery) -> Recording {
+    look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
+    run(g, 0.5);
+    record(g)
+}
+
+/// The jacks patch at the Full step's zoom, after the engine ran, with
+/// every patched output carrying a signal: the note's pitch and gate, the
+/// phase, the sine, and the LFO, one of each type.
+fn jacks(g: &mut Gallery) {
+    look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
+    run(g, 0.25);
+    let carrying = [(1, 0), (1, 1), (2, 0), (3, 0), (5, 0)].map(|(module, port)| loom_core::OutputRef {
+        module: loom_core::ModuleId(module),
+        port,
+    });
+    g.ui.app_mut().session.carrying.extend(carrying);
+    g.ui.app_mut().refresh_values();
+    let _ = g.ui.redraw();
+}
+
+/// The three-tile patch at 100%.
+fn three(g: &mut Gallery) {
+    look(g, Point::new(-20.0, -20.0), 1.0);
+    run(g, 0.25);
+}
+
+/// The three-tile patch's filter alone at `zoom`.
+fn detail(g: &mut Gallery, zoom: f32) -> Recording {
+    look(g, Point::new(300.0, -20.0), zoom);
+    record(g)
+}
+
+/// Focuses the tile `id` by key, as Tab and a screen reader's Focus do.
+fn focus_tile(g: &mut Gallery, id: u32) {
+    g.ui.a11y_action(&crate::a11y::tree::tile_id(id), accesskit::Action::Focus);
+    g.ui.app_mut().focus_by_key = true;
+    let _ = g.ui.redraw();
+}
+
+/// Every view of the gallery (visual-system.md, Token export and gallery).
+fn views() -> Vec<View> {
+    let mut views = vec![
+        View {
+            name: "widgets",
+            shows: &["every widget"],
+            patch: Some("test-widgets.ron"),
+            test_modules: true,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), 1.0);
+                run(g, 0.25);
+                record(g)
+            },
+        },
+        View {
+            name: "buttons",
+            shows: &["every button role", "button state: normal", "button state: off"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                with_buttons(g);
+                record(g)
+            },
+        },
+        View {
+            name: "buttons-focus",
+            shows: &["the focus ring on a button"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                with_buttons(g);
+                // Focus by key, so the ring shows: the button takes the
+                // focus, then a key that does nothing marks it as the
+                // keyboard's, as any key press does.
+                let secondary = UiId::panel("gallery-buttons").with("Secondary");
+                FOCUSING.with(|focusing| focusing.set(true));
+                let _ = g.ui.deliver(crate::Message::Tick);
+                FOCUSING.with(|focusing| focusing.set(false));
+                let _ = g.ui.tap(Key::Other, Modifiers::NONE);
+                let ring = g.ui.runtime().focus_ring().map(|(id, _)| id);
+                assert_eq!(ring, Some(secondary), "the ring on the secondary button");
+                record(g)
+            },
+        },
+        View {
+            name: "faces",
+            shows: &["face: response curve", "face: number line", "face: phase ring"],
+            patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: false,
+            build: faces,
+        },
+        View {
+            name: "faces-reduced",
+            shows: &[
+                "reduced motion: response curve",
+                "reduced motion: number line",
+                "reduced motion: phase ring",
+            ],
+            patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: true,
+            build: faces,
+        },
+        View {
+            name: "detail-full",
+            shows: &["detail: full"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| detail(g, DARK.detail_zooms().full),
+        },
+        View {
+            name: "detail-reduced",
+            shows: &["detail: reduced"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                let zooms = DARK.detail_zooms();
+                detail(g, (zooms.full + zooms.reduced) * 0.5)
+            },
+        },
+        View {
+            name: "detail-jacks",
+            shows: &["detail: header and jacks"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| detail(g, DARK.detail_zooms().reduced * 0.8),
+        },
+        View {
+            name: "jacks",
+            shows: &["jacks: hollow and filled", "jacks: activity ring"],
+            patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                jacks(g);
+                record(g)
+            },
+        },
+        View {
+            name: "jacks-hover",
+            shows: &["jacks: hovered row"],
+            patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                jacks(g);
+                let at = g.ui.output(3, "out");
+                let _ = g.ui.move_to(at);
+                record(g)
+            },
+        },
+        View {
+            name: "jacks-focus",
+            shows: &["jacks: focused row", "the focus ring alone"],
+            patch: Some("gallery-jacks.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                jacks(g);
+                g.ui.app_mut().session.selection = [3].into_iter().collect();
+                let port = crate::a11y::tree::tile_id(3).with("output").with("out");
+                g.ui.a11y_action(&port, accesskit::Action::Focus);
+                g.ui.app_mut().focus_by_key = true;
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "faces-focus",
+            shows: &["a face's handle focused"],
+            patch: Some("gallery-faces.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
+                run(g, 0.5);
+                // The SVF's face takes the focus by key. Its one handle has
+                // no inside to step into, so the face's focus is the
+                // handle's (module-faces.md, A face as a focus stop).
+                g.ui.app_mut().a11y.request_control(Some((1, 0)));
+                g.ui.app_mut().focus_by_key = true;
+                let _ = g.ui.redraw();
+                assert_eq!(g.ui.app().a11y.focus(), Some((1, 0)), "the face's handle has the focus");
+                record(g)
+            },
+        },
+        View {
+            name: "inspector-focus",
+            shows: &["an inspector field focused"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                let _ = g.ui.redraw();
+                let mut tabs = 0;
+                while !g.ui.text_field_focused() {
+                    let _ = g.ui.tap(Key::Tab, Modifiers::NONE);
+                    tabs += 1;
+                    assert!(tabs < 100, "Tab reaches an inspector field");
+                }
+                record(g)
+            },
+        },
+        View {
+            name: "three-tiles",
+            shows: &["three tiles with cables and an assignment"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                record(g)
+            },
+        },
+        View {
+            name: "selection",
+            shows: &["the selection edge alone"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [1, FILTER].into_iter().collect();
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "selection-focus",
+            shows: &["selection and focus together"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                focus_tile(g, FILTER);
+                record(g)
+            },
+        },
+        View {
+            name: "cable",
+            shows: &["a selected cable"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                record_selecting(g, &[0])
+            },
+        },
+        View {
+            name: "inspector",
+            shows: &["the inspector"],
+            patch: Some("gallery-three.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                three(g);
+                g.ui.app_mut().session.selection = [FILTER].into_iter().collect();
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+    ];
+    for (role, name) in ROLES {
+        let _ = role;
+        let hovered: (&'static str, fn(&mut Gallery) -> Recording) = match name {
+            "Primary" => ("buttons-primary-hovered", |g| button_in(g, "Primary", false)),
+            "Secondary" => ("buttons-secondary-hovered", |g| button_in(g, "Secondary", false)),
+            "Danger" => ("buttons-danger-hovered", |g| button_in(g, "Danger", false)),
+            _ => ("buttons-plain-hovered", |g| button_in(g, "Plain", false)),
+        };
+        let pressed: (&'static str, fn(&mut Gallery) -> Recording) = match name {
+            "Primary" => ("buttons-primary-pressed", |g| button_in(g, "Primary", true)),
+            "Secondary" => ("buttons-secondary-pressed", |g| button_in(g, "Secondary", true)),
+            "Danger" => ("buttons-danger-pressed", |g| button_in(g, "Danger", true)),
+            _ => ("buttons-plain-pressed", |g| button_in(g, "Plain", true)),
+        };
+        views.push(View {
+            name: hovered.0,
+            shows: &["button state: hovered"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: hovered.1,
+        });
+        views.push(View {
+            name: pressed.0,
+            shows: &["button state: pressed"],
+            patch: None,
+            test_modules: false,
+            reduced: false,
+            build: pressed.1,
+        });
+    }
+    views
+}
+
+/// Builds and records `view`.
+fn draw(view: &View) -> Recording {
+    let mut g = open(view.patch, view.test_modules, view.reduced);
+    (view.build)(&mut g)
+}
+
+/// Every view draws what its reference says, within 1/64 px and one
+/// 8-bit colour step, its text by text and style (visual-system.md, How
+/// CI compares the gallery). `LOOM_UPDATE_GALLERY=1` writes them.
+#[test]
+fn every_gallery_view_matches_its_reference() {
+    let update = std::env::var_os(UPDATE).is_some_and(|v| v == "1");
+    let mut failed = Vec::new();
+    for view in views() {
+        let drawn = draw(&view).lines;
+        let path = reference(view.name);
+        if update {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, file_text(view.name, &drawn)).unwrap();
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            failed.push(format!(
+                "{}: no reference; run `{UPDATE}=1 cargo test -p loom-app gallery_tests`",
+                view.name
+            ));
+            continue;
+        };
+        let want: Vec<String> = text.lines().skip(1).map(str::to_string).collect();
+        if let Err(why) = compare(&drawn, &want) {
+            failed.push(format!("{}: {why}", view.name));
+        }
+    }
+    // A reference with no view is left over from a view that went.
+    let names: Vec<String> = views().iter().map(|v| format!("{}.txt", v.name)).collect();
+    for entry in std::fs::read_dir(root().join(REFERENCES))
+        .expect("the references folder")
+        .flatten()
+    {
+        let file = entry.file_name().to_string_lossy().to_string();
+        if !names.contains(&file) {
+            failed.push(format!("{file}: a reference with no view; remove it"));
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
+        failed.join("\n")
+    );
+}
+
+/// Each view records the same twice, so no view hangs on the wall clock,
+/// a thread's timing, or a map's order.
+#[test]
+fn every_gallery_view_records_the_same_twice() {
+    for view in views() {
+        assert_eq!(draw(&view).lines, draw(&view).lines, "{}", view.name);
+    }
+}
+
+/// The jacks view, with the filter's tile, and so its jacks, moved by `by`
+/// world units in the patch before it is drawn.
+fn jacks_moved(by: f32) -> Vec<String> {
+    let mut g = open(Some("gallery-jacks.ron"), false, false);
+    jacks(&mut g);
+    if by != 0.0 {
+        let app = g.ui.app_mut();
+        let (x, y) = app.session.positions[&4];
+        app.session.positions.insert(4, (x + by, y));
+        app.refresh();
+        let _ = g.ui.redraw();
+    }
+    record(&mut g).lines
+}
+
+/// The gate itself, on a fixture: the jacks patch with the filter's tile,
+/// and so its jacks, moved by 1 px fails against the jacks view's
+/// reference, the same patch unmoved passes, and a move of a hundredth
+/// of a pixel passes; a colour one 8-bit step off passes, and two steps
+/// off fails (visual-system.md, How CI compares the gallery).
+#[test]
+fn a_jack_moved_one_pixel_fails_the_gate() {
+    let text = std::fs::read_to_string(reference("jacks")).expect("the jacks reference");
+    let want: Vec<String> = text.lines().skip(1).map(str::to_string).collect();
+    assert_eq!(compare(&jacks_moved(0.0), &want), Ok(()), "the fixture unmoved");
+    let px = 1.0 / DARK.detail_zooms().full;
+    assert!(compare(&jacks_moved(px), &want).is_err(), "a jack 1 px off fails");
+    assert_eq!(compare(&jacks_moved(px / 100.0), &want), Ok(()), "1/100 px is the same");
+    let jack = want
+        .iter()
+        .rposition(|line| line.starts_with("canvas.scene.shapes "))
+        .expect("a jack among the scene's shapes");
+    let recoloured = |steps: u8| {
+        let mut lines = want.clone();
+        let line = &lines[jack];
+        let at = line.find('#').expect("a colour") + 1;
+        let byte = u8::from_str_radix(&line[at..at + 2], 16).unwrap();
+        // Up by `steps`, or down when that would pass 255.
+        let moved = format!("{:02x}", byte.checked_add(steps).unwrap_or_else(|| byte - steps));
+        lines[jack] = format!("{}{moved}{}", &line[..at], &line[at + 2..]);
+        lines
+    };
+    assert_eq!(compare(&recoloured(STEP), &want), Ok(()), "one 8-bit step is the same");
+    assert!(compare(&recoloured(2), &want).is_err(), "two steps off fails");
+}
+
+/// A shape line's centre, fill, and border: its rect's first four numbers,
+/// then its two colours.
+fn shape(line: &str) -> Option<(f32, f32, String, String)> {
+    let f: Vec<&str> = line.split(' ').collect();
+    let n = |i: usize| f.get(i)?.parse::<f32>().ok();
+    let (x, y, w, h) = (n(1)?, n(2)?, n(3)?, n(4)?);
+    Some((x + w * 0.5, y + h * 0.5, f.get(5)?.to_string(), f.get(6)?.to_string()))
+}
+
+/// The jacks view holds each signal type's jack hollow and filled, and an
+/// activity ring round a jack of each type, counted in its recording
+/// (visual-system.md, Token export and gallery: the jack states).
+#[test]
+fn the_jacks_view_shows_every_type_hollow_filled_and_ringed() {
+    let view = views().into_iter().find(|v| v.name == "jacks").unwrap();
+    let lines = draw(&view).lines;
+    let jacks: Vec<_> = lines
+        .iter()
+        .filter(|l| l.starts_with("canvas.scene.shapes "))
+        .filter_map(|l| shape(l))
+        .collect();
+    let light = hex(DARK.roles.light_on);
+    let rings: Vec<_> = lines
+        .iter()
+        .filter(|l| l.starts_with("canvas.overlay.shapes "))
+        .filter_map(|l| shape(l))
+        .filter(|(_, _, _, border)| *border == light)
+        .collect();
+    for role in loom_style::SignalRole::ALL {
+        let colour = hex(DARK.signal(role));
+        let filled = jacks.iter().filter(|(_, _, fill, _)| *fill == colour).count();
+        let hollow = jacks
+            .iter()
+            .filter(|(_, _, fill, border)| *border == colour && *fill != colour)
+            .count();
+        let ringed = rings
+            .iter()
+            .filter(|(x, y, _, _)| {
+                jacks.iter().any(|(jx, jy, fill, border)| {
+                    (*fill == colour || *border == colour) && (x - jx).abs() < 1.0 && (y - jy).abs() < 1.0
+                })
+            })
+            .count();
+        assert!(filled > 0, "{role:?}: a filled jack");
+        assert!(hollow > 0, "{role:?}: a hollow jack");
+        assert!(ringed > 0, "{role:?}: an activity ring");
+    }
+}
+
+/// The canvas's own text is in the gate: the three-tile view holds a
+/// tile's title, and the faces view a face's own words, Divide's counts.
+#[test]
+fn the_canvas_text_is_recorded() {
+    let three = views().into_iter().find(|v| v.name == "three-tiles").unwrap();
+    let recording = draw(&three);
+    assert!(
+        recording
+            .lines
+            .iter()
+            .any(|l| l.starts_with("Canvas.text text \"SVF\"")),
+        "the filter's title"
+    );
+    let faces = views().into_iter().find(|v| v.name == "faces").unwrap();
+    assert!(
+        draw(&faces)
+            .lines
+            .iter()
+            .any(|l| l.starts_with("Canvas.text text \"Guards")),
+        "a face's own words: Divide's counts"
+    );
+}
+
+/// The runs in `runs` drawn in a role colour whose token is not on the
+/// floors' list of text roles, each named with `view`.
+fn role_text_problems(view: &str, runs: &[(String, Color)]) -> Vec<String> {
+    let roles: Vec<(&str, String)> = loom_style::floors::role_colours(&DARK)
+        .into_iter()
+        .map(|(name, colour)| (name, hex(colour)))
+        .collect();
+    let text_roles: Vec<String> = loom_style::floors::TEXT_ROLES
+        .iter()
+        .map(|t| hex((t.colour)(&DARK)))
+        .collect();
+    runs.iter()
+        .filter_map(|(text, colour)| {
+            let colour = hex(*colour);
+            let (role, _) = roles.iter().find(|(_, c)| *c == colour)?;
+            (!text_roles.contains(&colour))
+                .then(|| format!("{view}: {text:?} in roles.{role}, which is not a text role"))
+        })
+        .collect()
+}
+
+/// A text run drawn in a role colour takes a token on the floors' list of
+/// text roles, in every view's panels and canvas text, so light off, or a
+/// role under 4.5:1 with no tint, never becomes text unseen
+/// (visual-system.md, How the definition is built). The check itself
+/// refuses a run in light off and passes one in the Phase tint.
+#[test]
+fn role_coloured_text_takes_a_text_role() {
+    let unseen = [("Off".to_string(), DARK.roles.light_off)];
+    assert_eq!(
+        role_text_problems("fixture", &unseen).len(),
+        1,
+        "light off is never text"
+    );
+    let tint = [("0.37".to_string(), DARK.roles.phase_text)];
+    assert!(
+        role_text_problems("fixture", &tint).is_empty(),
+        "the Phase tint is a text role"
+    );
+    for view in views() {
+        let problems = role_text_problems(view.name, &draw(&view).runs);
+        assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+}
+
+/// The gallery holds every view the spec lists, each also in the three
+/// colour-vision simulations; every view reads only repository files and
+/// has a unique name (visual-system.md, Token export and gallery).
+#[test]
+fn the_gallery_holds_every_view_in_every_vision() {
+    let required = [
+        "every widget",
+        "every button role",
+        "button state: normal",
+        "button state: hovered",
+        "button state: pressed",
+        "button state: off",
+        "the focus ring on a button",
+        "face: response curve",
+        "face: number line",
+        "face: phase ring",
+        "reduced motion: response curve",
+        "reduced motion: number line",
+        "reduced motion: phase ring",
+        "detail: full",
+        "detail: reduced",
+        "detail: header and jacks",
+        "jacks: hollow and filled",
+        "jacks: activity ring",
+        "jacks: hovered row",
+        "jacks: focused row",
+        "the focus ring alone",
+        "the selection edge alone",
+        "selection and focus together",
+        "a selected cable",
+        "three tiles with cables and an assignment",
+        "the inspector",
+        "a face's handle focused",
+        "an inspector field focused",
+    ];
+    let views = views();
+    for need in required {
+        assert!(views.iter().any(|v| v.shows.contains(&need)), "no view shows {need}");
+    }
+    let mut names: Vec<&str> = views.iter().map(|v| v.name).collect();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), views.len(), "unique names");
+    for view in &views {
+        if let Some(patch) = view.patch {
+            let path = root().join("examples/dev").join(patch);
+            assert!(path.is_file(), "{}: {} is in the repository", view.name, path.display());
+        }
+    }
+}
+
+/// A view's preferences come from a temporary folder of its own, with
+/// "Your name" fixed, and it lays out with the fixed text measure, so no
+/// user's name, path, or font reaches a reference.
+#[test]
+fn a_gallery_view_reads_no_machine_settings() {
+    let g = open(Some("gallery-three.ron"), false, false);
+    let path = g.ui.app().rig.store.path().expect("a preferences file").to_path_buf();
+    assert!(path.starts_with(std::env::temp_dir()) || path.starts_with(g._prefs.path()));
+    assert_eq!(g.ui.app().rig.store.saved().author, "Gallery");
+}
+
+/// With `LOOM_GALLERY_CAPTURE=1`, saves each view drawn with the real
+/// fonts as a PNG in each vision under `target/gallery`, for people; CI's
+/// Gallery job attaches them. Never compared. Without the variable it does
+/// nothing.
+#[test]
+fn capture() {
+    if std::env::var_os(CAPTURE).is_none_or(|v| v != "1") {
+        return;
+    }
+    let folder = root().join(CAPTURES);
+    std::fs::create_dir_all(&folder).expect("the captures folder");
+    for view in views() {
+        let mut g = open(view.patch, view.test_modules, view.reduced);
+        let _ = (view.build)(&mut g);
+        let Some(((width, height), rgba)) = g.ui.capture_window() else {
+            panic!("no GPU adapter: the Gallery job needs lavapipe (mesa-vulkan-drivers)");
+        };
+        for vision in VISIONS {
+            let pixels: Vec<u8> = rgba
+                .chunks(4)
+                .flat_map(|p| {
+                    let c = vision.simulate(Color {
+                        r: f32::from(p[0]) / 255.0,
+                        g: f32::from(p[1]) / 255.0,
+                        b: f32::from(p[2]) / 255.0,
+                        a: f32::from(p[3]) / 255.0,
+                    });
+                    let byte = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+                    [byte(c.r), byte(c.g), byte(c.b), p[3]]
+                })
+                .collect();
+            let name = format!("{}-{}.png", view.name, format!("{vision:?}").to_lowercase());
+            crate::screenshot::write_png(
+                &folder.join(name),
+                crate::screenshot::Physical { width, height },
+                &pixels,
+            )
+            .expect("the PNG written");
+        }
+    }
+}

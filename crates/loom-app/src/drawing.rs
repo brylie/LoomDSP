@@ -170,7 +170,7 @@ pub(crate) fn panel_style() -> PanelStyle {
         quiet: crate::style::QUIET,
         mark: crate::style::TEXT,
         primary: crate::style::ACCENT,
-        track: crate::style::EDGE,
+        track: crate::style::SLIDER_TRACK,
         check: crate::style::check_look(),
         radio: crate::style::RADIO_LOOK,
     }

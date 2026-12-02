@@ -157,6 +157,13 @@ fn canvas_menu_contrast() {
     for background in [loom_style::DARK.surfaces.canvas, loom_style::DARK.surfaces.tile, fill] {
         let ratio = contrast_ratio(edge, background);
         assert!(ratio >= loom_style::floors::MARK_CONTRAST, "menu edge {ratio:.2}:1");
+        // The module browser's floating panel has no shadow either, so its
+        // outline is its only edge, as a menu's is.
+        let floating = contrast_ratio(super::FLOATING_PANEL.border, background);
+        assert!(
+            floating >= loom_style::floors::MARK_CONTRAST,
+            "floating panel edge {floating:.2}:1"
+        );
     }
     for (state, under) in [("normal", fill), ("hovered", hover)] {
         let label = contrast_ratio(text, under);
@@ -317,6 +324,27 @@ fn the_highlighted_row_reads_and_stands_out() {
     );
 }
 
+/// Your patches' picked row is a state, so its outline is a mark at 3:1 or
+/// more on the dialog and on the row's own fill, and its text reads on the
+/// row (WCAG 2.2, SC 1.4.11 and 1.4.3).
+#[test]
+fn your_patches_picked_row_reads_and_stands_out() {
+    use loom_style::measure::contrast_ratio;
+    let dialog = super::DIALOG;
+    for (what, under) in [("the dialog", dialog.fill), ("the picked row", super::RAISED)] {
+        let ratio = contrast_ratio(super::PICKED_BORDER, under);
+        assert!(
+            ratio >= loom_style::floors::MARK_CONTRAST,
+            "the outline on {what}: {ratio:.2}:1"
+        );
+    }
+    let text = contrast_ratio(dialog.text, super::RAISED);
+    assert!(
+        text >= loom_style::floors::TEXT_CONTRAST,
+        "text on the row: {text:.2}:1"
+    );
+}
+
 /// How much contrast a pair needs (WCAG 2.2).
 #[derive(Debug, Clone, Copy)]
 enum Need {
@@ -442,10 +470,23 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ("a developer switch's track while on", ACCENT, PANEL_FILL, Mark),
         ("a developer switch's knob on its on track", PANEL_FILL, ACCENT, Mark),
         ("a slider's thumb and fill, on the panel", ACCENT, PANEL_FILL, Mark),
-        ("a slider's fill against its track", ACCENT, EDGE, Mark),
+        ("a slider's fill against its track", ACCENT, SLIDER_TRACK, Mark),
+        (
+            "a rule between parts of the window, on the panel",
+            EDGE,
+            PANEL_FILL,
+            Mark,
+        ),
+        (
+            "a rule between parts of the window, beside the canvas",
+            EDGE,
+            loom_style::DARK.surfaces.canvas,
+            Mark,
+        ),
+        ("a rule in a dialog, on its raised fill", RAISED_EDGE, RAISED, Mark),
         (
             "a slider's track, on the panel (1.76:1)",
-            EDGE,
+            SLIDER_TRACK,
             PANEL_FILL,
             // Brylie, 2026-11-27. WCAG 2.2 Understanding 1.4.11 asks 3:1
             // of what identifies a control and its state; a track that
@@ -565,87 +606,34 @@ fn scanned() -> Vec<(String, Vec<Finding>)> {
 /// number in it counts.
 const STYLE_RS: &str = "crates/loom-app/src/style.rs";
 
-/// The app's sources.
-const APP: &str = "crates/loom-app/src/";
-
-/// The size calls the app has written only through `style.rs` since M1
-/// (visual-system.md, acceptance criteria): a number in one is refused
-/// outright there, never counted on the ratchet.
-const KEPT_AT_ZERO: [&str; 4] = [".size(", "text_size(", ".radius(", ".border("];
-
-/// One entry of the ratchet list: a file still allowed size literals, the
-/// issue that empties it, and how many it holds.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct Entry {
-    /// The issue that empties the file.
-    issue: u32,
-    /// The file, from the repository's root.
-    path: String,
-    /// How many literals it holds.
-    count: usize,
-}
-
-/// The issues that may own a ratchet entry: the M2.5 issues after #942,
-/// each of which empties its files. #949 deletes the list.
-const OWNERS: [u32; 7] = [943, 944, 945, 946, 947, 948, 949];
-
-/// The ratchet list's entries, from its text: one `<issue> <path> <count>`
-/// per line, under comment lines. A line in any other shape is an error, so
-/// no entry is read without its issue.
-fn ratchet(text: &str) -> Result<Vec<Entry>, String> {
-    let mut entries = Vec::new();
-    for (n, line) in text.lines().enumerate() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        let entry = match parts.as_slice() {
-            [issue, path, count] => issue.parse().ok().zip(count.parse().ok()).map(|(issue, count)| Entry {
-                issue,
-                path: (*path).to_owned(),
-                count,
-            }),
-            _ => None,
-        };
-        entries.push(entry.ok_or_else(|| format!("ratchet line {}: not `<issue> <path> <count>`: {line}", n + 1))?);
-    }
-    Ok(entries)
-}
-
 /// The literal rule over what the scan found: every problem, or none. A
-/// colour anywhere fails. A number constant on the behaviour list is
-/// allowed; every other literal counts toward its file, and each file's
-/// count must be its ratchet entry's exactly, with an owner that empties
-/// it. A behaviour entry whose file holds no constant of its name fails.
-fn literal_problems(
-    scanned: &[(String, Vec<Finding>)],
-    entries: &[Entry],
-    behaviour: &[behaviour::Behaviour],
-) -> Vec<String> {
+/// colour anywhere fails, and so does every size literal and every number
+/// constant that is not on the behaviour list: no file is allowed one
+/// (visual-system.md, The literal rule). A behaviour entry whose file holds
+/// no constant of its name fails, so the list cannot keep a name that moved
+/// or went.
+fn literal_problems(scanned: &[(String, Vec<Finding>)], behaviour: &[behaviour::Behaviour]) -> Vec<String> {
     let mut problems = Vec::new();
     let allowed = |path: &str, name: &str| behaviour.iter().any(|b| b.file == path && b.name == name);
-    let mut counts = std::collections::BTreeMap::new();
     for (path, findings) in scanned {
-        let mut count = 0;
         for finding in findings {
+            let line = finding.line;
             match &finding.what {
-                What::Colour => problems.push(format!(
-                    "{path}:{}: a colour built outside the style definition",
-                    finding.line
-                )),
-                What::SizeCall(call) if path.starts_with(APP) && path != STYLE_RS && KEPT_AT_ZERO.contains(call) => {
-                    problems.push(format!(
-                        "{path}:{}: a number in `{call}`, which the app has written only through style.rs since M1",
-                        finding.line
-                    ))
-                }
+                What::Colour => problems.push(format!("{path}:{line}: a colour built outside the style definition")),
                 What::Constant(name) if allowed(path, name) => {}
-                _ => count += 1,
+                What::Constant(name) => problems.push(format!(
+                    "{path}:{line}: the number constant {name}: a token in the style definition, or a behaviour entry with its reason"
+                )),
+                What::SizeCall(call) => problems.push(format!(
+                    "{path}:{line}: a number in `{call}`: take the size from the style definition"
+                )),
+                What::SizeField => problems.push(format!(
+                    "{path}:{line}: a size in a field named for one: take it from the style definition"
+                )),
+                What::Number => problems.push(format!(
+                    "{path}:{line}: a number in style.rs, which names the definition's fields and holds none"
+                )),
             }
-        }
-        if count > 0 {
-            counts.insert(path.as_str(), count);
         }
     }
     for b in behaviour {
@@ -665,164 +653,72 @@ fn literal_problems(
             ));
         }
     }
-    let mut listed = std::collections::BTreeSet::new();
-    for entry in entries {
-        if !listed.insert(entry.path.as_str()) {
-            problems.push(format!("{}: listed twice in the ratchet", entry.path));
-        }
-        if !OWNERS.contains(&entry.issue) {
-            problems.push(format!("{}: #{} is no issue that empties it", entry.path, entry.issue));
-        }
-        let found = counts.get(entry.path.as_str()).copied().unwrap_or(0);
-        if entry.count == 0 {
-            problems.push(format!("{}: an entry at 0 is removed", entry.path));
-        } else if found != entry.count {
-            problems.push(format!(
-                "{}: holds {found} literals, the ratchet says {}; lower the entry in the same change",
-                entry.path, entry.count
-            ));
-        }
-    }
-    for (path, count) in &counts {
-        if !listed.contains(path) {
-            problems.push(format!(
-                "{path}: {count} literals and no ratchet entry naming the issue that empties it"
-            ));
-        }
-    }
     problems
 }
 
 /// Outside the style definition, the sources of `loom-app`, `loom-canvas`,
-/// and `loom-ui` build no colour, and every size literal and number
-/// constant left is either on the behaviour list, with its reason, or
-/// counted exactly on the ratchet list under the issue that empties its
-/// file (visual-system.md, The literal rule). `style.rs` counts every
-/// number it holds. The scan fails if it read no Rust file of a crate or no
-/// shader of the canvas.
+/// and `loom-ui` build no colour and hold no size literal, and every number
+/// constant left is on the behaviour list, with its reason
+/// (visual-system.md, The literal rule). `style.rs` is read as every other
+/// file. The scan fails if it read no Rust file of a crate or no shader of
+/// the canvas.
 #[test]
 fn no_style_is_written_outside_the_definition() {
-    let scanned = scanned();
-    let entries = ratchet(include_str!("ratchet.txt")).expect("a well-formed ratchet list");
-    let problems = literal_problems(&scanned, &entries, behaviour::BEHAVIOUR);
+    let problems = literal_problems(&scanned(), behaviour::BEHAVIOUR);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The ratchet list is written in one block per issue, so no two issues
-/// edit the same lines: each issue's entries sit together, under its
-/// heading.
-#[test]
-fn the_ratchet_list_is_one_block_per_issue() {
-    let text = include_str!("ratchet.txt");
-    let mut seen: Vec<u32> = Vec::new();
-    for entry in ratchet(text).unwrap() {
-        if seen.last() != Some(&entry.issue) {
-            assert!(
-                !seen.contains(&entry.issue),
-                "#{}: its entries are in one block",
-                entry.issue
-            );
-            seen.push(entry.issue);
-            assert!(
-                text.contains(&format!("## #{}", entry.issue)),
-                "#{}: its block has a heading",
-                entry.issue
-            );
-        }
-    }
-}
-
 /// The checks behind the literal test fail where they should: a colour, a
-/// file with literals and no entry, a count that differs, an entry at 0, an
-/// entry with no issue that empties it, a malformed line, and a behaviour
-/// entry whose file has no constant of that name.
+/// number in a size call, a size in a field named for one, a number
+/// constant not on the behaviour list, and a behaviour entry whose file has
+/// no constant of that name; a constant on the list passes.
 #[test]
 fn the_literal_checks_fail_where_they_should() {
     use behaviour::Behaviour;
     let at = |line, what| Finding { line, what };
-    let scanned = vec![
-        (
-            "a.rs".to_owned(),
-            vec![
-                at(1, What::SizeCall("Shape::new(")),
-                at(2, What::Constant("MIN_ZOOM".into())),
-            ],
-        ),
-        ("b.rs".to_owned(), vec![at(3, What::SizeField)]),
-    ];
-    let app_size = vec![(
-        "crates/loom-app/src/toolbar.rs".to_owned(),
-        vec![at(4, What::SizeCall(".size("))],
-    )];
-    let toolbar = [Entry {
-        issue: 948,
-        path: "crates/loom-app/src/toolbar.rs".to_owned(),
-        count: 1,
-    }];
-    let problems = literal_problems(&app_size, &toolbar, &[]);
-    assert!(
-        problems
-            .iter()
-            .any(|p| p.contains("toolbar.rs:4: a number in `.size(`")),
-        "{problems:?}"
-    );
     let zoom = Behaviour {
         file: "a.rs",
         name: "MIN_ZOOM",
         reason: "the camera",
     };
-    let entry = |issue, path: &str, count| Entry {
-        issue,
-        path: path.to_owned(),
-        count,
-    };
-    let good = [entry(945, "a.rs", 1), entry(948, "b.rs", 1)];
+    let allowed = vec![("a.rs".to_owned(), vec![at(2, What::Constant("MIN_ZOOM".into()))])];
     assert_eq!(
-        literal_problems(&scanned, &good, std::slice::from_ref(&zoom)),
+        literal_problems(&allowed, std::slice::from_ref(&zoom)),
         Vec::<String>::new()
     );
-
-    let fails = |scanned: &[(String, Vec<Finding>)], entries: &[Entry], behaviour: &[Behaviour], expect: &str| {
-        let problems = literal_problems(scanned, entries, behaviour);
+    let fails = |found: What, behaviour: &[Behaviour], expect: &str| {
+        let scanned = vec![(
+            "a.rs".to_owned(),
+            vec![at(2, What::Constant("MIN_ZOOM".into())), at(9, found)],
+        )];
+        let problems = literal_problems(&scanned, behaviour);
         assert!(problems.iter().any(|p| p.contains(expect)), "{expect}: {problems:?}");
     };
-    let mut coloured = scanned.clone();
-    coloured[1].1.push(at(9, What::Colour));
-    fails(&coloured, &good, std::slice::from_ref(&zoom), "b.rs:9: a colour");
+    let zoom_only = std::slice::from_ref(&zoom);
+    fails(What::Colour, zoom_only, "a.rs:9: a colour");
     fails(
-        &scanned,
-        &good[..1],
-        std::slice::from_ref(&zoom),
-        "b.rs: 1 literals and no ratchet entry",
+        What::SizeCall("Shape::new("),
+        zoom_only,
+        "a.rs:9: a number in `Shape::new(`",
     );
+    fails(What::SizeField, zoom_only, "a.rs:9: a size in a field");
     fails(
-        &scanned,
-        &[entry(945, "a.rs", 2), good[1].clone()],
-        std::slice::from_ref(&zoom),
-        "holds 1 literals, the ratchet says 2",
+        What::Constant("GAP".into()),
+        zoom_only,
+        "a.rs:9: the number constant GAP",
     );
-    fails(
-        &scanned,
-        &[good[0].clone(), good[1].clone(), entry(945, "c.rs", 0)],
-        std::slice::from_ref(&zoom),
-        "an entry at 0",
-    );
-    fails(
-        &scanned,
-        &[entry(942, "a.rs", 1), good[1].clone()],
-        std::slice::from_ref(&zoom),
-        "#942 is no issue",
-    );
-    fails(&scanned, &good, &[], "a.rs: holds 2 literals");
+    fails(What::Number, zoom_only, "a.rs:9: a number in style.rs");
     let gone = Behaviour {
         file: "b.rs",
         name: "MIN_ZOOM",
         reason: "moved",
     };
-    fails(&scanned, &good, &[zoom, gone], "b.rs: no number constant MIN_ZOOM");
-    assert!(ratchet("945 a.rs").is_err(), "a line with no count");
-    assert!(ratchet("a.rs 3").is_err(), "a line with no issue");
-    assert_eq!(ratchet("# a heading\n\n945 a.rs 3\n").unwrap(), [entry(945, "a.rs", 3)]);
+    let moved = Behaviour {
+        file: "a.rs",
+        name: "MIN_ZOOM",
+        reason: "the camera",
+    };
+    fails(What::Colour, &[moved, gone], "b.rs: no number constant MIN_ZOOM");
 }
 
 /// The scan reads every crate the rule names, Rust and the canvas's

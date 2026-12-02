@@ -97,6 +97,11 @@ pub struct Ui {
     copy: Option<PathBuf>,
     /// How many turns said to draw a frame, as the window would.
     draws_asked: usize,
+    /// True when the window lays out with the recording painter's fixed
+    /// text measure instead of the typesetter, so every box laid out
+    /// around text sits in the same place on every system: the gallery's
+    /// views (visual-system.md, How the gallery runs in CI).
+    fixed_text: bool,
 }
 
 /// One input a test gives the harness ([`Ui::step`]).
@@ -436,7 +441,20 @@ impl Ui {
 
     /// [`Ui::with_app`], with the system's motion setting already `motion`
     /// when the window opens, as a driver that read it at start reports it.
-    pub(crate) fn with_app_and_motion(mut app: App, motion: loom_ui::Motion) -> Self {
+    pub(crate) fn with_app_and_motion(app: App, motion: loom_ui::Motion) -> Self {
+        Self::build(app, motion, false)
+    }
+
+    /// [`Ui::with_app`], laid out with the recording painter's fixed text
+    /// measure from the first frame on, never the system's fonts: the
+    /// gallery's views (visual-system.md, How the gallery runs in CI).
+    pub(crate) fn with_fixed_text(app: App) -> Self {
+        Self::build(app, loom_ui::Motion::Unknown, true)
+    }
+
+    /// The window around `app`, with the system's motion setting `motion`,
+    /// laid out with the fixed text measure when `fixed_text` is true.
+    fn build(mut app: App, motion: loom_ui::Motion, fixed_text: bool) -> Self {
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
@@ -462,11 +480,18 @@ impl Ui {
             cursor: None,
             copy: None,
             draws_asked: 0,
+            fixed_text,
         };
         // The window measures the toolbar's widest set with its typesetter
         // before its first frame (`AppLayers::report`); the harness does the
         // same with its own, so the first turn sets the window's minimum.
-        let width = ui.runtime.app().widest_toolbar(&mut *ui.text.borrow_mut());
+        let width = if fixed_text {
+            ui.runtime
+                .app()
+                .widest_toolbar(&mut loom_ui::paint::testing::Recorder::default())
+        } else {
+            ui.runtime.app().widest_toolbar(&mut *ui.text.borrow_mut())
+        };
         ui.quiet.store(true, Ordering::SeqCst);
         ui.runtime.waker().send(Message::ToolbarMeasured(width));
         ui.quiet.store(false, Ordering::SeqCst);
@@ -803,9 +828,94 @@ impl Ui {
         }
     }
 
-    /// Lays the window out with the harness's typesetter, and nothing more.
+    /// Lays the window out with the harness's typesetter, or with the fixed
+    /// text measure for a gallery view, and nothing more.
     fn lay_out_now(&mut self) {
-        self.runtime.lay_out(&mut *self.text.borrow_mut());
+        if self.fixed_text {
+            self.runtime.lay_out(&mut loom_ui::paint::testing::Recorder::default());
+        } else {
+            self.runtime.lay_out(&mut *self.text.borrow_mut());
+        }
+    }
+
+    /// The whole window drawn offscreen with the real fonts, as people see
+    /// it: its size in physical pixels and its RGBA bytes, or `None` with no
+    /// GPU. The gallery's PNG captures; a view laid out with the fixed text
+    /// measure is laid out again with the typesetter for the picture, then
+    /// back.
+    pub(crate) fn capture_window(&mut self) -> Option<((u32, u32), Vec<u8>)> {
+        let fixed = std::mem::replace(&mut self.fixed_text, false);
+        self.lay_out_now();
+        let scale = self.runtime.window().scale;
+        let size = self.runtime.window().size;
+        let image = {
+            let Self {
+                runtime,
+                offscreen,
+                text,
+                ..
+            } = self;
+            let offscreen = offscreen.get_or_insert_with(Offscreen::new).as_mut()?;
+            let (_, mut panels) = runtime.parts();
+            offscreen.window(&mut panels, text, size, scale, None)
+        };
+        self.fixed_text = fixed;
+        self.lay_out_now();
+        image.map(|rgba| (crate::offscreen::physical(size, scale), rgba))
+    }
+
+    /// The canvas's frame as the window would draw it now, built with no
+    /// GPU: its instance data for the gallery (visual-system.md, How CI
+    /// compares the gallery).
+    pub(crate) fn canvas_frame(&mut self) -> loom_canvas::CanvasFrame {
+        self.canvas_frame_selecting(&[])
+    }
+
+    /// What the canvas paints as text now, its titles, port words, values,
+    /// and faces' words, through a recording painter: the canvas's own
+    /// paint list, which the window paints over the canvas's frame, with
+    /// `cables` selected on its model as [`Ui::canvas_frame_selecting`].
+    pub(crate) fn canvas_text(&mut self, cables: &[usize]) -> Vec<loom_ui::paint::testing::Painted> {
+        self.lay_out_panels();
+        let bounds = self
+            .runtime()
+            .bounds(&canvas_id())
+            .expect("the window has a patch canvas");
+        let element = self
+            .runtime
+            .custom::<CanvasElement>(&canvas_id())
+            .expect("the canvas has its state");
+        let mut recorder = loom_ui::paint::testing::Recorder::default();
+        element.input().paint(
+            &self.runtime.app().canvas_model().selected_cables(cables),
+            bounds,
+            &mut recorder,
+        );
+        recorder.painted
+    }
+
+    /// [`Ui::canvas_frame`] with the cables `cables` selected on the
+    /// canvas's model. The app selects no cable yet; the canvas draws a
+    /// selected one, and the gallery shows that look (visual-system.md,
+    /// Selection and focus).
+    pub(crate) fn canvas_frame_selecting(&mut self, cables: &[usize]) -> loom_canvas::CanvasFrame {
+        self.lay_out_panels();
+        let bounds = self
+            .runtime()
+            .bounds(&canvas_id())
+            .expect("the window has a patch canvas");
+        let element = self
+            .runtime
+            .custom::<CanvasElement>(&canvas_id())
+            .expect("the canvas has its state");
+        element
+            .input()
+            .drawing(
+                &self.runtime.app().canvas_model().selected_cables(cables),
+                bounds,
+                element.cache(),
+            )
+            .frame
     }
 
     /// The runtime, to read its own focus, hover, and layout.

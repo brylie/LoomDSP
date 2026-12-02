@@ -5454,6 +5454,89 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
     assert!(matches!(press(corner), Interaction::Resizing { .. }));
 }
 
+/// A pointer resting on the grip's corner, where a press takes the grip,
+/// gives the grip the hover outline other operable parts take, in
+/// `control_edge` at the row hover's width on screen, and the hover text
+/// "Drag to resize."; resting on a control that reaches into that corner
+/// gives neither, the control keeping its own (visual-system.md, Module
+/// anatomy, the resize grip).
+#[test]
+fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
+    let mut tile = module(2, 0.0);
+    tile.panel = PanelView {
+        width: 9,
+        height: 7,
+        widgets: vec![
+            widget(WidgetViewKind::Scope, 0),
+            WidgetView {
+                y: 5,
+                ..widget(WidgetViewKind::Toggle, 6)
+            },
+        ],
+    };
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none);
+    let m = scene.module(2).unwrap();
+    let grip = crate::scene::grip_target(m).expect("a growable tile");
+    let toggle = m.widget_bounds(1).unwrap();
+    let both = grip
+        .intersection(toggle)
+        .expect("the toggle reaches into the grip's square");
+    let corner = Point::new(grip.x + grip.width - 1.0, grip.y + grip.height - 1.0);
+    let outline = super::overlay::grip_mark(m.bounds()).expand(GRID * 0.15);
+    let edge = loom_ui::paint::packed(DARK.surfaces.control_edge);
+    // The hover target once the pointer has rested at `world`, and whether
+    // the overlay draws the grip's outline.
+    let rest = |world: Point| {
+        let mut state = CanvasInput::default();
+        let at = state.camera.to_screen(world);
+        let start = Instant::now();
+        let moment = |now| crate::Moment {
+            pointer: Some(at),
+            bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            now,
+        };
+        state.handle(&canvas, &Event::Pointer(PointerEvent::Moved), moment(start));
+        state.handle(&canvas, &Event::Redraw, moment(start + crate::hover::HOVER_DELAY));
+        let shown = state.hover_text.shown();
+        let ringed = canvas.overlay(&state, &LinesCache::default()).shapes.iter().any(|s| {
+            let [x, y, w, h] = s.rect();
+            s.border() == edge
+                && (x - outline.x).abs() < 0.01
+                && (y - outline.y).abs() < 0.01
+                && (w - outline.width).abs() < 0.01
+                && (h - outline.height).abs() < 0.01
+        });
+        let width = canvas
+            .overlay(&state, &LinesCache::default())
+            .shapes
+            .iter()
+            .find(|s| s.border() == edge)
+            .map(|s| s.border_width() * state.camera.zoom);
+        (
+            shown,
+            ringed,
+            width,
+            canvas
+                .hover_content(&state, shown.unwrap_or(HoverTarget::Title(2)))
+                .map(|c| c.0.to_string()),
+        )
+    };
+    let (shown, ringed, width, text) = rest(corner);
+    assert_eq!(shown, Some(HoverTarget::Grip(2)), "the grip's hover text shows");
+    assert_eq!(text.as_deref(), Some(crate::hover::GRIP_TEXT));
+    assert_eq!(crate::hover::GRIP_TEXT, "Drag to resize.");
+    assert!(ringed, "the grip takes the hover outline");
+    assert!(
+        width.is_some_and(|w| (w - DARK.canvas.row_hover.width).abs() < 0.01),
+        "its width on screen: {width:?}"
+    );
+    let (shown, ringed, _, _) = rest(both.center());
+    assert_ne!(shown, Some(HoverTarget::Grip(2)), "the control keeps its hover text");
+    assert!(!ringed, "and the grip takes no outline there");
+}
+
 /// A knob's value ring and its depth ring take separate presses: over a
 /// grid of points round a modulated knob, each press inside the knob's
 /// cell starts exactly one drag, depth on the band from just outside the

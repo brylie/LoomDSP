@@ -14,12 +14,13 @@
 use std::time::{Duration, Instant};
 
 /// How often a mark steps with reduced motion on: the step at which the UI
-/// shows live values (module-faces.md, rule 2).
-pub const STEP: Duration = Duration::from_millis(250);
+/// shows live values (module-faces.md, rule 2). The style definition holds
+/// it, so the token export reports this value.
+pub const STEP: Duration = loom_style::limits::REDUCED_STEP;
 
 /// How often a trace display's snapshot may change with reduced motion on
 /// (module-faces.md, Reduced motion, The four displays).
-pub const SNAPSHOT: Duration = Duration::from_secs(1);
+pub const SNAPSHOT: Duration = loom_style::limits::SNAPSHOT;
 
 /// Opens once per period, at fixed boundaries: a late call does not move the
 /// boundaries after it. Plain data, with the time passed in.

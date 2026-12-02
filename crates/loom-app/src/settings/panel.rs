@@ -95,7 +95,7 @@ impl App {
             fill: dialog.fill,
             text: dialog.text,
             quiet: crate::style::QUIET,
-            rule: crate::style::EDGE,
+            rule: crate::style::RAISED_EDGE,
             radius: dialog.radius,
             select: crate::style::select(),
         };

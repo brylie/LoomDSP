@@ -231,7 +231,7 @@ Every pull request runs these jobs. All must pass before merging: the main branc
 | Spelling | Typos in code and docs | `mise run typos` |
 | ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
-| Style ratchet | No merge raises the literal rule's ratchet, the files still allowed size literals ([visual system](docs/design/visual-system.md#the-literal-rule)): it walks the pull request's first-parent history and compares each commit's `crates/loom-app/src/style/ratchet.txt` with its parent's. The literal test itself, `no_style_is_written_outside_the_definition`, runs with `loom-app`'s tests | `mise run style-ratchet` |
+| Style export and gallery | The token export `docs/design/style-tokens.json` is the one the definition writes, and each gallery view draws what its reference says, within 1/64 px and one colour step ([visual system](docs/design/visual-system.md#token-export-and-gallery)). A change that is meant is accepted by writing them again: `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current` and `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests`. Pictures for a run: the `gallery` artifact on the CI run's summary page (the Gallery pictures job), or `mise run gallery-pictures` locally; they are never compared | `cargo test -p loom-style the_export_is_current`, `cargo test -p loom-app gallery_tests` |
 | UI runtime without a toolkit | `loom-ui` builds and passes its tests without its window shell, so the runtime needs no window toolkit | `mise run ui-no-toolkit` |
 
 To change a check, change its task in `mise.toml`. The hooks and CI both pick it up.
@@ -292,6 +292,18 @@ Modules must also give the same output whether they process 1 frame or 128 frame
 
 Start from the module's entry in the [module catalogue](docs/product/module-catalogue.md), and name its catalogue ID (such as `MT-FILTER-02`) in the issue and pull request. If the module has no entry, propose one first. Design the module in a clean room ([ADR-0018](docs/adr/0018-clean-room-module-development.md)): work from its purpose and from textbooks, papers, and standards, and cite them. Do not read other audio projects' source code, except the source code of a dependency accepted under ADR-0006 when using that dependency. Do not copy their help text, control names, or panel layouts. Why: LoomDSP's modules must be its own, so every patch can be shared under a permissive licence without doubt.
 
+**The design checklist.** Before you draw anything, answer these, in the issue and in the pull request, so the module gets the design system by default ([visual system, Checklist for a new module](docs/design/visual-system.md#checklist-for-a-new-module)). The new-module issue form asks each one.
+
+- **Its anatomy:** header, ports, face, controls, in that order; which ports, with their signal types, and which controls.
+- **Its face archetype,** chosen as [module faces](docs/design/module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
+- **Its traits and family,** from its catalogue entry; the family gives its icon.
+- **Its spoken line, written first:** what a screen reader hears from its face, name first.
+- **Every handle's keyboard path:** its knob twin and its keys, which are the twin's.
+- **Its reduced-motion form:** what steps, and what becomes a still picture or text.
+- **Its tokens:** the tokens it uses, and any new one, by path, with its kind and the floor it meets. No value is written in its code.
+
+Why: the spoken line, the keys, and the reduced-motion form are the parts a module most often gets late or never, and each is cheaper to write before the picture than to fit to it after.
+
 1. Add a `static` `ModuleDescriptor` and a struct implementing `Module` in `crates/loom-modules/src/`. If it has an algorithm useful outside a patch, such as a filter or a compressor, write that in `crates/loom-dsp` first, using the [checklist in its specification](docs/design/dsp-algorithms.md#adding-an-algorithm), and keep ports, parameter mapping, smoothing, and guards in the module (ADR-0035).
 2. Add it to `ALL` in `crates/loom-modules/src/lib.rs`.
 3. Give it a stable, namespaced ID (`loom.<category>.<name>`) and version 1. Never rename a released ID, port, or parameter. Add a new version instead. During the early alpha nothing is released, so renames are allowed when they improve the design ([AGENTS.md](AGENTS.md#project-stage-early-alpha)).
@@ -349,7 +361,7 @@ Start from the module's entry in the [module catalogue](docs/product/module-cata
 The canvas (`crates/loom-canvas`) must stay fast on high-resolution displays. Its cost should follow the number of things drawn, not the number of pixels. So:
 
 - Do not rebuild GPU data every frame. It is rebuilt only when the scene's generation or the style changes; pan and zoom change one uniform.
-- Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too; the files that still hold sizes are on the ratchet list (`crates/loom-app/src/style/ratchet.txt`), whose counts only fall. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three.
+- Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too: no file outside it holds one in a size call, field, or constant. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three. A new token goes in the export with `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style`; a new colour token also gets its use in `crates/loom-style/src/uses.rs`.
 - Do not add shaders that run over the whole window for each shape.
 - In `canvas.wgsl`, avoid names that are reserved in Metal or HLSL (`half`, `in`, `out`, `sample`, and others). The `shader_names` test checks the list.
 

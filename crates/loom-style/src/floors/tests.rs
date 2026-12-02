@@ -160,10 +160,10 @@ fn the_type_scale_holds() {
     assert_eq!(DARK.type_scale.small, TEXT_SIZE);
     let mut small = DARK;
     small.type_scale.small = 10.0;
-    assert_eq!(text_size(&small), ["type_scale.small: 10 px"]);
+    assert_eq!(text_size(&small), ["type_scale.small: 10 px, under 11"]);
     let mut label = DARK;
     label.canvas.text.label = 9.0;
-    assert_eq!(text_size(&label), ["canvas.text.label: 9 px"]);
+    assert_eq!(text_size(&label), ["canvas.text.label: 9 px, under 11"]);
 }
 
 /// A port row is at least 26 px, and a shorter one fails.
@@ -172,7 +172,7 @@ fn a_port_row_holds_its_floor() {
     assert_eq!(port_row(&DARK), Vec::<String>::new());
     let mut short = DARK;
     short.canvas.tile.row = 16.0;
-    assert_eq!(port_row(&short), ["canvas.tile.row: 16 px"]);
+    assert_eq!(port_row(&short), ["canvas.tile.row: 16 px, under 26"]);
 }
 
 /// A face handle's target is at least 24 px, and a smaller one fails.
@@ -181,7 +181,7 @@ fn a_handle_target_holds_its_floor() {
     assert_eq!(handle_target(&DARK), Vec::<String>::new());
     let mut small = DARK;
     small.faces.handle.target = 20.0;
-    assert_eq!(handle_target(&small), ["faces.handle.target: 20 px"]);
+    assert_eq!(handle_target(&small), ["faces.handle.target: 20 px, under 24"]);
 }
 
 /// Each face kind's minimum size holds its floor, and a smaller one fails.
@@ -229,7 +229,7 @@ fn the_dark_theme_holds_every_landed_floor() {
     broken.type_scale.body = 9.0;
     let found = check(&broken);
     assert_eq!(found.len(), 3, "{found:?}");
-    assert!(found.contains(&"chrome.focus.width: 1 px".to_owned()));
+    assert!(found.contains(&"chrome.focus.width: 1 px, under 2".to_owned()));
 }
 
 /// The floors' table names each floor once, and the five whose checks land
@@ -351,7 +351,7 @@ fn every_mark_is_at_least_its_width() {
     assert_eq!(mark_width(&DARK), Vec::<String>::new());
     let mut thin = DARK;
     thin.canvas.knob.ring = 1.0;
-    assert_eq!(mark_width(&thin), ["canvas.knob.ring: 1 px"]);
+    assert_eq!(mark_width(&thin), ["canvas.knob.ring: 1 px, under 1.5"]);
 }
 
 /// A hollow jack is its outline on the tile, so every signal colour, and the
@@ -403,4 +403,34 @@ fn every_face_mark_reads_on_the_well() {
     }
     let labels = contrast_ratio(well, DARK.surfaces.text_dim);
     assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
+}
+
+/// Every floor of the table is a test over the definition: a copy of the
+/// theme that breaks it, and only it, fails `check` (visual-system.md, The
+/// style definition, the floors' table).
+#[test]
+fn every_floor_fails_a_copy_that_breaks_it() {
+    type Break = fn(&mut crate::Style);
+    let breaks: [(&str, Break); 11] = [
+        ("Text size", |s| s.type_scale.small = 10.0),
+        ("Text contrast", |s| s.roles.phase_text = s.surfaces.tile),
+        ("Mark contrast", |s| s.roles.audio = s.surfaces.tile),
+        ("Role colours apart", |s| s.roles.pitch = s.roles.value),
+        ("Focus ring", |s| s.chrome.focus.gap = 1.0),
+        ("Mark width", |s| s.canvas.knob.ring = 1.0),
+        ("Jack", |s| s.canvas.jack.circle = 8.0),
+        ("Activity ring gap", |s| s.canvas.ring.gap = 1.0),
+        ("Port row", |s| s.canvas.tile.row = 16.0),
+        ("Handle target", |s| s.faces.handle.target = 20.0),
+        ("A face's size", |s| s.faces.min.phase_ring_one = 30.0),
+    ];
+    let names: Vec<&str> = FLOORS.iter().map(|f| f.name).collect();
+    let broken_names: Vec<&str> = breaks.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, broken_names, "one break for every floor, in the table's order");
+    assert!(check(&DARK).is_empty());
+    for (name, brk) in breaks {
+        let mut copy = DARK;
+        brk(&mut copy);
+        assert!(!check(&copy).is_empty(), "{name}: a copy that breaks it fails");
+    }
 }

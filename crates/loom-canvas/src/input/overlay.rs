@@ -4,6 +4,18 @@ use super::*;
 
 mod marks;
 
+/// The resize grip's mark, the box its two strokes fill, in the corner of
+/// a tile with `bounds`.
+pub(super) fn grip_mark(bounds: Rect) -> Rect {
+    Rect::new(
+        Point::new(
+            bounds.x + bounds.width - GRID * 0.65,
+            bounds.y + bounds.height - GRID * 0.65,
+        ),
+        Size::new(GRID * 0.4, GRID * 0.4),
+    )
+}
+
 impl CanvasModel<'_> {
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
@@ -184,14 +196,7 @@ impl CanvasModel<'_> {
 
         // The resize grip: two short diagonal strokes in the tile's corner.
         for tile in self.scene.modules().iter().filter(|tile| tile.is_growable()) {
-            let bounds = tile.bounds();
-            let grip = Rect::new(
-                Point::new(
-                    bounds.x + bounds.width - GRID * 0.65,
-                    bounds.y + bounds.height - GRID * 0.65,
-                ),
-                Size::new(GRID * 0.4, GRID * 0.4),
-            );
+            let grip = grip_mark(tile.bounds());
             let (left, top) = (grip.x, grip.y);
             let (right, bottom) = (grip.x + grip.width, grip.y + grip.height);
             let (mid_x, mid_y) = (grip.center().x, grip.center().y);
@@ -207,6 +212,21 @@ impl CanvasModel<'_> {
                 Point::new(right, mid_y),
                 width,
                 p.canvas.grip,
+            ));
+        }
+        // The grip under the pointer, where a press would take it, takes
+        // the hover outline other operable parts take: `control_edge`, its
+        // width in screen pixels, round the mark (visual-system.md, Module
+        // anatomy, the resize grip).
+        if matches!(state.interaction, Interaction::Idle)
+            && let Some(tile) = state.cursor.and_then(|world| self.resize_at(state, world))
+        {
+            let around = grip_mark(tile.bounds()).expand(GRID * 0.15);
+            overlay.shapes.push(marks::ring(
+                around,
+                p.canvas.row_hover.radius,
+                p.canvas.row_hover.width * px,
+                p.surfaces.control_edge,
             ));
         }
 

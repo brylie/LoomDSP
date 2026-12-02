@@ -41,6 +41,8 @@ mod example_tests;
 mod faces;
 mod file_commands;
 mod files;
+#[cfg(test)]
+mod gallery_tests;
 mod gestures;
 mod help;
 mod history;

@@ -21,15 +21,18 @@
 
 pub mod colours;
 mod dark;
+pub mod export;
 pub mod floors;
 pub mod group;
 mod groups;
 mod jacks;
+pub mod limits;
 pub mod measure;
 mod metrics;
+pub mod uses;
 
 pub use colours::{MeterZone, SignalRole};
-pub use group::{Group, Icon, Kind, Path, Value, Visitor};
+pub use group::{Describer, Group, Icon, Kind, Path, Value, Visitor};
 pub use groups::*;
 pub use jacks::{JackBox, JackShape};
 pub use metrics::DetailZooms;
@@ -89,6 +92,14 @@ impl Style {
     pub fn visit(&self, mut visit: impl FnMut(&Path, Kind, Value)) {
         let mut path = Path::default();
         Group::visit_in(self, &mut path, &mut visit);
+    }
+
+    /// Calls `describe` once for every field, a token's or a group's, with
+    /// its path and its doc comment's lines, each ending in a newline. The
+    /// token export's descriptions come from here.
+    pub fn describe(&self, mut describe: impl FnMut(&Path, &'static str)) {
+        let mut path = Path::default();
+        Group::describe_in(self, &mut path, &mut describe);
     }
 
     /// A number that changes whenever any token's value does, for the

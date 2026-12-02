@@ -412,32 +412,44 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: mise run test-placement
 
-  # The literal rule's ratchet never rises (docs/design/visual-system.md,
-  # The literal rule): the head commit with its whole history, so the
-  # first-parent walk sees each merge on the branch, and the pull request's
-  # base commit as where the walk starts. A one-commit checkout of the
-  # merge would see only main as the parent and pass every entry. On a
-  # push, the walk starts at the commit before it (none on a new branch).
-  style-ratchet:
-    name: Style ratchet
+  # The gallery's pictures, for people (docs/design/visual-system.md, Token
+  # export and gallery): each view drawn with the real fonts on Mesa's
+  # software Vulkan (lavapipe), saved as PNG files in the normal vision and
+  # the three colour-vision simulations, and attached to the run as the
+  # "gallery" artifact for 7 days. They are never compared: the gate is the
+  # gallery's own test, in the Test and Coverage jobs. CI success needs this
+  # job, so a capture that fails fails CI. The job reads only
+  # (contents: read), and no step sees a secret, so a pull request from a
+  # fork uploads pictures and nothing else.
+  gallery:
+    name: Gallery pictures
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-      - name: Test the check
-        run: sh scripts/test-check-style-ratchet.sh
-      - name: No merge raises the ratchet
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - uses: jdx/mise-action@v5
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+      - name: Draw the gallery
+        run: mise run gallery-pictures
+      - name: Say where the pictures are
         run: |
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            echo "No base commit to walk from: nothing to compare."
-          else
-            sh scripts/check-style-ratchet.sh "$BASE"
-          fi
+          {
+            echo '### Gallery pictures'
+            echo
+            echo "$(ls target/gallery | wc -l) PNG files: each view in the normal vision and three colour-vision simulations."
+            echo 'Download the `gallery` artifact from this run, kept for 7 days. They are for people and never compared;'
+            echo 'the gate is `cargo test -p loom-app gallery_tests` in the test jobs.'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery
+          path: target/gallery/
+          retention-days: 7
+          if-no-files-found: error
 
   portable:
     name: Portable crates
@@ -502,7 +514,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, style-ratchet, portable, worktree-targets, ui-no-toolkit]
+    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, gallery, portable, worktree-targets, ui-no-toolkit]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs passed

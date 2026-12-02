@@ -1,0 +1,29 @@
+// The gallery's jacks (docs/design/visual-system.md, Token export and
+// gallery): each signal type both hollow and filled. Cables patch pitch,
+// phase, audio, modulation, and gate; the envelope's gate input, the
+// filter's pitch input and outputs, and the note's other outputs stay
+// hollow. The Transport sits out of the gallery's view. Not a patch to
+// play.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Gallery jacks",
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.midi.note@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.phase.generator@1", position: Some((330.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.osc.sine@1", position: Some((660.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.filter.svf@1", position: Some((990.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.mod.lfo@1", position: Some((0.0, 360.0))),
+        PatchModule(id: 7, kind: "loom.env.envelope@1", position: Some((330.0, 360.0))),
+        PatchModule(id: 6, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "pitch"), to: (2, "pitch")),
+        PatchCable(from: (2, "phase"), to: (3, "phase")),
+        PatchCable(from: (3, "out"), to: (4, "in")),
+        PatchCable(from: (5, "out"), to: (1, "level")),
+        PatchCable(from: (1, "gate"), to: (2, "reset")),
+    ],
+)

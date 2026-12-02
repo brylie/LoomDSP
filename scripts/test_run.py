@@ -53,6 +53,10 @@ RUN_ALL = (
     ".cargo/",
     "examples/",
     "docs/modules/",
+    # Tests read these: the token export's current-check and the new-module
+    # checklist's (loom-style).
+    "docs/design/style-tokens.json",
+    ".github/ISSUE_TEMPLATE/module.yml",
 )
 
 # Files no Rust test reads. An allow list: a path in neither list runs

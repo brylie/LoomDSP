@@ -1,0 +1,24 @@
+// The gallery's small patch (docs/design/visual-system.md, Token export
+// and gallery): three tiles with cables and a modulation assignment, for
+// the selection, focus, cable, and inspector views. The Transport sits
+// out of the gallery's view. Not a patch to play.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Gallery three tiles",
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", params: {"rate": 1.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 600.0, "resonance": 0.5}, position: Some((330.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.math.mul@1", params: {"gain": 0.5}, position: Some((660.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "lowpass"), to: (3, "a")),
+        PatchCable(from: (1, "out"), to: (3, "b")),
+    ],
+    modulation: [
+        PatchModulation(source: (1, "out"), target: (2, "cutoff"), depth: 0.2),
+    ],
+)

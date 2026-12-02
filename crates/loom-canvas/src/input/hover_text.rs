@@ -34,6 +34,12 @@ impl CanvasModel<'_> {
         if state.focus_first && focused.is_some() {
             return focused;
         }
+        // The resize grip, where a press would take it: the same test as
+        // the press and the cursor, so a control in the grip's corner keeps
+        // its own hover text.
+        if let Some(tile) = state.cursor.and_then(|world| self.resize_at(state, world)) {
+            return Some(HoverTarget::Grip(tile.id));
+        }
         match state.hover {
             // A port in hit range wins over a label under the pointer, even
             // another port's label. That port has the hover ring, and a
@@ -282,6 +288,10 @@ impl CanvasModel<'_> {
                 let tile = module.bounds();
                 let header = Rect::new(tile.position(), Size::new(tile.width, HEADER));
                 Some((&module.title, &module.hover, None, header))
+            }
+            HoverTarget::Grip(id) => {
+                let grip = crate::scene::grip_target(self.scene.module(id)?)?;
+                Some((crate::hover::GRIP_TEXT, &crate::hover::GRIP_HOVER, None, grip))
             }
         }
     }

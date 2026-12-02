@@ -340,10 +340,60 @@ pub fn panel_surfaces(style: &Style) -> [(&'static str, Color); 1] {
     [("chrome.panel_fill", style.chrome.panel_fill)]
 }
 
+/// The twelve role colours, read through the walk ([`Style::visit`]) as the
+/// token export reads them: each token the uses table calls a role, with
+/// its name, such as `audio`.
+pub fn role_colours(style: &Style) -> Vec<(&'static str, Color)> {
+    let list = crate::export::tokens(style);
+    crate::uses::COLOUR_USES
+        .iter()
+        .filter(|entry| entry.what == crate::uses::Use::Role)
+        .filter_map(|entry| {
+            let colour = list.iter().find(|t| t.path == entry.path)?.value.colour()?;
+            Some((entry.path.trim_start_matches("roles."), colour))
+        })
+        .collect()
+}
+
+/// Every colour of the uses table at least its floor on each surface it is
+/// checked on, both read through the walk. Returns what breaks it, each
+/// `<token> on <surface>: <ratio>:1, under <floor>`.
+pub fn uses_hold(style: &Style) -> Vec<String> {
+    uses_hold_where(style, |_| true)
+}
+
+/// [`uses_hold`] over the entries `keep` passes.
+fn uses_hold_where(style: &Style, keep: impl Fn(&crate::uses::ColourUse) -> bool) -> Vec<String> {
+    let list = crate::export::tokens(style);
+    let colour = |path: &str| list.iter().find(|t| t.path == path).and_then(|t| t.value.colour());
+    let mut broken = Vec::new();
+    for entry in crate::uses::COLOUR_USES.iter().filter(|entry| keep(entry)) {
+        let Some(fore) = colour(entry.path) else {
+            broken.push(format!("{}: no such colour token", entry.path));
+            continue;
+        };
+        for (surface, floor) in entry.on {
+            let Some(ground) = colour(surface) else {
+                broken.push(format!("{} on {surface}: no such colour token", entry.path));
+                continue;
+            };
+            let ratio = contrast_ratio(fore, ground);
+            if ratio < floor.ratio() {
+                broken.push(format!(
+                    "{} on {surface}: {ratio:.2}:1, under {}",
+                    entry.path,
+                    floor.word()
+                ));
+            }
+        }
+    }
+    broken
+}
+
 /// Every pair of the twelve role colours at least [`ROLES_APART`] in every
 /// vision. Returns what breaks it.
 pub fn roles_apart(style: &Style) -> Vec<String> {
-    let roles = style.roles.twelve();
+    let roles = role_colours(style);
     let mut broken = Vec::new();
     for (i, (a_name, a)) in roles.iter().enumerate() {
         for (b_name, b) in &roles[i + 1..] {
@@ -358,45 +408,24 @@ pub fn roles_apart(style: &Style) -> Vec<String> {
     broken
 }
 
-/// Every role colour at least [`MARK_CONTRAST`] on the canvas, the tile,
-/// and the face well. Returns what breaks it.
+/// Every role colour at least its floor on the canvas, the tile, and the
+/// face well, as the uses table checks it: [`MARK_CONTRAST`], or
+/// [`TEXT_CONTRAST`] for the value, which is text too. Returns what breaks
+/// it.
 pub fn mark_contrast(style: &Style) -> Vec<String> {
-    let mut broken = Vec::new();
-    for (name, colour) in style.roles.twelve() {
-        for (surface, fill) in canvas_surfaces(style) {
-            let ratio = contrast_ratio(colour, fill);
-            if ratio < MARK_CONTRAST {
-                broken.push(format!("roles.{name} on {surface}: {ratio:.2}:1"));
-            }
-        }
-    }
-    broken
+    uses_hold_where(style, |entry| entry.what == crate::uses::Use::Role)
 }
 
 /// Every text role's token at least [`TEXT_CONTRAST`] on what it is drawn
 /// on. Returns what breaks it.
 pub fn text_contrast(style: &Style) -> Vec<String> {
-    let mut broken = Vec::new();
-    for text in TEXT_ROLES {
-        let colour = (text.colour)(style);
-        let surfaces: Vec<(&str, Color)> = match text.on {
-            TextOn::Canvas => canvas_surfaces(style).to_vec(),
-            TextOn::Panels => panel_surfaces(style).to_vec(),
-        };
-        for (surface, fill) in surfaces {
-            let ratio = contrast_ratio(colour, fill);
-            if ratio < TEXT_CONTRAST {
-                broken.push(format!("{} on {surface}: {ratio:.2}:1", text.token));
-            }
-        }
-    }
-    broken
+    uses_hold_where(style, |entry| TEXT_ROLES.iter().any(|text| text.token == entry.path))
 }
 
 /// Every pair of the twelve role colours under [`CLOSE_PAIR`] is named in
 /// [`PAIRS`]. Returns each pair that is not.
 pub fn close_pairs(style: &Style) -> Vec<String> {
-    let roles = style.roles.twelve();
+    let roles = role_colours(style);
     let named = |a: &str, b: &str| PAIRS.iter().any(|p| (p.a, p.b) == (a, b) || (p.a, p.b) == (b, a));
     let mut missing = Vec::new();
     for (i, (a_name, a)) in roles.iter().enumerate() {
@@ -412,137 +441,125 @@ pub fn close_pairs(style: &Style) -> Vec<String> {
     missing
 }
 
-/// The focus ring at least [`FOCUS_WIDTH`] wide with a [`FOCUS_GAP`] gap.
-/// Returns what breaks it.
-pub fn focus_ring(style: &Style) -> Vec<String> {
-    let focus = &style.chrome.focus;
-    let mut broken = Vec::new();
-    if focus.width < FOCUS_WIDTH {
-        broken.push(format!("chrome.focus.width: {} px", focus.width));
-    }
-    if focus.gap < FOCUS_GAP {
-        broken.push(format!("chrome.focus.gap: {} px", focus.gap));
-    }
-    broken
+/// The floor that binds the number token at `path` of `kind`, if one does:
+/// its name and its bound. One table, which the checks below and the token
+/// export both read.
+pub fn number_floor(path: &str, kind: crate::Kind) -> Option<(&'static str, f32)> {
+    path_floor(path).or_else(|| kind_floor(path, kind))
 }
 
-/// Every text size of the type scale and of the canvas's text at least
-/// [`TEXT_SIZE`]. Returns what breaks it.
-pub fn text_size(style: &Style) -> Vec<String> {
+/// The floor a kind of token meets wherever it is: a text size, or a
+/// stroke, which is a mark.
+fn kind_floor(path: &str, kind: crate::Kind) -> Option<(&'static str, f32)> {
+    use crate::Kind;
+    let text = path.starts_with("type_scale.") || path.starts_with("canvas.text.");
+    match kind {
+        Kind::Size if text => Some(("text size", TEXT_SIZE)),
+        Kind::Stroke => Some(("mark width", MARK_WIDTH)),
+        _ => None,
+    }
+}
+
+/// The floor that binds one token by its path.
+fn path_floor(path: &str) -> Option<(&'static str, f32)> {
+    Some(match path {
+        "chrome.focus.width" => ("focus width", FOCUS_WIDTH),
+        "chrome.focus.gap" => ("focus gap", FOCUS_GAP),
+        "canvas.tile.row" => ("port row", PORT_ROW),
+        "canvas.jack.circle" => ("jack", JACK_CIRCLE),
+        "canvas.jack.diamond" => ("jack", JACK_DIAMOND),
+        "canvas.jack.pill.0" => ("jack", JACK_PILL.0),
+        "canvas.jack.pill.1" => ("jack", JACK_PILL.1),
+        "canvas.jack.square" => ("jack", JACK_SQUARE),
+        "canvas.ring.gap" => ("ring gap", RING_GAP),
+        "faces.handle.target" => ("handle target", HANDLE_TARGET),
+        "faces.min.response_curve.0" => ("face size", FACE_RESPONSE_CURVE.0),
+        "faces.min.response_curve.1" => ("face size", FACE_RESPONSE_CURVE.1),
+        "faces.min.number_line.0" => ("face size", FACE_NUMBER_LINE.0),
+        "faces.min.number_line.1" => ("face size", FACE_NUMBER_LINE.1),
+        "faces.min.phase_ring_one" => ("face size", FACE_PHASE_RING_ONE),
+        "faces.min.phase_ring_two" => ("face size", FACE_PHASE_RING_TWO),
+        _ => return None,
+    })
+}
+
+/// Every number token that a floor in `names` binds, read through the
+/// walk, at least its bound. Returns what breaks it, each
+/// `<path>: <value> px, under <bound>`.
+fn numbers_hold(style: &Style, names: &[&str]) -> Vec<String> {
     let mut broken = Vec::new();
     style.visit(|path, kind, value| {
-        let group = path.group() == Some("type_scale") || path.to_string().starts_with("canvas.text.");
-        let is_text = group && kind == crate::Kind::Size;
-        if let (true, Value::Number(size)) = (is_text, value)
-            && size < TEXT_SIZE
-        {
-            broken.push(format!("{path}: {size} px"));
+        let path = path.to_string();
+        let Value::Number(n) = value else {
+            return;
+        };
+        // A token may meet two floors, as the focus ring's width is a ring
+        // and a mark.
+        for (name, bound) in [path_floor(&path), kind_floor(&path, kind)].into_iter().flatten() {
+            if names.contains(&name) && n < bound {
+                broken.push(format!("{path}: {n} px, under {bound}"));
+            }
         }
     });
     broken
 }
 
+/// The focus ring at least [`FOCUS_WIDTH`] wide with a [`FOCUS_GAP`] gap.
+/// Returns what breaks it.
+pub fn focus_ring(style: &Style) -> Vec<String> {
+    numbers_hold(style, &["focus width", "focus gap"])
+}
+
+/// Every text size of the type scale and of the canvas's text at least
+/// [`TEXT_SIZE`]. Returns what breaks it.
+pub fn text_size(style: &Style) -> Vec<String> {
+    numbers_hold(style, &["text size"])
+}
+
 /// A port row at least [`PORT_ROW`] high at 100% zoom: the port's pointer
 /// target. Returns what breaks it.
 pub fn port_row(style: &Style) -> Vec<String> {
-    let row = style.canvas.tile.row;
-    if row < PORT_ROW {
-        vec![format!("canvas.tile.row: {row} px")]
-    } else {
-        Vec::new()
-    }
+    numbers_hold(style, &["port row"])
 }
 
 /// Every jack at least its floor at its outside edge. Returns what breaks
 /// it.
 pub fn jacks(style: &Style) -> Vec<String> {
-    let jack = &style.canvas.jack;
-    let mut broken = Vec::new();
-    for (name, size, floor) in [
-        ("canvas.jack.circle", jack.circle, JACK_CIRCLE),
-        ("canvas.jack.diamond", jack.diamond, JACK_DIAMOND),
-        ("canvas.jack.pill.0", jack.pill[0], JACK_PILL.0),
-        ("canvas.jack.pill.1", jack.pill[1], JACK_PILL.1),
-        ("canvas.jack.square", jack.square, JACK_SQUARE),
-    ] {
-        if size < floor {
-            broken.push(format!("{name}: {size} px, under {floor}"));
-        }
-    }
-    broken
+    numbers_hold(style, &["jack"])
 }
 
 /// The activity ring at least [`RING_GAP`] from every jack where the gap is
 /// smallest (`Style::activity_ring` keeps the gap the token says). Returns
 /// what breaks it.
 pub fn ring_gap(style: &Style) -> Vec<String> {
-    let gap = style.canvas.ring.gap;
-    if gap < RING_GAP {
-        vec![format!("canvas.ring.gap: {gap} px")]
-    } else {
-        Vec::new()
-    }
+    numbers_hold(style, &["ring gap"])
 }
 
 /// A face handle's pointer target at least [`HANDLE_TARGET`] across. Returns
 /// what breaks it.
 pub fn handle_target(style: &Style) -> Vec<String> {
-    let target = style.faces.handle.target;
-    if target < HANDLE_TARGET {
-        vec![format!("faces.handle.target: {target} px")]
-    } else {
-        Vec::new()
-    }
+    numbers_hold(style, &["handle target"])
 }
 
 /// Each face kind's smallest size at least its floor, so no restyle lets a
 /// face draw a picture too small to read. Returns what breaks it.
 pub fn face_size(style: &Style) -> Vec<String> {
-    let min = &style.faces.min;
-    let mut broken = Vec::new();
-    for (name, size, floor) in [
-        (
-            "faces.min.response_curve.0",
-            min.response_curve[0],
-            FACE_RESPONSE_CURVE.0,
-        ),
-        (
-            "faces.min.response_curve.1",
-            min.response_curve[1],
-            FACE_RESPONSE_CURVE.1,
-        ),
-        ("faces.min.number_line.0", min.number_line[0], FACE_NUMBER_LINE.0),
-        ("faces.min.number_line.1", min.number_line[1], FACE_NUMBER_LINE.1),
-        ("faces.min.phase_ring_one", min.phase_ring_one, FACE_PHASE_RING_ONE),
-        ("faces.min.phase_ring_two", min.phase_ring_two, FACE_PHASE_RING_TWO),
-    ] {
-        if size < floor {
-            broken.push(format!("{name}: {size} px, under {floor}"));
-        }
-    }
-    broken
+    numbers_hold(style, &["face size"])
 }
 
 /// Every token of kind Stroke, a line that is a mark, at least
 /// [`MARK_WIDTH`] wide. Returns what breaks it.
 pub fn mark_width(style: &Style) -> Vec<String> {
-    let mut broken = Vec::new();
-    style.visit(|path, kind, value| {
-        if let (crate::Kind::Stroke, Value::Number(width)) = (kind, value)
-            && width < MARK_WIDTH
-        {
-            broken.push(format!("{path}: {width} px"));
-        }
-    });
-    broken
+    numbers_hold(style, &["mark width"])
 }
 
 /// Every floor whose check has landed, over `style`: what breaks any.
 pub fn check(style: &Style) -> Vec<String> {
+    // The uses table's check covers the role colours' marks and the text
+    // roles' text (`mark_contrast` and `text_contrast` are views of it), so
+    // a broken contrast is reported once.
     [
         roles_apart(style),
-        mark_contrast(style),
-        text_contrast(style),
         close_pairs(style),
         focus_ring(style),
         text_size(style),
@@ -552,6 +569,7 @@ pub fn check(style: &Style) -> Vec<String> {
         port_row(style),
         handle_target(style),
         face_size(style),
+        uses_hold(style),
     ]
     .concat()
 }

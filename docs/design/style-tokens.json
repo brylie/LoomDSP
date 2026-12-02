@@ -1,0 +1,5451 @@
+{
+  "$description": "LoomDSP's style tokens, the dark theme, in the W3C Design Tokens Format Module 2025.10. Written from crates/loom-style by `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style`; do not edit it by hand. Its rules: docs/design/visual-system.md.",
+  "$extensions": {
+    "org.loomdsp": {
+      "format": "W3C Design Tokens Format Module 2025.10",
+      "theme": "dark",
+      "detail": {
+        "$description": "The zoom at which each level-of-detail step begins (visual-system.md, Level of detail).",
+        "full": 0.8181818,
+        "reduced": 0.6818182,
+        "title": 0.5,
+        "icon": 0.5
+      },
+      "jacks": {
+        "$description": "Each signal type's jack at 100% zoom, in px: its shape, its outside size, how far its farthest point reaches, and its activity and hover rings' outer diameters (visual-system.md, How a jack is drawn).",
+        "audio": {
+          "shape": "circle",
+          "size": [12, 12],
+          "reach": 6,
+          "activity_ring": 19,
+          "hover_ring": 26
+        },
+        "modulation": {
+          "shape": "diamond",
+          "size": [13, 13],
+          "reach": 6.5,
+          "activity_ring": 20,
+          "hover_ring": 27
+        },
+        "pitch": {
+          "shape": "pill",
+          "size": [8, 14],
+          "reach": 7,
+          "activity_ring": 21,
+          "hover_ring": 28
+        },
+        "gate": {
+          "shape": "square",
+          "size": [11, 11],
+          "reach": 7.7781744,
+          "activity_ring": 22.556349,
+          "hover_ring": 29.556349
+        },
+        "phase": {
+          "shape": "phasering",
+          "size": [12, 12],
+          "reach": 6,
+          "activity_ring": 19,
+          "hover_ring": 26
+        }
+      },
+      "selection_and_focus": {
+        "$description": "The groups of tokens that size the selection edge and the focus ring (visual-system.md, Selection and focus).",
+        "groups": ["canvas.selection", "chrome.focus", "canvas.ring", "canvas.hover_ring"]
+      },
+      "motion": {
+        "$description": "How faces move and how reduced motion steps (module-faces.md, rule 5 and Reduced motion).",
+        "face_tick": { "value": 33.333, "unit": "ms" },
+        "reduced_step": { "value": 250, "unit": "ms" },
+        "snapshot": { "value": 1000, "unit": "ms" },
+        "driven_ring": "With reduced motion, a ring the transport drives steps once per beat, at the first reading after the beat phase wraps."
+      },
+      "icons": {
+        "$description": "Each icon's path data, which the format has no type for (visual-system.md, Family icons).",
+        "icons.sources": ["M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", ""],
+        "icons.filters_and_effects": ["M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", ""],
+        "icons.modulation": ["M1.5 14L4.5 2.5L8 8.5H11L14.5 14", ""],
+        "icons.time_and_rhythm": ["M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", ""],
+        "icons.notes_and_pitch": ["M8 12.5V2.5C10 3.5 12.5 4 12.5 7", "M3 12.5a2.5 2 0 1 0 5 0a2.5 2 0 1 0 -5 0Z"],
+        "icons.logic_and_math": ["M2 5.5H7M4.5 3V8M9 11.5H14", ""],
+        "icons.level_and_routing": ["M5 2V14M11 2V14M3.25 10.5H6.75M9.25 5H12.75", ""],
+        "icons.interface": ["M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5", ""],
+        "icons.sub_patch": ["M1.75 1.75H14.25V14.25H1.75ZM5.5 5.5H10.5V10.5H5.5Z", ""],
+        "icons.warning": ["M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25", ""],
+        "icons.error": ["M8 1.75L14.5 13.5H1.5Z", "M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z"]
+      }
+    }
+  },
+  "roles": {
+    "$description": "The role colours of ADR-0052.",
+    "audio": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.2078, 0.9020, 0.9608], "alpha": 1.0000, "hex": "#35e6f5" },
+      "$description": "An audio signal: its jacks and cables.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 10.95 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.93 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 10.08 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 15.6, "vision": "protanopia" }
+        }
+      }
+    },
+    "modulation": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5137, 0.6000, 1.0000], "alpha": 1.0000, "hex": "#8399ff" },
+      "$description": "A modulation signal: its jacks and cables.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 6.33 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 5.16 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 5.82 }],
+          "nearest_role": { "role": "roles.focus", "delta_e": 15.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "pitch": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9255, 0.5216, 0.3020], "alpha": 1.0000, "hex": "#ec854d" },
+      "$description": "A pitch signal: its jacks and cables.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 6.38 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 5.20 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 5.87 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 16.0, "vision": "tritanopia" }
+        }
+      }
+    },
+    "gate": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9647, 0.8706, 0.3725], "alpha": 1.0000, "hex": "#f6de5f" },
+      "$description": "A gate signal: its jacks and cables.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 12.33 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 10.05 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 11.36 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 15.6, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "phase": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5686, 0.3294, 0.9490], "alpha": 1.0000, "hex": "#9154f2" },
+      "$description": "A phase signal: its jacks and cables.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 3.78 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.08 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.48 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 20.4, "vision": "tritanopia" }
+        }
+      }
+    },
+    "value": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "A value the player can edit: a knob's arc, a handle, a value beside its control.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 8.23 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 6.71 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 7.58 }],
+          "nearest_role": { "role": "roles.gate", "delta_e": 15.6, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "assignment": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9098, 0.4157, 0.7843], "alpha": 1.0000, "hex": "#e86ac8" },
+      "$description": "A modulation assignment: the arc on a modulated knob, the lines to its source.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 5.82 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.74 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 5.36 }],
+          "nearest_role": { "role": "roles.focus", "delta_e": 15.5, "vision": "protanopia" }
+        }
+      }
+    },
+    "focus": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4235, 0.7059, 0.9412], "alpha": 1.0000, "hex": "#6cb4f0" },
+      "$description": "Keyboard focus: the focus ring.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 7.48 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.10 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 6.89 }],
+          "nearest_role": { "role": "roles.assignment", "delta_e": 15.5, "vision": "protanopia" }
+        }
+      }
+    },
+    "selection": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9569, 0.9647, 0.9725], "alpha": 1.0000, "hex": "#f4f6f8" },
+      "$description": "Selection: the outline round a selected module or cable.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 15.39 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 12.55 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 14.17 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 15.6, "vision": "protanopia" }
+        }
+      }
+    },
+    "warning": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.8784, 0.3098, 0.3098], "alpha": 1.0000, "hex": "#e04f4f" },
+      "$description": "A warning or an error mark.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 4.29 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.50 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.95 }],
+          "nearest_role": { "role": "roles.pitch", "delta_e": 16.6, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "light_on": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4863, 0.8784, 0.5412], "alpha": 1.0000, "hex": "#7ce08a" },
+      "$description": "A light at full brightness, and the ring of a port carrying signal.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 10.23 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.34 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.42 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 15.6, "vision": "tritanopia" }
+        }
+      }
+    },
+    "light_off": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+      "$description": "A light at brightness 0: the ring of an unlit lamp.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "role",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 4.03 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.71 }],
+          "nearest_role": { "role": "roles.assignment", "delta_e": 19.6, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "phase_text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.7647, 0.6510, 0.9176], "alpha": 1.0000, "hex": "#c3a6ea" },
+      "$description": "Phase drawn as text, since the Phase colour is under 4.5:1 on the tile.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "tint",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.91 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 6.45 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 7.29 }],
+          "nearest_role": { "role": "roles.focus", "delta_e": 1.8, "vision": "protanopia" }
+        }
+      }
+    },
+    "modulation_text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.7059, 0.7529, 1.0000], "alpha": 1.0000, "hex": "#b4c0ff" },
+      "$description": "The Modulation tint: a second Modulation input on a face, dashed, so A and B differ by line and lightness, never by hue (G24).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "tint",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 9.47 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 7.72 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 8.72 }],
+          "nearest_role": { "role": "roles.focus", "delta_e": 6.9, "vision": "protanopia" }
+        }
+      }
+    },
+    "warning_text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9412, 0.5647, 0.5647], "alpha": 1.0000, "hex": "#f09090" },
+      "$description": "A warning's or an error's text on a tile or a raised fill: the app's error text mixed a quarter of the way to white.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "tint",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.22 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.89 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.65 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 8.7, "vision": "tritanopia" }
+        }
+      }
+    }
+  },
+  "surfaces": {
+    "$description": "The canvas's neutral surfaces and text.",
+    "canvas": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1098, 0.1176, 0.1373], "alpha": 1.0000, "hex": "#1c1e23" },
+      "$description": "The background behind the tiles.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 41.0, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "tile": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1686, 0.1804, 0.2078], "alpha": 1.0000, "hex": "#2b2e35" },
+      "$description": "A tile's body.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 33.3, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "tile_edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+      "$description": "The line round a tile: what separates one tile from the next.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }, { "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 4.03 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "header": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1686, 0.1804, 0.2078], "alpha": 1.0000, "hex": "#2b2e35" },
+      "$description": "A tile's header: the tile's own fill, the same for every family.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 33.3, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "face_well": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1333, 0.1451, 0.1686], "alpha": 1.0000, "hex": "#22252b" },
+      "$description": "The area a face draws in. Decoration.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 37.6, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "knob_body": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1647, 0.1922], "alpha": 1.0000, "hex": "#262a31" },
+      "$description": "A knob's and an XY pad's recessed body. Decoration.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 35.3, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "canvas_dot": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1686, 0.1961], "alpha": 1.0000, "hex": "#262b32" },
+      "$description": "The dots of the canvas grid. Decoration.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 34.9, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "control_body": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2431, 0.2784], "alpha": 1.0000, "hex": "#3a3e47" },
+      "$description": "The raised body of a control a player presses or types into.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "fill",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 26.1, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "control_track": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.2706, 0.2863, 0.3294], "alpha": 1.0000, "hex": "#454954" },
+      "$description": "The fill behind control text and in an inactive toggle's track.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "fill",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 21.2, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "control_edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5333, 0.5569, 0.6039], "alpha": 1.0000, "hex": "#888e9a" },
+      "$description": "Knob and fader tracks and control outlines, with no text on them.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 6.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
+      "$description": "Titles and bright text on the canvas.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 11.70 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 13.22 }, { "surface": "surfaces.control_track", "floor": "text 4.5:1", "contrast": 7.75 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "text_dim": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.6039, 0.6275, 0.6784], "alpha": 1.0000, "hex": "#9aa0ad" },
+      "$description": "Port labels and quieter text on the canvas.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }],
+          "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
+        }
+      }
+    }
+  },
+  "canvas": {
+    "$description": "The canvas's own marks and mixes.",
+    "title_bar": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 0.4000, "hex": "#eceef2" },
+      "$description": "The bar that stands in for a title too small to draw.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "text_bar": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.6039, 0.6275, 0.6784], "alpha": 0.3020, "hex": "#9aa0ad" },
+      "$description": "The bar that stands in for a label or caption too small to draw.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "marquee": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9569, 0.9647, 0.9725], "alpha": 0.0784, "hex": "#f4f6f8" },
+      "$description": "The marquee's fill while a box is dragged to select.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "shade",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.selection", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "learn_armed": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "The outline of a control armed for MIDI learn.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.71 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "drop_target": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "The ring round a control that would take a dragged output as an assignment.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 8.23 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "meter_mid": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "A meter bar's middle zone, from -12 dB to -3 dB: a level, not an edit, so a restyle can tell it from `roles.value`.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.71 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "part_focus": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4235, 0.7059, 0.9412], "alpha": 1.0000, "hex": "#6cb4f0" },
+      "$description": "The ring round the picked part inside a range.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 6.10 }],
+          "nearest_role": { "role": "roles.focus", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "grip": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5333, 0.5569, 0.6039], "alpha": 1.0000, "hex": "#888e9a" },
+      "$description": "The grip that resizes a tile.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 6.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "port_label": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.7725, 0.7961, 0.8275], "alpha": 1.0000, "hex": "#c5cbd3" },
+      "$description": "A port label at rest. Hover and focus raise it to `surfaces.text` (visual-system.md, Jacks).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 8.32 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 11.2, "vision": "protanopia" }
+        }
+      }
+    },
+    "cable_dim": {
+      "$type": "number",
+      "$value": 0.4,
+      "$description": "How far cables out of focus dim: their opacity.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "veil": {
+      "$type": "number",
+      "$value": 0.6,
+      "$description": "The opacity of the tile-coloured veil over a control out of use.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "assignment_off_alpha": {
+      "$type": "number",
+      "$value": 0.4,
+      "$description": "How much of its alpha a turned-off assignment keeps.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "trace_bright_mix": {
+      "$type": "number",
+      "$value": 0.5,
+      "$description": "How far a scope's bright trace mixes from light on toward the text.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "trace_dim_mix": {
+      "$type": "number",
+      "$value": 0.7,
+      "$description": "How far a scope's dim trace mixes from light off toward light on.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "trace": {
+      "$description": "The lines of scopes, level histories, spectra, and XY scopes, and of the curves on faces and shape previews.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 1.2, "unit": "px" },
+        "$description": "A trace's width, in world units: a line of data, not a mark, so its kind is a size, under no mark floor.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "min_px": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The thinnest a trace is drawn, in physical pixels.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far the trace sits inside its widget's rectangle.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "peak_width": {
+        "$type": "dimension",
+        "$value": { "value": 0.8, "unit": "px" },
+        "$description": "The width of the lighter second line: a level history's peak or a spectrum's hold.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "xy_fadest": {
+        "$type": "number",
+        "$value": 0.15,
+        "$description": "How bright an XY scope's oldest point is, from 0 to 1.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      }
+    },
+    "grid_dot_spacing": {
+      "$type": "dimension",
+      "$value": { "value": 30, "unit": "px" },
+      "$description": "The room between the grid's dots, in world units.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "grid_dot_radius": {
+      "$type": "dimension",
+      "$value": { "value": 0.9, "unit": "px" },
+      "$description": "A grid dot's radius, in screen pixels at a display scale of 1.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "grid_dot_fade": {
+      "$type": "dimension",
+      "$value": { "value": 8, "unit": "px" },
+      "$description": "How far apart the dots are on screen, in pixels at a display scale of 1, when they start to fade, and the distance over which they fade out.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "jack": {
+      "$description": "A jack's sizes at its outside edge, stroke included.",
+      "circle": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The circle (Audio, and Phase's ring), across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "jack", "at_least": 12 }
+          }
+        }
+      },
+      "diamond": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "The diamond (Modulation), tip to tip.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "jack", "at_least": 13 }
+          }
+        }
+      },
+      "pill": {
+        "$description": "The pill (Pitch), wide and high.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The pill (Pitch), wide and high.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "jack", "at_least": 8 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "The pill (Pitch), wide and high.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "jack", "at_least": 14 }
+            }
+          }
+        }
+      },
+      "square": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "The square (Gate), on a side.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "jack", "at_least": 11 }
+          }
+        }
+      },
+      "stroke": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The hollow jack's outline.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "hand": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of Phase's hand.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "corner": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The corners of the diamond, the square, and the hand.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      }
+    },
+    "ring": {
+      "$description": "The activity ring round a jack carrying signal.",
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between what it rings and the ring, where smallest.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing",
+            "floor": { "name": "ring gap", "at_least": 2 }
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "hover_ring": {
+      "$description": "The ring round the port under the pointer at the header-and-jacks step, where the row is not drawn, outside where the activity ring sits.",
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between what it rings and the ring, where smallest.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "selection": {
+      "$description": "A selected tile's or cable's edge.",
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Its width, on a tile and on each side of a cable.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "learn_armed_width": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The width of a control's outline while MIDI learn has it armed.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "learn_ready_width": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "The width of the ring round every control MIDI learn can arm, in the focus colour, while learn is on.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "drop_target_width": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The width of the dashed ring round a control that would take a dragged output.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "drop_target_gap": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The room between that ring and the control.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "drop_target_dash": {
+      "$description": "That ring's dash and the space after it.",
+      "0": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "That ring's dash and the space after it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "1": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "That ring's dash and the space after it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "part_focus_ring": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9255, 0.9333, 0.9490], "alpha": 1.0000, "hex": "#eceef2" },
+      "$description": "The ring round the picked part of a range.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 11.70 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 2.7, "vision": "tritanopia" }
+        }
+      }
+    },
+    "part_focus_ring_width": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "That ring's width.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "grip_width": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "The width of the resize grip's strokes.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "marquee_edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9569, 0.9647, 0.9725], "alpha": 1.0000, "hex": "#f4f6f8" },
+      "$description": "The marquee's dashed edge.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 15.39 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "marquee_edge_width": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "That edge's width.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "marquee_dash": {
+      "$description": "That edge's dash and the space after it.",
+      "0": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "That edge's dash and the space after it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "1": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "That edge's dash and the space after it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "knob": {
+      "$description": "A knob's parts.",
+      "start": {
+        "$type": "number",
+        "$value": -2.3561945,
+        "$description": "Where its arcs start, clockwise from the top.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "angle",
+            "unit": "radian"
+          }
+        }
+      },
+      "sweep": {
+        "$type": "number",
+        "$value": 4.712389,
+        "$description": "How far its arcs sweep.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "angle",
+            "unit": "radian"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "The radius of its range and value arcs.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "arc": {
+        "$type": "dimension",
+        "$value": { "value": 2.1, "unit": "px" },
+        "$description": "Their thickness.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "start_cap": {
+        "$type": "number",
+        "$value": 0.04,
+        "$description": "The least of the value arc drawn, as a share of the sweep.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "body": {
+        "$type": "dimension",
+        "$value": { "value": 7.94, "unit": "px" },
+        "$description": "The radius of its body.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "pointer": {
+        "$type": "dimension",
+        "$value": { "value": 1.7, "unit": "px" },
+        "$description": "The width of its pointer.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "pointer_from": {
+        "$type": "dimension",
+        "$value": { "value": 1.22, "unit": "px" },
+        "$description": "How far from the centre its pointer starts.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "range_radius": {
+        "$type": "dimension",
+        "$value": { "value": 14.36, "unit": "px" },
+        "$description": "The radius of its modulation range arc.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "range_arc": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "That arc's thickness.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the ring shown when every assignment is off.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "focus_half_width": {
+        "$type": "dimension",
+        "$value": { "value": 18.33, "unit": "px" },
+        "$description": "How far its focus ring reaches left and right of its centre: just outside the range arc.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "focus_top": {
+        "$type": "dimension",
+        "$value": { "value": 18.33, "unit": "px" },
+        "$description": "How far its focus ring reaches up from its centre.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "focus_bottom": {
+        "$type": "dimension",
+        "$value": { "value": 15.28, "unit": "px" },
+        "$description": "How far its focus ring reaches down: above the caption.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "focus_corner": {
+        "$type": "dimension",
+        "$value": { "value": 12.22, "unit": "px" },
+        "$description": "Its focus ring's corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "range_press_inside": {
+        "$type": "dimension",
+        "$value": { "value": 1.83, "unit": "px" },
+        "$description": "How far inside its ring a press may land and still take the range arc.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "range_press_outside": {
+        "$type": "dimension",
+        "$value": { "value": 3.67, "unit": "px" },
+        "$description": "How far past the range arc a press may land and still take it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "lift": {
+        "$type": "dimension",
+        "$value": { "value": 1.22, "unit": "px" },
+        "$description": "How far above the top of its cell's second row the dial's centre sits.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "controls": {
+      "$description": "The small marks on the other controls.",
+      "live_dot": {
+        "$type": "dimension",
+        "$value": { "value": 2.75, "unit": "px" },
+        "$description": "The live value's dot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "modulation_dot": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The modulation dot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "xy_point": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "An XY pad's point.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "xy_bar": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "An XY pad's modulation bars.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "handle_edge": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.6039, 0.6275, 0.6784], "alpha": 1.0000, "hex": "#9aa0ad" },
+        "$description": "The edge of a handle: a fader's, a range's, and an XY pad's point. Not the selection white (Marks on controls, rule 5).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 5.85 }],
+            "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "handle_edge_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "That edge's width: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "handle_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "A handle's corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "track_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "The corner radius of a fader's or a range's track and its value fill.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "bar_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The corner radius of a modulation bar.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The edge of a display's box (a readout, a scope, a meter, a shape preview): it only separates.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "body_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge of the body of a control a player operates (a number, a select, a toggle, a segment, a button, a radio, an XY pad): a mark, as the knob's ring is (visual-system.md, Which lines are marks).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "live_dot_edge": {
+        "$type": "dimension",
+        "$value": { "value": 0.8, "unit": "px" },
+        "$description": "The light outline that keeps a live value's dot apart from the arc or track under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "xy_live_ring": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring an XY pad draws at its live value: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "toggle_knob": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "A toggle's knob, its radius. Its centre sits at the centre of the track's rounded end.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "radio_dot": {
+        "$type": "dimension",
+        "$value": { "value": 4.25, "unit": "px" },
+        "$description": "A radio's dot, its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "upright_handle": {
+        "$description": "A vertical fader's or range's handle: across the track and along it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 14.75, "unit": "px" },
+          "$description": "A vertical fader's or range's handle: across the track and along it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "A vertical fader's or range's handle: across the track and along it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "fader_handle": {
+        "$description": "A horizontal fader's handle: along the track and across it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "A horizontal fader's handle: along the track and across it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 9.75, "unit": "px" },
+          "$description": "A horizontal fader's handle: along the track and across it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "range_handle": {
+        "$description": "A horizontal range's handle: along the track and across it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "A horizontal range's handle: along the track and across it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 8.5, "unit": "px" },
+          "$description": "A horizontal range's handle: along the track and across it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "track_width": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "A fader's track, across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "track_inset": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room between a fader's track and the ends of its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "arrow": {
+        "$description": "A select's arrow: its widest stroke and each stroke's height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8.5, "unit": "px" },
+          "$description": "A select's arrow: its widest stroke and each stroke's height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.75, "unit": "px" },
+          "$description": "A select's arrow: its widest stroke and each stroke's height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "arrow_step": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "How much narrower each of the arrow's three strokes is than the one above it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "arrow_inset": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "The arrow's left edge, in from the box's right edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "light": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A light's radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "light_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A light's outline.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "light_drop": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "How far below the middle of its row a light sits.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "clip_lit": {
+        "$type": "dimension",
+        "$value": { "value": 9.75, "unit": "px" },
+        "$description": "A meter's clip light while lit: a filled square, on a side.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "clip_ring": {
+        "$type": "dimension",
+        "$value": { "value": 4.25, "unit": "px" },
+        "$description": "A meter's clip light while unlit: a ring, its radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "clip_ring_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "That ring's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "meter_width": {
+        "$type": "dimension",
+        "$value": { "value": 9.75, "unit": "px" },
+        "$description": "A mono meter's bar, across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "meter_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The room above and below a meter's bar in its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "meter_channel": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A stereo meter's bar for one channel, across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "meter_channel_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The room between a stereo meter's two bars.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "peak_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A meter's peak hold line: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "zero_line": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A scope's zero line, and an XY scope's cross at 0.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "plot_inset": {
+        "$description": "A shape preview's box in its cell: in from each side, and down from the top. Its bottom is as far above the caption as a side.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "A shape preview's box in its cell: in from each side, and down from the top. Its bottom is as far above the caption as a side.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3.75, "unit": "px" },
+          "$description": "A shape preview's box in its cell: in from each side, and down from the top. Its bottom is as far above the caption as a side.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "preview_inset": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The room between a shape preview's box and its line, at each end.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "exposed_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "The exposed mark, in from the cell's top left corner.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "dot_inset": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A modulation dot in a cell's top right corner, in from it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "toggle_dot_away": {
+        "$type": "dimension",
+        "$value": { "value": 4.25, "unit": "px" },
+        "$description": "A toggle's modulation dot, right of its track.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "knob_dot_below": {
+        "$type": "dimension",
+        "$value": { "value": 0.5, "unit": "px" },
+        "$description": "A knob's modulation dot, below its ring.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "bar_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A fader's or a range's modulation bar, across: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "live_line": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The line at a range handle's live value.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "live_line_across": {
+        "$description": "How long that line is, across a vertical and a horizontal track.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 12.25, "unit": "px" },
+          "$description": "How long that line is, across a vertical and a horizontal track.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 9.75, "unit": "px" },
+          "$description": "How long that line is, across a vertical and a horizontal track.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "fader_overhang": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "How far a horizontal fader draws above its second row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "xy_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The room above an XY pad's square, and under it before its bars.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_inset": {
+        "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.25, "unit": "px" },
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "button_inset": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "A button's body, in from each edge of its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "toggle_inset": {
+        "$description": "A toggle's track in its cell: in from the left, and down from the top.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8.5, "unit": "px" },
+          "$description": "A toggle's track in its cell: in from the left, and down from the top.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.25, "unit": "px" },
+          "$description": "A toggle's track in its cell: in from the left, and down from the top.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "toggle_track": {
+        "$description": "A toggle's track: wide and high. Its knob is centred on half its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 27, "unit": "px" },
+          "$description": "A toggle's track: wide and high. Its knob is centred on half its height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 13.5, "unit": "px" },
+          "$description": "A toggle's track: wide and high. Its knob is centred on half its height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "radio_inset": {
+        "$type": "dimension",
+        "$value": { "value": 7.25, "unit": "px" },
+        "$description": "A radio's dots, in from the cell's left edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "segment_inset": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "A segmented control's segments, in from each side of the cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "segment_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The room between two segments, and under them.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "focus_round": {
+        "$description": "The focus ring's room around a toggle's track and a button's body, and its corner radius.",
+        "gap": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "The room between the control and the ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": { "value": 9.75, "unit": "px" },
+          "$description": "The ring's corner radius.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "radius"
+            }
+          }
+        }
+      },
+      "focus_box": {
+        "$description": "The focus ring's room around a number's or a select's box and a segmented control's segments, and its corner radius.",
+        "gap": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "The room between the control and the ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The ring's corner radius.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "radius"
+            }
+          }
+        }
+      },
+      "focus_plain": {
+        "$description": "The focus ring's room around the radios or a display, and its corner radius, which a fader's, a range's, and an XY pad's ring share round what each draws.",
+        "gap": {
+          "$type": "dimension",
+          "$value": { "value": 1.25, "unit": "px" },
+          "$description": "The room between the control and the ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The ring's corner radius.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "radius"
+            }
+          }
+        }
+      },
+      "pad_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "The corner radius of an XY pad's square.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "display_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "The corner radius of a display's box: a scope, a level history, a readout, a shape preview.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "segment_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "The corner radius of a segmented control's segment.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "box_radius": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The corner radius of a number's and a select's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "toggle_radius": {
+        "$type": "dimension",
+        "$value": { "value": 6.75, "unit": "px" },
+        "$description": "The corner radius of a toggle's track.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "button_radius": {
+        "$type": "dimension",
+        "$value": { "value": 7.25, "unit": "px" },
+        "$description": "The corner radius of a button's body.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "meter_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The corner radius of a meter's track and bar.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "clip_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The corner radius of a meter's clip light.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "veil_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The corner radius of the veil over a control out of use.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "arrow_radius": {
+        "$type": "dimension",
+        "$value": { "value": 0.5, "unit": "px" },
+        "$description": "The corner radius of a select's arrow strokes.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "exposed_side": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The side of the mark on a control exposed on a sub-patch's surface.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "exposed_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "That mark's corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "preview_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a shape preview's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "xy_bar_away": {
+        "$type": "dimension",
+        "$value": { "value": 4.25, "unit": "px" },
+        "$description": "How far an XY pad's modulation bars sit outside its square.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "range_across": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A horizontal range's track centre, below the top of its second row: room for a bar above and below the handles.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "range_bar_away": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far a horizontal range's bars sit from its track.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "fader_across": {
+        "$type": "dimension",
+        "$value": { "value": 3.75, "unit": "px" },
+        "$description": "A horizontal fader's track centre, below the top of its second row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "fader_bar_away": {
+        "$type": "dimension",
+        "$value": { "value": 9.75, "unit": "px" },
+        "$description": "How far a fader's modulation bar sits from the centre of its track: clear of the handle.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "clock_mark": {
+      "$description": "The clock mark on an input that follows the transport.",
+      "long": {
+        "$type": "dimension",
+        "$value": { "value": 3.5, "unit": "px" },
+        "$description": "The long hand, up from the centre.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "short": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The short hand, right from the centre.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "hand": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The hands' width: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "space": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "How far an input's label moves along its row to make room for the mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "detail": {
+      "$description": "The zoom edges of what a tile draws, as sizes on screen.",
+      "full": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "Port labels at least this on screen: the Full step.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "reduced": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "Port labels at least this on screen: the Reduced step. Under it, the header-and-jacks step.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "title": {
+        "$type": "dimension",
+        "$value": { "value": 6.5, "unit": "px" },
+        "$description": "A header's title is drawn as text while it is at least this on screen, and as a bar below, at every step.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A header's icon is drawn while it is at least this across on screen, at every step.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "header_pad": {
+      "$type": "dimension",
+      "$value": { "value": 7, "unit": "px" },
+      "$description": "The room between a tile's left and right edges and its header's parts.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "header_icon_gap": {
+      "$type": "dimension",
+      "$value": { "value": 4, "unit": "px" },
+      "$description": "The room between a header's icon and the module name.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "tile": {
+      "$description": "The tile's grid, rows, and body (visual-system.md, Module anatomy).",
+      "grid": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "The snap grid and the panel's unit.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "header": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The header's height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 26, "unit": "px" },
+        "$description": "A port row's height: the port's pointer target.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "port row", "at_least": 26 }
+          }
+        }
+      },
+      "panel_top": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room between the last port row and the panel.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "The room under the panel, and under the last port row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The tile's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The tile's edge: a mark, since it outlines the handle.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "shadow": {
+        "$description": "The shadow under a tile.",
+        "colour": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.3490, "hex": "#000000" },
+          "$description": "Its colour.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "shade",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+            }
+          }
+        },
+        "offset_x": {
+          "$type": "dimension",
+          "$value": { "value": 0, "unit": "px" },
+          "$description": "How far it falls right.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "offset_y": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "How far it falls down.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "blur": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "Its blur.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
+    "text": {
+      "$description": "The text on a tile, at 100% zoom.",
+      "title": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "The module name, `CONTROL`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "text size", "at_least": 11 }
+          }
+        }
+      },
+      "label": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "Port labels, knob labels and values, face readouts, `SMALL`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "text size", "at_least": 11 }
+          }
+        }
+      },
+      "label_weight": {
+        "$type": "fontWeight",
+        "$value": 500,
+        "$description": "A port label's weight.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "weight"
+          }
+        }
+      },
+      "badge": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "The header's badges (POLY) and the assignment count, `SMALL`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "text size", "at_least": 11 }
+          }
+        }
+      },
+      "badge_weight": {
+        "$type": "fontWeight",
+        "$value": 500,
+        "$description": "A badge's weight.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "weight"
+          }
+        }
+      }
+    },
+    "row_hover": {
+      "$description": "The hover outline round a port's row.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its width: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Its corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      }
+    },
+    "row_focus_radius": {
+      "$type": "dimension",
+      "$value": { "value": 3, "unit": "px" },
+      "$description": "The corner radius of the focus ring round a port's row.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "radius"
+        }
+      }
+    },
+    "label_inset": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The room between the inner edge of a port row's focus ring and its label's start (visual-system.md, Jacks).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "badge": {
+      "$description": "The assignment count badge above an output.",
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "Its height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room either side of its number.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between it and the jack below it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "cable": {
+      "$description": "A cable's width at 100% zoom, and the least it is drawn on screen.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 2.4, "unit": "px" },
+        "$description": "A mono cable's width at 100% zoom.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "min": {
+        "$type": "dimension",
+        "$value": { "value": 1.2, "unit": "px" },
+        "$description": "The least a mono cable is drawn on screen, at any zoom.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "select": {
+      "$description": "The list a select opens over the canvas, in screen pixels.",
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "One row's height: a pointer target.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 124, "unit": "px" },
+        "$description": "The list's least width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The list's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The list's border: it only separates.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "highlight_radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The highlighted row's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "bar_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The scroll bar's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      }
+    },
+    "typed_field": {
+      "$description": "The field that types a value on a control, in screen pixels.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 110, "unit": "px" },
+        "$description": "Its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "Its height: a pointer target.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room inside it, left and right of its text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Its text's size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Its corners, and its reason box's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "Its border, and its reason box's: it only separates.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "warning_border": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Its border while the text is bad: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "modulation": {
+      "$description": "The outlines that pick out a modulation line's ends.",
+      "pin_ring": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring round a pinned badge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "end_outline": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The outline round a line's sources and targets.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "hover": {
+      "$description": "The hover text box over the canvas, in screen pixels at any zoom.",
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Its text's size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "max_width": {
+        "$type": "dimension",
+        "$value": { "value": 260, "unit": "px" },
+        "$description": "The widest it gets, padding included.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room inside it around its text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between it and what it describes, and between it and the canvas's edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "line_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between its lines.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Its corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "Its border: it only separates.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      }
+    },
+    "map": {
+      "$description": "The patch map's panel and its miniature.",
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The panel's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The panel's border.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "tile_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A miniature tile's corners.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "tile_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A miniature tile's edge: it separates the tile from the well.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "loop_mark": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The mark on a module in a feedback loop, on a side.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "view_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The border of the box that shows the canvas's view.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "A line between two modules.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "stereo_line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A line that carries stereo.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dash": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A modulation line's dash.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "off_dash": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A turned-off modulation line's dot.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "line_height": {
+        "$type": "number",
+        "$value": 1.1,
+        "$description": "The line height of a miniature tile's name, as a multiple of its size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      }
+    }
+  },
+  "chrome": {
+    "$description": "The window's palette and the focus ring.",
+    "panel_fill": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1333, 0.1412, 0.1647], "alpha": 1.0000, "hex": "#22242a" },
+      "$description": "The fill of the window's panels.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 38.0, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9020, 0.9098, 0.9333], "alpha": 1.0000, "hex": "#e6e8ee" },
+      "$description": "Body text on the panels.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 8.85 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+        }
+      }
+    },
+    "quiet": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.6588, 0.6902, 0.7490], "alpha": 1.0000, "hex": "#a8b0bf" },
+      "$description": "Quiet text: details, IDs, a closed tab's title, a field's edge.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }],
+          "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "accent": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+      "$description": "Links, a highlighted row's outline, a switch that is on.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "mark 3:1", "contrast": 7.65 }],
+          "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+        }
+      }
+    },
+    "raised": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.2235, 0.2392, 0.2824], "alpha": 1.0000, "hex": "#393d48" },
+      "$description": "A raised fill: open tabs, cards, dialogs, hover text.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "surface",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 26.4, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4078, 0.4314, 0.5020], "alpha": 1.0000, "hex": "#686e80" },
+      "$description": "The rules between parts of the window, on the panel: a mark, at least 3:1 on the panel and on the canvas beside it.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "mark 3:1", "contrast": 3.05 }, { "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 3.28 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 5.8, "vision": "tritanopia" }
+        }
+      }
+    },
+    "raised_edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5137, 0.5373, 0.6118], "alpha": 1.0000, "hex": "#83899c" },
+      "$description": "A rule on a raised fill, such as a dialog's: a mark, at least 3:1 on the raised fill.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "chrome.raised", "floor": "mark 3:1", "contrast": 3.11 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 5.2, "vision": "tritanopia" }
+        }
+      }
+    },
+    "slider_track": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.2706, 0.2902, 0.3490], "alpha": 1.0000, "hex": "#454a59" },
+      "$description": "A slider's track: it only shows the range, so it is quiet, at 1.76:1 on the panel, and the amber fill and thumb carry the value at 3:1 or more against it (Brylie, 2026-11-27).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 20.6, "vision": "tritanopia" }
+        }
+      }
+    },
+    "error_text": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9216, 0.4196, 0.4196], "alpha": 1.0000, "hex": "#eb6b6b" },
+      "$description": "A warning's and an error's text in the status bar, which their words and weights tell apart, and a refused field's outline.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "text",
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 5.06 }],
+          "nearest_role": { "role": "roles.warning", "delta_e": 9.6, "vision": "protanopia" }
+        }
+      }
+    },
+    "scrim": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.4000, "hex": "#000000" },
+      "$description": "The wash over the window behind a dialog.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "shade",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+        }
+      }
+    },
+    "help_scrim": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.5490, "hex": "#000000" },
+      "$description": "Help's darker backdrop.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "shade",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+        }
+      }
+    },
+    "text_selection": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.4784, 0.3333, 0.1255], "alpha": 1.0000, "hex": "#7a5520" },
+      "$description": "The fill behind selected text, and behind an inspector row lit as a drop target.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "fill",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.warning", "delta_e": 17.9, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "card_alpha": {
+      "$type": "number",
+      "$value": 0.5,
+      "$description": "The opacity of a modulation card's fill and border.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "menu_shadow": {
+      "$description": "The shadow under a menu.",
+      "colour": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.3490, "hex": "#000000" },
+        "$description": "Its colour.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "shade",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+          }
+        }
+      },
+      "offset_x": {
+        "$type": "dimension",
+        "$value": { "value": 0, "unit": "px" },
+        "$description": "How far it falls right.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "offset_y": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far it falls down.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "blur": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Its blur.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "focus": {
+      "$description": "The focus ring, on the panels and on the canvas.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The ring's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "focus width", "at_least": 2 }
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between the ring and what it marks.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing",
+            "floor": { "name": "focus gap", "at_least": 2 }
+          }
+        }
+      }
+    },
+    "bars": {
+      "$description": "The heights of the window's bars.",
+      "toolbar": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The toolbar.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "breadcrumb": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The breadcrumb inside a sub-patch; at the top level it takes no height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "stats": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The stats bar.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "right_tabs": {
+        "$type": "dimension",
+        "$value": { "value": 37, "unit": "px" },
+        "$description": "The right column's row of tabs.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "right_column": {
+      "$type": "dimension",
+      "$value": { "value": 280, "unit": "px" },
+      "$description": "The width of the right column: the inspector, matrix, and outline.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "window": {
+      "$description": "The window's minimum size, at which the whole toolbar fits.",
+      "min_width": {
+        "$type": "dimension",
+        "$value": { "value": 1200, "unit": "px" },
+        "$description": "The floor of the window's least width. The app measures the toolbar's widest set of buttons, inside a sub-patch, beside the title at its least, and takes the larger: system fonts differ.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "min_height": {
+        "$type": "dimension",
+        "$value": { "value": 300, "unit": "px" },
+        "$description": "The lowest the window gets: the toolbar, the breadcrumb, the stats bar, and some canvas.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "title_min": {
+        "$type": "dimension",
+        "$value": { "value": 120, "unit": "px" },
+        "$description": "The least room the patch name keeps in the toolbar; a longer name is cut.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "space": {
+      "$description": "The spacing scale: the room between parts and inside them.",
+      "hair": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "One pixel: the room between rows of buttons that touch.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "tight": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between lines of one item.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "small": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Between parts of one row or one group.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The usual room between items.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between groups in a column, and a row's side padding.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "group": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "Between sections of a panel, and a panel's own padding.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "section": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "Inside a dialog.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "radius": {
+      "$description": "The corner radii.",
+      "overlay": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A dialog's box, and the app's hover text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "button": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A filled button role.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "plain": {
+        "$type": "dimension",
+        "$value": { "value": 0, "unit": "px" },
+        "$description": "A plain button: none.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "menu": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A menu's box, and a floating panel's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "menu_item": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "A menu item.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "field": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A text field and a select.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "browser_field": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A browser's search or Author field.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "tag": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A Your patches tag.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "tab": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A right-column tab and an Outline row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "card": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "A modulation card.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "An inspector row lit as a drop target, and a highlighted row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      }
+    },
+    "rule": {
+      "$type": "dimension",
+      "$value": { "value": 1, "unit": "px" },
+      "$description": "The width of a rule between parts of the window, a menu's or a floating panel's border, a tab's and a tag's outline.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "rule"
+        }
+      }
+    },
+    "button": {
+      "$description": "A button's padding and the room between buttons.",
+      "padding_y": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room above and below its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "padding_x": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room at the sides of its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "spacing": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between buttons side by side: at least the focus ring's reach plus a margin, so a ring never covers a neighbour.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "field": {
+      "$description": "A text field's metrics.",
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its border: a mark, since it is the field's only boundary.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "invalid": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The outline of a field whose text is refused: twice the border, so it reads without colour.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room inside it around its text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "caret_margin": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far inside its box its caret stays when its text slides.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "check": {
+      "$description": "A check box's metrics.",
+      "size": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The box's size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between the box and its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "An off box's edge: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The box's corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "stroke": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The check mark's stroke.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "radio": {
+      "$description": "A radio's metrics.",
+      "size": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The round mark's size.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between the mark and its label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The mark's ring: a mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot inside a chosen radio's mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "spacing": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between the radios of a group: more than two focus rings, so no ring touches a neighbour's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "indent": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "How far a part that belongs to a radio sits in from its mark, so it lines up with the radio's label: the mark and the gap.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "slider": {
+      "$description": "A slider's sizes.",
+      "thumb": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The round thumb.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "target": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The element's height: its pointer target, at least 24 px.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "track": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The track's thickness.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "ghost": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The ghost mark where a value is heading.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "ghost_border": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ghost mark's ring.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "scroll": {
+      "$description": "A scroll container's bar.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The thumb's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between the thumb and the container's edges.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The thumb's corner radius: half its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "min_thumb": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The shortest the thumb gets, so a pointer can grab it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "spare": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room past the focus ring that a focus move leaves in view.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "select": {
+      "$description": "A select's box and its open list.",
+      "border": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The box's and the list's border.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "padding_x": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room at the sides of the box's label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "padding_y": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room above and below the box's label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The mark that says it opens, and the chosen option's tick.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between a label and its mark.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row_padding_x": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room at the sides of an option's row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row_padding_y": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room above and below an option's label.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "hint": {
+      "$description": "The app's hover text box.",
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room inside it around its text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "max_width": {
+        "$type": "dimension",
+        "$value": { "value": 480, "unit": "px" },
+        "$description": "The widest it gets before its text wraps.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The least room between it and each edge of the window.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "panels": {
+      "$description": "The fixed sizes of the window's dialogs and panels.",
+      "help_width": {
+        "$type": "dimension",
+        "$value": { "value": 720, "unit": "px" },
+        "$description": "Help's widest box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "question_width": {
+        "$type": "dimension",
+        "$value": { "value": 460, "unit": "px" },
+        "$description": "The question's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "chooser_width": {
+        "$type": "dimension",
+        "$value": { "value": 560, "unit": "px" },
+        "$description": "The licence chooser's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "chooser_height": {
+        "$type": "dimension",
+        "$value": { "value": 720, "unit": "px" },
+        "$description": "The licence chooser's tallest box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "settings_width": {
+        "$type": "dimension",
+        "$value": { "value": 560, "unit": "px" },
+        "$description": "Preferences' box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "settings_height": {
+        "$type": "dimension",
+        "$value": { "value": 720, "unit": "px" },
+        "$description": "Preferences' tallest box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "settings_label": {
+        "$type": "dimension",
+        "$value": { "value": 100, "unit": "px" },
+        "$description": "Preferences' labels' column.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "patches_width": {
+        "$type": "dimension",
+        "$value": { "value": 720, "unit": "px" },
+        "$description": "Your patches' box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "patches_author": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "Your patches' Author field.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "patches_row": {
+        "$type": "dimension",
+        "$value": { "value": 46, "unit": "px" },
+        "$description": "One row of Your patches' list: its name and the line under it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "browser_width": {
+        "$type": "dimension",
+        "$value": { "value": 340, "unit": "px" },
+        "$description": "The module browser's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "browser_row": {
+        "$type": "dimension",
+        "$value": { "value": 26, "unit": "px" },
+        "$description": "One row of the module browser's list.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "browser_input": {
+        "$type": "dimension",
+        "$value": { "value": 30, "unit": "px" },
+        "$description": "The module browser's search field.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "browser_description": {
+        "$type": "dimension",
+        "$value": { "value": 64, "unit": "px" },
+        "$description": "The room for the highlighted module's description.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "browser_menu": {
+        "$type": "dimension",
+        "$value": { "value": 140, "unit": "px" },
+        "$description": "The module browser's row menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "recent_width": {
+        "$type": "dimension",
+        "$value": { "value": 280, "unit": "px" },
+        "$description": "The Recent list.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "tile_menu_width": {
+        "$type": "dimension",
+        "$value": { "value": 208, "unit": "px" },
+        "$description": "A tile's menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "cable_menu_width": {
+        "$type": "dimension",
+        "$value": { "value": 270, "unit": "px" },
+        "$description": "The cable picker.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "cable_menu_height": {
+        "$type": "dimension",
+        "$value": { "value": 350, "unit": "px" },
+        "$description": "The cable picker's tallest box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "probe_menu_width": {
+        "$type": "dimension",
+        "$value": { "value": 140, "unit": "px" },
+        "$description": "The probe menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "menu_item": {
+        "$type": "dimension",
+        "$value": { "value": 26, "unit": "px" },
+        "$description": "One item of the probe menu.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "probe_gap_cells": {
+        "$type": "number",
+        "$value": 3,
+        "$description": "How far, in canvas grid cells, the probe menu opens from the port's tile.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "probe_step_cells": {
+        "$type": "number",
+        "$value": 2,
+        "$description": "How far, in canvas grid cells, a second probe menu steps from the first.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "value_field": {
+        "$type": "dimension",
+        "$value": { "value": 84, "unit": "px" },
+        "$description": "The inspector's typed value field.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "range_field": {
+        "$type": "dimension",
+        "$value": { "value": 72, "unit": "px" },
+        "$description": "The inspector's MIDI range fields.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "midi_select": {
+        "$type": "dimension",
+        "$value": { "value": 120, "unit": "px" },
+        "$description": "The inspector's MIDI encoding select.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "range_select": {
+        "$type": "dimension",
+        "$value": { "value": 96, "unit": "px" },
+        "$description": "The inspector's MIDI range mode select.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "depth_text": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "A modulation card's depth text in the inspector.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "matrix_depth_text": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "A modulation card's depth text in the matrix.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "toolbar": {
+      "$description": "The toolbar's room.",
+      "padding_y": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Above and below its row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "padding_x": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "At its ends.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "group_gap": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "Between its groups of buttons: wider than inside a group.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "stats": {
+      "$description": "The stats bar's room.",
+      "padding_y": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Above and below its row.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "padding_x": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "At its ends.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "spacing": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "Between its items.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "audio_gap": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Between the audio item's parts.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "dialog": {
+      "$description": "A dialog's room.",
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 30, "unit": "px" },
+        "$description": "The least room between a dialog and the window's edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "help_padding": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "Inside help's box.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    }
+  },
+  "buttons": {
+    "$description": "The button roles.",
+    "primary": {
+      "$description": "The one main action of a view, or a mode that is on.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9608, 0.6510, 0.1373], "alpha": 1.0000, "hex": "#f5a623" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 0.0, "vision": "normal" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.primary.normal.fill", "floor": "text 4.5:1", "contrast": 8.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9765, 0.7843, 0.4627], "alpha": 1.0000, "hex": "#f9c876" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_on", "delta_e": 7.3, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.primary.hovered.fill", "floor": "text 4.5:1", "contrast": 10.87 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8627, 0.5529, 0.0392], "alpha": 1.0000, "hex": "#dc8d0a" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.value", "delta_e": 9.1, "vision": "tritanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1020, 0.0000], "alpha": 1.0000, "hex": "#2a1a00" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.primary.pressed.fill", "floor": "text 4.5:1", "contrast": 6.31 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 36.9, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.3608, 0.2902, 0.1804], "alpha": 1.0000, "hex": "#5c4a2e" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 14.7, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8039, 0.7412, 0.6196], "alpha": 1.0000, "hex": "#cdbd9e" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_on", "delta_e": 11.8, "vision": "deuteranopia" }
+            }
+          }
+        }
+      }
+    },
+    "secondary": {
+      "$description": "Every other button.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5098, 0.5529], "alpha": 1.0000, "hex": "#7f828d" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 2.1, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.secondary.normal.fill", "floor": "text 4.5:1", "contrast": 5.03 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.5804, 0.5922, 0.6275], "alpha": 1.0000, "hex": "#9497a0" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 10.2, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.secondary.hovered.fill", "floor": "text 4.5:1", "contrast": 6.61 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4235, 0.4353, 0.4784], "alpha": 1.0000, "hex": "#6c6f7a" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 5.3, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.secondary.pressed.fill", "floor": "text 4.5:1", "contrast": 4.51 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.2431, 0.2549, 0.2941], "alpha": 1.0000, "hex": "#3e414b" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 24.6, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.6824, 0.6941, 0.7333], "alpha": 1.0000, "hex": "#aeb1bb" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.assignment", "delta_e": 16.5, "vision": "deuteranopia" }
+            }
+          }
+        }
+      }
+    },
+    "danger": {
+      "$description": "Panic.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8784, 0.3098, 0.3098], "alpha": 1.0000, "hex": "#e04f4f" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 0.0, "vision": "normal" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.danger.normal.fill", "floor": "text 4.5:1", "contrast": 4.96 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9059, 0.4549, 0.4549], "alpha": 1.0000, "hex": "#e77474" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.pitch", "delta_e": 5.5, "vision": "tritanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0549, 0.0627], "alpha": 1.0000, "hex": "#0e0e10" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.danger.hovered.fill", "floor": "text 4.5:1", "contrast": 6.56 }],
+              "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.8314, 0.1451, 0.1451], "alpha": 1.0000, "hex": "#d42525" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 15.4, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9490, 0.9529, 0.9647], "alpha": 1.0000, "hex": "#f2f3f6" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.danger.pressed.fill", "floor": "text 4.5:1", "contrast": 4.63 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 1.0, "vision": "deuteranopia" }
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.3529, 0.2039, 0.2039], "alpha": 1.0000, "hex": "#5a3434" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 26.5, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.7882, 0.6706, 0.6706], "alpha": 1.0000, "hex": "#c9abab" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.gate", "delta_e": 16.7, "vision": "tritanopia" }
+            }
+          }
+        }
+      }
+    },
+    "plain": {
+      "$description": "Small inline actions.",
+      "normal": {
+        "$description": "Neither hovered nor pressed, and turned on.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.0000, "hex": "#000000" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9020, 0.9098, 0.9333], "alpha": 1.0000, "hex": "#e6e8ee" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 12.66 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+            }
+          }
+        }
+      },
+      "hovered": {
+        "$description": "The pointer is over it.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.2510, 0.2667, 0.3098], "alpha": 1.0000, "hex": "#40444f" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 23.4, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9020, 0.9098, 0.9333], "alpha": 1.0000, "hex": "#e6e8ee" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.plain.hovered.fill", "floor": "text 4.5:1", "contrast": 7.94 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+            }
+          }
+        }
+      },
+      "pressed": {
+        "$description": "A press on it is held.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.3137, 0.3333, 0.4157], "alpha": 1.0000, "hex": "#50556a" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "fill",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 15.8, "vision": "tritanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.9020, 0.9098, 0.9333], "alpha": 1.0000, "hex": "#e6e8ee" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "text",
+              "checked_on": [{ "surface": "buttons.plain.pressed.fill", "floor": "text 4.5:1", "contrast": 6.02 }],
+              "nearest_role": { "role": "roles.selection", "delta_e": 4.8, "vision": "tritanopia" }
+            }
+          }
+        }
+      },
+      "off": {
+        "$description": "Turned off.",
+        "fill": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.0000, 0.0000, 0.0000], "alpha": 0.0000, "hex": "#000000" },
+          "$description": "The fill inside the button. Clear when the state has none.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.warning", "delta_e": 50.0, "vision": "protanopia" }
+            }
+          }
+        },
+        "text": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.5569, 0.5725, 0.6118], "alpha": 1.0000, "hex": "#8e929c" },
+          "$description": "The colour of its label.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "colour",
+              "use": "inactive",
+              "checked_on": [],
+              "nearest_role": { "role": "roles.light_off", "delta_e": 8.2, "vision": "protanopia" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "swatches": {
+    "$description": "The user colours of FR-CANVAS-07.",
+    "base": {
+      "$description": "The eight colours, by name.",
+      "red": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3843, 0.1333, 0.1725], "alpha": 1.0000, "hex": "#62222c" },
+        "$description": "Red.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 31.3, "vision": "protanopia" }
+          }
+        }
+      },
+      "slate": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.1961, 0.2706, 0.3255], "alpha": 1.0000, "hex": "#324553" },
+        "$description": "Slate.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 23.6, "vision": "protanopia" }
+          }
+        }
+      },
+      "blue": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2196, 0.3451, 0.6235], "alpha": 1.0000, "hex": "#38589f" },
+        "$description": "Blue.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.assignment", "delta_e": 18.4, "vision": "protanopia" }
+          }
+        }
+      },
+      "violet": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2745, 0.1922, 0.4471], "alpha": 1.0000, "hex": "#463172" },
+        "$description": "Violet.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 27.4, "vision": "tritanopia" }
+          }
+        }
+      },
+      "brown": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3843, 0.2588, 0.1333], "alpha": 1.0000, "hex": "#624222" },
+        "$description": "Brown.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 17.9, "vision": "protanopia" }
+          }
+        }
+      },
+      "olive": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4431, 0.4157, 0.1569], "alpha": 1.0000, "hex": "#716a28" },
+        "$description": "Olive.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 13.7, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "green": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.1647, 0.4745, 0.2784], "alpha": 1.0000, "hex": "#2a7947" },
+        "$description": "Green.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 6.8, "vision": "protanopia" }
+          }
+        }
+      },
+      "grey": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3765, 0.4000, 0.4627], "alpha": 1.0000, "hex": "#606676" },
+        "$description": "Grey.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "swatch",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 9.1, "vision": "tritanopia" }
+          }
+        }
+      }
+    },
+    "tint_mix": {
+      "$type": "number",
+      "$value": 0.5,
+      "$description": "How far a tint mixes its colour toward white.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    }
+  },
+  "type_scale": {
+    "$description": "The app's text sizes.",
+    "small": {
+      "$type": "dimension",
+      "$value": { "value": 11, "unit": "px" },
+      "$description": "Table cells, row details, captions.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "body": {
+      "$type": "dimension",
+      "$value": { "value": 12, "unit": "px" },
+      "$description": "Running text, hover text, the status bar.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "control": {
+      "$type": "dimension",
+      "$value": { "value": 13, "unit": "px" },
+      "$description": "Buttons, fields, pick lists, toggles, checkboxes.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "heading": {
+      "$type": "dimension",
+      "$value": { "value": 15, "unit": "px" },
+      "$description": "Section headings, the patch name.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "title": {
+      "$type": "dimension",
+      "$value": { "value": 18, "unit": "px" },
+      "$description": "Help and dialog titles.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "switch": {
+      "$type": "dimension",
+      "$value": { "value": 14, "unit": "px" },
+      "$description": "The marker of a toggle, checkbox, or radio button.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size",
+          "floor": { "name": "text size", "at_least": 11 }
+        }
+      }
+    },
+    "line_height": {
+      "$type": "number",
+      "$value": 1.3,
+      "$description": "The line height, as a multiple of the text size.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    }
+  },
+  "faces": {
+    "$description": "The faces' tokens.",
+    "well": {
+      "$description": "The well a face draws in: its corner and the room inside it.",
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Its corner radius.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "radius"
+          }
+        }
+      },
+      "padding": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between its edge and its text.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "handle": {
+      "$description": "A face's handle.",
+      "size": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Its side.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "target": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of the square round its centre that takes a press: at least 24 px (WCAG 2.2, SC 2.5.8).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "handle target", "at_least": 24 }
+          }
+        }
+      }
+    },
+    "focus_inset": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "How far a focused face's ring sits inside its area, at its outer edge, so it never covers a port row or a control.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "curve": {
+      "$description": "A response curve's line.",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "focus_width": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "Its width while the face has focus, for the response its handle sits on, and for a response whose output's row has focus or the pointer.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "cutoff_line": {
+      "$description": "The orange line through a handle at its frequency, the face's height (G9).",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dash": {
+        "$description": "Its dash and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "Its dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "Its dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
+    "band_alpha": {
+      "$type": "number",
+      "$value": 0.22,
+      "$description": "The opacity of the pink band that shows how far inputs and assignments move a frequency now (G11).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "ratio"
+        }
+      }
+    },
+    "band_edge": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "The width of the line at each end of the band, in the full assignment colour, which makes the band's reach a mark of 3:1 or more on the well where its fill alone is not.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "grid": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.1804, 0.2000, 0.2314], "alpha": 1.0000, "hex": "#2e333b" },
+      "$description": "The octave grid: decoration (G12).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "decoration",
+          "checked_on": [],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 31.2, "vision": "deuteranopia" }
+        }
+      }
+    },
+    "grid_width": {
+      "$type": "dimension",
+      "$value": { "value": 1, "unit": "px" },
+      "$description": "The grid's line width.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "rule"
+        }
+      }
+    },
+    "now": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.9333, 0.9412, 0.9490], "alpha": 1.0000, "hex": "#eef0f2" },
+      "$description": "What is happening now inside a face: a playhead, a hand, a live point (G15). Never an outline: white edges mean selection.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 13.44 }],
+          "nearest_role": { "role": "roles.selection", "delta_e": 2.1, "vision": "protanopia" }
+        }
+      }
+    },
+    "readout_row": {
+      "$type": "dimension",
+      "$value": { "value": 15, "unit": "px" },
+      "$description": "The height of the row of readouts under a response curve (G8).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "line": {
+      "$description": "A number line's axis, dots, arrows, and brackets (G23 to G26).",
+      "axis": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2510, 0.2824], "alpha": 1.0000, "hex": "#3a4048" },
+        "$description": "The axis line's colour: decoration, as the board draws it (G23).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 25.4, "vision": "tritanopia" }
+          }
+        }
+      },
+      "axis_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The axis line's width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "rule"
+          }
+        }
+      },
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A tick's length below the axis: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "tick_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A tick's width: a mark, in `text_dim`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A dot's side, for an input.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "output_dot": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The output's dot: larger, and ringed round its fill, so the result reads apart from the inputs by form, not colour alone (WCAG 2.2, SC 1.4.1; #947 fixes, item 3).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "arrow_width": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "An arrow's width: A solid, B dashed (G24).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arrow_head": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "An arrow head's arm, and the arrow at an axis's end that says a value is past it (G23).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "dash": {
+        "$description": "B's dash and the space after it (G24).",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "B's dash and the space after it (G24).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "B's dash and the space after it (G24).",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "bracket": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "A bracket's height across the axis, for Clamp's limits (G25).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "zone_alpha": {
+        "$type": "number",
+        "$value": 0.18,
+        "$description": "The opacity of Phase Wrap and Fold's 0 to 1 zone (G22).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "guard_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of Divide's guard line at zero, in the warning colour (G25).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "level_one": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The height of a single axis in the plot, from its bottom (0) to its top (1): layout, so a handle sits on it.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "levels_two": {
+        "$description": "The heights of two rulers, input above and output below (G26): layout.",
+        "0": {
+          "$type": "number",
+          "$value": 0.85,
+          "$description": "The heights of two rulers, input above and output below (G26): layout.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.2,
+          "$description": "The heights of two rulers, input above and output below (G26): layout.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "ratio"
+            }
+          }
+        }
+      }
+    },
+    "ring": {
+      "$description": "A phase ring's rings, hands, step marks, fire mark, and lamp (G18 to G21).",
+      "input_width": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The input ring's width (G18).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "output_width": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The output ring's width (G18).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "track": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.1843, 0.3098], "alpha": 1.0000, "hex": "#3a2f4f" },
+        "$description": "The track under each ring: decoration.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 30.8, "vision": "tritanopia" }
+          }
+        }
+      },
+      "hand_width": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "A hand's width: white, what is happening now (G19).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "inner": {
+        "$type": "number",
+        "$value": 0.69,
+        "$description": "The inner ring's radius as a share of the outer's: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "step": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A step's mark on Euclidean Rhythm's ring (G21): layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "step_now": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The step it is on, larger (G21): layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "fire_mark": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The width of Phase Trigger's fire mark at the wrap (G20).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "lamp": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "Phase Trigger's lamp in the ring's middle, its largest radius (G20): layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "lamp_share": {
+        "$type": "number",
+        "$value": 0.4,
+        "$description": "The lamp's radius as its largest share of the ring's inner edge, so at the smallest size it leaves the track, arc, and hand in view: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "step_floor": {
+        "$type": "number",
+        "$value": 1.25,
+        "$description": "How much larger the step it is on is than the other steps, at least, wherever it fits (G21): layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "step_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room left between the step it is on and its neighbours: layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "step_centre": {
+        "$type": "number",
+        "$value": 0.5,
+        "$description": "The centre of the step it is on, as a share of its side: a hit's Gate-yellow centre, a rest's well-coloured one, so the white never hides which it is (WCAG 2.2, SC 1.4.1): layout.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "ratio"
+          }
+        }
+      }
+    },
+    "min": {
+      "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
+      "response_curve": {
+        "$description": "A response curve: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A response curve: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 48, "unit": "px" },
+          "$description": "A response curve: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 48 }
+            }
+          }
+        }
+      },
+      "number_line": {
+        "$description": "A number line: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A number line: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 120 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 32, "unit": "px" },
+          "$description": "A number line: width and height.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size",
+              "floor": { "name": "face size", "at_least": 32 }
+            }
+          }
+        }
+      },
+      "phase_ring_one": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "A phase ring with one ring: across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "face size", "at_least": 48 }
+          }
+        }
+      },
+      "phase_ring_two": {
+        "$type": "dimension",
+        "$value": { "value": 72, "unit": "px" },
+        "$description": "A phase ring with two rings: across.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size",
+            "floor": { "name": "face size", "at_least": 72 }
+          }
+        }
+      }
+    }
+  },
+  "icons": {
+    "$description": "The icons.",
+    "colour": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.7725, 0.7961, 0.8275], "alpha": 1.0000, "hex": "#c5cbd3" },
+      "$description": "The family icons' one colour.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.32 }, { "surface": "chrome.panel_fill", "floor": "mark 3:1", "contrast": 9.50 }],
+          "nearest_role": { "role": "roles.audio", "delta_e": 11.2, "vision": "protanopia" }
+        }
+      }
+    },
+    "stroke": {
+      "$type": "dimension",
+      "$value": { "value": 1.5, "unit": "px" },
+      "$description": "The width of every icon's stroke, in logical pixels at any size.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "stroke",
+          "floor": { "name": "mark width", "at_least": 1.5 }
+        }
+      }
+    },
+    "header": {
+      "$type": "dimension",
+      "$value": { "value": 16, "unit": "px" },
+      "$description": "A family icon on a tile's header, at 100% zoom.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    },
+    "row": {
+      "$type": "dimension",
+      "$value": { "value": 12, "unit": "px" },
+      "$description": "An icon on a row: the module browser, help, the triangles.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "size"
+        }
+      }
+    }
+  }
+}

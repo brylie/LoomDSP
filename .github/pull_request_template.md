@@ -14,3 +14,4 @@ Specification (for features): <!-- link to docs/design/..., and the acceptance c
 - [ ] Audio-thread code does not allocate, lock, or wait (see CONTRIBUTING.md)
 - [ ] New dependencies are permissively licensed (ADR-0006)
 - [ ] Clean room (ADR-0018): no other audio project's source code was read, except to use a dependency accepted under ADR-0006, and no manual text, panel layout, or presets were copied. New modules name their catalogue ID and cite their design references
+- [ ] New modules: the design checklist answers are in the issue and still true (visual-system.md, Checklist for a new module)

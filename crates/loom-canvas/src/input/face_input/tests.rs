@@ -380,15 +380,18 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
 }
 
 /// A focused face's ring, and a focused handle's at either end of its axis,
-/// lie inside the face's area with the outer edge at least 2 px in, at 100%
-/// and at the default zoom, on screen (module-faces.md, Its rings never
-/// cross a neighbour).
+/// are the focus ring's width on screen within 0.1 px and lie inside the
+/// face's area: with the outer edge at least 2 px in at 100% and at the
+/// default zoom, and never past its edge at `MIN_ZOOM`, where the focused
+/// tile still draws at Full (module-faces.md, Its rings never cross a
+/// neighbour; visual-system.md, Selection and focus, On screen at every
+/// zoom).
 #[test]
 fn every_face_ring_lies_inside_the_face() {
     let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
     let selected = BTreeSet::from([1]);
     let area = scene.module(1).unwrap().widget_bounds(0).unwrap();
-    for zoom in [1.0, DARK.default_zoom()] {
+    for zoom in [1.0, DARK.default_zoom(), crate::MIN_ZOOM] {
         for (place, picked) in [
             (MIDDLE, false),
             (
@@ -429,8 +432,25 @@ fn every_face_ring_lies_inside_the_face() {
                 .map(|s| s.rect())
                 .collect();
             assert_eq!(rings.len(), 1, "one ring at {zoom}: {rings:?}");
+            let width = overlay
+                .shapes
+                .iter()
+                .find(|s| s.border() == focus)
+                .map(|s| s.border_width() * zoom)
+                .unwrap();
+            assert!(
+                (width - DARK.chrome.focus.width).abs() <= 0.1,
+                "the ring is {width} px on screen at {zoom}"
+            );
             let [x, y, w, h] = rings[0];
-            let inset = 2.0 / zoom - 1e-4;
+            // 2 px in where the face has room; at `MIN_ZOOM` the face is a
+            // few pixels across, and the ring stays inside it, never past
+            // its edge.
+            let inset = if zoom < DARK.default_zoom() {
+                -1e-4
+            } else {
+                2.0 / zoom - 1e-4
+            };
             assert!(
                 x >= area.x + inset
                     && y >= area.y + inset

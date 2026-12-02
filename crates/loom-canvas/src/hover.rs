@@ -28,7 +28,22 @@ pub enum HoverTarget {
     /// handle's index. Its text is its knob twin's, with the value, as a
     /// knob's (module-faces.md, A face as a focus stop).
     Handle(u32, usize, usize),
+    /// A growable tile's resize grip, by module ID (visual-system.md,
+    /// Module anatomy, the resize grip).
+    Grip(u32),
 }
+
+/// The resize grip's hover text (visual-system.md, Module anatomy, the
+/// resize grip).
+pub const GRIP_TEXT: &str = "Drag to resize.";
+
+/// The resize grip's hover text has no more lines than its one.
+pub(crate) static GRIP_HOVER: crate::scene::HoverText = crate::scene::HoverText {
+    description: String::new(),
+    name: None,
+    note: None,
+    connection: None,
+};
 
 /// Times hover text: it shows once the same target has rested for
 /// [`HOVER_DELAY`], and hides at once when the target changes.

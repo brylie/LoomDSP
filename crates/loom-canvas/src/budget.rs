@@ -23,8 +23,9 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-/// The shared tick: at most 30 pictures a second for a moving face.
-pub const TICK: Duration = Duration::from_micros(33_333);
+/// The shared tick: at most 30 pictures a second for a moving face. The
+/// style definition holds it, so the token export reports this value.
+pub const TICK: Duration = loom_style::limits::FACE_TICK;
 
 /// The slice of each frame the moving faces share. It is set by
 /// measurement (ui-layer.md, section 3, rule 9).

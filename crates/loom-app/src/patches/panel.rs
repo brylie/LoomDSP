@@ -113,7 +113,7 @@ impl App {
             radius: dialog.radius,
             row: crate::style::HIGHLIGHTED_ROW,
             picked: crate::style::RAISED,
-            picked_border: crate::style::EDGE,
+            picked_border: crate::style::PICKED_BORDER,
         };
         let panel = browser.panel(looks);
         view.panel_with(backdrop_panel(), Layer::Overlays, looks.scrim, backdrop);

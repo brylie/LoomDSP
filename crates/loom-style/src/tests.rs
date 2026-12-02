@@ -122,13 +122,38 @@ fn dependencies(crate_dir: &str) -> Vec<String> {
     dependencies_in(&std::fs::read_to_string(&path).expect("a Cargo.toml"))
 }
 
+/// A manifest with its `[dev-dependencies]` table left out: what reaches a
+/// user and the web build.
+fn without_dev_dependencies(manifest: &str) -> String {
+    let mut out = String::new();
+    let mut dev = false;
+    for line in manifest.lines() {
+        if line.trim_start().starts_with('[') {
+            dev = line.contains("dev-dependencies");
+        }
+        if !dev {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 /// `loom-style` depends on `loom-ui-core` alone, so it builds for the web,
-/// and the canvas and the app read it. That `loom-ui` does not depend on it
-/// is checked in `loom-ui`'s own purity test, which a change to `loom-ui`'s
-/// manifest runs (ADR-0051).
+/// and the canvas and the app read it. Its tests may read JSON
+/// (`serde_json`, a dev-dependency, which reaches no user). That `loom-ui`
+/// does not depend on it is checked in `loom-ui`'s own purity test, which a
+/// change to `loom-ui`'s manifest runs (ADR-0051).
 #[test]
 fn the_definition_depends_on_loom_ui_core_alone() {
-    assert_eq!(dependencies("loom-style"), ["loom-ui-core"]);
+    let manifest = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"))
+        .expect("a Cargo.toml");
+    assert_eq!(dependencies_in(&without_dev_dependencies(&manifest)), ["loom-ui-core"]);
+    assert_eq!(
+        dependencies("loom-style"),
+        ["loom-ui-core", "serde_json"],
+        "serde_json for the tests only"
+    );
     assert!(!dependencies("loom-ui-core").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-canvas").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-app").iter().any(|d| d == "loom-style"));
@@ -253,5 +278,51 @@ fn the_icons_meet_three_to_one() {
     ] {
         let ratio = contrast_ratio(colour, ground);
         assert!(ratio >= 3.0, "{what}: {ratio:.2}");
+    }
+}
+
+/// The new-module issue form and the contributor guide each ask every
+/// question of the visual system's checklist for a new module, so a new
+/// module gets the design system by default (visual-system.md, Checklist
+/// for a new module).
+#[test]
+fn the_new_module_checklist_is_in_the_form_and_the_guide() {
+    let form = include_str!("../../../.github/ISSUE_TEMPLATE/module.yml");
+    let guide = include_str!("../../../CONTRIBUTING.md");
+    // The Agreed checklist's order (visual-system.md, Checklist for a new
+    // module), which CONTRIBUTING.md follows too.
+    let questions = [
+        "Its anatomy",
+        "Its face archetype",
+        "Its traits and family",
+        "Its spoken line, written first",
+        "Every handle's keyboard path",
+        "Its reduced-motion form",
+        "Its tokens",
+    ];
+    let mut last = 0;
+    let mut last_in_guide = 0;
+    for question in questions {
+        let in_guide = guide
+            .find(question)
+            .unwrap_or_else(|| panic!("CONTRIBUTING.md asks: {question}"));
+        assert!(
+            in_guide > last_in_guide,
+            "CONTRIBUTING.md asks {question} in the checklist's order"
+        );
+        last_in_guide = in_guide;
+        let label = format!("label: {question}");
+        let at = form
+            .find(&label)
+            .unwrap_or_else(|| panic!("the issue form asks: {question}"));
+        // Each question is its own required field, in the checklist's
+        // order.
+        let field = &form[at..form[at..].find("  - type: ").map_or(form.len(), |end| at + end)];
+        assert!(
+            field.contains("required: true"),
+            "the form requires an answer to: {question}"
+        );
+        assert!(at > last, "the form asks {question} in the checklist's order");
+        last = at;
     }
 }
