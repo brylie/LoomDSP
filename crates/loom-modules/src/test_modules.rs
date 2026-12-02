@@ -13,16 +13,18 @@
 //! - [`LINEAR`], [`LOG`], [`STEPS`], and [`SMOOTH`] are mirrors: one
 //!   parameter each, and one output that writes what the engine gave that
 //!   parameter, so a test can read it.
+//! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
+//!   engine lends a module.
 
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LoomError, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, Polarity, PortDefault, PortIo, PortSpec, ProcessContext, Registry,
-    SignalType, Widget,
+    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
+    LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
+    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget,
 };
 use loom_rt::Smoothed;
 
 /// Every test module.
-pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE];
+pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
 pub static VOICES: ModuleDescriptor = ModuleDescriptor {
@@ -577,3 +579,105 @@ mirror_module!(
 
 #[cfg(test)]
 mod tests;
+
+/// `test.data`: reads the audio in its data slots.
+///
+/// | Slot | Holds |
+/// |---|---|
+/// | `audio` | mono or stereo audio, up to 2 seconds |
+/// | `table` | mono frames of 4 samples |
+/// | `scratch` | mono audio, up to 1 second, never saved |
+///
+/// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
+/// in each slot. A copy on the right channel reads the audio's right channel.
+/// A slot at its default adds silence.
+pub static DATA: ModuleDescriptor = ModuleDescriptor {
+    id: "test.data",
+    version: 1,
+    name: "Test Data",
+    category: "Test",
+    family: loom_core::Family::Sources,
+    description: "Reads its data slots, for tests.",
+    inputs: &[PortSpec {
+        name: "position",
+        label: "Position",
+        description: "Where in the audio to read, from 0 to 1.",
+        signal: SignalType::Modulation,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Span(0.0, 1.0),
+        channels: Channels::PerChannel,
+    }],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        description: "The audio at the position.",
+        signal: SignalType::Audio,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(DataReader)),
+    panel: Panel::EMPTY,
+    displays: &[],
+    data: &[
+        buffer_slot("audio", 2, 2.0, None, true),
+        buffer_slot("table", 1, 2.0, Some(4), true),
+        buffer_slot("scratch", 1, 1.0, None, false),
+    ],
+    roles: &[],
+};
+
+/// A buffer slot of [`DATA`].
+const fn buffer_slot(
+    name: &'static str,
+    channels: usize,
+    max_seconds: f32,
+    frame_length: Option<u32>,
+    saved: bool,
+) -> DataSlotSpec {
+    DataSlotSpec {
+        name,
+        label: name,
+        description: "Audio for a test.",
+        kind: DataKind::Buffer(BufferSpec {
+            channels,
+            max_seconds,
+            frame_length,
+        }),
+        saved,
+        default: DataDefault::Empty,
+    }
+}
+
+/// The module behind [`DATA`]. It has no state, so every copy is alike.
+#[derive(Debug, Clone)]
+struct DataReader;
+
+impl DataReader {
+    const POSITION_IN: usize = DATA.input_index("position").unwrap();
+    const OUT: usize = DATA.output_index("out").unwrap();
+    const SLOTS: [usize; 3] = [
+        DATA.data_index("audio").unwrap(),
+        DATA.data_index("table").unwrap(),
+        DATA.data_index("scratch").unwrap(),
+    ];
+}
+
+impl Module for DataReader {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        for frame in 0..io.frames() {
+            let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
+            let mut sum = 0.0;
+            for slot in Self::SLOTS {
+                if let Some(buffer) = io.buffer(slot) {
+                    let samples = buffer.channel(ctx.channel());
+                    // The last sample is at position 1.
+                    let last = samples.len() - 1;
+                    sum += samples[(position * last as f32).round() as usize];
+                }
+            }
+            io.output(Self::OUT)[frame] = sum;
+        }
+    }
+}

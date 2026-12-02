@@ -155,6 +155,8 @@ pub struct Node {
     pub label: Option<String>,
     /// Current parameter values, one per [`ModuleDescriptor::params`].
     pub params: Vec<f32>,
+    /// Current data, one value per [`ModuleDescriptor::data`] slot.
+    pub(crate) data: Vec<crate::SlotData>,
     /// Engine slot holding the instance. `None` for engine-handled roles.
     pub(crate) slot: Option<usize>,
     /// The selected control range of each parameter, or `None` for one that
@@ -201,11 +203,17 @@ impl Node {
             unknown: None,
             label: None,
             params: descriptor.default_params(),
+            data: vec![crate::SlotData::Empty; descriptor.data.len()],
             slot,
             copy_slots: BTreeMap::new(),
             ranges: descriptor.params.iter().map(ParamSpec::default_range).collect(),
             limits: vec![None; descriptor.params.len()],
         }
+    }
+
+    /// The data in slot `index`, if the module declares one.
+    pub fn data(&self, index: usize) -> Option<&crate::SlotData> {
+        self.data.get(index)
     }
 
     /// The selected control range of parameter `index`, if it offers ranges.

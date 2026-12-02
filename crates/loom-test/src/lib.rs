@@ -155,6 +155,8 @@ pub struct Harness {
     inputs: Vec<Option<Signal>>,
     bundle_inputs: std::collections::BTreeMap<usize, (loom_core::Width, Vec<Signal>)>,
     params: Vec<(usize, f32)>,
+    /// One value per data slot of the module.
+    data: Vec<loom_core::SlotData>,
     midi: Vec<MidiEvent>,
     transport: TransportSettings,
     /// Parameter changes during the render: `(seconds, index, value)`.
@@ -209,6 +211,7 @@ impl Harness {
             inputs: descriptor.inputs.iter().map(|_| None).collect(),
             bundle_inputs: std::collections::BTreeMap::new(),
             params: Vec::new(),
+            data: vec![loom_core::SlotData::Empty; descriptor.data.len()],
             midi: Vec::new(),
             transport: TransportSettings {
                 running: false,
@@ -407,6 +410,18 @@ impl Harness {
     pub fn param(mut self, name: &str, value: f32) -> Self {
         let index = self.param_named(name);
         self.params.push((index, self.descriptor.params[index].clamp(value)));
+        self
+    }
+
+    /// Gives data slot `name` a value, for the whole render. The harness does
+    /// not check that the value fits the slot, as the `Controller` does.
+    #[track_caller]
+    pub fn data(mut self, name: &str, value: loom_core::SlotData) -> Self {
+        let index = self
+            .descriptor
+            .data_index(name)
+            .unwrap_or_else(|| panic!("{}: no data slot `{name}`", self.descriptor.id));
+        self.data[index] = value;
         self
     }
 
@@ -806,6 +821,7 @@ impl Harness {
                     .with_transport(transport_at_frame(&transport, start))
                     .with_voice(self.voice, self.voice_count)
                     .with_channel(self.channel)
+                    .with_data(&self.data)
                     .with_midi_config(&midi_config);
                 let block_normals: Vec<_> = normals.iter().map(|normal| &normal[start..end]).collect();
                 testing::run_bundles_with_normals(
@@ -824,7 +840,8 @@ impl Harness {
                 let ctx = loom_core::ProcessContext::new(self.sample_rate, len, &block_midi)
                     .with_transport(transport_at_frame(&transport, start))
                     .with_voice(self.voice, self.voice_count)
-                    .with_channel(self.channel);
+                    .with_channel(self.channel)
+                    .with_data(&self.data);
                 testing::run_with_context(module, &ctx, &block_inputs, connected, &mut block_outputs);
             }
             start = end;

@@ -111,6 +111,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         next_assignment: 1,
         dirty: false,
         revision: 0,
+        data_revision: 0,
         last_report: CompileReport::default(),
         transport: TransportSettings::default(),
         following_midi_clock: false,
@@ -186,6 +187,8 @@ struct Fresh {
     displays: u8,
     /// Bit `i` set when display value `i` is a trigger.
     triggers: u8,
+    /// One value per data slot, handed to the engine with the module.
+    data: Box<[crate::SlotData]>,
 }
 
 /// Edits the graph and keeps the engine in sync.
@@ -218,6 +221,8 @@ pub struct Controller {
     /// Goes up by one with every structural edit; see
     /// [`Controller::revision`].
     revision: u64,
+    /// Goes up with every data change. See [`Controller::data_revision`].
+    data_revision: u64,
     last_report: CompileReport,
     /// What the engine's transport is set to, as of the last command sent.
     transport: TransportSettings,
@@ -552,6 +557,8 @@ impl Controller {
             module.set_param(index, value);
         }
         node.copy_slots.insert(key, slot);
+        // Every copy reads the same allocations (module-data.md, Copies).
+        let data = node.data.clone().into_boxed_slice();
         (
             slot,
             Fresh {
@@ -559,6 +566,7 @@ impl Controller {
                 id: id.0,
                 displays: 0,
                 triggers: 0,
+                data,
             },
         )
     }
@@ -581,6 +589,7 @@ impl Controller {
                 id: fresh.id,
                 displays: fresh.displays,
                 triggers: fresh.triggers,
+                data: fresh.data,
             })
             .is_ok();
         debug_assert!(pushed, "capacity was checked before sending the module");
@@ -669,6 +678,7 @@ struct CopyPlan {
 mod assignments;
 mod audio;
 mod cables;
+mod data;
 mod displays;
 mod midi;
 mod modules;

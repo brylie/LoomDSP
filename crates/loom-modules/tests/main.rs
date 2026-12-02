@@ -26,6 +26,7 @@ mod midi_learn;
 mod modes;
 mod modulated_choices;
 mod modulation;
+mod module_data;
 mod non_finite;
 mod normals;
 mod output_safety;
