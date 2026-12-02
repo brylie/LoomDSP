@@ -85,6 +85,8 @@ Acceptance criteria:
 - [x] At every phase, exactly one gate is high while enabled, the one at floor(phase × steps), and none while not enabled (test).
 - [x] A count k of n, as Counter's phase, is on step k for n from 2 to 8 (test).
 - [x] A bad phase holds the step, and a held step past the end is the last step (test).
+- [x] Three steps follow each other in a loop through Gate Shaper's `end` and a Counter, each on its exact frame (`steps_follow_each_other_in_a_loop`).
+- [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, until the cycles are built.
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ## Rules

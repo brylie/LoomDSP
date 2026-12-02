@@ -386,6 +386,7 @@ Gate shaper:
 - [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
 - [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).
 - [x] A full queue drops the gate that starts last, and the fall of a dropped gate does nothing (test).
+- [x] `end` drives a loop of steps, each on its exact frame (`steps_follow_each_other_in_a_loop`).
 - [x] The worst burst allocates nothing (test), and its time is measured (benchmark).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 

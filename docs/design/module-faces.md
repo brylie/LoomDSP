@@ -614,8 +614,8 @@ M2.5, for each face it builds:
 | A face's and a handle's ring (accessibility, plan review round 2, 2026-11-30) | Inside the face's area, 2 px in; handles kept a margin in from the edges so their rings fit | A face as a focus stop |
 | If S is silent (accessibility, plan review round 2, 2026-11-30) | A manual pass with VoiceOver and NVDA; if a press is silent, the status node takes `Live::Polite` while it holds a reading | Reading a face's whole state |
 | The WAI-ARIA patterns (architecture, plan review, 2026-11-30) | Each axis is the APG Slider, several handles the Slider (Multi-Thumb) as one Tab stop; the departures are listed with their reasons | A face as a focus stop |
-| Phase Mirror and Phase Warp under reduced motion (navigator, 2026-12-02) | Both join the chain that keeps the transport's timing, beside Phase Reset, Reverse, Scale, and Shift: they move the phase inside its cycle and keep the cycle's length | Reduced motion |
-| Clock to Phase's "Stopped." (Brylie, 2026-12-02) | Read from a probe on its `running` gate, and said in words, never from how the phase moves | Which phase ring is which |
+| Phase Mirror and Phase Warp under reduced motion (navigator, 2026-12-03) | Both join the chain that keeps the transport's timing, beside Phase Reset, Reverse, Scale, and Shift: they move the phase inside its cycle and keep the cycle's length | Reduced motion |
+| Clock to Phase's "Stopped." (Brylie, 2026-12-03) | Read from a probe on its `running` gate, and said in words, never from how the phase moves | Which phase ring is which |
 
 ## Out of scope
 
