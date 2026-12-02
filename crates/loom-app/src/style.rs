@@ -282,6 +282,10 @@ pub const RAISED: loom_ui_core::Color = DARK.chrome.raised;
 /// floating panels, `#686E80`: a mark, 3.05:1 on the panel.
 pub const EDGE: loom_ui_core::Color = DARK.chrome.edge;
 
+/// The outline of the picked row in Your patches: a state mark (WCAG 2.2,
+/// SC 1.4.11), in [`QUIET`], at 3:1 or more on the dialog and on the row.
+pub const PICKED_BORDER: loom_ui_core::Color = QUIET;
+
 /// A slider's track, about `#454A59`: quiet, since it only shows the
 /// range, so the amber fill reads apart from it.
 pub const SLIDER_TRACK: loom_ui_core::Color = DARK.chrome.slider_track;
@@ -615,7 +619,10 @@ pub const LINK: LinkLook = LinkLook {
 };
 
 /// How the module browser's floating panel looks: the [`PANEL_FILL`], a
-/// 1 px outline in [`EDGE`], and a corner of 6.
+/// 1 px outline in [`QUIET`], and a corner of 6. The fill is close to the
+/// canvas's and the panel has no shadow, so the outline is its only edge:
+/// it stands out at 3:1 or more on the canvas, a tile, and its own fill, as
+/// a menu's does.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FloatingLook {
     /// The panel's fill.
@@ -635,7 +642,7 @@ pub struct FloatingLook {
 pub const FLOATING_PANEL: FloatingLook = FloatingLook {
     fill: PANEL_FILL,
     text: TEXT,
-    border: EDGE,
+    border: QUIET,
     border_width: DARK.chrome.rule,
     radius: DARK.chrome.radius.menu,
 };

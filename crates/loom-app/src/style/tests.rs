@@ -157,6 +157,13 @@ fn canvas_menu_contrast() {
     for background in [loom_style::DARK.surfaces.canvas, loom_style::DARK.surfaces.tile, fill] {
         let ratio = contrast_ratio(edge, background);
         assert!(ratio >= loom_style::floors::MARK_CONTRAST, "menu edge {ratio:.2}:1");
+        // The module browser's floating panel has no shadow either, so its
+        // outline is its only edge, as a menu's is.
+        let floating = contrast_ratio(super::FLOATING_PANEL.border, background);
+        assert!(
+            floating >= loom_style::floors::MARK_CONTRAST,
+            "floating panel edge {floating:.2}:1"
+        );
     }
     for (state, under) in [("normal", fill), ("hovered", hover)] {
         let label = contrast_ratio(text, under);
@@ -314,6 +321,27 @@ fn the_highlighted_row_reads_and_stands_out() {
     assert!(
         outline >= loom_style::floors::MARK_CONTRAST,
         "the outline: {outline:.2}:1"
+    );
+}
+
+/// Your patches' picked row is a state, so its outline is a mark at 3:1 or
+/// more on the dialog and on the row's own fill, and its text reads on the
+/// row (WCAG 2.2, SC 1.4.11 and 1.4.3).
+#[test]
+fn your_patches_picked_row_reads_and_stands_out() {
+    use loom_style::measure::contrast_ratio;
+    let dialog = super::DIALOG;
+    for (what, under) in [("the dialog", dialog.fill), ("the picked row", super::RAISED)] {
+        let ratio = contrast_ratio(super::PICKED_BORDER, under);
+        assert!(
+            ratio >= loom_style::floors::MARK_CONTRAST,
+            "the outline on {what}: {ratio:.2}:1"
+        );
+    }
+    let text = contrast_ratio(dialog.text, super::RAISED);
+    assert!(
+        text >= loom_style::floors::TEXT_CONTRAST,
+        "text on the row: {text:.2}:1"
     );
 }
 
