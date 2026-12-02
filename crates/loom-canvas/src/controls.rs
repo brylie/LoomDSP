@@ -99,6 +99,9 @@ pub struct WidgetValue {
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
+    /// A face: its curves, its handles' places, and its words
+    /// (module-faces.md). `None` for every other widget.
+    pub face: Option<crate::face::FaceValue>,
 }
 
 /// The second value of a widget that binds two: `y` or `high`.
@@ -146,6 +149,11 @@ pub enum ModulationMark {
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
+    /// Each face's bands, keyed by (module, widget, read): the read is the
+    /// frequency a handle sets, by its parameter's name. A band runs from
+    /// the knob's value to the value the module uses, as places on the
+    /// face's axis (module-faces.md, The band). A live value.
+    bands: HashMap<(u32, usize, String), [f32; 2]>,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -164,6 +172,7 @@ impl PanelValues {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         Self {
             values: HashMap::new(),
+            bands: HashMap::new(),
             generation,
             steady: generation,
             live: generation,
@@ -191,6 +200,26 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.live = self.generation;
         }
+    }
+
+    /// Sets or clears a face's band for `read`, as a live value: from
+    /// `band[0]` to `band[1]` on the face's axis, from 0 to 1. The
+    /// generation moves only if the band did.
+    pub fn set_band(&mut self, module: u32, widget: usize, read: &str, band: Option<[f32; 2]>) {
+        let key = (module, widget, read.to_owned());
+        if self.bands.get(&key) != band.as_ref() {
+            match band {
+                Some(band) => self.bands.insert(key, band),
+                None => self.bands.remove(&key),
+            };
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
+        }
+    }
+
+    /// A face's band for `read`, if it has one.
+    pub fn band(&self, module: u32, widget: usize, read: &str) -> Option<[f32; 2]> {
+        self.bands.get(&(module, widget, read.to_owned())).copied()
     }
 
     /// A widget's value, if set.
@@ -881,6 +910,16 @@ impl ControlGeometry {
                     }
                     // A note is text only: its caption is the whole widget.
                     WidgetViewKind::Note { .. } => {}
+                    WidgetViewKind::Face(face) => {
+                        let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
+                        let bands: Vec<[f32; 2]> = face
+                            .handles
+                            .iter()
+                            .filter_map(|handle| handle.axes.first())
+                            .filter_map(|axis| values.band(module.id, index, &axis.param))
+                            .collect();
+                        crate::face::build(rect, face, value, &bands, style, &mut shapes, &mut lines);
+                    }
                 }
             }
         }
@@ -1185,6 +1224,10 @@ pub(crate) fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (R
         | WidgetViewKind::XyScope
         | WidgetViewKind::Shape { .. }
         | WidgetViewKind::Note { .. } => (rect.expand(plain.gap), plain.radius),
+        // Inside its own area, so it never covers a port row or a control
+        // (module-faces.md, A face as a focus stop). The overlay keeps the
+        // inset in screen pixels.
+        WidgetViewKind::Face(_) => (rect.expand(-crate::face::FOCUS_INSET), style.faces.well.radius),
     }
 }
 

@@ -24,6 +24,10 @@ pub enum HoverTarget {
     Second(u32, usize),
     /// A tile's header, by module ID: its family and description.
     Title(u32),
+    /// A face's handle: module ID, the face's widget index, and the
+    /// handle's index. Its text is its knob twin's, with the value, as a
+    /// knob's (module-faces.md, A face as a focus stop).
+    Handle(u32, usize, usize),
 }
 
 /// Times hover text: it shows once the same target has rested for

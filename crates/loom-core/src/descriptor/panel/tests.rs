@@ -500,9 +500,12 @@ static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::both("cutoff", "gain")],
     reads: &[],
+    mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["low"],
         magnitude: flat,
+        range_db: [-48.0, 24.0],
+        every_response: false,
     },
 };
 
@@ -549,6 +552,7 @@ fn a_measured_face_names_its_probed_output() {
         kind: FaceKind::ResponseCurve,
         handles: &[],
         reads: &[],
+        mode: None,
         draws: FaceDraw::Measured { output: "high" },
     };
     static PANEL: [Widget; 1] = [Widget::face(0, 0, 9, 5, &MEASURED)];
@@ -630,6 +634,8 @@ fn the_registry_refuses_each_bad_face() {
         draws: FaceDraw::ResponseCurve {
             responses: &["band"],
             magnitude: flat,
+            range_db: [-48.0, 24.0],
+            every_response: false,
         },
         ..FACE
     };
@@ -644,6 +650,8 @@ fn the_registry_refuses_each_bad_face() {
         draws: FaceDraw::ResponseCurve {
             responses: &[],
             magnitude: flat,
+            range_db: [-48.0, 24.0],
+            every_response: false,
         },
         ..FACE
     };

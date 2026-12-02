@@ -187,10 +187,11 @@ pub(crate) fn xy_scope_area(rect: Rect) -> Rect {
 /// The part of a trace widget that draws its data, as used by the renderer.
 /// XY scopes use a centred square so both axes have the same scale.
 pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind) -> Rect {
-    if *kind == WidgetViewKind::XyScope {
-        xy_scope_area(rect)
-    } else {
-        trace_area(rect)
+    match kind {
+        WidgetViewKind::XyScope => xy_scope_area(rect),
+        // A measured face draws on the response curve's axes.
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(rect, face.readouts).plot,
+        _ => trace_area(rect),
     }
 }
 
@@ -297,9 +298,11 @@ impl TraceGeometry {
                         let colour = style.trace_fade(age);
                         Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
-                } else if widget.kind == WidgetViewKind::Spectrum {
+                } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
+                    // A face draws its own octave grid with its well.
+                    let grid = widget.kind == WidgetViewKind::Spectrum;
                     if full {
-                        for x in SPECTRUM_GRID {
+                        for x in SPECTRUM_GRID.iter().copied().filter(|_| grid) {
                             let (top, bottom) = (at([x, 1.0]), at([x, -1.0]));
                             segments.push(Segment::new(top, bottom, style.surfaces.tile_edge, area, style));
                         }

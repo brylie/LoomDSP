@@ -38,6 +38,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod faces;
 mod file_commands;
 mod files;
 mod gestures;
@@ -586,6 +587,8 @@ enum Message {
     FileDropped(PathBuf),
     /// The moment for collecting a drop is over.
     DropsDone,
+    /// A face's reading in the status line is due to go.
+    ReadingDone,
     /// The clipboard was read for a paste at a world point, not yet snapped
     /// (`docs/design/clipboard.md`).
     /// `generation` is the engine's when the read began: a result that
@@ -834,7 +837,8 @@ impl Message {
             | Self::AskRecovery
             // These say they were ignored, so they must arrive.
             | Self::FileDropped(_)
-            | Self::DropsDone => true,
+            | Self::DropsDone
+            | Self::ReadingDone => true,
             // The canvas ends what it was doing when it loses input. Those
             // must land, or a button stays held behind the question.
             Self::Canvas(event) => matches!(
@@ -2415,6 +2419,10 @@ impl App {
             Message::Recent(message) => self.recent_message(message),
             Message::FileDropped(path) => self.file_dropped(path),
             Message::DropsDone => self.drops_done(),
+            Message::ReadingDone => {
+                let now = self.clock.now();
+                self.alerts.expire_reading(now);
+            }
             Message::ProbeMenu(message) => {
                 if let (Some(menu), probe_menu::Message::Pick(probe)) = (self.overlays.take_probe_menu(), message) {
                     self.add_probe(probe, menu.output, menu.world);

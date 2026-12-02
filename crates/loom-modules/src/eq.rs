@@ -204,9 +204,12 @@ static EQ_FACE: FaceSpec = FaceSpec {
         Handle::along("high_cut"),
     ],
     reads: &[],
+    mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude: response_db,
+        range_db: [-24.0, 24.0],
+        every_response: false,
     },
 };
 

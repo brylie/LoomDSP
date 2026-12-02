@@ -12,6 +12,11 @@ pub const GRAPHICS_RESTARTING: &str = "Graphics stopped and are restarting. The 
 /// The kept warning once a new graphics device could not be made.
 pub const GRAPHICS_FAILED: &str = "Graphics could not restart. The patch and audio keep playing; saving still works.";
 
+/// How long a face's reading stays in the status line, unless another
+/// message replaces it first (module-faces.md, Reading a face's whole
+/// state).
+pub const READING_LASTS: Duration = Duration::from_secs(10);
+
 /// How long the dropout count stays red after it grows.
 pub const DROPOUT_ALARM: Duration = Duration::from_secs(10);
 
@@ -22,6 +27,11 @@ pub enum Severity {
     #[default]
     #[serde(rename = "info")]
     Normal,
+    /// A face's whole state, read once for S: spoken, but with no warning
+    /// word, no tone, and never kept (module-faces.md, Reading a face's
+    /// whole state).
+    #[serde(rename = "reading")]
+    Reading,
     /// Amber.
     #[serde(rename = "warning")]
     Warning,
@@ -76,7 +86,7 @@ pub struct KeptError {
 /// colour (NFR-UX-03).
 pub fn labelled(severity: Severity, text: &str) -> String {
     match severity {
-        Severity::Normal => text.to_string(),
+        Severity::Normal | Severity::Reading => text.to_string(),
         Severity::Warning => format!("Warning: {text}"),
         Severity::Alarm => format!("Error: {text}"),
     }
@@ -170,6 +180,12 @@ pub struct Alerts {
     live_values_full: bool,
     /// True once a recording that stopped early was reported.
     recording_failed: bool,
+    /// While a face's reading shows: when it was posted, and its number,
+    /// which keys its status node, so each press is a new node a screen
+    /// reader speaks (module-faces.md, Reading a face's whole state).
+    reading: Option<(Instant, u64)>,
+    /// How many readings were posted, for the next one's number.
+    readings: u64,
 }
 
 impl Alerts {
@@ -193,6 +209,41 @@ impl Alerts {
     /// How the status line reads.
     pub fn severity(&self) -> Severity {
         self.severity
+    }
+
+    /// Replaces the status line with a face's whole state, for S: a status
+    /// a screen reader speaks, a new node for each press, gone at the next
+    /// message or after [`READING_LASTS`].
+    pub fn read_out(&mut self, line: impl Into<String>, now: Instant) {
+        self.canvas_hint = None;
+        self.status = line.into();
+        self.severity = Severity::Reading;
+        self.readings += 1;
+        self.reading = Some((now, self.readings));
+    }
+
+    /// The number of the reading the status line shows, if it shows one.
+    pub fn reading(&self) -> Option<u64> {
+        self.reading
+            .filter(|_| self.severity == Severity::Reading)
+            .map(|(_, number)| number)
+    }
+
+    /// When the reading on show is due to go.
+    pub fn reading_deadline(&self) -> Option<Instant> {
+        self.reading
+            .filter(|_| self.severity == Severity::Reading)
+            .map(|(at, _)| at + READING_LASTS)
+    }
+
+    /// Clears the reading once its time is up. Any other message has
+    /// already replaced it.
+    pub fn expire_reading(&mut self, now: Instant) {
+        if self.reading_deadline().is_some_and(|due| now >= due) {
+            self.reading = None;
+            self.status.clear();
+            self.severity = Severity::Normal;
+        }
     }
 
     /// Replaces the status line with info.

@@ -32,6 +32,7 @@
 mod camera;
 mod controls;
 mod draft;
+mod face;
 mod gpu;
 mod hover;
 mod input;
@@ -51,6 +52,10 @@ pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, segment_target,
 };
 pub use draft::{DraftSubmit, TypedDraft};
+pub use face::{
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceLayout, FaceValue, FaceView, HandlePlace, HandleView, axis_hz,
+    axis_position, octave_lines,
+};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{

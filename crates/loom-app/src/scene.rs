@@ -208,6 +208,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
+                WidgetKind::Face { face, width, height } => {
+                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                }
                 WidgetKind::Shape { width, .. } => WidgetViewKind::Shape {
                     width,
                     signal: d
@@ -653,6 +656,49 @@ pub fn update_panel_values_dragging(
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;
+            // A face's picture, and its bands: each handle's frequency from
+            // the knob to what the module uses, from its `cutoff` reading
+            // or, for a face that reads none, the modulated parameter
+            // (module-faces.md, The band). The band is a live value.
+            if let WidgetKind::Face { face, .. } = w.kind {
+                let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
+                let face_value = crate::faces::value(d, face, node, sample_rate, &patched);
+                let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
+                let slot = hierarchy.slot_of_part(id);
+                // Its description: the settings, what moves each frequency,
+                // and the closing sentence (module-faces.md, rule 2).
+                let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+                let mut bands = Vec::new();
+                for handle in face.handles {
+                    let Some(along) = d.param_index(handle.along) else {
+                        continue;
+                    };
+                    let used = if face.reads.is_empty() {
+                        controller.modulated(id, along)
+                    } else {
+                        reading
+                    };
+                    description.extend(crate::faces::band_sentence(controller.graph(), id, node, along, used));
+                    bands.push((handle.along, crate::faces::band(node.params[along], used)));
+                }
+                description.push(crate::faces::PRESS_S.to_string());
+                let value = WidgetValue {
+                    face: Some(face_value),
+                    text: description.join(" "),
+                    ..WidgetValue::default()
+                };
+                for (along, band) in bands {
+                    if let Some(slot) = slot {
+                        values.set_band(slot.0, index, along, band);
+                    }
+                    values.set_band(id.0, index, along, band);
+                }
+                if let Some(slot) = slot {
+                    values.set(slot.0, index, value.clone());
+                }
+                values.set(id.0, index, value);
+                continue;
+            }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
                 WidgetValue {
                     shape: (0..=SHAPE_SEGMENTS)
@@ -1059,10 +1105,16 @@ pub fn spectrum_outputs(controller: &Controller, modules: &[u32]) -> Vec<Spectru
         let d = node.descriptor;
         let on = |name: &str| d.param_index(name).is_some_and(|i| node.params[i] >= 0.5);
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            if w.kind != WidgetKind::Spectrum {
+            // The Spectrum widget, or a face that measures, as Spectrum's
+            // does from the same probe (module-faces.md, Spectrum's face).
+            let measured = w.face_spec().and_then(|face| face.measured_output());
+            if w.kind != WidgetKind::Spectrum && measured.is_none() {
                 continue;
             }
-            let Some(port) = d.outputs.iter().position(|p| p.name == w.bind()) else {
+            let Some(probed) = w.probed_output() else {
+                continue;
+            };
+            let Some(port) = d.outputs.iter().position(|p| p.name == probed) else {
                 continue;
             };
             spectra.push(SpectrumOutput {

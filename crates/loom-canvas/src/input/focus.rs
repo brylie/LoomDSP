@@ -55,6 +55,21 @@ pub(super) enum FocusMode {
     Popup(SelectPopup),
     /// A field for a typed value is open over the control.
     Typing(TypedField),
+    /// The keyboard is inside a face with several handles, with one picked,
+    /// or a press picked a handle (module-faces.md, A face as a focus
+    /// stop). A face with one handle, browsed, moves it with the arrows.
+    Face(FaceFocus),
+}
+
+/// The handle of a face the keyboard or a press picked, and whether the
+/// arrows move it (a grab) or move between handles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct FaceFocus {
+    /// The handle's index in the face's handles.
+    pub(super) handle: usize,
+    /// True while a grab lets the arrows move the handle, inside a face
+    /// with several handles (panel-widgets.md, rule 4).
+    pub(super) grab: bool,
 }
 
 /// The part of a range the keyboard has picked, inside it.
@@ -123,9 +138,27 @@ impl FocusState {
     pub(super) fn pressed(&mut self) {
         if let Self::Control(c) = self {
             c.via_tab = false;
-            if matches!(c.mode, FocusMode::RangePart(_)) {
+            if matches!(c.mode, FocusMode::RangePart(_) | FocusMode::Face(_)) {
                 c.mode = FocusMode::Browse;
             }
+        }
+    }
+
+    /// The picked handle, inside a face.
+    pub(super) fn face_handle(&self) -> Option<FaceFocus> {
+        match self.mode() {
+            Some(FocusMode::Face(face)) => Some(*face),
+            _ => None,
+        }
+    }
+
+    /// Goes inside the focused face with this handle picked, or with `None`
+    /// leaves it. Nothing changes with no focus.
+    pub(super) fn set_face_handle(&mut self, face: Option<FaceFocus>) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Face(_))
+        {
+            c.mode = face.map_or(FocusMode::Browse, FocusMode::Face);
         }
     }
 
@@ -268,6 +301,9 @@ impl CanvasModel<'_> {
             FocusMode::Typing(_) => {
                 self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
             }
+            // A handle a mode hides hands its focus to the face
+            // (module-faces.md, A face as a focus stop).
+            FocusMode::Face(face) => selected && self.handle_shown(focused.module, focused.widget, face.handle),
         };
         if !fits {
             focused.mode = FocusMode::Browse;

@@ -36,6 +36,7 @@ pub fn display_word(kind: &WidgetKind) -> &'static str {
         WidgetKind::Spectrum => "spectrum",
         WidgetKind::XyScope { .. } => "xy_scope",
         WidgetKind::Shape { .. } => "shape",
+        WidgetKind::Face { .. } => crate::surface::FACE,
         // A control is never a display: it has no display word.
         _ => "control",
     }
@@ -84,9 +85,10 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
     let descriptor = node.descriptor;
     let widgets = descriptor.panel.widgets;
     let display = |name: &str| {
-        widgets
-            .iter()
-            .position(|w| !w.is_control() && w.binds(name))
+        let face = (name == crate::surface::FACE)
+            .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
+            .flatten();
+        face.or_else(|| widgets.iter().position(|w| !w.is_control() && w.binds(name)))
             .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {

@@ -47,6 +47,9 @@ pub(crate) struct Field {
     pub severity: alerts::Severity,
     /// The problem its × dismisses, if it has a ×.
     pub dismiss: Option<alerts::Cause>,
+    /// The number of the face reading it shows, which keys its node anew
+    /// for each press of S.
+    pub reading: Option<u64>,
 }
 
 impl Item {
@@ -58,7 +61,7 @@ impl Item {
     /// bar, a fixed item's severity).
     pub(crate) fn severity_word(&self) -> Option<&'static str> {
         match (self.tone?, self.name) {
-            (alerts::Severity::Normal, _) => None,
+            (alerts::Severity::Normal | alerts::Severity::Reading, _) => None,
             (alerts::Severity::Warning, "load") => Some("high"),
             (alerts::Severity::Alarm, "load") => Some("overloaded"),
             (alerts::Severity::Warning, _) => Some("warning"),
@@ -85,7 +88,7 @@ impl Item {
 /// for plain text (visual-system.md, The warning and error triangles).
 pub(crate) fn severity_icon(severity: alerts::Severity) -> Option<&'static str> {
     match severity {
-        alerts::Severity::Normal => None,
+        alerts::Severity::Normal | alerts::Severity::Reading => None,
         alerts::Severity::Warning => Some("warning"),
         alerts::Severity::Alarm => Some("error"),
     }
@@ -270,6 +273,7 @@ impl App {
             hover: self.alerts.kept_hover(),
             severity: kept.severity,
             dismiss: kept.dismissible.then_some(kept.cause),
+            reading: None,
         });
         let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
         let status = Field {
@@ -280,6 +284,7 @@ impl App {
             },
             shown,
             severity: self.alerts.severity(),
+            reading: self.alerts.reading(),
             dismiss: self
                 .alerts
                 .top_kept()

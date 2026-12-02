@@ -2372,7 +2372,20 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
     );
     let found = node(&update, ui.node_of(&slider_id));
     assert_eq!(found.role(), Role::Slider);
-    let spec = ui.app().control_target(module, 0, ControlPart::Main).unwrap().spec;
+    let cutoff = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(loom_core::ModuleId(module))
+        .unwrap()
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.binds("cutoff"))
+        .unwrap();
+    let spec = ui.app().control_target(module, cutoff, ControlPart::Main).unwrap().spec;
     assert_eq!(found.min_numeric_value(), Some(f64::from(spec.min)));
     assert_eq!(found.max_numeric_value(), Some(f64::from(spec.max)));
     assert!(
@@ -5096,7 +5109,8 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
         .scene
         .module(4)
         .unwrap()
-        .widget_bounds(0)
+        // The Cutoff knob: the face is widget 0.
+        .widget_bounds(1)
         .unwrap()
         .center();
     let at = ui.canvas().to_window(knob);

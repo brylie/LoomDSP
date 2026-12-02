@@ -248,6 +248,25 @@ fn field(field: &Field, key: &str) -> Element {
                 .hover_text(hover),
         );
     }
+    // A face's reading is a status of its own, keyed by its number under
+    // `reading`, so each press of S is a new node a screen reader speaks,
+    // even with the same words (module-faces.md, Reading a face's whole
+    // state).
+    if let Some(number) = field.reading.filter(|_| !field.shown.is_empty()) {
+        let words = Element::row(parts)
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
+            .width(Length::FILL)
+            .min_width(0.0)
+            .key(number.to_string())
+            .access(Access::new(Role::Status, "").value(Value::Text(field.shown.clone())))
+            .hover_text(field.hover.clone());
+        let reading = Element::row([words]).width(Length::FILL).min_width(0.0).key("reading");
+        return Element::row([reading])
+            .width(Length::FILL)
+            .min_width(0.0)
+            .key(key.to_string());
+    }
     let row = Element::row(parts)
         .spacing(style::SPACE_SMALL)
         .align_y(Align::Center)
@@ -296,7 +315,7 @@ fn switch(bar: &Bar, key: &str, label: &str, on: bool) -> Element {
 /// messages).
 pub(crate) fn tone_colour(severity: alerts::Severity) -> Color {
     match severity {
-        alerts::Severity::Normal => crate::style::QUIET,
+        alerts::Severity::Normal | alerts::Severity::Reading => crate::style::QUIET,
         alerts::Severity::Warning | alerts::Severity::Alarm => crate::style::ERROR_TEXT,
     }
 }

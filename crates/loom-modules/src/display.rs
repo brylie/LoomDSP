@@ -207,6 +207,7 @@ static SPECTRUM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
     reads: &[],
+    mode: None,
     draws: FaceDraw::Measured { output: "out" },
 };
 

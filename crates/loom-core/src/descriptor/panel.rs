@@ -1106,6 +1106,13 @@ impl ModuleDescriptor {
                 ));
             }
         }
+        if let Some(mode) = face.mode
+            && !self
+                .param_index(mode)
+                .is_some_and(|i| self.params[i].options.integer && !self.params[i].options.choices.is_empty())
+        {
+            return Err(format!("mode `{mode}`: needs a parameter with choice names"));
+        }
         for read in face.reads {
             if self.display_index(read).is_none() {
                 return Err(format!("reads `{read}`: no such display value"));

@@ -184,6 +184,15 @@ pub enum CanvasEvent {
         /// Up or right. Down or left is false.
         high: bool,
     },
+    /// S on a focused face: the app posts the face's whole line, with every
+    /// live value as it is now, as a status message (module-faces.md,
+    /// Reading a face's whole state). Sent once per press, never on repeat.
+    ReadFace {
+        /// Module ID.
+        module: u32,
+        /// The face's index in the module's panel widgets.
+        widget: usize,
+    },
     /// Reset a control to its parameter's default (double-click).
     ResetControl {
         /// Module ID.

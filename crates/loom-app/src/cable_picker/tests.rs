@@ -52,8 +52,10 @@ fn keys_add_connect_edit_and_save_with_the_pointer_outside() {
         node.params[node.descriptor.param_index("cutoff").unwrap()]
     };
     let before = value(&ui);
+    // Enter lands on the face, whose handle Right moves as an arrow on the
+    // Cutoff knob does (module-faces.md, A face as a focus stop).
     ui.tap(Key::Enter, Modifiers::NONE);
-    ui.tap(Key::Up, Modifiers::NONE);
+    ui.tap(Key::Right, Modifiers::NONE);
     assert!(value(&ui) > before);
     let messages = ui.tap(Key::Space, Modifiers::NONE);
     assert!(

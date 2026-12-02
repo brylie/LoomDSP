@@ -31,6 +31,11 @@ const fn cutoff_display(max: f32) -> DisplaySpec {
     }
 }
 
+/// A filter face's dB axis, bottom and top: room for a resonant peak above
+/// 0 dB and four octaves of a 12 dB slope below (module-faces.md; navigator,
+/// 2026-12-02, Q5).
+const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
+
 /// The grid rows a response curve face takes on a filter's panel: its curve
 /// and one row of readouts under it (module-faces.md, A face on a tile).
 const FACE_ROWS: u8 = 6;
@@ -152,9 +157,12 @@ static SVF_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::both("cutoff", "resonance")],
     reads: &["cutoff"],
+    mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["lowpass", "bandpass", "highpass", "notch"],
         magnitude: svf_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
     },
 };
 
@@ -376,9 +384,12 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::along("cutoff")],
     reads: &["cutoff"],
+    mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["lowpass", "highpass"],
         magnitude: onepole_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
     },
 };
 
@@ -592,9 +603,12 @@ static LADDER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::both("cutoff", "resonance")],
     reads: &["cutoff"],
+    mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude: ladder_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: false,
     },
 };
 
@@ -846,9 +860,12 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::along("low_split"), Handle::along("high_split")],
     reads: &[],
+    mode: Some("bands"),
     draws: FaceDraw::ResponseCurve {
         responses: &["low", "mid", "high"],
         magnitude: crossover_magnitude,
+        range_db: FILTER_RANGE_DB,
+        every_response: true,
     },
 };
 

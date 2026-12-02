@@ -35,6 +35,10 @@ pub struct FaceSpec {
     pub handles: &'static [Handle],
     /// The display values it shows: only what no port carries.
     pub reads: &'static [&'static str],
+    /// The choice parameter that is the module's mode, if it has one: the
+    /// face's name ends with its choice, and its picture follows it
+    /// (module-faces.md, Modes).
+    pub mode: Option<&'static str>,
     /// What it draws, and what it needs from the module to draw it.
     pub draws: FaceDraw,
 }
@@ -87,6 +91,14 @@ pub enum FaceDraw {
         responses: &'static [&'static str],
         /// The magnitude of each response.
         magnitude: Magnitude,
+        /// The axis's dB range, bottom and top: what the picture means, so
+        /// part of the face, not a token. A magnitude outside it is drawn
+        /// at its edge.
+        range_db: [f32; 2],
+        /// True to draw every response the mode has, as Crossover draws each
+        /// band; false to draw each patched output's, and the first when
+        /// none is patched, as SVF does (module-faces.md, SVF's responses).
+        every_response: bool,
     },
     /// A response measured from an output's spectrum probe, as Spectrum's
     /// face draws it (module-faces.md, Spectrum's face).
@@ -101,7 +113,20 @@ impl PartialEq for FaceDraw {
     /// identities across codegen units, as for a shape's sampler.
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::ResponseCurve { responses: a, .. }, Self::ResponseCurve { responses: b, .. }) => a == b,
+            (
+                Self::ResponseCurve {
+                    responses: a,
+                    range_db: ar,
+                    every_response: ae,
+                    ..
+                },
+                Self::ResponseCurve {
+                    responses: b,
+                    range_db: br,
+                    every_response: be,
+                    ..
+                },
+            ) => a == b && ar == br && ae == be,
             (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
             _ => false,
         }

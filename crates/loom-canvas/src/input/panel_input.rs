@@ -26,7 +26,7 @@ pub(super) fn next_focus(panel: &crate::scene::PanelView, current: Option<usize>
 /// (ADR-0030). Tab and Enter both walk this list.
 pub(super) fn focusable(panel: &crate::scene::PanelView) -> Vec<usize> {
     (0..panel.widgets.len())
-        .filter(|&i| panel.widgets[i].is_control() && !panel.widgets[i].hidden)
+        .filter(|&i| panel.widgets[i].is_focus_stop())
         .collect()
 }
 
@@ -537,7 +537,7 @@ impl CanvasModel<'_> {
                         .scene
                         .module(m)
                         .and_then(|module| module.panel.widgets.get(w))
-                        .is_some_and(|widget| widget.is_control() && !widget.hidden)
+                        .is_some_and(WidgetView::is_focus_stop)
             })
         {
             state.focus.clear();
@@ -571,6 +571,17 @@ impl CanvasModel<'_> {
             return true;
         }
         if self.range_keys(state, key, modifiers, repeat, now, out) {
+            out.redraw();
+            out.take();
+            return true;
+        }
+        let press = KeyPress {
+            key,
+            modifiers,
+            text,
+            repeat,
+        };
+        if self.face_keys(state, press, now, out) {
             out.redraw();
             out.take();
             return true;
@@ -611,6 +622,22 @@ impl CanvasModel<'_> {
                         out.take();
                         return true;
                     }
+                }
+                // From a followed port, Tab goes on to its tile's first stop,
+                // the face where it has one: ports, then the face, then the
+                // controls (module-faces.md, A face as a focus stop).
+                if !back
+                    && state.focus.control().is_none()
+                    && let Some(port) = self.focused_port
+                    && let Some(module) = self.scene.module(port.module)
+                    && let Some(first) = next_focus(&module.panel, None, false)
+                {
+                    self.select_for_edit(port.module, out);
+                    state.focus.set(port.module, first, true);
+                    state.focus_first = true;
+                    out.redraw();
+                    out.take();
+                    return true;
                 }
                 let at = selected.and_then(|id| order.iter().position(|m| m.id == id));
                 let next = match at {

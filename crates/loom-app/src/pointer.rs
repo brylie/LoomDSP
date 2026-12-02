@@ -610,6 +610,8 @@ impl App {
                 }
             }),
             Hit::Badge(p) => part(crate::targets::Part::Badge(p)).map(|target| HoverState::Badge { target }),
+            // A face's handle is a control of the face's.
+            Hit::Handle { module, widget: w, .. } => widget(module, w).map(|target| HoverState::Control { target }),
             Hit::Widget { module, widget: w } => {
                 let target = widget(module, w)?;
                 Some(if crate::surface::is_control(graph, hierarchy, module, w) {

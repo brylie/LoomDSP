@@ -281,7 +281,13 @@ impl crate::App {
                 // drawn, so the kind agrees with the names `locate` takes.
                 let control = crate::surface::is_control(graph, hierarchy, tile.id, index)
                     || crate::surface::is_inert(hierarchy, tile.id, index);
-                let kind = if !control {
+                let face = graph
+                    .node(ModuleId(part))
+                    .and_then(|node| node.descriptor.panel.widgets.get(index))
+                    .is_some_and(|w| w.face_spec().is_some());
+                let kind = if face {
+                    tree::WidgetKey::Face
+                } else if !control {
                     tree::WidgetKey::Display(crate::surface::display_word(graph, hierarchy, tile.id, index))
                 } else if on_module {
                     tree::WidgetKey::Param

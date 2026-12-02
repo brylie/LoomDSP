@@ -418,7 +418,8 @@ fn help_opens_while_typing_a_tile_value() {
     ] {
         let mut ui = Ui::open("subtractive.ron");
         let _ = ui.redraw();
-        focus_control(&mut ui, 4, 0);
+        // Widget 1, the Cutoff knob: the face is widget 0.
+        focus_control(&mut ui, 4, 1);
         ui.step(&[crate::ui_test::key_press(
             Key::Character('5'),
             Modifiers::NONE,

@@ -57,6 +57,7 @@ impl App {
     pub(crate) fn apply_canvas_event(&mut self, event: CanvasEvent) {
         match event {
             CanvasEvent::PointerDown => {}
+            CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
                 self.session

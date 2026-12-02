@@ -1,0 +1,314 @@
+//! Tests for the faces in the app: names, curves, handle places, the
+//! spoken line, and the band (module-faces.md).
+
+use super::*;
+use loom_core::{Controller, EngineConfig};
+
+/// A controller with one module of `id`, and its module ID.
+fn one(id: &str) -> (Controller, ModuleId) {
+    let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));
+    let mut controller = parts.controller;
+    let module = controller.add_module(id).unwrap();
+    controller.commit().unwrap();
+    (controller, module)
+}
+
+/// The face of `node`'s module.
+fn face_of(node: &Node) -> &'static FaceSpec {
+    node.descriptor.face().expect("a face").1
+}
+
+/// A face's name is its module, its kind, and its mode, and no value: a
+/// parameter that moves never renames it (module-faces.md, rule 2).
+#[test]
+fn a_faces_name_is_stable_and_names_its_mode() {
+    let (mut controller, ladder) = one("loom.filter.ladder");
+    let node = controller.graph().node(ladder).unwrap();
+    let d = node.descriptor;
+    assert_eq!(
+        name(d, face_of(node), &node.params),
+        "Ladder response curve, 24 dB slope"
+    );
+    controller.set_param_named(ladder, "cutoff", 300.0).unwrap();
+    let node = controller.graph().node(ladder).unwrap();
+    assert_eq!(
+        name(d, face_of(node), &node.params),
+        "Ladder response curve, 24 dB slope"
+    );
+    controller.set_param_named(ladder, "slope", 0.0).unwrap();
+    let node = controller.graph().node(ladder).unwrap();
+    assert_eq!(
+        name(d, face_of(node), &node.params),
+        "Ladder response curve, 12 dB slope"
+    );
+    let (controller, svf) = one("loom.filter.svf");
+    let node = controller.graph().node(svf).unwrap();
+    assert_eq!(name(node.descriptor, face_of(node), &node.params), "SVF response curve");
+}
+
+/// SVF draws each patched output's response, and the low-pass when none is
+/// patched; its spoken line names every response drawn, then the settings
+/// in the knobs' words (module-faces.md, SVF's responses; G8).
+#[test]
+fn svf_draws_its_patched_responses_and_says_them() {
+    let (controller, svf) = one("loom.filter.svf");
+    let node = controller.graph().node(svf).unwrap();
+    let d = node.descriptor;
+    let face = face_of(node);
+    let none = value(d, face, node, 48_000.0, &|_| false);
+    assert_eq!(none.curves.len(), 1);
+    assert_eq!(none.curves[0].name, "Lowpass");
+    let two = value(d, face, node, 48_000.0, &|output| {
+        matches!(output, "lowpass" | "bandpass")
+    });
+    let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Lowpass", "Bandpass"]);
+    assert_eq!(two.parts[0], "SVF response curve.");
+    assert_eq!(two.parts[1], "Lowpass and bandpass.");
+    assert!(two.parts[2].starts_with("Cutoff "), "{:?}", two.parts);
+    assert!(two.parts[2].contains(", resonance "), "{:?}", two.parts);
+    assert!(!two.line.contains(" Q "), "no Q: the knob's words (G8)");
+}
+
+/// A handle's x is its frequency on the 20 Hz to 20 kHz log axis, at the
+/// axis's end for One-Pole's 1 Hz; its y is the twin's mapping, or the
+/// curve's height for a handle with no y (module-faces.md, Where the
+/// handle sits).
+#[test]
+fn a_handle_sits_at_its_frequency_on_the_axis() {
+    let (mut controller, svf) = one("loom.filter.svf");
+    controller.set_param_named(svf, "resonance", 0.25).unwrap();
+    let node = controller.graph().node(svf).unwrap();
+    let place = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false).handles[0];
+    assert!((place.x - axis_position(1_000.0)).abs() < 1e-6, "{place:?}");
+    assert!(
+        (place.y - 0.25).abs() < 1e-6,
+        "resonance through its knob's mapping: {place:?}"
+    );
+    let (mut controller, one_pole) = one("loom.filter.onepole");
+    controller.set_param_named(one_pole, "cutoff", 1.0).unwrap();
+    let node = controller.graph().node(one_pole).unwrap();
+    let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    assert_eq!(value.handles[0].x, 0.0, "1 Hz sits at the axis's left end");
+    let on_curve = value.curves[0].points[0];
+    assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the curve");
+}
+
+/// Crossover draws every band its mode has, and with two bands no mid band
+/// and no High split handle (module-faces.md, Modes).
+#[test]
+fn crossover_draws_the_bands_of_its_mode() {
+    let (mut controller, crossover) = one("loom.filter.crossover");
+    let node = controller.graph().node(crossover).unwrap();
+    let three = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    assert_eq!(three.curves.len(), 3);
+    assert!(three.handles.iter().all(|h| h.shown));
+    controller.set_param_named(crossover, "bands", 0.0).unwrap();
+    let node = controller.graph().node(crossover).unwrap();
+    let two = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+    let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Low", "High"]);
+    assert!(two.handles[0].shown && !two.handles[1].shown);
+    assert!(!two.line.contains("High split"), "{}", two.line);
+}
+
+/// The band runs from the knob's frequency to the one the module uses, and
+/// is none while they agree (module-faces.md, The band).
+#[test]
+fn the_band_runs_from_the_knob_to_what_the_module_uses() {
+    assert_eq!(band(1_000.0, Some(1_000.0)), None);
+    assert_eq!(band(1_000.0, None), None);
+    assert_eq!(band(1_000.0, Some(f32::NAN)), None);
+    let [from, to] = band(1_000.0, Some(2_000.0)).expect("a band");
+    assert!((from - axis_position(1_000.0)).abs() < 1e-6);
+    assert!((to - axis_position(2_000.0)).abs() < 1e-6);
+}
+
+/// A name sits over its pass band or its peak, and a notch's over its dip.
+#[test]
+fn a_name_sits_at_its_feature() {
+    let low: Vec<f32> = (0..CURVE_POINTS).map(|i| if i < 40 { 0.8 } else { 0.2 }).collect();
+    assert!(feature(&low)[0] < 0.5, "a low-pass's name sits on its pass band");
+    let notch: Vec<f32> = (0..CURVE_POINTS)
+        .map(|i| if (45..52).contains(&i) { 0.1 } else { 0.8 })
+        .collect();
+    let at = feature(&notch);
+    assert!((at[0] - 48.0 / 96.0).abs() < 0.05, "over the dip: {at:?}");
+}
+
+/// Lists read as a sentence does.
+#[test]
+fn lists_join_with_and() {
+    let words = |items: &[&str]| join_and(&items.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+    assert_eq!(words(&["a"]), "a");
+    assert_eq!(words(&["a", "b"]), "a and b");
+    assert_eq!(words(&["a", "b", "c"]), "a, b, and c");
+    assert_eq!(sentence_case("lowpass"), "Lowpass");
+}
+
+use crate::a11y::tree::tile_id;
+use crate::ui_test::{Ui, key_press};
+use loom_ui_core::{Key, Modifiers};
+
+/// The SVF in `subtractive.ron`, whose first widget is its face.
+const SVF_TILE: u32 = 4;
+
+/// Every node under `node`, depth first.
+fn all<'a>(node: crate::ui_test::A11yNode<'a>, out: &mut Vec<crate::ui_test::A11yNode<'a>>) {
+    for child in node.children() {
+        out.push(child);
+        all(child, out);
+    }
+}
+
+/// A face is a group in the tree, named by its module and its kind, a name
+/// that stays while values move; its description holds its settings and
+/// ends "Press S to hear the whole state."; each handle axis is a slider
+/// named with "handle", which shares no name with its knob; and it sits
+/// between the ports and the controls (module-faces.md, Its accessibility
+/// nodes).
+#[test]
+fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
+    let mut ui = Ui::open("subtractive.ron");
+    let node = ui.app().session.controller.graph().node(ModuleId(SVF_TILE)).unwrap();
+    assert_eq!(node.descriptor.id, "loom.filter.svf");
+    let face_id = tile_id(SVF_TILE).with("face");
+    let tree = ui.a11y_tree();
+    let face = tree.node_by_id(&face_id);
+    assert_eq!(face.role(), accesskit::Role::Group);
+    assert_eq!(face.name(), Some("SVF response curve"));
+    let before = face.description().expect("a description").to_string();
+    assert!(before.ends_with(PRESS_S), "{before}");
+    assert!(before.contains("Cutoff "), "{before}");
+    for (param, name) in [("cutoff", "Cutoff handle"), ("resonance", "Resonance handle")] {
+        let slider = tree.node_by_id(&face_id.clone().with(param));
+        assert_eq!(slider.role(), accesskit::Role::Slider, "{param}");
+        assert_eq!(slider.name(), Some(name));
+    }
+    // Between the ports and the controls, in the tile's reading order.
+    let children: Vec<String> = tree
+        .node_by_id(&tile_id(SVF_TILE))
+        .children()
+        .iter()
+        .filter_map(|child| child.ui_id().map(|id| id.to_string()))
+        .collect();
+    let face_at = children.iter().position(|id| id.ends_with("/face")).expect("the face");
+    let last_port = children
+        .iter()
+        .rposition(|id| id.contains("/output/"))
+        .expect("an output");
+    let first_control = children
+        .iter()
+        .position(|id| id.contains("/param/"))
+        .expect("a control");
+    assert!(last_port < face_at && face_at < first_control, "{children:?}");
+    // A value that moves never renames it.
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::SetControl {
+            module: SVF_TILE,
+            widget: 1,
+            position: 0.2,
+            part: loom_canvas::ControlPart::Main,
+        }));
+    let tree = ui.a11y_tree();
+    let face = tree.node_by_id(&face_id);
+    assert_eq!(face.name(), Some("SVF response curve"));
+    assert_ne!(face.description(), Some(before.as_str()), "its settings moved");
+}
+
+/// S on a focused face posts its whole line as a status of its own kind,
+/// `reading`, a new node for each press with the same words; a held S posts
+/// once; the line goes at the next message or after 10 s; S on a knob
+/// posts nothing (module-faces.md, Reading a face's whole state).
+#[test]
+fn s_reads_a_face_once_per_press_into_the_status_line() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().session.selection = [SVF_TILE].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((SVF_TILE, 0)));
+    let _ = ui.redraw();
+    let s = |repeat| key_press(Key::Character('s'), Modifiers::NONE, Some("s"), repeat);
+    let status_nodes = |ui: &mut Ui| {
+        let tree = ui.a11y_tree();
+        let mut nodes = Vec::new();
+        all(tree.root(), &mut nodes);
+        nodes
+            .iter()
+            .filter(|n| n.role() == accesskit::Role::Status)
+            .filter_map(|n| Some((n.ui_id()?.to_string(), n.value()?.to_string())))
+            .filter(|(id, _)| id.contains("/reading/"))
+            .collect::<Vec<_>>()
+    };
+    ui.step(&[s(false)]);
+    assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Reading);
+    let first = status_nodes(&mut ui);
+    assert_eq!(first.len(), 1, "{first:?}");
+    assert!(first[0].1.starts_with("SVF response curve."), "{first:?}");
+    ui.step(&[s(true)]);
+    assert_eq!(status_nodes(&mut ui), first, "a held S posts nothing more");
+    ui.step(&[s(false)]);
+    let second = status_nodes(&mut ui);
+    assert_eq!(second.len(), 1);
+    assert_ne!(second[0].0, first[0].0, "a new node");
+    assert_eq!(second[0].1, first[0].1, "the same words");
+    let _ = ui.wake_after(crate::alerts::READING_LASTS);
+    assert!(status_nodes(&mut ui).is_empty(), "gone after 10 s");
+    assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Normal);
+    // S on a knob reads nothing.
+    ui.app_mut().a11y.request_control(Some((SVF_TILE, 1)));
+    let _ = ui.redraw();
+    ui.step(&[s(false)]);
+    assert!(status_nodes(&mut ui).is_empty());
+}
+
+/// Every built-in face's area at 100% zoom is at least its kind's minimum
+/// size (module-faces.md, The registry checks it: the size check lives
+/// here, beside the style definition).
+#[test]
+fn every_built_in_face_is_at_least_its_minimum_size() {
+    let grid = loom_style::DARK.canvas.tile.grid;
+    let [width, height] = loom_style::DARK.faces.min.response_curve;
+    let mut faces = 0;
+    for d in loom_modules::registry().iter() {
+        let Some((_, face)) = d.face() else { continue };
+        let widget = d.panel.widgets.iter().find(|w| w.face_spec().is_some()).unwrap();
+        let (w, h) = d.widget_size(widget);
+        assert_eq!(face.kind, loom_core::FaceKind::ResponseCurve);
+        assert!(
+            f32::from(w) * grid >= width && f32::from(h) * grid >= height,
+            "{}: {w} by {h} units",
+            d.id
+        );
+        faces += 1;
+    }
+    assert_eq!(faces, 6, "SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum");
+}
+
+/// Every lookup of the control for a handle's parameter lands on its knob
+/// twin, never on the face, and the control channel names the face `face`
+/// (module-faces.md, A face is not a control).
+#[test]
+fn a_handles_parameter_is_found_on_its_twin() {
+    let ui = Ui::open("subtractive.ron");
+    let graph = ui.app().session.controller.graph();
+    let h = &ui.app().session.hierarchy;
+    let cutoff = crate::targets::find(graph, h, SVF_TILE, "cutoff");
+    assert_eq!(cutoff, Ok(crate::targets::Part::Control(SVF_TILE, 1)));
+    assert_eq!(
+        crate::targets::find(graph, h, SVF_TILE, "face"),
+        Ok(crate::targets::Part::Display(SVF_TILE, 0))
+    );
+    assert_eq!(
+        crate::targets::name(graph, h, crate::targets::Part::Display(SVF_TILE, 0)).as_deref(),
+        Some("4:face")
+    );
+    for d in loom_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        let widget = &d.panel.widgets[index];
+        for param in face.handle_params() {
+            assert!(!widget.binds(param), "{}: the face binds {param}", d.id);
+            let control = d.panel.widgets.iter().position(|w| w.is_control() && w.binds(param));
+            assert!(control.is_some_and(|c| c != index), "{}: {param} has a twin", d.id);
+        }
+    }
+}

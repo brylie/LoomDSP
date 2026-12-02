@@ -40,6 +40,7 @@ impl CanvasModel<'_> {
             // press starts a cable from it, so the hover text must name it
             // too.
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
+            Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
             Some(Hit::Widget { module, widget }) if self.is_control(module, widget) => {
                 // Each edge of an XY pad has its parameter's hover text.
                 let second = state
@@ -131,6 +132,7 @@ impl CanvasModel<'_> {
         }
         match state.hover {
             Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
+            Some(Hit::Handle { .. }) => Cursor::Crosshair,
             Some(Hit::Widget { module, widget }) => match self.widget_kind(module, widget) {
                 Some(WidgetViewKind::XyPad { .. }) => Cursor::Crosshair,
                 Some(WidgetViewKind::Range { .. }) => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
@@ -231,6 +233,21 @@ impl CanvasModel<'_> {
                     .map(|v| v.text.as_str())
                     .filter(|text| !text.is_empty());
                 Some((&view.label, &view.hover, value, module.widget_bounds(widget)?))
+            }
+            HoverTarget::Handle(id, widget, handle) => {
+                let module = self.scene.module(id)?;
+                let face = module.panel.widgets.get(widget)?.face()?;
+                let twin = face.handles.get(handle)?.axes.first()?.twin;
+                let view = module.panel.widgets.get(twin)?;
+                let value = self
+                    .values
+                    .and_then(|v| v.get(id, twin))
+                    .map(|v| v.text.as_str())
+                    .filter(|text| !text.is_empty());
+                let (_, layout, place) = self
+                    .face_parts(id, widget)
+                    .and_then(|(f, layout, value)| value.handles.get(handle).map(|p| (f, layout, *p)))?;
+                Some((&view.label, &view.hover, value, layout.handle_rect(place)))
             }
             HoverTarget::Title(id) => {
                 let module = self.scene.module(id)?;

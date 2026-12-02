@@ -38,6 +38,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
 mod event;
+mod face_input;
 mod focus;
 mod frame;
 mod handle;
@@ -338,6 +339,7 @@ impl PointerDrag {
             Interaction::Resizing { module, .. } => Self::Resize(*module),
             Interaction::Turning { module, widget, .. }
             | Interaction::Pad { module, widget, .. }
+            | Interaction::Handle { module, widget, .. }
             | Interaction::Range { module, widget, .. } => Self::Knob(*module, *widget),
             Interaction::Holding { module, widget } => Self::Button(*module, *widget),
             Interaction::Wiring { from, pulled } => Self::Wire {
@@ -475,15 +477,24 @@ impl<'a> CanvasModel<'a> {
         }
     }
 
-    /// What the pointer hits, with cables at their actual rendered width.
+    /// What the pointer hits, with cables at their actual rendered width. A
+    /// face's handle, within its target, wins over the tile under it
+    /// (module-faces.md, A face as a focus stop), where the face is drawn.
     fn hit(&self, state: &CanvasInput, world: Point) -> Hit {
-        self.scene.hit_at_scale(
+        let hit = self.scene.hit_at_scale(
             world,
             state.hit_radius(),
             state.camera.zoom * self.display_scale,
             self.steps(state),
             &self.style.canvas.cable,
-        )
+        );
+        if let Hit::Module(module) = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some((widget, handle)) = self.handle_at(module, world)
+        {
+            return Hit::Handle { module, widget, handle };
+        }
+        hit
     }
 
     /// The step each tile draws at now: the zoom's, but the focused tile's.
@@ -788,6 +799,7 @@ impl<'a> CanvasModel<'a> {
                 | Interaction::Resizing { .. }
                 | Interaction::Turning { .. }
                 | Interaction::Pad { .. }
+                | Interaction::Handle { .. }
                 | Interaction::Range { .. }
                 | Interaction::Wiring { .. }
                 | Interaction::Depth { .. }
@@ -927,6 +939,18 @@ enum Interaction {
         current: Size,
         minimum: Size,
     },
+    /// A face's handle is dragged: each axis, `along` then `across`, moves
+    /// its knob twin's position through the knob's throw
+    /// (module-faces.md, How a handle moves).
+    Handle {
+        module: u32,
+        /// The face's widget index.
+        widget: usize,
+        /// Where the pointer was on screen at the last move.
+        last: Point,
+        /// Each axis's twin and its position now.
+        axes: [Option<(usize, f32)>; 2],
+    },
     Turning {
         module: u32,
         widget: usize,
@@ -1008,7 +1032,7 @@ impl Interaction {
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
             Self::Holding { .. } => Cursor::Pointer,
-            Self::Pad { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
+            Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })
     }

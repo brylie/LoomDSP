@@ -245,6 +245,9 @@ pub enum WidgetViewKind {
     },
     /// A large button. Its gesture depends on the mode stored with its value.
     Button,
+    /// A module face (module-faces.md): not a control, but a focus stop,
+    /// and its handles are hit targets.
+    Face(Box<crate::face::FaceView>),
     /// A line of text with no control under it, as an empty slot's note:
     /// its label is the text. Not a control, never focused or hit
     /// (sub-patches.md, Empty slots).
@@ -288,6 +291,7 @@ impl WidgetViewKind {
     /// buffer.
     pub fn draws_a_trace(&self) -> bool {
         matches!(self, Self::Scope | Self::LevelHistory | Self::Spectrum | Self::XyScope)
+            || matches!(self, Self::Face(face) if face.measured)
     }
 }
 
@@ -342,6 +346,7 @@ impl WidgetView {
             WidgetViewKind::Select { .. } => (6, 2),
             WidgetViewKind::Segmented { width, .. } => (*width, 2),
             WidgetViewKind::Note { width } => (*width, 1),
+            WidgetViewKind::Face(face) => (face.width, face.height),
         }
     }
 
@@ -377,7 +382,23 @@ impl WidgetView {
                     | WidgetViewKind::XyScope
                     | WidgetViewKind::Shape { .. }
                     | WidgetViewKind::Note { .. }
+                    | WidgetViewKind::Face(_)
             )
+    }
+
+    /// The face's view, if this widget is one.
+    pub fn face(&self) -> Option<&crate::face::FaceView> {
+        match &self.kind {
+            WidgetViewKind::Face(face) => Some(face),
+            _ => None,
+        }
+    }
+
+    /// True for a widget the keyboard can land on: a control, or a face,
+    /// which is a focus stop though it is no control (module-faces.md, A
+    /// face as a focus stop).
+    pub fn is_focus_stop(&self) -> bool {
+        !self.hidden && (self.is_control() || self.face().is_some())
     }
 
     /// The whole-number steps of a one-number control (panel-widgets.md, One
@@ -1321,6 +1342,16 @@ pub enum Hit {
     Port(PortRef),
     /// A module tile (not on a port or control).
     Module(u32),
+    /// A handle on a face: within its target, ahead of the tile under it
+    /// (module-faces.md, A face as a focus stop).
+    Handle {
+        /// Module ID.
+        module: u32,
+        /// The face's index in the module's panel widgets.
+        widget: usize,
+        /// The handle's index in the face's handles.
+        handle: usize,
+    },
     /// A control on a module's panel.
     Widget {
         /// Module ID.

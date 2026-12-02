@@ -68,6 +68,9 @@ pub(crate) enum WidgetKey {
     /// the level history beside it, which show the same output, have IDs
     /// of their own.
     Display(&'static str),
+    /// A module face: one per panel, keyed `face` (module-faces.md, Its
+    /// accessibility nodes).
+    Face,
 }
 
 impl WidgetKey {
@@ -77,6 +80,7 @@ impl WidgetKey {
             Self::Param => "param",
             Self::Exposed => "exposed",
             Self::Display(_) => "display",
+            Self::Face => "face",
         }
     }
 }
@@ -155,6 +159,10 @@ pub(crate) enum Piece {
     Second,
     /// The radio button of the option with this index.
     Option(usize),
+    /// One axis of a face's handle, counted across the face's handles in
+    /// order: a slider that moves the axis's knob twin (module-faces.md, A
+    /// face as a panel widget).
+    Axis(usize),
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -166,11 +174,28 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Main => Some((if range { "low" } else { "x" }, None)),
         Piece::Second => Some((if range { "high" } else { "y" }, None)),
         Piece::Option(index) => Some(("option", Some(index as u64))),
+        // Named by its parameter, which `piece_id` reads from the face.
+        Piece::Axis(_) => None,
+    }
+}
+
+/// The axes of a face's handles, in order, each with its knob twin.
+pub(crate) fn face_axes(kind: &WidgetViewKind) -> Vec<&loom_canvas::AxisView> {
+    match kind {
+        WidgetViewKind::Face(face) => face.handles.iter().flat_map(|handle| &handle.axes).collect(),
+        _ => Vec::new(),
     }
 }
 
 /// The ID of one piece of a widget.
 pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> UiId {
+    // A handle's axis is keyed by its parameter's name:
+    // `canvas/<module>/face/<parameter>`.
+    if let Piece::Axis(n) = piece
+        && let Some(axis) = face_axes(kind).get(n)
+    {
+        return widget.clone().with(axis.param.clone());
+    }
     match piece_keys(kind, piece) {
         None => widget.clone(),
         Some((word, None)) => widget.clone().with(word),
@@ -185,6 +210,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. } => {
             (0..options.len()).map(Piece::Option).collect()
         }
+        WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         _ => Vec::new(),
     }
 }
@@ -202,11 +228,15 @@ impl WidgetIds {
     ) {
         let mut ids: Vec<Option<UiId>> = Vec::new();
         for (kind, name) in widgets {
+            if kind == WidgetKey::Face {
+                ids.push(Some(under.clone().with(kind.word())));
+                continue;
+            }
             let id = name.map(|name| {
                 let id = under.clone().with(kind.word());
                 let id = match kind {
                     WidgetKey::Display(word) => id.with(word),
-                    WidgetKey::Param | WidgetKey::Exposed => id,
+                    WidgetKey::Param | WidgetKey::Exposed | WidgetKey::Face => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two

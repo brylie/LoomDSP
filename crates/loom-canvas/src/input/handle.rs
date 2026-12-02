@@ -540,6 +540,12 @@ impl CanvasModel<'_> {
                             self.emit(out, event);
                         }
                     }
+                    Interaction::Handle { module, last, axes, .. } => {
+                        let moved = screen - *last;
+                        *last = screen;
+                        let module = *module;
+                        self.drag_handle(module, axes, moved, state.modifiers.shift, out);
+                    }
                     Interaction::Pad {
                         module,
                         widget,
@@ -648,6 +654,7 @@ impl CanvasModel<'_> {
                         | Interaction::Resizing { .. }
                         | Interaction::Turning { .. }
                         | Interaction::Pad { .. }
+                        | Interaction::Handle { .. }
                         | Interaction::Range { .. }
                         | Interaction::Wiring { .. }
                         | Interaction::Depth { .. }
@@ -767,6 +774,7 @@ impl CanvasModel<'_> {
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
                     | Interaction::Pad { .. }
+                    | Interaction::Handle { .. }
                     | Interaction::Range { .. }
                     | Interaction::Depth { .. } => {}
                 }
@@ -883,10 +891,13 @@ impl CanvasModel<'_> {
             );
             return;
         }
-        if !matches!(hit, Hit::Widget { .. }) {
+        if !matches!(hit, Hit::Widget { .. } | Hit::Handle { .. }) {
             state.focus.clear();
         }
         match hit {
+            Hit::Handle { module, widget, handle } => {
+                self.press_handle(state, (module, widget, handle), screen, now, out);
+            }
             Hit::Widget { module, widget }
                 if self.learn.is_some()
                     && self.is_control(module, widget)

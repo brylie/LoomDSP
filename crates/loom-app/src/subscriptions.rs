@@ -19,6 +19,14 @@ impl App {
             .filter_map(|&id| Some((id, graph.node(ModuleId(id))?.descriptor)))
             .flat_map(|(id, d)| {
                 d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
+                    // A face reads the display value its band needs, under
+                    // its own widget (module-faces.md, The band).
+                    // A frequency changes by any amount, so it is compared
+                    // as a readout is, exactly, at most every 100 ms.
+                    if let Some(face) = w.face_spec() {
+                        let display = face.reads.first().and_then(|read| d.display_index(read))?;
+                        return Some(((id, index), display, None, Some(d.displays[display].range)));
+                    }
                     let display = (!w.is_control()).then(|| d.display_index(w.bind()))??;
                     Some(((id, index), display, lights::range(d, w), lights::readout(d, w)))
                 })

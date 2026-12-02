@@ -62,6 +62,72 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
+    /// Paints a tile's faces' words (module-faces.md): each response's name
+    /// at its feature, or the names as a legend at the right edge when two
+    /// would overlap; the readouts under the curve (G8); and, for a face
+    /// under its minimum size, its spoken line as text, cut from the end.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_face_text(
+        &self,
+        module: &crate::scene::ModuleView,
+        values: &PanelValues,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn Painter,
+    ) {
+        let colour = self.style.canvas.port_label;
+        for (widget, view) in module.panel.widgets.iter().enumerate() {
+            let (Some(face), Some(rect)) = (view.face(), module.widget_bounds(widget)) else {
+                continue;
+            };
+            let Some(value) = values.get(module.id, widget).and_then(|v| v.face.as_ref()) else {
+                continue;
+            };
+            let layout = crate::face::FaceLayout::new(rect, face.readouts);
+            let inner = rect.expand(-crate::face::WELL_PADDING);
+            if !layout.fits {
+                let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
+                for (row, line) in lines.iter().enumerate() {
+                    let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
+                    painter.text(&one_line(
+                        line,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Left,
+                        to_screen(Point::new(inner.x, y)),
+                        colour,
+                        clip,
+                    ));
+                }
+                continue;
+            }
+            for (text, anchor, align) in crate::face::name_places(&layout, &value.curves) {
+                painter.text(&one_line(
+                    text,
+                    label_px,
+                    inner.width * zoom,
+                    align,
+                    to_screen(anchor),
+                    colour,
+                    clip,
+                ));
+            }
+            if let Some(row) = layout.readouts {
+                painter.text(&one_line(
+                    &value.readouts,
+                    label_px,
+                    row.width * zoom,
+                    Align::Left,
+                    to_screen(Point::new(row.x, row.center_y())),
+                    colour,
+                    clip,
+                ));
+            }
+        }
+    }
+
     /// Paints each tile's header icon before its name, in `icons.colour`,
     /// while the icon is at least `canvas.detail.icon` across on screen,
     /// whatever the title does: zoomed out, its shape is the last cue to a
@@ -227,6 +293,9 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            if step != Detail::HeaderAndJacks {
+                self.paint_face_text(module, values, zoom, label_px, clip, &to_screen, painter);
+            }
         }
 
         // Badge numbers usually sit outside their tile, so they are checked
@@ -471,7 +540,9 @@ impl CanvasModel<'_> {
         // (panels.md, Clock mark on transport inputs).
         let follows = match target {
             HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) => None,
+            HoverTarget::Control(..) | HoverTarget::Second(..) | HoverTarget::Title(_) | HoverTarget::Handle(..) => {
+                None
+            }
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted

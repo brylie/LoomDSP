@@ -87,6 +87,50 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     );
     let two_numbers = matches!(detail.kind, WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. });
     let range = matches!(detail.kind, WidgetViewKind::Range { .. });
+    // A handle's axis is its knob twin's: an arrow there, a value in the
+    // twin's units (module-faces.md, A face as a panel widget; ADR-0055).
+    if let Piece::Axis(n) = piece {
+        let Some(twin) = super::tree::face_axes(&detail.kind).get(n).map(|axis| axis.twin) else {
+            return Vec::new();
+        };
+        let (Some(twin_widget), Some(twin_detail)) = (
+            snapshot
+                .tiles
+                .iter()
+                .find(|t| t.id == module)
+                .and_then(|t| t.widgets.get(twin))
+                .filter(|w| !w.hidden),
+            ids.detail(module, twin),
+        ) else {
+            return Vec::new();
+        };
+        let position = twin_widget.position;
+        let set_twin = |position: f32| {
+            vec![CanvasEvent::SetControl {
+                module,
+                widget: twin,
+                position,
+                part: ControlPart::Main,
+            }]
+        };
+        return match request.action {
+            Action::Increment | Action::Decrement => {
+                match arrow_step(
+                    &twin_detail.kind,
+                    ControlPart::Main,
+                    position,
+                    0.0,
+                    request.action == Action::Increment,
+                    false,
+                ) {
+                    Some((next, _)) if next != position => set_twin(next),
+                    _ => Vec::new(),
+                }
+            }
+            Action::SetValue => sent(twin_detail.main.as_ref()).map(set_twin).unwrap_or_default(),
+            _ => Vec::new(),
+        };
+    }
     match (request.action, piece) {
         (Action::Increment | Action::Decrement, Piece::Whole)
             if one_number || matches!(detail.kind, WidgetViewKind::Select { .. }) =>

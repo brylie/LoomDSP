@@ -1,0 +1,441 @@
+//! Tests for a face's keys and handles (module-faces.md, A face as a focus
+//! stop, The response curve's handle).
+
+use super::super::focus::{FocusMode, FocusState};
+use super::super::panel_input::{KeyPress, focusable};
+use super::*;
+use crate::WidgetValue;
+use crate::face::{AxisView, FaceValue, FaceView, HandlePlace, HandleView};
+use crate::scene::{ModuleView, PanelView, WidgetView};
+
+/// A widget of `kind` at column `x`, row `y`.
+fn widget(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
+    WidgetView {
+        kind,
+        x,
+        y,
+        label: "Cutoff".into(),
+        hover: crate::scene::HoverText::default(),
+        hidden: false,
+        exposed: false,
+        inert: false,
+    }
+}
+
+/// A handle on the knobs at `along` and, if given, `across`.
+fn handle(along: usize, across: Option<usize>) -> HandleView {
+    let axis = |twin| AxisView {
+        label: "Cutoff".into(),
+        param: format!("p{twin}"),
+        twin,
+    };
+    HandleView {
+        axes: std::iter::once(axis(along)).chain(across.map(axis)).collect(),
+    }
+}
+
+/// A filter-like tile: a face with `handles` over knobs 1, 2, and 3.
+fn face_module(handles: Vec<HandleView>) -> ModuleView {
+    let face = FaceView {
+        width: 9,
+        height: 6,
+        handles,
+        readouts: true,
+        measured: false,
+        name: "SVF response curve".into(),
+    };
+    ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id: 1,
+        title: "SVF".into(),
+        hover: crate::scene::HoverText::default(),
+        icon: None,
+        position: Point::ORIGIN,
+        inputs: Vec::new(),
+        outputs: Vec::new(),
+        panel: PanelView {
+            width: 9,
+            height: 9,
+            widgets: vec![
+                widget(WidgetViewKind::Face(Box::new(face)), 0, 0),
+                widget(WidgetViewKind::Knob { steps: 0 }, 0, 6),
+                widget(WidgetViewKind::Knob { steps: 0 }, 3, 6),
+                widget(WidgetViewKind::Knob { steps: 0 }, 6, 6),
+            ],
+        },
+    }
+}
+
+/// Values: each knob at 0.5, and the face's handles at `places`.
+fn values(places: &[HandlePlace]) -> PanelValues {
+    let mut values = PanelValues::new();
+    for knob in 1..=3 {
+        values.set(
+            1,
+            knob,
+            WidgetValue {
+                position: 0.5,
+                ..WidgetValue::default()
+            },
+        );
+    }
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                handles: places.to_vec(),
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    values
+}
+
+/// A key press, with `text` for a typing key and the repeat flag.
+fn key(key: Key, modifiers: Modifiers, text: Option<&str>, repeat: bool) -> Event {
+    Event::Key(KeyEvent::Pressed {
+        key,
+        modifiers,
+        text: text.map(Into::into),
+        repeat,
+        code: loom_ui_core::Code::Other,
+    })
+}
+
+/// Sends `event` with the pointer at `at`, and returns what the canvas
+/// reported.
+fn drive(
+    canvas: &CanvasModel<'_>,
+    state: &mut CanvasInput,
+    event: &Event,
+    at: Point,
+    now: Instant,
+) -> Vec<CanvasEvent> {
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let mut out = Reaction::default();
+    canvas.handle(state, Some(event), Some(at), bounds, now, &mut out);
+    out.events
+}
+
+/// The knob and position each SetControl in `events` sets.
+fn set(events: &[CanvasEvent]) -> Vec<(usize, f32)> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            CanvasEvent::SetControl { widget, position, .. } => Some((*widget, *position)),
+            _ => None,
+        })
+        .collect()
+}
+
+const MIDDLE: HandlePlace = HandlePlace {
+    x: 0.5,
+    y: 0.5,
+    shown: true,
+};
+
+/// The face is one focus stop, before the controls, in Tab order
+/// (module-faces.md, A face as a focus stop).
+#[test]
+fn the_face_is_one_stop_before_the_controls() {
+    let module = face_module(vec![handle(1, Some(2))]);
+    assert_eq!(focusable(&module.panel), [0, 1, 2, 3]);
+    assert!(!module.panel.widgets[0].is_control());
+    assert!(module.panel.widgets[0].is_focus_stop());
+}
+
+/// Left and Right move the cutoff, and Up and Down the resonance, each press
+/// exactly as an arrow on that knob, Shift finer; Home, End, and the Page
+/// keys are not the handle's (module-faces.md, The response curve's
+/// handle).
+#[test]
+fn a_handles_arrows_are_its_twins_arrows() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let knob = WidgetViewKind::Knob { steps: 0 };
+    let step = |up, fine| arrow_step(&knob, ControlPart::Main, 0.5, 0.0, up, fine).unwrap().0;
+    let now = Instant::now();
+    let at = Point::new(400.0, 300.0);
+    for (pressed, modifiers, expected) in [
+        (Key::Right, Modifiers::NONE, (1, step(true, false))),
+        (Key::Left, Modifiers::NONE, (1, step(false, false))),
+        (Key::Up, Modifiers::NONE, (2, step(true, false))),
+        (Key::Down, Modifiers::NONE, (2, step(false, false))),
+        (
+            Key::Right,
+            Modifiers {
+                shift: true,
+                ..Modifiers::NONE
+            },
+            (1, step(true, true)),
+        ),
+    ] {
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let events = drive(&canvas, &mut state, &key(pressed, modifiers, None, false), at, now);
+        assert_eq!(set(&events), [expected], "{pressed:?} {modifiers:?}");
+        assert_eq!(state.focus.control(), Some((1, 0)), "the face keeps its focus");
+    }
+    for pressed in [Key::Home, Key::End, Key::PageUp, Key::PageDown] {
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let mut out = Reaction::default();
+        let press = KeyPress {
+            key: &pressed,
+            modifiers: Modifiers::NONE,
+            text: None,
+            repeat: false,
+        };
+        let used = canvas.face_keys(&mut state, press, now, &mut out);
+        assert!(!used, "{pressed:?} goes on to the canvas");
+    }
+}
+
+/// A one-axis handle, as One-Pole's, moves its one parameter with Up and
+/// Down too, as on its knob.
+#[test]
+fn a_one_axis_handle_moves_along_with_every_arrow() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let events = drive(
+        &canvas,
+        &mut state,
+        &key(Key::Up, Modifiers::NONE, None, false),
+        Point::ORIGIN,
+        Instant::now(),
+    );
+    assert_eq!(set(&events).len(), 1);
+    assert_eq!(set(&events)[0].0, 1);
+}
+
+/// S on a focused face asks for its whole line once per press: a held S
+/// posts nothing more, and a second press posts again
+/// (module-faces.md, Reading a face's whole state).
+#[test]
+fn s_reads_the_face_once_per_press() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let reads = |events: &[CanvasEvent]| {
+        events
+            .iter()
+            .filter(|e| matches!(e, CanvasEvent::ReadFace { module: 1, widget: 0 }))
+            .count()
+    };
+    let now = Instant::now();
+    let s = |repeat| key(Key::Character('s'), Modifiers::NONE, Some("s"), repeat);
+    assert_eq!(reads(&drive(&canvas, &mut state, &s(false), Point::ORIGIN, now)), 1);
+    assert_eq!(reads(&drive(&canvas, &mut state, &s(true), Point::ORIGIN, now)), 0);
+    assert_eq!(reads(&drive(&canvas, &mut state, &s(false), Point::ORIGIN, now)), 1);
+    // S on a knob posts nothing.
+    let mut knob = CanvasInput {
+        focus: FocusState::at(1, 1, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    assert_eq!(reads(&drive(&canvas, &mut knob, &s(false), Point::ORIGIN, now)), 0);
+}
+
+/// A face with several handles has an inside: Enter goes in, the arrows
+/// move between handles and stop at the ends, Space grabs and the arrows
+/// then move the handle, Escape lets go, and Escape again leaves
+/// (panel-widgets.md, rule 4).
+#[test]
+fn a_face_with_several_handles_has_an_inside() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let now = Instant::now();
+    let press = |state: &mut CanvasInput, k| {
+        drive(
+            &canvas,
+            state,
+            &key(k, Modifiers::NONE, None, false),
+            Point::ORIGIN,
+            now,
+        )
+    };
+    assert!(set(&press(&mut state, Key::Right)).is_empty(), "outside, nothing moves");
+    press(&mut state, Key::Enter);
+    assert_eq!(state.focus.face_handle().map(|f| f.handle), Some(0));
+    press(&mut state, Key::Right);
+    press(&mut state, Key::Right);
+    assert_eq!(
+        state.focus.face_handle().map(|f| f.handle),
+        Some(1),
+        "it stops at the end"
+    );
+    press(&mut state, Key::Space);
+    assert_eq!(
+        set(&press(&mut state, Key::Up)),
+        [(
+            3,
+            arrow_step(
+                &WidgetViewKind::Knob { steps: 0 },
+                ControlPart::Main,
+                0.5,
+                0.0,
+                true,
+                false
+            )
+            .unwrap()
+            .0
+        )]
+    );
+    press(&mut state, Key::Escape);
+    assert_eq!(state.focus.face_handle().map(|f| f.grab), Some(false));
+    press(&mut state, Key::Escape);
+    assert_eq!(state.focus.face_handle(), None);
+    assert_eq!(state.focus.control(), Some((1, 0)));
+}
+
+/// A press on a handle takes it, ahead of the tile, and a drag moves its
+/// parameters through their knobs' throw without moving the tile; a press
+/// on the face away from the handle is the tile's (module-faces.md, A face
+/// as a focus stop).
+#[test]
+fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let centre = layout.handle_centre(MIDDLE);
+    let mut state = CanvasInput::default();
+    let now = Instant::now();
+    let to_screen = |state: &CanvasInput, world: Point| state.camera.to_screen(world);
+    let at = to_screen(&state, centre);
+    assert_eq!(
+        canvas.hit(&state, centre),
+        Hit::Handle {
+            module: 1,
+            widget: 0,
+            handle: 0
+        }
+    );
+    drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+        at,
+        now,
+    );
+    assert!(
+        matches!(state.interaction, Interaction::Handle { .. }),
+        "{:?}",
+        state.interaction
+    );
+    let moved = Point::new(at.x + 20.0, at.y - 10.0);
+    let events = drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), moved, now);
+    let changes = set(&events);
+    assert_eq!(changes.len(), 2, "{events:?}");
+    assert_eq!(changes[0].0, 1);
+    assert!((changes[0].1 - ValueDrag::KNOB.moved(0.5, 20.0, false)).abs() < 1e-6);
+    assert_eq!(changes[1].0, 2);
+    assert!((changes[1].1 - ValueDrag::KNOB.moved(0.5, 10.0, false)).abs() < 1e-6);
+    assert!(
+        !events.iter().any(|e| matches!(e, CanvasEvent::Move { .. })),
+        "the tile stays"
+    );
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+        moved,
+        now,
+    );
+    // Away from the handle, the face belongs to the tile.
+    let away = layout.at(0.05, 0.95);
+    assert_eq!(canvas.hit(&state, away), Hit::Module(1));
+}
+
+/// A focused face's ring, and a focused handle's at either end of its axis,
+/// lie inside the face's area with the outer edge at least 2 px in, at 100%
+/// and at the default zoom, on screen (module-faces.md, Its rings never
+/// cross a neighbour).
+#[test]
+fn every_face_ring_lies_inside_the_face() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let area = scene.module(1).unwrap().widget_bounds(0).unwrap();
+    for zoom in [1.0, DARK.default_zoom()] {
+        for (place, picked) in [
+            (MIDDLE, false),
+            (
+                HandlePlace {
+                    x: 0.0,
+                    y: 0.0,
+                    shown: true,
+                },
+                true,
+            ),
+            (
+                HandlePlace {
+                    x: 1.0,
+                    y: 1.0,
+                    shown: true,
+                },
+                true,
+            ),
+        ] {
+            let values = values(&[place]);
+            let canvas = CanvasModel::new(&scene, &selected).values(&values);
+            let mut state = CanvasInput {
+                focus: FocusState::at(1, 0, true, FocusMode::Browse),
+                ..CanvasInput::default()
+            };
+            state.camera.zoom = zoom;
+            if picked {
+                state
+                    .focus
+                    .set_face_handle(Some(super::super::focus::FaceFocus { handle: 0, grab: false }));
+            }
+            let overlay = canvas.overlay(&state, &LinesCache::default());
+            let focus = loom_ui::paint::packed(DARK.roles.focus);
+            let rings: Vec<[f32; 4]> = overlay
+                .shapes
+                .iter()
+                .filter(|s| s.border() == focus)
+                .map(|s| s.rect())
+                .collect();
+            assert_eq!(rings.len(), 1, "one ring at {zoom}: {rings:?}");
+            let [x, y, w, h] = rings[0];
+            let inset = 2.0 / zoom - 1e-4;
+            assert!(
+                x >= area.x + inset
+                    && y >= area.y + inset
+                    && x + w <= area.x + area.width - inset
+                    && y + h <= area.y + area.height - inset,
+                "{:?} inside {area:?} at {zoom}",
+                rings[0]
+            );
+        }
+    }
+}

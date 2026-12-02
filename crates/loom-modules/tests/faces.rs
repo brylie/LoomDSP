@@ -61,7 +61,10 @@ fn each_face_draws_what_its_module_does() {
     let mut compared = 0;
     for (descriptor, settings) in cases {
         let (_, face) = descriptor.face().expect("a face");
-        let FaceDraw::ResponseCurve { responses, magnitude } = face.draws else {
+        let FaceDraw::ResponseCurve {
+            responses, magnitude, ..
+        } = face.draws
+        else {
             panic!("{} computes its curve", descriptor.id);
         };
         let params: Vec<f32> = descriptor
