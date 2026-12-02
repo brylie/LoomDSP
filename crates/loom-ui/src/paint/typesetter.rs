@@ -70,7 +70,8 @@ pub(crate) fn properties<B: Brush>(style: TextStyle) -> impl Iterator<Item = Sty
         Some(StyleProperty::LineHeight(LineHeight::FontSizeRelative(
             style.line_height,
         ))),
-        (style.weight == Weight::Bold).then_some(StyleProperty::FontWeight(parley::FontWeight::BOLD)),
+        (style.weight != Weight::Regular)
+            .then_some(StyleProperty::FontWeight(parley::FontWeight::new(style.weight.value()))),
     ]
     .into_iter()
     .flatten()
@@ -115,7 +116,7 @@ pub(crate) fn editing_contexts() -> (FontContext, LayoutContext<()>) {
 struct StyleKey {
     size: u32,
     line_height: u32,
-    bold: bool,
+    weight: Weight,
     wrap: Option<u32>,
 }
 
@@ -125,7 +126,7 @@ struct StyleKey {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct SpanKey {
     len: usize,
-    bold: bool,
+    weight: Weight,
     mono: bool,
 }
 
@@ -146,7 +147,7 @@ impl LayoutKey {
                 .iter()
                 .map(|span| SpanKey {
                     len: span.len,
-                    bold: span.weight == Weight::Bold,
+                    weight: span.weight,
                     mono: span.face == Face::Mono,
                 })
                 .collect(),
@@ -160,7 +161,7 @@ impl StyleKey {
         Self {
             size: style.size.to_bits(),
             line_height: style.line_height.to_bits(),
-            bold: style.weight == Weight::Bold,
+            weight: style.weight,
             wrap: wrap.map(f32::to_bits),
         }
     }
@@ -347,8 +348,11 @@ impl Typesetter {
                 continue;
             }
             builder.push(StyleProperty::Brush(brush(index)), range.clone());
-            if span.weight == Weight::Bold {
-                builder.push(StyleProperty::FontWeight(parley::FontWeight::BOLD), range.clone());
+            if span.weight != Weight::Regular {
+                builder.push(
+                    StyleProperty::FontWeight(parley::FontWeight::new(span.weight.value())),
+                    range.clone(),
+                );
             }
             if span.face == Face::Mono {
                 builder.push(

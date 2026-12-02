@@ -453,7 +453,8 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             TextKind::Port(port) if port.output => module.outputs.get(port.index).map(|p| &p.label),
             TextKind::Port(port) => module.inputs.get(port.index).map(|p| &p.label),
             TextKind::Caption(index) => module.panel.widgets.get(index).map(|w| &w.label),
-            TextKind::Title | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
+            TextKind::Title => Some(&module.title),
+            TextKind::Badge | TextKind::Unknown | TextKind::Option(..) | TextKind::Value(..) => None,
         };
         if label.is_some_and(|label| *label != item.content) {
             cut.0.push((item.kind, item.content.into_owned()));

@@ -13,14 +13,11 @@ use loom_ui::paint::{
 };
 use loom_ui_core::{Color, Point, Rect, Size};
 
-/// Corner radius of tiles, in world units.
-pub(crate) const TILE_RADIUS: f32 = 5.0;
-/// Width of a tile's edge, in world units.
-pub(crate) const TILE_EDGE: f32 = 1.0;
-/// Cable width, in world units.
-pub(crate) const CABLE_WIDTH: f32 = 2.4;
+/// Cable width, in world units. Read from the one definition, as the tile's
+/// geometry is, since a press on a cable is hit-tested with it.
+pub(crate) const CABLE_WIDTH: f32 = loom_style::DARK.canvas.cable.width;
 /// Thinnest a cable is drawn, in physical pixels.
-pub(crate) const CABLE_MIN_PX: f32 = 1.2;
+pub(crate) const CABLE_MIN_PX: f32 = loom_style::DARK.canvas.cable.min;
 
 /// The boxes of a jack at `centre` (visual-system.md, How a jack is drawn):
 /// its shape's box at its outside size, stroke included, with a border in
@@ -171,19 +168,21 @@ pub struct BuildKey {
     /// The generations of what it was built from: the scene's, then the
     /// values' or the traces' (0 for the scene's own geometry).
     pub generations: [u64; 2],
-    /// For traces: true when drawn in full, at close zoom.
-    pub full: bool,
+    /// The step each tile drew at, for a build whose content depends on
+    /// it: the controls and the traces (visual-system.md, Level of
+    /// detail). Every tile at Full for one that does not.
+    pub steps: crate::Steps,
     /// The fingerprint of the style it was coloured with.
     pub style: u64,
 }
 
 impl BuildKey {
     /// The key of a build from the scene at `scene`, other data at `other`,
-    /// drawn in full or not, with the style whose fingerprint is `style`.
-    pub fn new(scene: u64, other: u64, full: bool, style: u64) -> Self {
+    /// with tiles at `steps`, with the style whose fingerprint is `style`.
+    pub fn new(scene: u64, other: u64, steps: crate::Steps, style: u64) -> Self {
         Self {
             generations: [scene, other],
-            full,
+            steps,
             style,
         }
     }
@@ -245,30 +244,28 @@ pub struct Geometry {
     /// Cables, drawn behind the tiles and dimmed. Focused cables are drawn
     /// again in front, from the overlay.
     pub cables: Vec<Cable>,
-    /// Tiles, then text bars, then ports. Tiles come first so cables can go
-    /// between them.
+    /// Tiles, then the marks some steps leave out, then ports. Tiles come
+    /// first so cables can go between them.
     pub shapes: Vec<Shape>,
-    /// Number of tile shapes at the start of `shapes`.
+    /// Number of tile shapes at the start of `shapes`: each tile's shadow,
+    /// body, and header.
     pub tiles: u32,
-    /// After the tiles come the shapes that only some zoom levels draw
-    /// (panels.md, Level of detail), in this order, so each level draws one
-    /// range (see [`Geometry::bars`]): clock marks, clock dots, caption bars,
-    /// port label bars, title bars.
-    ///
-    /// Shapes of the full clock marks on transport inputs: a ring and two
-    /// hands each, drawn close up.
-    pub clock_marks: u32,
-    /// Number of plain dots that stand in for clock marks at middle zoom.
-    pub clock_dots: u32,
-    /// Bars standing in for text too small to draw: caption bars.
-    pub caption_bars: u32,
-    /// Number of port label bars.
-    pub port_bars: u32,
-    /// Number of title bars.
-    pub title_bars: u32,
-    /// Number of bars for the text in a control's box. They come after the
-    /// other bars, because they draw over the box (see [`Geometry::value_bars`]).
-    pub value_bars: u32,
+    /// After the tiles come the shapes that only some steps draw
+    /// (visual-system.md, Level of detail), each tile's together, so a
+    /// step can leave out every tile's but the focused one's: the clock
+    /// marks on transport inputs, drawn with the port rows.
+    pub clock_marks: Vec<TileRange>,
+    /// Then the bars that stand in for a title too small to draw.
+    pub title_bars: Vec<TileRange>,
+}
+
+/// One tile's shapes in a section of [`Geometry::shapes`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileRange {
+    /// The tile's module.
+    pub module: u32,
+    /// Its shapes.
+    pub range: std::ops::Range<u32>,
 }
 
 impl Geometry {
@@ -297,18 +294,31 @@ impl Geometry {
         let ports: usize = scene.modules().iter().map(|m| m.inputs.len() + m.outputs.len()).sum();
         let mut shapes = Vec::with_capacity(scene.modules().len() * 3 + ports);
         let mut markers = Vec::with_capacity(ports);
+        let tile = &style.canvas.tile;
         for module in scene.modules() {
             let bounds = module.bounds();
+            // A soft shadow under each tile, the tile and its blur only, so
+            // nothing runs over the whole window (round G, G7).
+            let shadow = &tile.shadow;
+            shapes.push(Shape::shadow(
+                Rect::new(
+                    Point::new(bounds.x + shadow.offset_x, bounds.y + shadow.offset_y),
+                    bounds.size(),
+                ),
+                tile.radius,
+                shadow.colour,
+                shadow.blur,
+            ));
             shapes.push(Shape::new(
                 bounds,
-                TILE_RADIUS,
+                tile.radius,
                 style.surfaces.tile,
                 if module.unknown {
                     Color::TRANSPARENT
                 } else {
                     style.surfaces.tile_edge
                 },
-                TILE_EDGE,
+                tile.edge,
             ));
             if module.unknown {
                 let dash: f32 = 6.0;
@@ -347,7 +357,7 @@ impl Geometry {
             // name (visual-system.md, Module families).
             let header = Rect::new(module.position, Size::new(module.width(), crate::scene::HEADER));
             let fill = style.surfaces.header;
-            shapes.push(Shape::new(header, TILE_RADIUS, fill, Color::TRANSPARENT, 0.0));
+            shapes.push(Shape::new(header, tile.radius, fill, Color::TRANSPARENT, 0.0));
             let lower = Rect::new(
                 Point::new(header.x, header.y + header.height * 0.5),
                 Size::new(header.width, header.height * 0.5),
@@ -395,97 +405,89 @@ impl Geometry {
         }
         let tiles = shapes.len() as u32;
 
-        let (mut marks, mut dots) = (Vec::new(), Vec::new());
+        let mut clock = Vec::new();
         for module in scene.modules() {
-            clock_marks(module, style, &mut marks, &mut dots);
-        }
-        let (clock_marks, clock_dots) = (marks.len() as u32, dots.len() as u32);
-        shapes.append(&mut marks);
-        shapes.append(&mut dots);
-
-        let (mut captions, mut labels, mut titles, mut values) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        for module in scene.modules() {
-            tile_text::for_each(module, style, |item| {
-                let bar = item.bar();
-                if bar.width <= 0.0 {
-                    return;
-                }
-                let (list, colour) = match item.kind {
-                    TextKind::Title => (&mut titles, style.canvas.title_bar),
-                    TextKind::Port(_) => (&mut labels, style.canvas.text_bar),
-                    TextKind::Value(_) => (&mut values, style.canvas.text_bar),
-                    TextKind::Caption(_) | TextKind::Option(..) | TextKind::Unknown => {
-                        (&mut captions, style.canvas.text_bar)
-                    }
-                };
-                list.push(Shape::new(bar, bar.height * 0.5, colour, Color::TRANSPARENT, 0.0));
+            let start = shapes.len() as u32;
+            clock_marks(module, style, &mut shapes);
+            clock.push(TileRange {
+                module: module.id,
+                range: start..shapes.len() as u32,
             });
         }
-        let (caption_bars, port_bars, title_bars) = (captions.len() as u32, labels.len() as u32, titles.len() as u32);
-        let value_bars = values.len() as u32;
-        shapes.append(&mut captions);
-        shapes.append(&mut labels);
-        shapes.append(&mut titles);
-        shapes.append(&mut values);
+        let mut title_bars = Vec::new();
+        for module in scene.modules() {
+            let start = shapes.len() as u32;
+            tile_text::for_each(module, style, |item| {
+                let bar = item.bar();
+                if item.kind == TextKind::Title && bar.width > 0.0 {
+                    shapes.push(Shape::new(
+                        bar,
+                        bar.height * 0.5,
+                        style.canvas.title_bar,
+                        Color::TRANSPARENT,
+                        0.0,
+                    ));
+                }
+            });
+            title_bars.push(TileRange {
+                module: module.id,
+                range: start..shapes.len() as u32,
+            });
+        }
         shapes.append(&mut markers);
 
         Self {
-            key: BuildKey::new(scene.generation(), 0, false, style_key),
+            key: BuildKey::new(scene.generation(), 0, crate::Steps::default(), style_key),
             cables,
             shapes,
             tiles,
-            clock_marks,
-            clock_dots,
-            caption_bars,
-            port_bars,
+            clock_marks: clock,
             title_bars,
-            value_bars,
         }
     }
 
     /// Index of the first port marker in `shapes`.
     pub fn markers(&self) -> u32 {
-        self.tiles
-            + self.clock_marks
-            + self.clock_dots
-            + self.caption_bars
-            + self.port_bars
-            + self.title_bars
-            + self.value_bars
+        self.title_bars
+            .last()
+            .or(self.clock_marks.last())
+            .map_or(self.tiles, |last| last.range.end)
     }
 
-    /// The bars for text in a control's box, or nothing: they show only at
-    /// middle zoom, and draw after the controls, so the box does not hide them.
-    pub fn value_bars(&self, middle: bool) -> std::ops::Range<u32> {
-        let end = self.markers();
-        let start = if middle { end - self.value_bars } else { end };
-        start..end
-    }
-
-    /// The shapes each zoom level adds to the tiles. Close up (`shown`
-    /// false): the full clock marks, and no text bars, since the text is
-    /// drawn. At middle zoom (`titles` false): clock dots, and bars for port
-    /// labels and captions. Far out (`titles` true): bars for titles and
-    /// port labels, where controls, captions, and clock marks are not drawn.
-    pub fn bars(&self, shown: bool, titles: bool) -> std::ops::Range<u32> {
-        let marks = self.tiles;
-        let dots = marks + self.clock_marks;
-        let captions = dots + self.clock_dots;
-        let ports = captions + self.caption_bars;
-        match (shown, titles) {
-            (false, _) => marks..dots,
-            (true, false) => dots..ports + self.port_bars,
-            (true, true) => ports..ports + self.port_bars + self.title_bars,
+    /// The ranges of `shapes` a frame draws between the tiles and the
+    /// ports, for tiles at `step`, but the tile `full`, which draws at
+    /// Full (visual-system.md, Level of detail): the clock marks of the
+    /// tiles that draw their port rows, and the bars of the titles drawn
+    /// too small to read, `titles` true. Ranges that meet are joined.
+    pub fn bars(&self, step: crate::Detail, titles: bool, full: Option<u32>) -> Vec<std::ops::Range<u32>> {
+        let rows = |id: u32| step != crate::Detail::HeaderAndJacks || Some(id) == full;
+        let mut out: Vec<std::ops::Range<u32>> = Vec::new();
+        let mut add = |range: &std::ops::Range<u32>| {
+            if range.is_empty() {
+                return;
+            }
+            match out.last_mut() {
+                Some(last) if last.end == range.start => last.end = range.end,
+                _ => out.push(range.clone()),
+            }
+        };
+        for tile in self.clock_marks.iter().filter(|t| rows(t.module)) {
+            add(&tile.range);
         }
+        if titles {
+            for tile in self.title_bars.iter().filter(|t| Some(t.module) != full) {
+                add(&tile.range);
+            }
+        }
+        out
     }
 }
 
 /// Adds the clock mark of each input of `module` that follows the
-/// transport: two hands from its centre, with no ring, to `marks`, since
-/// the ring with a hand is the Phase jack; and the plain dot that stands
-/// in for it at middle zoom to `dots`. Both in the dim text, which no
+/// transport to `marks`: two hands from its centre, with no ring, since
+/// the ring with a hand is the Phase jack. In the dim text, which no
 /// family colours (visual-system.md, What stays of the family colours).
-fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>, dots: &mut Vec<Shape>) {
+fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
     let colour = style.surfaces.text_dim;
     let mark = &style.canvas.clock_mark;
     let half = mark.hand * 0.5;
@@ -504,9 +506,6 @@ fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>, dots:
         );
         marks.push(Shape::new(up, half, colour, Color::TRANSPARENT, 0.0));
         marks.push(Shape::new(right, half, colour, Color::TRANSPARENT, 0.0));
-        let d = mark.dot;
-        let dot = Rect::new(Point::new(c.x - d, c.y - d), Size::new(2.0 * d, 2.0 * d));
-        dots.push(Shape::new(dot, d, colour, Color::TRANSPARENT, 0.0));
     }
 }
 
@@ -531,10 +530,9 @@ pub struct CanvasFrame {
     /// Scope traces. `None` when zoomed out too far to draw them.
     pub(crate) traces: Option<std::sync::Arc<TraceGeometry>>,
     pub(crate) overlay: Overlay,
-    /// The range of `geometry.shapes` that holds the text bars to draw.
-    pub(crate) bars: std::ops::Range<u32>,
-    /// The range of `geometry.shapes` that holds the bars drawn over boxes.
-    pub(crate) value_bars: std::ops::Range<u32>,
+    /// The ranges of `geometry.shapes` between the tiles and the ports that
+    /// this frame draws: clock marks and title bars ([`Geometry::bars`]).
+    pub(crate) bars: Vec<std::ops::Range<u32>>,
     pub(crate) camera: Camera,
     /// Opacity of cables that are not in focus.
     pub(crate) cable_dim: f32,
@@ -596,10 +594,8 @@ struct Globals {
 /// What [`CanvasRenderer::draw`] draws, kept from the frame last prepared.
 #[derive(Debug, Default)]
 struct DrawPlan {
-    /// The range of scene shapes that holds the text bars to draw.
-    bars: std::ops::Range<u32>,
-    /// The range of scene shapes that holds the bars drawn over boxes.
-    value_bars: std::ops::Range<u32>,
+    /// The ranges of scene shapes between the tiles and the ports to draw.
+    bars: Vec<std::ops::Range<u32>>,
     /// Whether panel controls are drawn at this zoom.
     controls: bool,
     /// Whether scope traces are drawn at this zoom.
@@ -921,7 +917,6 @@ impl CanvasRenderer {
         }
         self.plan = DrawPlan {
             bars: frame.bars.clone(),
-            value_bars: frame.value_bars.clone(),
             controls: frame.controls.is_some(),
             traces: frame.traces.is_some(),
         };
@@ -959,8 +954,6 @@ impl CanvasRenderer {
         // selection, hover, and focus outlines.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
-        let bars = plan.bars.start.min(markers)..plan.bars.end.min(markers);
-        let value_bars = plan.value_bars.start.min(markers)..plan.value_bars.end.min(markers);
         let (arcs, controls, lines) = if plan.controls {
             (
                 self.control_arcs.len(),
@@ -975,6 +968,14 @@ impl CanvasRenderer {
         } else {
             (0, 0)
         };
+        let bars = plan.bars.iter().map(|bars| {
+            (
+                &self.shapes,
+                &self.scene_shapes,
+                4,
+                bars.start.min(markers)..bars.end.min(markers),
+            )
+        });
         let layers = [
             (
                 &self.cables,
@@ -983,7 +984,10 @@ impl CanvasRenderer {
                 0..self.scene_cables.len(),
             ),
             (&self.shapes, &self.scene_shapes, 4, 0..tiles),
-            (&self.shapes, &self.scene_shapes, 4, bars),
+        ]
+        .into_iter()
+        .chain(bars)
+        .chain([
             (
                 &self.cables,
                 &self.overlay_cables,
@@ -993,12 +997,11 @@ impl CanvasRenderer {
             (&self.shapes, &self.scene_shapes, 4, markers..self.scene_shapes.len()),
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),
-            (&self.shapes, &self.scene_shapes, 4, value_bars),
             (&self.traces, &self.control_lines, 4, 0..lines),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
-        ];
+        ]);
         for (render, buffer, vertices, instances) in layers {
             if !instances.is_empty() {
                 pass.set_pipeline(render);

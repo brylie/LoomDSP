@@ -1188,6 +1188,21 @@ pub fn build_with_clock(
         .filter(|(id, _)| on_level(*id))
         .map(|(id, node)| {
             let d = node.descriptor;
+            let report = controller.last_report();
+            let input_width = |port: usize| {
+                graph
+                    .source_of(InputRef { module: id, port })
+                    .map_or(loom_core::Width::MONO, |source| report.width(source))
+            };
+            // The module runs as as many voices as its widest port carries,
+            // in or out: the compiler gives no count of its own
+            // (visual-system.md, Module anatomy, POLY).
+            let voices = (0..d.inputs.len())
+                .map(input_width)
+                .chain((0..d.outputs.len()).map(|port| report.width(OutputRef { module: id, port })))
+                .map(|width| width.voices)
+                .max()
+                .unwrap_or(1);
             let mut inputs: Vec<PortView> = d
                 .inputs
                 .iter()
@@ -1195,12 +1210,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(
-                        spec,
-                        graph
-                            .source_of(InputRef { module: id, port })
-                            .map_or(loom_core::Width::MONO, |source| controller.last_report().width(source)),
-                    )
+                    ..port_view(spec, input_width(port))
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -1235,6 +1245,7 @@ pub fn build_with_clock(
             ModuleView {
                 size: sizes.get(&id.0).copied(),
                 unknown: node.unknown.is_some(),
+                voices: u32::try_from(voices).unwrap_or(u32::MAX),
                 id: id.0,
                 title: if let Some(source) = clock_source.filter(|_| d.role.is_transport()) {
                     format!("Following {source} clock")
@@ -1360,6 +1371,13 @@ pub fn build_with_clock(
                         .iter()
                         .map(|(_, port)| output_port(port, &(lid, port.clone()), "An output of the sub-patch."))
                         .collect(),
+                    // A sub-patch runs as as many voices as its widest output
+                    // carries.
+                    voices: outputs
+                        .iter()
+                        .map(|(_, port)| width_from(&(lid, port.clone())).voices)
+                        .max()
+                        .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX)),
                     panel: crate::surface::surface_panel(graph, hierarchy, id),
                 }
             }
@@ -1403,6 +1421,7 @@ pub fn build_with_clock(
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
+                    voices: 1,
                     inputs,
                     outputs,
                     panel: d.map_or_else(
@@ -1499,6 +1518,7 @@ pub fn build_with_clock(
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
+                    voices: 1,
                     inputs: state.role.inputs.iter().map(|port| role_port(port, true)).collect(),
                     outputs: state.role.outputs.iter().map(|port| role_port(port, false)).collect(),
                     panel,

@@ -99,7 +99,17 @@ pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, 
     }
     let starts = column_starts(&widths);
 
-    let top = positions.values().map(|p| p.1 + 10.0 * GRID).fold(0.0, f32::max);
+    // Below every placed tile, by its own height: a tile is many grid
+    // units tall, more with many ports.
+    let top = positions
+        .iter()
+        .map(|(id, p)| {
+            let height = graph
+                .node(ModuleId(*id))
+                .map_or(10.0 * GRID, |node| size_of(node).height);
+            p.1 + height + GAP
+        })
+        .fold(0.0, f32::max);
     for (column, ids) in by_column.into_iter().enumerate() {
         // Rule 4: near the tiles that feed it. Tiles with no placed source
         // come last, by ID.

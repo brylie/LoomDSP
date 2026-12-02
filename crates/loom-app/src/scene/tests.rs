@@ -238,6 +238,7 @@ fn no_built_in_radio_option_is_cut() {
         let module = ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),
@@ -455,6 +456,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
         let module = ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 0,
             title: d.name.to_string(),
             hover: loom_canvas::HoverText::default(),

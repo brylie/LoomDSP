@@ -15,6 +15,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
     ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: format!("m{id}"),
         hover: crate::scene::HoverText::default(),
@@ -191,7 +192,8 @@ fn growable_tiles_use_saved_dimensions() {
     let enlarged = m.widget_bounds(1).unwrap();
     assert_eq!(enlarged.width - scope.width, bounds.width - initial.width);
     assert_eq!(enlarged.height - scope.height, bounds.height - initial.height);
-    assert!(m.input_position(0).y > first_port.y);
+    // Ports keep their rows: the extra height goes to the displays.
+    assert_eq!(m.input_position(0).y, first_port.y);
     assert!(m.output_position(0).x > output.x);
     let scene = Scene::new(vec![m], Vec::new());
     assert!(scene.module(1).unwrap().bounds().contains(Point::new(
@@ -205,21 +207,23 @@ fn panels_widen_and_heighten_tiles() {
     let mut m = module(1, 0.0, 0.0);
     assert_eq!(m.width(), TILE_WIDTH);
     m.panel = PanelView {
-        width: 6,
+        width: 14,
         height: 8,
         widgets: vec![knob(0, 0), knob(3, 0)],
     };
-    // 4 + 6 + 4 grid units.
+    // The panel takes the tile's full width.
     assert_eq!(m.width(), 14.0 * GRID);
-    assert!(m.height() >= HEADER + 8.0 * GRID);
+    // Under the header and the two port rows.
+    assert!(m.height() >= HEADER + 2.0 * ROW + 8.0 * GRID);
     assert_eq!(m.height() % GRID, 0.0);
     // Outputs move to the new right edge.
     assert_eq!(m.output_position(0).x, 14.0 * GRID);
-    // The panel starts after the left label column.
+    // The panel starts at the tile's left edge, under the port rows.
     let first = m.widget_bounds(0).unwrap();
-    assert_eq!(first.x, 4.0 * GRID);
+    assert_eq!(first.x, 0.0);
+    assert!(first.y > m.input_position(1).y + ROW * 0.5);
     assert_eq!(first.width, 3.0 * GRID);
-    assert_eq!(m.widget_bounds(1).unwrap().x, 7.0 * GRID);
+    assert_eq!(m.widget_bounds(1).unwrap().x, 3.0 * GRID);
 }
 
 #[test]
@@ -230,7 +234,7 @@ fn narrow_panels_are_centred() {
         height: 1,
         widgets: Vec::new(),
     };
-    // 11 units wide, 8 for labels, 1 for the panel, 1 spare on each side.
+    // 11 units wide, 1 for the panel, 5 spare on each side.
     assert_eq!(m.panel_origin().x, 5.0 * GRID);
 }
 
@@ -277,13 +281,15 @@ fn narrow_letters_leave_room() {
     // A knob caption is 3 grid units wide (panels.md, Labels and hover
     // text): "Division" fits, "Bandpass" and "Resonance" are cut.
     let knob = 3.0 * GRID;
-    assert_eq!(fit_label("Division", knob, 9.0), "Division");
-    assert_eq!(fit_label("Bandpass", knob, 9.0), "Bandp…");
-    assert!(fit_label("Resonance", knob, 9.0).ends_with('…'));
-    assert_eq!(fit_label("", knob, 9.0), "");
-    // A port label column beside a panel is 37 world units.
-    assert_eq!(fit_label("Lowpass", 37.0, 9.0), "Lowpass");
-    assert_eq!(fit_label("Velocity", 37.0, 9.0), "Velocity");
+    let size = crate::tile_text::LABEL_SIZE;
+    assert_eq!(fit_label("Division", knob, size), "Division");
+    assert_eq!(fit_label("Bandpass", knob, size), "Bandp…");
+    assert!(fit_label("Resonance", knob, size).ends_with('…'));
+    assert_eq!(fit_label("", knob, size), "");
+    // A port label on the narrowest tile has room for these.
+    let column = module(1, 0.0, 0.0).label_width(false, 0);
+    assert_eq!(fit_label("Lowpass", column, size), "Lowpass");
+    assert_eq!(fit_label("Velocity", column, size), "Velocity");
 }
 
 #[test]
@@ -372,7 +378,7 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
     );
     let from = scene.module(1).unwrap().output_position(0);
     let to = scene.module(2).unwrap().input_position(0);
-    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 20.0);
+    let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 25.0);
     let radius = TILE_WIDTH * 0.25;
     assert_eq!(scene.hit_at_scale(point, radius, 0.05), Hit::Cable(0));
     assert_eq!(scene.hit_at_scale(point, radius, 0.1), Hit::Nothing);
@@ -387,7 +393,7 @@ fn box_selection() {
 
 #[test]
 fn snapping() {
-    assert_eq!(snap(Point::new(13.0, -7.0)), Point::new(12.0, -12.0));
+    assert_eq!(snap(Point::new(16.0, -8.0)), Point::new(15.0, -15.0));
 }
 
 /// A tile with two outputs, the second driving 12 assignments.
@@ -395,6 +401,7 @@ fn badged(id: u32, position: Point) -> ModuleView {
     let mut m = ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
@@ -417,7 +424,7 @@ fn a_badge_clears_its_port_and_cable() {
     assert_eq!(scene.badge_bounds(1, 0), None);
     let badge = scene.badge_bounds(1, 1).unwrap();
     let port = m.output_position(1);
-    assert!(badge.x > port.x + PORT_RADIUS);
+    assert!(badge.x > port.x + DARK.jack_reach(m.outputs[1].shape));
     assert!(badge.y + badge.height < port.y);
     // Wider than tall for two digits, and clear of the port above.
     assert!(badge.width > badge.height);
@@ -439,17 +446,15 @@ fn a_badge_moves_inside_its_tile_when_another_tile_is_close() {
     let badge = scene.badge_bounds(1, 1).unwrap();
     let port = scene.module(1).unwrap().output_position(1);
     assert!(
-        badge.x >= tile.x && badge.x + badge.width < port.x - PORT_RADIUS,
+        badge.x >= tile.x && badge.x + badge.width < port.x - DARK.jack_reach(PortShape::Circle),
         "{badge:?}"
     );
     assert!(badge.y + badge.height < port.y);
     let neighbour = scene.module(2).unwrap();
     for index in 0..neighbour.inputs.len() {
         let input = neighbour.input_position(index);
-        let reach = Rect::new(
-            Point::new(input.x - GRID, input.y - PORT_RADIUS),
-            Size::new(GRID + PORT_RADIUS, 2.0 * PORT_RADIUS),
-        );
+        let r = DARK.jack_reach(neighbour.inputs[index].shape);
+        let reach = Rect::new(Point::new(input.x - GRID, input.y - r), Size::new(GRID + r, 2.0 * r));
         assert!(!badge.intersects(reach), "badge {badge:?} covers input {index}");
     }
     assert!(!badge.intersects(neighbour.bounds()));
@@ -470,7 +475,7 @@ fn a_badge_moves_inside_its_tile_when_another_tile_is_close() {
     // badge goes back outside.
     scene.move_modules(&[2], Vector::new(3.0 * GRID, 0.0));
     let badge = scene.badge_bounds(1, 1).unwrap();
-    assert!(badge.x > port.x + PORT_RADIUS, "{badge:?}");
+    assert!(badge.x > port.x + DARK.jack_reach(PortShape::Circle), "{badge:?}");
 }
 
 /// A tile moved on top of an inside badge keeps its input: a click

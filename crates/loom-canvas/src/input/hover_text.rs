@@ -177,9 +177,10 @@ impl CanvasModel<'_> {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
                 let at = self.scene.port_position(port)?;
+                let (width, height) = self.style.jack_size(view.shape);
                 let marker = Rect::new(
-                    Point::new(at.x - PORT_RADIUS, at.y - PORT_RADIUS),
-                    Size::new(2.0 * PORT_RADIUS, 2.0 * PORT_RADIUS),
+                    Point::new(at.x - width * 0.5, at.y - height * 0.5),
+                    Size::new(width, height),
                 );
                 // An output's hover text goes above its badge too, so it
                 // does not cover the count (#249).

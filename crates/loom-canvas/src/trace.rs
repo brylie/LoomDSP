@@ -194,9 +194,8 @@ pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind) -> Rect {
 /// GPU instances for every scope trace in a scene.
 #[derive(Debug, Default)]
 pub(crate) struct TraceGeometry {
-    /// The scene and trace generations this was built from, whether the
-    /// full traces were drawn (close zoom) or flat lines (middle), and the
-    /// style.
+    /// The scene and trace generations this was built from, the step each
+    /// tile drew at, and the style.
     pub key: crate::gpu::BuildKey,
     /// Every trace's pieces.
     pub segments: Vec<Segment>,
@@ -206,13 +205,13 @@ pub(crate) struct TraceGeometry {
 }
 
 impl TraceGeometry {
-    /// Builds the traces. Close up, each is a line through its points.
-    /// At the middle zoom, `full` is false: each is a flat line across the
-    /// frame's centre, as bright as its level.
+    /// Builds the traces, each tile's at its step in `steps`. At Full,
+    /// each is a line through its points. At Reduced, each is a flat line
+    /// across the frame's centre, as bright as its level.
     pub fn build<'s>(
         scene: &Scene,
         traces: &ScopeTraces,
-        full: bool,
+        steps: crate::Steps,
         style: impl Into<crate::gpu::Styled<'s>>,
     ) -> Self {
         let styled = style.into();
@@ -220,7 +219,15 @@ impl TraceGeometry {
         crate::stats::count(crate::stats::Counter::TraceBuilds);
         let mut segments = Vec::new();
         let mut fills = Vec::new();
+        // Each tile draws its traces at its own step: in full at Full, in
+        // their simple form at Reduced, and not at all at the
+        // header-and-jacks step (visual-system.md, Level of detail).
         for module in scene.modules() {
+            let full = match steps.of(module.id) {
+                crate::Detail::Full => true,
+                crate::Detail::Reduced => false,
+                crate::Detail::HeaderAndJacks => continue,
+            };
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 if !widget.kind.draws_a_trace() {
                     continue;
@@ -314,7 +321,7 @@ impl TraceGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), full, style_key),
+            key: crate::gpu::BuildKey::new(scene.generation(), traces.generation(), steps, style_key),
             segments,
             fills,
         }

@@ -29,6 +29,7 @@ fn module() -> ModuleView {
     ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id: 1,
         title: "Filter".into(),
         hover: crate::scene::HoverText::default(),
@@ -218,7 +219,7 @@ fn port_labels_sit_on_their_rows_beside_their_ports() {
         assert_eq!(item.anchor.y, at.y, "{} on its port's row", item.content);
         let text = item.bounds();
         assert!(
-            text.width <= module.label_width() + 1e-3,
+            text.width <= module.label_width(port.output, port.index) + 1e-3,
             "{} fits its column",
             item.content
         );
@@ -311,16 +312,20 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
             .unwrap()
     }
     let (before, after) = (label(&plain, 1), label(&marked, 1));
-    assert_eq!(after.anchor.x, before.anchor.x + CLOCK_MARK_SPACE);
+    assert_eq!(
+        after.anchor.x,
+        before.anchor.x + loom_style::DARK.canvas.clock_mark.space
+    );
     assert_eq!(after.anchor.x + after.width, before.anchor.x + before.width);
     // The mark's reach, from the `canvas.clock_mark` tokens: its short
-    // hand to the right, half a hand to the left, and its dot at middle
-    // zoom either way. It sits clear of both the jack and the label.
+    // hand to the right and half a hand to the left. It sits clear of both
+    // the jack's activity ring and the label.
     let tokens = &loom_style::DARK.canvas.clock_mark;
-    let (right, left) = (tokens.short.max(tokens.dot), (tokens.hand * 0.5).max(tokens.dot));
+    let (right, left) = (tokens.short, tokens.hand * 0.5);
     let mark = marked.clock_mark_centre(1).unwrap();
+    let ring = loom_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
     assert!(mark.x + right < after.bounds().x);
-    assert!(mark.x - left > marked.input_position(1).x + crate::scene::PORT_RADIUS);
+    assert!(mark.x - left > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.
     assert_eq!(label(&marked, 0), label(&plain, 0));
     assert_eq!(marked.clock_mark_centre(0), None);

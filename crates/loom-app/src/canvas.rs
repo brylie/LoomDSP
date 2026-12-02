@@ -687,6 +687,14 @@ impl App {
         shows.then_some(tile)
     }
 
+    /// The port the keys follow, whose row draws the focus ring: on the
+    /// same terms as [`App::focused_tile`], the last move was by key and
+    /// the canvas holds the runtime's focus (visual-system.md, Jacks).
+    pub(crate) fn focused_port(&self) -> Option<loom_canvas::PortRef> {
+        let port = self.session.outline.focus_port?;
+        (self.focus_by_key && self.canvas_has_focus()).then_some(port)
+    }
+
     /// The canvas's model: what it shows now, built from the app's state.
     pub(crate) fn canvas_model(&self) -> CanvasModel<'_> {
         use crate::edits::ArrowGroup;
@@ -694,6 +702,7 @@ impl App {
         let mut model = CanvasModel::new(&self.session.scene, &self.session.selection)
             .style(canvas_style())
             .focused_tile(self.focused_tile())
+            .focused_port(self.focused_port())
             .display_scale(self.window_scale)
             .values(&self.session.values)
             .window_drag_line(self.session.gestures.assign_drag().is_some())

@@ -10,6 +10,7 @@ fn scene() -> Scene {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
@@ -48,8 +49,8 @@ fn at_zoom(model: &CanvasModel<'_>, zoom: f32) -> CanvasInput {
     CanvasInput::still(model, still, Instant::now())
 }
 
-/// A frame carries the camera and the cable opacity, and draws controls
-/// close up and at the middle zoom but not far out.
+/// A frame carries the camera and the cable opacity, and draws controls at
+/// Full and Reduced but not at the header-and-jacks step.
 #[test]
 fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let scene = scene();
@@ -65,13 +66,13 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     assert!(close.traces.is_none(), "the model has no traces");
     assert!(close.bars.is_empty(), "text is drawn, so no bars stand in for it");
 
-    let middle = at_zoom(&model, 0.7).frame(&model, size, &FrameCache::default());
-    assert!(middle.controls.is_some());
-    assert!(!middle.bars.is_empty(), "bars stand in for the labels");
+    let reduced = at_zoom(&model, 0.7).frame(&model, size, &FrameCache::default());
+    assert!(reduced.controls.is_some());
+    assert!(reduced.bars.is_empty(), "labels are still drawn as text");
 
     let far = at_zoom(&model, 0.2).frame(&model, size, &FrameCache::default());
     assert!(far.controls.is_none());
-    assert!(far.bars.end > middle.bars.end, "a bar stands in for the title too");
+    assert!(!far.bars.is_empty(), "a bar stands in for the title");
 }
 
 /// With the same cache, a second frame reuses the scene's shapes and the
@@ -213,6 +214,7 @@ fn restyle_scene() -> Scene {
     let tile = |id: u32, x: f32, kind| ModuleView {
         size: None,
         unknown: false,
+        voices: 1,
         id,
         title: "Tile".into(),
         hover: HoverText::default(),

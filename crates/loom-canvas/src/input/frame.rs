@@ -33,8 +33,9 @@ impl CanvasInput {
 
         let geometry = {
             let mut cache = cache.geometry.borrow_mut();
+            let key = BuildKey::new(model.scene.generation(), 0, Steps::default(), model.style_key);
             match cache.as_ref() {
-                Some(g) if g.key == BuildKey::new(model.scene.generation(), 0, false, model.style_key) => g.clone(),
+                Some(g) if g.key == key => g.clone(),
                 _ => {
                     let built = Arc::new(Geometry::build(model.scene, model.styled()));
                     *cache = Some(built.clone());
@@ -43,50 +44,51 @@ impl CanvasInput {
             }
         };
 
-        // Controls follow the titles: drawn as shapes once titles show, and
-        // not at all when zoomed further out (panels.md, Level of detail).
+        // Each tile draws at the zoom's step, but the focused one, which is
+        // at Full (visual-system.md, Level of detail).
+        let steps = Steps::new(camera.zoom, self.full_tile(model));
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
-        let controls = (detail(camera.zoom) != Detail::Far).then(|| {
-            let key = BuildKey::new(model.scene.generation(), values.generation(), false, model.style_key);
+        // With every tile at the header-and-jacks step, none draws a
+        // control or a trace.
+        let any = steps.zoom != Detail::HeaderAndJacks || steps.full.is_some();
+        let controls = any.then(|| {
+            let key = BuildKey::new(
+                model.scene.generation(),
+                values.generation(),
+                steps.for_controls(),
+                model.style_key,
+            );
             let mut cache = cache.controls.borrow_mut();
             match cache.as_ref() {
                 Some(c) if c.key == key => c.clone(),
                 _ => {
-                    let built = Arc::new(ControlGeometry::build(model.scene, values, model.styled()));
+                    let built = Arc::new(ControlGeometry::build(model.scene, values, steps, model.styled()));
                     *cache = Some(built.clone());
                     built
                 }
             }
         });
 
-        // Scope traces: full close up, a flat line at the middle zoom, and
-        // not drawn far out (panels.md, Drawing the scope trace).
-        let traces = model
-            .traces
-            .filter(|_| detail(camera.zoom) != Detail::Far)
-            .map(|traces| {
-                let full = detail(camera.zoom) == Detail::Close;
-                let key = BuildKey::new(model.scene.generation(), traces.generation(), full, model.style_key);
-                let mut cache = cache.traces.borrow_mut();
-                match cache.as_ref() {
-                    Some(t) if t.key == key => t.clone(),
-                    _ => {
-                        let built = Arc::new(TraceGeometry::build(model.scene, traces, full, model.styled()));
-                        *cache = Some(built.clone());
-                        built
-                    }
+        // Scope traces: full at Full, a flat line at Reduced, and not drawn
+        // at the header-and-jacks step (panels.md, Drawing the scope trace).
+        let traces = model.traces.filter(|_| any).map(|traces| {
+            let key = BuildKey::new(model.scene.generation(), traces.generation(), steps, model.style_key);
+            let mut cache = cache.traces.borrow_mut();
+            match cache.as_ref() {
+                Some(t) if t.key == key => t.clone(),
+                _ => {
+                    let built = Arc::new(TraceGeometry::build(model.scene, traces, steps, model.styled()));
+                    *cache = Some(built.clone());
+                    built
                 }
-            });
+            }
+        });
 
-        // Text too small to draw leaves a bar in its place.
-        let bars = match detail(camera.zoom) {
-            Detail::Close => geometry.bars(false, false),
-            Detail::Middle => geometry.bars(true, false),
-            Detail::Far => geometry.bars(true, true),
-        };
-        // A box's text bar draws over the box, and only at middle zoom.
-        let value_bars = geometry.value_bars(detail(camera.zoom) == Detail::Middle);
+        // A title too small to draw leaves a bar in its place, but on the
+        // focused tile, which draws at Full.
+        let titles = camera.zoom < model.style.detail_zooms().title;
+        let bars = geometry.bars(steps.zoom, titles, steps.full);
 
         CanvasFrame {
             geometry,
@@ -94,7 +96,6 @@ impl CanvasInput {
             traces,
             overlay: model.overlay_in(self, &cache.lines, camera.visible(size)),
             bars,
-            value_bars,
             camera,
             // Cables out of focus dim by the style's opacity. It never
             // changes with hover or selection, so moving the pointer only

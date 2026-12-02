@@ -24,11 +24,11 @@ use crate::gpu::{Cable, Overlay};
 use crate::hover::{HoverTarget, HoverTimer};
 use crate::reaction::Reaction;
 use crate::scene::{
-    GRID, HEADER, Hit, HoverText, PORT_HIT_RADIUS, PORT_RADIUS, PortRef, Scene, TILE_WIDTH, WidgetView, WidgetViewKind,
+    GRID, HEADER, Hit, HoverText, PORT_HIT_RADIUS, PortRef, Scene, TILE_WIDTH, WidgetView, WidgetViewKind,
 };
 use crate::tile_text::{self, LABEL_SIZE, TITLE_SIZE, TextKind};
 use crate::trace::ScopeTraces;
-use loom_style::Style;
+use loom_style::{DARK, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{
     Color, Cursor, Event, Key, KeyEvent, Modifiers, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size, Vector,
@@ -64,17 +64,23 @@ const DOUBLE_CLICK_SLOP: f32 = 4.0;
 /// How far a right press may move, in screen pixels, and still count as a
 /// click that opens the probe menu rather than a pan.
 const CLICK_SLOP: f32 = 4.0;
-/// Height of a row in the choice popup, in screen pixels.
-pub(crate) const SELECT_ROW_PX: f32 = 23.0;
-/// Minimum popup width in screen pixels, so names stay legible at middle zoom.
-const SELECT_WIDTH_PX: f32 = 124.0;
-/// Titles are drawn when they would be at least this tall on screen.
-pub(crate) const TITLE_MIN_PX: f32 = 6.5;
-/// Port labels are drawn when they would be at least this tall on screen.
-pub(crate) const LABEL_MIN_PX: f32 = 7.5;
-/// The smallest zoom where port labels and captions are drawn. Opening a
-/// patch and framing it (F, Home) never zoom out past it (#455).
-pub const READABLE_ZOOM: f32 = LABEL_MIN_PX / LABEL_SIZE;
+/// Height of a row in the choice popup, in screen pixels: a pointer target.
+pub(crate) const SELECT_ROW_PX: f32 = DARK.canvas.select.row;
+/// Minimum popup width in screen pixels, so names stay legible zoomed out.
+const SELECT_WIDTH_PX: f32 = DARK.canvas.select.width;
+/// The smallest zoom where port labels and captions are drawn: the Reduced
+/// step's edge. Opening a patch never zooms out past it (#455).
+pub const READABLE_ZOOM: f32 = DARK.detail_zooms().reduced;
+/// The zoom a patch opens at: the Full step's edge (visual-system.md,
+/// Default zoom). Opening a patch and framing it never zoom in past it.
+pub const DEFAULT_ZOOM: f32 = DARK.default_zoom();
+/// How far one wheel step zooms, and one press of a zoom key: a gesture
+/// (visual-system.md, Zoom from the keyboard).
+pub const ZOOM_STEP: f32 = 1.15;
+/// The least a port's hit radius is on screen, in pixels, at any zoom:
+/// how far a press reaches, not a look (visual-system.md, How a jack is
+/// drawn).
+const PORT_MIN_PX: f32 = 7.0;
 
 /// What MIDI learn mode shows on the canvas. While the canvas has one, a
 /// click on a control arms it instead of changing it.
@@ -107,6 +113,8 @@ pub struct CanvasModel<'a> {
     selected_cables: &'a [usize],
     /// The tile the keyboard focus is on. See [`CanvasModel::focused_tile`].
     focused_tile: Option<u32>,
+    /// The port the keyboard follows. See [`CanvasModel::focused_port`].
+    focused_port: Option<PortRef>,
     pub(crate) values: Option<&'a PanelValues>,
     pub(crate) traces: Option<&'a ScopeTraces>,
     /// Outputs that currently carry a signal; their cable inputs follow.
@@ -160,6 +168,7 @@ pub struct DrawKey {
     selection: Vec<u32>,
     selected_cables: Vec<usize>,
     focused_tile: Option<u32>,
+    focused_port: Option<PortRef>,
     values: Option<u64>,
     traces: Option<u64>,
     activity: Vec<(u32, usize)>,
@@ -374,6 +383,7 @@ impl<'a> CanvasModel<'a> {
             selection,
             selected_cables: &[],
             focused_tile: None,
+            focused_port: None,
             values: None,
             traces: None,
             activity: Vec::new(),
@@ -411,6 +421,7 @@ impl<'a> CanvasModel<'a> {
             selection,
             selected_cables,
             focused_tile,
+            focused_port,
             values,
             traces,
             activity,
@@ -440,6 +451,7 @@ impl<'a> CanvasModel<'a> {
             selection: selection.iter().copied().collect(),
             selected_cables: selected_cables.to_vec(),
             focused_tile: *focused_tile,
+            focused_port: *focused_port,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
             activity: activity.clone(),
@@ -578,6 +590,21 @@ impl<'a> CanvasModel<'a> {
     /// with [`CanvasModel::focused_tile`].
     pub fn tile_with_ring(&self) -> Option<u32> {
         self.focused_tile
+    }
+
+    /// The port the keyboard follows, whose row draws the focus ring. The
+    /// app sets it on the same terms as [`CanvasModel::focused_tile`]: the
+    /// last move was by key, and the canvas holds the focus
+    /// (visual-system.md, Jacks).
+    pub fn focused_port(mut self, port: Option<PortRef>) -> Self {
+        self.focused_port = port;
+        self
+    }
+
+    /// The port whose row draws the focus ring, as the host set it with
+    /// [`CanvasModel::focused_port`].
+    pub fn port_with_ring(&self) -> Option<PortRef> {
+        self.focused_port
     }
 
     /// The style this model draws with: a host that draws beside the canvas,
@@ -1322,11 +1349,23 @@ impl CanvasInput {
         }
     }
 
+    /// The tile drawn at Full at every zoom: the one the keyboard focus is
+    /// on, the one whose port the keys follow, or the one whose control has
+    /// the focus (visual-system.md, Level of detail, F4).
+    pub(crate) fn full_tile(&self, model: &CanvasModel<'_>) -> Option<u32> {
+        model
+            .focused_tile
+            .or(model.focused_port.map(|port| port.module))
+            .or(self.focus.control().map(|(module, _)| module))
+    }
+
     fn hit_radius(&self) -> f32 {
         // At least 7 screen pixels, so ports stay easy to grab when zoomed
         // out. At most a quarter of a tile's width, so the middle of a tile
         // always grabs the tile, not a port.
-        PORT_HIT_RADIUS.max(7.0 / self.camera.zoom).min(TILE_WIDTH * 0.25)
+        PORT_HIT_RADIUS
+            .max(PORT_MIN_PX / self.camera.zoom)
+            .min(TILE_WIDTH * 0.25)
     }
 }
 
@@ -1351,52 +1390,117 @@ fn relative(pointer: Option<Point>, bounds: Rect) -> Option<Point> {
     pointer.map(|p| Point::new(p.x - bounds.x, p.y - bounds.y))
 }
 
-/// How much a zoom level shows (panels.md, Level of detail).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Detail {
-    /// Port labels and panel text.
-    Close,
-    /// Titles and control shapes, no other text.
-    Middle,
-    /// Plain tiles: no text, no controls.
-    Far,
+/// What a tile draws at a zoom: the steps of visual-system.md, Level of
+/// detail. Each step's edge is a zoom from `Style::detail_zooms`, compared
+/// with no rounding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Detail {
+    /// Everything: the face in full, the controls, labels, values, and jacks
+    /// with their activity rings. At the default zoom and closer.
+    Full,
+    /// The controls, labels, values, and jacks; a face shows its main mark
+    /// and a trace display its simple form.
+    Reduced,
+    /// The header (its icon and name) and the jacks, with their shape and
+    /// fill: no rows, controls, labels, or activity rings.
+    HeaderAndJacks,
 }
 
-pub(crate) fn detail(zoom: f32) -> Detail {
-    let quantise = |size: f32| (size * 2.0).round() / 2.0;
-    if quantise(LABEL_SIZE * zoom) >= LABEL_MIN_PX {
-        Detail::Close
-    } else if quantise(TITLE_SIZE * zoom) >= TITLE_MIN_PX {
-        Detail::Middle
+/// The step a tile at `zoom` draws, unless it is the focused tile, which
+/// draws at Full at every zoom ([`CanvasInput::full_tile`]).
+pub fn detail(zoom: f32) -> Detail {
+    let zooms = DARK.detail_zooms();
+    if zoom >= zooms.full {
+        Detail::Full
+    } else if zoom >= zooms.reduced {
+        Detail::Reduced
     } else {
-        Detail::Far
+        Detail::HeaderAndJacks
     }
 }
 
-/// Modules with a light or meter on screen, at a zoom where they are drawn.
-fn visible_lights(scene: &Scene, camera: &Camera, size: Size) -> Vec<u32> {
-    if detail(camera.zoom) == Detail::Far {
-        return Vec::new();
+/// The step `module` draws: Full for the focused tile `full`, else the
+/// zoom's.
+pub(crate) fn tile_detail(zoom: f32, module: u32, full: Option<u32>) -> Detail {
+    Steps::new(zoom, full).of(module)
+}
+
+/// The step each tile draws in one frame: the zoom's, but the focused
+/// tile's, which is Full at every zoom (visual-system.md, Level of
+/// detail). A cache whose content depends on the step keys on it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Steps {
+    /// The zoom's step.
+    pub zoom: Detail,
+    /// The tile drawn at Full whatever the zoom: the one that holds the
+    /// keyboard focus, or whose part does. `None` at the Full step, where
+    /// every tile is at Full anyway.
+    pub full: Option<u32>,
+}
+
+impl Default for Steps {
+    /// Every tile at Full.
+    fn default() -> Self {
+        Self {
+            zoom: Detail::Full,
+            full: None,
+        }
     }
+}
+
+impl Steps {
+    /// The steps at `zoom`, with `full` the focused tile.
+    pub fn new(zoom: f32, full: Option<u32>) -> Self {
+        let zoom = detail(zoom);
+        Self {
+            zoom,
+            full: full.filter(|_| zoom != Detail::Full),
+        }
+    }
+
+    /// The step `module` draws.
+    pub fn of(self, module: u32) -> Detail {
+        if Some(module) == self.full {
+            Detail::Full
+        } else {
+            self.zoom
+        }
+    }
+
+    /// These steps as a cache sees them when it draws the same at Full and
+    /// Reduced, as the controls do: every tile at Full until the
+    /// header-and-jacks step.
+    pub fn for_controls(self) -> Self {
+        if self.zoom == Detail::HeaderAndJacks {
+            self
+        } else {
+            Self::default()
+        }
+    }
+}
+
+/// Modules with a light or meter on screen, at a step where they are drawn:
+/// every one but at the header-and-jacks step, where only the focused tile
+/// `full` draws them, so its live values still move.
+fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
     let visible = camera.visible(size);
     scene
         .modules()
         .iter()
+        .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
         .filter(|m| m.panel.widgets.iter().any(|w| !w.is_control()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }
 
-/// Modules with a control on screen, at a zoom where controls are drawn:
+/// Modules with a control on screen, at a step where controls are drawn:
 /// the ones whose live dots need moving (ui-layer.md, section 2, rule 8).
-fn visible_controls(scene: &Scene, camera: &Camera, size: Size) -> Vec<u32> {
-    if detail(camera.zoom) == Detail::Far {
-        return Vec::new();
-    }
+fn visible_controls(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
     let visible = camera.visible(size);
     scene
         .modules()
         .iter()
+        .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
         .filter(|m| m.panel.widgets.iter().any(|w| w.is_control()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()

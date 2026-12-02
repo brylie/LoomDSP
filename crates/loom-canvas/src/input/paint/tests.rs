@@ -53,6 +53,7 @@ fn scene_with_ports(widgets: Vec<WidgetView>, hover: HoverText) -> Scene {
         vec![ModuleView {
             size: None,
             unknown: false,
+            voices: 1,
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
@@ -150,7 +151,8 @@ fn a_tile_paints_its_title_ports_and_captions() {
 }
 
 /// Zoomed out until the title is too small to read, the canvas paints no
-/// text. A little closer, titles show and labels do not.
+/// text. A little closer, at the header-and-jacks step, titles show and
+/// labels do not. At Reduced, labels show too.
 #[test]
 fn text_too_small_to_read_is_not_painted() {
     let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
@@ -174,7 +176,8 @@ fn text_too_small_to_read_is_not_painted() {
             .collect::<Vec<_>>()
     };
     assert!(at(0.2).is_empty());
-    assert_eq!(at(0.7), ["Osc"]);
+    assert_eq!(at(0.6), ["Osc"]);
+    assert!(at(0.7).len() > 1, "{:?}", at(0.7));
 }
 
 /// A knob with keyboard focus shows its value where its caption was, in

@@ -259,14 +259,26 @@ pub(crate) struct ControlGeometry {
 }
 
 impl ControlGeometry {
-    pub fn build<'s>(scene: &Scene, values: &PanelValues, style: impl Into<crate::gpu::Styled<'s>>) -> Self {
+    pub fn build<'s>(
+        scene: &Scene,
+        values: &PanelValues,
+        steps: crate::Steps,
+        style: impl Into<crate::gpu::Styled<'s>>,
+    ) -> Self {
         let styled = style.into();
         let (style, style_key) = (styled.style(), styled.key());
         crate::stats::count(crate::stats::Counter::ControlBuilds);
+        let steps = steps.for_controls();
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
-        for module in scene.modules() {
+        // A tile at the header-and-jacks step draws no control
+        // (visual-system.md, Level of detail).
+        for module in scene
+            .modules()
+            .iter()
+            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
+        {
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
@@ -891,7 +903,7 @@ impl ControlGeometry {
             }
         }
         Self {
-            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), false, style_key),
+            key: crate::gpu::BuildKey::new(scene.generation(), values.generation(), steps, style_key),
             arcs,
             shapes,
             lines,
@@ -1712,11 +1724,12 @@ fn toggle_track(rect: Rect, style: &Style) -> Rect {
     Rect::new(Point::new(rect.x + left, rect.y + top), Size::new(width, height))
 }
 
-/// Centre of radio option `i`: one row each, below the label row.
+/// Centre of radio option `i`: two grid rows each, below the label row,
+/// so each option is a 24 px target at 100% zoom.
 pub(crate) fn radio_centre(rect: Rect, i: usize, style: &Style) -> Point {
     Point::new(
         rect.x + style.canvas.controls.radio_inset,
-        rect.y + GRID * (i as f32 + 1.5),
+        rect.y + GRID * (2.0 * i as f32 + 2.0),
     )
 }
 
@@ -1739,8 +1752,8 @@ pub(crate) fn segment_rect(rect: Rect, index: usize, count: usize, style: &Style
 pub fn option_bounds(kind: &WidgetViewKind, rect: Rect, index: usize, style: &Style) -> Option<Rect> {
     match kind {
         WidgetViewKind::Radio { options } if index < options.len() => Some(Rect::new(
-            Point::new(rect.x, rect.y + GRID * (index as f32 + 1.0)),
-            Size::new(rect.width, GRID),
+            Point::new(rect.x, rect.y + GRID * (2.0 * index as f32 + 1.0)),
+            Size::new(rect.width, 2.0 * GRID),
         )),
         WidgetViewKind::Segmented { options, .. } if index < options.len() => {
             Some(segment_rect(rect, index, options.len(), style))
@@ -1760,8 +1773,9 @@ pub(crate) fn segment_at(rect: Rect, count: usize, point: Point, style: &Style) 
 }
 
 pub(crate) fn radio_option(rect: Rect, options: usize, point: Point) -> Option<usize> {
-    let row = ((point.y - rect.y) / GRID).floor() as isize - 1;
-    (row >= 0 && (row as usize) < options).then_some(row as usize)
+    let rows = (point.y - rect.y) / GRID - 1.0;
+    let row = (rows / 2.0).floor() as isize;
+    (rows >= 0.0 && row >= 0 && (row as usize) < options).then_some(row as usize)
 }
 
 /// A knob's pointer at `angle`, clockwise from the top: a box

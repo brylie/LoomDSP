@@ -161,6 +161,25 @@ fn the_type_scale_holds() {
     let mut small = DARK;
     small.type_scale.small = 10.0;
     assert_eq!(text_size(&small), ["type_scale.small: 10 px"]);
+    let mut label = DARK;
+    label.canvas.text.label = 9.0;
+    assert_eq!(text_size(&label), ["canvas.text.label: 9 px"]);
+}
+
+/// A port row is at least 26 px, and a shorter one fails.
+#[test]
+fn a_port_row_holds_its_floor() {
+    assert_eq!(port_row(&DARK), Vec::<String>::new());
+    let mut short = DARK;
+    short.canvas.tile.row = 16.0;
+    assert_eq!(port_row(&short), ["canvas.tile.row: 16 px"]);
+}
+
+/// A port label at rest reads on the tile: the board's `#C5CBD3`, 8.3:1.
+#[test]
+fn a_port_label_reads_on_the_tile() {
+    let ratio = crate::measure::contrast_ratio(DARK.canvas.port_label, DARK.surfaces.tile);
+    assert!(ratio >= TEXT_CONTRAST, "{ratio}");
 }
 
 /// `check` runs every landed floor: the dark theme passes all, and a copy
@@ -185,7 +204,7 @@ fn the_floors_table_names_each_floor_once() {
     assert_eq!(names.len(), FLOORS.len());
     let landed: Vec<&str> = FLOORS
         .iter()
-        .filter(|f| matches!(f.lands_with, 942 | 943))
+        .filter(|f| matches!(f.lands_with, 942 | 943 | 945))
         .map(|f| f.name)
         .collect();
     assert_eq!(
@@ -198,7 +217,8 @@ fn the_floors_table_names_each_floor_once() {
             "Focus ring",
             "Mark width",
             "Jack",
-            "Activity ring gap"
+            "Activity ring gap",
+            "Port row"
         ]
     );
     assert!(
