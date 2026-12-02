@@ -37,6 +37,12 @@ The order matters. Smoothing the level first and applying the curve afterward mo
 
 A slow release takes small steps. In an `f32` number near -40, a step that small rounds away, and the gain stops short of its target. So the gain is an `f64` inside. The output is still an `f32`.
 
+## What an attack time measures
+
+The attack and release times are one **time constant** each. The gain covers 63% of the distance to its target in that time, then 63% of what is left in the same time again. In code, the share that stays from one sample to the next is `exp(-1 / (time × rate))`.
+
+Other tools measure the time differently. A common way counts from 10% to 90% of the distance. The gain reaches 10% after 0.105 time constants and 90% after 2.303, so that span is ln 9, about 2.2 time constants. Our 10 ms is then about 22 ms. Neither way is wrong, but the same number can act faster or slower in another tool. So set the time by ear, and do not copy a number from one tool to another.
+
 ## Attack means the signal rose
 
 A compressor's gain falls when the signal rises. A gate's gain rises when the signal rises. If "attack" meant "the gain is falling", the word would swap its meaning between modes. Here, it always means the signal rose, because that is what a player is listening to.
@@ -65,6 +71,11 @@ Lookahead would fix that by delaying the audio, so the gain can fall before the 
 Louder usually seems better, even when it is not. So compressing and then raising the level can fool you. Level match measures the input and the processed signal the same way, and turns the result to match.
 
 It measures with the K-weighting of ITU-R BS.1770: a +4 dB shelf above about 1500 Hz, for the effect of the head, and a high-pass near 38 Hz. The power then goes through a filter with a 400 ms time constant. Being slow is the point. It removes the change of overall level and keeps the shape of each hit, so you hear what the compressor did.
+
+Two things it is not:
+
+- **It is not a LUFS reading.** LUFS is the loudness unit of BS.1770. That standard averages the power over 400 ms blocks, and leaves out the quiet blocks of a whole programme. Match keeps only the K-weighting, and uses a one-pole filter instead of blocks. *Why:* it runs sample by sample in real time, and only compares two signals. A comparison does not need the absolute number.
+- **It is not automatic make-up gain.** Make-up gain adds a fixed amount that the settings decide. Match follows the sound, moves slowly, and is for comparing. [#557](https://github.com/brylie/LoomDSP/issues/557) covers make-up gain.
 
 ## What a limiter's ceiling promises
 

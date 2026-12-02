@@ -57,7 +57,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 2. **A `Stereo` output stays stereo,** even from a mono input ([stereo, rule 7](stereo.md#rules)). Later modules then run as two copies.
 3. **The sidechain replaces the main input for detection when a cable is connected.** It is `Downmix`, so it reads one signal, and the detector is the same. *Why:* TR-09. `io.is_connected` decides, so an unconnected input does not detect silence.
 4. **Attack means the signal rose, and release means it fell, in every mode.** *Why:* in a compressor the gain falls on attack, and in a gate it rises. A user thinks about the signal, so one word keeps one meaning.
-5. **Feed-forward, smoothed in dB.** The static curve maps the detected level to a target gain in dB, and the target is then smoothed: attack or release, with `exp(-1 / (time × sample_rate))`. *Why:* smoothing after the curve does not change the threshold or ratio, and it works the same in every mode (Giannoulis, Massberg, and Reiss, 2012).
+5. **Feed-forward, smoothed in dB.** The static curve maps the detected level to a target gain in dB, and the target is then smoothed: attack or release, with `exp(-1 / (time × sample_rate))`. *Why:* smoothing after the curve does not change the threshold or ratio, and it works the same in every mode (Giannoulis, Massberg, and Reiss, 2012). The time is one time constant, not a 10% to 90% time ([explainer](../learn/dynamics-detection.md#what-an-attack-time-measures)).
 6. **Detection.** Peak is the absolute value. RMS is the square root of the power through a one-pole filter with a 10 ms time constant. Levels below -120 dB read as -120 dB. *Why:* the logarithm of 0 is not finite.
 
 ### Static curves

@@ -113,7 +113,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "attack",
             label: "Attack",
-            description: "How fast the gain moves when the signal rises.",
+            description: "How fast the gain moves when the signal rises, as one time constant.",
             min: 0.000_1,
             max: 0.2,
             default: 0.01,
@@ -137,7 +137,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "release",
             label: "Release",
-            description: "How fast the gain moves when the signal falls.",
+            description: "How fast the gain moves when the signal falls, as one time constant.",
             min: 0.01,
             max: 2.0,
             default: 0.15,
