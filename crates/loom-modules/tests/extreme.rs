@@ -81,64 +81,183 @@ fn sets_delay_time(descriptor: &ModuleDescriptor, port: &str) -> bool {
     port == "time" && matches!(descriptor.id, "loom.time.delay" | "loom.time.allpass")
 }
 
-/// An entry of [`ALL_INPUT_EXCEPTIONS`]: `(module, option, reason)`.
-type AllInputException = (&'static str, Option<(&'static str, f32)>, &'static str);
+/// The inputs a run uses, as [`AllInputException`] names them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Inputs {
+    /// Port defaults and a busy signal.
+    Any,
+    /// Port defaults only.
+    Default,
+    /// A busy signal on every input only.
+    Busy,
+}
+
+/// One run of [`check_all_at_once`]: a module, its inputs, and the one choice
+/// parameter moved off its default, if any.
+#[derive(Clone, Copy)]
+struct Run {
+    descriptor: &'static ModuleDescriptor,
+    running: bool,
+    busy: bool,
+    option: Option<(&'static str, f32)>,
+}
+
+impl Run {
+    /// Every all-input run of `descriptor` on `running` and `busy`.
+    fn each(descriptor: &'static ModuleDescriptor, running: bool, busy: bool) -> Vec<Self> {
+        let run = |option| Self {
+            descriptor,
+            running,
+            busy,
+            option,
+        };
+        std::iter::once(None)
+            .chain(choice_options(descriptor, |spec| spec.default).into_iter().map(Some))
+            .map(run)
+            .collect()
+    }
+
+    /// The harness this run checks.
+    fn harness(&self) -> Harness {
+        let harness = harness(self.descriptor, self.running, self.busy);
+        match self.option {
+            Some((name, value)) => harness.param(name, value),
+            None => harness,
+        }
+    }
+
+    /// The value the choice parameter `name` has in this run. A run that moves
+    /// another parameter has `name` at its default.
+    fn value_of(&self, name: &str) -> f32 {
+        match self.option {
+            Some((moved, value)) if moved == name => value,
+            _ => {
+                let index = self.descriptor.param_index(name);
+                let index = index.unwrap_or_else(|| panic!("{} has no parameter `{name}`", self.descriptor.id));
+                self.descriptor.params[index].default
+            }
+        }
+    }
+
+    /// True when this run only has to stay finite ([`HOLDS_UNTIL_NEXT_TRIGGER`]).
+    fn holds(&self) -> bool {
+        !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.contains(&self.descriptor.id)
+    }
+
+    /// The run, for a failure message.
+    fn what(&self) -> String {
+        let inputs = if self.busy { "busy inputs" } else { "default inputs" };
+        match self.option {
+            Some((name, value)) => format!("{inputs}, {name} = {value}"),
+            None => format!("{inputs}, defaults"),
+        }
+    }
+}
+
+/// Runs where every input being huge at once rightly leaves a module different
+/// from a clean render.
+struct AllInputException {
+    /// The module's ID.
+    module: &'static str,
+    /// The inputs of the runs it excuses.
+    inputs: Inputs,
+    /// The setting a run must have to be excused, as `(choice parameter, value)`.
+    /// A run that moves another parameter has the default. `None` is any setting.
+    setting: Option<(&'static str, f32)>,
+    /// Why the module rightly differs there.
+    reason: &'static str,
+}
+
+impl AllInputException {
+    /// True if this entry excuses `run`.
+    fn excuses(&self, run: &Run) -> bool {
+        self.module == run.descriptor.id
+            && match self.inputs {
+                Inputs::Any => true,
+                Inputs::Default => !run.busy,
+                Inputs::Busy => run.busy,
+            }
+            && self.setting.is_none_or(|(name, value)| run.value_of(name) == value)
+    }
+}
+
+/// Why Dynamics still turns down after a huge peak, in its modes that do so.
+const DYNAMICS_RELEASE: &str = "A huge input is a real 300 dB peak. Its release takes longer than the settling time.";
 
 /// Where every input being huge at once rightly leaves a module different from a
-/// clean render, and why: `(module, option, reason)`. The module must still stay
-/// finite and return to a normal size. An entry with an option, as `(parameter,
-/// value)`, excuses only that option, so every other option gets the full check. A
-/// bug can live in one mode, so an entry with `None`, which excuses them all, is
-/// for a module that needs it at its defaults.
+/// clean render, and why. The module must still stay finite and return to a
+/// normal size. An entry names the inputs and the setting it is about, so a bug
+/// in another mode, or with other inputs, still fails. Every run it excuses must
+/// fail the full check ([`every_all_input_exception_is_needed`]).
 const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
-    (
-        "loom.dyn.dynamics",
-        None,
-        "A huge input is a real 300 dB peak. Its release takes longer than the settling time.",
-    ),
-    (
-        "loom.env.envelope",
-        None,
-        "A huge gate is a real rising edge, so the envelope really plays.",
-    ),
-    (
-        "loom.eq.eq",
-        Some(("low_slope", 2.0)),
-        "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
-    ),
-    (
-        "loom.gate.euclid",
-        Some(("source", 1.0)),
-        "A huge clock is a real rising edge, so the pattern really moves.",
-    ),
-    (
-        "loom.logic.memory",
-        Some(("mode", 2.0)),
-        "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it.",
-    ),
-    (
-        "loom.rand.random",
-        None,
-        "A huge trigger is a real rising edge, so it takes a value from the stream early.",
-    ),
-    (
-        "loom.rand.sample-hold",
-        None,
-        "A huge trigger captures the huge input, and holds it until the next trigger.",
-    ),
-    (
-        "loom.time.allpass",
-        None,
-        "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
-    ),
+    AllInputException {
+        module: "loom.dyn.dynamics",
+        inputs: Inputs::Default,
+        setting: None,
+        reason: DYNAMICS_RELEASE,
+    },
+    // Expand, Gate, and Duck recover in time on busy inputs.
+    AllInputException {
+        module: "loom.dyn.dynamics",
+        inputs: Inputs::Busy,
+        setting: Some(("mode", 0.0)),
+        reason: DYNAMICS_RELEASE,
+    },
+    AllInputException {
+        module: "loom.dyn.dynamics",
+        inputs: Inputs::Busy,
+        setting: Some(("mode", 1.0)),
+        reason: DYNAMICS_RELEASE,
+    },
+    AllInputException {
+        module: "loom.env.envelope",
+        inputs: Inputs::Any,
+        setting: Some(("mode", 0.0)),
+        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
+    },
+    AllInputException {
+        module: "loom.eq.eq",
+        inputs: Inputs::Any,
+        setting: Some(("low_slope", 2.0)),
+        reason: "A 300 dB peak rings down through the 24 dB low cut. At the 40 Hz default its slowest pole falls 96 per second, too slow for the settling time.",
+    },
+    AllInputException {
+        module: "loom.gate.euclid",
+        inputs: Inputs::Default,
+        setting: Some(("source", 1.0)),
+        reason: "A huge clock is a real rising edge, so the pattern really moves. Busy inputs recover only because the clock and the reset get the same wave.",
+    },
+    AllInputException {
+        module: "loom.logic.memory",
+        inputs: Inputs::Default,
+        setting: Some(("mode", 2.0)),
+        reason: "In Data mode, a huge clock remembers a huge input, and the module's job is to keep it. Busy inputs recover only because A and the clock get the same wave.",
+    },
+    AllInputException {
+        module: "loom.rand.random",
+        inputs: Inputs::Default,
+        setting: None,
+        reason: "A huge trigger is a real rising edge, so it takes a value from the stream early. Busy inputs recover only because the trigger and the reset get the same wave.",
+    },
+    // On default inputs it only has to stay finite (`HOLDS_UNTIL_NEXT_TRIGGER`).
+    AllInputException {
+        module: "loom.rand.sample-hold",
+        inputs: Inputs::Busy,
+        setting: Some(("mode", 0.0)),
+        reason: "In Sample mode, a huge trigger captures the huge input, and holds it until the next trigger.",
+    },
+    // Whole: it has no choice parameter, and all four of its runs fail.
+    AllInputException {
+        module: "loom.time.allpass",
+        inputs: Inputs::Any,
+        setting: None,
+        reason: "A 300 dB peak recirculates in the line, and takes longer than the settling time to ring down.",
+    },
 ];
 
-/// True if [`ALL_INPUT_EXCEPTIONS`] excuses `id` in `option`, or at its defaults
-/// if `option` is `None`.
-fn all_input_excused(id: &str, option: Option<(&str, f32)>) -> bool {
-    ALL_INPUT_EXCEPTIONS
-        .iter()
-        .any(|(entry, excused, _)| *entry == id && (excused.is_none() || *excused == option))
+/// True if [`ALL_INPUT_EXCEPTIONS`] excuses `run`.
+fn all_input_excused(run: &Run) -> bool {
+    ALL_INPUT_EXCEPTIONS.iter().any(|entry| entry.excuses(run))
 }
 
 /// Modules that keep the huge value with no later
@@ -227,22 +346,17 @@ fn every_module_survives_with_busy_inputs_when_playing() {
 fn check_all_at_once(running: bool, busy: bool) {
     let mut failed = Vec::new();
     for descriptor in dsp_modules() {
-        let check = |harness: &Harness, option: Option<(&str, f32)>, what: &str| {
-            failure(descriptor.id, || {
-                if !busy && HOLDS_UNTIL_NEXT_TRIGGER.contains(&descriptor.id) {
-                    harness.check_extreme_finite_all();
-                } else if all_input_excused(descriptor.id, option) {
-                    harness.check_extreme_stays_bounded_all();
+        for run in Run::each(descriptor, running, busy) {
+            let message = failure(descriptor.id, || {
+                if run.holds() {
+                    run.harness().check_extreme_finite_all();
+                } else if all_input_excused(&run) {
+                    run.harness().check_extreme_stays_bounded_all();
                 } else {
-                    harness.check_extreme_recovery_all();
+                    run.harness().check_extreme_recovery_all();
                 }
-            })
-            .map(|message| format!("{what}: {message}"))
-        };
-        failed.extend(check(&harness(descriptor, running, busy), None, "defaults"));
-        for (name, value) in choice_options(descriptor, |spec| spec.default) {
-            let harness = harness(descriptor, running, busy).param(name, value);
-            failed.extend(check(&harness, Some((name, value)), &format!("{name} = {value}")));
+            });
+            failed.extend(message.map(|message| format!("{}: {message}", run.what())));
         }
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
@@ -300,35 +414,36 @@ fn every_module_stays_finite_turned_up_with_busy_inputs() {
 /// The stopped and playing, default and busy runs of the check.
 const RUNS: [(bool, bool); 4] = [(false, false), (false, true), (true, false), (true, true)];
 
-/// Each all-input exception is still needed for what it names: an option in that
-/// option, and an entry for the whole module at its defaults. So the table cannot
-/// go stale and hide a later bug.
+/// Every run an all-input exception excuses fails the full check, so the table
+/// cannot go stale, or cover a run that passes, and hide a later bug. Runs of a
+/// module in [`HOLDS_UNTIL_NEXT_TRIGGER`] on port defaults take another check, so
+/// they do not count.
 #[test]
 fn every_all_input_exception_is_needed() {
-    for (id, option, _) in ALL_INPUT_EXCEPTIONS {
+    let mut unneeded = Vec::new();
+    for entry in ALL_INPUT_EXCEPTIONS {
         let descriptor = ALL
             .iter()
-            .find(|descriptor| descriptor.id == *id)
-            .unwrap_or_else(|| panic!("{id} is not a module"));
-        // Only the runs where this table applies count. On port defaults, a module
-        // in `HOLDS_UNTIL_NEXT_TRIGGER` takes the other check, and always fails this.
-        let applies = |busy: bool| busy || !HOLDS_UNTIL_NEXT_TRIGGER.contains(id);
-        let needed = RUNS
+            .find(|descriptor| descriptor.id == entry.module)
+            .unwrap_or_else(|| panic!("{} is not a module", entry.module));
+        let excused: Vec<Run> = RUNS
             .into_iter()
-            .filter(|(_, busy)| applies(*busy))
-            .any(|(running, busy)| {
-                let harness = harness(descriptor, running, busy);
-                let harness = match option {
-                    Some((name, value)) => harness.param(name, *value),
-                    None => harness,
-                };
-                failure(id, || harness.check_extreme_recovery_all()).is_some()
-            });
-        assert!(
-            needed,
-            "{id} {option:?} passes the full check with every input huge, so it needs no exception"
-        );
+            .flat_map(|(running, busy)| Run::each(descriptor, running, busy))
+            .filter(|run| !run.holds() && entry.excuses(run))
+            .collect();
+        assert!(!excused.is_empty(), "{} excuses no run: {}", entry.module, entry.reason);
+        for run in excused {
+            if failure(entry.module, || run.harness().check_extreme_recovery_all()).is_none() {
+                unneeded.push(format!(
+                    "{}: {} passes the full check with every input huge, so it needs no exception ({})",
+                    entry.module,
+                    run.what(),
+                    entry.reason
+                ));
+            }
+        }
     }
+    assert!(unneeded.is_empty(), "{}", unneeded.join("\n"));
 }
 
 /// Each module that keeps the huge value on port defaults still does, so
