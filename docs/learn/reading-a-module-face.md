@@ -1,6 +1,6 @@
 # Reading a module face
 
-A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. This explainer teaches how to read one, and why it is drawn the way it is.
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead. This explainer teaches how to read both, and why each is drawn the way it is.
 
 The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
 
@@ -45,6 +45,16 @@ With [reduced motion](reduced-motion.md) the band does not sweep. It is the rang
 ## Names on the curve
 
 SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass above its flat pass band, a band-pass above its peak, a notch by its dip. A name never sits on the handle or across its dashed cutoff line: it moves beside the line instead. Every name has a backing in the face's colour, so no name lies on a line, and it sits just off its curve, so the backing hides none of it. When two names would still overlap, they move to a legend in the top right corner. A module with one output, such as Ladder, needs no names.
+
+## The number line: adding is walking
+
+Add, Subtract, Divide, Clamp, the constants, Scale, Convert, Macro, and Phase Wrap and Fold draw a **number line**: values now, on an axis in the ports' units. Arithmetic has two pictures. A time trace shows what happens over time; a number line shows where the values are now, and that is what arithmetic is about.
+
+- **Adding is walking.** Add starts at its offset, the orange handle, walks A, then B, and lands on its output's dot. The order does not change a sum, so starting at the offset keeps the handle where its knob sets it. Subtract walks B backwards. A is a solid arrow in the signal's colour and B a dashed one in a lighter tint, so you tell them apart by the line, not by a second colour. Red is never an input on a face: red means a warning.
+- **The axis** is the input's usual range, from −1 to 1 for a modulation input, widened to include 0, so you always see which side of zero a value is on. A knob with a range switch widens it to the range you chose. A value past an end stays at that end with an arrow pointing out, because a dot that slid off the face would say nothing.
+- **Divide** cannot divide by zero, so it outputs 0 while B is very close to it. That zone is a billionth wide: no axis could show it, and a face never draws a zone the module does not have. So the face draws a red line at zero and counts each time B came close enough, and each time a result was too large to store. A count counts events, not samples, so a B held at 0 counts once.
+- **Two rulers.** Scale and Convert map one unit onto another, so they draw the input's ruler above and the output's below, with a line from one dot to the other. Convert's output ruler is its input ruler bent by the conversion: from pitch to Hz, each octave on the pitch ruler is the same width, and the Hz ticks under it bunch up toward the left, because each octave doubles the frequency.
+- **Phase Wrap and Fold** is a number line, not a ring: it acts on values outside 0 to 1, which a ring cannot show. The shaded zone is 0 to 1, where every output lands.
 
 ## Reading it without the picture
 
