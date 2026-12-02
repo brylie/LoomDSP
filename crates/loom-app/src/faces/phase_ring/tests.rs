@@ -98,7 +98,18 @@ fn each_phase_ring_says_its_line() {
     };
     assert_eq!(
         line(&c, euclid, &step),
-        "Euclidean Rhythm phase ring, Clock source. 4 hits in 16 steps, step 5 of 16."
+        "Euclidean Rhythm phase ring, Clock source. 4 hits in 16 steps, step 5 of 16, a hit."
+    );
+    let rest = RingInputs {
+        step: Some(6.0),
+        ..RingInputs::default()
+    };
+    assert!(line(&c, euclid, &rest).ends_with("step 6 of 16, a rest."));
+    c.set_param_named(euclid, "rotation", 3.0).unwrap();
+    assert!(
+        line(&c, euclid, &rest).contains("Clock source. Rotation 3. 4 hits"),
+        "{}",
+        line(&c, euclid, &rest)
     );
     for (id, words) in [(t, line(&c, t, &out(0.25))), (clock, line(&c, clock, &out(0.5)))] {
         assert!(!words.contains("own phase"), "{id:?}: {words}");
@@ -162,7 +173,9 @@ fn which_rings_the_transport_drives() {
 /// What a ring shows at each reading of a run with motion reduced: a beat
 /// phase and the ring's own phase, read every 33 ms, the ring's cycle
 /// `cycle` beats long, at `bpm`; the transport stopped when `running` is
-/// false. Gives the times, in ms, at which the shown phase changed.
+/// false. Between readings come refreshes with no new reading, as lights
+/// and meters cause, one at each 250 ms boundary. Gives the times, in ms,
+/// at which the shown phase changed.
 fn steps(bpm: f32, cycle: f32, driven: bool, running: bool) -> Vec<u64> {
     let mut rings = RingSteps::default();
     let mut gate = crate::motion::Gate::default();
@@ -182,11 +195,21 @@ fn steps(bpm: f32, cycle: f32, driven: bool, running: bool) -> Vec<u64> {
             ..RingInputs::default()
         };
         let boundary = gate.open(now, crate::motion::STEP);
-        let beat = rings.beat(Some(beat), now);
-        let held = rings.step((1, 0), inputs, driven, beat, boundary, now);
+        let beat_now = rings.beat(Some(beat), now);
+        let held = rings.step((1, 0), inputs.clone(), driven, beat_now, boundary, now);
         if shown != held.input {
             shown = held.input;
             changes.push(ms as u64);
+        }
+        // A refresh with the same readings, for a light, 16 ms later: at a
+        // 250 ms boundary when one falls there.
+        let later = now + Duration::from_millis(16);
+        let boundary = gate.open(later, crate::motion::STEP);
+        let beat_now = rings.beat(Some(beat), later);
+        let held = rings.step((1, 0), inputs, driven, beat_now, boundary, later);
+        if shown != held.input {
+            shown = held.input;
+            changes.push(ms as u64 + 16);
         }
     }
     changes
@@ -242,6 +265,47 @@ fn with_reduced_motion_a_driven_ring_steps_once_per_beat() {
         now,
     );
     assert_eq!((held.input, held.output), (Some((0.2, true)), Some(0.7)));
+}
+
+/// Phase Trigger's lamp is never held with the phases: a driven Trigger
+/// that fires mid-beat lights at once, as the light thread holds it, while
+/// its hand waits for the beat (#947 Checkpoint B review, item 2).
+#[test]
+fn a_driven_trigger_that_fires_mid_beat_lights_at_once() {
+    let mut rings = RingSteps::default();
+    let now = Instant::now();
+    let at = |phase: f32, lamp: f32| RingInputs {
+        input: Some((phase, true)),
+        lamp: Some(lamp),
+        ..RingInputs::default()
+    };
+    let first = rings.step((1, 0), at(0.1, 0.0), true, (false, true), false, now);
+    let fired = rings.step(
+        (1, 0),
+        at(0.3, 1.0),
+        true,
+        (false, true),
+        false,
+        now + Duration::from_millis(40),
+    );
+    assert_eq!(fired.lamp, Some(1.0), "lit within the reading");
+    assert_eq!(fired.input, first.input, "the hand waits for the beat");
+}
+
+/// A step past a smaller Steps setting is not shown, and the hand stays on
+/// the ring (#947 Checkpoint B review, item 12).
+#[test]
+fn a_step_past_the_count_is_not_shown() {
+    let mut c = controller();
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0), ("steps", 8.0)]);
+    let node = c.graph().node(euclid).unwrap();
+    let now = RingInputs {
+        step: Some(12.0),
+        ..RingInputs::default()
+    };
+    let (shown, _) = live(&form_of(&c, euclid), node, &now);
+    assert_eq!(shown.step, None);
+    assert_eq!(shown.outer, Some(7.0 / 8.0), "the hand on the last step");
 }
 
 /// Phase Shift's handle sits at the far end of its arc, the input's phase

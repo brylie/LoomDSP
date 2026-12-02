@@ -15,6 +15,30 @@ fn layout(two: bool) -> FaceLayout {
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 75.0)), &face)
 }
 
+/// A phase ring's layout in a face `width` by `height` grid units at
+/// 100%, or at `size` pixels square when given.
+fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout {
+    let face = FaceView {
+        archetype: Archetype::PhaseRing(two),
+        width,
+        height,
+        handles: Vec::new(),
+        readout_rows: 0,
+        measured: false,
+        name: "Ring".to_string(),
+    };
+    let size = size.map_or(Size::new(f32::from(width) * 15.0, f32::from(height) * 15.0), |side| {
+        Size::new(side, side)
+    });
+    FaceLayout::new(Rect::new(Point::ORIGIN, size), &face)
+}
+
+/// A shape's centre and its side.
+fn place(shape: &Shape) -> (Point, f32) {
+    let [x, y, w, h] = shape.rect();
+    (Point::new(x + w * 0.5, y + h * 0.5), w.max(h))
+}
+
 /// How many shapes are filled with `colour`.
 fn filled(shapes: &[Shape], colour: Color) -> usize {
     let packed = loom_ui::paint::packed(colour);
@@ -87,13 +111,56 @@ fn each_ring_has_its_form() {
         filled(&hands, style.roles.phase) > 0,
         "the output's arc in Phase violet"
     );
-    let on = RingLive {
+    // The step it is on keeps its form under the white: a hit white with a
+    // Gate-yellow centre, a rest a white ring round a well-coloured centre.
+    let on = |step| RingLive {
         outer: Some(0.4),
-        step: Some(3),
+        step: Some(step),
         ..RingLive::default()
     };
-    let current = marks(&layout(false), &steps, &on, true, style);
-    assert_eq!(filled(&current, now), 2, "the hand and the step it is on");
+    let hit = marks(&layout(false), &steps, &on(3), true, style);
+    assert_eq!(filled(&hit, now), 2, "the hand and the hit it is on");
+    assert_eq!(filled(&hit, style.roles.gate), 1, "the hit's yellow centre");
+    let rest = marks(&layout(false), &steps, &on(1), true, style);
+    assert_eq!(filled(&rest, now), 1, "the hand alone is filled white");
+    let ring = loom_ui::paint::packed(now);
+    assert!(
+        rest.iter()
+            .any(|s| s.fill() == loom_ui::paint::packed(style.surfaces.face_well) && s.border() == ring),
+        "the rest is a white ring round a well-coloured centre"
+    );
+
+    // 32 steps on Euclidean Rhythm's face: the step it is on stays larger
+    // than the others, with 2 px or more to each neighbour.
+    let face = sized(false, None, (11, 6));
+    let many = RingPicture {
+        reads: true,
+        steps: (0..32).map(|n| n % 3 == 0).collect(),
+        ..RingPicture::default()
+    };
+    let mut still = Vec::new();
+    build(&face, &many, true, style, &mut still);
+    let stepped: Vec<(Point, f32)> = still.iter().filter(|s| s.angle() == 0.0).map(place).collect();
+    assert_eq!(stepped.len(), 32, "32 step marks");
+    for current in [0, 5, 31] {
+        let shown = marks(&face, &many, &on(current), true, style);
+        let (at, side) = shown
+            .iter()
+            .filter(|s| s.angle() == 0.0)
+            .map(place)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .expect("the step it is on");
+        assert!(side > stepped[0].1, "{current}: larger than the others");
+        for neighbour in [(current + 1) % 32, (current + 31) % 32] {
+            let (other, other_side) = stepped[neighbour];
+            let apart = {
+                let d = at - other;
+                d.x.hypot(d.y)
+            } - side * 0.5
+                - other_side * 0.5;
+            assert!(apart >= 2.0 - 1e-3, "{current}: {apart} px from step {neighbour}");
+        }
+    }
     let lit = RingLive {
         lamp: 1.0,
         ..RingLive::default()
@@ -143,4 +210,46 @@ fn a_shift_handle_sits_between_the_rings_at_its_phase() {
         "a quarter turn is at the right"
     );
     assert!(layout.handle_target(shift_place(0.25)).contains(right));
+}
+
+/// At its smallest size Phase Trigger's lamp stays inside the ring's inner
+/// edge, at most 40% of it, so the track, arc, and hand stay in view; on a
+/// larger face it is the board's 16 px radius (#947 Checkpoint B review,
+/// item 3).
+#[test]
+fn the_lamp_stays_inside_the_ring_at_the_smallest_size() {
+    let style = &loom_style::DARK;
+    let picture = RingPicture {
+        reads: true,
+        trigger: true,
+        ..RingPicture::default()
+    };
+    let lit = RingLive {
+        lamp: 1.0,
+        ..RingLive::default()
+    };
+    let smallest = sized(false, Some(style.faces.min.phase_ring_one), (4, 4));
+    let shapes = marks(&smallest, &picture, &lit, true, style);
+    let lamp = shapes
+        .iter()
+        .find(|s| s.fill() == loom_ui::paint::packed(style.light(1.0)))
+        .expect("the lamp");
+    let (centre, side) = place(lamp);
+    let plot = smallest.plot;
+    let outer = plot.width.min(plot.height) * 0.5 - OUTPUT_WIDTH * 0.5;
+    let edge = outer - style.faces.ring.input_width * 0.5;
+    assert!(
+        {
+            let d = centre - plot.center();
+            d.x.hypot(d.y)
+        } < 1e-3,
+        "in the middle"
+    );
+    assert!(
+        side * 0.5 <= edge * 0.4 + 1e-3,
+        "{} against an edge of {edge}",
+        side * 0.5
+    );
+    let large = sized(false, Some(200.0), (11, 11));
+    assert_eq!(lamp_radius(&large, &picture, style), style.faces.ring.lamp);
 }

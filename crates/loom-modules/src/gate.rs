@@ -140,7 +140,6 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// A whole-number parameter's value as a count.
 /// Euclidean Rhythm's face: one ring of steps, hits filled, rests hollow,
 /// and the step it is on, by its mode (G21; module-faces.md, Which phase
 /// ring is which).
@@ -170,6 +169,7 @@ fn euclid_pattern(params: &[f32]) -> (u32, u32) {
     (steps, hits)
 }
 
+/// A whole-number parameter's value as a count.
 fn count(value: f32) -> u32 {
     value.round().max(0.0) as u32
 }

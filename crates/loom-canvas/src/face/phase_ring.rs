@@ -108,12 +108,14 @@ fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
 
 /// An arc of `radius` from phase `from` to `to`, clockwise, as short
 /// capsules: one each 1/48 of a turn, which reads as a curve at any face's
-/// size.
+/// size. A span that is not finite draws nothing, and one over a turn draws
+/// one turn.
 fn arc(centre: Point, radius: f32, [from, to]: [f32; 2], width: f32, colour: Color, shapes: &mut Vec<Shape>) {
     let span = to - from;
-    if span <= 0.0 || radius <= 0.0 {
+    if !span.is_finite() || span <= 0.0 || radius.is_nan() || radius <= 0.0 {
         return;
     }
+    let span = span.min(1.0);
     let pieces = (span * 48.0).ceil().max(1.0) as usize;
     let mut last = polar(centre, radius, from);
     for n in 1..=pieces {
@@ -134,11 +136,45 @@ fn mark(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Shap
     )
 }
 
-/// A step mark's side: the token's, or smaller when the steps would touch
-/// round the ring.
-fn step_side(radius: f32, steps: usize, side: f32) -> f32 {
-    let room = std::f32::consts::TAU * radius / steps.max(1) as f32;
-    side.min(room * 0.8)
+/// The side of a step's mark, and of the step it is on, for `steps` round
+/// a ring of `radius`. Each is the token's, or smaller when the steps would
+/// touch. The step it is on stays at least `step_floor` times the others,
+/// with `step_gap` left to each neighbour, so the others shrink first when
+/// room runs short (G21; #947 Checkpoint B review, item 4).
+fn step_sides(radius: f32, steps: usize, style: &Style) -> (f32, f32) {
+    let ring = &style.faces.ring;
+    // The distance between two neighbours' centres: the chord.
+    let room = if steps < 2 {
+        f32::INFINITY
+    } else {
+        2.0 * radius * (std::f32::consts::PI / steps as f32).sin()
+    };
+    let fit = ((room - ring.step_gap) * 2.0 / (1.0 + ring.step_floor)).max(0.0);
+    let side = ring.step.min(room * 0.8).min(fit);
+    let now = ring.step_now.min(2.0 * (room - ring.step_gap) - side).max(0.0);
+    (side, now)
+}
+
+/// Each ring's width: the outer ring's and the inner's, 0 with no inner
+/// ring.
+fn widths(picture: &RingPicture, style: &Style) -> (f32, f32) {
+    let ring = &style.faces.ring;
+    if picture.two {
+        (ring.input_width, ring.output_width)
+    } else if picture.reads {
+        (ring.input_width, 0.0)
+    } else {
+        (ring.output_width, 0.0)
+    }
+}
+
+/// The lamp's radius: the token's, or at most `lamp_share` of the ring's
+/// inner edge, so at the smallest size it leaves the track, arc, and hand
+/// in view (#947 Checkpoint B review, item 3).
+pub(crate) fn lamp_radius(layout: &FaceLayout, picture: &RingPicture, style: &Style) -> f32 {
+    let (_, outer) = frame(layout);
+    let edge = (outer - widths(picture, style).0 * 0.5).max(0.0);
+    style.faces.ring.lamp.min(edge * style.faces.ring.lamp_share)
 }
 
 /// The still picture, into the control buffer: each ring's track, and
@@ -148,13 +184,7 @@ fn step_side(radius: f32, steps: usize, side: f32) -> f32 {
 pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let ring = &style.faces.ring;
     let (centre, outer) = frame(layout);
-    let (outer_width, inner_width) = if picture.two {
-        (ring.input_width, ring.output_width)
-    } else if picture.reads {
-        (ring.input_width, 0.0)
-    } else {
-        (ring.output_width, 0.0)
-    };
+    let (outer_width, inner_width) = widths(picture, style);
     if full || !picture.two {
         arc(centre, outer, [0.0, 1.0], outer_width, ring.track, shapes);
     }
@@ -165,7 +195,7 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
         return;
     }
     let count = picture.steps.len();
-    let side = step_side(outer, count, ring.step);
+    let (side, _) = step_sides(outer, count, style);
     for (step, &hit) in picture.steps.iter().enumerate() {
         let at = polar(centre, outer, step as f32 / count as f32);
         shapes.push(if hit {
@@ -237,15 +267,30 @@ pub(crate) fn marks(
         return shapes;
     }
     if let Some(step) = live.step.filter(|&step| step < picture.steps.len()) {
+        // The step it is on in white, keeping its form: a hit white with a
+        // Gate-yellow centre, a rest a white ring round a well-coloured
+        // centre, so colour is never the only cue (WCAG 2.2, SC 1.4.1).
         let count = picture.steps.len();
-        let side = step_side(outer, count, ring.step_now);
+        let (_, side) = step_sides(outer, count, style);
         let at = polar(centre, outer, step as f32 / count as f32);
-        shapes.push(mark(at, side, style.faces.now, Color::TRANSPARENT, 0.0));
+        let middle = side * ring.step_centre;
+        if picture.steps[step] {
+            shapes.push(mark(at, side, style.faces.now, Color::TRANSPARENT, 0.0));
+            shapes.push(mark(at, middle, style.roles.gate, Color::TRANSPARENT, 0.0));
+        } else {
+            shapes.push(mark(
+                at,
+                side,
+                style.surfaces.face_well,
+                style.faces.now,
+                (side - middle) * 0.5,
+            ));
+        }
     }
     if picture.trigger {
         shapes.push(mark(
             centre,
-            ring.lamp * 2.0,
+            lamp_radius(layout, picture, style) * 2.0,
             style.light(live.lamp),
             Color::TRANSPARENT,
             0.0,

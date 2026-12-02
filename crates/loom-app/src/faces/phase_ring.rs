@@ -150,24 +150,30 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
         RingForm::Trigger { .. } => live.outer = input,
         RingForm::Euclid { pattern, .. } => {
             let (count, _) = pattern(&node.params);
+            let count = count.max(1) as usize;
             if clocked(form, node) {
-                // The hand at the step the module counts.
-                let step = now.step.map(|s| s.round() as usize).filter(|&s| s > 0);
-                live.step = step.map(|s| s - 1);
-                live.outer = step.map(|s| (s - 1) as f32 / count as f32);
+                // The hand at the step the module counts. A step past a
+                // smaller Steps setting, before the module counts again, is
+                // not shown, and the hand stays on the ring's last step.
+                let step = now.step.map(|s| s.round() as usize).filter(|&s| s > 0).map(|s| s - 1);
+                live.step = step.filter(|&s| s < count);
+                live.outer = step.map(|s| s.min(count - 1) as f32 / count as f32);
             } else {
                 live.outer = input;
-                live.step = input.map(|p| ((p * count as f32) as usize).min(count as usize - 1));
+                live.step = input.map(|p| ((p * count as f32) as usize).min(count - 1));
             }
         }
     }
     (live, shift_handles(node, input))
 }
 
-/// The settings a ring says on focus: Phase Scale's ratio and Phase
-/// Shift's offset.
+/// The settings a ring says on focus: Phase Scale's ratio, Phase Shift's
+/// offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
     let param = |name: &str| d.param_index(name).map(|i| node.params[i]);
+    if let Some(rotation) = param("rotation").map(f32::round).filter(|&r| r != 0.0) {
+        return vec![format!("Rotation {rotation}.")];
+    }
     if let (Some(multiply), Some(divide)) = (param("multiply"), param("divide")) {
         return vec![format!("{} over {}.", multiply.round(), divide.round())];
     }
@@ -212,7 +218,10 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             let (live, _) = live(form, node, now);
             let step = live
                 .step
-                .map(|s| format!(", step {} of {count}", s + 1))
+                .map(|s| {
+                    let kind = if bits >> s & 1 == 1 { "a hit" } else { "a rest" };
+                    format!(", step {} of {count}, {kind}", s + 1)
+                })
                 .unwrap_or_default();
             vec![format!("{hits} hits in {count} steps{step}.")]
         }
@@ -291,6 +300,7 @@ struct Held {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RingSteps {
     beat: Option<f32>,
+    beat_changed: Option<std::time::Instant>,
     beat_wrapped: Option<std::time::Instant>,
     beat_length: Option<std::time::Duration>,
     rings: std::collections::HashMap<(u32, usize), Held>,
@@ -300,24 +310,38 @@ pub(crate) struct RingSteps {
 /// is "one beat or shorter" (module-faces.md, Reduced motion).
 const ONE_READING: std::time::Duration = std::time::Duration::from_millis(40);
 
+/// How long the transport counts as running after its beat phase last
+/// changed: a few readings, so a refresh that brings no new reading, such
+/// as one for lights or meters, does not count as a stop.
+const RUNNING_FOR: std::time::Duration = std::time::Duration::from_millis(4 * 40);
+
 impl RingSteps {
     /// Notes the beat phase read now, at `now`, and gives whether it wrapped
-    /// since the last reading and whether the transport runs, which a beat
-    /// phase whose readings hold still says it does not.
+    /// and whether the transport runs. A wrap is judged only on a new value.
+    /// The transport runs while its beat phase last changed within
+    /// [`RUNNING_FOR`], so a refresh with no new reading, which lights and
+    /// meters also cause, keeps it running; a beat phase that holds still
+    /// longer says it stopped.
     pub(crate) fn beat(&mut self, beat: Option<f32>, now: std::time::Instant) -> (bool, bool) {
-        let before = self.beat;
-        self.beat = beat;
-        let (Some(before), Some(beat)) = (before, beat) else {
+        let Some(beat) = beat else {
+            self.beat = None;
+            self.beat_changed = None;
             return (false, false);
         };
-        let wrapped = beat < before - 0.5;
+        let before = self.beat.replace(beat);
+        let new = before.is_some_and(|before| before != beat);
+        if new {
+            self.beat_changed = Some(now);
+        }
+        let wrapped = new && before.is_some_and(|before| beat < before - 0.5);
         if wrapped {
             if let Some(last) = self.beat_wrapped {
                 self.beat_length = Some(now - last);
             }
             self.beat_wrapped = Some(now);
         }
-        (wrapped, beat != before)
+        let running = self.beat_changed.is_some_and(|changed| now - changed <= RUNNING_FOR);
+        (wrapped, running)
     }
 
     /// What ring `key` shows now, with motion reduced: on a ring the
@@ -325,7 +349,9 @@ impl RingSteps {
     /// the first refresh after each beat starts, held until the next; on
     /// every other ring, and every ring while the transport is stopped,
     /// the reading at each 250 ms boundary (`boundary`). The ring's cycle
-    /// is judged again at each of its wraps.
+    /// is judged again at each of its wraps. Phase Trigger's lamp is never
+    /// held with the phases: it is the light thread's, which already holds
+    /// a firing 250 ms, so a firing mid-beat shows at once.
     pub(crate) fn step(
         &mut self,
         key: (u32, usize),
@@ -336,6 +362,7 @@ impl RingSteps {
         now: std::time::Instant,
     ) -> RingInputs {
         let beat_length = self.beat_length;
+        let lamp = now_inputs.lamp;
         let held = self.rings.entry(key).or_insert_with(|| Held {
             shown: now_inputs.clone(),
             ..Held::default()
@@ -360,7 +387,10 @@ impl RingSteps {
         if take {
             held.shown = now_inputs;
         }
-        held.shown.clone()
+        RingInputs {
+            lamp,
+            ..held.shown.clone()
+        }
     }
 
     /// Forgets the rings not in `keep`, as when they leave the screen.

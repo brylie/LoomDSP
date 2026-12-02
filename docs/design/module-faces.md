@@ -446,7 +446,7 @@ With the designer's round G (G18 to G21) and the navigator's answers to the #947
 | Phase Scale | "Phase Scale. 3 over 2. Input: bar phase 0.37, output 0.56." |
 | Phase Shift | "Phase Shift. Offset 0.10. Input: bar phase 0.37, output 0.47." |
 | Phase Trigger | "Phase Trigger. Input: bar phase 0.80, fires at the wrap." |
-| Euclidean Rhythm | "Euclidean Rhythm, Clock source. 4 hits in 16 steps, step 5 of 16." |
+| Euclidean Rhythm | "Euclidean Rhythm, Clock source. 4 hits in 16 steps, step 5 of 16, a hit." With a rotation: "…Clock source. Rotation 3. 4 hits…" |
 
 - **Where its phases come from:** an output's from the probe on that output; a phase input with a cable from the probe on the output it comes from, and with none from the probe on the transport's bar phase, which exists only while a ring on screen reads it.
 - **Drawing.** The tracks, step marks, and fire mark are the still picture, in the control buffer. The arcs, hands, the step it is on, the lamp, and Phase Shift's arc and handle are built in the overlay from the newest readings. At the Reduced step a ring draws its main mark only: the output ring's track, arc, and hand, or the one ring's.

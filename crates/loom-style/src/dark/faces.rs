@@ -55,6 +55,10 @@ pub(crate) const FACES: Faces = Faces {
         step_now: 16.0,
         fire_mark: 4.0,
         lamp: 16.0,
+        lamp_share: 0.4,
+        step_floor: 1.25,
+        step_gap: 2.0,
+        step_centre: 0.5,
     },
     min: FaceMinimums {
         response_curve: [120.0, 48.0],

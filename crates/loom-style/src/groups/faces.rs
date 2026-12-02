@@ -159,9 +159,23 @@ crate::group! {
         step_now: Size,
         /// The width of Phase Trigger's fire mark at the wrap (G20).
         fire_mark: Stroke,
-        /// Phase Trigger's lamp in the ring's middle, its radius (G20):
-        /// layout.
+        /// Phase Trigger's lamp in the ring's middle, its largest radius
+        /// (G20): layout.
         lamp: Size,
+        /// The lamp's radius as its largest share of the ring's inner edge,
+        /// so at the smallest size it leaves the track, arc, and hand in
+        /// view: layout.
+        lamp_share: Ratio,
+        /// How much larger the step it is on is than the other steps, at
+        /// least, wherever it fits (G21): layout.
+        step_floor: Ratio,
+        /// The room left between the step it is on and its neighbours:
+        /// layout.
+        step_gap: Size,
+        /// The centre of the step it is on, as a share of its side: a hit's
+        /// Gate-yellow centre, a rest's well-coloured one, so the white
+        /// never hides which it is (WCAG 2.2, SC 1.4.1): layout.
+        step_centre: Ratio,
     }
 }
 
