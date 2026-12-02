@@ -99,7 +99,9 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
     match browser.update(Message::Submit).0 {
         Outcome::Add(d, at) => {
             assert_eq!(d.id, "loom.osc.saw");
-            assert_eq!(at, Point::new(96.0, 24.0).into());
+            // The nearest grid corner to the pointer.
+            let g = loom_canvas::GRID;
+            assert_eq!(at, Point::new(7.0 * g, 2.0 * g).into());
         }
         other => panic!("expected an add, got {other:?}"),
     }

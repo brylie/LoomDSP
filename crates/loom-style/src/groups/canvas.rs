@@ -532,6 +532,14 @@ crate::group! {
         row: Size,
         /// The list's least width.
         width: Size,
+        /// The list's corners.
+        radius: Radius,
+        /// The list's border: it only separates.
+        border: Rule,
+        /// The highlighted row's corners.
+        highlight_radius: Radius,
+        /// The scroll bar's corners.
+        bar_radius: Radius,
     }
 }
 
@@ -546,6 +554,12 @@ crate::group! {
         padding: Spacing,
         /// Its text's size.
         text: Size,
+        /// Its corners, and its reason box's.
+        radius: Radius,
+        /// Its border, and its reason box's: it only separates.
+        border: Rule,
+        /// Its border while the text is bad: a mark.
+        warning_border: Stroke,
     }
 }
 
@@ -585,5 +599,11 @@ crate::group! {
         /// The room between it and what it describes, and between it and the
         /// canvas's edge.
         gap: Spacing,
+        /// The room between its lines.
+        line_gap: Spacing,
+        /// Its corners.
+        radius: Radius,
+        /// Its border: it only separates.
+        border: Rule,
     }
 }

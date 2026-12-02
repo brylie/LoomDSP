@@ -301,8 +301,8 @@ impl CanvasModel<'_> {
                 rect: area,
                 fill: self.style.surfaces.control_body,
                 border: self.style.surfaces.tile_edge,
-                border_width: 1.0,
-                radius: 5.0,
+                border_width: self.style.canvas.select.border,
+                radius: self.style.canvas.select.radius,
             });
             let rows = (rect.height / SELECT_ROW_PX).round() as usize;
             for (index, option) in options.iter().enumerate().skip(popup.scroll).take(rows) {
@@ -314,7 +314,7 @@ impl CanvasModel<'_> {
                             Size::new(rect.width - 4.0, SELECT_ROW_PX - 2.0),
                         ),
                         self.style.surfaces.control_track,
-                        3.0,
+                        self.style.canvas.select.highlight_radius,
                     ));
                 }
                 let chosen = self.position(module, widget).round().max(0.0) as usize == index;
@@ -348,7 +348,7 @@ impl CanvasModel<'_> {
                         Size::new(3.0, (rect.height - 4.0) * share),
                     ),
                     self.style.surfaces.text_dim,
-                    1.5,
+                    self.style.canvas.select.bar_radius,
                 ));
             }
         }
@@ -394,10 +394,11 @@ impl CanvasModel<'_> {
         let text_clip = Rect::new(Point::new(left, area.y), Size::new(inner, area.height));
         painter.begin_layer(bounds);
         {
+            let look = &self.style.canvas.typed_field;
             let outline = if error.is_some() {
-                (self.style.roles.warning, 2.0)
+                (self.style.roles.warning, look.warning_border)
             } else {
-                (self.style.roles.value, 1.0)
+                (self.style.roles.value, look.border)
             };
             painter.quad(Quad {
                 angle: 0.0,
@@ -405,7 +406,7 @@ impl CanvasModel<'_> {
                 fill: self.style.surfaces.control_body,
                 border: outline.0,
                 border_width: outline.1,
-                radius: 4.0,
+                radius: look.radius,
             });
             if selection_end > selection_start {
                 painter.quad(Quad::filled(
@@ -438,8 +439,8 @@ impl CanvasModel<'_> {
                     rect: place,
                     fill: self.style.surfaces.control_body,
                     border: self.style.surfaces.tile_edge,
-                    border_width: 1.0,
-                    radius: 4.0,
+                    border_width: self.style.canvas.typed_field.border,
+                    radius: self.style.canvas.typed_field.radius,
                 });
                 painter.text(&line(
                     reason,
@@ -564,9 +565,9 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        const LINE_GAP: f32 = 3.0;
+        let line_gap = self.style.canvas.hover.line_gap;
         let width = lines.iter().map(|line| line.2.width).fold(0.0, f32::max);
-        let height = lines.iter().map(|line| line.2.height).sum::<f32>() + LINE_GAP * (lines.len() - 1) as f32;
+        let height = lines.iter().map(|line| line.2.height).sum::<f32>() + line_gap * (lines.len() - 1) as f32;
         let size = Size::new(
             width + 2.0 * self.style.canvas.hover.padding,
             height + 2.0 * self.style.canvas.hover.padding,
@@ -585,8 +586,8 @@ impl CanvasModel<'_> {
             rect: Rect::new(at, size),
             fill: self.style.surfaces.tile,
             border: self.style.surfaces.tile_edge,
-            border_width: 1.0,
-            radius: 4.0,
+            border_width: self.style.canvas.hover.border,
+            radius: self.style.canvas.hover.radius,
         });
         let mut y = at.y + self.style.canvas.hover.padding;
         for (text, style, room, colour) in lines {
@@ -601,7 +602,7 @@ impl CanvasModel<'_> {
                 colour,
                 clip: bounds,
             });
-            y += room.height + LINE_GAP;
+            y += room.height + line_gap;
         }
         painter.end_layer();
     }

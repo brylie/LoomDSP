@@ -1385,3 +1385,62 @@ fn every_port_draws_its_types_shape() {
         assert_eq!(jack.radius(), style.canvas.jack.circle * 0.5, "round");
     }
 }
+
+/// One-off for #945's positions rewrite: with `LOOM_DUMP_TILES` set to a
+/// file, writes every tile of every level of the patches with saved
+/// positions, by its definition and local id, with its bounds as the app
+/// lays it out now. Deleted with the rewrite.
+#[test]
+fn dump_tiles_for_the_positions_rewrite() {
+    let Ok(out) = std::env::var("LOOM_DUMP_TILES") else {
+        return;
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let files = [
+        "examples/patches/broken-pulse.ron",
+        "examples/patches/effect-chain.ron",
+        "examples/patches/glass-chords.ron",
+        "examples/patches/polysynth-large.ron",
+        "examples/patches/synth-voice.ron",
+        "examples/patches/tidal-echo.ron",
+        "examples/dev/all-modules.ron",
+        "examples/dev/steady-displays.ron",
+        "crates/loom-app/library/Synth voice.ron",
+        "crates/loom-app/library/Effect chain.ron",
+    ];
+    let mut lines = String::new();
+    for file in files {
+        let mut app = crate::App::new(crate::Args {
+            patch: Some(root.join(file)),
+            ..crate::tests::app_args()
+        });
+        let patch = app.current_patch();
+        let definition = |level: &loom_patch::ModulePath| {
+            let mut modules = &patch.modules;
+            let mut name = String::new();
+            for id in &level.0 {
+                let module = modules.iter().find(|m| m.id == *id).expect("an instance");
+                name = module.subpatch.clone().expect("a sub-patch");
+                modules = &patch.subpatches[&name].modules;
+            }
+            name
+        };
+        let mut levels = vec![loom_patch::ModulePath::root()];
+        while let Some(level) = levels.pop() {
+            if !level.is_root() {
+                let _ = app.send(crate::Message::OpenLevel(level.clone()));
+            }
+            let def = definition(&level);
+            for m in app.session.scene.modules() {
+                let path = app.session.hierarchy.path_of(ModuleId(m.id));
+                let lid = *path.0.last().expect("a local id");
+                let b = m.bounds();
+                lines += &format!("{file}\t{def}\t{lid}\t{}\t{}\t{}\t{}\n", b.x, b.y, b.width, b.height);
+                if m.hover.name.as_deref() == Some(loom_patch::SUBPATCH_KIND) {
+                    levels.push(level.child(lid));
+                }
+            }
+        }
+    }
+    std::fs::write(out, lines).expect("written");
+}

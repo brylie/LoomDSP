@@ -18,23 +18,5 @@
 #
 # Each line: <issue> <path> <count>
 
-## #945: the tile, its text, its rows, and the level of detail
-# gpu.rs: #944 lowered it (the clock mark); #945 moves the tile's radius, its
-# edge, and the cable widths.
-945 crates/loom-canvas/src/gpu.rs 4
-# input.rs: the level-of-detail thresholds and the select popup's sizes.
-945 crates/loom-canvas/src/input.rs 4
-# input/overlay.rs: #945 moves the port row's marks and what is left: the
-# modulation lines' outlines round a pinned badge and its sources and
-# targets (1 and 1.2 px, under the mark width, so they become Stroke
-# tokens at 1.5).
-945 crates/loom-canvas/src/input/overlay.rs 3
-945 crates/loom-canvas/src/input/paint.rs 10
-945 crates/loom-canvas/src/input/typed_field.rs 4
-# scene.rs: #945 moves the rows, and `PORT_RADIUS` with the port's hit
-# area and label offsets (the jacks' sizes are the style's since #943).
-945 crates/loom-canvas/src/scene.rs 12
-945 crates/loom-canvas/src/tile_text.rs 3
-
 ## #946: the faces, which draw on the scope trace's segments
 946 crates/loom-canvas/src/trace.rs 5

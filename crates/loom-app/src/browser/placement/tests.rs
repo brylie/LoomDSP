@@ -4,11 +4,12 @@ use super::*;
 /// negative patch position. Half-grid ties go up and left.
 #[test]
 fn nearest_visible_grid_corner() {
-    let view = Rect::new(Point::new(-30.0, -30.0), Size::new(72.0, 72.0));
-    assert_eq!(nearest_free(view, Size::new(12.0, 12.0), vec![]), Point::ORIGIN);
+    let g = loom_canvas::GRID;
+    let view = Rect::new(Point::new(-2.5 * g, -2.5 * g), Size::new(6.0 * g, 6.0 * g));
+    assert_eq!(nearest_free(view, Size::new(g, g), vec![]), Point::ORIGIN);
     assert_eq!(
-        nearest_free(view, Size::new(60.0, 60.0), vec![]),
-        Point::new(-24.0, -24.0)
+        nearest_free(view, Size::new(5.0 * g, 5.0 * g), vec![]),
+        Point::new(-2.0 * g, -2.0 * g)
     );
 }
 
@@ -16,7 +17,8 @@ fn nearest_visible_grid_corner() {
 /// clearance. Top wins the tie between the nearest right and lower spots.
 #[test]
 fn a_full_view_still_leaves_the_ports_clear() {
-    let view = Rect::new(Point::ORIGIN, Size::new(48.0, 48.0));
-    let tile = Size::new(24.0, 24.0);
-    assert_eq!(nearest_free(view, tile, vec![view]), Point::new(60.0, 24.0));
+    let g = loom_canvas::GRID;
+    let view = Rect::new(Point::ORIGIN, Size::new(4.0 * g, 4.0 * g));
+    let tile = Size::new(2.0 * g, 2.0 * g);
+    assert_eq!(nearest_free(view, tile, vec![view]), Point::new(5.0 * g, 2.0 * g));
 }

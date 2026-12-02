@@ -269,4 +269,15 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SAME_POSITION",
         "when two pointer positions count as one: a number tolerance",
     ),
+    // #945: the zoom keys' step and the port's least reach on screen.
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "ZOOM_STEP",
+        "how far one wheel step or zoom key zooms: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input.rs",
+        "PORT_MIN_PX",
+        "how far a press reaches a port on screen at any zoom: hit slop",
+    ),
 ];

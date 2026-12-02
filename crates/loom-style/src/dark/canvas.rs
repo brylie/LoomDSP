@@ -196,12 +196,19 @@ pub(crate) const CANVAS: Canvas = Canvas {
     select: SelectPopup {
         row: 24.0,
         width: 124.0,
+        radius: 5.0,
+        border: 1.0,
+        highlight_radius: 3.0,
+        bar_radius: 1.5,
     },
     typed_field: TypedField {
         width: 110.0,
         height: 24.0,
         padding: 6.0,
         text: 12.0,
+        radius: 4.0,
+        border: 1.0,
+        warning_border: 2.0,
     },
     modulation: ModulationLines {
         pin_ring: 1.5,
@@ -212,6 +219,9 @@ pub(crate) const CANVAS: Canvas = Canvas {
         max_width: 260.0,
         padding: 6.0,
         gap: 6.0,
+        line_gap: 3.0,
+        radius: 4.0,
+        border: 1.0,
     },
     map: Map {
         radius: 4.0,

@@ -209,13 +209,12 @@ pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> 
 /// wrapping into blocks so the patch is roughly as wide as it is tall.
 pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, f32)>) {
     let ids: Vec<u32> = controller.graph().nodes().map(|(id, _)| id.0).collect();
-    let row_height = 6.0 * GRID + GAP;
-    // One pitch for every column, wide enough for the widest tile.
-    let widest = controller
-        .graph()
-        .nodes()
-        .map(|(_, node)| size_of(node).width)
-        .fold(TILE_WIDTH, f32::max);
+    // One pitch for every row, tall enough for the tallest tile, and one
+    // for every column, wide enough for the widest, so no two overlap.
+    let sizes = || controller.graph().nodes().map(|(_, node)| size_of(node));
+    let tallest = sizes().map(|size| size.height).fold(0.0, f32::max);
+    let row_height = tallest + GAP;
+    let widest = sizes().map(|size| size.width).fold(TILE_WIDTH, f32::max);
     let column = widest + COLUMN_GAP;
     // The first two modules (output and note) sit on the left.
     for (i, id) in ids.iter().take(2).enumerate() {

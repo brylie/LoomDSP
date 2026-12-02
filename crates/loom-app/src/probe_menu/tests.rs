@@ -6,7 +6,12 @@ use super::*;
 fn places_beside_the_anchor() {
     let anchor = Point::new(132.0, 30.0);
     let corner = place(&loom_modules::display::SCOPE, anchor, &[]);
-    assert_eq!(corner, Point::new(168.0, 0.0));
+    // Three grid units right, and the first input's row as near the
+    // anchor's height as the grid allows.
+    let g = loom_canvas::GRID;
+    assert_eq!(corner, Point::new(12.0 * g, -g));
+    let input = corner.y + loom_canvas::HEADER + loom_canvas::ROW * 0.5;
+    assert!((input - anchor.y).abs() <= g * 0.5, "{input}");
 }
 
 /// A tile in the way pushes the new module down, in steps of 2 grid
@@ -16,7 +21,8 @@ fn moves_down_past_tiles() {
     let anchor = Point::new(132.0, 30.0);
     let blocker = Rect::new(Point::new(200.0, 0.0), Size::new(132.0, 60.0));
     let corner = place(&loom_modules::display::METER, anchor, &[blocker]);
-    assert_eq!(corner, Point::new(168.0, 72.0));
+    let g = loom_canvas::GRID;
+    assert_eq!(corner, Point::new(12.0 * g, 5.0 * g));
     let descriptor = &loom_modules::display::METER;
     let (width, height) = crate::scene::default_panel_size(descriptor);
     let size = tile_size(1, 1, width, height);
@@ -30,7 +36,8 @@ fn moves_down_past_a_stack_of_tiles() {
     let column = |y: f32| Rect::new(Point::new(200.0, y), Size::new(132.0, 60.0));
     let tiles = [column(0.0), column(60.0), column(120.0)];
     let corner = place(&loom_modules::display::METER, anchor, &tiles);
-    assert_eq!(corner, Point::new(168.0, 192.0));
+    let g = loom_canvas::GRID;
+    assert_eq!(corner, Point::new(12.0 * g, 13.0 * g));
 }
 
 /// Far from the origin, where f32 cannot add a step, placing still ends.

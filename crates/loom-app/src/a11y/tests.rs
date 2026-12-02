@@ -1488,7 +1488,12 @@ fn a_new_scale_factor_resends_bounds() {
     assert_eq!(sent(&mut ui), Vec::new(), "the same scale factor sends nothing");
     let _ = ui.window_event(loom_ui::WindowEvent::ScaleChanged(2.0));
     let after = size(&ui);
-    assert_eq!((after.width, after.height), (before.width * 2, before.height * 2));
+    // Each side is rounded to whole pixels, so doubling may round once more.
+    assert!(after.width.abs_diff(before.width * 2) <= 1, "{after:?} from {before:?}");
+    assert!(
+        after.height.abs_diff(before.height * 2) <= 1,
+        "{after:?} from {before:?}"
+    );
     let changed: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
     assert!(changed.contains(&ui.node_of(&tile_id(module))), "bounds changed");
     assert!(changed.contains(&widget_node(&mut ui, module, knob)));
@@ -4550,7 +4555,7 @@ fn locate_finds_a_canvas_part_with_no_screen_reader() {
 fn filter_past_the_edge() -> crate::ui_test::Ui {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
-    ui.resize(1000.0, 800.0);
+    ui.resize(900.0, 800.0);
     let _ = ui.redraw();
     ui
 }

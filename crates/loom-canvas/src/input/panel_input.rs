@@ -75,10 +75,14 @@ impl CanvasModel<'_> {
             .find(|tile| tile.bounds().contains(point))
             .filter(|tile| {
                 let bounds = tile.bounds();
+                // The grip takes a press over a 24 px square in the tile's
+                // corner, larger than its mark (visual-system.md, Module
+                // anatomy, Pointer targets).
+                let side = crate::scene::TARGET;
                 tile.is_growable()
                     && Rect::new(
-                        Point::new(bounds.x + bounds.width - GRID, bounds.y + bounds.height - GRID),
-                        Size::new(GRID, GRID),
+                        Point::new(bounds.x + bounds.width - side, bounds.y + bounds.height - side),
+                        Size::new(side, side),
                     )
                     .contains(point)
             })
