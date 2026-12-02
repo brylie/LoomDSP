@@ -214,6 +214,12 @@ impl Tracker {
                 DisplayKind::Level if entry.reduced && brightness => kept.stepped.held(reading, now),
                 DisplayKind::Level => reading,
             };
+            // Full motion forgets the last second, so reduced motion turned
+            // on again starts a fresh one.
+            if !entry.reduced {
+                kept.ring = BandRing::default();
+                kept.last_range = None;
+            }
             if entry.face && entry.reduced {
                 // The ring takes every read, before the readout hold thins
                 // them, and its range shows the last second's.

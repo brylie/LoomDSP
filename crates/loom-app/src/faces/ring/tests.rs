@@ -49,6 +49,18 @@ fn a_still_reading_narrows_the_band_within_a_second() {
     assert_eq!(ring.range(), Some([700.0, 700.0]));
 }
 
+/// After a gap of more than a second, the ring holds nothing older: a
+/// sweep that ended long ago leaves no band (module-faces.md, The band).
+#[test]
+fn a_gap_of_more_than_a_second_starts_the_ring_again() {
+    let start = Instant::now();
+    let mut ring = BandRing::default();
+    ring.push(500.0, start);
+    ring.push(2000.0, start + Duration::from_millis(100));
+    ring.push(700.0, start + Duration::from_secs(10));
+    assert_eq!(ring.range(), Some([700.0, 700.0]));
+}
+
 /// A reading that is not a number is left out, and a first reading shows
 /// at once.
 #[test]

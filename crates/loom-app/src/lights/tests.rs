@@ -573,3 +573,30 @@ fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
     let [low, high] = ranges.last().expect("a range").1;
     assert!(low < 450.0 && high > 1550.0, "the sweep: {low} to {high}");
 }
+
+/// Reduced motion turned off forgets a face's last second on the light
+/// thread, so turned on again it starts a fresh one: no old sweep shows.
+#[test]
+fn full_motion_forgets_a_faces_last_second() {
+    let mut app = crate::tests::app();
+    let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    app.set_visible_displays(vec![svf.0]);
+    let face = app
+        .watched_lights()
+        .expect("the face's read")
+        .lights
+        .into_iter()
+        .find(|entry| entry.face)
+        .expect("a face's read");
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let at = |ms: u64| start + Duration::from_millis(ms);
+    tracker.read(&[reduced(face)], &[500.0], at(0));
+    tracker.read(&[reduced(face)], &[2000.0], at(100));
+    tracker.read(&[face], &[700.0], at(200));
+    let change = tracker
+        .read(&[reduced(face)], &[700.0], at(300))
+        .expect("a fresh range");
+    assert_eq!(change.snapshot.ranges, vec![(face.light, [700.0, 700.0])]);
+}

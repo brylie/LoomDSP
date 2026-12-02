@@ -925,3 +925,34 @@ fn the_status_line_says_when_faces_are_simplified() {
     let _ = app.send(Message::Canvas(CanvasEvent::FacesSimplified(false)));
     assert_eq!(app.alerts.status(), "Saved.", "another message stays");
 }
+
+/// With reduced motion, the band runs over the last second's range and the
+/// knob's frequency: a sweep on both sides of the knob is the range itself,
+/// a sweep above it runs from the knob, and a still offset keeps its band
+/// from the knob to the reading, as with full motion (module-faces.md, The
+/// band).
+#[test]
+fn the_reduced_band_covers_the_range_and_the_knob() {
+    let cable = BandSources {
+        input: true,
+        assignments: 0,
+    };
+    let at = |hz: f32| axis_position(hz);
+    let close = |band: Option<[f32; 2]>, from: f32, to: f32| {
+        let [a, b] = band.expect("a band");
+        assert!((a - at(from)).abs() < 1e-4 && (b - at(to)).abs() < 1e-4, "{a} to {b}");
+    };
+    close(band(cable, 1_000.0, Some([600.0, 1_600.0]), 48_000.0), 600.0, 1_600.0);
+    close(
+        band(cable, 1_000.0, Some([1_200.0, 1_800.0]), 48_000.0),
+        1_000.0,
+        1_800.0,
+    );
+    close(band(cable, 1_000.0, Some([400.0, 700.0]), 48_000.0), 400.0, 1_000.0);
+    // A still offset: the one reading twice.
+    close(
+        band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0),
+        1_000.0,
+        2_000.0,
+    );
+}

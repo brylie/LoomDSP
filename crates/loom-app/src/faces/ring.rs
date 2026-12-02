@@ -36,6 +36,13 @@ impl BandRing {
             return;
         };
         let ended = (now.saturating_duration_since(started).as_nanos() / STEP.as_nanos()) as u32;
+        // After a gap of more than a second, nothing in the ring is from
+        // the last second: it starts again from this reading.
+        if ended >= 5 {
+            *self = Self::default();
+            self.push(reading, now);
+            return;
+        }
         let (mut span, mut started) = (span, started);
         // At most four quarters matter: more empties the whole ring.
         for n in 0..ended.min(4) {
