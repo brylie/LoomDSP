@@ -34,7 +34,11 @@ impl App {
                             .enumerate()
                             .filter_map(|(read, name)| {
                                 let display = d.display_index(name)?;
-                                Some(((id, index, read), display, None, Some(d.displays[display].range), band))
+                                // A trigger, as Phase Trigger's lamp reads,
+                                // fades and holds as a trigger light does.
+                                let spec = &d.displays[display];
+                                let readout = (spec.kind != loom_core::DisplayKind::Trigger).then_some(spec.range);
+                                Some(((id, index, read), display, None, readout, band))
                             })
                             .collect::<Vec<_>>();
                     }

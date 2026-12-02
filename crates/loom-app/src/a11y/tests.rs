@@ -305,6 +305,12 @@ fn kinds_come_from_the_panel_and_agree_with_locate() {
             let control = crate::surface::is_control(graph, hierarchy, tile.id, index);
             // The kind and what follows it: a slot's part comes before them.
             let keys = &id.keys()[2..];
+            // A face is a part of its own kind, `canvas/<tile>/face`, which
+            // the face tests check (module-faces.md, Its accessibility
+            // nodes).
+            if keys[0] == IdKey::from("face") {
+                continue;
+            }
             assert_eq!(
                 keys[0] == IdKey::from("display"),
                 !control,

@@ -14,6 +14,7 @@
 //! style (visual-system.md, How the definition is built).
 
 pub mod number_line;
+pub mod phase_ring;
 
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
@@ -52,6 +53,8 @@ pub enum Archetype {
     ResponseCurve,
     /// An axis in the ports' units, or two rulers.
     NumberLine,
+    /// A track ring, an arc, and a hand; two rings when it is true.
+    PhaseRing(bool),
 }
 
 impl Archetype {
@@ -61,6 +64,8 @@ impl Archetype {
         match self {
             Self::ResponseCurve => MIN_SIZE,
             Self::NumberLine => DARK.faces.min.number_line,
+            Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
+            Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
         }
     }
 }
@@ -146,6 +151,9 @@ pub struct FaceValue {
     /// A number line's still picture: its rulers, ticks, zone, guard line,
     /// and notes. `None` on every other archetype.
     pub number_line: Option<number_line::LinePicture>,
+    /// A phase ring's still picture: one ring or two, its steps, and its
+    /// fire mark. `None` on every other archetype.
+    pub phase_ring: Option<phase_ring::RingPicture>,
 }
 
 /// One response curve.
@@ -189,12 +197,17 @@ pub struct FaceLayout {
     /// True when the area is at least the kind's minimum size, so the face
     /// draws its picture; otherwise it shows its spoken line as text.
     pub fits: bool,
+    /// The archetype it lays out, which places its handles.
+    pub archetype: Archetype,
 }
 
 impl FaceLayout {
     /// The layout of a face in `rect`.
     pub fn new(rect: Rect, face: &FaceView) -> Self {
-        Self::sized(rect, face.readout_rows, face.archetype.min_size())
+        Self {
+            archetype: face.archetype,
+            ..Self::sized(rect, face.readout_rows, face.archetype.min_size())
+        }
     }
 
     /// The layout of a response curve with `readout_rows` rows of readouts
@@ -225,6 +238,7 @@ impl FaceLayout {
             plot,
             readouts,
             fits: rect.width >= min[0] && rect.height >= min[1],
+            archetype: Archetype::ResponseCurve,
         }
     }
 
@@ -236,9 +250,13 @@ impl FaceLayout {
         )
     }
 
-    /// The centre of a handle at `place`.
+    /// The centre of a handle at `place`: on a phase ring, by its phase
+    /// and its radius; else by its place on the axes.
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
-        self.at(place.x, place.y)
+        match self.archetype {
+            Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
+            _ => self.at(place.x, place.y),
+        }
     }
 
     /// A handle's drawn square.
@@ -501,6 +519,10 @@ pub(crate) fn build(
     };
     if let Some(picture) = &value.number_line {
         number_line::build(&layout, picture, &value.handles, full, style, shapes);
+        return;
+    }
+    if let Some(picture) = &value.phase_ring {
+        phase_ring::build(&layout, picture, full, style, shapes);
         return;
     }
     let plot = layout.plot;

@@ -1,0 +1,298 @@
+use super::*;
+use loom_core::EngineConfig;
+use std::time::{Duration, Instant};
+
+/// A controller with the built-in modules and nothing in it.
+fn controller() -> Controller {
+    loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0)).controller
+}
+
+/// Adds `kind` with `params` set, and gives its id.
+fn add(c: &mut Controller, kind: &str, params: &[(&str, f32)]) -> ModuleId {
+    let id = c.add_module(kind).unwrap();
+    for (name, value) in params {
+        c.set_param_named(id, name, *value).unwrap();
+    }
+    id
+}
+
+/// The ring form of a module's face.
+fn form_of(c: &Controller, id: ModuleId) -> RingForm {
+    let d = c.graph().node(id).unwrap().descriptor;
+    match d.face().unwrap().1.draws {
+        loom_core::FaceDraw::PhaseRing { form } => form,
+        _ => panic!("{} has no ring", d.id),
+    }
+}
+
+/// The patch's Transport, added if it has none yet.
+fn transport(c: &mut Controller) -> ModuleId {
+    match c.transport_module() {
+        Some(transport) => transport,
+        None => c.add_module("loom.clock.transport").unwrap(),
+    }
+}
+
+/// A ring's whole spoken line: its name and settings, then its live words.
+fn line(c: &Controller, id: ModuleId, now: &RingInputs) -> String {
+    let node = c.graph().node(id).unwrap();
+    let d = node.descriptor;
+    let form = form_of(c, id);
+    let mut parts = value(d, d.face().unwrap().1, &form, node, 0).parts;
+    parts.extend(live_words(&form, node, now));
+    parts.join(" ")
+}
+
+/// Each phase ring says the line module-faces.md gives it: each ring
+/// named by what it is and where its phase comes from; Clock and Transport
+/// never "own phase" (Which phase ring is which).
+#[test]
+fn each_phase_ring_says_its_line() {
+    let mut c = controller();
+    let out = |v: f32| RingInputs {
+        output: Some(v),
+        ..RingInputs::default()
+    };
+    let both = |input: f32, bar: bool, output: f32| RingInputs {
+        input: Some((input, bar)),
+        output: Some(output),
+        ..RingInputs::default()
+    };
+    let t = transport(&mut c);
+    assert_eq!(line(&c, t, &out(0.25)), "Transport phase ring. Bar phase 0.25.");
+    let clock = add(&mut c, "loom.clock.clock", &[]);
+    assert_eq!(
+        line(&c, clock, &out(0.5)),
+        "Clock phase ring, 1/4 rate. Cycle phase 0.50, from the transport."
+    );
+    let phase = add(&mut c, "loom.phase.generator", &[]);
+    assert_eq!(line(&c, phase, &out(0.37)), "Phase phase ring. Phase 0.37.");
+    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    assert_eq!(
+        line(&c, scale, &both(0.37, true, 0.56)),
+        "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56."
+    );
+    let shift = add(&mut c, "loom.phase.shift", &[("offset", 0.1)]);
+    assert_eq!(
+        line(&c, shift, &both(0.37, true, 0.47)),
+        "Phase Shift phase ring. Offset 0.10. Input: bar phase 0.37, output 0.47."
+    );
+    let reset = add(&mut c, "loom.phase.reset", &[]);
+    assert_eq!(
+        line(&c, reset, &both(0.37, false, 0.12)),
+        "Phase Reset phase ring. Input 0.37, output 0.12."
+    );
+    let trigger = add(&mut c, "loom.phase.trigger", &[]);
+    let input = RingInputs {
+        input: Some((0.8, true)),
+        ..RingInputs::default()
+    };
+    assert_eq!(
+        line(&c, trigger, &input),
+        "Phase Trigger phase ring. Input: bar phase 0.80, fires at the wrap."
+    );
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let step = RingInputs {
+        step: Some(5.0),
+        ..RingInputs::default()
+    };
+    assert_eq!(
+        line(&c, euclid, &step),
+        "Euclidean Rhythm phase ring, Clock source. 4 hits in 16 steps, step 5 of 16."
+    );
+    for (id, words) in [(t, line(&c, t, &out(0.25))), (clock, line(&c, clock, &out(0.5)))] {
+        assert!(!words.contains("own phase"), "{id:?}: {words}");
+    }
+}
+
+/// An unpatched phase input reads the bar phase from its probe, and the
+/// line says "input: bar phase"; with a cable it reads the probe on the
+/// output its cable comes from (module-faces.md, Which phase ring is which).
+#[test]
+fn an_unpatched_phase_input_shows_the_bar_phase() {
+    let mut c = controller();
+    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let readings = crate::faces::FaceReadings {
+        bar: Some(0.37),
+        ..Default::default()
+    };
+    let now = inputs_now(&c, scale, 0, &form_of(&c, scale), &readings);
+    assert_eq!(now.input, Some((0.37, true)));
+    let clock = add(&mut c, "loom.clock.clock", &[]);
+    c.connect_named(clock, "phase", scale, "phase").unwrap();
+    let from = c.output_ref(clock, "phase").unwrap();
+    let readings = crate::faces::FaceReadings {
+        bar: Some(0.37),
+        lasts: [(from, 0.5)].into_iter().collect(),
+        ..Default::default()
+    };
+    let now = inputs_now(&c, scale, 0, &form_of(&c, scale), &readings);
+    assert_eq!(now.input, Some((0.5, false)), "from Clock's phase");
+}
+
+/// The transport drives Transport's and Clock's rings, an unpatched phase
+/// input, and one cabled from Clock or Transport, directly or through
+/// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
+/// cabled from another output, nor Euclidean Rhythm in Clock mode
+/// (module-faces.md, Reduced motion).
+#[test]
+fn which_rings_the_transport_drives() {
+    let mut c = controller();
+    let t = transport(&mut c);
+    let clock = add(&mut c, "loom.clock.clock", &[]);
+    let phase = add(&mut c, "loom.phase.generator", &[]);
+    let shift = add(&mut c, "loom.phase.shift", &[]);
+    let scale = add(&mut c, "loom.phase.scale", &[]);
+    let reverse = add(&mut c, "loom.phase.reverse", &[]);
+    let lfo = add(&mut c, "loom.mod.lfo", &[]);
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    let unpatched = add(&mut c, "loom.phase.reset", &[]);
+    c.connect_named(clock, "phase", shift, "phase").unwrap();
+    c.connect_named(shift, "phase", scale, "phase").unwrap();
+    c.connect_named(lfo, "out", reverse, "phase").unwrap();
+    let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
+    assert!(driven(&c, t) && driven(&c, clock), "Transport and Clock");
+    assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
+    assert!(driven(&c, shift) && driven(&c, scale), "Clock, through Shift");
+    assert!(!driven(&c, phase), "Phase's own ring");
+    assert!(!driven(&c, reverse), "a ring cabled from an LFO");
+    assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
+}
+
+/// What a ring shows at each reading of a run with motion reduced: a beat
+/// phase and the ring's own phase, read every 33 ms, the ring's cycle
+/// `cycle` beats long, at `bpm`; the transport stopped when `running` is
+/// false. Gives the times, in ms, at which the shown phase changed.
+fn steps(bpm: f32, cycle: f32, driven: bool, running: bool) -> Vec<u64> {
+    let mut rings = RingSteps::default();
+    let mut gate = crate::motion::Gate::default();
+    let start = Instant::now();
+    let beat_ms = 60_000.0 / bpm;
+    let mut shown = None;
+    let mut changes = Vec::new();
+    for n in 0..(4_000 / 33) {
+        let ms = n as f32 * 33.0;
+        let now = start + Duration::from_millis(ms as u64);
+        let beats = if running { ms / beat_ms } else { 0.25 };
+        let beat = beats.fract();
+        let ring = (beats / cycle).fract();
+        let inputs = RingInputs {
+            input: Some((ring, true)),
+            output: Some(ring),
+            ..RingInputs::default()
+        };
+        let boundary = gate.open(now, crate::motion::STEP);
+        let beat = rings.beat(Some(beat), now);
+        let held = rings.step((1, 0), inputs, driven, beat, boundary, now);
+        if shown != held.input {
+            shown = held.input;
+            changes.push(ms as u64);
+        }
+    }
+    changes
+}
+
+/// With reduced motion, a ring the transport drives moves only on the
+/// first reading after each beat starts, while the transport runs, at 60
+/// and 300 BPM; a ring whose cycle is one beat or shorter, a ring the
+/// transport does not drive, and every ring while the transport is stopped
+/// step every 250 ms; a two-ring face steps both rings together
+/// (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_driven_ring_steps_once_per_beat() {
+    // 60 BPM: a beat each second; a bar-long cycle steps once a beat.
+    let beats = steps(60.0, 4.0, true, true);
+    assert!(beats.len() >= 3 && beats.len() <= 5, "{beats:?}");
+    for pair in beats.windows(2).skip(1) {
+        let gap = pair[1] - pair[0];
+        assert!((960..=1_040).contains(&gap), "a beat apart: {beats:?}");
+    }
+    // 300 BPM: a beat each 200 ms.
+    let fast = steps(300.0, 4.0, true, true);
+    for pair in fast.windows(2).skip(2) {
+        assert!((165..=235).contains(&(pair[1] - pair[0])), "{fast:?}");
+    }
+    // A cycle of one beat steps every 250 ms instead.
+    let short = steps(60.0, 1.0, true, true);
+    for pair in short.windows(2).skip(3) {
+        assert!((231..=264).contains(&(pair[1] - pair[0])), "{short:?}");
+    }
+    // A ring the transport does not drive steps every 250 ms.
+    let free = steps(60.0, 4.0, false, true);
+    for pair in free.windows(2).skip(1) {
+        assert!((231..=264).contains(&(pair[1] - pair[0])), "{free:?}");
+    }
+    // The transport stopped: its phase holds still, so nothing moves after
+    // the first reading.
+    assert_eq!(steps(60.0, 4.0, true, false).len(), 1);
+    // A two-ring face's input and output step together: the held inputs
+    // are one value, both rings.
+    let mut rings = RingSteps::default();
+    let now = Instant::now();
+    let held = rings.step(
+        (1, 0),
+        RingInputs {
+            input: Some((0.2, true)),
+            output: Some(0.7),
+            ..RingInputs::default()
+        },
+        true,
+        (false, true),
+        false,
+        now,
+    );
+    assert_eq!((held.input, held.output), (Some((0.2, true)), Some(0.7)));
+}
+
+/// Phase Shift's handle sits at the far end of its arc, the input's phase
+/// turned by the Offset knob, between the two rings; Euclidean Rhythm's
+/// hand in Clock mode is at its step's place (module-faces.md, Handles on
+/// the number line and the phase ring; Which phase ring is which).
+#[test]
+fn a_rings_live_places_follow_its_phases() {
+    let mut c = controller();
+    let shift = add(&mut c, "loom.phase.shift", &[("offset", 0.25)]);
+    let node = c.graph().node(shift).unwrap();
+    let now = RingInputs {
+        input: Some((0.5, true)),
+        output: Some(0.75),
+        ..RingInputs::default()
+    };
+    let (shown, handles) = live(&form_of(&c, shift), node, &now);
+    assert_eq!(shown.shift, Some([0.5, 0.75]));
+    assert_eq!(handles[0].x, 0.75);
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0), ("steps", 8.0)]);
+    let node = c.graph().node(euclid).unwrap();
+    let now = RingInputs {
+        step: Some(3.0),
+        ..RingInputs::default()
+    };
+    let (shown, _) = live(&form_of(&c, euclid), node, &now);
+    assert_eq!((shown.step, shown.outer), (Some(2), Some(0.25)));
+}
+
+/// Phase Shift's handle moves with every arrow as an arrow on its Offset
+/// knob does, Shift finer (module-faces.md, Handles on the number line and
+/// the phase ring; ADR-0055).
+#[test]
+fn phase_shifts_handle_moves_as_its_twins_arrows() {
+    use loom_ui_core::{Key, Modifiers};
+    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let shift = 5;
+    let offset = |ui: &crate::ui_test::Ui| {
+        let node = ui.app().session.controller.graph().node(ModuleId(shift)).unwrap();
+        node.params[node.descriptor.param_index("offset").unwrap()]
+    };
+    ui.app_mut().session.selection = [shift].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((shift, 0)));
+    let _ = ui.redraw();
+    let before = offset(&ui);
+    // One step of the Offset knob: 1% of its range, -1 to 1.
+    ui.tap(Key::Right, Modifiers::NONE);
+    assert!((offset(&ui) - (before + 0.02)).abs() < 1e-5);
+    ui.tap(Key::Down, Modifiers::SHIFT);
+    assert!(
+        (offset(&ui) - (before + 0.02 - 0.002)).abs() < 1e-5,
+        "Shift is finer; Down moves along"
+    );
+}

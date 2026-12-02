@@ -1309,7 +1309,11 @@ impl App {
         // samples are taken at the boundaries and held between. The counts
         // stay current, so a reset shows at once.
         if reduced {
-            if self.session.line_step.open(self.clock.now(), crate::motion::STEP) {
+            let now = self.clock.now();
+            let boundary = self.session.line_step.open(now, crate::motion::STEP);
+            // The rings step from the readings as they are now.
+            readings.held_rings = self.step_rings(&readings, boundary, now);
+            if boundary {
                 self.session.line_lasts = readings.lasts.clone();
             }
             readings.lasts = self.session.line_lasts.clone();
@@ -1385,6 +1389,19 @@ impl App {
             .retain(|module, _| graph.node(ModuleId(module)).is_some());
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
+        let mut phases = BTreeSet::new();
+        if scene::rings_read_the_bar(&self.session.controller, &self.session.visible_displays) {
+            phases.insert(loom_core::ProbeTarget::BarPhase);
+        }
+        // The beat phase steps the rings the transport drives, only while
+        // motion is reduced (module-faces.md, Reduced motion).
+        if self.motion_reduced() && self.a_driven_ring_is_shown() {
+            phases.insert(loom_core::ProbeTarget::BeatPhase);
+        }
+        self.session
+            .engine
+            .live
+            .sync_transport(&mut self.session.controller, &phases);
         let scopes: BTreeSet<OutputRef> =
             scene::scope_outputs(&self.session.controller, &self.session.visible_displays)
                 .into_iter()
@@ -1420,6 +1437,7 @@ impl App {
             .metered_outputs()
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
+            .chain(self.session.engine.live.transport_probes())
             .collect();
         let rate = self.session.engine.monitor.sample_rate();
         let mut scopes = std::collections::HashMap::<ProbeId, monitor::ScopeWant>::new();
@@ -1787,6 +1805,19 @@ impl App {
             // faces' newest pictures go.
             if reduced {
                 self.session.face_traces = loom_canvas::ScopeTraces::new();
+            }
+            // The beat phase's probe exists only while motion is reduced and
+            // a ring the transport drives is shown: sync it only when that
+            // changes, so a commit comes only with a new probe.
+            let wanted = reduced && self.a_driven_ring_is_shown();
+            let has = self
+                .session
+                .engine
+                .live
+                .transport_probe(loom_core::ProbeTarget::BeatPhase)
+                .is_some();
+            if wanted != has {
+                self.sync_probes();
             }
             self.refresh_values();
         }

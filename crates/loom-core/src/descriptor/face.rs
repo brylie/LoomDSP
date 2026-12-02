@@ -247,6 +247,9 @@ pub enum RingForm {
         output: &'static str,
         /// What the spoken line calls the phase.
         words: &'static str,
+        /// True when the phase is the transport's, so the line says where
+        /// it comes from: "from the transport" (Clock).
+        from_transport: bool,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
     /// Reset, Phase Reverse, Phase Scale, Phase Shift).

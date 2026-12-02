@@ -308,7 +308,7 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let mut faces = [0; 2];
+    let mut faces = [0; 3];
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -319,6 +319,20 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         let ([width, height], kind) = match face.kind {
             loom_core::FaceKind::ResponseCurve => (loom_style::DARK.faces.min.response_curve, 0),
             loom_core::FaceKind::NumberLine => (loom_style::DARK.faces.min.number_line, 1),
+            loom_core::FaceKind::PhaseRing => {
+                let two = matches!(
+                    face.draws,
+                    loom_core::FaceDraw::PhaseRing {
+                        form: loom_core::RingForm::Two { .. }
+                    }
+                );
+                let across = if two {
+                    loom_style::DARK.faces.min.phase_ring_two
+                } else {
+                    loom_style::DARK.faces.min.phase_ring_one
+                };
+                ([across, across], 2)
+            }
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };

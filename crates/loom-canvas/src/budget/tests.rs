@@ -183,15 +183,18 @@ fn a_still_screen_steps_a_face_back_up_and_the_ticks_stop() {
         points: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 0.0]],
         ..crate::Trace::default()
     };
-    let face = |newest| MovingFace {
-        face: (1, 0),
-        newest,
-        key: Some(7),
-        focused: false,
-        selected: false,
-        area: 100.0,
-        held: true,
-    };
+    /// The face with `newest` as its trace.
+    fn face(newest: Option<&crate::Trace>) -> MovingFace<'_> {
+        MovingFace {
+            face: (1, 0),
+            newest: newest.map(Newest::Trace),
+            key: Some(7),
+            focused: false,
+            selected: false,
+            area: 100.0,
+            held: true,
+        }
+    }
     let mut faces = MovingFaces::default();
     let start = Instant::now();
     // Each tick a new picture over a slice where a unit costs 10 ms.
@@ -225,15 +228,18 @@ fn a_stepped_down_face_that_leaves_reports_none_simplified() {
         ..crate::Trace::default()
     };
     let pictures: Vec<crate::Trace> = (0..3).map(|n| picture(n as f32 / 10.0)).collect();
-    let face = |newest| MovingFace {
-        face: (1, 0),
-        newest,
-        key: Some(7),
-        focused: false,
-        selected: false,
-        area: 100.0,
-        held: true,
-    };
+    /// The face with `newest` as its trace.
+    fn face(newest: Option<&crate::Trace>) -> MovingFace<'_> {
+        MovingFace {
+            face: (1, 0),
+            newest: newest.map(Newest::Trace),
+            key: Some(7),
+            focused: false,
+            selected: false,
+            area: 100.0,
+            held: true,
+        }
+    }
     let start = Instant::now();
     let step_down = |faces: &mut MovingFaces| {
         let mut reports = Vec::new();
@@ -252,4 +258,40 @@ fn a_stepped_down_face_that_leaves_reports_none_simplified() {
     step_down(&mut faces);
     assert_eq!(faces.clear(), Some(false));
     assert_eq!(faces.clear(), None, "said once");
+}
+
+/// A number line's and a ring's live marks are moving pictures too: a new
+/// one waits for the shared tick, as a trace does, and moves no trace
+/// version, since the overlay draws marks (module-faces.md, rule 5;
+/// ui-layer.md, section 3, rule 9).
+#[test]
+fn a_faces_marks_wait_for_the_shared_tick() {
+    let live = |outer: f32| crate::phase_ring::RingLive {
+        outer: Some(outer),
+        ..crate::phase_ring::RingLive::default()
+    };
+    let (first, second) = (live(0.1), live(0.2));
+    /// The ring face with `newest` as its live phases.
+    fn face(newest: &crate::phase_ring::RingLive) -> MovingFace<'_> {
+        MovingFace {
+            face: (1, 0),
+            newest: Some(Newest::Ring(newest)),
+            key: None,
+            focused: false,
+            selected: false,
+            area: 100.0,
+            held: true,
+        }
+    }
+    let mut faces = MovingFaces::default();
+    let start = Instant::now();
+    faces.tick(start, &[face(&first)]);
+    assert_eq!(faces.ring((1, 0)), Some(&first), "the first at once");
+    let version = faces.version();
+    faces.tick(start + Duration::from_millis(10), &[face(&second)]);
+    assert_eq!(faces.ring((1, 0)), Some(&first), "held until the tick");
+    assert!(faces.waiting(&[face(&second)]));
+    faces.tick(start + TICK, &[face(&second)]);
+    assert_eq!(faces.ring((1, 0)), Some(&second));
+    assert_eq!(faces.version(), version, "marks build no traces");
 }

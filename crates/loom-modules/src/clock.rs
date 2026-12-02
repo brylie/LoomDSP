@@ -145,6 +145,7 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
         loom_core::RingForm::One {
             output: "phase",
             words: "Cycle phase",
+            from_transport: true,
         },
     )
 };

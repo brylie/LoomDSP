@@ -778,6 +778,70 @@ fn fill_line(
     }
 }
 
+/// Sets one phase ring's picture, description, and live phases, as
+/// [`fill_line`] does for a number line (module-faces.md, Which phase ring
+/// is which).
+fn fill_ring(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &loom_core::Node, usize, &loom_core::FaceSpec),
+    form: &loom_core::RingForm,
+    readings: &crate::faces::FaceReadings,
+) {
+    let d = node.descriptor;
+    let graph = controller.graph();
+    let sample_rate = controller.config().sample_rate;
+    let patched = |output: &str| crate::faces::is_patched(graph, id, d, output);
+    let key = crate::faces::value_key(d, node, sample_rate, &patched);
+    let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
+        Some(kept) if kept.key == key => kept.clone(),
+        _ => crate::faces::value(d, face, node, sample_rate, &patched),
+    };
+    let now = match readings.held_rings.get(&(id.0, index)) {
+        Some(held) => held.clone(),
+        None => crate::faces::phase_ring::inputs_now(controller, id, index, form, readings),
+    };
+    let (live, handles) = crate::faces::phase_ring::live(form, node, &now);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.extend(crate::faces::phase_ring::live_words(form, node, &now));
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_ring_live(tile, index, live.clone(), handles.clone());
+    }
+}
+
+/// Whether a phase ring of `visible` modules reads the transport's bar
+/// phase: an unpatched phase input whose normal it is. Its probe exists
+/// only then (module-faces.md, Only while drawn).
+pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
+    let graph = controller.graph();
+    visible.iter().any(|&module| {
+        let id = ModuleId(module);
+        let Some(node) = graph.node(id) else {
+            return false;
+        };
+        let d = node.descriptor;
+        d.panel.widgets.iter().any(|w| {
+            let Some(loom_core::FaceDraw::PhaseRing { form }) = w.face_spec().map(|face| face.draws) else {
+                return false;
+            };
+            form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
+                d.inputs[port].default == loom_core::PortDefault::BarPhase
+                    && graph.source_of(loom_core::InputRef { module: id, port }).is_none()
+            })
+        })
+    })
+}
+
 /// The outputs the number lines of `visible` modules read: each one's own
 /// output, and the output each patched input it draws comes from, so a
 /// face and a meter on one output share one probe (module-faces.md, Only
@@ -792,13 +856,15 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         };
         let d = node.descriptor;
         for w in d.panel.widgets {
-            let Some(loom_core::FaceDraw::NumberLine { form }) = w.face_spec().map(|face| face.draws) else {
-                continue;
+            let (output, inputs) = match w.face_spec().map(|face| face.draws) {
+                Some(loom_core::FaceDraw::NumberLine { form }) => (Some(form.output()), form.inputs()),
+                Some(loom_core::FaceDraw::PhaseRing { form }) => (form.output(), form.input().into_iter().collect()),
+                _ => continue,
             };
-            if let Some(port) = d.outputs.iter().position(|p| p.name == form.output()) {
+            if let Some(port) = output.and_then(|output| d.outputs.iter().position(|p| p.name == output)) {
                 outputs.push(OutputRef { module: id, port });
             }
-            for name in form.inputs() {
+            for name in inputs {
                 if let Some(port) = d.input_index(name)
                     && let Some(from) = graph.source_of(loom_core::InputRef { module: id, port })
                 {
@@ -896,6 +962,10 @@ pub fn update_panel_values_dragging(
             if let WidgetKind::Face { face, .. } = w.kind {
                 if let loom_core::FaceDraw::NumberLine { form } = face.draws {
                     fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
+                    continue;
+                }
+                if let loom_core::FaceDraw::PhaseRing { form } = face.draws {
+                    fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
                     continue;
                 }
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);

@@ -393,3 +393,27 @@ fn euclid_publishes_the_step_it_is_on() {
         assert_eq!(displays[0], 5.0, "five clocks: step 5, block {block}");
     }
 }
+
+/// Each phase ring has exactly the handles of module-faces.md's table:
+/// Phase Shift's Offset, on one axis, and none on the others.
+#[test]
+fn the_phase_rings_have_exactly_their_handles() {
+    let registry = loom_modules::registry();
+    for (id, handles) in [
+        ("loom.phase.generator", &[][..]),
+        ("loom.phase.reset", &[]),
+        ("loom.phase.reverse", &[]),
+        ("loom.phase.scale", &[]),
+        ("loom.phase.shift", &["offset"]),
+        ("loom.phase.trigger", &[]),
+        ("loom.clock.clock", &[]),
+        ("loom.clock.transport", &[]),
+        ("loom.gate.euclid", &[]),
+    ] {
+        let d = registry.get(id).expect(id);
+        let (_, face) = d.face().expect("a face");
+        let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
+        assert_eq!(found, handles, "{id}");
+        assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
+    }
+}

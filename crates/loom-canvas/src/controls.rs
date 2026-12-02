@@ -165,6 +165,11 @@ pub struct PanelValues {
     /// The overlay draws them every frame, so a change moves no generation
     /// and rebuilds no control (module-faces.md, Drawing).
     line_live: HashMap<(u32, usize), crate::number_line::LineLive>,
+    /// Each phase ring's live phases, step, and lamp, for the overlay, as
+    /// for the number lines.
+    ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
+    /// Moves when a number line's or a ring's live marks change.
+    marks: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -186,6 +191,8 @@ impl PanelValues {
             bands: HashMap::new(),
             face_texts: HashMap::new(),
             line_live: HashMap::new(),
+            ring_live: HashMap::new(),
+            marks: 0,
             generation,
             steady: generation,
             live: generation,
@@ -249,7 +256,41 @@ impl PanelValues {
             return false;
         }
         self.line_live.insert((module, widget), live);
+        self.marks += 1;
         true
+    }
+
+    /// Sets what a phase ring shows live, and its handles' places, which
+    /// follow its phases (Phase Shift's arc ends at the input's hand plus
+    /// the offset). Gives whether anything changed. No generation moves:
+    /// the overlay draws a ring's live marks and its handle on every frame.
+    pub fn set_ring_live(
+        &mut self,
+        module: u32,
+        widget: usize,
+        live: crate::phase_ring::RingLive,
+        handles: Vec<crate::HandlePlace>,
+    ) -> bool {
+        let mut changed = false;
+        if let Some(face) = self.values.get_mut(&(module, widget)).and_then(|v| v.face.as_mut())
+            && face.handles != handles
+        {
+            face.handles = handles;
+            changed = true;
+        }
+        if self.ring_live.get(&(module, widget)) != Some(&live) {
+            self.ring_live.insert((module, widget), live);
+            changed = true;
+        }
+        if changed {
+            self.marks += 1;
+        }
+        changed
+    }
+
+    /// What a phase ring shows live, if it has read anything.
+    pub fn ring_live(&self, module: u32, widget: usize) -> Option<&crate::phase_ring::RingLive> {
+        self.ring_live.get(&(module, widget))
     }
 
     /// What a number line shows live, if it has read anything.
@@ -307,6 +348,12 @@ impl PanelValues {
     /// The peak of a meter's value, or 0.
     pub fn peak(&self, module: u32, widget: usize) -> f32 {
         self.get(module, widget).map_or(0.0, |v| v.peak)
+    }
+
+    /// Moves whenever a number line's or a ring's live marks change: what
+    /// draws them while motion is reduced.
+    pub fn marks_generation(&self) -> u64 {
+        self.marks
     }
 
     /// Changes whenever a value changes. Unique across all value sets.

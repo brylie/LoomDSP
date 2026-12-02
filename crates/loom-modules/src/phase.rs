@@ -13,6 +13,10 @@ pub(crate) const RING_ONE_ROWS: u8 = 4;
 /// minimum.
 pub(crate) const RING_TWO_ROWS: u8 = 5;
 
+/// The grid rows of Euclidean Rhythm's ring of steps: 90 px, so up to 32
+/// step marks fit round it.
+pub(crate) const RING_STEP_ROWS: u8 = 6;
+
 /// A phase ring face's spec: no read and no mode, by default.
 pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingForm) -> FaceSpec {
     FaceSpec {
@@ -92,6 +96,7 @@ static PHASE_FACE: FaceSpec = ring_face(
     RingForm::One {
         output: "phase",
         words: "Phase",
+        from_transport: false,
     },
 );
 

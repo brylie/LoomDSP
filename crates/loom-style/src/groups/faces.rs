@@ -42,6 +42,9 @@ crate::group! {
         readout_row: Size,
         /// A number line's axis, dots, arrows, and brackets (G23 to G26).
         line: (FaceLine),
+        /// A phase ring's rings, hands, step marks, fire mark, and lamp
+        /// (G18 to G21).
+        ring: (FaceRing),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -127,6 +130,34 @@ crate::group! {
         /// The heights of two rulers, input above and output below (G26):
         /// layout.
         levels_two: [Ratio; 2],
+    }
+}
+
+crate::group! {
+    /// A phase ring's parts (module-faces.md, Which phase ring is which; G18
+    /// to G21). Two rings of one type differ by width and lightness: the
+    /// input ring is the Phase tint, thin, and the output ring full Phase
+    /// violet, thick (G18). The track is decoration.
+    pub struct FaceRing {
+        /// The input ring's width (G18).
+        input_width: Stroke,
+        /// The output ring's width (G18).
+        output_width: Stroke,
+        /// The track under each ring: decoration.
+        track: Colour,
+        /// A hand's width: white, what is happening now (G19).
+        hand_width: Stroke,
+        /// The inner ring's radius as a share of the outer's: layout.
+        inner: Ratio,
+        /// A step's mark on Euclidean Rhythm's ring (G21): layout.
+        step: Size,
+        /// The step it is on, larger (G21): layout.
+        step_now: Size,
+        /// The width of Phase Trigger's fire mark at the wrap (G20).
+        fire_mark: Stroke,
+        /// Phase Trigger's lamp in the ring's middle, its radius (G20):
+        /// layout.
+        lamp: Size,
     }
 }
 

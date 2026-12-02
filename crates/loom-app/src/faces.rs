@@ -10,6 +10,7 @@
 //! Explainer: `docs/learn/reading-a-module-face.md`.
 
 pub(crate) mod number_line;
+pub(crate) mod phase_ring;
 mod ring;
 pub(crate) use ring::BandRing;
 
@@ -60,6 +61,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::NumberLine { form } => (
             loom_canvas::Archetype::NumberLine,
             u8::from(matches!(form, loom_core::LineForm::Quotient { .. })),
+        ),
+        FaceDraw::PhaseRing { form } => (
+            loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
+            0,
         ),
         _ => (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width)),
     };
@@ -203,6 +208,9 @@ pub(crate) fn value(
     if let FaceDraw::NumberLine { form } = face.draws {
         return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
     }
+    if let FaceDraw::PhaseRing { form } = face.draws {
+        return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+    }
     let params = &node.params;
     let mut curves = Vec::new();
     if let FaceDraw::ResponseCurve {
@@ -287,6 +295,7 @@ pub(crate) fn value(
         line: parts.join(" "),
         parts,
         number_line: None,
+        phase_ring: None,
     }
 }
 
@@ -621,6 +630,15 @@ pub(crate) struct FaceReadings {
     /// Each Divide's two counts since its last reset, with whether its own
     /// count has stopped at the cap.
     pub(crate) counts: std::collections::BTreeMap<u32, [(f32, bool); 2]>,
+    /// The transport's bar phase, from its probe, for every unpatched
+    /// phase input (module-faces.md, A probe on the transport's phases).
+    pub(crate) bar: Option<f32>,
+    /// Each face's display values, by (module, widget, read), as the light
+    /// thread holds them: Euclidean Rhythm's step, Phase Trigger's lamp.
+    pub(crate) reads: std::collections::BTreeMap<crate::lights::Light, f32>,
+    /// While motion is reduced, what each phase ring shows, held between
+    /// its steps, by (module, widget).
+    pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
 }
 
 impl crate::App {
@@ -641,7 +659,100 @@ impl crate::App {
             .nodes()
             .filter_map(|(id, _)| Some((id.0, self.divide_counts(id)?)))
             .collect();
-        FaceReadings { lasts, counts }
+        let bar = live
+            .transport_probe(loom_core::ProbeTarget::BarPhase)
+            .and_then(|probe| self.session.meter_levels.get(&probe))
+            .map(|level| level.last);
+        let reads = self
+            .session
+            .lights
+            .iter()
+            .filter(|((id, widget, _), _)| self.is_ring_face(*id, *widget))
+            .map(|(&light, &value)| (light, value))
+            .collect();
+        FaceReadings {
+            lasts,
+            counts,
+            bar,
+            reads,
+            held_rings: Default::default(),
+        }
+    }
+
+    /// Steps the phase rings on screen while motion is reduced, at `now`,
+    /// with `boundary` true at a 250 ms boundary, and gives what each
+    /// shows (module-faces.md, Reduced motion).
+    pub(crate) fn step_rings(
+        &mut self,
+        readings: &FaceReadings,
+        boundary: bool,
+        now: std::time::Instant,
+    ) -> std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs> {
+        let live = &self.session.engine.live;
+        let beat = live
+            .transport_probe(loom_core::ProbeTarget::BeatPhase)
+            .and_then(|probe| self.session.meter_levels.get(&probe))
+            .map(|level| level.last);
+        let controller = &self.session.controller;
+        let rings: Vec<(ModuleId, usize, loom_core::RingForm)> = self
+            .session
+            .visible_displays
+            .iter()
+            .filter_map(|&id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
+            .flat_map(|(id, node)| {
+                node.descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .enumerate()
+                    .filter_map(move |(widget, w)| match w.face_spec()?.draws {
+                        FaceDraw::PhaseRing { form } => Some((id, widget, form)),
+                        _ => None,
+                    })
+            })
+            .collect();
+        let beat = self.session.ring_steps.beat(beat, now);
+        let mut held = std::collections::BTreeMap::new();
+        for (id, widget, form) in &rings {
+            let inputs = phase_ring::inputs_now(controller, *id, *widget, form, readings);
+            let driven = phase_ring::is_driven(controller, *id, form);
+            let shown = self
+                .session
+                .ring_steps
+                .step((id.0, *widget), inputs, driven, beat, boundary, now);
+            held.insert((id.0, *widget), shown);
+        }
+        self.session.ring_steps.retain(&held.keys().copied().collect());
+        held
+    }
+
+    /// True when a phase ring on screen is one the transport drives, so a
+    /// probe on the beat phase steps it while motion is reduced.
+    pub(crate) fn a_driven_ring_is_shown(&self) -> bool {
+        let controller = &self.session.controller;
+        self.session.visible_displays.iter().any(|&id| {
+            controller.graph().node(ModuleId(id)).is_some_and(|node| {
+                node.descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .any(|w| match w.face_spec().map(|f| f.draws) {
+                        Some(FaceDraw::PhaseRing { form }) => phase_ring::is_driven(controller, ModuleId(id), &form),
+                        _ => false,
+                    })
+            })
+        })
+    }
+
+    /// True for a phase ring face at `widget` of module `id`.
+    fn is_ring_face(&self, id: u32, widget: usize) -> bool {
+        self.session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .and_then(|node| node.descriptor.panel.widgets.get(widget))
+            .and_then(|w| w.face_spec())
+            .is_some_and(|face| matches!(face.draws, FaceDraw::PhaseRing { .. }))
     }
 
     /// The Divide a face at `widget` of tile `module` shows the counts of:
@@ -809,6 +920,12 @@ impl crate::App {
             let readings = self.face_readings();
             let now = number_line::inputs_now(controller, id, &form, &readings);
             line.extend(number_line::live_words(d, &form, node, &now));
+            return Some(line.join(" "));
+        }
+        if let FaceDraw::PhaseRing { form } = face.draws {
+            let readings = self.face_readings();
+            let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
+            line.extend(phase_ring::live_words(&form, node, &now));
             return Some(line.join(" "));
         }
         if face.measured_output().is_some() {

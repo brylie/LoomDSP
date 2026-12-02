@@ -35,6 +35,10 @@ pub struct Live {
     scopes: BTreeMap<OutputRef, ProbeId>,
     /// Paired probes, for the XY scopes on screen, by their two outputs.
     pairs: BTreeMap<(OutputRef, OutputRef), ProbeId>,
+    /// Meter probes on the transport's phases, for the phase rings on
+    /// screen that read them (module-faces.md, A probe on the transport's
+    /// phases).
+    transport: BTreeMap<loom_core::ProbeTarget, ProbeId>,
 }
 
 impl Live {
@@ -114,9 +118,49 @@ impl Live {
         }
     }
 
-    /// The probes this `Live` still owns: meters, then scopes.
+    /// The probes this `Live` still owns: meters, then scopes, then the
+    /// transport's phases.
     pub fn probes(&self) -> impl Iterator<Item = ProbeId> + '_ {
-        self.meters.values().chain(self.scopes.values()).copied()
+        self.meters
+            .values()
+            .chain(self.scopes.values())
+            .chain(self.transport.values())
+            .copied()
+    }
+
+    /// The meter probe on a transport phase, if it has one.
+    pub fn transport_probe(&self, target: loom_core::ProbeTarget) -> Option<ProbeId> {
+        self.transport.get(&target).copied()
+    }
+
+    /// The probes on the transport's phases, for the telemetry thread's
+    /// list of meters.
+    pub fn transport_probes(&self) -> impl Iterator<Item = ProbeId> + '_ {
+        self.transport.values().copied()
+    }
+
+    /// Brings the probes on the transport's phases in line with `wanted`.
+    /// Call it before [`Controller::commit`], as [`Live::sync`].
+    pub fn sync_transport(&mut self, controller: &mut Controller, wanted: &BTreeSet<loom_core::ProbeTarget>) {
+        let stale: Vec<_> = self
+            .transport
+            .iter()
+            .filter(|(target, probe)| !wanted.contains(target) || controller.probe(**probe).is_none())
+            .map(|(&target, _)| target)
+            .collect();
+        for target in stale {
+            if let Some(probe) = self.transport.remove(&target) {
+                let _ = controller.remove_probe(probe);
+            }
+        }
+        for &target in wanted {
+            if self.transport.contains_key(&target) {
+                continue;
+            }
+            if let Ok(probe) = controller.add_probe(target, ProbeKind::Meter) {
+                self.transport.insert(target, probe);
+            }
+        }
     }
 
     /// True if any probe is active, so telemetry may arrive.

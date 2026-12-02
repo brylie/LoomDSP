@@ -32,11 +32,26 @@ impl CanvasModel<'_> {
                 }
                 // A number line's dots and arrows: at the Reduced step,
                 // only the output's dot (rule 7).
+                // What the frame budget let it draw, or with nothing held,
+                // as at the Reduced step or with reduced motion, the newest.
                 if let (Some(picture), Some(values)) = (&value.number_line, self.values) {
-                    let marks = values.line_live(module.id, widget).map_or(&[][..], |live| &live.marks);
+                    let held = state.faces.line((module.id, widget));
+                    let marks = held
+                        .or_else(|| values.line_live(module.id, widget))
+                        .map_or(&[][..], |live| &live.marks);
                     overlay.shapes.extend(crate::face::number_line::marks(
                         &layout, picture, marks, full, self.style,
                     ));
+                }
+                if let (Some(picture), Some(values)) = (&value.phase_ring, self.values)
+                    && let Some(live) = state
+                        .faces
+                        .ring((module.id, widget))
+                        .or_else(|| values.ring_live(module.id, widget))
+                {
+                    overlay
+                        .shapes
+                        .extend(crate::face::phase_ring::marks(&layout, picture, live, full, self.style));
                 }
                 if !full {
                     continue;

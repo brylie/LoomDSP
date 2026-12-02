@@ -751,7 +751,13 @@ fn distance_to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 
 /// The quantised left and optional right meter levels.
-pub type MeterSteps = (u8, u8, Option<(u8, u8)>);
+pub type MeterSteps = (u8, u8, Option<(u8, u8)>, i32);
+
+/// How finely a reading's last sample counts as a change: 1/1024 of a
+/// unit, under a pixel on any face's axis or ring, so a dot or a hand
+/// that moves is sent and a still one is not (module-faces.md, The
+/// probe's reading).
+const LAST_STEPS: f32 = 1024.0;
 
 /// A level as drawn: 256 steps for RMS and peak.
 fn steps(level: Level) -> MeterSteps {
@@ -760,6 +766,11 @@ fn steps(level: Level) -> MeterSteps {
         step(level.rms),
         step(level.peak),
         level.right.map(|(rms, peak)| (step(rms), step(peak))),
+        if level.last.is_finite() {
+            (level.last * LAST_STEPS).round() as i32
+        } else {
+            0
+        },
     )
 }
 
@@ -767,7 +778,7 @@ fn steps(level: Level) -> MeterSteps {
 pub fn changed(shown: &HashMap<ProbeId, MeterSteps>, levels: &[(ProbeId, Level)]) -> Vec<(ProbeId, Level)> {
     levels
         .iter()
-        .filter(|(probe, level)| shown.get(probe).copied().unwrap_or((0, 0, None)) != steps(*level))
+        .filter(|(probe, level)| shown.get(probe).copied().unwrap_or((0, 0, None, 0)) != steps(*level))
         .copied()
         .collect()
 }

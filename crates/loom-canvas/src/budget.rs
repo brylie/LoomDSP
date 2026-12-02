@@ -245,13 +245,79 @@ impl FrameBudget {
     }
 }
 
+/// A moving face's newest picture, as the app hands it over: a trace, as
+/// Spectrum's spectrum, or a face's live marks, a number line's dots and
+/// arrows or a phase ring's hands (module-faces.md, Drawing; ui-layer.md,
+/// section 3, rule 9).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Newest<'a> {
+    /// A trace, drawn in the trace buffer.
+    Trace(&'a crate::Trace),
+    /// A number line's live marks, drawn in the overlay.
+    Line(&'a crate::number_line::LineLive),
+    /// A phase ring's live phases, drawn in the overlay.
+    Ring(&'a crate::phase_ring::RingLive),
+}
+
+/// A moving face's picture as drawn: what a [`Newest`] was when a tick let
+/// it draw.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Picture {
+    /// A trace.
+    Trace(crate::Trace),
+    /// A number line's live marks.
+    Line(crate::number_line::LineLive),
+    /// A phase ring's live phases.
+    Ring(crate::phase_ring::RingLive),
+}
+
+/// About how many shapes a ring's live marks build: two arcs of 48 pieces
+/// at most, the hands, the step, the lamp, and the handle.
+const RING_UNITS: u32 = 100;
+
+impl Newest<'_> {
+    /// This picture, owned, to keep as drawn.
+    fn owned(self) -> Picture {
+        match self {
+            Self::Trace(trace) => Picture::Trace(trace.clone()),
+            Self::Line(line) => Picture::Line(line.clone()),
+            Self::Ring(ring) => Picture::Ring(ring.clone()),
+        }
+    }
+
+    /// True when `drawn` is this picture.
+    fn is(self, drawn: &Picture) -> bool {
+        match (self, drawn) {
+            (Self::Trace(a), Picture::Trace(b)) => a == b,
+            (Self::Line(a), Picture::Line(b)) => a == b,
+            (Self::Ring(a), Picture::Ring(b)) => a == b,
+            _ => false,
+        }
+    }
+
+    /// Its cost in units: the segments a trace builds, or about the shapes
+    /// the marks build.
+    fn units(self) -> u32 {
+        match self {
+            Self::Trace(trace) => trace.units(),
+            Self::Line(line) => u32::try_from(line.marks.len() * 3 + 1).unwrap_or(u32::MAX),
+            Self::Ring(_) => RING_UNITS,
+        }
+    }
+
+    /// True for a trace, whose change builds the traces again.
+    fn is_trace(self) -> bool {
+        matches!(self, Self::Trace(_))
+    }
+}
+
 /// One moving face the canvas shows at the Full step, as a tick sees it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MovingFace<'a> {
     /// Its module and widget.
     pub face: (u32, usize),
     /// Its newest picture from the app, if it has one.
-    pub newest: Option<&'a crate::Trace>,
+    pub newest: Option<Newest<'a>>,
     /// The key of its still picture, from its value.
     pub key: Option<u64>,
     /// True for the face with the keyboard focus.
@@ -274,10 +340,10 @@ pub(crate) struct MovingFaces {
     /// The shared budget.
     pub budget: FrameBudget,
     /// Each face's picture as drawn, and the still key it drew with.
-    drawn: HashMap<(u32, usize), (crate::Trace, Option<u64>)>,
+    drawn: HashMap<(u32, usize), (Picture, Option<u64>)>,
     /// The picture each face past the Full step last drew with, so a new
     /// one moves `version` on the next tick.
-    seen: HashMap<(u32, usize), crate::Trace>,
+    seen: HashMap<(u32, usize), Picture>,
     /// Moves when a drawn picture changes, so the traces build again.
     version: u64,
     /// Whether any face was stepped down, as last reported.
@@ -285,9 +351,33 @@ pub(crate) struct MovingFaces {
 }
 
 impl MovingFaces {
-    /// The picture `face` draws, when the budget holds one for it.
+    /// The trace `face` draws, when the budget holds one for it.
     pub fn picture(&self, face: (u32, usize)) -> Option<&crate::Trace> {
-        self.drawn.get(&face).map(|(trace, _)| trace)
+        match self.drawn.get(&face) {
+            Some((Picture::Trace(trace), _)) => Some(trace),
+            _ => None,
+        }
+    }
+
+    /// The number line marks `face` draws, when the budget holds them.
+    pub fn line(&self, face: (u32, usize)) -> Option<&crate::number_line::LineLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Line(line), _)) => Some(line),
+            _ => None,
+        }
+    }
+
+    /// The ring phases `face` draws, when the budget holds them.
+    pub fn ring(&self, face: (u32, usize)) -> Option<&crate::phase_ring::RingLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Ring(ring), _)) => Some(ring),
+            _ => None,
+        }
+    }
+
+    /// True when `face` draws `newest` already.
+    fn draws(&self, face: (u32, usize), newest: Newest<'_>) -> bool {
+        self.drawn.get(&face).is_some_and(|(drawn, _)| newest.is(drawn))
     }
 
     /// Moves whenever a drawn picture changes.
@@ -305,10 +395,7 @@ impl MovingFaces {
     pub fn waiting(&self, faces: &[MovingFace<'_>]) -> bool {
         faces.iter().any(|face| {
             if face.held {
-                self.is_simplified(face.face)
-                    || face
-                        .newest
-                        .is_some_and(|newest| self.picture(face.face) != Some(newest))
+                self.is_simplified(face.face) || face.newest.is_some_and(|newest| !self.draws(face.face, newest))
             } else {
                 self.unseen(face)
             }
@@ -319,7 +406,7 @@ impl MovingFaces {
     /// from the one it last drew with.
     fn unseen(&self, face: &MovingFace<'_>) -> bool {
         face.newest
-            .is_some_and(|newest| self.seen.get(&face.face) != Some(newest))
+            .is_some_and(|newest| !self.seen.get(&face.face).is_some_and(|seen| newest.is(seen)))
     }
 
     /// Forgets every face, as when motion is reduced and each face shows
@@ -371,7 +458,7 @@ impl MovingFaces {
             .filter_map(|face| {
                 let newest = face.newest?;
                 let drawn = self.drawn.get(&face.face);
-                let fresh = drawn.is_none_or(|(trace, _)| trace != newest);
+                let fresh = drawn.is_none_or(|(picture, _)| !newest.is(picture));
                 (fresh || self.is_simplified(face.face)).then(|| Candidate {
                     face: face.face,
                     units: newest.units(),
@@ -384,26 +471,30 @@ impl MovingFaces {
             })
             .collect();
         let granted = self.budget.tick(now, &candidates);
+        // A new trace builds the traces again; new marks only draw.
+        let mut traces = false;
         for face in &granted {
-            if let Some(newest) = faces
+            if let Some((newest, key)) = faces
                 .iter()
                 .find(|f| f.face == *face)
-                .and_then(|f| f.newest.map(|t| (t, f.key)))
+                .and_then(|f| f.newest.map(|n| (n, f.key)))
             {
-                self.drawn.insert(*face, (newest.0.clone(), newest.1));
+                traces |= newest.is_trace();
+                self.drawn.insert(*face, (newest.owned(), key));
             }
         }
-        // Past the Full step a new picture draws on this tick, so the
-        // traces build again with it, at most once a tick.
+        // Past the Full step a new picture draws on this tick, at most once
+        // a tick.
         let mut passed = false;
         for face in faces.iter().filter(|face| !face.held) {
             if let Some(newest) = face.newest.filter(|_| self.unseen(face)) {
-                self.seen.insert(face.face, newest.clone());
+                traces |= newest.is_trace();
+                self.seen.insert(face.face, newest.owned());
                 passed = true;
             }
         }
         let changed = !granted.is_empty() || passed;
-        if changed {
+        if traces {
             self.version += 1;
         }
         let report = self.report();

@@ -330,7 +330,7 @@ fn a_number_line_probes_its_output_and_its_inputs_sources() {
     );
     let readings = super::super::FaceReadings {
         lasts: [(lfo_out, 0.25), (add_out, 0.25)].into_iter().collect(),
-        counts: Default::default(),
+        ..Default::default()
     };
     let now = inputs_now(&c, add_id, &form_of(&c, add_id), &readings);
     assert_eq!(now.inputs, [Some(0.25), Some(0.0)], "B reads its normal, 0");
