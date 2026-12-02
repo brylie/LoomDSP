@@ -81,28 +81,43 @@ An algorithm documents the input it accepts and does not check it in a release b
 
 ## Algorithms and sources
 
-"Confirmed" means a publisher listing or an index shows the reference exists with these details. It does not mean the text was compared with the code. "Citing source" means it was seen only in another work's references.
+Each row says how far its source was checked.
 
-| Algorithm | Source | Reference |
-|---|---|---|
-| `Svf`, `OnePole` | V. Zavalishin, "The Art of VA Filter Design" | Not checked |
-| `Ladder` | T. Stilson and J. Smith, "Analyzing the Moog VCF", ICMC 1996; Zavalishin | Not checked |
-| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap` | First principles | Not applicable |
-| `saw`, `pulse`, `triangle` | V. Välimäki and A. Huovilainen, IEEE Signal Processing Magazine, 2007 | Not confirmed |
-| `SlowWave`, `sine` | First principles | Not applicable |
-| `Noise` (pink) | R. F. Voss and J. Clarke, Nature, 1975 | Not confirmed |
-| `Noise` (pink) | M. Gardner, Scientific American, 1978 | Citing source |
-| `Noise` (white), `random::xorshift32` | G. Marsaglia, "Xorshift RNGs", Journal of Statistical Software 8(14), 2003 | Confirmed. The text was not compared with the code: a test checks the sequence the 13, 17, 5 shifts give |
-| `random::Rng` (mixing a word) | A. Appleby, MurmurHash3, the 32-bit finaliser | Confirmed against the published source code, including its constants |
-| `euclid::Pattern` | G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56 | Confirmed. The closed form is from first principles, and a test checks it against the paper's patterns and its even spread |
-| `DelayLine` | E. Catmull and R. Rom, 1974 | Citing source |
-| `Allpass` | M. R. Schroeder and B. F. Logan, JAES 9, 1961 | Confirmed |
-| `Limiter` | D. Giannoulis, M. Massberg, and J. D. Reiss, JAES 60, 2012 | Confirmed |
-| `Limiter` (sliding minimum) | D. Lemire, Nordic Journal of Computing, 2006 | Confirmed |
-| `Dynamics` | D. Giannoulis, M. Massberg, and J. D. Reiss, JAES 60, 2012 | Confirmed. The full text was not read: the curves are tested against their formulas |
-| `Dynamics` (two thresholds, hold) | First principles | Not applicable |
-| `eq::Section` | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021 | Confirmed. The bell and shelf formulas were compared with the note, and a test writes them out |
-| `Crossover` | S. H. Linkwitz, JAES 24, 1976 | Confirmed |
-| `blend::equal_power`, `blend::pan`, `MemberFade` | C. Roads, *The Computer Music Tutorial*, MIT Press, 1996; U. Zölzer (ed.), *DAFX*, 2nd ed., Wiley, 2011 (constant-power laws) | Citing source. Tests check the laws: the power stays 1, the centre is -3 dB, and a reversed fade does not step |
-| `blend::unison_gain` | A. Papoulis and S. U. Pillai, *Probability, Random Variables and Stochastic Processes*, 4th ed., 2002 (variance of a sum of independent variables) | Citing source. A test checks N seeded noise sources at 1/√N keep the power of one |
-| `KWeighting`, `LevelMatch` | ITU-R BS.1770 | Partly confirmed. The high-pass and part of the shelf were seen in BS.1770-1. The rest of the table a test uses was not |
+- **Read:** the text was opened and compared with the code. The row names the part compared.
+- **Record:** a library or publisher record shows that the work exists with these details. The row names the record. The text was not opened, for the reason given, so it was not compared with the code.
+- **First principles:** built from its own maths. A test checks it.
+- **No citation:** the method is known and has a name, but we found no text that states the rule and that we could open. A test checks it.
+
+Where a text and the code differ, the row says how. No difference calls for a change of sound.
+
+| Algorithm | Source | Mark | What was checked |
+|---|---|---|---|
+| `Svf` | V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 | Read | Section 4.4. The code solves the same loop as equation 4.14, with the terms arranged another way |
+| `OnePole` | Zavalishin, as above | Read | Sections 3.6 to 3.10. The code is the same filter |
+| `prewarp`, `warped` | Zavalishin, as above | Read | Sections 3.7 and 3.8 |
+| `Ladder` | T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996 | Read | The loop of one-pole stages, and oscillation at `k = 4` for four stages. The paper does not give `k = 8` for three stages: that is from first principles, and a test checks it |
+| `Ladder` | Zavalishin, as above | Read | Sections 3.9, 5.2, and 5.3: the stages, the loop with no unit delay, and `k = 4`. The line that stands in for the `tanh` in the loop is from first principles |
+| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap` | None | First principles | Not applicable |
+| `saw`, `pulse`, `triangle` (two-sample step) | V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing Magazine 24(2), 2007, pages 116 to 125 | Record | Publisher record, DOI 10.1109/msp.2007.323276. We found no open copy of the text. Tests check the aliasing |
+| `triangle` (ramp, `poly_blamp`) | None | First principles | The integral of the two-sample step |
+| `SlowWave`, `sine` | None | First principles | Not applicable |
+| `Noise` (pink) | R. F. Voss and J. Clarke, "1/f noise in music and speech", Nature 258(5533), 1975, pages 317 to 318 | Record | Publisher record, DOI 10.1038/258317a0. We found no open copy of the text. Background only |
+| `Noise` (pink) | M. Gardner, "White and brown music, fractal curves and one-over-f fluctuations", Scientific American 238(4), 1978, pages 16 to 32 | Record | Publisher record, DOI 10.1038/scientificamerican0478-16. We found no open copy of the text. Background only |
+| `Noise` (pink, which row changes) | None | No citation | The Voss-McCartney method. A test checks the slope of the spectrum |
+| `Noise` (white), `random::xorshift32` | G. Marsaglia, "Xorshift RNGs", Journal of Statistical Software 8(14), 2003 | Read | The list of shift triples includes the code's shifts, 13, 17, and 5, as 5, 17, 13 in reverse. We also computed the period of the code's shifts: 2^32 - 1 |
+| `random::Rng` (mixing a word) | A. Appleby, MurmurHash3, the 32-bit finaliser | Read | The author's published notes. The constants match |
+| `euclid::Pattern` | G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56 | Read | The code's patterns match the paper's, up to rotation. The closed form is from first principles, and a test checks it and its even spread |
+| `DelayLine` | E. Catmull and R. Rom, "A Class of Local Interpolating Splines", in *Computer Aided Geometric Design*, 1974, pages 317 to 326 | Record | Publisher record, DOI 10.1016/b978-0-12-079050-0.50020-5. We found no open copy of the text. Tests check the curve against its formula |
+| `Allpass` | M. R. Schroeder and B. F. Logan, "'Colorless' Artificial Reverberation", IRE Transactions on Audio AU-9(6), 1961, pages 209 to 214 | Record | Publisher record, DOI 10.1109/tau.1961.1166351. We found no open copy of the text. A test checks the flat response |
+| `Limiter` | D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012, pages 399 to 408 | Record | OpenAlex record. We found no open copy of the text. Background only |
+| `Limiter` (sliding minimum) | D. Lemire, "Streaming Maximum-Minimum Filter Using No More than Three Comparisons per Element", Nordic Journal of Computing 13(4), 2006, pages 328 to 339 | Read | The author's preprint. The code uses one monotonic queue, for the minimum, where the paper keeps two |
+| `Dynamics` | Giannoulis, Massberg, and Reiss, as above | Record | OpenAlex record. The curves are tested against their formulas. [#561](https://github.com/brylie/LoomDSP/issues/561) asks whether its advice on detectors supports our smoothing |
+| `Dynamics` (two thresholds, hold) | None | First principles | Not applicable |
+| `eq::Section` | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, edited by R. Toy, 8 June 2021 | Read | The bell and shelf formulas. A test writes them out |
+| `Crossover` (two bands) | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", JAES 24(1), 1976, pages 2 to 8 | Read | The section "Optimum crossover function": two identical Butterworth filters in series, as in the 24 dB network. Page scans on the author's site |
+| `Crossover` (third band, aligned low band) | None | First principles | Not applicable |
+| `blend::equal_power`, `blend::pan`, `MemberFade` | C. Roads, *The Computer Music Tutorial*, MIT Press, 1996 | Record | Open Library record. It dates most copies 1995 and one 1996. The publisher's page did not open. Tests check the laws: the power stays 1, the centre is -3 dB, and a reversed fade does not step |
+| `blend::equal_power`, `blend::pan` | U. Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011 | Record | Open Library record, ISBN 9780470665992. A printed book |
+| `blend::unison_gain` | A. Papoulis and S. U. Pillai, *Probability, Random Variables and Stochastic Processes*, 4th ed., McGraw-Hill, 2002 (variance of a sum of independent variables) | Record | Open Library record. A printed book. A test checks N seeded noise sources at 1/√N keep the power of one |
+| `KWeighting` | ITU-R BS.1770-5, 2023 | Read | Tables 1 and 2. A test uses all their numbers |
+| `LevelMatch` | ITU-R BS.1770-5, 2023 | Read | The standard averages 400 ms blocks and gates them. The code uses a one-pole filter of 400 ms and no gate, so it is not a LUFS reading |

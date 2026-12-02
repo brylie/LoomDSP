@@ -5,8 +5,9 @@
 //! stability when its settings move at audio rate. At a gain of 0 dB, the mix
 //! leaves only the input.
 //!
-//! Sources: R. Bristow-Johnson, "Audio EQ Cookbook" (the analogue responses),
-//! and V. Zavalishin, "The Art of VA Filter Design" (the filter).
+//! Sources: R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note,
+//! 2021, edited by R. Toy (the analogue responses), and V. Zavalishin, "The Art
+//! of VA Filter Design", revision 2.1.2, 2020, section 4.4 (the filter).
 //!
 //! ```
 //! use loom_dsp::filter::eq::{Coefficients, Section, Shape};

@@ -5,7 +5,9 @@
 //! bilinear transform of the analogue filter, and the filter stays stable when
 //! its cutoff moves at audio rate.
 //!
-//! Source: V. Zavalishin, "The Art of VA Filter Design".
+//! Source: V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020,
+//! section 4.4. The outputs are equation 4.14 and what follows from it, with the
+//! terms arranged another way.
 //!
 //! ```
 //! use loom_dsp::filter::svf::{Coefficients, Svf};
@@ -125,8 +127,8 @@ pub enum Response {
 /// damping [`Coefficients::new`] takes: the analogue prototype's
 /// `1 / (s² + k s + 1)` times `1`, `s`, `s²`, or `s² + 1`, at the warped
 /// frequency, which is exactly the digital filter's (see [`warped`]).
-/// Source: V. Zavalishin, "The Art of VA Filter Design", the state variable
-/// filter's transfer functions.
+/// Source: V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020,
+/// sections 4.1 and 4.4.
 #[inline]
 pub fn magnitude_db(response: Response, cutoff_hz: f32, damping: f32, at_hz: f32, sample_rate: f32) -> f32 {
     let w = warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate);

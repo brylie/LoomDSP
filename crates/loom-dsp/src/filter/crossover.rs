@@ -9,7 +9,8 @@
 //! upper split, so the low band passes through that split's all-pass as well.
 //!
 //! Source: S. H. Linkwitz, "Active Crossover Networks for Noncoincident
-//! Drivers", JAES 24, 1976.
+//! Drivers", JAES 24(1), 1976, pages 2 to 8, the section "Optimum crossover
+//! function". It gives two bands. The third band is from first principles.
 //!
 //! ```
 //! use loom_dsp::filter::crossover::{Coefficients, Crossover};
@@ -141,7 +142,7 @@ pub enum Band {
 /// Butterworth low-pass or high-pass twice, so their level is twice one
 /// filter's in dB; the low band's alignment is an all-pass, which changes no
 /// level. Source: S. H. Linkwitz, "Active Crossover Networks for
-/// Noncoincident Drivers", JAES 24, 1976.
+/// Noncoincident Drivers", JAES 24(1), 1976.
 #[inline]
 pub fn magnitude_db(band: Band, low_split_hz: f32, high_split_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
     let high_split_hz = high_split_hz.max(low_split_hz);

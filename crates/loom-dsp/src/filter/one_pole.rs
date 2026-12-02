@@ -1,6 +1,7 @@
 //! First-order filter with trapezoidal integration.
 //!
-//! Source: V. Zavalishin, "The Art of VA Filter Design".
+//! Source: V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020,
+//! sections 3.8 to 3.10.
 //!
 //! ```
 //! use loom_dsp::filter::one_pole::{Coefficients, OnePole};
@@ -86,7 +87,7 @@ pub enum Response {
 /// The magnitude of one response at `at_hz`, in dB: the analogue
 /// prototype's `1 / (s + 1)` or `s / (s + 1)` at the warped frequency, which
 /// is exactly the digital filter's (see [`warped`]). Source: V. Zavalishin,
-/// "The Art of VA Filter Design", the one-pole's transfer functions.
+/// "The Art of VA Filter Design", revision 2.1.2, 2020, sections 2.3 and 2.8.
 #[inline]
 pub fn magnitude_db(response: Response, cutoff_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
     let w = warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate);

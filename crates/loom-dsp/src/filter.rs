@@ -36,7 +36,7 @@ pub fn prewarp(cutoff_hz: f32, sample_rate: f32) -> f32 {
 /// because the bilinear transform maps one axis onto the other. Frequencies
 /// at or above half of `sample_rate` are taken just below it, where the warp
 /// has its pole. Source: V. Zavalishin, "The Art of VA Filter Design",
-/// the bilinear transform's frequency warping.
+/// revision 2.1.2, 2020, sections 3.7 and 3.8.
 #[inline]
 pub fn warped(at_hz: f32, g: f32, sample_rate: f32) -> f32 {
     let at = at_hz.clamp(f32::MIN_POSITIVE, sample_rate * 0.499);
