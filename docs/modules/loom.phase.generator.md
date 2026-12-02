@@ -33,8 +33,9 @@ Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs.
 
 ## Panel
 
-6 by 3 grid units.
+11 by 7 grid units.
 
+- Phase ring face
 - Knob: **Tune** (`tune`)
 - Knob: **Octave** (`octave`)
 

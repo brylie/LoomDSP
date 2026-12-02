@@ -387,7 +387,7 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 | Light | 3 × 2 | A display value | Brightness is the value clamped to 0 to 1. Label below. |
 
 - **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle, radio, or button on a parameter that does not match it (radio buttons need choice names), a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap. *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
-- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate, and Envelope a light for its level. Clock Divide and Phase Trigger have a [trigger light](#lights-for-one-sample-triggers) on their output.
+- **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate, and Envelope a light for its level. Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output; Phase Trigger's face has a lamp that reads the same trigger, in place of a light ([module faces](module-faces.md#the-phase-ring-as-built)).
 
 ### Display values ([#69](https://github.com/brylie/LoomDSP/issues/69))
 
@@ -679,7 +679,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 - **Redraw.** A fading light asks for frames for 120 ms after the last trigger, then none. An idle patch draws nothing.
 - **With reduced motion,** the light holds at full for 250 ms with no fade, and a fire within the hold keeps it lit; a light drawn at its brightness steps every 250 ms ([module faces, Reduced motion](module-faces.md#reduced-motion); `Held` and `Stepped` in `loom-app`).
 - **Two readers are not supported.** The table has one reader, the UI. A second consumer (cable activity, scopes) uses its own mechanism ([activity](#signal-activity-on-ports)).
-- Clock Divide and Phase Trigger each get a light on their trigger output. A test sends one one-sample trigger and sees the light lit.
+- Clock Divide gets a light on its trigger output, and Phase Trigger's face a lamp that reads its trigger. A test sends one one-sample trigger and sees the light lit.
 
 ### Clock mark on transport inputs
 
@@ -799,7 +799,7 @@ The table below applies when no text field has focus.
 - [x] Tab and Shift-Tab move between the fields of the patch form and of the patch browser, wrap at the ends, and stay inside the overlay (`tab_moves_between_the_fields_of_one_view`).
 - [x] With a text box in focus, Space, A, F, Tab, Backspace, Enter, Left, and Cmd+V reach no canvas action, with the pointer over the box or over the canvas (`keys_stay_out_of_the_canvas_while_typing`). After Escape, Space toggles Run again (`escape_from_a_text_box_gives_keys_back_to_the_canvas`).
 - [x] Choice names: the registry refuses a wrong count, an empty name, and names on a continuous parameter. The inspector shows "Toggle" and "Momentary" for Button's `mode` and a slider for a parameter without names. No module hard-codes names in its panel.
-- [x] A one-sample trigger into a Clock Divide or Phase Trigger output light lights it, and it fades in 120 ms. No frames are drawn after the fade.
+- [x] A one-sample trigger into a Clock Divide output light lights it, and it fades in 120 ms. No frames are drawn after the fade. (Phase Trigger's trigger lights its face's lamp the same way since #947.)
 - [x] A transport-following input shows the clock mark with no cable, loses it when a cable is connected, and has it back when the cable is removed.
 - [x] A 95% callback spike turns the load amber or red for its tick. After 10 seconds the max falls. Covered by callback and watcher tests.
 - [x] By keys alone: Tab to a module, Enter into its panel, change a knob, Escape out twice. Space on a focused toggle acts on the toggle, not on Run. Arrow keys move the selected module by one grid unit.

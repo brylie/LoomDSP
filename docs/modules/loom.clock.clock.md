@@ -32,8 +32,9 @@ None.
 
 ## Panel
 
-9 by 3 grid units.
+11 by 7 grid units.
 
+- Phase ring face
 - Knob: **Rate** (`rate`)
 - Knob: **Width** (`width`)
 - Light: **Fired** (`fired`): Flashes on each trigger.

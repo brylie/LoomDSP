@@ -1,6 +1,6 @@
 # Reading a module face
 
-A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead. This explainer teaches how to read both, and why each is drawn the way it is.
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
 The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
 
@@ -55,6 +55,15 @@ Add, Subtract, Divide, Clamp, the constants, Scale, Convert, Macro, and Phase Wr
 - **Divide** cannot divide by zero, so it outputs 0 while B is very close to it. That zone is a billionth wide: no axis could show it, and a face never draws a zone the module does not have. So the face draws a red line at zero and counts each time B came close enough, and each time a result was too large to store. A count counts events, not samples, so a B held at 0 counts once.
 - **Two rulers.** Scale and Convert map one unit onto another, so they draw the input's ruler above and the output's below, with a line from one dot to the other. Convert's output ruler is its input ruler bent by the conversion: from pitch to Hz, each octave on the pitch ruler is the same width, and the Hz ticks under it bunch up toward the left, because each octave doubles the frequency.
 - **Phase Wrap and Fold** is a number line, not a ring: it acts on values outside 0 to 1, which a ring cannot show. The shaded zone is 0 to 1, where every output lands.
+
+## The phase ring: where a cycle is
+
+Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm draw a **phase ring**: a phase is a place in a cycle, from 0 to 1, so the face draws it as a clock's hand, from 0 at the top, clockwise, with an arc filled from 0 to the hand. Background: [Phase and cycles](phase-and-cycles.md).
+
+- **One ring or two.** A module that makes a phase, as Phase or Clock does, draws one ring: the phase it makes. A module that changes a phase, as Phase Scale or Phase Shift does, draws two: the phase it reads outside, thin and light, and the phase it makes inside, thick and full violet. The two differ by width and lightness, not by a second colour.
+- **Where a phase comes from.** A phase input with no cable reads the transport's bar phase, so its ring turns once a bar, and the spoken line says "input: bar phase". Clock's and Transport's phases are the transport's too, so they are never called "own phase": that is an oscillator's free phase.
+- **Events on the ring.** Phase Trigger fires each time its phase wraps, so it marks the top of its ring in Gate yellow and lights the lamp in the middle when it fires. Euclidean Rhythm marks each of its steps round the ring, hits filled and rests hollow, and lights the step it is on.
+- **With reduced motion,** a ring the transport drives moves once per beat, so it ticks like a clock's second hand on the beat instead of sweeping. A ring whose cycle is a beat or shorter would seem to stand still that way, so it steps every 250 ms, as every other ring does.
 
 ## Reading it without the picture
 

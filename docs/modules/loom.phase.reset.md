@@ -28,6 +28,12 @@ Restarts a phase at zero on a trigger. After that, the phase moves at the input'
 
 None.
 
+## Panel
+
+11 by 5 grid units.
+
+- Phase ring face
+
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it

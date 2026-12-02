@@ -38,8 +38,9 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 ## Panel
 
-15 by 4 grid units.
+15 by 10 grid units.
 
+- Phase ring face
 - Segmented control: **Source** (`source`)
 - Number: **Steps** (`steps`)
 - Number: **Hits** (`hits`)

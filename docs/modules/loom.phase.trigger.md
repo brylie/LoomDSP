@@ -29,9 +29,9 @@ None.
 
 ## Panel
 
-3 by 2 grid units.
+11 by 4 grid units.
 
-- Light: **Fired** (`fired`): Flashes each time the phase wraps.
+- Phase ring face
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
