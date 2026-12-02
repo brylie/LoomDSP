@@ -34,7 +34,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 
 9 by 5 grid units.
 
-- Spectrum: **Out** (`out`)
+- Response curve face: the spectrum of **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

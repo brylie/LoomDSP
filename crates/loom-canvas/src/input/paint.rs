@@ -69,6 +69,7 @@ impl CanvasModel<'_> {
     #[allow(clippy::too_many_arguments)]
     fn paint_face_text(
         &self,
+        state: &CanvasInput,
         module: &crate::scene::ModuleView,
         values: &PanelValues,
         zoom: f32,
@@ -115,8 +116,26 @@ impl CanvasModel<'_> {
                 ));
             }
             if let Some(row) = layout.readouts {
+                let shown: Vec<bool> = value.handles.iter().map(|place| place.shown).collect();
+                let picked = state
+                    .focus
+                    .face_handle()
+                    .filter(|_| state.focus.control() == Some((module.id, widget)))
+                    .map(|face| face.handle)
+                    .or(match state.hover {
+                        Some(Hit::Handle {
+                            module: m,
+                            widget: w,
+                            handle,
+                        }) if (m, w) == (module.id, widget) => Some(handle),
+                        _ => None,
+                    });
+                let text = |twin: usize| values.get(module.id, twin).map(|v| v.text.clone()).unwrap_or_default();
+                let words = crate::face::readouts(face, &shown, picked, &text);
+                // Cut with "…" where two readouts are wider than the face.
+                let words = crate::scene::fit_label(&words, row.width, LABEL_SIZE);
                 painter.text(&one_line(
-                    &value.readouts,
+                    &words,
                     label_px,
                     row.width * zoom,
                     Align::Left,
@@ -294,7 +313,7 @@ impl CanvasModel<'_> {
                 ));
             });
             if step != Detail::HeaderAndJacks {
-                self.paint_face_text(module, values, zoom, label_px, clip, &to_screen, painter);
+                self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
             }
         }
 

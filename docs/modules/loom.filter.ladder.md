@@ -36,9 +36,9 @@ A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass
 
 ## Panel
 
-11 by 10 grid units.
+11 by 11 grid units.
 
-- Shape preview: **Response** (`out`) (read-only)
+- Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
 - Segmented control: **Slope** (`slope`)
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)

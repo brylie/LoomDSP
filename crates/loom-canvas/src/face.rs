@@ -43,7 +43,7 @@ pub const FOCUS_INSET: f32 = DARK.faces.focus_inset;
 pub const MIN_SIZE: [f32; 2] = DARK.faces.min.response_curve;
 
 /// The part of a face a widget is: plain data the app fills from the
-/// descriptor's [`FaceSpec`](loom_core::FaceSpec), so the canvas does not
+/// descriptor's `FaceSpec` in `loom-core`, so the canvas does not
 /// depend on the engine.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceView {
@@ -94,9 +94,6 @@ pub struct FaceValue {
     pub curves: Vec<FaceCurve>,
     /// Each handle's place, in [`FaceView::handles`] order.
     pub handles: Vec<HandlePlace>,
-    /// The readouts under the curve, in the knobs' words: "Cutoff 1.2 kHz
-    /// Resonance 0.40" (G8).
-    pub readouts: String,
     /// The spoken line: drawn as text when the face is under its minimum
     /// size, and its hover text.
     pub line: String,
@@ -249,12 +246,32 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
     wrap(&text)
 }
 
+/// The readouts under the curve, in the knobs' words (G8): each shown
+/// handle's axes as "label value", from `twin_text`, which gives a twin's
+/// value text. A face with more than two handles, as EQ's five, shows only
+/// the picked or hovered handle's, and nothing at rest.
+pub fn readouts(face: &FaceView, shown: &[bool], picked: Option<usize>, twin_text: &dyn Fn(usize) -> String) -> String {
+    let handles: Vec<usize> = if face.handles.len() > 2 {
+        picked.into_iter().collect()
+    } else {
+        (0..face.handles.len()).collect()
+    };
+    handles
+        .into_iter()
+        .filter(|&h| shown.get(h).copied().unwrap_or(false))
+        .flat_map(|h| &face.handles[h].axes)
+        .map(|axis| format!("{} {}", axis.label, twin_text(axis.twin)))
+        .collect::<Vec<_>>()
+        .join("   ")
+}
+
 /// Where each response's name sits: at its feature, as the app gives it,
 /// or, when two names would overlap, stacked as a legend at the face's
 /// right edge in output order (module-faces.md, SVF's responses, F7).
 pub fn name_places<'a>(layout: &FaceLayout, curves: &'a [FaceCurve]) -> Vec<(&'a str, Point, loom_ui::paint::Align)> {
     use loom_ui::paint::Align;
     let size = crate::tile_text::LABEL_SIZE;
+    let curves: Vec<&FaceCurve> = curves.iter().filter(|curve| !curve.name.is_empty()).collect();
     let boxes: Vec<Rect> = curves
         .iter()
         .map(|curve| {

@@ -42,9 +42,9 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
 ## Panel
 
-15 by 16 grid units.
+15 by 17 grid units.
 
-- Shape preview: **Response** (`out`) (read-only)
+- Response curve face, with handles on **Low cut** (`low_cut`), **Low freq** (`low_freq`), **Low gain** (`low_gain`), **Mid freq** (`mid_freq`), **Mid gain** (`mid_gain`), **High freq** (`high_freq`), **High gain** (`high_gain`), **High cut** (`high_cut`)
 - Segmented control: **Low slope** (`low_slope`)
 - Segmented control: **High slope** (`high_slope`)
 - Knob: **Low cut** (`low_cut`)

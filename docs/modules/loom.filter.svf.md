@@ -37,8 +37,9 @@ A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cu
 
 ## Panel
 
-8 by 3 grid units.
+8 by 9 grid units.
 
+- Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)
 

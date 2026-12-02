@@ -127,12 +127,16 @@ pub(crate) fn value(
                     if db.is_finite() { height(db) } else { 0.0 }
                 })
                 .collect();
-            let name = d
-                .outputs
-                .iter()
-                .find(|p| p.name == responses[index])
-                .map_or(responses[index], |p| p.label)
-                .to_string();
+            // A module with one output needs no name on its one curve.
+            let name = if d.outputs.len() > 1 {
+                d.outputs
+                    .iter()
+                    .find(|p| p.name == responses[index])
+                    .map_or(responses[index], |p| p.label)
+                    .to_string()
+            } else {
+                String::new()
+            };
             let label = feature(&points);
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
             curves.push(FaceCurve {
@@ -157,8 +161,13 @@ pub(crate) fn value(
                 Some(i) => node.control_spec(i).map_or(0.0, |spec| {
                     crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
                 }),
-                // On the first curve drawn, at the handle's frequency.
-                None => curves.first().map_or(0.5, |curve| height_at(&curve.points, x)),
+                // On the curves drawn, at the handle's frequency: where a
+                // crossover's two bands cross at its split, the higher.
+                None => curves
+                    .iter()
+                    .map(|curve| height_at(&curve.points, x))
+                    .reduce(f32::max)
+                    .unwrap_or(0.5),
             };
             HandlePlace { x, y, shown }
         })
@@ -167,7 +176,6 @@ pub(crate) fn value(
     FaceValue {
         curves,
         handles,
-        readouts: String::new(),
         line: parts.join(" "),
         parts,
     }
