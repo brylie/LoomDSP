@@ -7,7 +7,7 @@ Where the app puts module tiles that have no saved position, so a loaded patch r
 - **Decision behind it:** none of its own. Builds on [ADR-0010](../adr/0010-own-patch-canvas.md) (the canvas is free-form; positions belong to the app).
 - **Use case and requirements:** FR-CANVAS-09 (signal flowing left to right), FR-CANVAS-01.
 - **Prior art:** the first steps of layered graph drawing (Sugiyama and others, 1981): break cycles, give each node a layer, then order each layer to reduce crossings. We use only a simple form of each step.
-- **Code:** `auto_layout` in `crates/loom-app/src/layout.rs`.
+- **Code:** `auto_layout_levels` in `crates/loom-app/src/layout.rs`.
 
 ## Goal
 
@@ -21,11 +21,13 @@ The canvas is free-form, and tiles snap to the grid. Placement runs when a patch
 
 Tiles are placed in columns from left to right, by how far each module is from the start of the signal. Each column is as wide as its widest tile, plus a gap for cables.
 
+Auto layout places every tile a level shows, structural tiles included, by the same rules, at every level ([#945](https://github.com/brylie/LoomDSP/issues/945)): a sub-patch's instance tile, its Patch input and output port tiles, and its slots join the flow as modules do, from the cables the level draws. A Patch input tile is a source, so it lands in the first column; a Patch output tile is a sink, as an audio output is (rule 3). A slot's part, which no level draws, takes its slot's place.
+
 ## Rules
 
 1. **A module goes one column right of its furthest-right source.** A module with no sources goes in the first column. *Why:* signal flow reads left to right, as on most patching tools and signal diagrams.
 2. **A feedback loop is opened where the signal enters it.** When every module left is waiting on a loop, the next one is the module with the most sources already placed (lowest ID on a tie). *Why:* the loop then reads left to right, and only its return cable runs backwards. Opening it at an arbitrary module put the loop's end before its start.
-3. **Audio outputs go in the last column.** *Why:* the user looks for where the sound leaves the patch at the right edge.
+3. **Audio outputs and a level's Patch output tiles go in the last column.** *Why:* the user looks for where the sound leaves the patch at the right edge.
 4. **Each column is ordered by its sources.** Tiles are sorted by the average height of the sources already placed, so a tile sits near the tiles that feed it. Tiles with no placed source come last, by ID. *Why:* one sorting pass removes most crossing cables, for little code.
 5. **A tile lines up with its main source.** The main source feeds the tile's first connected input. The tile's top goes level with that source's top, or lower if a tile above in its column is in the way. *Why:* a chain of modules then sits on one row, and a straight cable reads as the main signal path.
 6. **No two tiles overlap, and every position is on the grid.** *Why:* overlapping tiles hide ports, and the grid keeps the canvas tidy.
@@ -37,6 +39,7 @@ Tiles are placed in columns from left to right, by how far each module is from t
 - [x] An audio output is placed in the last column, even when its source is in an earlier column (rule 3).
 - [x] A tile is placed next to its source rather than above an unrelated tile (rule 4).
 - [x] No overlaps and grid positions for every example patch and for a generated patch (rule 6).
+- [x] Inside a sub-patch with no saved positions, the Patch inputs start the flow, the Patch output ends it, the slots sit by flow, and no two tiles overlap, at every level (`a_level_places_its_port_tiles_and_slots_by_flow`, `no_tracked_patch_has_overlapping_tiles`; #945).
 
 ## Out of scope
 

@@ -1215,7 +1215,12 @@ impl App {
         // A module added straight to the controller is a top-level module
         // the hierarchy must know (ADR-0039, invariant 1).
         self.session.hierarchy.adopt(self.session.controller.graph());
-        layout::auto_layout(&self.session.controller, &mut self.session.positions);
+        layout::auto_layout_levels(
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.sizes,
+            &mut self.session.positions,
+        );
         self.session.scene = scene::build_with_clock(
             &self.session.controller,
             &self.session.hierarchy,

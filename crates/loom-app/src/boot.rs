@@ -397,7 +397,7 @@ impl Loaded {
                 .map_err(|e| e.to_string())?;
             controller.commit().map_err(|e| e.to_string())?;
         }
-        layout::auto_layout(&controller, &mut positions);
+        layout::auto_layout_levels(&controller, &hierarchy, &sizes, &mut positions);
         let unknown_positions = original_unknown_positions
             .into_iter()
             .filter_map(|(id, original)| positions.get(&id).copied().map(|initial| (id, (original, initial))))

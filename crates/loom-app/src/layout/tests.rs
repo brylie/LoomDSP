@@ -2,6 +2,15 @@ use super::*;
 use loom_canvas::tile_size as canvas_tile_size;
 use loom_core::{EngineConfig, create_engine};
 
+/// Places the modules of a flat graph without a position, by the rules in
+/// `docs/design/auto-placement.md`: [`auto_layout_levels`] over a flat
+/// hierarchy, with no saved sizes.
+pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, f32)>) {
+    let mut hierarchy = Hierarchy::flat();
+    hierarchy.adopt(controller.graph());
+    auto_layout_levels(controller, &hierarchy, &BTreeMap::new(), positions);
+}
+
 #[test]
 fn places_every_module_without_overlap() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
@@ -213,5 +222,85 @@ fn generated_layout_is_on_the_grid() {
     for p in positions.values() {
         assert_eq!(p.0 % GRID, 0.0);
         assert_eq!(p.1 % GRID, 0.0);
+    }
+}
+
+/// `text` with every `, position: Some((x, y))` taken out.
+fn without_positions(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(", position: Some((") {
+        out.push_str(&rest[..at]);
+        let end = rest[at..].find("))").expect("the position closes") + at + 2;
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A level with no saved positions has every tile it draws placed by the
+/// one flow rule, structural tiles included: its Patch input tiles, which
+/// are sources, in the first column; its Patch output tile, a sink, in the
+/// last; its slots by flow; none on another; and each slot's part at its
+/// slot's place (auto-placement.md).
+#[test]
+fn a_level_places_its_port_tiles_and_slots_by_flow() {
+    let dir = crate::recovery::tests::TempDir::new("layout-levels");
+    let path = dir.join("voice.ron");
+    let text = include_str!("../../../../examples/patches/synth-voice.ron");
+    std::fs::write(&path, without_positions(text)).unwrap();
+    let mut args = crate::tests::app_args();
+    args.patch = Some(path);
+    let mut app = crate::App::new(args);
+    // Inside the Synth voice instance: three Patch inputs, a Patch output,
+    // and five slots.
+    let instance = app
+        .session
+        .scene
+        .modules()
+        .iter()
+        .find(|m| m.hover.name.as_deref() == Some(loom_patch::SUBPATCH_KIND))
+        .map(|m| m.id)
+        .expect("the instance");
+    let level = app.session.hierarchy.path_of(ModuleId(instance));
+    let _ = app.send(crate::Message::OpenLevel(level.clone()));
+    let scene = &app.session.scene;
+    let hierarchy = &app.session.hierarchy;
+    let graph = app.session.controller.graph();
+    let kind = |id: u32| hierarchy.tile(graph, ModuleId(id));
+    let x_of = |pred: &dyn Fn(Option<Tile>) -> bool| -> Vec<f32> {
+        scene
+            .modules()
+            .iter()
+            .filter(|m| pred(kind(m.id)))
+            .map(|m| m.position.x)
+            .collect()
+    };
+    let inputs = x_of(&|t| matches!(t, Some(Tile::Port(Direction::Input, _))));
+    let outputs = x_of(&|t| matches!(t, Some(Tile::Port(Direction::Output, _))));
+    let slots = x_of(&|t| matches!(t, Some(Tile::Slot(_))));
+    let rightmost = scene.modules().iter().map(|m| m.position.x).fold(0.0, f32::max);
+    assert_eq!(inputs, [0.0; 3], "the Patch inputs start the flow");
+    assert_eq!(outputs, [rightmost], "the Patch output ends it");
+    assert_eq!(slots.len(), 5);
+    assert!(slots.iter().all(|&x| x > 0.0 && x < rightmost), "{slots:?}");
+    let tiles = scene.modules();
+    for (i, a) in tiles.iter().enumerate() {
+        for b in &tiles[i + 1..] {
+            assert!(
+                a.bounds().intersection(b.bounds()).is_none(),
+                "{} overlaps {}",
+                a.title,
+                b.title
+            );
+        }
+    }
+    for m in tiles.iter().filter(|m| matches!(kind(m.id), Some(Tile::Slot(_)))) {
+        let lid = hierarchy
+            .slot(ModuleId(m.id))
+            .and_then(|slot| slot.part)
+            .expect("a part");
+        let part = hierarchy.id_at(&level, lid).expect("the part's id");
+        assert_eq!(app.session.positions.get(&part.0), Some(&(m.position.x, m.position.y)));
     }
 }
