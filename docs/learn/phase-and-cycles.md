@@ -29,6 +29,16 @@ This is a **normalled** input, in Eurorack terms: the jack is wired inside the m
 
 **In Eurorack** a phase is just a ramp or sawtooth voltage. **In Bitwig Grid**, phase is a signal type of its own, with a whole family of modules that change it (the Ø modules: shift, reverse, mirror, bend, and others). LoomDSP follows Grid here: everything is a number on a cable, and phase is one way to read that number.
 
+### Which phase source?
+
+| You want a phase that follows | Use |
+|---|---|
+| A pitch | [Phase](../modules/loom.phase.generator.md) |
+| A slow rate in Hz | The **Phase** output of the [LFO](../modules/loom.mod.lfo.md) |
+| A note length, such as 1/4 | [Clock](../modules/loom.clock.clock.md) |
+| The bar or the beat | [Transport](../modules/loom.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
+| Triggers from somewhere else | [Clock to Phase](../modules/loom.phase.from-clock.md) |
+
 ## A phase on a cable is a list of samples
 
 The engine does not see a smooth line. It sees one number per sample, 48,000 times a second at 48 kHz. A 440 Hz phase moves about 0.009 per sample, so the numbers around a wrap look like this:

@@ -43,7 +43,7 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 | MT-CLOCK-03 | Clock divide | Fires on every Nth incoming trigger, with an offset. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
 | MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Planned |
 | MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Planned |
-| MT-PHASE-01 | Phasor | A rising 0 to 1 ramp at a set rate or musical division. Proposed: a mode that runs a set number of cycles on a trigger and then stops. | Timebase, Retrigger | M1 | FR-LIB-01 | Built in part (`loom.phase.generator`: rate set by pitch; musical divisions to come); the run-and-stop mode is proposed, not built |
+| MT-PHASE-01 | Phasor | A rising 0 to 1 ramp at a pitch. Proposed: a mode that runs a set number of cycles on a trigger and then stops. | Timebase, Retrigger | M1 | FR-LIB-01 | Built (`loom.phase.generator`, rate set by pitch, [spec](../design/oscillators.md#the-phase-module)). Musical divisions are Clock's (MT-CLOCK-02), and slow rates the LFO's. The run-and-stop mode is proposed, not built |
 | MT-PHASE-02 | Phase scale | Runs a phase faster or slower by a whole-number ratio, and stays locked to it. | | M1 | FR-LIB-27 | Built (`loom.phase.scale`) |
 | MT-PHASE-03 | Phase trigger | Fires a trigger each time a phase wraps. | | M1 | FR-LIB-27 | Built (`loom.phase.trigger`) |
 | MT-PHASE-04 | Phase reset | Restarts a phase at zero on a trigger. Proposed: a hold input that freezes the phase where it is. | | M2 | FR-LIB-01 | Built (`loom.phase.reset`); the hold input is proposed, not built |

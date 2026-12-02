@@ -50,7 +50,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     name: "Phase",
     category: "Phase",
     family: loom_core::Family::TimeAndRhythm,
-    description: "Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs.",
+    description: "A ramp from 0 to 1 at a pitch, to share between oscillators or to bend.",
     inputs: &[
         PortSpec {
             name: "pitch",
