@@ -161,3 +161,55 @@ fn a_limit_is_an_orange_bracket() {
         .count();
     assert_eq!(orange, 3);
 }
+
+/// No tick label meets the arrow a value past either end draws: a label
+/// at an end moves in until its box lies inside the ruler's span, and an
+/// end arrow lies past the ruler's end (navigator, #947 Checkpoint A).
+#[test]
+fn no_tick_label_meets_an_end_arrow() {
+    let style = &loom_style::DARK;
+    let layout = layout();
+    let picture = LinePicture {
+        rulers: vec![RulerView {
+            ticks: [(0.0, "C-1"), (0.5, "C4"), (0.97, "1.0 kHz"), (1.0, "C9")]
+                .into_iter()
+                .map(|(at, label)| Tick {
+                    at,
+                    label: label.to_string(),
+                })
+                .collect(),
+        }],
+        ..LinePicture::default()
+    };
+    let (left, right) = (layout.at(0.0, 0.0).x, layout.at(1.0, 0.0).x);
+    let size = crate::tile_text::LABEL_SIZE;
+    for (text, anchor) in tick_labels(&layout, &picture) {
+        let half = crate::scene::text_width(text, size) * 0.5;
+        assert!(
+            anchor.x - half >= left - 0.01 && anchor.x + half <= right + 0.01,
+            "{text} stays inside the ruler"
+        );
+    }
+    // Every arm of the end arrows lies past the ruler's ends.
+    let past = |end, at| LineMark {
+        past: Some(end),
+        ..dot(at, true)
+    };
+    let shapes = marks(
+        &layout,
+        &picture,
+        &[past(End::Low, 0.0), past(End::High, 1.0)],
+        true,
+        style,
+    );
+    let arms: Vec<_> = shapes
+        .iter()
+        .filter(|shape| shape.radius() < style.faces.line.dot * 0.5)
+        .collect();
+    assert_eq!(arms.len(), 4, "two arms at each end");
+    for arm in arms {
+        let [x, _, w, _] = arm.rect();
+        let centre = x + w * 0.5;
+        assert!(centre < left || centre > right, "an arm at {centre} lies past an end");
+    }
+}

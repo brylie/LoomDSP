@@ -387,21 +387,33 @@ fn dashed(from: Point, to: Point, style: &Style, colour: Color, shapes: &mut Vec
 }
 
 /// Where each tick's label sits: under its tick, centred, in world units,
-/// with its text, for the paint list.
+/// with its text, for the paint list. A label near an end moves in until
+/// its box lies inside the ruler's span, so it never meets the arrow a
+/// value past that end draws there (navigator, #947 Checkpoint A).
 pub fn tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
     picture.rulers.iter().enumerate().flat_map(move |(index, ruler)| {
+        let (left, right) = (
+            point(layout, picture, index, 0.0).x,
+            point(layout, picture, index, 1.0).x,
+        );
         ruler
             .ticks
             .iter()
             .filter(|tick| !tick.label.is_empty())
             .map(move |tick| {
                 let at = point(layout, picture, index, tick.at);
+                let half = crate::scene::text_width(&tick.label, crate::tile_text::LABEL_SIZE) * 0.5;
+                let x = if right - left > 2.0 * half {
+                    at.x.clamp(left + half, right - half)
+                } else {
+                    (left + right) * 0.5
+                };
                 (
                     tick.label.as_str(),
-                    Point::new(at.x, at.y + TICK + crate::tile_text::LABEL_SIZE * 0.6),
+                    Point::new(x, at.y + TICK + crate::tile_text::LABEL_SIZE * 0.6),
                 )
             })
     })
