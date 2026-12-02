@@ -190,6 +190,7 @@ fn a_still_screen_steps_a_face_back_up_and_the_ticks_stop() {
         focused: false,
         selected: false,
         area: 100.0,
+        held: true,
     };
     let mut faces = MovingFaces::default();
     let start = Instant::now();
@@ -231,6 +232,7 @@ fn a_stepped_down_face_that_leaves_reports_none_simplified() {
         focused: false,
         selected: false,
         area: 100.0,
+        held: true,
     };
     let start = Instant::now();
     let step_down = |faces: &mut MovingFaces| {

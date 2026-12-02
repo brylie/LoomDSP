@@ -525,18 +525,22 @@ impl<'a> CanvasModel<'a> {
         hit
     }
 
-    /// The moving faces the frame budget shares out: each face that draws
-    /// from a probe, on a tile at the Full step, with its newest picture.
-    /// Farther out a face redraws only on change, so it takes its pictures
-    /// as they come (ui-layer.md, section 3, rule 9).
+    /// The moving faces: each face that draws from a probe, on a tile at
+    /// the Full or Reduced step, with its newest picture. The frame budget
+    /// shares out the Full step's (`held`). Farther out a face redraws only
+    /// on change, so it takes its pictures as they come, at most once a
+    /// tick (ui-layer.md, section 3, rule 9). At the header-and-jacks step
+    /// it draws no picture.
     pub(crate) fn moving_faces(&self, state: &CanvasInput) -> Vec<crate::budget::MovingFace<'_>> {
         let steps = self.steps(state);
         let focus = state.focus.control();
         let mut faces = Vec::new();
         for module in self.scene.modules() {
-            if steps.of(module.id) != Detail::Full {
-                continue;
-            }
+            let held = match steps.of(module.id) {
+                Detail::Full => true,
+                Detail::Reduced => false,
+                Detail::HeaderAndJacks => continue,
+            };
             for (widget, view) in module.panel.widgets.iter().enumerate() {
                 if view.hidden || !view.face().is_some_and(|face| face.measured) {
                     continue;
@@ -554,6 +558,7 @@ impl<'a> CanvasModel<'a> {
                     area: module
                         .widget_bounds(widget)
                         .map_or(0.0, |rect| rect.width * rect.height),
+                    held,
                 });
             }
         }

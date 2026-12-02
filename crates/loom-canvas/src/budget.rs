@@ -260,6 +260,10 @@ pub(crate) struct MovingFace<'a> {
     pub selected: bool,
     /// Its area on the canvas.
     pub area: f32,
+    /// True at the Full step, where the budget holds its new pictures.
+    /// At the Reduced step it takes its pictures as they come, at most
+    /// once a tick.
+    pub held: bool,
 }
 
 /// The moving faces' pictures as the canvas draws them: the newest the
@@ -271,6 +275,9 @@ pub(crate) struct MovingFaces {
     pub budget: FrameBudget,
     /// Each face's picture as drawn, and the still key it drew with.
     drawn: HashMap<(u32, usize), (crate::Trace, Option<u64>)>,
+    /// The picture each face past the Full step last drew with, so a new
+    /// one moves `version` on the next tick.
+    seen: HashMap<(u32, usize), crate::Trace>,
     /// Moves when a drawn picture changes, so the traces build again.
     version: u64,
     /// Whether any face was stepped down, as last reported.
@@ -297,11 +304,22 @@ impl MovingFaces {
     /// draws, or a face is stepped down and may step back up.
     pub fn waiting(&self, faces: &[MovingFace<'_>]) -> bool {
         faces.iter().any(|face| {
-            self.is_simplified(face.face)
-                || face
-                    .newest
-                    .is_some_and(|newest| self.picture(face.face) != Some(newest))
+            if face.held {
+                self.is_simplified(face.face)
+                    || face
+                        .newest
+                        .is_some_and(|newest| self.picture(face.face) != Some(newest))
+            } else {
+                self.unseen(face)
+            }
         })
+    }
+
+    /// True for a face past the Full step whose newest picture differs
+    /// from the one it last drew with.
+    fn unseen(&self, face: &MovingFace<'_>) -> bool {
+        face.newest
+            .is_some_and(|newest| self.seen.get(&face.face) != Some(newest))
     }
 
     /// Forgets every face, as when motion is reduced and each face shows
@@ -309,8 +327,9 @@ impl MovingFaces {
     /// Gives `false` when a face was reported stepped down, so the status
     /// note goes.
     pub fn clear(&mut self) -> Option<bool> {
-        if !self.drawn.is_empty() {
+        if !self.drawn.is_empty() || !self.seen.is_empty() {
             self.drawn.clear();
+            self.seen.clear();
             self.version += 1;
         }
         self.budget.retain(|_| false);
@@ -327,15 +346,19 @@ impl MovingFaces {
         })
     }
 
-    /// Runs a tick at `now` if one is due and has work: each face with a
-    /// newer picture, and each stepped-down face, is a candidate, and those
-    /// the budget lets draw take their newest picture. Faces not in `faces`
-    /// are forgotten. Gives whether a picture changed, and the new "any
-    /// face stepped down" when it changed.
+    /// Runs a tick at `now` if one is due and has work: each held face
+    /// with a newer picture, and each stepped-down face, is a candidate,
+    /// and those the budget lets draw take their newest picture. A face
+    /// past the Full step takes its newest picture as it comes, so a new
+    /// one only moves the version. Faces not in `faces` are forgotten.
+    /// Gives whether a picture changed, and the new "any face stepped
+    /// down" when it changed.
     pub fn tick(&mut self, now: Instant, faces: &[MovingFace<'_>]) -> (bool, Option<bool>) {
-        let shown: Vec<(u32, usize)> = faces.iter().map(|face| face.face).collect();
-        self.drawn.retain(|face, _| shown.contains(face));
-        self.budget.retain(|face| shown.contains(&face));
+        let held: Vec<(u32, usize)> = faces.iter().filter(|f| f.held).map(|f| f.face).collect();
+        let passing: Vec<(u32, usize)> = faces.iter().filter(|f| !f.held).map(|f| f.face).collect();
+        self.drawn.retain(|face, _| held.contains(face));
+        self.seen.retain(|face, _| passing.contains(face));
+        self.budget.retain(|face| held.contains(&face));
         // A stepped-down face that left, as one deleted or zoomed past the
         // Full step, takes its mark with it.
         if !self.waiting(faces) || !self.budget.due(now) {
@@ -344,6 +367,7 @@ impl MovingFaces {
         }
         let candidates: Vec<Candidate> = faces
             .iter()
+            .filter(|face| face.held)
             .filter_map(|face| {
                 let newest = face.newest?;
                 let drawn = self.drawn.get(&face.face);
@@ -369,11 +393,21 @@ impl MovingFaces {
                 self.drawn.insert(*face, (newest.0.clone(), newest.1));
             }
         }
-        if !granted.is_empty() {
+        // Past the Full step a new picture draws on this tick, so the
+        // traces build again with it, at most once a tick.
+        let mut passed = false;
+        for face in faces.iter().filter(|face| !face.held) {
+            if let Some(newest) = face.newest.filter(|_| self.unseen(face)) {
+                self.seen.insert(face.face, newest.clone());
+                passed = true;
+            }
+        }
+        let changed = !granted.is_empty() || passed;
+        if changed {
             self.version += 1;
         }
         let report = self.report();
-        (!granted.is_empty() || report.is_some(), report)
+        (changed || report.is_some(), report)
     }
 }
 
