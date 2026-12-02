@@ -291,11 +291,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LINE_HEIGHT",
         "a face's text rows as a share of the text size, which fitting the spoken line counts: measuring",
     ),
-    behaviour(
-        "crates/loom-app/src/faces.rs",
-        "PASS_BAND",
-        "how far a pass band may fall and still be one, where a response's name sits: measuring",
-    ),
     // #947: the faces' readings.
     behaviour(
         "crates/loom-app/src/monitor.rs",

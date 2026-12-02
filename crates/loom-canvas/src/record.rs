@@ -58,7 +58,8 @@ const SEGMENT: &[usize] = &[1];
 
 impl CanvasFrame {
     /// The frame as plain data: the scene's shapes and cables, the bar
-    /// ranges it draws, the controls' arcs, shapes, and lines, the traces'
+    /// ranges it draws, the controls' arcs, shapes, lines, and the
+    /// shapes over them, the traces'
     /// segments and fills, the overlay's shapes and cables, and the dot
     /// grid. Nothing is uploaded.
     pub fn record(&self) -> FrameRecord {
@@ -99,6 +100,11 @@ impl CanvasFrame {
                 name: "controls.lines",
                 colours: SEGMENT,
                 items: numbers(&controls.lines),
+            });
+            lists.push(RecordList {
+                name: "controls.over",
+                colours: SHAPE,
+                items: numbers(&controls.over),
             });
         }
         if let Some(traces) = &self.traces {

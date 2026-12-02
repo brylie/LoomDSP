@@ -35,7 +35,7 @@ Splits a signal into two or three frequency bands that sum to a flat level.
 
 ## Panel
 
-11 by 12 grid units.
+11 by 14 grid units.
 
 - Response curve face, with handles on **Low split** (`low_split`), **High split** (`high_split`)
 - Segmented control: **Bands** (`bands`)

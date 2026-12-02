@@ -14,7 +14,9 @@ pub(crate) mod phase_ring;
 mod ring;
 pub(crate) use ring::BandRing;
 
-use loom_canvas::{AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, axis_hz, axis_position};
+use loom_canvas::{
+    AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz, axis_position,
+};
 use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind};
 
 /// Points sampled across a response curve's axis: smooth at the largest
@@ -74,9 +76,30 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         height,
         handles,
         readout_rows,
+        legend: legend(d, face),
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
     }
+}
+
+/// The face's legend: a slot for each output it can draw the response of,
+/// in output order, and none where there is one (module-faces.md, H3).
+pub(crate) fn legend(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<LegendSlot> {
+    let FaceDraw::ResponseCurve { responses, .. } = face.draws else {
+        return Vec::new();
+    };
+    if responses.len() < 2 {
+        return Vec::new();
+    }
+    d.outputs
+        .iter()
+        .enumerate()
+        .filter(|(_, port)| responses.contains(&port.name))
+        .map(|(output, port)| LegendSlot {
+            output,
+            name: port.label.to_string(),
+        })
+        .collect()
 }
 
 /// The widest a parameter's value text gets, in the face's format: its
@@ -241,14 +264,8 @@ pub(crate) fn value(
             } else {
                 String::new()
             };
-            let label = feature(&points);
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
-            curves.push(FaceCurve {
-                name,
-                output,
-                points,
-                label,
-            });
+            curves.push(FaceCurve { name, output, points });
         }
     }
     let handles = face
@@ -308,66 +325,6 @@ fn height_at(points: &[f32], x: f32) -> f32 {
     let i = (at.floor() as usize).min(last - 1);
     let t = at - i as f32;
     points[i] + (points[i + 1] - points[i]) * t
-}
-
-/// How far a pass band may fall below its end's level, in the curve's
-/// height (a 0 to 1 share of the dB axis), and still be pass band: about
-/// 3 dB on a filter face's 72 dB axis.
-const PASS_BAND: f32 = 0.04;
-
-/// Where a response's name sits, as a place on the face's axes
-/// (module-faces.md, SVF's responses, F7; G14): a low-pass's and a
-/// high-pass's on their flat pass band, never on a resonant peak; a
-/// band-pass's at its peak; a notch's over its dip. The shape says which:
-/// a response high at its left end and low at its right is a low-pass, the
-/// other way a high-pass, low at both ends a band-pass, and high at both
-/// ends with a deep dip a notch.
-fn feature(points: &[f32]) -> [f32; 2] {
-    let last = points.len().saturating_sub(1).max(1) as f32;
-    let (Some(&left), Some(&right)) = (points.first(), points.last()) else {
-        return [0.5, 0.5];
-    };
-    let (high, top) = points.iter().enumerate().fold(
-        (0, f32::MIN),
-        |(at, best), (i, &y)| if y > best { (i, y) } else { (at, best) },
-    );
-    let (low, bottom) = points.iter().enumerate().fold(
-        (0, f32::MAX),
-        |(at, best), (i, &y)| if y < best { (i, y) } else { (at, best) },
-    );
-    // The middle of the run, from `start` going by `step`, that stays within
-    // PASS_BAND of `level`: the flat part of a pass band.
-    let pass_band = |start: usize, step: isize, level: f32| {
-        let mut end = start;
-        while let Some(next) = end.checked_add_signed(step).filter(|&n| n < points.len()) {
-            if (points[next] - level).abs() > PASS_BAND {
-                break;
-            }
-            end = next;
-        }
-        (start + end) / 2
-    };
-    let edge = PASS_BAND * 2.0;
-    let at = if left > right + edge {
-        pass_band(0, 1, left)
-    } else if right > left + edge {
-        pass_band(points.len() - 1, -1, right)
-    } else if top - left.max(right) > edge {
-        high
-    } else if left.min(right) - bottom > edge {
-        low
-    } else {
-        high
-    };
-    // Just above the curve where the name sits, or over a dip, at the level
-    // of the response's ends.
-    let level = if at == low && at != high {
-        left.max(right)
-    } else {
-        points[at]
-    };
-    let x = (at as f32 / last).clamp(0.15, 0.85);
-    [x, (level + 0.12).min(0.9)]
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then

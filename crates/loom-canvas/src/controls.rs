@@ -389,8 +389,11 @@ pub(crate) struct ControlGeometry {
     /// Knob bodies and pointers, toggles, radio buttons, and lights.
     pub shapes: Vec<Shape>,
     /// Result preview curves, drawn over the shapes with the trace
-    /// pipeline.
+    /// pipeline, and a face's curves.
     pub lines: Vec<Segment>,
+    /// Shapes over the lines: a face's cutoff lines and handles
+    /// (module-faces.md, H3).
+    pub over: Vec<Shape>,
 }
 
 impl ControlGeometry {
@@ -407,6 +410,7 @@ impl ControlGeometry {
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
+        let mut over = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
         for module in scene
@@ -1023,7 +1027,12 @@ impl ControlGeometry {
                             .filter_map(|axis| values.band(module.id, index, &axis.param))
                             .collect();
                         let full = steps.of(module.id) == crate::Detail::Full;
-                        crate::face::build(rect, face, value, &bands, full, style, &mut shapes, &mut lines);
+                        let mut picture = crate::face::Picture {
+                            shapes: &mut shapes,
+                            lines: &mut lines,
+                            over: &mut over,
+                        };
+                        crate::face::build(rect, face, value, &bands, full, style, &mut picture);
                     }
                 }
             }
@@ -1053,6 +1062,7 @@ impl ControlGeometry {
             arcs,
             shapes,
             lines,
+            over,
         }
     }
 }

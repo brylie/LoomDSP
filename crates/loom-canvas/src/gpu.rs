@@ -654,6 +654,8 @@ pub struct CanvasRenderer {
     control_shapes: InstanceBuffer,
     /// Result preview curves, uploaded with the controls.
     control_lines: InstanceBuffer,
+    /// Shapes over those lines, a face's cutoff lines and handles.
+    control_over: InstanceBuffer,
     /// Scope trace pieces: the one buffer a moving scope uploads.
     trace_segments: InstanceBuffer,
     /// Filled shapes under the traces: the other buffer a moving display
@@ -823,6 +825,7 @@ impl CanvasRenderer {
             control_arcs: InstanceBuffer::new(device, "loom-canvas control arcs"),
             control_shapes: InstanceBuffer::new(device, "loom-canvas control shapes"),
             control_lines: InstanceBuffer::new(device, "loom-canvas control lines"),
+            control_over: InstanceBuffer::new(device, "loom-canvas shapes over control lines"),
             trace_segments: InstanceBuffer::new(device, "loom-canvas trace segments"),
             trace_fills: InstanceBuffer::new(device, "loom-canvas trace fills"),
             background: InstanceBuffer::new(device, "loom-canvas background"),
@@ -909,6 +912,7 @@ impl CanvasRenderer {
             self.control_arcs.upload(device, queue, &controls.arcs);
             self.control_shapes.upload(device, queue, &controls.shapes);
             self.control_lines.upload(device, queue, &controls.lines);
+            self.control_over.upload(device, queue, &controls.over);
             stats::count(Counter::ControlUploads);
             self.controls_uploaded = Some(controls.key);
         }
@@ -972,18 +976,20 @@ impl CanvasRenderer {
         // Cables behind the tiles, so modules read as solid objects. Then
         // text bars on the tiles, then the focused cables in front, then
         // ports over every cable end, then panel controls and the preview
-        // curves in their frames, then scope traces in theirs, then the
+        // curves in their frames, then a face's cutoff lines and handles
+        // over its curves, then scope traces in theirs, then the
         // selection, hover, and focus outlines.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
-        let (arcs, controls, lines) = if plan.controls {
+        let (arcs, controls, lines, over) = if plan.controls {
             (
                 self.control_arcs.len(),
                 self.control_shapes.len(),
                 self.control_lines.len(),
+                self.control_over.len(),
             )
         } else {
-            (0, 0, 0)
+            (0, 0, 0, 0)
         };
         let (traces, fills) = if plan.traces {
             (self.trace_segments.len(), self.trace_fills.len())
@@ -1020,6 +1026,7 @@ impl CanvasRenderer {
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),
             (&self.traces, &self.control_lines, 4, 0..lines),
+            (&self.shapes, &self.control_over, 4, 0..over),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),

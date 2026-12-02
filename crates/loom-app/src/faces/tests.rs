@@ -144,38 +144,6 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
     assert!((to - axis_position(2_000.0)).abs() < 1e-6);
 }
 
-/// On a real, resonant SVF, each name sits at its feature: the low-pass's
-/// and the high-pass's on their flat pass bands, away from the resonant
-/// peak at the cutoff; the band-pass's at its peak; the notch's over its
-/// dip (module-faces.md, SVF's responses; G14).
-#[test]
-fn a_name_sits_at_its_feature() {
-    let (mut controller, svf) = one("loom.filter.svf");
-    controller.set_param_named(svf, "resonance", 0.85).unwrap();
-    let node = controller.graph().node(svf).unwrap();
-    let all = |_: &str| true;
-    let value = value(node.descriptor, face_of(node), node, 48_000.0, &all);
-    let cutoff = axis_position(1_000.0);
-    let label = |name: &str| value.curves.iter().find(|c| c.name == name).expect(name).label;
-    let low = label("Lowpass");
-    assert!(
-        low[0] < cutoff - 0.15,
-        "the low-pass name sits left of the peak: {low:?}"
-    );
-    let high = label("Highpass");
-    assert!(
-        high[0] > cutoff + 0.15,
-        "the high-pass name sits right of the peak: {high:?}"
-    );
-    let band = label("Bandpass");
-    assert!((band[0] - cutoff).abs() < 0.05, "at the band-pass's peak: {band:?}");
-    let notch = label("Notch");
-    assert!((notch[0] - cutoff).abs() < 0.05, "over the notch's dip: {notch:?}");
-    // The low-pass's name is near its pass band's level, not the peak's.
-    let points = &value.curves[0].points;
-    assert!(low[1] < points.iter().copied().fold(f32::MIN, f32::max) + 0.12 - 0.01);
-}
-
 /// Lists read as a sentence does.
 #[test]
 fn lists_join_with_and() {
@@ -315,7 +283,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         let (w, h) = d.widget_size(widget);
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let view = view(d, face, w, h, &values);
-        let notes = f32::from(view.readout_rows) * loom_style::DARK.faces.readout_row;
+        let notes = f32::from(view.readout_rows) * loom_style::DARK.faces.readout_row
+            + f32::from(view.legend_rows()) * loom_style::DARK.faces.legend.row;
         let ([width, height], kind) = match face.kind {
             loom_core::FaceKind::ResponseCurve => (loom_style::DARK.faces.min.response_curve, 0),
             loom_core::FaceKind::NumberLine => (loom_style::DARK.faces.min.number_line, 1),
@@ -510,7 +479,10 @@ fn every_built_in_face_has_room_for_its_readouts() {
             let wide = loom_canvas::text_width(line, LABEL_SIZE);
             assert!(wide <= room, "{}: {line:?} is {wide} wide in {room}", d.id);
         }
-        let curve = f32::from(height) * loom_canvas::GRID - f32::from(rows) * row;
+        let legend = legend(d, face).len().div_ceil(loom_canvas::LEGEND_COLUMNS);
+        let curve = f32::from(height) * loom_canvas::GRID
+            - f32::from(rows) * row
+            - legend as f32 * loom_style::DARK.faces.legend.row;
         assert!(
             curve >= loom_style::DARK.faces.min.response_curve[1],
             "{}: {curve}",
@@ -987,61 +959,57 @@ fn the_reduced_band_covers_the_range_and_the_knob() {
     );
 }
 
-/// No response's name meets a handle's target or crosses its cutoff line:
-/// SVF at resonance 0.9 with Lowpass and Bandpass patched puts Bandpass's
-/// peak under the handle, so its name moves beside the line
-/// (module-faces.md, SVF's responses).
+/// Every built-in face with more than one response has a legend with a slot
+/// for each, in output order, whose names fit their slots, and draws at
+/// most four, so each line style means one output; a face with one response
+/// has none (module-faces.md, H2 and H3).
 #[test]
-fn no_name_meets_the_handle_or_its_cutoff_line() {
-    let (mut controller, svf) = one("loom.filter.svf");
-    controller.set_param_named(svf, "cutoff", 1_000.0).unwrap();
-    controller.set_param_named(svf, "resonance", 0.9).unwrap();
-    controller.commit().unwrap();
-    let node = controller.graph().node(svf).unwrap();
-    let d = node.descriptor;
-    let (index, face) = d.face().expect("a face");
-    let value = value(d, face, node, 48_000.0, &|output| {
-        matches!(output, "lowpass" | "bandpass")
-    });
-    let (width, height) = d.widget_size(&d.panel.widgets[index]);
-    let view = view(d, face, width, height, &node.params);
-    let rect = loom_ui_core::Rect::new(
-        loom_ui_core::Point::ORIGIN,
-        loom_ui_core::Size::new(
-            f32::from(width) * loom_canvas::GRID,
-            f32::from(height) * loom_canvas::GRID,
-        ),
+fn every_built_in_faces_legend_has_a_slot_for_each_output() {
+    let mut legends = Vec::new();
+    for d in loom_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        let loom_core::FaceDraw::ResponseCurve { responses, .. } = face.draws else {
+            assert!(legend(d, face).is_empty(), "{}", d.id);
+            continue;
+        };
+        let slots = legend(d, face);
+        if responses.len() < 2 {
+            assert!(slots.is_empty(), "{}: one response has no legend", d.id);
+            continue;
+        }
+        assert!(responses.len() <= 4, "{}: four line styles", d.id);
+        let outputs: Vec<&str> = slots.iter().map(|slot| d.outputs[slot.output].name).collect();
+        assert_eq!(outputs, responses, "{}", d.id);
+        let (width, height) = d.widget_size(&d.panel.widgets[index]);
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let view = view(d, face, width, height, &values);
+        let rect = loom_ui_core::Rect::new(
+            loom_ui_core::Point::ORIGIN,
+            loom_ui_core::Size::new(
+                f32::from(width) * loom_canvas::GRID,
+                f32::from(height) * loom_canvas::GRID,
+            ),
+        );
+        let layout = loom_canvas::FaceLayout::new(rect, &view);
+        assert!(
+            layout.plot.height >= 50.0,
+            "{}: the legend takes no room from the graph, {}",
+            d.id,
+            layout.plot.height
+        );
+        let tokens = loom_style::DARK.faces.legend;
+        for (index, slot) in slots.iter().enumerate() {
+            let room = layout.legend_slot(index).expect("its slot").width - tokens.sample - tokens.gap;
+            let wide = loom_canvas::text_width(&slot.name, LABEL_SIZE);
+            assert!(wide <= room, "{}: {} is {wide} wide in {room}", d.id, slot.name);
+        }
+        legends.push(d.id);
+    }
+    legends.sort_unstable();
+    assert_eq!(
+        legends,
+        ["loom.filter.crossover", "loom.filter.onepole", "loom.filter.svf"]
     );
-    let layout = loom_canvas::FaceLayout::new(rect, &view);
-    let places = loom_canvas::name_places(&layout, &value.curves, &value.handles);
-    assert_eq!(places.len(), 2);
-    let boxes: Vec<_> = places
-        .iter()
-        .map(|(text, anchor, align)| loom_canvas::name_box(text, *anchor, *align))
-        .collect();
-    for place in value.handles.iter().filter(|place| place.shown) {
-        let target = layout.handle_target(*place);
-        let line = layout.handle_centre(*place).x;
-        for (b, (text, ..)) in boxes.iter().zip(&places) {
-            assert!(b.intersection(target).is_none(), "{text} meets the handle's target");
-            assert!(
-                !(b.x <= line && line <= b.x + b.width),
-                "{text} crosses the cutoff line"
-            );
-        }
-    }
-    assert!(boxes[0].intersection(boxes[1]).is_none(), "the names apart");
-    // No name's backing hides a curve: each sits just above or below its
-    // feature, off every curve.
-    for curve in &value.curves {
-        let last = (curve.points.len() - 1) as f32;
-        for (i, &y) in curve.points.iter().enumerate().filter(|(_, y)| **y > 0.0) {
-            let point = layout.at(i as f32 / last, y);
-            for (b, (text, ..)) in boxes.iter().zip(&places) {
-                assert!(!b.contains(point), "{text} covers the {} curve", curve.name);
-            }
-        }
-    }
 }
 
 /// A frequency reads the same on a knob and on its face, in one format:

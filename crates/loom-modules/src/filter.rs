@@ -44,6 +44,14 @@ const FACE_ROWS: u8 = 6;
 /// each, as SVF's and Ladder's do at 11 units (G8).
 const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
 
+/// The rows of a face with one readout row and one row of legend, as
+/// One-Pole's is with its two outputs (H3).
+const ONE_LEGEND_ROW: u8 = FACE_ROWS + 1;
+
+/// The rows of a face with two readout rows and two rows of legend, as
+/// SVF's and Crossover's are with three or four outputs (H3).
+const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
+
 /// A filter face's width: the tile's own minimum, 11 units, so it grows no
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
@@ -145,11 +153,11 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     // Resonance caption and the Bandpass and Highpass labels room (#455).
     panel: Panel::new(
         FACE_COLUMNS,
-        TWO_READOUT_ROWS + 3,
+        TWO_LEGEND_ROWS + 3,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &SVF_FACE),
-            Widget::knob(2, TWO_READOUT_ROWS, "cutoff"),
-            Widget::knob(6, TWO_READOUT_ROWS, "resonance"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &SVF_FACE),
+            Widget::knob(2, TWO_LEGEND_ROWS, "cutoff"),
+            Widget::knob(6, TWO_LEGEND_ROWS, "resonance"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -376,10 +384,10 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
         FACE_COLUMNS,
-        FACE_ROWS + 3,
+        ONE_LEGEND_ROW + 3,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, FACE_ROWS, &ONEPOLE_FACE),
-            Widget::knob(4, FACE_ROWS, "cutoff"),
+            Widget::face(0, 0, FACE_COLUMNS, ONE_LEGEND_ROW, &ONEPOLE_FACE),
+            Widget::knob(4, ONE_LEGEND_ROW, "cutoff"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -852,12 +860,12 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
         FACE_COLUMNS,
-        TWO_READOUT_ROWS + 5,
+        TWO_LEGEND_ROWS + 5,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &CROSSOVER_FACE),
-            Widget::segmented(2, TWO_READOUT_ROWS, 6, "bands"),
-            Widget::knob(2, TWO_READOUT_ROWS + 2, "low_split"),
-            Widget::knob(6, TWO_READOUT_ROWS + 2, "high_split"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &CROSSOVER_FACE),
+            Widget::segmented(2, TWO_LEGEND_ROWS, 6, "bands"),
+            Widget::knob(2, TWO_LEGEND_ROWS + 2, "low_split"),
+            Widget::knob(6, TWO_LEGEND_ROWS + 2, "high_split"),
         ],
     ),
     displays: &[],

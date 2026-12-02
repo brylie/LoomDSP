@@ -114,7 +114,6 @@ Exit criteria:
 - [x] Swapping the part in a slot of the built-in Synth voice or Effect chain keeps its cables and values, with no click ([#700](https://github.com/brylie/LoomDSP/issues/700), [#768](https://github.com/brylie/LoomDSP/issues/768)).
 - [x] The Your patches browser finds the user's patches by author, tag, and licence (FR-SHARE-06, [patch metadata specification](../design/patch-metadata.md)).
 - [x] The app runs on our own UI layer alone, with no other GUI toolkit left ([#683](https://github.com/brylie/LoomDSP/issues/683) closed).
-- [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget.
 
 ## M2.5. Design system
 
@@ -176,6 +175,7 @@ Scope:
 - Seeded melody and rhythm generators (FR-LIB-28), and the rest of the catalogue's M3 module types.
 
 Exit criteria:
+- [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
 - [ ] The 8-voice polysynth from M2 has a 6-knob front panel and runs within the CPU budget ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget, signed off in M2's QA, [#643](https://github.com/brylie/LoomDSP/issues/643)). Moved from M2.
 - [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.

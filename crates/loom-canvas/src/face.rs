@@ -8,7 +8,7 @@
 //! (ADR-0010).
 //!
 //! **Layout, not look.** The well's padding, the handle's size and target,
-//! the focus inset, and the readout row are read from the definition's
+//! the focus inset, the legend, and the readout row are read from the definition's
 //! `DARK` at compile time, because hit-testing uses them; a restyle moves no
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
@@ -37,6 +37,14 @@ pub const HANDLE_SIZE: f32 = DARK.faces.handle.size;
 pub const HANDLE_TARGET: f32 = DARK.faces.handle.target;
 /// The height of the row of readouts under a response curve.
 pub const READOUT_ROW: f32 = DARK.faces.readout_row;
+/// The height of a row of the legend under a response curve.
+pub const LEGEND_ROW: f32 = DARK.faces.legend.row;
+/// The length of a legend slot's sample of its output's line.
+pub const LEGEND_SAMPLE: f32 = DARK.faces.legend.sample;
+/// The room between a legend slot's sample and its name.
+pub const LEGEND_GAP: f32 = DARK.faces.legend.gap;
+/// How many legend slots share a row: what the legend is, not a look.
+pub const LEGEND_COLUMNS: usize = 2;
 /// The room between the well's edge and its text.
 pub const WELL_PADDING: f32 = DARK.faces.well.padding;
 /// How far a focused face's ring sits inside its area.
@@ -87,12 +95,33 @@ pub struct FaceView {
     /// no handle, one where every handle parameter fits on one, and else
     /// one per handle parameter (module-faces.md, G8).
     pub readout_rows: u8,
+    /// The legend under the curve: one slot for each of the module's
+    /// responses, in output order, whatever is patched, so patching never
+    /// changes the face's height. Empty on a face with one response
+    /// (module-faces.md, H3).
+    pub legend: Vec<LegendSlot>,
     /// True for a face that draws what it measures, as Spectrum's draws its
     /// output's spectrum from a probe, in the trace buffer (module-faces.md,
     /// Spectrum's face).
     pub measured: bool,
     /// The stable name a screen reader hears: its module, its kind of face,
     /// and its mode (module-faces.md, rule 2).
+    pub name: String,
+}
+
+impl FaceView {
+    /// How many rows the legend takes.
+    pub fn legend_rows(&self) -> u8 {
+        u8::try_from(self.legend.len().div_ceil(LEGEND_COLUMNS)).unwrap_or(u8::MAX)
+    }
+}
+
+/// A place in a face's legend, kept for one output.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LegendSlot {
+    /// The output it names, by index.
+    pub output: usize,
+    /// The output's label.
     pub name: String,
 }
 
@@ -159,15 +188,14 @@ pub struct FaceValue {
 /// One response curve.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FaceCurve {
-    /// The response's name, drawn at its feature or in the legend.
+    /// The response's name, for the spoken line; the legend names it on the
+    /// face.
     pub name: String,
     /// The output it is the response of, by index.
     pub output: usize,
     /// Its height at evenly spaced places across the axis, from 0 at the
     /// bottom to 1 at the top, clamped.
     pub points: Vec<f32>,
-    /// Where its name sits, in the same units: across and up.
-    pub label: [f32; 2],
 }
 
 /// A handle's place on the face's axes, from 0 to 1 each way, and whether
@@ -189,9 +217,11 @@ pub struct HandlePlace {
 pub struct FaceLayout {
     /// The whole face: its well.
     pub area: Rect,
-    /// The axes: the area less the handle margin on each side and the
-    /// readout row. Every curve and handle is placed in it.
+    /// The axes: the area less the handle margin on each side, the legend,
+    /// and the readout rows. Every curve and handle is placed in it.
     pub plot: Rect,
+    /// The legend, if the face has one: under the plot, over the readouts.
+    pub legend: Option<Rect>,
     /// The readout row, if the face has one.
     pub readouts: Option<Rect>,
     /// True when the area is at least the kind's minimum size, so the face
@@ -206,25 +236,26 @@ impl FaceLayout {
     pub fn new(rect: Rect, face: &FaceView) -> Self {
         Self {
             archetype: face.archetype,
-            ..Self::sized(rect, face.readout_rows, face.archetype.min_size())
+            ..Self::sized(rect, face.legend_rows(), face.readout_rows, face.archetype.min_size())
         }
     }
 
     /// The layout of a response curve with `readout_rows` rows of readouts
     /// in `rect`.
     pub fn curve(rect: Rect, readout_rows: u8) -> Self {
-        Self::sized(rect, readout_rows, MIN_SIZE)
+        Self::sized(rect, 0, readout_rows, MIN_SIZE)
     }
 
-    /// The layout in `rect` of a face with `readout_rows` rows of readouts
-    /// and a smallest size of `min`.
-    fn sized(rect: Rect, readout_rows: u8, min: [f32; 2]) -> Self {
+    /// The layout in `rect` of a face with `legend_rows` rows of legend,
+    /// `readout_rows` rows of readouts, and a smallest size of `min`.
+    fn sized(rect: Rect, legend_rows: u8, readout_rows: u8, min: [f32; 2]) -> Self {
         let row = f32::from(readout_rows) * READOUT_ROW;
+        let legend = f32::from(legend_rows) * LEGEND_ROW;
         let plot = Rect::new(
             Point::new(rect.x + HANDLE_MARGIN, rect.y + HANDLE_MARGIN),
             Size::new(
                 (rect.width - 2.0 * HANDLE_MARGIN).max(0.0),
-                (rect.height - 2.0 * HANDLE_MARGIN - row).max(0.0),
+                (rect.height - 2.0 * HANDLE_MARGIN - legend - row).max(0.0),
             ),
         );
         let readouts = (readout_rows > 0).then(|| {
@@ -233,9 +264,19 @@ impl FaceLayout {
                 Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), row),
             )
         });
+        let legend = (legend_rows > 0).then(|| {
+            Rect::new(
+                Point::new(
+                    rect.x + WELL_PADDING,
+                    rect.y + rect.height - WELL_PADDING - row - legend,
+                ),
+                Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), legend),
+            )
+        });
         Self {
             area: rect,
             plot,
+            legend,
             readouts,
             fits: rect.width >= min[0] && rect.height >= min[1],
             archetype: Archetype::ResponseCurve,
@@ -259,6 +300,19 @@ impl FaceLayout {
         }
     }
 
+    /// Slot `index` of the legend: two to a row, by rows, in output order.
+    pub fn legend_slot(&self, index: usize) -> Option<Rect> {
+        let legend = self.legend?;
+        let width = legend.width / LEGEND_COLUMNS as f32;
+        Some(Rect::new(
+            Point::new(
+                legend.x + (index % LEGEND_COLUMNS) as f32 * width,
+                legend.y + (index / LEGEND_COLUMNS) as f32 * LEGEND_ROW,
+            ),
+            Size::new(width, LEGEND_ROW),
+        ))
+    }
+
     /// A handle's drawn square.
     pub fn handle_rect(&self, place: HandlePlace) -> Rect {
         square(self.handle_centre(place), HANDLE_SIZE)
@@ -279,9 +333,9 @@ fn square(centre: Point, side: f32) -> Rect {
     )
 }
 
-/// The room round a legend name's backing, which keeps a curve's stroke
-/// clear of its text: layout.
-pub const LEGEND_PAD: f32 = DARK.faces.focus_inset;
+/// The room round the backing of a mark in a display's corner, which keeps
+/// a line's stroke clear of its text: layout.
+pub const CORNER_PAD: f32 = DARK.faces.focus_inset;
 
 /// What a face that measures shows with no signal, in `text_dim`.
 pub const NO_SIGNAL: &str = "No signal";
@@ -367,102 +421,6 @@ pub fn axis(face: &FaceView, index: usize) -> Option<&AxisView> {
     face.handles.iter().flat_map(|handle| &handle.axes).nth(index)
 }
 
-/// The box a name takes, set at `anchor` with `align`, as the canvas
-/// paints it: centred on its anchor, or ending at it for the legend.
-pub fn name_box(text: &str, anchor: Point, align: loom_ui::paint::Align) -> Rect {
-    let size = crate::tile_text::LABEL_SIZE;
-    let width = crate::scene::text_width(text, size);
-    let height = size * LINE_HEIGHT;
-    let x = match align {
-        loom_ui::paint::Align::Right => anchor.x - width,
-        loom_ui::paint::Align::Center => anchor.x - width * 0.5,
-        _ => anchor.x,
-    };
-    Rect::new(Point::new(x, anchor.y - height * 0.5), Size::new(width, height))
-}
-
-/// Where each response's name sits: just above its feature, as the app
-/// gives it, or below where the top has no room, so its backing covers no
-/// curve; beside a handle's cutoff line when that would meet the handle,
-/// the line, or a curve; and when two names would still overlap, stacked
-/// as a legend at the face's right edge in output order (module-faces.md,
-/// SVF's responses, F7).
-pub fn name_places<'a>(
-    layout: &FaceLayout,
-    curves: &'a [FaceCurve],
-    handles: &[HandlePlace],
-) -> Vec<(&'a str, Point, loom_ui::paint::Align)> {
-    use loom_ui::paint::Align;
-    let size = crate::tile_text::LABEL_SIZE;
-    let curves: Vec<&FaceCurve> = curves.iter().filter(|curve| !curve.name.is_empty()).collect();
-    let well = layout.area.expand(-WELL_PADDING);
-    let inside = |b: &Rect| well.contains(b.position()) && well.contains(Point::new(b.x + b.width, b.y + b.height));
-    let shown: Vec<HandlePlace> = handles.iter().copied().filter(|place| place.shown).collect();
-    // A box is clear when it meets no handle's target and no cutoff line,
-    // which runs the plot's height through each handle.
-    let clear = |b: &Rect| {
-        shown.iter().all(|place| {
-            let target = layout.handle_target(*place);
-            let line = layout.handle_centre(*place).x;
-            b.intersection(target).is_none() && !(b.x <= line && line <= b.x + b.width)
-        })
-    };
-    let pad = LEGEND_PAD;
-    // Every curve's samples on the face, so no name's backing hides one.
-    let samples: Vec<Point> = curves
-        .iter()
-        .flat_map(|curve| curve_points(layout, curve).map(|(from, _)| from))
-        .collect();
-    let off_curves = |b: &Rect| samples.iter().all(|p| !b.expand(pad).contains(*p));
-    let clear = |b: &Rect| clear(b) && off_curves(b);
-    let height = size * LINE_HEIGHT;
-    let boxes: Vec<Rect> = curves
-        .iter()
-        .map(|curve| {
-            let at = layout.at(curve.label[0], curve.label[1]);
-            let lift = height * 0.5 + 2.0 * pad;
-            let above = name_box(&curve.name, Point::new(at.x, at.y - lift), Align::Center);
-            let below = name_box(&curve.name, Point::new(at.x, at.y + lift), Align::Center);
-            if let Some(found) = [above, below].into_iter().find(|b| clear(b) && inside(b)) {
-                return found;
-            }
-            let feature = above;
-            // Beside the line it meets: to the right of the handle's
-            // target, or else to its left.
-            shown
-                .iter()
-                .flat_map(|place| {
-                    let target = layout.handle_target(*place);
-                    let right = Rect::new(Point::new(target.x + target.width + pad, feature.y), feature.size());
-                    let left = Rect::new(Point::new(target.x - pad - feature.width, feature.y), feature.size());
-                    [right, left]
-                })
-                .find(|b| clear(b) && inside(b))
-                .unwrap_or(feature)
-        })
-        .collect();
-    let apart = boxes
-        .iter()
-        .enumerate()
-        .all(|(i, a)| inside(a) && clear(a) && boxes[i + 1..].iter().all(|b| a.intersection(*b).is_none()));
-    if apart {
-        return curves
-            .iter()
-            .zip(&boxes)
-            .map(|(curve, b)| (curve.name.as_str(), b.center(), Align::Center))
-            .collect();
-    }
-    let right = layout.area.x + layout.area.width - WELL_PADDING;
-    curves
-        .iter()
-        .enumerate()
-        .map(|(row, curve)| {
-            let y = layout.area.y + WELL_PADDING + (row as f32 + 0.5) * size * LINE_HEIGHT;
-            (curve.name.as_str(), Point::new(right, y), Align::Right)
-        })
-        .collect()
-}
-
 /// Where `hz` falls on the frequency axis, from 0 at 20 Hz to 1 at 20 kHz, by
 /// its logarithm, clamped: a frequency outside the axis sits at its end
 /// (module-faces.md, The frequency axis).
@@ -486,16 +444,27 @@ pub fn octave_lines() -> impl Iterator<Item = f32> {
     (1..).map(move |k| k as f32 / octaves).take_while(|&x| x < 1.0)
 }
 
-/// The face's picture, for the control buffer: the well, each band behind
-/// the curves, the octave grid, each curve, each handle's cutoff line, and
-/// each shown handle. The bands are live values, which already rebuild the
+/// Where a face's picture goes: the control buffer's lists, in the order
+/// the canvas draws them.
+pub(crate) struct Picture<'a> {
+    /// Under the curves: the well, the grid, and the bands.
+    pub shapes: &'a mut Vec<Shape>,
+    /// The curves, and the legend's samples of them.
+    pub lines: &'a mut Vec<Segment>,
+    /// Over the curves: the cutoff lines and the handles.
+    pub over: &'a mut Vec<Shape>,
+}
+
+/// The face's picture, for the control buffer, bottom to top (H3): the
+/// well, the octave grid, each band, each curve with the first output's on
+/// top, each handle's cutoff line, and each shown handle; and the legend's
+/// line samples. The bands are live values, which already rebuild the
 /// control buffer as lights do, and a band must lie behind the curve it
 /// tints. The focus rings and the thicker curve under focus or hover are
 /// the overlay's. A face under its minimum size draws its well only; its
 /// words are text in the paint list. At the Reduced step (`full` false) it
 /// draws only its main mark, the well and its curves (panel-widgets.md,
 /// rule 9).
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn build(
     rect: Rect,
     face: &FaceView,
@@ -503,9 +472,9 @@ pub(crate) fn build(
     bands: &[[f32; 2]],
     full: bool,
     style: &Style,
-    shapes: &mut Vec<Shape>,
-    lines: &mut Vec<Segment>,
+    picture: &mut Picture<'_>,
 ) {
+    let Picture { shapes, lines, over } = picture;
     let layout = FaceLayout::new(rect, face);
     shapes.push(Shape::new(
         rect,
@@ -526,6 +495,17 @@ pub(crate) fn build(
         return;
     }
     let plot = layout.plot;
+    for x in octave_lines().filter(|_| full) {
+        let at = layout.at(x, 0.0);
+        let width = style.faces.grid_width;
+        shapes.push(Shape::new(
+            Rect::new(Point::new(at.x - width * 0.5, plot.y), Size::new(width, plot.height)),
+            0.0,
+            style.faces.grid,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
     let bands = if full { bands } else { &[] };
     for &[low, high] in bands {
         let (from, to) = (layout.at(low.min(high), 0.0).x, layout.at(low.max(high), 0.0).x);
@@ -549,26 +529,51 @@ pub(crate) fn build(
             ));
         }
     }
-    for x in octave_lines().filter(|_| full) {
-        let at = layout.at(x, 0.0);
-        let width = style.faces.grid_width;
-        shapes.push(Shape::new(
-            Rect::new(Point::new(at.x - width * 0.5, plot.y), Size::new(width, plot.height)),
-            0.0,
-            style.faces.grid,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-    }
     let audio = style.signal(loom_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
-    for curve in &value.curves {
-        for (from, to) in curve_points(&layout, curve) {
-            lines.push(Segment::with_width(from, to, audio, layout.area, width, min_px));
-        }
+    let mut draw = |pieces: Vec<(Point, Point)>| {
+        lines.extend(
+            pieces
+                .into_iter()
+                .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px)),
+        );
+    };
+    // The last output's first, so the first output's curve is on top (H3).
+    for curve in value.curves.iter().rev() {
+        draw(curve_pieces(&layout, curve, width, style));
     }
-    for place in value.handles.iter().filter(|place| full && place.shown) {
-        cutoff_line(&layout, *place, style, shapes);
+    for (index, slot) in shown_slots(face, value).filter(|_| full) {
+        let Some(at) = layout.legend_slot(index) else { continue };
+        // In by half the width at each end, where the line's round ends
+        // reach out, so the sample is as long as its token says.
+        let from = Point::new(at.x + width * 0.5, at.center_y());
+        let to = Point::new(at.x + LEGEND_SAMPLE - width * 0.5, from.y);
+        draw(cut(&[(from, to, true)], line_style(slot.output, style), width));
+    }
+    if full {
+        over.extend(handle_marks(&layout, value, style));
+    }
+}
+
+/// The legend slots that show now, with their places: each output whose
+/// curve is drawn. A slot keeps its place whatever the others do (H3).
+pub(crate) fn shown_slots<'a>(
+    face: &'a FaceView,
+    value: &'a FaceValue,
+) -> impl Iterator<Item = (usize, &'a LegendSlot)> {
+    face.legend
+        .iter()
+        .enumerate()
+        .filter(|(_, slot)| value.curves.iter().any(|curve| curve.output == slot.output))
+}
+
+/// Each shown handle over its cutoff line: the top of a face's picture, so
+/// no curve runs over the part the player takes hold of (H3). The overlay
+/// draws them again over a thicker curve.
+pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    let mut shapes = Vec::new();
+    for place in value.handles.iter().filter(|place| place.shown) {
+        cutoff_line(layout, *place, style, &mut shapes);
         let handle = layout.handle_rect(*place);
         shapes.push(Shape::new(
             handle,
@@ -578,36 +583,118 @@ pub(crate) fn build(
             style.canvas.controls.handle_edge_width,
         ));
     }
+    shapes
 }
 
-/// Each piece of a curve's line, as world points.
-pub(crate) fn curve_points<'a>(
-    layout: &'a FaceLayout,
-    curve: &'a FaceCurve,
-) -> impl Iterator<Item = (Point, Point)> + 'a {
-    let last = curve.points.len().saturating_sub(1).max(1) as f32;
-    curve
-        .points
-        .windows(2)
-        .enumerate()
-        // A piece lying along the floor is not drawn: the response is
-        // below the axis there, not a flat line on it.
-        .filter(|(_, pair)| pair[0] > 0.0 || pair[1] > 0.0)
-        .map(move |(i, pair)| {
-            (
-                layout.at(i as f32 / last, pair[0]),
-                layout.at((i + 1) as f32 / last, pair[1]),
-            )
+/// The line style of output `output`'s curve, by its place in the module's
+/// output list: the marks and spaces along it, empty for a solid line (H2).
+/// A face draws at most four responses, so each style means one output.
+pub(crate) fn line_style(output: usize, style: &Style) -> &[f32] {
+    let lines = &style.faces.curve.lines;
+    match output {
+        1 => &lines.dash,
+        2 => &lines.dot,
+        3 => &lines.dash_dot,
+        _ => &[],
+    }
+}
+
+/// A joined line's pieces (each with whether it is drawn) cut by `pattern`,
+/// marks and spaces in turn, along the line's length from its start. An
+/// undrawn piece still has its length, so a pattern keeps its place.
+///
+/// A piece draws as a capsule, which reaches half of `width` past each end,
+/// so a mark is shortened by `width` and shows at its own length. A mark no
+/// longer than `width` is a dot.
+pub(crate) fn cut(pieces: &[(Point, Point, bool)], pattern: &[f32], width: f32) -> Vec<(Point, Point)> {
+    let period: f32 = pattern.iter().sum();
+    // A pattern shorter than the line is wide shows no space.
+    if pattern.is_empty() || !period.is_finite() || period < width {
+        return pieces
+            .iter()
+            .filter(|(.., drawn)| *drawn)
+            .map(|&(from, to, _)| (from, to))
+            .collect();
+    }
+    // Where each mark's capsule starts and ends in one period.
+    let mut at = 0.0;
+    let marks: Vec<(f32, f32)> = pattern
+        .chunks(2)
+        .map(|pair| {
+            let (start, end) = (at, at + pair[0]);
+            at += pair.iter().sum::<f32>();
+            if pair[0] > width {
+                (start + width * 0.5, end - width * 0.5)
+            } else {
+                let middle = (start + end) * 0.5;
+                (middle, middle)
+            }
         })
+        .collect();
+    let mut out = Vec::new();
+    let mut start = 0.0;
+    for &(from, to, drawn) in pieces {
+        let delta = to - from;
+        let length = delta.x.hypot(delta.y);
+        let end = start + length;
+        if drawn && length > 0.0 {
+            let along = |at: f32| {
+                let t = (at - start) / length;
+                Point::new(from.x + delta.x * t, from.y + delta.y * t)
+            };
+            let mut base = (start / period).floor() * period;
+            while base < end {
+                for &(a, b) in &marks {
+                    let (a, b) = (base + a, base + b);
+                    if a == b {
+                        // A dot belongs to the one piece its centre is on.
+                        if start <= a && a < end {
+                            out.push((along(a), along(a)));
+                        }
+                    } else if a.max(start) < b.min(end) {
+                        out.push((along(a.max(start)), along(b.min(end))));
+                    }
+                }
+                base += period;
+            }
+        }
+        start = end;
+    }
+    out
+}
+
+/// A curve's line at `width`, cut to its output's line style.
+fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
+    cut(
+        &curve_points(layout, curve).collect::<Vec<_>>(),
+        line_style(curve.output, style),
+        width,
+    )
+}
+
+/// Each piece of a curve's line, as world points, and whether it is drawn:
+/// a piece lying along the floor is not, for the response is below the axis
+/// there, not a flat line on it.
+fn curve_points<'a>(layout: &'a FaceLayout, curve: &'a FaceCurve) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
+    let last = curve.points.len().saturating_sub(1).max(1) as f32;
+    curve.points.windows(2).enumerate().map(move |(i, pair)| {
+        (
+            layout.at(i as f32 / last, pair[0]),
+            layout.at((i + 1) as f32 / last, pair[1]),
+            pair[0] > 0.0 || pair[1] > 0.0,
+        )
+    })
 }
 
 /// The thicker line over a curve while its face has focus and it is the
 /// response the handles sit on, or while its output's row has focus or the
-/// pointer (G13): one turned capsule per piece, for the overlay.
+/// pointer (G13), in its line style (H2): one turned capsule per piece, for
+/// the overlay.
 pub(crate) fn emphasis(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
     let width = style.faces.curve.focus_width;
     let audio = style.signal(loom_style::SignalRole::Audio);
-    curve_points(layout, curve)
+    curve_pieces(layout, curve, width, style)
+        .into_iter()
         .map(|(from, to)| {
             let delta = to - from;
             let length = delta.x.hypot(delta.y) + width;

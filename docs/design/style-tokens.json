@@ -4904,6 +4904,131 @@
             "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
+      },
+      "lines": {
+        "$description": "The line styles that tell a face's responses apart (H2).",
+        "dash": {
+          "$description": "The second output's dashes.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 8, "unit": "px" },
+            "$description": "The second output's dashes.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 4, "unit": "px" },
+            "$description": "The second output's dashes.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        },
+        "dot": {
+          "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 0, "unit": "px" },
+            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 5, "unit": "px" },
+            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        },
+        "dash_dot": {
+          "$description": "The fourth output's dash and dot.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 8, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 3, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "2": {
+            "$type": "dimension",
+            "$value": { "value": 2, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "3": {
+            "$type": "dimension",
+            "$value": { "value": 3, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        }
+      }
+    },
+    "legend": {
+      "$description": "The legend under a face with more than one response (H3).",
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "A row's height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "sample": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The length of a slot's sample of its output's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the sample and the name.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "cutoff_line": {
@@ -5235,7 +5360,7 @@
       },
       "inner": {
         "$type": "number",
-        "$value": 0.69,
+        "$value": 0.6,
         "$description": "The inner ring's radius as a share of the outer's: layout.",
         "$extensions": {
           "org.loomdsp": {
