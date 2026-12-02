@@ -142,7 +142,7 @@ Exit criteria:
 - [ ] The response curve face passes every criterion of [module faces](../design/module-faces.md#acceptance-criteria), and so do the number line and phase ring (one manual check left: S with a screen reader, in [#643](https://github.com/brylie/LoomDSP/issues/643)).
 - [ ] Reduced motion follows the system's setting, Preferences offers Follow system, On, and Off, and with it on nothing on the canvas sweeps, scrolls, or flashes: the faces built and the marks that follow modulation step, trigger lights hold for 250 ms, and the scope, the Level Meter's level history, the XY Scope, and the Spectrum widget and face show still snapshots labelled with their age (NFR-UX-09).
 - [x] The chrome reads the style definition and #495's Part 3 is done: spacing and radius tokens, the severity colours and the right column's width as tokens, a minimum window size at which the whole toolbar fits with Panic in it, the Envelope light beside what it reports, and one modulation button per module in the inspector ([#948](https://github.com/brylie/LoomDSP/issues/948)).
-- [ ] The token export and the gallery run in CI, and the visual system holds the whole design system, with no part only in an ADR or a research note.
+- [x] The token export and the gallery run in CI, and the visual system holds the whole design system, with no part only in an ADR or a research note.
 - [x] The new-module issue form and CONTRIBUTING.md ask every question of the visual system's checklist for a new module, so a new module starts from its anatomy, face, traits and family, spoken line, keys, reduced-motion form, and tokens ([#949](https://github.com/brylie/LoomDSP/issues/949)).
 
 ## M3. Living systems
