@@ -73,6 +73,7 @@ pub(crate) static UNKNOWN_DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(unknown_factory),
     panel: crate::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -66,6 +66,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(3, 3, &[Widget::knob(0, 0, "time")]),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
@@ -134,6 +135,7 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
     panel: Panel::new(6, 3, &[Widget::knob(0, 0, "time"), Widget::knob(3, 0, "gain")]),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 

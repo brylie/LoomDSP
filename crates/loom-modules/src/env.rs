@@ -133,6 +133,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[FillsRole::of(&roles::ENVELOPE)],
 };
 

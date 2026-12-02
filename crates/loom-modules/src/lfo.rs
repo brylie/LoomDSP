@@ -124,6 +124,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 

@@ -30,6 +30,7 @@ static LEVEL: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

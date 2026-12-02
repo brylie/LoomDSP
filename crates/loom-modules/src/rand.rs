@@ -181,6 +181,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 
@@ -535,6 +536,7 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -744,6 +746,7 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(7, 2, &[Widget::segmented(0, 0, 7, "mode")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -140,6 +140,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

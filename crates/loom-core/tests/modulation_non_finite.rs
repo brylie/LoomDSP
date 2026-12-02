@@ -39,6 +39,7 @@ static BAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Bad { frame: 0 })),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -109,6 +110,7 @@ static WATCH: ModuleDescriptor = ModuleDescriptor {
             range: loom_core::DisplayRange::UNIT,
         },
     ],
+    data: &[],
     roles: &[],
 };
 

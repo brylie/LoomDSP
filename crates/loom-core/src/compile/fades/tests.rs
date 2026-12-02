@@ -66,6 +66,7 @@ const fn module(
         role: ModuleRole::Dsp(|_| Box::new(Silent)),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     }
 }

@@ -73,6 +73,7 @@ static ECHO: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Echo { gain: 0.0 })),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -115,6 +116,7 @@ static CALL_LENGTH: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(CallLength)),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -141,6 +143,7 @@ static NAN_AT_TEN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(NanAtTen { frame: 0 })),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -476,6 +479,7 @@ fn unit_delays_are_refused() {
         role: ModuleRole::UnitDelay,
         panel: loom_core::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let _ = Harness::new(&DELAY);
@@ -512,6 +516,7 @@ static UNDOCUMENTED: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(CallLength)),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -565,6 +570,7 @@ static SUM: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Sum(0.0))),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -729,6 +735,7 @@ macro_rules! count {
             role: ModuleRole::Dsp(|_| Box::new(Count::new($copies, $snaps, $clears))),
             panel: loom_core::Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
     };
@@ -837,6 +844,7 @@ macro_rules! phase_offset {
             }),
             panel: loom_core::Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
     };
@@ -915,6 +923,7 @@ static NO_INPUTS: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Silent)),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -973,6 +982,7 @@ macro_rules! capture {
             }),
             panel: loom_core::Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
     };
@@ -1047,6 +1057,7 @@ static PRODUCT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Product)),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -1148,6 +1159,7 @@ static WRONG_ROUTE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(WrongRouteOnCopy { second: false })),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -1482,6 +1494,7 @@ static MPE_ORDER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(MpeOrder)),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

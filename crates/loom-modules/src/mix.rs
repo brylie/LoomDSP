@@ -121,6 +121,7 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -335,6 +336,7 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -438,6 +440,7 @@ pub static JOIN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Join)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -482,6 +485,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Split)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

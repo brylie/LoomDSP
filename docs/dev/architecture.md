@@ -231,7 +231,7 @@ The tree is built only while a screen reader listens, after something it reports
 
 ## Describing a module
 
-A module is a `static` `ModuleDescriptor` plus a struct that implements `Module`. The descriptor is plain data, written with named fields. The descriptor types live in `crates/loom-core/src/descriptor.rs` and its submodules: `port.rs`, `param.rs`, `display.rs`, `panel.rs`, `format.rs` for value text, and `lint.rs` for the label and description checks. This is Clock Divide's descriptor, shortened; the full one is in `crates/loom-modules/src/logic.rs`:
+A module is a `static` `ModuleDescriptor` plus a struct that implements `Module`. The descriptor is plain data, written with named fields. The descriptor types live in `crates/loom-core/src/descriptor.rs` and its submodules: `port.rs`, `param.rs`, `display.rs`, `panel.rs`, `data.rs` for data slots ([module data](../design/module-data.md)), `format.rs` for value text, and `lint.rs` for the label and description checks. This is Clock Divide's descriptor, shortened; the full one is in `crates/loom-modules/src/logic.rs`:
 
 ```rust
 pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
@@ -271,6 +271,8 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
     panel: Panel::new(/* columns, rows, widgets */),
     displays: &[/* ... */],
+    data: &[],
+    roles: &[],
 };
 ```
 

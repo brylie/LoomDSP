@@ -68,6 +68,7 @@ pub static VOICES: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(VoiceSource { value: 0.01 })),
     panel: Panel::new(5, 5, &[Widget::number(0, 0, "voices"), Widget::knob(0, 2, "value")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -260,6 +261,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -389,6 +391,7 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
             },
         },
     ],
+    data: &[],
     roles: &[],
 };
 
@@ -540,6 +543,7 @@ macro_rules! mirror_module {
             role: ModuleRole::Dsp(|config| mirror(&$name, config)),
             panel: Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
     };

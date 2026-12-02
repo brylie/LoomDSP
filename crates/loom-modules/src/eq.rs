@@ -175,6 +175,7 @@ pub static EQ: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 

@@ -226,6 +226,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             unit: "dB",
         },
     }],
+    data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 

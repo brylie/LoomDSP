@@ -133,6 +133,7 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
     panel: Panel::new(20, 2, &[Widget::segmented(0, 0, 20, "mode")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -356,6 +357,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Split { first: 1 })),
     panel: Panel::new(5, 2, &[Widget::number(0, 0, "first")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -497,6 +499,7 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
         &[Widget::segmented(0, 0, 12, "mode"), Widget::knob(0, 2, "amount")],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -833,6 +836,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

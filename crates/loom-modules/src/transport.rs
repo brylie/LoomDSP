@@ -194,6 +194,7 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
         },
     ],
+    data: &[],
     roles: &[],
 };
 

@@ -36,6 +36,7 @@ pub static UNIT_DELAY: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -61,6 +62,7 @@ pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::AudioOutput,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -145,6 +147,7 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         kind: loom_core::DisplayKind::Level,
         range: loom_core::DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

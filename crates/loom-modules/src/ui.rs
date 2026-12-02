@@ -75,6 +75,7 @@ pub static BUTTON: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Button::default())),
     panel: Panel::new(6, 3, &[Widget::button(0, 0, "on", "hold", "mode").captioned("Gate")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -165,6 +166,7 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

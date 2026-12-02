@@ -93,6 +93,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -254,6 +255,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         &[Widget::segmented(0, 0, 7, "mode"), Widget::knob(2, 2, "hysteresis")],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -374,6 +376,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         &[Widget::segmented(0, 0, 6, "op"), Widget::toggle(6, 0, "invert")],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -485,6 +488,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

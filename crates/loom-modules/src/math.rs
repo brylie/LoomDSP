@@ -112,6 +112,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -233,6 +234,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(3, 3, &[Widget::knob(0, 0, "gain")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -328,6 +330,7 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
         &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SUB_FACE)],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -425,6 +428,7 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
             range: COUNT_RANGE,
         },
     ],
+    data: &[],
     roles: &[],
 };
 
@@ -570,6 +574,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -685,6 +690,7 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -815,6 +821,7 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

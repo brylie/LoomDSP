@@ -161,6 +161,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
@@ -391,6 +392,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
@@ -613,6 +615,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole::of(&roles::FILTER)],
 };
 
@@ -869,6 +872,7 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

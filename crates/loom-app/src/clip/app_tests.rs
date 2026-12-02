@@ -376,6 +376,7 @@ static TWO_METERS: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -72,6 +72,7 @@ pub static METER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -185,6 +186,7 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -270,6 +272,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Meter)),
     panel: Panel::new(9, 5, &[Widget::face(0, 0, 9, 5, &SPECTRUM_FACE)]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -366,5 +369,6 @@ pub static SCOPE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
