@@ -560,3 +560,53 @@ fn a_handle_at_reduced_takes_no_press() {
     assert_eq!(canvas.steps(&state).of(1), Detail::Reduced);
     assert_eq!(canvas.hit(&state, centre), Hit::Module(1), "at Reduced");
 }
+
+/// Names that would overlap stack as a legend, and each gets a backing in
+/// the well's colour, painted before its text, so no name lies on a curve
+/// (module-faces.md, SVF's responses; SC 1.4.3).
+#[test]
+fn a_legend_name_has_a_backing_in_the_well_colour() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let curve = |name: &str, x: f32| crate::face::FaceCurve {
+        name: name.into(),
+        output: 0,
+        points: vec![0.5; 9],
+        label: [x, 0.5],
+    };
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                curves: vec![curve("Lowpass", 0.5), curve("Bandpass", 0.52)],
+                handles: vec![MIDDLE],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let state = CanvasInput::default();
+    let mut recorder = Recorder::default();
+    canvas.paint_tile_text_for_tests(
+        &state,
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut recorder,
+    );
+    let well = DARK.surfaces.face_well;
+    let painted = &recorder.painted;
+    for name in ["Lowpass", "Bandpass"] {
+        let text = painted
+            .iter()
+            .position(|p| matches!(p, Painted::Text { text, .. } if text == name))
+            .expect(name);
+        assert!(
+            matches!(&painted[text - 1], Painted::Quad(quad) if quad.fill == well),
+            "{name} has its backing just before it"
+        );
+    }
+}

@@ -209,6 +209,10 @@ fn square(centre: Point, side: f32) -> Rect {
     )
 }
 
+/// The room round a legend name's backing, which keeps a curve's stroke
+/// clear of its text: layout.
+pub const LEGEND_PAD: f32 = DARK.faces.focus_inset;
+
 /// The height of a line of a face's text, as a share of its size.
 pub const LINE_HEIGHT: f32 = 1.2;
 
@@ -391,6 +395,18 @@ pub(crate) fn build(
             Color::TRANSPARENT,
             0.0,
         ));
+        // A line in the full colour at each end: the band's reach is a mark
+        // at 3:1 on the well, where the fill alone is not.
+        let edge = style.faces.band_edge;
+        for x in [from, to] {
+            shapes.push(Shape::new(
+                Rect::new(Point::new(x - edge * 0.5, plot.y), Size::new(edge, plot.height)),
+                0.0,
+                style.roles.assignment,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
     }
     for x in octave_lines().filter(|_| full) {
         let at = layout.at(x, 0.0);

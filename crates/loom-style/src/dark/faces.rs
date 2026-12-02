@@ -24,6 +24,7 @@ pub(crate) const FACES: Faces = Faces {
         dash: [3.0, 3.0],
     },
     band_alpha: 0.22,
+    band_edge: 1.5,
     grid: hex(0x2E333B),
     grid_width: 1.0,
     now: hex(0xEEF0F2),

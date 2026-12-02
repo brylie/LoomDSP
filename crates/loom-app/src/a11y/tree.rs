@@ -182,6 +182,19 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
     }
 }
 
+/// The handle the face's axis `axis` belongs to, counting axes across the
+/// handles in order.
+pub(crate) fn face_handle_of_axis(kind: &WidgetViewKind, axis: usize) -> Option<usize> {
+    let WidgetViewKind::Face(face) = kind else {
+        return None;
+    };
+    let mut seen = 0;
+    face.handles.iter().position(|handle| {
+        seen += handle.axes.len();
+        axis < seen
+    })
+}
+
 /// The axes of a face's handles, in order, each with its knob twin.
 pub(crate) fn face_axes(kind: &WidgetViewKind) -> Vec<&loom_canvas::AxisView> {
     match kind {

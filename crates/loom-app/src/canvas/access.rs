@@ -150,9 +150,15 @@ pub(crate) fn canvas_nodes(
             }
             let Some(detail) = detail else { continue };
             for piece in pieces(&detail.kind) {
-                let piece_rect = widget
-                    .bounds
-                    .and_then(|rect| piece_bounds(widget, detail, piece, rect))
+                // A handle's axis is where its handle is: its target.
+                let handle_rect = match piece {
+                    Piece::Axis(n) => crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
+                        .and_then(|h| widget.handles.get(h))
+                        .copied(),
+                    _ => None,
+                };
+                let piece_rect = handle_rect
+                    .or_else(|| widget.bounds.and_then(|rect| piece_bounds(widget, detail, piece, rect)))
                     .map_or(bounds, window);
                 // A handle's axis is a slider named "Cutoff handle", with
                 // its twin's value, range, and step, so what it says and

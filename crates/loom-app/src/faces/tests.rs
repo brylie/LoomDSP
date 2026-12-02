@@ -488,3 +488,23 @@ fn every_built_in_face_has_room_for_its_readouts() {
         );
     }
 }
+
+/// A handle axis's slider node lies at its handle: its bounds are the
+/// handle's target, inside the face, not the face's whole area
+/// (module-faces.md, Its accessibility nodes).
+#[test]
+fn a_sliders_bounds_are_its_handles_target() {
+    let mut ui = Ui::open("subtractive.ron");
+    let face_id = tile_id(SVF_TILE).with("face");
+    let tree = ui.a11y_tree();
+    let face = tree.node_by_id(&face_id).bounds().expect("the face's bounds");
+    let slider = tree
+        .node_by_id(&face_id.clone().with("cutoff"))
+        .bounds()
+        .expect("the slider's bounds");
+    assert!(slider.width() < face.width() / 2.0, "{slider:?} in {face:?}");
+    assert!(slider.x0 >= face.x0 && slider.x1 <= face.x1 && slider.y0 >= face.y0 && slider.y1 <= face.y1);
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == SVF_TILE).unwrap();
+    assert_eq!(tile.widgets[0].handles.len(), 1, "one handle's target in the snapshot");
+}

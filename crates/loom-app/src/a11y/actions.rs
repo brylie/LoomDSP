@@ -235,14 +235,7 @@ pub(crate) fn focus_handle(ids: &WidgetIds, id: &UiId) -> Option<usize> {
     let Piece::Axis(n) = piece else {
         return None;
     };
-    let WidgetViewKind::Face(face) = &ids.detail(module, index)?.kind else {
-        return None;
-    };
-    let mut seen = 0;
-    face.handles.iter().position(|handle| {
-        seen += handle.axes.len();
-        n < seen
-    })
+    super::tree::face_handle_of_axis(&ids.detail(module, index)?.kind, n)
 }
 
 /// A range handle's new position: `sent`, stopped at the other handle. The

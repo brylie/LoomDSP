@@ -27,6 +27,10 @@ crate::group! {
         /// The opacity of the pink band that shows how far inputs and
         /// assignments move a frequency now (G11).
         band_alpha: Ratio,
+        /// The width of the line at each end of the band, in the full
+        /// assignment colour, which makes the band's reach a mark of 3:1 or
+        /// more on the well where its fill alone is not.
+        band_edge: Stroke,
         /// The octave grid: decoration (G12).
         grid: Colour,
         /// The grid's line width.

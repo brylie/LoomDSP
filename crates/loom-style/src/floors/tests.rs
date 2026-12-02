@@ -200,6 +200,17 @@ fn a_face_size_holds_its_floor() {
     );
 }
 
+/// A face's band ends in a line of the full assignment colour, a mark at
+/// 3:1 or more on the face's well, where the band's fill at its opacity is
+/// not (module-faces.md, The band).
+#[test]
+fn a_bands_edge_is_a_mark_on_the_well() {
+    let ratio = crate::measure::contrast_ratio(DARK.roles.assignment, DARK.surfaces.face_well);
+    assert!(ratio >= 3.0, "{ratio}");
+    // The edge is a Stroke, so the mark width floor holds it at 1.5 px.
+    assert!(mark_width(&DARK).iter().all(|broken| !broken.contains("band_edge")));
+}
+
 /// A port label at rest reads on the tile: the board's `#C5CBD3`, 8.3:1.
 #[test]
 fn a_port_label_reads_on_the_tile() {
