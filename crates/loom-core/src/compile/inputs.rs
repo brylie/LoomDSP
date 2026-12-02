@@ -262,6 +262,24 @@ impl Inputs {
         }
     }
 
+    /// One buffer for each transport phase a probe names, beside those an
+    /// unconnected input reads, so the engine fills it and the probe reads
+    /// it (telemetry.md, How it works, step 3).
+    pub(super) fn keep_probed(
+        &mut self,
+        targets: impl Iterator<Item = crate::telemetry::ProbeTarget>,
+        buffers: &mut Buffers,
+    ) {
+        for target in targets {
+            let key = match target {
+                crate::telemetry::ProbeTarget::BarPhase => DefaultKey::BarPhase,
+                crate::telemetry::ProbeTarget::BeatPhase => DefaultKey::BeatPhase,
+                crate::telemetry::ProbeTarget::Output(_) => continue,
+            };
+            self.defaults.entry(key).or_insert_with(|| buffers.add());
+        }
+    }
+
     /// Step 6: one buffer per distinct default that an unconnected input
     /// reads. Only DSP modules read their inputs through pointers.
     fn add_defaults(&mut self, layout: &Layout, live: &[bool], buffers: &mut Buffers) {

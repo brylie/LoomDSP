@@ -105,7 +105,7 @@ fn followers(count: u32) -> Graph {
 
 /// A probe on output 0 of each module in `modules`, so they count as
 /// shown and are scheduled.
-fn probes_on(modules: impl IntoIterator<Item = u32>) -> BTreeMap<ProbeId, (OutputRef, ProbeKind)> {
+fn probes_on(modules: impl IntoIterator<Item = u32>) -> BTreeMap<ProbeId, (ProbeTarget, ProbeKind)> {
     modules
         .into_iter()
         .map(|m| {
@@ -113,7 +113,7 @@ fn probes_on(modules: impl IntoIterator<Item = u32>) -> BTreeMap<ProbeId, (Outpu
                 module: ModuleId(m),
                 port: 0,
             };
-            (ProbeId(m), (from, ProbeKind::Meter))
+            (ProbeId(m), (from.into(), ProbeKind::Meter))
         })
         .collect()
 }

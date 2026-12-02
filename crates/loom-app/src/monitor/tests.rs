@@ -74,6 +74,7 @@ fn right_meter_changes_are_visible() {
         peak: 0.0,
         rms: 0.0,
         right: Some((0.5, 0.5)),
+        last: 0.0,
     };
     levels.update(&[reading], now);
     let level = levels.get(probe).unwrap();
@@ -429,6 +430,7 @@ fn activity_turns_on_at_once_and_off_after_two_quiet_reads() {
             peak,
             rms: peak / 11.3,
             right: None,
+            last: 0.0,
         };
         let now = start + Duration::from_millis(u64::from(ms));
         let update = watcher.take(&watch, &[reading], [], 48_000.0, now);
@@ -454,6 +456,7 @@ fn activity_turns_on_at_once_and_off_after_two_quiet_reads() {
         peak: 0.000_05,
         rms: 0.0,
         right: None,
+        last: 0.0,
     };
     assert!(watcher.take(&watch, &[quiet], [], 48_000.0, start).is_empty());
 }
@@ -470,6 +473,7 @@ fn only_drawn_meters_are_sent() {
         peak: 0.5,
         rms: 0.3,
         right: None,
+        last: 0.0,
     };
     let watch = WatchList {
         meters: HashSet::from([ProbeId(1)]),
@@ -492,6 +496,7 @@ fn reading(probe: ProbeId, frame: u64, rms: f32) -> MeterReading {
         peak: rms,
         rms,
         right: None,
+        last: 0.0,
     }
 }
 

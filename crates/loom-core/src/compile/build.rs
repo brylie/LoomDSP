@@ -82,7 +82,7 @@ impl<'l, 'a> Builder<'l, 'a> {
     /// fades start fresh in it.
     pub(super) fn finish(
         mut self,
-        probes: &BTreeMap<ProbeId, (OutputRef, ProbeKind)>,
+        probes: &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>,
         pairs: &BTreeMap<ProbeId, (PairProbe, bool)>,
         midi_synced: &BTreeMap<MidiMappingId, u32>,
     ) -> (Schedule, usize) {
@@ -729,18 +729,26 @@ impl<'l, 'a> Builder<'l, 'a> {
         outputs
     }
 
-    /// The probes on outputs that exist.
-    fn probes(&self, probes: &BTreeMap<ProbeId, (OutputRef, ProbeKind)>) -> Vec<ProbeOp> {
+    /// The probes on outputs that exist, and on the transport's phases,
+    /// whose buffers `Inputs::keep_probed` kept.
+    fn probes(&self, probes: &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>) -> Vec<ProbeOp> {
         let layout = self.layout;
         probes
             .iter()
-            .filter_map(|(&id, &(from, kind))| {
-                let v = *layout.index_of.get(&from.module)?;
-                let buffer = *layout.out_buf.get(v)?.get(from.port)?;
+            .filter_map(|(&id, &(target, kind))| {
+                let (buffer, right) = match target {
+                    ProbeTarget::Output(from) => {
+                        let v = *layout.index_of.get(&from.module)?;
+                        let buffer = *layout.out_buf.get(v)?.get(from.port)?;
+                        (buffer, layout.right_buf[v][from.port])
+                    }
+                    ProbeTarget::BarPhase => (*self.inputs.defaults.get(&DefaultKey::BarPhase)?, None),
+                    ProbeTarget::BeatPhase => (*self.inputs.defaults.get(&DefaultKey::BeatPhase)?, None),
+                };
                 Some(ProbeOp {
                     id,
                     buffer: self.ptr(buffer) as *const f32,
-                    right: layout.right_buf[v][from.port].map(|buffer| self.ptr(buffer) as *const f32),
+                    right: right.map(|buffer| self.ptr(buffer) as *const f32),
                     kind,
                 })
             })

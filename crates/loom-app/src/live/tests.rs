@@ -174,6 +174,7 @@ fn reading(probe: u32, frames: u32, peak: f32, rms: f32) -> MeterReading {
         peak,
         rms,
         right: None,
+        last: 0.0,
     }
 }
 

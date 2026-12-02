@@ -419,6 +419,7 @@ fn two_meters_on_one_output_keep_their_own_clips() {
         peak: 2.0,
         rms: 0.5,
         right: None,
+        last: 0.0,
     };
     peaks.note(&watch.peak_resets, &[clip]);
     let on_its_way = peaks.news();

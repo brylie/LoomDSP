@@ -13,12 +13,12 @@ fn port(module: u32) -> OutputRef {
 #[test]
 fn removing_a_module_removes_only_its_probes() {
     let mut probes = Probes::new();
-    let first = probes.add(port(1), ProbeKind::Meter);
-    let second = probes.add(port(2), ProbeKind::Meter);
+    let first = probes.add(port(1).into(), ProbeKind::Meter);
+    let second = probes.add(port(2).into(), ProbeKind::Meter);
     assert!(second.0 > first.0);
     probes.remove_on(ModuleId(1));
     assert_eq!(probes.get(first), None);
-    assert_eq!(probes.get(second), Some((port(2), ProbeKind::Meter)));
+    assert_eq!(probes.get(second), Some((port(2).into(), ProbeKind::Meter)));
     assert_eq!(probes.iter().count(), 1);
     assert_eq!(probes.remove(first), None, "already gone");
     assert!(probes.remove(second).is_some());

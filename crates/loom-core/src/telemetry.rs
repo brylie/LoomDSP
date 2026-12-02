@@ -37,6 +37,38 @@ impl fmt::Display for ProbeId {
     }
 }
 
+/// What a probe watches: an output port, or one of the transport's two
+/// phases, which no output carries but every unpatched phase input reads
+/// (telemetry.md, How it works, step 3; module-faces.md, A probe on the
+/// transport's phases). While a probe names a transport phase, the compiler
+/// keeps that phase's buffer, so the engine fills it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ProbeTarget {
+    /// An output port.
+    Output(OutputRef),
+    /// The transport's bar phase: 0 to 1 once per bar.
+    BarPhase,
+    /// The transport's beat phase: 0 to 1 once per quarter-note beat.
+    BeatPhase,
+}
+
+impl ProbeTarget {
+    /// The output it watches, if it watches one.
+    pub fn output(self) -> Option<OutputRef> {
+        match self {
+            Self::Output(output) => Some(output),
+            Self::BarPhase | Self::BeatPhase => None,
+        }
+    }
+}
+
+impl From<OutputRef> for ProbeTarget {
+    /// Watches an output port.
+    fn from(output: OutputRef) -> Self {
+        Self::Output(output)
+    }
+}
+
 /// What a probe sends back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProbeKind {
@@ -76,6 +108,10 @@ pub struct MeterReading {
     pub rms: f32,
     /// Peak and RMS of the right channel, when the port is stereo.
     pub right: Option<(f32, f32)>,
+    /// The block's last sample, signed, as it is in the buffer: voice 1, or
+    /// the left side of a stereo port. A face places a dot or a hand at it
+    /// with no scope probe (module-faces.md, The probe's reading).
+    pub last: f32,
 }
 
 /// Consecutive samples from one probed port.

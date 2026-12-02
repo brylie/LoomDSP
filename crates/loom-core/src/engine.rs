@@ -1010,6 +1010,8 @@ impl Engine {
                     peak,
                     rms,
                     right: right.map(measure),
+                    // One sample copied from the buffer: no allocation.
+                    last: samples.last().copied().unwrap_or(0.0),
                 };
                 if self.telemetry.meters.push(reading).is_err() {
                     self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);

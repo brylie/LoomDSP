@@ -41,7 +41,7 @@ use crate::midi_map::{MidiMapOp, MidiMappingId};
 use crate::module::RightPtr;
 use crate::names::ModuleNames;
 use crate::signal::SignalType;
-use crate::telemetry::{PairProbe, ProbeId, ProbeKind};
+use crate::telemetry::{PairProbe, ProbeId, ProbeKind, ProbeTarget};
 use crate::width::{self, Width, Widths};
 use loom_rt::Smoothed;
 use std::collections::{BTreeMap, BTreeSet};
@@ -326,7 +326,7 @@ impl<'a> Layout<'a> {
 #[cfg(test)]
 pub(crate) fn compile(
     graph: &Graph,
-    probes: &BTreeMap<ProbeId, (OutputRef, ProbeKind)>,
+    probes: &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>,
     pairs: &BTreeMap<ProbeId, PairProbe>,
     midi_synced: &BTreeMap<MidiMappingId, u32>,
     sample_rate: f32,
@@ -345,7 +345,7 @@ pub(crate) fn compile(
 /// What the engine reports on besides the audio: probes, pairs, and the
 /// MIDI mappings with their synced values.
 pub(crate) type Watched<'a> = (
-    &'a BTreeMap<ProbeId, (OutputRef, ProbeKind)>,
+    &'a BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>,
     &'a BTreeMap<ProbeId, PairProbe>,
     &'a BTreeMap<MidiMappingId, u32>,
 );
@@ -389,7 +389,8 @@ pub(crate) fn compile_with_fades(
     // A pair keeps its modules scheduled, as any probe does.
     let probed: BTreeSet<ModuleId> = probes
         .values()
-        .map(|(from, _)| from.module)
+        .filter_map(|(target, _)| target.output())
+        .map(|from| from.module)
         .chain(pairs.values().flat_map(|pair| [pair.x.module, pair.y.module]))
         .collect();
     let pairs: BTreeMap<ProbeId, (PairProbe, bool)> = pairs
@@ -407,7 +408,9 @@ pub(crate) fn compile_with_fades(
     // 3 and 4. Steps, and the delays that break feedback loops.
     let mut plan = Plan::new(&layout, &compiled, &sccs, &self_loop, &live, &mut buffers);
     // 5 and 6. Fills, downmixes, and defaults.
-    let inputs = Inputs::new(&layout, &compiled, &plan, &live, &fade_plan, &mut buffers);
+    let mut inputs = Inputs::new(&layout, &compiled, &plan, &live, &fade_plan, &mut buffers);
+    // A probe on a transport phase keeps its buffer, so the engine fills it.
+    inputs.keep_probed(probes.values().map(|&(target, _)| target), &mut buffers);
 
     let mut report = CompileReport {
         modules: layout.ids.len(),

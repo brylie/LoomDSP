@@ -36,6 +36,33 @@ fn renders_are_bit_identical_across_runs() {
     }
 }
 
+/// Probes never change the sound (telemetry.md, rules 6 and 7): a patch
+/// renders bit-identical with no probe and with a meter and scope probe on
+/// every output and on the transport's bar and beat phases, which a face
+/// adds (module-faces.md, The probe's reading).
+#[test]
+fn probes_leave_the_output_bit_identical() {
+    for patch in ["subtractive.ron", "modulation.ron", "polysynth.ron"] {
+        let plain = render(&mut load(patch), 24_000, 256, &one_note());
+        let mut parts = load(patch);
+        let outputs: Vec<OutputRef> = parts
+            .controller
+            .graph()
+            .nodes()
+            .flat_map(|(module, node)| (0..node.descriptor.outputs.len()).map(move |port| OutputRef { module, port }))
+            .collect();
+        for output in outputs {
+            parts.controller.add_probe(output, ProbeKind::MeterAndScope).unwrap();
+        }
+        for target in [loom_core::ProbeTarget::BarPhase, loom_core::ProbeTarget::BeatPhase] {
+            parts.controller.add_probe(target, ProbeKind::Meter).unwrap();
+        }
+        parts.controller.commit().unwrap();
+        let probed = render(&mut parts, 24_000, 256, &one_note());
+        assert_eq!(plain, probed, "{patch}");
+    }
+}
+
 #[test]
 fn output_does_not_depend_on_host_buffer_size() {
     // FR-GRAPH-04 and the M1 exit criterion: feedback sounds the same at
@@ -381,7 +408,7 @@ fn removing_a_probe_or_its_module_stops_telemetry() {
     let b = c.add_probe(env, ProbeKind::Meter).unwrap();
     assert!(c.has_uncommitted_changes(), "probes take effect at commit");
     c.commit().unwrap();
-    assert_eq!(c.probe(a), Some((sine, ProbeKind::Meter)));
+    assert_eq!(c.probe(a), Some((sine.into(), ProbeKind::Meter)));
     render(&mut parts, 128, 128, &[]);
     let probes: Vec<_> = parts.telemetry.meters().map(|m| m.probe).collect();
     assert_eq!(probes, vec![a, b]);

@@ -1,6 +1,8 @@
 //! NFR-RT-06 for the transport: filling transport buffers, reading
-//! `ProcessContext::transport`, and applying transport changes never
-//! allocate or free on the audio thread.
+//! `ProcessContext::transport`, applying transport changes, and sending
+//! meter readings (with their last sample) from probes on outputs and on
+//! the transport's bar and beat phases never allocate or free on the audio
+//! thread.
 //!
 //! This test binary installs an allocator that aborts if any allocation or
 //! deallocation happens inside `assert_no_alloc`. The check is active in
@@ -14,7 +16,7 @@ mod common;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
 use common::*;
-use loom_core::{ProbeKind, TimeSignature};
+use loom_core::{ProbeKind, ProbeTarget, TimeSignature};
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;
@@ -25,7 +27,20 @@ fn transport_never_allocates_on_the_audio_thread() {
     let mut left = vec![0.0; 1024];
     let mut right = vec![0.0; 1024];
     let mut followers = Vec::new();
+    let mut phases = Vec::new();
     for i in 0..300usize {
+        // Probes on the transport's phases come and go, so the compiler
+        // keeps and drops their buffers.
+        if i % 13 == 0 {
+            for target in [ProbeTarget::BarPhase, ProbeTarget::BeatPhase] {
+                phases.push(parts.controller.add_probe(target, ProbeKind::Meter).unwrap());
+            }
+        }
+        if i % 17 == 0 {
+            for probe in phases.drain(..) {
+                parts.controller.remove_probe(probe).unwrap();
+            }
+        }
         // Control thread: allocation allowed here.
         if i % 7 == 0 {
             let id = parts.controller.add_module("test.follower").unwrap();
