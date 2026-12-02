@@ -142,30 +142,43 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 }
 
 /// The built modules for each face match the archetype each descriptor
-/// names: the response curve on SVF, One-Pole, Ladder, EQ, Crossover, and
-/// Spectrum, and no other face yet; Spectrum's face draws its spectrum, so
-/// its panel has no Spectrum widget beside it (module-faces.md, the
-/// archetype table).
+/// names, as the spec's table of built modules lists them: the response
+/// curve on SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum, and the
+/// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
+/// Convert, Macro, and Phase Wrap and Fold (G22); Spectrum's face draws its
+/// spectrum, so its panel has no Spectrum widget beside it
+/// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
+    use loom_core::FaceKind::{NumberLine, ResponseCurve};
     let built = [
-        "loom.filter.svf",
-        "loom.filter.onepole",
-        "loom.filter.ladder",
-        "loom.eq.eq",
-        "loom.filter.crossover",
-        "loom.display.spectrum",
+        ("loom.filter.svf", ResponseCurve),
+        ("loom.filter.onepole", ResponseCurve),
+        ("loom.filter.ladder", ResponseCurve),
+        ("loom.eq.eq", ResponseCurve),
+        ("loom.filter.crossover", ResponseCurve),
+        ("loom.display.spectrum", ResponseCurve),
+        ("loom.math.add", NumberLine),
+        ("loom.math.sub", NumberLine),
+        ("loom.math.div", NumberLine),
+        ("loom.level.scale", NumberLine),
+        ("loom.level.clamp", NumberLine),
+        ("loom.math.constant", NumberLine),
+        ("loom.level.constant", NumberLine),
+        ("loom.pitch.constant", NumberLine),
+        ("loom.math.convert", NumberLine),
+        ("loom.ui.macro", NumberLine),
+        ("loom.phase.wrap", NumberLine),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();
     for d in registry.iter() {
         let Some((_, face)) = d.face() else { continue };
-        assert_eq!(face.kind, loom_core::FaceKind::ResponseCurve, "{}", d.id);
-        found.push(d.id);
+        found.push((d.id, face.kind));
     }
-    found.sort_unstable();
+    found.sort_unstable_by_key(|(id, _)| *id);
     let mut expected = built.to_vec();
-    expected.sort_unstable();
+    expected.sort_unstable_by_key(|(id, _)| *id);
     assert_eq!(found, expected);
     let spectrum = registry.get("loom.display.spectrum").expect("Spectrum");
     assert!(

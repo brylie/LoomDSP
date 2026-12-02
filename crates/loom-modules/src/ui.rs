@@ -5,9 +5,10 @@
 //! module sends the one its mode says. Spec: `docs/design/clock.md`, Button
 //! details, and `docs/design/transient-params.md`.
 
+use crate::math::{LINE_COLUMNS, LINE_ROWS, line_face};
 use loom_core::{
-    ButtonMode, Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    ButtonMode, Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_rt::Smoothed;
 
@@ -155,10 +156,26 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "value")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &MACRO_FACE),
+            Widget::knob(4, LINE_ROWS, "value"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Macro's face: its output's dot, which is the handle on its Value.
+static MACRO_FACE: FaceSpec = line_face(
+    &[Handle::along("value")],
+    LineForm::Constant {
+        output: "out",
+        value: |params, _| params.first().copied().unwrap_or(0.0),
+    },
+);
 
 /// State for `loom.ui.macro`: only the knob's glide.
 #[derive(Clone)]

@@ -1113,11 +1113,6 @@ impl ModuleDescriptor {
         {
             return Err(format!("mode `{mode}`: needs a parameter with choice names"));
         }
-        // The app keys a face's reading by its widget until #947 keys it by
-        // the read too, so a face reads one display value at most.
-        if face.reads.len() > 1 {
-            return Err("a face reads at most one display value".to_string());
-        }
         for read in face.reads {
             if self.display_index(read).is_none() {
                 return Err(format!("reads `{read}`: no such display value"));
@@ -1135,6 +1130,24 @@ impl ModuleDescriptor {
             FaceDraw::Measured { output } => {
                 if !self.outputs.iter().any(|p| p.name == output) {
                     return Err(format!("measures `{output}`: no such output"));
+                }
+            }
+            FaceDraw::NumberLine { form } => {
+                if let Some(missing) = form
+                    .inputs()
+                    .into_iter()
+                    .find(|i| !self.inputs.iter().any(|p| p.name == *i))
+                {
+                    return Err(format!("draws input `{missing}`: no such input"));
+                }
+                if !self.outputs.iter().any(|p| p.name == form.output()) {
+                    return Err(format!("draws output `{}`: no such output", form.output()));
+                }
+                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+                    return Err(format!(
+                        "handle on `{}`: a number line's handles have one axis",
+                        handle.along
+                    ));
                 }
             }
         }

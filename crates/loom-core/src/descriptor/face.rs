@@ -12,6 +12,10 @@ pub enum FaceKind {
     /// Magnitude on a log-frequency axis, with handles for the frequencies a
     /// module sets (module-faces.md, The response curve's handle).
     ResponseCurve,
+    /// An axis in the port's units, with dots for the inputs and the output,
+    /// arrows for adding, and brackets for limits (module-faces.md, the
+    /// archetypes table).
+    NumberLine,
 }
 
 impl FaceKind {
@@ -20,6 +24,7 @@ impl FaceKind {
     pub const fn words(self) -> &'static str {
         match self {
             Self::ResponseCurve => "response curve",
+            Self::NumberLine => "number line",
         }
     }
 }
@@ -82,6 +87,145 @@ impl Handle {
 /// so the face does not draw it.
 pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 
+/// What a ruler of a number line reads in, for its tick labels and its
+/// spacing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RulerUnit {
+    /// A plain number.
+    Value,
+    /// Decibels.
+    Decibels,
+    /// Pitch, 0.1 per octave, 0 at middle C (ADR-0007).
+    Pitch,
+    /// Hertz, ticked by the logarithm of the frequency.
+    Hertz,
+}
+
+/// One ruler of a number line: the values at its two ends, and its unit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ruler {
+    /// The values at the left and right ends.
+    pub range: [f32; 2],
+    /// What it reads in.
+    pub unit: RulerUnit,
+}
+
+/// A value a number line face draws from a module's parameters: a
+/// constant's output, or a conversion. Runs on the control thread when a
+/// parameter changes, never on the audio thread.
+pub type LineValue = fn(&[f32], f32) -> f32;
+
+/// The picture a number line draws, by what the module does to its values
+/// (module-faces.md, the number line rows). Every name is a port or a
+/// parameter of the module, which the registry checks.
+#[derive(Debug, Clone, Copy)]
+pub enum LineForm {
+    /// Walking: an arrow from 0 to A, then B from A's head, then the offset
+    /// parameter from B's head, to the output (Add, Subtract).
+    Walk {
+        /// The first input.
+        a: &'static str,
+        /// The second input.
+        b: &'static str,
+        /// True when B is taken away, so its arrow points back.
+        negate_b: bool,
+        /// The offset parameter, if the module adds one: an orange handle.
+        offset: Option<&'static str>,
+        /// The output.
+        output: &'static str,
+    },
+    /// A over B, with a line at zero and the module's guard and clip counts
+    /// (module-faces.md, Divide near zero).
+    Quotient {
+        /// The dividend.
+        a: &'static str,
+        /// The divisor.
+        b: &'static str,
+        /// The output.
+        output: &'static str,
+    },
+    /// An input held between two limits, drawn as brackets (Clamp).
+    Limits {
+        /// The input.
+        input: &'static str,
+        /// The output.
+        output: &'static str,
+    },
+    /// One value set by a parameter: the output's dot is the handle
+    /// (Constant, Level Constant, Pitch Constant, Macro). `value` gives the
+    /// output from the parameters, so the handle sits where the value is
+    /// set, not where the last reading was.
+    Constant {
+        /// The output.
+        output: &'static str,
+        /// The output for the parameters (the sample rate is unused).
+        value: LineValue,
+    },
+    /// Two rulers on one scale, input above and output below, with a line
+    /// from the input's dot to the output's, and the offset as an arrow on
+    /// the output ruler (Scale; module-faces.md, G26).
+    Scale {
+        /// The input.
+        input: &'static str,
+        /// The output.
+        output: &'static str,
+        /// The output for an input value, with no offset: where the offset's
+        /// arrow starts.
+        scaled: LineValue,
+    },
+    /// Two rulers in two units, input above and output below; the output
+    /// ruler is the input ruler's image under `map`, so its spacing shows
+    /// the conversion (Convert; module-faces.md, G26).
+    Convert {
+        /// The input.
+        input: &'static str,
+        /// The output.
+        output: &'static str,
+        /// The input ruler and the output ruler's unit, by the parameters.
+        rulers: fn(&[f32]) -> (Ruler, RulerUnit),
+        /// The output for an input value.
+        map: LineValue,
+    },
+    /// A value wrapped or folded into 0 to 1, on a fixed axis with the 0
+    /// to 1 zone shaded (Phase Wrap and Fold; module-faces.md, G22).
+    Wrap {
+        /// The input.
+        input: &'static str,
+        /// The output.
+        output: &'static str,
+        /// The axis's two ends: part of the picture, so a behaviour
+        /// constant.
+        axis: [f32; 2],
+    },
+}
+
+impl LineForm {
+    /// The inputs whose values it draws, in order.
+    pub fn inputs(&self) -> Vec<&'static str> {
+        match *self {
+            Self::Walk { a, b, .. } | Self::Quotient { a, b, .. } => vec![a, b],
+            Self::Limits { input, .. }
+            | Self::Scale { input, .. }
+            | Self::Convert { input, .. }
+            | Self::Wrap { input, .. } => vec![input],
+            Self::Constant { .. } => Vec::new(),
+        }
+    }
+
+    /// The output whose value it draws.
+    pub fn output(&self) -> &'static str {
+        match *self {
+            Self::Walk { output, .. }
+            | Self::Quotient { output, .. }
+            | Self::Limits { output, .. }
+            | Self::Constant { output, .. }
+            | Self::Scale { output, .. }
+            | Self::Convert { output, .. }
+            | Self::Wrap { output, .. } => output,
+        }
+    }
+}
+
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -106,6 +250,12 @@ pub enum FaceDraw {
         /// The output whose spectrum it draws.
         output: &'static str,
     },
+    /// A number line: values on an axis in the ports' units
+    /// (module-faces.md, the number line).
+    NumberLine {
+        /// What it draws.
+        form: LineForm,
+    },
 }
 
 impl PartialEq for FaceDraw {
@@ -128,6 +278,11 @@ impl PartialEq for FaceDraw {
                 },
             ) => a == b && ar == br && ae == be,
             (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
+            (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
+                std::mem::discriminant(a) == std::mem::discriminant(b)
+                    && a.inputs() == b.inputs()
+                    && a.output() == b.output()
+            }
             _ => false,
         }
     }
@@ -140,7 +295,7 @@ impl FaceSpec {
     pub const fn measured_output(&self) -> Option<&'static str> {
         match self.draws {
             FaceDraw::Measured { output } => Some(output),
-            FaceDraw::ResponseCurve { .. } => None,
+            FaceDraw::ResponseCurve { .. } | FaceDraw::NumberLine { .. } => None,
         }
     }
 
@@ -149,7 +304,7 @@ impl FaceSpec {
     pub const fn responses(&self) -> &'static [&'static str] {
         match self.draws {
             FaceDraw::ResponseCurve { responses, .. } => responses,
-            FaceDraw::Measured { .. } => &[],
+            FaceDraw::Measured { .. } | FaceDraw::NumberLine { .. } => &[],
         }
     }
 

@@ -9,7 +9,7 @@ mod param;
 mod port;
 
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
-pub use face::{FaceDraw, FaceKind, FaceSpec, Handle, Magnitude};
+pub use face::{FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, Ruler, RulerUnit};
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{ButtonMode, Panel, Widget, WidgetKind};

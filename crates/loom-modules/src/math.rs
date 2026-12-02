@@ -5,9 +5,29 @@
 
 use loom_core::signal::hold_finite;
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, Widget,
 };
+
+/// The grid columns a number line face takes: the tile's own minimum, so
+/// it grows no tile past it (module-faces.md, A face on a tile).
+pub(crate) const LINE_COLUMNS: u8 = 11;
+/// The grid rows of a number line with one axis.
+pub(crate) const LINE_ROWS: u8 = 3;
+/// The grid rows of a number line with two rulers, or with counts under it.
+pub(crate) const TWO_LINE_ROWS: u8 = 4;
+
+/// A number line face's spec: no mode and no read, by default.
+pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::NumberLine,
+        handles,
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::NumberLine { form },
+    }
+}
 use loom_rt::Smoothed;
 
 /// The control ranges of the wide math parameters: Add `offset`, Multiply
@@ -83,10 +103,30 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
             offset: Smoothed::new(0.0, config.sample_rate, ADD.params[Add::OFFSET].options.smooth_seconds),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "offset")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &ADD_FACE),
+            Widget::knob(4, LINE_ROWS, "offset"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Add's face: walking from 0 along A, then B, then the offset, which is
+/// its handle (module-faces.md, the number line).
+static ADD_FACE: FaceSpec = line_face(
+    &[Handle::along("offset")],
+    LineForm::Walk {
+        a: "a",
+        b: "b",
+        negate_b: false,
+        offset: Some("offset"),
+        output: "out",
+    },
+);
 
 #[derive(Clone)]
 struct Add {
@@ -282,10 +322,27 @@ pub static SUB: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Sub)),
-    panel: Panel::new(2, 2, &[]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &SUB_FACE)],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Subtract's face: A, then B walked back, to the output. It has no
+/// parameter, so no handle.
+static SUB_FACE: FaceSpec = line_face(
+    &[],
+    LineForm::Walk {
+        a: "a",
+        b: "b",
+        negate_b: true,
+        offset: None,
+        output: "out",
+    },
+);
 
 /// Stateless: each output sample depends only on the inputs at that sample.
 struct Sub;
@@ -346,29 +403,120 @@ pub static DIV: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::PerChannel,
     }],
     params: &[],
-    role: ModuleRole::Dsp(|_| Box::new(Div)),
-    panel: Panel::new(2, 2, &[]),
-    displays: &[],
+    role: ModuleRole::Dsp(|_| Box::<Div>::default()),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        TWO_LINE_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &DIV_FACE)],
+    ),
+    displays: &[
+        DisplaySpec {
+            name: "guards",
+            label: "Guards",
+            description: "How many times B came within 1e-9 of zero, so the output was 0.",
+            kind: DisplayKind::Level,
+            range: COUNT_RANGE,
+        },
+        DisplaySpec {
+            name: "clips",
+            label: "Clips",
+            description: "How many times a result was too large and was held at the largest value.",
+            kind: DisplayKind::Level,
+            range: COUNT_RANGE,
+        },
+    ],
     roles: &[],
 };
 
-/// Stateless, so a NaN or infinity on an input cannot stay in the module.
-struct Div;
+/// Divide's face: A, B, and the output on one axis, a line at zero, and
+/// its two counts (module-faces.md, Divide near zero).
+static DIV_FACE: FaceSpec = FaceSpec {
+    reads: &["guards", "clips"],
+    ..line_face(
+        &[],
+        LineForm::Quotient {
+            a: "a",
+            b: "b",
+            output: "out",
+        },
+    )
+};
+
+/// The most a count of Divide's reaches: an `f32` display value holds every
+/// whole number up to it exactly (module-faces.md, How the counts are kept).
+pub const COUNT_CAP: u32 = 9_999_999;
+
+/// A count's display range: from 0 to the cap, as a whole number.
+const COUNT_RANGE: DisplayRange = DisplayRange {
+    min: 0.0,
+    max: COUNT_CAP as f32,
+    unit: "",
+    format: loom_core::DisplayFormat::Number { decimals: 0 },
+};
+
+/// Divide's state: its two counts, and whether the last sample was inside
+/// the guard or clipping, so each event counts once (module-faces.md,
+/// Divide near zero). A NaN or infinity on an input never stays in it.
+#[derive(Clone, Default)]
+struct Div {
+    /// Times B came within the guard.
+    guards: u32,
+    /// Times a result started to clip.
+    clips: u32,
+    /// True when B was within the guard on the last sample.
+    guarding: bool,
+    /// True when the last sample's result was held at the largest value.
+    clipping: bool,
+}
+
+impl Div {
+    /// The index of `guards` among the display values.
+    const GUARDS: usize = 0;
+    /// The index of `clips` among the display values.
+    const CLIPS: usize = 1;
+}
 
 impl Module for Div {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let ([a, b], [out]) = io.split::<2, 1>();
         for ((out, &a), &b) in out.iter_mut().zip(a).zip(b) {
-            *out = if b.abs() <= DIVISOR_FLOOR {
+            let guarding = b.abs() <= DIVISOR_FLOOR;
+            let mut clipping = false;
+            *out = if guarding {
                 0.0
             } else if a.is_finite() {
                 // A huge value over a small one overflows. Give the largest
                 // finite value, not infinity. Nothing smaller changes.
-                hold_finite(a / b)
+                let quotient = a / b;
+                clipping = !quotient.is_finite();
+                hold_finite(quotient)
             } else {
                 a / b
             };
+            // An event counts once, when it starts.
+            if guarding && !self.guarding {
+                self.guards = (self.guards + 1).min(COUNT_CAP);
+            }
+            if clipping && !self.clipping {
+                self.clips = (self.clips + 1).min(COUNT_CAP);
+            }
+            (self.guarding, self.clipping) = (guarding, clipping);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[Self::GUARDS] = self.guards as f32;
+        values[Self::CLIPS] = self.clips as f32;
+    }
+
+    /// Clears the counts, as a new engine starts them.
+    fn reset(&mut self) {
+        *self = Self::default();
     }
 }
 
@@ -411,10 +559,26 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "value")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CONSTANT_FACE),
+            Widget::knob(4, LINE_ROWS, "value"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Constant's face: its output's dot, which is the handle on its Value.
+static CONSTANT_FACE: FaceSpec = line_face(
+    &[Handle::along("value")],
+    LineForm::Constant {
+        output: "out",
+        value: |params, _| params.first().copied().unwrap_or(0.0),
+    },
+);
 
 #[derive(Clone)]
 struct Constant {
@@ -510,10 +674,69 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
     .choices(&["dB to level", "Level to dB", "Pitch to Hz", "Hz to pitch"])],
     role: ModuleRole::Dsp(|_| Box::new(Convert { mode: 0 })),
     // Four radio buttons are 3 wide and 5 tall.
-    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        TWO_LINE_ROWS + 2,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &CONVERT_FACE),
+            Widget::select(0, TWO_LINE_ROWS, "mode"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Convert's face: the input on a ruler in its mode's unit above, the
+/// output on that ruler's image below (module-faces.md, G26).
+static CONVERT_FACE: FaceSpec = FaceSpec {
+    mode: Some("mode"),
+    ..line_face(
+        &[],
+        LineForm::Convert {
+            input: "in",
+            output: "out",
+            rulers: convert_rulers,
+            map: |params, x| convert(convert_mode(params), x),
+        },
+    )
+};
+
+/// Pitch -0.5 to 0.5, the pitch port's own range, as Hz about middle C.
+const PITCH_RULER_HZ: [f32; 2] = [8.175_799, 8_372.018];
+
+/// Convert's mode from its parameters.
+fn convert_mode(params: &[f32]) -> u8 {
+    params
+        .get(Convert::MODE)
+        .map_or(0, |mode| mode.round().clamp(0.0, 3.0) as u8)
+}
+
+/// Each mode's input ruler, and the unit of the output ruler that is its
+/// image: behaviour constants of the face, since the ports' ranges say
+/// nothing of the units (navigator, #947 plan, question 2). The level
+/// ruler runs 0 to 1, and so the dB ruler -60 to 0 dB (question 13).
+fn convert_rulers(params: &[f32]) -> (Ruler, RulerUnit) {
+    let (range, unit, out) = match convert_mode(params) {
+        0 => ([-60.0, 0.0], RulerUnit::Decibels, RulerUnit::Value),
+        1 => ([0.001, 1.0], RulerUnit::Value, RulerUnit::Decibels),
+        2 => ([-0.5, 0.5], RulerUnit::Pitch, RulerUnit::Hertz),
+        _ => (PITCH_RULER_HZ, RulerUnit::Hertz, RulerUnit::Pitch),
+    };
+    (Ruler { range, unit }, out)
+}
+
+/// Converts one value in `mode`. Never gives infinity or NaN for a finite
+/// input. A NaN input stays NaN. The module and its face share it, so the
+/// face's output ruler is the module's own conversion.
+fn convert(mode: u8, x: f32) -> f32 {
+    match mode {
+        0 => loom_dsp::decibels::db_to_gain(x.clamp(CONVERT_FLOOR_DB, CONVERT_CEIL_DB)),
+        1 => loom_dsp::decibels::gain_to_db(x.abs()).clamp(CONVERT_FLOOR_DB, CONVERT_CEIL_DB),
+        // Not `min`: it would turn NaN into a number.
+        2 => loom_core::signal::pitch::to_hz(if x > CONVERT_CEIL_PITCH { CONVERT_CEIL_PITCH } else { x }),
+        _ => loom_core::signal::pitch::from_hz(x.clamp(CONVERT_FLOOR_HZ, CONVERT_CEIL_HZ)),
+    }
+}
 
 struct Convert {
     mode: u8,
@@ -522,16 +745,9 @@ struct Convert {
 impl Convert {
     const MODE: usize = CONVERT.param_index("mode").unwrap();
 
-    /// Converts one value in the current mode. Never gives infinity or NaN
-    /// for a finite input. A NaN input stays NaN.
+    /// Converts one value in the current mode.
     fn convert(&self, x: f32) -> f32 {
-        match self.mode {
-            0 => loom_dsp::decibels::db_to_gain(x.clamp(CONVERT_FLOOR_DB, CONVERT_CEIL_DB)),
-            1 => loom_dsp::decibels::gain_to_db(x.abs()).clamp(CONVERT_FLOOR_DB, CONVERT_CEIL_DB),
-            // Not `min`: it would turn NaN into a number.
-            2 => loom_core::signal::pitch::to_hz(if x > CONVERT_CEIL_PITCH { CONVERT_CEIL_PITCH } else { x }),
-            _ => loom_core::signal::pitch::from_hz(x.clamp(CONVERT_FLOOR_HZ, CONVERT_CEIL_HZ)),
-        }
+        convert(self.mode, x)
     }
 }
 
@@ -588,10 +804,27 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "semitones")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &PITCH_CONSTANT_FACE),
+            Widget::knob(4, LINE_ROWS, "semitones"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Pitch Constant's face: its output's dot on the pitch axis, which is the
+/// handle on its Semitones; 12 semitones are 0.1 (ADR-0007).
+static PITCH_CONSTANT_FACE: FaceSpec = line_face(
+    &[Handle::along("semitones")],
+    LineForm::Constant {
+        output: "out",
+        value: |params, _| params.first().copied().unwrap_or(0.0) / 120.0,
+    },
+);
 
 #[derive(Clone)]
 struct PitchConstant {

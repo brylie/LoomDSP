@@ -4,11 +4,13 @@
 //! ramp drive any shaper, and lets users bend time (sync, phase distortion,
 //! step indexing) before it becomes sound.
 
+use crate::math::{LINE_COLUMNS, LINE_ROWS};
 use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM};
 use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, TriggerFlag, Widget,
 };
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
@@ -234,9 +236,34 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Wrap", "Fold"])],
     role: ModuleRole::Dsp(|_| Box::new(Wrap { fold: false })),
-    panel: Panel::new(5, 2, &[Widget::segmented(0, 0, 5, "mode")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 2,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &WRAP_FACE),
+            Widget::segmented(3, LINE_ROWS, 5, "mode"),
+        ],
+    ),
     displays: &[],
     roles: &[],
+};
+
+/// Phase Wrap and Fold's face: a number line from -2 to 4 with the 0 to 1
+/// zone shaded, its input's dot and its output phase's dot inside the zone
+/// (module-faces.md, G22). The axis is the designer's board's, a
+/// behaviour constant (navigator, #947 plan, question 3).
+static WRAP_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::NumberLine,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::NumberLine {
+        form: LineForm::Wrap {
+            input: "in",
+            output: "out",
+            axis: [-2.0, 4.0],
+        },
+    },
 };
 
 struct Wrap {

@@ -2,10 +2,11 @@
 //!
 //! An amplifier makes a signal quieter or louder and never flips its sign.
 
+use crate::math::{LINE_COLUMNS, LINE_ROWS, TWO_LINE_ROWS, line_face};
 use loom_core::signal::hold_finite;
 use loom_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_rt::Smoothed;
 
@@ -194,10 +195,28 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "level")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &LEVEL_CONSTANT_FACE),
+            Widget::knob(4, LINE_ROWS, "level"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Level Constant's face: its output's dot at the linear level, which is
+/// the handle on its Level in dB. Above 0 dB the dot sits at the axis's
+/// end with an arrow (navigator, #947 plan, question 13).
+static LEVEL_CONSTANT_FACE: FaceSpec = line_face(
+    &[Handle::along("level")],
+    LineForm::Constant {
+        output: "out",
+        value: |params, _| loom_dsp::decibels::db_to_gain(params.first().copied().unwrap_or(0.0)),
+    },
+);
 
 #[derive(Clone)]
 struct ConstantLevel {
@@ -306,10 +325,27 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(6, 2, &[Widget::range(0, 0, "low", "high", "Limits")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        LINE_ROWS + 2,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &CLAMP_FACE),
+            Widget::range(2, LINE_ROWS, "low", "high", "Limits"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Clamp's face: its two limits as brackets, which are its handles, with
+/// the input's dot and the output's (module-faces.md, G25).
+static CLAMP_FACE: FaceSpec = line_face(
+    &[Handle::along("low"), Handle::along("high")],
+    LineForm::Limits {
+        input: "in",
+        output: "out",
+    },
+);
 
 /// Holds `x` between two limits, and never panics.
 ///
@@ -446,10 +482,30 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "factor"), Widget::knob(3, 0, "offset")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        TWO_LINE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, TWO_LINE_ROWS, &SCALE_FACE),
+            Widget::knob(2, TWO_LINE_ROWS, "factor"),
+            Widget::knob(6, TWO_LINE_ROWS, "offset"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Scale's face: two rulers on one scale, the input above and the output
+/// below, the offset an arrow on the output ruler, which is its handle
+/// (module-faces.md, G26). Factor stays a knob.
+static SCALE_FACE: FaceSpec = line_face(
+    &[Handle::along("offset")],
+    LineForm::Scale {
+        input: "in",
+        output: "out",
+        scaled: |params, x| x * params.first().copied().unwrap_or(1.0),
+    },
+);
 
 #[derive(Clone)]
 struct Scale {

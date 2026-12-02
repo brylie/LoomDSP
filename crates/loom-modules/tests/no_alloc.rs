@@ -1126,3 +1126,48 @@ fn deferred_midi_releases_never_allocate() {
         assert_eq!(parts.engine.held_notes(input), Some(0));
     }
 }
+
+/// Divide counting its guard events and its clips never allocates: one
+/// Divide's B sits at 0, so its guard holds, and another divides a value
+/// held at the largest `f32` by 0.5, so its result clips (module-faces.md,
+/// How the counts are kept).
+#[test]
+fn divide_counting_never_allocates() {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    // x = 10 * (x + 1) each sample: held at the largest f32 within a block.
+    let add = c.add_module("loom.math.add").unwrap();
+    let mul = c.add_module("loom.math.mul").unwrap();
+    c.set_param_named(add, "offset", 1.0).unwrap();
+    c.set_range(mul, 0, loom_core::ParamRange::new(-10.0, 10.0)).unwrap();
+    c.set_param_named(mul, "gain", 10.0).unwrap();
+    c.connect_named(add, "out", mul, "a").unwrap();
+    c.connect_named(mul, "out", add, "a").unwrap();
+    let half = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(half, "value", 0.5).unwrap();
+    let zero = c.add_module("loom.math.constant").unwrap();
+    let clipping = c.add_module("loom.math.div").unwrap();
+    c.connect_named(mul, "out", clipping, "a").unwrap();
+    c.connect_named(half, "out", clipping, "b").unwrap();
+    let guarding = c.add_module("loom.math.div").unwrap();
+    c.connect_named(half, "out", guarding, "a").unwrap();
+    c.connect_named(zero, "out", guarding, "b").unwrap();
+    for module in [clipping, guarding] {
+        c.add_probe(OutputRef { module, port: 0 }, ProbeKind::Meter).unwrap();
+    }
+    c.commit().unwrap();
+    let mut left = vec![0.0; 256];
+    let mut right = vec![0.0; 256];
+    for i in 0..40usize {
+        parts.telemetry.meters().for_each(drop);
+        let frames = [1, 77, 256][i % 3];
+        assert_no_alloc(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+    let reader = parts.controller.display_reader();
+    let count = |module, index| {
+        let source = parts.controller.display_source(module, index).unwrap();
+        reader.read(source)
+    };
+    assert_eq!(count(guarding, 0), 1.0, "one guard event");
+    assert_eq!(count(clipping, 1), 1.0, "one clip");
+}
