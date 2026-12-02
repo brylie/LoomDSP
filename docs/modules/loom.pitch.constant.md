@@ -29,8 +29,9 @@ None.
 
 ## Panel
 
-3 by 3 grid units.
+11 by 6 grid units.
 
+- Number line face, with handles on **Semitones** (`semitones`)
 - Knob: **Semitones** (`semitones`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -63,3 +64,4 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [MIDI Note](loom.midi.note.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

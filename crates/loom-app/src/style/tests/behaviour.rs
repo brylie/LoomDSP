@@ -296,4 +296,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "PASS_BAND",
         "how far a pass band may fall and still be one, where a response's name sits: measuring",
     ),
+    // #947: the faces' readings.
+    behaviour(
+        "crates/loom-app/src/monitor.rs",
+        "LAST_STEPS",
+        "how finely a probe's last sample counts as a change worth sending: measuring",
+    ),
 ];

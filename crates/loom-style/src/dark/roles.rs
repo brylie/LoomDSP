@@ -18,5 +18,6 @@ pub(crate) const ROLES: Roles = Roles {
     light_on: hex(0x7CE08A),
     light_off: hex(0x777D88),
     phase_text: hex(0xC3A6EA),
+    modulation_text: hex(0xB4C0FF),
     warning_text: hex(0xF09090),
 };

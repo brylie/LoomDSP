@@ -32,8 +32,9 @@ Adds two signals and an offset.
 
 ## Panel
 
-3 by 3 grid units.
+11 by 6 grid units.
 
+- Number line face, with handles on **Offset** (`offset`)
 - Knob: **Offset** (`offset`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -72,3 +73,4 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](loom.math.sub.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

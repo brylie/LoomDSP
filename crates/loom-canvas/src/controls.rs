@@ -161,6 +161,17 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
+    /// Each number line's live marks: its dots and arrows from probes.
+    /// The overlay draws them every frame, so a change moves no generation
+    /// and rebuilds no control (module-faces.md, Drawing).
+    line_live: HashMap<(u32, usize), crate::number_line::LineLive>,
+    /// Each phase ring's live phases, step, and lamp, for the overlay, as
+    /// for the number lines.
+    ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
+    /// Moves when a face's live words or a number line's or a ring's live
+    /// marks change: what the draw key reads for them, and the control
+    /// buffer's key does not.
+    marks: u64,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -181,6 +192,9 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
+            line_live: HashMap::new(),
+            ring_live: HashMap::new(),
+            marks: 0,
             generation,
             steady: generation,
             live: generation,
@@ -227,13 +241,67 @@ impl PanelValues {
     }
 
     /// Sets a face's description, as a live value: the live generation
-    /// moves only if the words changed, and the steady one never.
+    /// and the faces' version move only if the words changed. The
+    /// generation the control buffer keys on never does, so a face whose
+    /// words move with its readings rebuilds no control (#947 fixes, item
+    /// 2); a screen reader gets the words at most every 250 ms, as every
+    /// live value (ui-layer.md, section 7, rule 7).
     pub fn set_face_text(&mut self, module: u32, widget: usize, text: String) {
         if self.face_texts.get(&(module, widget)) != Some(&text) {
             self.face_texts.insert((module, widget), text);
-            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            self.live = self.generation;
+            self.live = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.marks += 1;
         }
+    }
+
+    /// Sets what a number line shows live. Gives whether it changed, so the
+    /// caller asks for a frame only then. No generation moves: the overlay
+    /// and the paint list read it on every frame.
+    pub fn set_line_live(&mut self, module: u32, widget: usize, live: crate::number_line::LineLive) -> bool {
+        if self.line_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.line_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Sets what a phase ring shows live, and its handles' places, which
+    /// follow its phases (Phase Shift's arc ends at the input's hand plus
+    /// the offset). Gives whether anything changed. No generation moves:
+    /// the overlay draws a ring's live marks and its handle on every frame.
+    pub fn set_ring_live(
+        &mut self,
+        module: u32,
+        widget: usize,
+        live: crate::phase_ring::RingLive,
+        handles: Vec<crate::HandlePlace>,
+    ) -> bool {
+        let mut changed = false;
+        if let Some(face) = self.values.get_mut(&(module, widget)).and_then(|v| v.face.as_mut())
+            && face.handles != handles
+        {
+            face.handles = handles;
+            changed = true;
+        }
+        if self.ring_live.get(&(module, widget)) != Some(&live) {
+            self.ring_live.insert((module, widget), live);
+            changed = true;
+        }
+        if changed {
+            self.marks += 1;
+        }
+        changed
+    }
+
+    /// What a phase ring shows live, if it has read anything.
+    pub fn ring_live(&self, module: u32, widget: usize) -> Option<&crate::phase_ring::RingLive> {
+        self.ring_live.get(&(module, widget))
+    }
+
+    /// What a number line shows live, if it has read anything.
+    pub fn line_live(&self, module: u32, widget: usize) -> Option<&crate::number_line::LineLive> {
+        self.line_live.get(&(module, widget))
     }
 
     /// A face's description, if set.
@@ -286,6 +354,13 @@ impl PanelValues {
     /// The peak of a meter's value, or 0.
     pub fn peak(&self, module: u32, widget: usize) -> f32 {
         self.get(module, widget).map_or(0.0, |v| v.peak)
+    }
+
+    /// Moves whenever a face's live words, or a number line's or a ring's
+    /// live marks, change: the draw key reads it, so they draw, and the
+    /// control buffer's key does not, so they rebuild no control.
+    pub fn marks_generation(&self) -> u64 {
+        self.marks
     }
 
     /// Changes whenever a value changes. Unique across all value sets.

@@ -18,7 +18,7 @@ Patch(
         PatchModule(id: 2, kind: "loom.struct.input@1", label: Some("gate"), position: Some((0.0, 330.0))),
         PatchModule(id: 3, kind: "loom.struct.input@1", label: Some("velocity"), position: Some((0.0, 600.0))),
         PatchModule(id: 4, kind: "loom.math.constant@1", label: Some("Fine tune span"), params: {"value": 0.008333333}, position: Some((0.0, 120.0))),
-        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("Fine tune"), params: {"factor": 0.0}, position: Some((240.0, 165.0))),
+        PatchModule(id: 5, kind: "loom.level.scale@1", label: Some("Fine tune"), params: {"factor": 0.0}, position: Some((240.0, 240.0))),
         PatchModule(id: 6, kind: "loom.math.add@1", label: Some("Pitch sum"), position: Some((240.0, 0.0))),
         PatchModule(id: 7, kind: "loom.osc.saw@1", position: Some((525.0, 0.0))),
         PatchModule(id: 8, kind: "loom.osc.pulse@1", params: {"octave": -1.0}, position: Some((525.0, 165.0))),

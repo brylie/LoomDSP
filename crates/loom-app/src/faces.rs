@@ -9,6 +9,8 @@
 //!
 //! Explainer: `docs/learn/reading-a-module-face.md`.
 
+pub(crate) mod number_line;
+pub(crate) mod phase_ring;
 mod ring;
 pub(crate) use ring::BandRing;
 
@@ -25,6 +27,10 @@ pub(crate) const SIMPLIFIED_NOTE: &str = "Some faces are simplified to keep the 
 
 /// The sentence a face's description ends with (module-faces.md, rule 2).
 pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
+
+/// Divide's face's hover text: both ways to reset its counts
+/// (module-faces.md, Divide near zero).
+pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the inspector, to reset the counts.";
 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
@@ -49,11 +55,25 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 .collect(),
         })
         .collect();
+    let (archetype, readout_rows) = match face.draws {
+        // A number line has no readout row (navigator, #947 plan, question
+        // 4); Divide's counts take one row under it.
+        FaceDraw::NumberLine { form } => (
+            loom_canvas::Archetype::NumberLine,
+            u8::from(matches!(form, loom_core::LineForm::Quotient { .. })),
+        ),
+        FaceDraw::PhaseRing { form } => (
+            loom_canvas::Archetype::PhaseRing(matches!(form, loom_core::RingForm::Two { .. })),
+            0,
+        ),
+        _ => (loom_canvas::Archetype::ResponseCurve, readout_rows(d, face, width)),
+    };
     FaceView {
+        archetype,
         width,
         height,
         handles,
-        readout_rows: readout_rows(d, face, width),
+        readout_rows,
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
     }
@@ -161,8 +181,12 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
 pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    for param in &node.params {
+    for (index, param) in node.params.iter().enumerate() {
         param.to_bits().hash(&mut hasher);
+        // A chosen range sets a number line's axis (G23).
+        node.range(index)
+            .map(|r| (r.min.to_bits(), r.max.to_bits()))
+            .hash(&mut hasher);
     }
     for output in d.outputs {
         patched(output.name).hash(&mut hasher);
@@ -181,6 +205,12 @@ pub(crate) fn value(
     sample_rate: f32,
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
+    if let FaceDraw::NumberLine { form } = face.draws {
+        return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+    }
+    if let FaceDraw::PhaseRing { form } = face.draws {
+        return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+    }
     let params = &node.params;
     let mut curves = Vec::new();
     if let FaceDraw::ResponseCurve {
@@ -264,6 +294,8 @@ pub(crate) fn value(
         handles,
         line: parts.join(" "),
         parts,
+        number_line: None,
+        phase_ring: None,
     }
 }
 
@@ -576,7 +608,286 @@ fn is_on(node: &Node, name: &str) -> bool {
     node.descriptor.param_index(name).is_some_and(|i| node.params[i] >= 0.5)
 }
 
+/// The words a face adds while more than one voice reaches its module: it
+/// shows voice 1 only (module-faces.md, One voice).
+pub(crate) const VOICE_ONE: &str = "Voice 1.";
+
+/// How many voices module `id` runs as, as compiled: its widest port, in
+/// or out, as the tile's POLY counts them (visual-system.md, Module
+/// anatomy).
+pub(crate) fn voices(controller: &loom_core::Controller, id: ModuleId) -> u32 {
+    let graph = controller.graph();
+    let report = controller.last_report();
+    let Some(node) = graph.node(id) else {
+        return 1;
+    };
+    let d = node.descriptor;
+    (0..d.inputs.len())
+        .map(|port| {
+            graph
+                .source_of(loom_core::InputRef { module: id, port })
+                .map_or(loom_core::Width::MONO, |source| report.width(source))
+        })
+        .chain((0..d.outputs.len()).map(|port| report.width(loom_core::OutputRef { module: id, port })))
+        .map(|width| width.voices)
+        .max()
+        .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX))
+}
+
+/// What the status line says when a Divide's counts are reset.
+pub(crate) const COUNTS_RESET: &str = "Counts reset";
+
+/// A Divide's counts as read at its last reset, and the engine generation
+/// they were read from (module-faces.md, How the counts are kept).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct CountReset {
+    /// The engine they were read from: a new engine starts its counts at 0,
+    /// so a reset from another is dropped.
+    pub(crate) generation: u64,
+    /// The guard and clip counts at the reset.
+    pub(crate) counts: [f32; 2],
+}
+
+/// What the number lines read now, for a refresh of the panel values: each
+/// probed output's last sample, and each Divide's counts since its reset,
+/// by module.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct FaceReadings {
+    /// Each probed output's newest last sample (module-faces.md, The
+    /// probe's reading).
+    pub(crate) lasts: std::collections::BTreeMap<loom_core::OutputRef, f32>,
+    /// Each Divide's two counts since its last reset, with whether its own
+    /// count has stopped at the cap.
+    pub(crate) counts: std::collections::BTreeMap<u32, [(f32, bool); 2]>,
+    /// The transport's bar phase, from its probe, for every unpatched
+    /// phase input (module-faces.md, A probe on the transport's phases).
+    pub(crate) bar: Option<f32>,
+    /// Each face's display values, by (module, widget, read), as the light
+    /// thread holds them: Euclidean Rhythm's step, Phase Trigger's lamp.
+    pub(crate) reads: std::collections::BTreeMap<crate::lights::Light, f32>,
+    /// While motion is reduced, what each phase ring shows, held between
+    /// its steps, by (module, widget).
+    pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+}
+
 impl crate::App {
+    /// What the number lines read now: each probed output's last sample,
+    /// from the meter levels, and each Divide's counts since its reset.
+    pub(crate) fn face_readings(&self) -> FaceReadings {
+        let live = &self.session.engine.live;
+        let lasts = self
+            .session
+            .meter_levels
+            .iter()
+            .filter_map(|(&probe, level)| Some((live.output_of(probe)?, level.last)))
+            .collect();
+        let counts = self
+            .session
+            .controller
+            .graph()
+            .nodes()
+            .filter_map(|(id, _)| Some((id.0, self.divide_counts(id)?)))
+            .collect();
+        let bar = live
+            .transport_probe(loom_core::ProbeTarget::BarPhase)
+            .and_then(|probe| self.session.meter_levels.get(&probe))
+            .map(|level| level.last);
+        let reads = self
+            .session
+            .lights
+            .iter()
+            .filter(|((id, widget, _), _)| self.is_ring_face(*id, *widget))
+            .map(|(&light, &value)| (light, value))
+            .collect();
+        FaceReadings {
+            lasts,
+            counts,
+            bar,
+            reads,
+            held_rings: Default::default(),
+        }
+    }
+
+    /// Steps the phase rings on screen while motion is reduced, at `now`,
+    /// with `boundary` true at a 250 ms boundary, and gives what each
+    /// shows (module-faces.md, Reduced motion).
+    pub(crate) fn step_rings(
+        &mut self,
+        readings: &FaceReadings,
+        boundary: bool,
+        now: std::time::Instant,
+    ) -> std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs> {
+        let live = &self.session.engine.live;
+        let beat = live
+            .transport_probe(loom_core::ProbeTarget::BeatPhase)
+            .and_then(|probe| self.session.meter_levels.get(&probe))
+            .map(|level| level.last);
+        let controller = &self.session.controller;
+        let rings: Vec<(ModuleId, usize, loom_core::RingForm)> = self
+            .session
+            .visible_displays
+            .iter()
+            .filter_map(|&id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
+            .flat_map(|(id, node)| {
+                node.descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .enumerate()
+                    .filter_map(move |(widget, w)| match w.face_spec()?.draws {
+                        FaceDraw::PhaseRing { form } => Some((id, widget, form)),
+                        _ => None,
+                    })
+            })
+            .collect();
+        let beat = self.session.ring_steps.beat(beat, now);
+        let mut held = std::collections::BTreeMap::new();
+        for (id, widget, form) in &rings {
+            let inputs = phase_ring::inputs_now(controller, *id, *widget, form, readings);
+            let driven = phase_ring::is_driven(controller, *id, form);
+            let shown = self
+                .session
+                .ring_steps
+                .step((id.0, *widget), inputs, driven, beat, boundary, now);
+            held.insert((id.0, *widget), shown);
+        }
+        self.session.ring_steps.retain(&held.keys().copied().collect());
+        held
+    }
+
+    /// True when a phase ring on screen is one the transport drives, so a
+    /// probe on the beat phase steps it while motion is reduced.
+    pub(crate) fn a_driven_ring_is_shown(&self) -> bool {
+        let controller = &self.session.controller;
+        self.session.visible_displays.iter().any(|&id| {
+            controller.graph().node(ModuleId(id)).is_some_and(|node| {
+                node.descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .any(|w| match w.face_spec().map(|f| f.draws) {
+                        Some(FaceDraw::PhaseRing { form }) => phase_ring::is_driven(controller, ModuleId(id), &form),
+                        _ => false,
+                    })
+            })
+        })
+    }
+
+    /// True for a phase ring face at `widget` of module `id`.
+    fn is_ring_face(&self, id: u32, widget: usize) -> bool {
+        self.session
+            .controller
+            .graph()
+            .node(ModuleId(id))
+            .and_then(|node| node.descriptor.panel.widgets.get(widget))
+            .and_then(|w| w.face_spec())
+            .is_some_and(|face| matches!(face.draws, FaceDraw::PhaseRing { .. }))
+    }
+
+    /// The Divide a face at `widget` of tile `module` shows the counts of:
+    /// the module itself, or a slot's part, when its face is a quotient.
+    pub(crate) fn counts_face(&self, module: u32, widget: usize) -> Option<ModuleId> {
+        let id = self
+            .session
+            .hierarchy
+            .slot(ModuleId(module))
+            .and_then(|slot| slot.part)
+            .map_or(ModuleId(module), ModuleId);
+        let node = self.session.controller.graph().node(id)?;
+        let face = node.descriptor.panel.widgets.get(widget)?.face_spec()?;
+        matches!(
+            face.draws,
+            FaceDraw::NumberLine {
+                form: loom_core::LineForm::Quotient { .. }
+            }
+        )
+        .then_some(id)
+    }
+
+    /// A Divide's face widget and its two counts as the module last
+    /// published them.
+    fn raw_counts(&self, id: ModuleId) -> Option<(usize, [f32; 2])> {
+        let node = self.session.controller.graph().node(id)?;
+        let widget = node
+            .descriptor
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.face_spec().is_some())?;
+        self.counts_face(id.0, widget)?;
+        // From the display table, not the lights on screen, so a reset off
+        // screen keeps the module's counts (#947 fixes, item 11).
+        let controller = &self.session.controller;
+        let reader = controller.display_reader();
+        let read = |name: &str| {
+            let index = node.descriptor.display_index(name)?;
+            Some(reader.read(controller.display_source(id, index)?))
+        };
+        Some((widget, [read("guards").unwrap_or(0.0), read("clips").unwrap_or(0.0)]))
+    }
+
+    /// Drops each kept reset that a count has fallen below: the module's
+    /// counts went back to 0, as after a Panic, which resets every module,
+    /// so the kept value no longer says where the counting starts (#947
+    /// fixes, item 10).
+    pub(crate) fn drop_stale_count_resets(&mut self) {
+        let stale: Vec<u32> = self
+            .session
+            .count_resets
+            .iter()
+            .filter(|(id, reset)| {
+                self.raw_counts(ModuleId(**id))
+                    .is_none_or(|(_, raw)| raw[0] < reset.counts[0] || raw[1] < reset.counts[1])
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in stale {
+            self.session.count_resets.remove(&id);
+        }
+    }
+
+    /// A Divide's counts since its last reset, each with whether the
+    /// module's own count has stopped at the cap, so its "+" shows reset or
+    /// not. A reset kept from another engine is dropped, and a count never
+    /// shows below 0 (module-faces.md, How the counts are kept).
+    pub(crate) fn divide_counts(&self, id: ModuleId) -> Option<[(f32, bool); 2]> {
+        let (_, raw) = self.raw_counts(id)?;
+        let base = self
+            .session
+            .count_resets
+            .get(&id.0)
+            .filter(|reset| reset.generation == self.generation)
+            .map_or([0.0; 2], |reset| reset.counts);
+        let one = |i: usize| ((raw[i] - base[i]).max(0.0), raw[i] >= number_line::COUNT_CAP);
+        Some([one(0), one(1)])
+    }
+
+    /// Resets a Divide's counts: keeps what it has counted so far, and its
+    /// face shows each count less that. Nothing goes to the engine, and it
+    /// is no undo step (module-faces.md, Divide near zero).
+    pub(crate) fn reset_counts(&mut self, module: u32) {
+        let id = self
+            .session
+            .hierarchy
+            .slot(ModuleId(module))
+            .and_then(|slot| slot.part)
+            .map_or(ModuleId(module), ModuleId);
+        let Some((_, counts)) = self.raw_counts(id) else {
+            return;
+        };
+        self.session.count_resets.insert(
+            id.0,
+            CountReset {
+                generation: self.generation,
+                counts,
+            },
+        );
+        // A reset changes nothing a player sees until the next event, so
+        // the status line says it happened (#947 fixes, item 12).
+        self.alerts.say(COUNTS_RESET);
+        self.refresh_values();
+    }
+
     /// A moving face's newest picture: from the faces' own store, or, while
     /// motion is reduced, the snapshot in the traces.
     pub(crate) fn face_trace(&self, module: u32, widget: usize) -> Option<&loom_canvas::Trace> {
@@ -664,11 +975,29 @@ impl crate::App {
         let patched = |output: &str| is_patched(graph, id, d, output);
         let value = value(d, face, node, controller.config().sample_rate, &patched);
         let mut line = value.parts;
+        if let FaceDraw::NumberLine { form } = face.draws {
+            let readings = self.face_readings();
+            let now = number_line::inputs_now(controller, id, &form, &readings);
+            line.extend(number_line::live_words(d, &form, node, &now));
+            if voices(controller, id) > 1 {
+                line.push(VOICE_ONE.to_string());
+            }
+            return Some(line.join(" "));
+        }
+        if let FaceDraw::PhaseRing { form } = face.draws {
+            let readings = self.face_readings();
+            let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
+            line.extend(phase_ring::live_words(&form, node, &now));
+            if voices(controller, id) > 1 {
+                line.push(VOICE_ONE.to_string());
+            }
+            return Some(line.join(" "));
+        }
         if face.measured_output().is_some() {
             line.extend(self.measured_words(module, widget, node));
             return Some(line.join(" "));
         }
-        let reading = self.session.lights.get(&(id.0, widget)).copied();
+        let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
         for handle in face.handles {
             let Some(along) = d.param_index(handle.along) else {

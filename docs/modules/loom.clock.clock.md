@@ -32,8 +32,9 @@ None.
 
 ## Panel
 
-9 by 3 grid units.
+11 by 7 grid units.
 
+- Phase ring face
 - Knob: **Rate** (`rate`)
 - Knob: **Width** (`width`)
 - Light: **Fired** (`fired`): Flashes on each trigger.
@@ -83,3 +84,4 @@ Patch(
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Phase Trigger](loom.phase.trigger.md)
 - [Clock Divide](loom.logic.divide.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

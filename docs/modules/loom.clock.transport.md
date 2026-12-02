@@ -41,8 +41,9 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 ## Panel
 
-12 by 5 grid units.
+12 by 9 grid units.
 
+- Phase ring face
 - Toggle: **Run** (`run`)
 - Light: **Beat** (`beat`): Flashes on each beat.
 - Button: **Reset** (`reset`) (momentary)
@@ -94,3 +95,4 @@ Patch(
 - [Clock and transport](../design/clock.md)
 - [Clock](loom.clock.clock.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

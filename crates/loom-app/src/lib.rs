@@ -348,6 +348,9 @@ enum Message {
     ShowModuleHelp(u32),
     /// Reset every clip light and peak hold on a module, from the inspector.
     ResetClip(u32),
+    /// Reset a Divide's two counts, from the inspector's Reset counts or a
+    /// double-click on its face (module-faces.md, Divide near zero).
+    ResetCounts(u32),
     /// Close module help.
     CloseHelp,
     /// Open the current help example as a patch.
@@ -869,6 +872,7 @@ impl Message {
             | Self::ShowShortcuts
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
+            | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
             | Self::HelpLink(_)
@@ -1202,6 +1206,38 @@ impl App {
         self.session.controller.collect_garbage();
     }
 
+    /// Follows a change of the resolved motion, from the system or from
+    /// Preferences, or the first update with a system already set to
+    /// reduce: it reaches the faces, the beat phase's probe, and both
+    /// watcher threads at once. Each update calls it first, and a choice in
+    /// Preferences calls it at once, so the beat probe needs no other
+    /// message to arrive.
+    pub(crate) fn follow_motion(&mut self) {
+        let reduced = self.motion_reduced();
+        if self.motion_seen != Some(reduced) {
+            self.motion_seen = Some(reduced);
+            // Reduced motion draws snapshots through the traces, so the
+            // faces' newest pictures go.
+            if reduced {
+                self.session.face_traces = loom_canvas::ScopeTraces::new();
+            }
+            // The beat phase's probe exists only while motion is reduced and
+            // a ring the transport drives is shown: sync it only when that
+            // changes, so a commit comes only with a new probe.
+            let wanted = reduced && self.a_driven_ring_is_shown();
+            let has = self
+                .session
+                .engine
+                .live
+                .transport_probe(loom_core::ProbeTarget::BeatPhase)
+                .is_some();
+            if wanted != has {
+                self.sync_probes();
+            }
+            self.refresh_values();
+        }
+    }
+
     /// Runs the engine for `frames` frames on silent buffers, as an audio
     /// device would. For tests and `--frames`: the window never runs the
     /// idle engine. Runs in chunks, so a long run needs no long buffers;
@@ -1258,7 +1294,7 @@ impl App {
 
     /// Rebuilds the control, light, and meter values. Only changed values
     /// change what the canvas uploads.
-    fn refresh_values(&mut self) {
+    pub(crate) fn refresh_values(&mut self) {
         // A mode change shows or hides controls, which changes the panel
         // (ADR-0030). Rare: a mode click, never a knob turn.
         let mode_key = scene::mode_key(&self.session.controller);
@@ -1277,7 +1313,8 @@ impl App {
             .session
             .lights
             .iter()
-            .map(|(&light, &level)| (light, (level, 0.0, None)))
+            .filter(|((_, _, read), _)| *read == 0)
+            .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let modules: Vec<u32> = self.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
         for (widget, output) in scene::meter_outputs(&self.session.controller, &modules) {
@@ -1299,6 +1336,21 @@ impl App {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
         }
+        self.drop_stale_count_resets();
+        let mut readings = self.face_readings();
+        // With reduced motion a number line's dots step every 250 ms: the
+        // samples are taken at the boundaries and held between. The counts
+        // stay current, so a reset shows at once.
+        if reduced {
+            let now = self.clock.now();
+            let boundary = self.session.line_step.open(now, crate::motion::STEP);
+            // The rings step from the readings as they are now.
+            readings.held_rings = self.step_rings(&readings, boundary, now);
+            if boundary {
+                self.session.line_lasts = readings.lasts.clone();
+            }
+            readings.lasts = self.session.line_lasts.clone();
+        }
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1307,6 +1359,7 @@ impl App {
             &self.session.clip_holds,
             dragging,
             reduced.then_some(&self.session.face_ranges),
+            &readings,
         );
         scene::set_ghosts(
             &mut self.session.values,
@@ -1352,6 +1405,10 @@ impl App {
                     .into_iter()
                     .map(|history| history.output),
             )
+            .chain(scene::line_outputs(
+                &self.session.controller,
+                &self.session.visible_displays,
+            ))
             .collect()
     }
 
@@ -1365,6 +1422,19 @@ impl App {
             .retain(|module, _| graph.node(ModuleId(module)).is_some());
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
+        let mut phases = BTreeSet::new();
+        if scene::rings_read_the_bar(&self.session.controller, &self.session.visible_displays) {
+            phases.insert(loom_core::ProbeTarget::BarPhase);
+        }
+        // The beat phase steps the rings the transport drives, only while
+        // motion is reduced (module-faces.md, Reduced motion).
+        if self.motion_reduced() && self.a_driven_ring_is_shown() {
+            phases.insert(loom_core::ProbeTarget::BeatPhase);
+        }
+        self.session
+            .engine
+            .live
+            .sync_transport(&mut self.session.controller, &phases);
         let scopes: BTreeSet<OutputRef> =
             scene::scope_outputs(&self.session.controller, &self.session.visible_displays)
                 .into_iter()
@@ -1400,6 +1470,7 @@ impl App {
             .metered_outputs()
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
+            .chain(self.session.engine.live.transport_probes())
             .collect();
         let rate = self.session.engine.monitor.sample_rate();
         let mut scopes = std::collections::HashMap::<ProbeId, monitor::ScopeWant>::new();
@@ -1466,8 +1537,14 @@ impl App {
         self.session
             .carrying
             .retain(|output| self.session.engine.live.probe(*output).is_some());
+        let lasts = scene::line_outputs(&self.session.controller, &self.session.visible_displays)
+            .into_iter()
+            .filter_map(|output| self.session.engine.live.probe(output))
+            .chain(self.session.engine.live.transport_probes())
+            .collect();
         let list = monitor::WatchList {
             meters,
+            lasts,
             activity,
             scopes,
             histories,
@@ -1757,19 +1834,7 @@ impl App {
             );
         }
         self.read_window(cx);
-        // A change of the resolved motion, from the system or from
-        // Preferences, or the first update with a system already set to
-        // reduce, reaches the faces and both watcher threads at once.
-        let reduced = self.motion_reduced();
-        if self.motion_seen != Some(reduced) {
-            self.motion_seen = Some(reduced);
-            // Reduced motion draws snapshots through the traces, so the
-            // faces' newest pictures go.
-            if reduced {
-                self.session.face_traces = loom_canvas::ScopeTraces::new();
-            }
-            self.refresh_values();
-        }
+        self.follow_motion();
         // Where the canvas is and its open value field, for a screen
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
@@ -2404,6 +2469,7 @@ impl App {
                     self.reset_clip(meter, true);
                 }
             }
+            Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenTile(id) => {
                 self.overlays.close_tile_menu();

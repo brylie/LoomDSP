@@ -43,8 +43,10 @@ pub const READOUT_INTERVAL: Duration = Duration::from_millis(100);
 /// How long a trigger light takes to fade from full to dark.
 pub const FADE: Duration = Duration::from_millis(120);
 
-/// A light, by module ID and widget index.
-pub type Light = (u32, usize);
+/// A light, by module ID, widget index, and read: the read is 0 for a
+/// light, and the index in a face's `reads` for a face, which may read more
+/// than one display value (module-faces.md, A face as a panel widget).
+pub type Light = (u32, usize, usize);
 
 /// One light on screen, and where its value lives.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,9 +59,10 @@ pub struct Entry {
     /// The range that says how the light writes its value, if it is a
     /// readout (see [`readout`]), or a face's read.
     pub readout: Option<DisplayRange>,
-    /// True for a face's read, which keeps the range of its last second
-    /// while motion is reduced (module-faces.md, The band). A face's read
-    /// is compared as a readout is, so `readout` alone cannot tell it.
+    /// True for a response curve's band read, which keeps the range of its
+    /// last second while motion is reduced (module-faces.md, The band). It
+    /// is compared as a readout is, so `readout` alone cannot tell it. A
+    /// face's other reads, such as Divide's counts, are plain readouts.
     pub face: bool,
     /// True while motion is reduced: the app sets it with the list, so a
     /// change reaches the running thread at once.

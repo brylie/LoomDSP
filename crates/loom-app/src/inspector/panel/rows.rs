@@ -96,6 +96,14 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     if m.resets_clip {
         parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
     }
+    if m.resets_counts {
+        parts.push(button(
+            "reset_counts",
+            "Reset counts",
+            "Reset counts",
+            ButtonRole::Secondary,
+        ));
+    }
     if m.params.is_empty() {
         parts.push(
             body("No parameters.", looks.quiet)

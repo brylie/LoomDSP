@@ -48,9 +48,10 @@ pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, create_engine};
 pub use descriptor::{
     ButtonMode, Channels, CountChoices, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Family, Handle, MAX_DISPLAYS, Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole,
-    NotANumber, Panel, ParamMapping, ParamOptions, ParamRange, ParamSpec, Polarity, PortDefault, PortRange, PortSpec,
-    ShownWhen, SpecKind, Undocumented, Widget, WidgetKind, assert_documented, number_text,
+    FaceSpec, Family, Handle, LineForm, LineValue, MAX_DISPLAYS, Magnitude, MissingText, ModuleConfig,
+    ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapping, ParamOptions, ParamRange, ParamSpec, Polarity,
+    PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented,
+    Widget, WidgetKind, assert_documented, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};
@@ -68,7 +69,9 @@ pub use registry::{ModuleKind, Registry, RegistryNote};
 pub use role::{FillsRole, ParamKind, RoleDescriptor, RoleMismatch, RoleParam, RolePort, THRU_IN, THRU_OUT, roles};
 pub use safety::OutputSafety;
 pub use signal::SignalType;
-pub use telemetry::{MeterReading, PAIR_CHUNK, PairChunk, ProbeId, ProbeKind, SCOPE_CHUNK, ScopeChunk, Telemetry};
+pub use telemetry::{
+    MeterReading, PAIR_CHUNK, PairChunk, ProbeId, ProbeKind, ProbeTarget, SCOPE_CHUNK, ScopeChunk, Telemetry,
+};
 pub use transport::{
     TRANSPORT_GRID, TRANSPORT_MODULE, TimeSignature, TransportInfo, TransportRequest, TransportSettings,
 };

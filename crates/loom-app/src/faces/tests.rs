@@ -302,26 +302,52 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
 }
 
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
-/// size (module-faces.md, The registry checks it: the size check lives
-/// here, beside the style definition).
+/// size, a number line's under its row of notes (module-faces.md, The
+/// registry checks it: the size check lives here, beside the style
+/// definition).
 #[test]
 fn every_built_in_face_is_at_least_its_minimum_size() {
     let grid = loom_style::DARK.canvas.tile.grid;
-    let [width, height] = loom_style::DARK.faces.min.response_curve;
-    let mut faces = 0;
+    let mut faces = [0; 3];
     for d in loom_modules::registry().iter() {
-        let Some((_, face)) = d.face() else { continue };
-        let widget = d.panel.widgets.iter().find(|w| w.face_spec().is_some()).unwrap();
+        let Some((index, face)) = d.face() else { continue };
+        let widget = &d.panel.widgets[index];
         let (w, h) = d.widget_size(widget);
-        assert_eq!(face.kind, loom_core::FaceKind::ResponseCurve);
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let view = view(d, face, w, h, &values);
+        let notes = f32::from(view.readout_rows) * loom_style::DARK.faces.readout_row;
+        let ([width, height], kind) = match face.kind {
+            loom_core::FaceKind::ResponseCurve => (loom_style::DARK.faces.min.response_curve, 0),
+            loom_core::FaceKind::NumberLine => (loom_style::DARK.faces.min.number_line, 1),
+            loom_core::FaceKind::PhaseRing => {
+                let two = matches!(
+                    face.draws,
+                    loom_core::FaceDraw::PhaseRing {
+                        form: loom_core::RingForm::Two { .. }
+                    }
+                );
+                let across = if two {
+                    loom_style::DARK.faces.min.phase_ring_two
+                } else {
+                    loom_style::DARK.faces.min.phase_ring_one
+                };
+                ([across, across], 2)
+            }
+            other => panic!("{}: no minimum for {other:?}", d.id),
+        };
+        let notes = if kind == 1 { notes } else { 0.0 };
         assert!(
-            f32::from(w) * grid >= width && f32::from(h) * grid >= height,
+            f32::from(w) * grid >= width && f32::from(h) * grid - notes >= height,
             "{}: {w} by {h} units",
             d.id
         );
-        faces += 1;
+        faces[kind] += 1;
     }
-    assert_eq!(faces, 6, "SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum");
+    assert_eq!(faces[0], 6, "SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum");
+    assert_eq!(
+        faces[1], 11,
+        "the number lines of module-faces.md's table, Phase Wrap and Fold with them"
+    );
 }
 
 /// Every lookup of the control for a handle's parameter lands on its knob
@@ -393,13 +419,13 @@ fn the_picked_handle_is_the_focused_node() {
 #[test]
 fn a_faces_words_are_a_live_value() {
     let mut ui = Ui::open("subtractive.ron");
-    ui.app_mut().session.lights.insert((SVF_TILE, 0), 300.0);
+    ui.app_mut().session.lights.insert((SVF_TILE, 0, 0), 300.0);
     ui.app_mut().refresh_values();
     let (steady, live) = (
         ui.app().session.values.steady_generation(),
         ui.app().session.values.live_generation(),
     );
-    ui.app_mut().session.lights.insert((SVF_TILE, 0), 1_900.0);
+    ui.app_mut().session.lights.insert((SVF_TILE, 0, 0), 1_900.0);
     ui.app_mut().refresh_values();
     assert_eq!(ui.app().session.values.steady_generation(), steady, "the picture stays");
     assert_ne!(ui.app().session.values.live_generation(), live, "the words move");
@@ -467,6 +493,10 @@ fn every_built_in_face_has_room_for_its_readouts() {
     let row = loom_style::DARK.faces.readout_row;
     for d in loom_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
+        // A number line has no readouts (navigator, #947 plan, question 4).
+        if face.kind != loom_core::FaceKind::ResponseCurve {
+            continue;
+        }
         let (width, height) = d.widget_size(&d.panel.widgets[index]);
         let rows = readout_rows(d, face, width);
         let room = f32::from(width) * loom_canvas::GRID - 2.0 * padding;
@@ -982,7 +1012,7 @@ fn no_name_meets_the_handle_or_its_cutoff_line() {
             f32::from(height) * loom_canvas::GRID,
         ),
     );
-    let layout = loom_canvas::FaceLayout::new(rect, view.readout_rows);
+    let layout = loom_canvas::FaceLayout::new(rect, &view);
     let places = loom_canvas::name_places(&layout, &value.curves, &value.handles);
     assert_eq!(places.len(), 2);
     let boxes: Vec<_> = places
@@ -1100,7 +1130,7 @@ fn the_shells_frame_time_reaches_the_frame_budget() {
 }
 
 /// The window point of a world point on the canvas, as the window shows it.
-fn on_screen(ui: &mut Ui, world: loom_ui_core::Point) -> loom_ui_core::Point {
+pub(super) fn on_screen(ui: &mut Ui, world: loom_ui_core::Point) -> loom_ui_core::Point {
     let view = ui.canvas();
     let at = view.camera.to_screen(world);
     loom_ui_core::Point::new(view.bounds.x + at.x, view.bounds.y + at.y)

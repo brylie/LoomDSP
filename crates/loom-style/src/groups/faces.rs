@@ -40,6 +40,11 @@ crate::group! {
         now: Colour,
         /// The height of the row of readouts under a response curve (G8).
         readout_row: Size,
+        /// A number line's axis, dots, arrows, and brackets (G23 to G26).
+        line: (FaceLine),
+        /// A phase ring's rings, hands, step marks, fire mark, and lamp
+        /// (G18 to G21).
+        ring: (FaceRing),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -87,6 +92,90 @@ crate::group! {
         width: Stroke,
         /// Its dash and the space after it.
         dash: [Size; 2],
+    }
+}
+
+crate::group! {
+    /// A number line's parts (module-faces.md, the number line; G22 to
+    /// G26). The axis is decoration: the dots, arrows, ticks, and labels are
+    /// the marks, each at 3:1 or more on the well.
+    pub struct FaceLine {
+        /// The axis line's colour: decoration, as the board draws it (G23).
+        axis: Colour,
+        /// The axis line's width.
+        axis_width: Rule,
+        /// A tick's length below the axis: layout.
+        tick: Size,
+        /// A tick's width: a mark, in `text_dim`.
+        tick_width: Stroke,
+        /// A dot's side, for an input.
+        dot: Size,
+        /// The output's dot: larger, and ringed round its fill, so the
+        /// result reads apart from the inputs by form, not colour alone
+        /// (WCAG 2.2, SC 1.4.1; #947 fixes, item 3).
+        output_dot: Size,
+        /// An arrow's width: A solid, B dashed (G24).
+        arrow_width: Stroke,
+        /// An arrow head's arm, and the arrow at an axis's end that says a
+        /// value is past it (G23).
+        arrow_head: Size,
+        /// B's dash and the space after it (G24).
+        dash: [Size; 2],
+        /// A bracket's height across the axis, for Clamp's limits (G25).
+        bracket: Size,
+        /// The opacity of Phase Wrap and Fold's 0 to 1 zone (G22).
+        zone_alpha: Ratio,
+        /// The width of Divide's guard line at zero, in the warning colour
+        /// (G25).
+        guard_width: Stroke,
+        /// The height of a single axis in the plot, from its bottom (0) to
+        /// its top (1): layout, so a handle sits on it.
+        level_one: Ratio,
+        /// The heights of two rulers, input above and output below (G26):
+        /// layout.
+        levels_two: [Ratio; 2],
+    }
+}
+
+crate::group! {
+    /// A phase ring's parts (module-faces.md, Which phase ring is which; G18
+    /// to G21). Two rings of one type differ by width and lightness: the
+    /// input ring is the Phase tint, thin, and the output ring full Phase
+    /// violet, thick (G18). The track is decoration.
+    pub struct FaceRing {
+        /// The input ring's width (G18).
+        input_width: Stroke,
+        /// The output ring's width (G18).
+        output_width: Stroke,
+        /// The track under each ring: decoration.
+        track: Colour,
+        /// A hand's width: white, what is happening now (G19).
+        hand_width: Stroke,
+        /// The inner ring's radius as a share of the outer's: layout.
+        inner: Ratio,
+        /// A step's mark on Euclidean Rhythm's ring (G21): layout.
+        step: Size,
+        /// The step it is on, larger (G21): layout.
+        step_now: Size,
+        /// The width of Phase Trigger's fire mark at the wrap (G20).
+        fire_mark: Stroke,
+        /// Phase Trigger's lamp in the ring's middle, its largest radius
+        /// (G20): layout.
+        lamp: Size,
+        /// The lamp's radius as its largest share of the ring's inner edge,
+        /// so at the smallest size it leaves the track, arc, and hand in
+        /// view: layout.
+        lamp_share: Ratio,
+        /// How much larger the step it is on is than the other steps, at
+        /// least, wherever it fits (G21): layout.
+        step_floor: Ratio,
+        /// The room left between the step it is on and its neighbours:
+        /// layout.
+        step_gap: Size,
+        /// The centre of the step it is on, as a share of its side: a hit's
+        /// Gate-yellow centre, a rest's well-coloured one, so the white
+        /// never hides which it is (WCAG 2.2, SC 1.4.1): layout.
+        step_centre: Ratio,
     }
 }
 

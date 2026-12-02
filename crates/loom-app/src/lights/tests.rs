@@ -329,7 +329,7 @@ fn the_frames_read_shows_a_fired_trigger_lit() {
     let light = d.panel.widgets.iter().position(|w| w.binds("fired")).unwrap();
     // The constant's rise is one trigger in the first frame.
     app.run_engine(4_800);
-    assert_eq!(app.session.lights.get(&(divide.0, light)), Some(&1.0));
+    assert_eq!(app.session.lights.get(&(divide.0, light, 0)), Some(&1.0));
 }
 
 /// A trigger light panned away mid-fade is dark when it comes back, before
@@ -355,7 +355,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
                 .descriptor;
             d.panel.widgets.iter().position(|w| w.binds(name)).unwrap()
         };
-        ((divide, widget(divide, "fired")), (env, widget(env, "level")))
+        ((divide, widget(divide, "fired"), 0), (env, widget(env, "level"), 0))
     };
     ui.redraw();
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
@@ -371,7 +371,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     show(&mut ui, Vec::new());
     show(&mut ui, vec![trigger.0, level.0]);
     ui.redraw();
-    let drawn = |ui: &crate::ui_test::Ui, (module, widget): Light| {
+    let drawn = |ui: &crate::ui_test::Ui, (module, widget, _): Light| {
         let snapshot = ui.app().ui_snapshot();
         let tile = snapshot.tiles.iter().find(|t| t.id == module).expect("a tile");
         tile.widgets[widget].position
@@ -398,7 +398,11 @@ fn a_late_reading_for_a_trigger_light_that_left_is_ignored() {
             .node(loom_core::ModuleId(divide))
             .unwrap()
             .descriptor;
-        (divide, d.panel.widgets.iter().position(|w| w.binds("fired")).unwrap())
+        (
+            divide,
+            d.panel.widgets.iter().position(|w| w.binds("fired")).unwrap(),
+            0,
+        )
     };
     ui.redraw();
     let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {

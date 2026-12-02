@@ -32,8 +32,9 @@ Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger 
 
 ## Panel
 
-3 by 3 grid units.
+11 by 8 grid units.
 
+- Phase ring face, with handles on **Offset** (`offset`)
 - Knob: **Offset** (`offset`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -80,3 +81,4 @@ Patch(
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase Trigger](loom.phase.trigger.md)
 - [Phase Reverse](loom.phase.reverse.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

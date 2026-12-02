@@ -1,0 +1,389 @@
+use super::*;
+use crate::face::{Archetype, FaceView};
+
+/// A number line face's layout in a face 11 by 3 grid units at 100%.
+fn layout() -> FaceLayout {
+    let face = FaceView {
+        archetype: Archetype::NumberLine,
+        width: 11,
+        height: 3,
+        handles: Vec::new(),
+        readout_rows: 0,
+        measured: false,
+        name: "Add number line".to_string(),
+    };
+    FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 45.0)), &face)
+}
+
+/// One ruler from -1 to 1, ticked at its ends and at 0.
+fn picture() -> LinePicture {
+    LinePicture {
+        rulers: vec![RulerView {
+            ticks: [0.0, 0.5, 1.0]
+                .into_iter()
+                .map(|at| Tick {
+                    at,
+                    label: String::new(),
+                })
+                .collect(),
+        }],
+        zone: Some([0.3, 0.5]),
+        zero: Some(0.5),
+        ..LinePicture::default()
+    }
+}
+
+/// A dot at `at` on the first ruler.
+fn dot(at: f32, main: bool) -> LineMark {
+    LineMark {
+        ruler: 0,
+        kind: MarkKind::Dot,
+        at,
+        past: None,
+        role: SignalRole::Modulation,
+        second: false,
+        main,
+    }
+}
+
+/// A value's place runs from 0 at the ruler's low end to 1 at its high
+/// end; past either end it sits there and says which (G23).
+#[test]
+fn a_place_past_an_end_says_which() {
+    assert_eq!(place(0.0, [-1.0, 1.0]), (0.5, None));
+    assert_eq!(place(-3.0, [-1.0, 1.0]), (0.0, Some(End::Low)));
+    assert_eq!(place(3.0, [-1.0, 1.0]), (1.0, Some(End::High)));
+    assert_eq!(place(f32::NAN, [-1.0, 1.0]), (0.0, None));
+}
+
+/// A number line meets the minimum size of its own kind, not a response
+/// curve's: 120 by 32 px (module-faces.md, A face on a tile).
+#[test]
+fn a_number_line_fits_at_its_own_minimum() {
+    assert!(layout().fits);
+}
+
+/// At the Full step the picture has its axis, ticks, zone, and guard line;
+/// at the Reduced step only its axis, and of the live marks only the
+/// output's dot (rule 7).
+#[test]
+fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
+    let style = &loom_style::DARK;
+    let (layout, picture) = (layout(), picture());
+    let mut full = Vec::new();
+    build(&layout, &picture, &[], true, style, &mut full);
+    let mut reduced = Vec::new();
+    build(&layout, &picture, &[], false, style, &mut reduced);
+    // Full: the zone, the axis, three ticks, the guard line.
+    assert_eq!(full.len(), 6);
+    assert_eq!(
+        reduced.len(),
+        2,
+        "the axis, and Divide's guard line, part of its main mark"
+    );
+    let live = [dot(0.2, false), dot(0.7, true)];
+    assert_eq!(
+        marks(&layout, &picture, &live, true, style).len(),
+        3,
+        "an input's dot, the output's ring and dot"
+    );
+    let main = marks(&layout, &picture, &live, false, style);
+    assert_eq!(main.len(), 2, "the output's ring and dot");
+}
+
+/// A constant's dot is its handle: at the Full step the handle shows it,
+/// so the live dot is not drawn over it; at the Reduced step, with no
+/// handle, the dot is the face's main mark.
+#[test]
+fn a_constants_dot_is_its_handle_at_full() {
+    let style = &loom_style::DARK;
+    let picture = LinePicture {
+        dot_is_handle: true,
+        ..picture()
+    };
+    let live = [dot(0.7, true)];
+    assert!(marks(&layout(), &picture, &live, true, style).is_empty());
+    assert_eq!(marks(&layout(), &picture, &live, false, style).len(), 2);
+}
+
+/// A value past an end adds an arrow at that end, two arms, so a player
+/// sees it is off the axis (G23).
+#[test]
+fn a_value_past_an_end_draws_an_arrow_there() {
+    let style = &loom_style::DARK;
+    let past = LineMark {
+        past: Some(End::High),
+        ..dot(1.0, true)
+    };
+    assert_eq!(
+        marks(&layout(), &picture(), &[past], true, style).len(),
+        4,
+        "the output's ring and dot, and two arms"
+    );
+}
+
+/// B is dashed in its tint and A solid in its signal colour, so they differ
+/// by line and lightness, never by hue (G24); neither is red.
+#[test]
+fn b_is_dashed_in_its_tint_and_a_is_solid() {
+    let style = &loom_style::DARK;
+    let arrow = |second| LineMark {
+        kind: MarkKind::Arrow { from: 0.0 },
+        second,
+        ..dot(1.0, false)
+    };
+    let a = marks(&layout(), &picture(), &[arrow(false)], true, style);
+    let b = marks(&layout(), &picture(), &[arrow(true)], true, style);
+    assert!(
+        a.iter()
+            .all(|s| s.fill() == loom_ui::paint::packed(style.roles.modulation))
+    );
+    assert!(
+        b.iter()
+            .all(|s| s.fill() == loom_ui::paint::packed(style.roles.modulation_text))
+    );
+    assert!(b.len() > a.len(), "dashes");
+    assert!(
+        a.iter()
+            .chain(&b)
+            .all(|s| s.fill() != loom_ui::paint::packed(style.roles.warning))
+    );
+}
+
+/// A limit is an orange bracket: a bar and two arms (G25).
+#[test]
+fn a_limit_is_an_orange_bracket() {
+    let style = &loom_style::DARK;
+    let picture = LinePicture {
+        brackets: true,
+        zone: None,
+        zero: None,
+        ..picture()
+    };
+    let place = handle_place(0.25, 0, 1);
+    let mut shapes = Vec::new();
+    build(&layout(), &picture, &[place], true, style, &mut shapes);
+    let orange = shapes
+        .iter()
+        .filter(|s| s.fill() == loom_ui::paint::packed(style.roles.value))
+        .count();
+    assert_eq!(orange, 3);
+}
+
+/// No tick label meets the arrow a value past either end draws: a label
+/// at an end moves in until its box lies inside the ruler's span, and an
+/// end arrow lies past the ruler's end (navigator, #947 Checkpoint A).
+#[test]
+fn no_tick_label_meets_an_end_arrow() {
+    let style = &loom_style::DARK;
+    let layout = layout();
+    let picture = LinePicture {
+        rulers: vec![RulerView {
+            ticks: [(0.0, "C-1"), (0.5, "C4"), (0.97, "1.0 kHz"), (1.0, "C9")]
+                .into_iter()
+                .map(|(at, label)| Tick {
+                    at,
+                    label: label.to_string(),
+                })
+                .collect(),
+        }],
+        ..LinePicture::default()
+    };
+    let (left, right) = (layout.at(0.0, 0.0).x, layout.at(1.0, 0.0).x);
+    let size = crate::tile_text::LABEL_SIZE;
+    for (text, anchor) in tick_labels(&layout, &picture) {
+        let half = crate::scene::text_width(text, size) * 0.5;
+        assert!(
+            anchor.x - half >= left + 2.0 && anchor.x + half <= right - 2.0,
+            "{text} stays 2 px or more inside the ruler"
+        );
+    }
+    // Every arm of the end arrows lies past the ruler's ends.
+    let past = |end, at| LineMark {
+        past: Some(end),
+        ..dot(at, true)
+    };
+    let shapes = marks(
+        &layout,
+        &picture,
+        &[past(End::Low, 0.0), past(End::High, 1.0)],
+        true,
+        style,
+    );
+    let arms: Vec<_> = shapes
+        .iter()
+        .filter(|shape| shape.radius() < style.faces.line.dot * 0.5)
+        .collect();
+    assert_eq!(arms.len(), 4, "two arms at each end");
+    for arm in arms {
+        let [x, _, w, _] = arm.rect();
+        let centre = x + w * 0.5;
+        assert!(centre < left || centre > right, "an arm at {centre} lies past an end");
+    }
+}
+
+/// A, B, and the output read apart by form, not colour alone: B's dot is
+/// a hollow ring, drawn first so A's draws over it at a shared place, and
+/// the output's dot is larger and ringed (WCAG 2.2, SC 1.4.1; #947 fixes,
+/// item 3).
+#[test]
+fn a_b_and_the_output_differ_by_form() {
+    let style = &loom_style::DARK;
+    let well = loom_ui::paint::packed(style.surfaces.face_well);
+    let a = dot(0.5, false);
+    let b = LineMark {
+        second: true,
+        ..dot(0.5, false)
+    };
+    let out = dot(0.5, true);
+    let shapes = marks(&layout(), &picture(), &[a, b, out], true, style);
+    // B first, hollow: filled with the well, edged.
+    assert_eq!(shapes[0].fill(), well, "B is a hollow ring, under A");
+    assert_ne!(shapes[1].fill(), well, "A is filled, over B");
+    let [_, _, side_a, _] = shapes[1].rect();
+    let [_, _, side_out, _] = shapes[2].rect();
+    assert!(side_out > side_a, "the output's ring is larger than an input's dot");
+    assert_eq!(shapes[2].fill(), well, "the output's ring");
+}
+
+/// B's arrow walks one lane above A's, so a B that walks back is never
+/// hidden under A; a value past an end draws its marker below the axis,
+/// apart from a walk's head above it; an arrow shorter than its head
+/// keeps a stub (#947 fixes, items 6, 7, and 21).
+#[test]
+fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
+    let style = &loom_style::DARK;
+    let layout = layout();
+    let axis = layout.at(0.5, LEVEL_ONE).y;
+    let a = LineMark {
+        kind: MarkKind::Arrow { from: 0.5 },
+        ..dot(0.9, false)
+    };
+    let b = LineMark {
+        kind: MarkKind::Arrow { from: 0.9 },
+        second: true,
+        ..dot(0.6, false)
+    };
+    let centre_y = |shape: &Shape| {
+        let [_, y, _, h] = shape.rect();
+        y + h * 0.5
+    };
+    let a_shapes = marks(&layout, &picture(), &[a], true, style);
+    let b_shapes = marks(&layout, &picture(), &[b], true, style);
+    let a_lane = centre_y(&a_shapes[0]);
+    let b_lane = centre_y(&b_shapes[0]);
+    assert!(
+        a_lane < axis && b_lane < a_lane,
+        "A above the axis, B above A: {axis} {a_lane} {b_lane}"
+    );
+    let past = LineMark {
+        past: Some(End::High),
+        ..dot(1.0, false)
+    };
+    let shapes = marks(&layout, &picture(), &[past], true, style);
+    assert!(
+        shapes[1..].iter().all(|arm| centre_y(arm) > axis),
+        "the end marker below the axis"
+    );
+    let short = LineMark {
+        kind: MarkKind::Arrow { from: 0.5 },
+        ..dot(0.5, false)
+    };
+    assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
+}
+
+/// The offset draws as its own orange arrow, from 0 to the offset, its
+/// head at the handle; Divide's guard line draws at the Reduced step too,
+/// as part of its main mark (module-faces.md, the number line; #947 fixes,
+/// items 4 and 8).
+#[test]
+fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
+    let style = &loom_style::DARK;
+    let orange = loom_ui::paint::packed(style.roles.value);
+    let red = loom_ui::paint::packed(style.roles.warning);
+    let with_offset = LinePicture {
+        offset: Some((0, [0.5, 0.8])),
+        zone: None,
+        zero: None,
+        ..picture()
+    };
+    let mut shapes = Vec::new();
+    build(
+        &layout(),
+        &with_offset,
+        &[handle_place(0.8, 0, 1)],
+        true,
+        style,
+        &mut shapes,
+    );
+    assert_eq!(
+        shapes.iter().filter(|s| s.fill() == orange).count(),
+        4,
+        "the arrow, its two arms, and the handle"
+    );
+    let mut reduced = Vec::new();
+    build(&layout(), &picture(), &[], false, style, &mut reduced);
+    assert_eq!(
+        reduced.iter().filter(|s| s.fill() == red).count(),
+        1,
+        "the guard line at Reduced"
+    );
+}
+
+/// "voice 1" sits beside the output's dot, a label gap from it, on the
+/// side away from the offset's handle where it fits; an end label, the
+/// range, is never hidden; an inner tick label closer to it than a label
+/// gap is; and with one voice none is (module-faces.md, One voice; #947
+/// Checkpoint B review, item 6).
+#[test]
+fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
+    let layout = layout();
+    let size = crate::tile_text::LABEL_SIZE;
+    let gap = size * 0.5;
+    let mut picture = picture();
+    for (tick, label) in picture.rulers[0].ticks.iter_mut().zip(["-1", "0", "1"]) {
+        tick.label = label.to_string();
+    }
+    let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
+    let beside = DARK.faces.line.output_dot * 0.5 + gap + half;
+    let mut hidden = 0;
+    let mut beside_count = 0;
+    for handle in [0.3, 0.8] {
+        picture.offset = Some((0, [0.5, handle]));
+        for n in 0..=20 {
+            let place = n as f32 / 20.0;
+            let anchor = voice_label(&layout, &picture, &[dot(place, true)]).expect("room for the label");
+            let dot_x = layout.at(place, LEVEL_ONE).x;
+            if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
+                beside_count += 1;
+            }
+            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor)).collect();
+            for end in ["-1", "1"] {
+                assert!(
+                    shown.iter().any(|(text, _)| *text == end),
+                    "at {place}: the end label {end} shows"
+                );
+            }
+            for (text, at) in &shown {
+                let apart = (at.x - anchor.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
+                assert!(
+                    apart >= gap - 0.01,
+                    "at {place}: \"{text}\" shows {apart} from the label"
+                );
+            }
+            hidden += 3 - shown.len();
+        }
+    }
+    assert!(hidden > 0, "an inner tick the label covers is hidden");
+    assert!(beside_count >= 21, "beside the dot where it fits: {beside_count} of 42");
+    // Away from the handle: a dot in the middle with its handle to the right
+    // takes the left side.
+    picture.offset = Some((0, [0.5, 0.8]));
+    let anchor = voice_label(&layout, &picture, &[dot(0.5, true)]).expect("a label");
+    assert!(anchor.x < layout.at(0.5, LEVEL_ONE).x, "away from the handle");
+    assert_eq!(
+        shown_tick_labels(&layout, &picture, None).count(),
+        3,
+        "one voice hides none"
+    );
+}

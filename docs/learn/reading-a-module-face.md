@@ -1,6 +1,6 @@
 # Reading a module face
 
-A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. This explainer teaches how to read one, and why it is drawn the way it is.
+A filter's knobs say what you asked for: a cutoff of 1.2 kHz, a resonance of 0.40. They do not say what that does to the sound. A **face** draws it: the filter's response curve, the band its inputs sweep, and the handles that move it. Arithmetic modules draw a number line instead, and phase modules a ring. This explainer teaches how to read each, and why each is drawn the way it is.
 
 The spec is [module faces](../design/module-faces.md). The code is `loom-canvas/src/face.rs` (drawing), `loom-app/src/faces.rs` (what a face shows), and each filter's `magnitude_db` in `loom-dsp`.
 
@@ -45,6 +45,26 @@ With [reduced motion](reduced-motion.md) the band does not sweep. It is the rang
 ## Names on the curve
 
 SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass above its flat pass band, a band-pass above its peak, a notch by its dip. A name never sits on the handle or across its dashed cutoff line: it moves beside the line instead. Every name has a backing in the face's colour, so no name lies on a line, and it sits just off its curve, so the backing hides none of it. When two names would still overlap, they move to a legend in the top right corner. A module with one output, such as Ladder, needs no names.
+
+## The number line: adding is walking
+
+Add, Subtract, Divide, Clamp, the constants, Scale, Convert, Macro, and Phase Wrap and Fold draw a **number line**: values now, on an axis in the ports' units. Arithmetic has two pictures. A time trace shows what happens over time; a number line shows where the values are now, and that is what arithmetic is about.
+
+- **Adding is walking.** Add starts at its offset, the orange handle, walks A, then B, and lands on its output's dot. The order does not change a sum, so starting at the offset keeps the handle where its knob sets it. Subtract walks B backwards. A is a solid arrow in the signal's colour and B a dashed one in a lighter tint, so you tell them apart by the line, not by a second colour. Red is never an input on a face: red means a warning.
+- **The axis** is the input's usual range, from −1 to 1 for a modulation input, widened to include 0, so you always see which side of zero a value is on. A knob with a range switch widens it to the range you chose. A value past an end stays at that end with an arrow pointing out, because a dot that slid off the face would say nothing.
+- **Divide** cannot divide by zero, so it outputs 0 while B is very close to it. That zone is a billionth wide: no axis could show it, and a face never draws a zone the module does not have. So the face draws a red line at zero and counts each time B came close enough, and each time a result was too large to store. A count counts events, not samples, so a B held at 0 counts once.
+- **Two rulers.** Scale and Convert map one unit onto another, so they draw the input's ruler above and the output's below, with a line from one dot to the other. Convert's output ruler is its input ruler bent by the conversion: from pitch to Hz, each octave on the pitch ruler is the same width, and the Hz ticks under it bunch up toward the left, because each octave doubles the frequency.
+- **Phase Wrap and Fold** is a number line, not a ring: it acts on values outside 0 to 1, which a ring cannot show. The shaded zone is 0 to 1, where every output lands.
+
+## The phase ring: where a cycle is
+
+Phase, Clock, Transport, the phase modules, Phase Trigger, and Euclidean Rhythm draw a **phase ring**: a phase is a place in a cycle, from 0 to 1, so the face draws it as a clock's hand, from 0 at the top, clockwise, with an arc filled from 0 to the hand. Background: [Phase and cycles](phase-and-cycles.md).
+
+- **One ring or two.** A module that makes a phase, as Phase or Clock does, draws one ring: the phase it makes. A module that changes a phase, as Phase Scale or Phase Shift does, draws two: the phase it reads outside, thin and light, and the phase it makes inside, thick and full violet. The two differ by width and lightness, not by a second colour.
+- **Where a phase comes from.** A phase input with no cable reads the transport's bar phase, so its ring turns once a bar, and the spoken line says "input: bar phase". Clock's and Transport's phases are the transport's too, so they are never called "own phase": that is an oscillator's free phase.
+- **Events on the ring.** Phase Trigger fires each time its phase wraps, so it marks the top of its ring in Gate yellow and lights the lamp in the middle when it fires. Euclidean Rhythm marks each of its steps round the ring, hits filled and rests hollow, and lights the step it is on in white, keeping a yellow centre on a hit and a dark one on a rest, so its colour is never the only way to tell.
+- **Where two phases meet.** Phase Scale at 3 over 2 runs three cycles while its input runs two, so both are at 0 together every 2 input cycles: every 2 bars on the bar phase. Its spoken line says so.
+- **With reduced motion,** a ring the transport drives moves once per beat, so it ticks like a clock's second hand on the beat instead of sweeping. A ring whose cycle is a beat or shorter would seem to stand still that way, so it steps every 250 ms, as every other ring does.
 
 ## Reading it without the picture
 

@@ -3,8 +3,8 @@
 
 use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_dsp::euclid::Pattern;
 use loom_dsp::phase::wrap;
@@ -116,17 +116,58 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(
         15,
-        4,
+        4 + crate::phase::RING_STEP_ROWS,
         &[
-            Widget::segmented(0, 0, 9, "source"),
-            Widget::number(0, 2, "steps"),
-            Widget::number(5, 2, "hits"),
-            Widget::number(10, 2, "rotation"),
+            Widget::face(0, 0, 15, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
+            Widget::segmented(0, crate::phase::RING_STEP_ROWS, 9, "source"),
+            Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "steps"),
+            Widget::number(5, crate::phase::RING_STEP_ROWS + 2, "hits"),
+            Widget::number(10, crate::phase::RING_STEP_ROWS + 2, "rotation"),
         ],
     ),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "step",
+        label: "Step",
+        description: "The step it is on, counted from 1; 0 before the first.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 32.0,
+            unit: "",
+            format: loom_core::DisplayFormat::Number { decimals: 0 },
+        },
+    }],
     roles: &[],
 };
+
+/// Euclidean Rhythm's face: one ring of steps, hits filled, rests hollow,
+/// and the step it is on, by its mode (G21; module-faces.md, Which phase
+/// ring is which).
+static EUCLID_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    reads: &["step"],
+    mode: Some("source"),
+    ..crate::phase::ring_face(
+        &[],
+        loom_core::RingForm::Euclid {
+            input: "phase",
+            source: "source",
+            step: "step",
+            pattern: euclid_pattern,
+        },
+    )
+};
+
+/// The pattern the face draws, from the module's own Euclidean function:
+/// its steps, and a bit for each hit.
+fn euclid_pattern(params: &[f32]) -> (u32, u32) {
+    let at = |index: usize| params.get(index).copied().map_or(0, count);
+    let steps = at(Euclid::STEPS).clamp(1, 32);
+    let pattern = Pattern::new(steps, at(Euclid::HITS), at(Euclid::ROTATION));
+    let hits = (0..steps)
+        .filter(|&step| pattern.is_hit(step))
+        .fold(0, |bits, step| bits | 1 << step);
+    (steps, hits)
+}
 
 /// A whole-number parameter's value as a count.
 fn count(value: f32) -> u32 {
@@ -242,6 +283,13 @@ impl Module for Euclid {
             gate_out[i] = trigger(self.gate);
             accent_out[i] = trigger(accent);
         }
+    }
+
+    /// The step it is on, counted from 1, or 0 before the first: the face
+    /// shows it in Clock mode, where no port carries it (module-faces.md,
+    /// Which phase ring is which).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.step.map_or(0.0, |step| (step + 1) as f32);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

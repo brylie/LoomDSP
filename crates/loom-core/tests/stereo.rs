@@ -518,6 +518,7 @@ fn stereo_probe_measures_each_side_and_scopes_the_mean() {
     assert_eq!(reading.probe, probe);
     assert_eq!((reading.peak, reading.rms), (0.5, 0.5));
     assert_eq!(reading.right, Some((0.5, 0.5)));
+    assert_eq!(reading.last, 0.5, "the last sample is the left side's");
     let samples: Vec<_> = parts
         .telemetry
         .scope()

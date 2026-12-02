@@ -161,6 +161,12 @@ fn module(m: &ModuleRows) -> Item {
             Some(AppMessage::ResetClip(m.id)),
         ));
     }
+    if m.resets_counts {
+        parts.push(Item::button(
+            ids::part(&panel, "reset_counts"),
+            Some(AppMessage::ResetCounts(m.id)),
+        ));
+    }
     for row in &m.params {
         parts.push(param_row(m.id, row, None));
     }

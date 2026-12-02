@@ -19,17 +19,42 @@ impl App {
             .iter()
             .filter_map(|&id| Some((id, graph.node(ModuleId(id))?.descriptor)))
             .flat_map(|(id, d)| {
-                d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                    // A face reads the display value its band needs, under
-                    // its own widget (module-faces.md, The band).
-                    // A frequency changes by any amount, so it is compared
-                    // as a readout is, exactly, at most every 100 ms.
+                d.panel.widgets.iter().enumerate().flat_map(move |(index, w)| {
+                    // A face reads each display value it shows, under its
+                    // own widget and the read's index (module-faces.md, A
+                    // face as a panel widget). A value changes by any
+                    // amount, so it is compared as a readout is, exactly,
+                    // at most every 100 ms. Only a response curve's read is
+                    // its band (The band).
                     if let Some(face) = w.face_spec() {
-                        let display = face.reads.first().and_then(|read| d.display_index(read))?;
-                        return Some(((id, index), display, None, Some(d.displays[display].range), true));
+                        let band = matches!(face.draws, loom_core::FaceDraw::ResponseCurve { .. });
+                        return face
+                            .reads
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(read, name)| {
+                                let display = d.display_index(name)?;
+                                // A trigger, as Phase Trigger's lamp reads,
+                                // fades and holds as a trigger light does.
+                                let spec = &d.displays[display];
+                                let readout = (spec.kind != loom_core::DisplayKind::Trigger).then_some(spec.range);
+                                Some(((id, index, read), display, None, readout, band))
+                            })
+                            .collect::<Vec<_>>();
                     }
-                    let display = (!w.is_control()).then(|| d.display_index(w.bind()))??;
-                    Some(((id, index), display, lights::range(d, w), lights::readout(d, w), false))
+                    let display = (!w.is_control()).then(|| d.display_index(w.bind())).flatten();
+                    display
+                        .map(|display| {
+                            (
+                                (id, index, 0),
+                                display,
+                                lights::range(d, w),
+                                lights::readout(d, w),
+                                false,
+                            )
+                        })
+                        .into_iter()
+                        .collect()
                 })
             })
             .filter_map(|(light, display, range, readout, face)| {
@@ -62,7 +87,7 @@ impl App {
 
     /// Whether a light shows a trigger display value, by its module's
     /// descriptor. A light that no longer exists is not one.
-    fn is_trigger_light(&self, (id, widget): lights::Light) -> bool {
+    fn is_trigger_light(&self, (id, widget, _): lights::Light) -> bool {
         let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
             return false;
         };
@@ -85,7 +110,7 @@ impl App {
     pub(crate) fn take_lights(&mut self, readings: lights::Sent) {
         // A face's range is kept by the handle parameter its read moves
         // (module-faces.md, The band).
-        for ((module, widget), range) in &readings.ranges {
+        for ((module, widget, _), range) in &readings.ranges {
             let graph = self.session.controller.graph();
             let Some(node) = graph.node(ModuleId(*module)) else {
                 continue;

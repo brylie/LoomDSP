@@ -33,8 +33,9 @@ Runs a phase at multiply / divide times its speed, locked to the input. Divide c
 
 ## Panel
 
-10 by 2 grid units.
+11 by 7 grid units.
 
+- Phase ring face
 - Number: **Multiply** (`multiply`)
 - Number: **Divide** (`divide`)
 
@@ -77,3 +78,4 @@ Patch(
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase](loom.phase.generator.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

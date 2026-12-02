@@ -14,6 +14,7 @@ fn reading(frame: u64, rms: f32) -> MeterReading {
         peak: rms * std::f32::consts::SQRT_2,
         rms,
         right: None,
+        last: 0.0,
     }
 }
 

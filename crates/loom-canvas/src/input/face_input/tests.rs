@@ -39,6 +39,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
 /// A filter-like tile: a face with `handles` over knobs 1, 2, and 3.
 fn face_module(handles: Vec<HandleView>) -> ModuleView {
     let face = FaceView {
+        archetype: crate::face::Archetype::ResponseCurve,
         width: 9,
         height: 6,
         handles,
@@ -327,7 +328,7 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let centre = layout.handle_centre(MIDDLE);
     let mut state = CanvasInput::default();
     let now = Instant::now();
@@ -451,7 +452,7 @@ fn a_click_then_an_arrow_moves_a_lone_handle() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
     let now = Instant::now();
@@ -503,7 +504,7 @@ fn a_double_click_is_two_presses_on_one_handle() {
     let values = values(&places);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let now = Instant::now();
     let press = |state: &mut CanvasInput, place: HandlePlace| {
@@ -552,7 +553,7 @@ fn a_handle_at_reduced_takes_no_press() {
     let none = BTreeSet::new();
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
     let centre = layout.handle_centre(MIDDLE);
     let mut state = CanvasInput::default();
     assert!(matches!(canvas.hit(&state, centre), Hit::Handle { .. }), "at Full");
@@ -621,7 +622,7 @@ fn a_press_on_a_handle_shows_no_ring() {
     let selected = BTreeSet::from([1]);
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
     let now = Instant::now();
@@ -987,4 +988,279 @@ fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
             assert_eq!(RenderCounts::this_thread().control_builds, before, "zoom {zoom}");
         }
     }
+}
+
+/// With more than one voice on its tile, a number line's one dot says
+/// "voice 1" beside it, so it is never read as the whole chord; with one
+/// voice it says nothing (module-faces.md, One voice; #947 fixes, item 5).
+#[test]
+fn a_number_line_with_more_than_one_voice_says_voice_1() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let painted_voice = |voices: u32| {
+        let mut module = face_module(Vec::new());
+        module.voices = voices;
+        if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+            face.archetype = crate::face::Archetype::NumberLine;
+            face.readout_rows = 0;
+        }
+        let scene = Scene::new(vec![module], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let mut values = values(&[]);
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                face: Some(FaceValue {
+                    number_line: Some(crate::face::number_line::LinePicture {
+                        rulers: vec![crate::face::number_line::RulerView::default()],
+                        ..crate::face::number_line::LinePicture::default()
+                    }),
+                    ..FaceValue::default()
+                }),
+                ..WidgetValue::default()
+            },
+        );
+        // The output's dot, which the label sits beside.
+        values.set_line_live(
+            1,
+            0,
+            crate::face::number_line::LineLive {
+                marks: vec![crate::LineMark {
+                    ruler: 0,
+                    kind: crate::MarkKind::Dot,
+                    at: 0.3,
+                    past: None,
+                    role: loom_style::SignalRole::Modulation,
+                    second: false,
+                    main: true,
+                }],
+                notes: Vec::new(),
+                words: Vec::new(),
+            },
+        );
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut recorder = Recorder::default();
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut recorder,
+        );
+        recorder
+            .painted
+            .iter()
+            .any(|p| matches!(p, Painted::Text { text, .. } if text == crate::face::number_line::VOICE_ONE))
+    };
+    assert!(painted_voice(3), "three voices: voice 1");
+    assert!(!painted_voice(1), "one voice: no label");
+}
+
+/// A number line too small to draw shows its spoken line as text, its
+/// live words after its name, as a drawn face's words are (module-faces.md,
+/// A face on a tile; #947 fixes, item 16).
+#[test]
+fn a_small_number_line_shows_its_live_words_as_text() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::NumberLine;
+        face.readout_rows = 0;
+        // Narrower than a number line's 120 px.
+        face.width = 4;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                parts: vec!["Clamp.".to_string()],
+                number_line: Some(crate::face::number_line::LinePicture::default()),
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    values.set_line_live(
+        1,
+        0,
+        crate::face::number_line::LineLive {
+            words: vec!["In 1.20.".to_string()],
+            ..crate::face::number_line::LineLive::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut recorder = Recorder::default();
+    canvas.paint_tile_text_for_tests(
+        &CanvasInput::default(),
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut recorder,
+    );
+    let texts: Vec<&str> = recorder
+        .painted
+        .iter()
+        .filter_map(|p| match p {
+            Painted::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    // Wrapped to the face's width: the lines read as one in order.
+    assert!(texts.join(" ").contains("Clamp. In 1.20."), "{texts:?}");
+}
+
+/// At the Full step a ring's new reading waits for the shared tick: it
+/// moves no draw key, the canvas's deadline is the tick, the overlay draws
+/// the held ring and not the newest, and the tick draws it. With motion
+/// reduced the draw key moves at once, as the app steps it (module-faces.md,
+/// rule 5; #947 Checkpoint B review, item 5).
+#[test]
+fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
+    use crate::Moment;
+    use crate::input::LinesCache;
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.readout_rows = 0;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let read = |values: &mut PanelValues, outer: f32| {
+        values.set_ring_live(
+            1,
+            0,
+            crate::face::phase_ring::RingLive {
+                outer: Some(outer),
+                ..crate::face::phase_ring::RingLive::default()
+            },
+            Vec::new(),
+        );
+    };
+    read(&mut values, 0.1);
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let start = Instant::now();
+    let moment = |ms: u64| Moment {
+        pointer: None,
+        bounds,
+        now: start + Duration::from_millis(ms),
+    };
+    /// Each overlay shape's place and fill, to compare two overlays.
+    fn drawn(overlay: &crate::input::Overlay) -> Vec<([f32; 4], [f32; 4])> {
+        overlay.shapes.iter().map(|s| (s.rect(), s.fill())).collect()
+    }
+    let mut state = CanvasInput::default();
+    let (held, key, reduced_key) = {
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        state.handle(&model, &Event::Redraw, moment(0));
+        (
+            drawn(&model.overlay(&state, &LinesCache::default())),
+            model.draw_key(),
+            CanvasModel::new(&scene, &selected)
+                .values(&values)
+                .reduced_motion(true)
+                .draw_key(),
+        )
+    };
+
+    read(&mut values, 0.4);
+    let model = CanvasModel::new(&scene, &selected).values(&values);
+    assert_eq!(model.draw_key(), key, "a held reading moves no draw key");
+    state.handle(&model, &Event::Redraw, moment(10));
+    assert_eq!(
+        drawn(&model.overlay(&state, &LinesCache::default())),
+        held,
+        "the overlay draws the held ring"
+    );
+    assert_eq!(
+        state.next_deadline(&model),
+        Some(start + crate::TICK),
+        "the tick draws it"
+    );
+    let at_tick = Moment {
+        now: start + crate::TICK,
+        ..moment(0)
+    };
+    let tick = state.handle(&model, &Event::Redraw, at_tick);
+    assert!(tick.redraw, "the tick asks for the frame");
+    assert_ne!(
+        drawn(&model.overlay(&state, &LinesCache::default())),
+        held,
+        "the newest, now"
+    );
+    let reduced = CanvasModel::new(&scene, &selected).values(&values).reduced_motion(true);
+    assert_ne!(
+        reduced.draw_key(),
+        reduced_key,
+        "with motion reduced each step draws as it comes"
+    );
+}
+
+/// With more than one voice on its tile, a phase ring says "voice 1"
+/// beside its output's hand; with one voice it says nothing
+/// (module-faces.md, One voice; #947 Checkpoint B review, item 7).
+#[test]
+fn a_ring_with_more_than_one_voice_says_voice_1() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let painted_voice = |voices: u32| {
+        let mut module = face_module(Vec::new());
+        module.voices = voices;
+        if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+            face.archetype = crate::face::Archetype::PhaseRing(false);
+            face.readout_rows = 0;
+            // A ring face's width: 11 grid units.
+            face.width = 11;
+        }
+        module.panel.width = 11;
+        let scene = Scene::new(vec![module], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let mut values = values(&[]);
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                face: Some(FaceValue {
+                    phase_ring: Some(crate::face::phase_ring::RingPicture::default()),
+                    ..FaceValue::default()
+                }),
+                ..WidgetValue::default()
+            },
+        );
+        values.set_ring_live(
+            1,
+            0,
+            crate::face::phase_ring::RingLive {
+                outer: Some(0.3),
+                ..crate::face::phase_ring::RingLive::default()
+            },
+            Vec::new(),
+        );
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let mut recorder = Recorder::default();
+        canvas.paint_tile_text_for_tests(
+            &CanvasInput::default(),
+            &values,
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+            &mut recorder,
+        );
+        recorder
+            .painted
+            .iter()
+            .any(|p| matches!(p, Painted::Text { text, .. } if text == crate::face::number_line::VOICE_ONE))
+    };
+    assert!(painted_voice(3), "three voices: voice 1");
+    assert!(!painted_voice(1), "one voice: no label");
 }

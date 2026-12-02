@@ -45,9 +45,15 @@ impl Controller {
     ///
     /// Probes are view state: they are not part of the graph and are not
     /// saved in patches. Removing the module removes its probes.
-    pub fn add_probe(&mut self, output: OutputRef, kind: ProbeKind) -> Result<ProbeId, LoomError> {
-        self.check_output(output)?;
-        let id = self.probes.add(output, kind);
+    ///
+    /// `target` is an output, or the transport's bar or beat phase
+    /// ([`ProbeTarget`]); an [`OutputRef`] converts into one.
+    pub fn add_probe(&mut self, target: impl Into<ProbeTarget>, kind: ProbeKind) -> Result<ProbeId, LoomError> {
+        let target = target.into();
+        if let ProbeTarget::Output(output) = target {
+            self.check_output(output)?;
+        }
+        let id = self.probes.add(target, kind);
         self.mark_dirty();
         Ok(id)
     }
@@ -102,13 +108,13 @@ impl Controller {
         Ok(())
     }
 
-    /// The port and kind of a probe.
-    pub fn probe(&self, id: ProbeId) -> Option<(OutputRef, ProbeKind)> {
+    /// What a probe watches, and its kind.
+    pub fn probe(&self, id: ProbeId) -> Option<(ProbeTarget, ProbeKind)> {
         self.probes.get(id)
     }
 
     /// Every probe, sorted by ID.
-    pub fn probes(&self) -> impl Iterator<Item = (ProbeId, OutputRef, ProbeKind)> + '_ {
+    pub fn probes(&self) -> impl Iterator<Item = (ProbeId, ProbeTarget, ProbeKind)> + '_ {
         self.probes.iter()
     }
 }
@@ -116,7 +122,7 @@ impl Controller {
 /// The ports the UI watches, by probe id (FR-VIS-04). View state: not part
 /// of the graph, and not saved.
 pub(super) struct Probes {
-    watched: BTreeMap<ProbeId, (OutputRef, ProbeKind)>,
+    watched: BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>,
     /// The pairs the UI watches, sharing the IDs.
     pairs: BTreeMap<ProbeId, PairProbe>,
     /// The id the next probe gets.
@@ -133,11 +139,11 @@ impl Probes {
         }
     }
 
-    /// Watches `output`, and returns the new probe's id.
-    pub(super) fn add(&mut self, output: OutputRef, kind: ProbeKind) -> ProbeId {
+    /// Watches `target`, and returns the new probe's id.
+    pub(super) fn add(&mut self, target: ProbeTarget, kind: ProbeKind) -> ProbeId {
         let id = ProbeId(self.next);
         self.next += 1;
-        self.watched.insert(id, (output, kind));
+        self.watched.insert(id, (target, kind));
         id
     }
 
@@ -163,23 +169,24 @@ impl Probes {
 
     /// Stops every probe on a module's outputs, for a removed module.
     pub(super) fn remove_on(&mut self, module: ModuleId) {
-        self.watched.retain(|_, (from, _)| from.module != module);
+        self.watched
+            .retain(|_, (target, _)| target.output().is_none_or(|from| from.module != module));
         self.pairs
             .retain(|_, pair| pair.x.module != module && pair.y.module != module);
     }
 
-    /// The port and kind of a probe.
-    pub(super) fn get(&self, id: ProbeId) -> Option<(OutputRef, ProbeKind)> {
+    /// What a probe watches, and its kind.
+    pub(super) fn get(&self, id: ProbeId) -> Option<(ProbeTarget, ProbeKind)> {
         self.watched.get(&id).copied()
     }
 
     /// Every probe, sorted by id.
-    pub(super) fn iter(&self) -> impl Iterator<Item = (ProbeId, OutputRef, ProbeKind)> + '_ {
+    pub(super) fn iter(&self) -> impl Iterator<Item = (ProbeId, ProbeTarget, ProbeKind)> + '_ {
         self.watched.iter().map(|(&id, &(from, kind))| (id, from, kind))
     }
 
     /// Every probe, as the compiler takes them.
-    pub(super) fn as_map(&self) -> &BTreeMap<ProbeId, (OutputRef, ProbeKind)> {
+    pub(super) fn as_map(&self) -> &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)> {
         &self.watched
     }
 }

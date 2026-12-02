@@ -29,8 +29,9 @@ None.
 
 ## Panel
 
-3 by 3 grid units.
+11 by 6 grid units.
 
+- Number line face, with handles on **Level** (`level`)
 - Knob: **Level** (`level`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
@@ -67,3 +68,4 @@ Patch(
 
 - [Amplifier](loom.level.amp.md)
 - [Convert](loom.math.convert.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

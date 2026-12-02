@@ -187,6 +187,12 @@ pub struct DrawKey {
     focused_port: Option<PortRef>,
     values: Option<u64>,
     traces: Option<u64>,
+    /// The faces' live words and marks, read only while motion is reduced,
+    /// when each comes as the app steps it. Otherwise the frame budget's
+    /// tick asks for the frame that draws them, so they draw on the shared
+    /// tick and never outside it (module-faces.md, rule 5). It builds no
+    /// control.
+    marks: Option<u64>,
     activity: Vec<(u32, usize)>,
     style: Style,
     frame_key: u64,
@@ -482,6 +488,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: *focused_port,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
+            marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
             activity: activity.clone(),
             style: (*style).clone(),
             frame_key: *frame_key,
@@ -542,12 +549,33 @@ impl<'a> CanvasModel<'a> {
                 Detail::HeaderAndJacks => continue,
             };
             for (widget, view) in module.panel.widgets.iter().enumerate() {
-                if view.hidden || !view.face().is_some_and(|face| face.measured) {
+                let Some(face) = view.face().filter(|_| !view.hidden) else {
                     continue;
-                }
+                };
+                // A measured face's newest trace; a number line's or a
+                // ring's live marks (module-faces.md, Drawing).
+                let value = self
+                    .values
+                    .and_then(|v| v.get(module.id, widget))
+                    .and_then(|v| v.face.as_ref());
+                let newest = if face.measured {
+                    self.newest
+                        .and_then(|newest| newest.get(module.id, widget))
+                        .map(crate::budget::Newest::Trace)
+                } else if value.is_some_and(|v| v.number_line.is_some()) {
+                    self.values
+                        .and_then(|v| v.line_live(module.id, widget))
+                        .map(crate::budget::Newest::Line)
+                } else if value.is_some_and(|v| v.phase_ring.is_some()) {
+                    self.values
+                        .and_then(|v| v.ring_live(module.id, widget))
+                        .map(crate::budget::Newest::Ring)
+                } else {
+                    continue;
+                };
                 faces.push(crate::budget::MovingFace {
                     face: (module.id, widget),
-                    newest: self.newest.and_then(|newest| newest.get(module.id, widget)),
+                    newest,
                     key: self
                         .values
                         .and_then(|values| values.get(module.id, widget))

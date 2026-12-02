@@ -118,6 +118,12 @@ impl Style {
         with_alpha(self.surfaces.tile, self.canvas.veil)
     }
 
+    /// Phase Wrap and Fold's 0 to 1 zone: the Phase colour at
+    /// `faces.line.zone_alpha` (G22).
+    pub const fn face_zone(&self) -> Color {
+        with_alpha(self.roles.phase, self.faces.line.zone_alpha)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {

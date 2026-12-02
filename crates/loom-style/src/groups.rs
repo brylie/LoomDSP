@@ -22,7 +22,7 @@ pub use chrome::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
     Space, Stats, Toolbar, Window,
 };
-pub use faces::{CutoffLine, FaceCurve, FaceHandle, FaceMinimums, FaceWell, Faces};
+pub use faces::{CutoffLine, FaceCurve, FaceHandle, FaceLine, FaceMinimums, FaceRing, FaceWell, Faces};
 pub use icons::Icons;
 pub use roles::Roles;
 pub use surfaces::Surfaces;

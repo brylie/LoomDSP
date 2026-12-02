@@ -29,9 +29,9 @@ None.
 
 ## Panel
 
-3 by 2 grid units.
+11 by 4 grid units.
 
-- Light: **Fired** (`fired`): Flashes each time the phase wraps.
+- Phase ring face
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -67,7 +67,12 @@ Patch(
 )
 ```
 
+## Its face
+
+Phase Trigger's face is one ring: the phase it reads, with a yellow mark at the top where it wraps and fires. The lamp in the middle lights each time it fires, so the face shows a firing once. The lamp replaces the light the panel had before. See [Reading a module face](../learn/reading-a-module-face.md).
+
 ## See also
 
 - [Triggers and gates](../learn/triggers-and-gates.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

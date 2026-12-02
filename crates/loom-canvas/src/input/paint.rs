@@ -99,7 +99,7 @@ impl CanvasModel<'_> {
             let Some(value) = values.get(module.id, widget).and_then(|v| v.face.as_ref()) else {
                 continue;
             };
-            let layout = crate::face::FaceLayout::new(rect, face.readout_rows);
+            let layout = crate::face::FaceLayout::new(rect, face);
             let inner = rect.expand(-crate::face::WELL_PADDING);
             // A face that measures with nothing to show says so, rather than
             // drawing an empty grid (module-faces.md, Spectrum's face).
@@ -119,7 +119,14 @@ impl CanvasModel<'_> {
                 ));
             }
             if !layout.fits {
-                let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
+                // The live words follow the name and the settings, and go
+                // first when room runs short (#947 fixes, item 16).
+                let live = values
+                    .line_live(module.id, widget)
+                    .map(|live| &live.words)
+                    .or_else(|| values.ring_live(module.id, widget).map(|live| &live.words));
+                let parts: Vec<String> = value.parts.iter().chain(live.into_iter().flatten()).cloned().collect();
+                let lines = crate::face::fit_line(&parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
                     let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
                     painter.text(&one_line(
@@ -131,6 +138,84 @@ impl CanvasModel<'_> {
                         colour,
                         clip,
                     ));
+                }
+                continue;
+            }
+            // A number line's tick labels under its rulers, and its notes,
+            // such as Divide's counts, in tabular figures, so a count that
+            // grows keeps its place (module-faces.md, rule 8).
+            // A ring has no text of its own but "voice 1", beside its
+            // output's hand (One voice).
+            if let Some(picture) = &value.phase_ring {
+                let live = state
+                    .faces
+                    .ring((module.id, widget))
+                    .or_else(|| values.ring_live(module.id, widget));
+                if module.voices > 1
+                    && let Some(live) = live
+                    && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
+                {
+                    painter.text(&one_line(
+                        crate::face::number_line::VOICE_ONE,
+                        label_px,
+                        inner.width * zoom,
+                        if left { Align::Right } else { Align::Left },
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+                continue;
+            }
+            if let Some(picture) = &value.number_line {
+                // One dot for the chord would read as the whole chord: it
+                // says which voice it is, beside it (module-faces.md, One
+                // voice).
+                let marks = state
+                    .faces
+                    .line((module.id, widget))
+                    .or_else(|| values.line_live(module.id, widget))
+                    .map_or(&[][..], |live| &live.marks);
+                let voice = (module.voices > 1)
+                    .then(|| crate::face::number_line::voice_label(&layout, picture, marks))
+                    .flatten();
+                if let Some(anchor) = voice {
+                    painter.text(&one_line(
+                        crate::face::number_line::VOICE_ONE,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Center,
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+                for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice) {
+                    painter.text(&one_line(
+                        text,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Center,
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+                let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
+                if let Some(row) = layout.readouts {
+                    let height = crate::face::READOUT_ROW;
+                    for (n, note) in notes.iter().enumerate() {
+                        let y = row.y + (n as f32 + 0.5) * height;
+                        painter.text(&tabular(one_line(
+                            note,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y)),
+                            colour,
+                            clip,
+                        )));
+                    }
                 }
                 continue;
             }
@@ -273,7 +358,7 @@ impl CanvasModel<'_> {
             let width = crate::scene::text_width(text, LABEL_SIZE);
             let (area, fill) = match view.face() {
                 Some(face) => (
-                    crate::face::FaceLayout::new(rect, face.readout_rows).plot,
+                    crate::face::FaceLayout::new(rect, face).plot,
                     self.style.surfaces.face_well,
                 ),
                 None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),

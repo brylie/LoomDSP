@@ -32,8 +32,9 @@ Multiplies a signal by a factor and adds an offset. A factor of -1 inverts it; f
 
 ## Panel
 
-6 by 3 grid units.
+11 by 7 grid units.
 
+- Number line face, with handles on **Offset** (`offset`)
 - Knob: **Factor** (`factor`)
 - Knob: **Offset** (`offset`)
 
@@ -73,3 +74,4 @@ Patch(
 
 - [Modulation without cables](../learn/modulation-without-cables.md)
 - [Clamp](loom.level.clamp.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

@@ -27,6 +27,12 @@ Runs a phase backward, at the same speed. An input of 0 stays 0, so the cycles s
 
 None.
 
+## Panel
+
+11 by 5 grid units.
+
+- Phase ring face
+
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it
@@ -65,3 +71,4 @@ Patch(
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase Shift](loom.phase.shift.md)
+- [Reading a module face](../learn/reading-a-module-face.md)

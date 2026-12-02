@@ -689,17 +689,60 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
     ];
     refused(&WHOLE, &BESIDE, 7, "above or beside the face");
-    // Two reads, until #947 keys a reading by its read.
-    static TWO_READS: FaceSpec = FaceSpec {
-        reads: &["level", "level"],
-        ..FACE
+    // A number line: an input or output it draws that the module lacks,
+    // and a handle with two axes.
+    let line_refused = |widgets: &'static [Widget], expected: &str| {
+        let module = ModuleDescriptor {
+            params: &WHOLE,
+            panel: Panel::new(15, 7, widgets),
+            displays: &[],
+            ..NAMED
+        };
+        let error = module.check_panel().unwrap_err();
+        assert!(error.contains("panel widget `face` (number line)"), "{error}");
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
     };
-    static TWO_READS_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &TWO_READS),
+    static NO_INPUT: FaceSpec = FaceSpec {
+        kind: FaceKind::NumberLine,
+        handles: &[],
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::NumberLine {
+            form: crate::LineForm::Limits {
+                input: "nothing",
+                output: "low",
+            },
+        },
+    };
+    static NO_INPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_INPUT)];
+    line_refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
+    static NO_OUTPUT: FaceSpec = FaceSpec {
+        draws: FaceDraw::NumberLine {
+            form: crate::LineForm::Limits {
+                input: "in",
+                output: "nothing",
+            },
+        },
+        ..NO_INPUT
+    };
+    static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
+    line_refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
+    static ACROSS: FaceSpec = FaceSpec {
+        handles: &[Handle::both("gain", "cutoff")],
+        draws: FaceDraw::NumberLine {
+            form: crate::LineForm::Limits {
+                input: "in",
+                output: "low",
+            },
+        },
+        ..NO_INPUT
+    };
+    static ACROSS_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &ACROSS),
         Widget::knob(0, 4, "cutoff"),
         Widget::knob(3, 4, "gain"),
     ];
-    refused(&WHOLE, &TWO_READS_PANEL, 7, "at most one display value");
+    line_refused(&ACROSS_PANEL, "a number line's handles have one axis");
     // A mode that is no choice parameter.
     static MODE: FaceSpec = FaceSpec {
         mode: Some("gain"),

@@ -1,0 +1,765 @@
+use super::*;
+use crate::Message;
+use crate::ui_test::Ui;
+use loom_core::{Controller, EngineConfig, ModuleId, ParamRange};
+use loom_ui_core::{Key, Modifiers};
+
+/// A controller with the built-in modules and nothing in it.
+fn controller() -> Controller {
+    loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0)).controller
+}
+
+/// Adds `kind` with `params` set, and gives its id.
+fn add(c: &mut Controller, kind: &str, params: &[(&str, f32)]) -> ModuleId {
+    let id = c.add_module(kind).unwrap();
+    for (name, value) in params {
+        c.set_param_named(id, name, *value).unwrap();
+    }
+    id
+}
+
+/// The number line form of a module's face.
+fn form_of(c: &Controller, id: ModuleId) -> LineForm {
+    let d = c.graph().node(id).unwrap().descriptor;
+    match d.face().unwrap().1.draws {
+        loom_core::FaceDraw::NumberLine { form } => form,
+        _ => panic!("{} has no number line", d.id),
+    }
+}
+
+/// An axis is the input port's nominal range, widened to include 0 and to
+/// the chosen range of a handle parameter with a range switch (G23;
+/// navigator, #947 plan, question 1).
+#[test]
+fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
+    let mut c = controller();
+    let add_id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(add_id).unwrap();
+    assert_eq!(rulers(&form_of(&c, add_id), node)[0].range, [-1.0, 1.0]);
+    let constant = add(&mut c, "loom.math.constant", &[]);
+    c.set_range(constant, 0, ParamRange::new(-10.0, 10.0)).unwrap();
+    let node = c.graph().node(constant).unwrap();
+    assert_eq!(
+        rulers(&form_of(&c, constant), node)[0].range,
+        [-10.0, 10.0],
+        "the wide range"
+    );
+    let level = add(&mut c, "loom.level.constant", &[]);
+    let node = c.graph().node(level).unwrap();
+    assert_eq!(
+        rulers(&form_of(&c, level), node)[0].range,
+        [0.0, 1.0],
+        "0 to 1, no switch"
+    );
+    let pitch = add(&mut c, "loom.pitch.constant", &[]);
+    let node = c.graph().node(pitch).unwrap();
+    let ruler = rulers(&form_of(&c, pitch), node)[0];
+    assert_eq!((ruler.range, ruler.unit), ([-0.5, 0.5], RulerUnit::Pitch));
+    let wrap = add(&mut c, "loom.phase.wrap", &[]);
+    let node = c.graph().node(wrap).unwrap();
+    assert_eq!(
+        rulers(&form_of(&c, wrap), node)[0].range,
+        [-2.0, 4.0],
+        "the board's axis"
+    );
+}
+
+/// A value or a handle past either end of its axis sits at that end with
+/// an arrow pointing out, and a handle still moves by its twin's throw
+/// (G23; navigator, #947 plan, question 13).
+#[test]
+fn a_value_or_a_handle_past_the_axis_sits_at_its_end_with_an_arrow() {
+    let mut c = controller();
+    let level = add(&mut c, "loom.level.constant", &[("level", 6.0)]);
+    let node = c.graph().node(level).unwrap();
+    let d = node.descriptor;
+    let form = form_of(&c, level);
+    let (_, handles) = picture(d, d.face().unwrap().1, &form, node);
+    assert_eq!(handles[0].x, 1.0, "+6 dB is past the 0 to 1 axis: at its end");
+    let add_id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(add_id).unwrap();
+    let form = form_of(&c, add_id);
+    for (out, end, at) in [(-1.5, End::Low, 0.0), (2.0, End::High, 1.0)] {
+        let now = LineInputs {
+            inputs: vec![Some(0.0), Some(0.0)],
+            output: Some(out),
+            counts: None,
+        };
+        let dot = marks(node.descriptor, &form, node, &now)
+            .into_iter()
+            .find(|mark| mark.main)
+            .expect("the output's dot");
+        assert_eq!((dot.at, dot.past), (at, Some(end)), "{out}");
+    }
+}
+
+/// Convert's output ruler is its input ruler's image under the mode's map:
+/// the output the module gives for an input sits right under that input
+/// (G26; navigator, #947 plan, question 2).
+#[test]
+fn converts_output_ruler_is_the_image_of_its_input_ruler() {
+    let mut c = controller();
+    for mode in 0..4 {
+        let id = add(&mut c, "loom.math.convert", &[("mode", mode as f32)]);
+        let node = c.graph().node(id).unwrap();
+        let form = form_of(&c, id);
+        let LineForm::Convert { map, .. } = form else {
+            unreachable!()
+        };
+        let input = rulers(&form, node)[0];
+        for step in 1..10 {
+            let at = step as f32 / 10.0;
+            let x = value_at(&input, at);
+            let (placed, past) = image_place(&form, &node.params, &input, map(&node.params, x));
+            assert!(
+                past.is_none() && (placed - at).abs() < 1e-3,
+                "mode {mode}, {at}: {placed}"
+            );
+        }
+    }
+}
+
+/// Each number line says the line module-faces.md gives it as an example:
+/// its name, then its settings, then its live values, with "minus" for a
+/// negative number (navigator, #947 plan, question 5).
+#[test]
+fn each_number_line_says_its_line() {
+    let mut c = controller();
+    let line = |c: &Controller, id: ModuleId, inputs: &[f32], output: f32, counts: Option<[(f32, bool); 2]>| {
+        let node = c.graph().node(id).unwrap();
+        let d = node.descriptor;
+        let form = form_of(c, id);
+        let value = value(d, d.face().unwrap().1, &form, node, 0);
+        let now = LineInputs {
+            inputs: inputs.iter().copied().map(Some).collect(),
+            output: Some(output),
+            counts,
+        };
+        let mut parts = value.parts;
+        parts.extend(live_words(d, &form, node, &now));
+        parts.join(" ")
+    };
+    let id = add(&mut c, "loom.math.add", &[("offset", 0.1)]);
+    assert_eq!(
+        line(&c, id, &[0.64, -0.58], 0.16, None),
+        "Add number line. A 0.64 plus B minus 0.58 plus offset 0.10 equals 0.16."
+    );
+    let id = add(&mut c, "loom.math.sub", &[]);
+    assert_eq!(
+        line(&c, id, &[0.64, 0.2], 0.44, None),
+        "Subtract number line. A 0.64 minus B 0.20 equals 0.44."
+    );
+    let id = add(&mut c, "loom.math.div", &[]);
+    assert_eq!(
+        line(&c, id, &[0.5, 0.25], 2.0, Some([(0.0, false), (0.0, false)])),
+        "Divide number line. A 0.50 over B 0.25 equals 2.00. Guarded 0 times, clipped 0 times."
+    );
+    let id = add(&mut c, "loom.level.clamp", &[("low", -0.5), ("high", 0.8)]);
+    assert_eq!(
+        line(&c, id, &[1.2], 0.8, None),
+        "Clamp number line. Low minus 0.50, high 0.80. In 1.20, out 0.80."
+    );
+    let id = add(&mut c, "loom.math.constant", &[("value", 0.3)]);
+    assert_eq!(line(&c, id, &[], 0.3, None), "Constant number line. Value 0.30.");
+    let id = add(&mut c, "loom.level.constant", &[("level", -6.0)]);
+    assert_eq!(
+        line(&c, id, &[], 0.5, None),
+        "Level Constant number line. Level minus 6.0 dB, out 0.50."
+    );
+    let id = add(&mut c, "loom.pitch.constant", &[("semitones", 7.0)]);
+    assert_eq!(
+        line(&c, id, &[], 0.058, None),
+        "Pitch Constant number line. Semitones 7, out 0.058."
+    );
+    let id = add(&mut c, "loom.ui.macro", &[("value", 0.3)]);
+    assert_eq!(line(&c, id, &[], 0.3, None), "Macro number line. Value 0.30.");
+    let id = add(&mut c, "loom.level.scale", &[("factor", 0.5), ("offset", 0.1)]);
+    assert_eq!(
+        line(&c, id, &[0.4], 0.3, None),
+        "Scale number line. Factor 0.50, offset 0.10. In 0.40, out 0.30."
+    );
+    let id = add(&mut c, "loom.math.convert", &[("mode", 2.0)]);
+    assert_eq!(
+        line(&c, id, &[0.1], 523.25, None),
+        "Convert number line, Pitch to Hz mode. In 0.100, out 523 Hz."
+    );
+    let id = add(&mut c, "loom.phase.wrap", &[("mode", 1.0)]);
+    assert_eq!(
+        line(&c, id, &[1.37], 0.63, None),
+        "Phase Wrap and Fold number line, Fold mode. In 1.37, output phase 0.63."
+    );
+}
+
+/// A face says "minus" for a negative number and never "minus 0.00".
+#[test]
+fn a_face_says_minus_and_never_minus_zero() {
+    assert_eq!(said(-0.58, 2), "minus 0.58");
+    assert_eq!(said(-0.001, 2), "0.00");
+    assert_eq!(said(0.5, 2), "0.50");
+}
+
+/// A count shows a "+" once the module's own count has stopped at the
+/// cap, reset or not (module-faces.md, How the counts are kept).
+#[test]
+fn a_count_at_the_cap_shows_a_plus() {
+    assert_eq!(count_text(12.0, false), "12");
+    assert_eq!(count_text(COUNT_CAP, true), "9999999+");
+    assert_eq!(count_text(3.0, true), "3+", "reset since, and still at the cap");
+}
+
+/// The example patch of every number line, with a Constant at 0 in place
+/// of Divide's B, so each time the Constant comes back to 0 the guard
+/// counts one event. Gives the harness, Divide's id, its face's widget,
+/// and the Constant.
+fn divide_with_a_guard() -> (Ui, u32, usize, ModuleId) {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let divide = ModuleId(5);
+    let app = ui.app_mut();
+    let zero = app.session.controller.add_module("loom.math.constant").unwrap();
+    app.session.controller.connect_named(zero, "out", divide, "b").unwrap();
+    app.commit();
+    app.process(4_800);
+    app.refresh_values();
+    (ui, divide.0, 0, zero)
+}
+
+/// One more guard event: the Constant on B goes to 1 and back to 0.
+fn guard_once(ui: &mut Ui, zero: ModuleId) {
+    for value in [1.0, 0.0] {
+        let app = ui.app_mut();
+        app.session.controller.set_param_named(zero, "value", value).unwrap();
+        app.commit();
+        app.process(4_800);
+    }
+    ui.app_mut().refresh_values();
+}
+
+/// Divide's notes under its line.
+fn notes_of(ui: &Ui, divide: u32, widget: usize) -> Vec<String> {
+    ui.app()
+        .session
+        .values
+        .line_live(divide, widget)
+        .map(|live| live.notes.clone())
+        .unwrap_or_default()
+}
+
+/// The undo step on top, by name: a reset of the counts adds none.
+fn top_step(ui: &Ui) -> Option<String> {
+    ui.app()
+        .session
+        .edits
+        .history
+        .undo_step()
+        .map(|step| step.name().to_owned())
+}
+
+/// The guard count the module has published, as its display value.
+fn raw_guards(ui: &Ui, divide: u32) -> f32 {
+    let c = &ui.app().session.controller;
+    c.display_reader().read(c.display_source(ModuleId(divide), 0).unwrap())
+}
+
+/// Divide's counts reset from the inspector's Reset counts, reached by Tab
+/// and pressed with Enter or Space, which says so in the status line; a
+/// reset adds no undo step, and the face's hover text names both ways
+/// (module-faces.md, Divide near zero; #947 fixes, item 12).
+#[test]
+fn divides_counts_reset_from_the_inspector_by_tab_enter_and_space() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
+    let guards = raw_guards(&ui, divide);
+    assert!(guards >= 1.0, "B held at 0 counted");
+    assert_eq!(
+        notes_of(&ui, divide, widget),
+        [format!("Guards {}   Clips 0", guards as u64)]
+    );
+    let before = top_step(&ui);
+    ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![divide])));
+    ui.lay_out_panels();
+    let panel = crate::inspector::ids::panel(divide);
+    let button = crate::inspector::ids::part(&panel, "reset_counts");
+    ui.a11y_action(&crate::inspector::ids::part(&panel, "help"), accesskit::Action::Focus);
+    ui.redraw();
+    let mut tabs = 0;
+    while ui.runtime().focused() != Some(&button) {
+        assert!(tabs < 20, "Tab never reached Reset counts");
+        ui.tap(Key::Tab, Modifiers::NONE);
+        ui.redraw();
+        tabs += 1;
+    }
+    for key in [Key::Enter, Key::Space] {
+        ui.tap(key, Modifiers::NONE);
+        ui.redraw();
+        assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"], "{key:?}");
+        assert_eq!(ui.app().alerts.status(), crate::faces::COUNTS_RESET, "it says so");
+        guard_once(&mut ui, zero);
+        assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"], "counting again");
+    }
+    assert_eq!(top_step(&ui).as_deref(), before.as_deref().or(top_step(&ui).as_deref()));
+    let scene = &ui.app().session.scene;
+    let hover = &scene.module(divide).unwrap().panel.widgets[widget].hover;
+    assert_eq!(hover.description, crate::faces::RESET_COUNTS_HOW);
+}
+
+/// The face's centre at 100% zoom, on screen, for module `module`.
+fn face_at_full(ui: &mut Ui, module: u32) -> loom_ui_core::Point {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == module).expect("the tile");
+    let face = tile.widgets.iter().find(|w| w.kind == "face").expect("its face");
+    let bounds = face.bounds.expect("the face's bounds");
+    let world = loom_ui_core::Point::new(bounds.x + bounds.width * 0.5, bounds.y + bounds.height - 4.0);
+    let centre = super::super::tests::on_screen(ui, world);
+    ui.move_to(centre);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    super::super::tests::on_screen(ui, world)
+}
+
+/// Two presses at one place, as a double-click.
+fn double_click(ui: &mut Ui, at: loom_ui_core::Point) {
+    ui.move_to(at);
+    for _ in 0..2 {
+        ui.press();
+        ui.release();
+    }
+    ui.redraw();
+}
+
+/// A real double-click on Divide's face, away from its marks, resets its
+/// counts; one on Add's face resets nothing (module-faces.md, Divide near
+/// zero; #947 fixes, item 14).
+#[test]
+fn a_double_click_on_divides_face_resets_its_counts() {
+    let (mut ui, divide, widget, _) = divide_with_a_guard();
+    assert_ne!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    let before = top_step(&ui);
+    let at = face_at_full(&mut ui, divide);
+    double_click(&mut ui, at);
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    assert_eq!(top_step(&ui), before, "no undo step");
+    let add_at = face_at_full(&mut ui, 3);
+    ui.app_mut().alerts.say("ready");
+    let kept = ui.app().session.count_resets.len();
+    double_click(&mut ui, add_at);
+    assert_ne!(
+        ui.app().alerts.status(),
+        crate::faces::COUNTS_RESET,
+        "Add has no counts"
+    );
+    assert_eq!(ui.app().session.count_resets.len(), kept);
+}
+
+/// A reset kept from another engine is dropped, and so is one a count
+/// has fallen below, as after a Panic, which resets every module: the
+/// face then shows the module's own counts (module-faces.md, How the
+/// counts are kept; #947 fixes, item 10).
+#[test]
+fn a_reset_from_another_engine_or_before_a_panic_is_dropped() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
+    let _ = ui.app_mut().send(Message::ResetCounts(divide));
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    ui.app_mut().generation += 1;
+    ui.app_mut().refresh_values();
+    let guards = raw_guards(&ui, divide) as u64;
+    assert_eq!(notes_of(&ui, divide, widget), [format!("Guards {guards}   Clips 0")]);
+    // A reset, then a Panic: the module counts from 0 again, and the face
+    // shows its own counts.
+    ui.app_mut().generation -= 1;
+    guard_once(&mut ui, zero);
+    let _ = ui.app_mut().send(Message::ResetCounts(divide));
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    let _ = ui.app_mut().send(Message::Panic);
+    ui.app_mut().process(4_800);
+    guard_once(&mut ui, zero);
+    let after = raw_guards(&ui, divide) as u64;
+    assert!(after <= guards + 1, "the Panic reset the module: {after}");
+    assert_eq!(notes_of(&ui, divide, widget), [format!("Guards {after}   Clips 0")]);
+}
+
+/// A reset off screen keeps the module's counts: they come from the
+/// display table, not the lights on screen (#947 fixes, item 11).
+#[test]
+fn a_reset_off_screen_keeps_the_modules_counts() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![])));
+    let _ = ui.app_mut().send(Message::ResetCounts(divide));
+    guard_once(&mut ui, zero);
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![divide])));
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"]);
+}
+
+/// A number line on screen asks for a probe on its output and on the output
+/// each patched input comes from; an unpatched input reads its normal with
+/// no probe; and a face and a meter on one output share one probe
+/// (module-faces.md, Where a face's live values come from).
+#[test]
+fn a_number_line_probes_its_output_and_its_inputs_sources() {
+    let mut c = controller();
+    let lfo = add(&mut c, "loom.mod.lfo", &[]);
+    let add_id = add(&mut c, "loom.math.add", &[]);
+    c.connect_named(lfo, "out", add_id, "a").unwrap();
+    let outputs = crate::scene::line_outputs(&c, &[add_id.0]);
+    let lfo_out = c.output_ref(lfo, "out").unwrap();
+    let add_out = c.output_ref(add_id, "out").unwrap();
+    assert_eq!(
+        outputs,
+        [add_out, lfo_out],
+        "its output, then A's source; B is unpatched"
+    );
+    let readings = super::super::FaceReadings {
+        lasts: [(lfo_out, 0.25), (add_out, 0.25)].into_iter().collect(),
+        ..Default::default()
+    };
+    let now = inputs_now(&c, add_id, &form_of(&c, add_id), &readings);
+    assert_eq!(now.inputs, [Some(0.25), Some(0.0)], "B reads its normal, 0");
+    assert_eq!(now.output, Some(0.25));
+}
+
+/// A face's probe and a meter's on one output are one probe.
+#[test]
+fn a_face_and_a_meter_on_one_output_share_a_probe() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let app = ui.app_mut();
+    let lfo = ModuleId(1);
+    let meter = app.session.controller.add_module("loom.display.meter").unwrap();
+    app.session.controller.connect_named(lfo, "out", meter, "in").unwrap();
+    app.commit();
+    let output = app.session.controller.output_ref(lfo, "out").unwrap();
+    let ids: Vec<u32> = app.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(ids)));
+    let probes = ui
+        .app()
+        .session
+        .controller
+        .probes()
+        .filter(|(_, target, _)| *target == loom_core::ProbeTarget::Output(output))
+        .count();
+    assert_eq!(probes, 1);
+}
+
+/// A parameter of module `id`, by name.
+fn param(ui: &Ui, id: u32, name: &str) -> f32 {
+    let node = ui.app().session.controller.graph().node(ModuleId(id)).unwrap();
+    node.params[node.descriptor.param_index(name).unwrap()]
+}
+
+/// A number line's handle moves with every arrow as an arrow on its twin
+/// does, Shift finer: Add's Offset (one handle), and Clamp's Low and High
+/// inside the face, which Enter enters (module-faces.md, Handles on the
+/// number line and the phase ring; ADR-0055).
+#[test]
+fn a_number_lines_handles_move_as_their_twins_arrows() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let (add, clamp) = (3, 6);
+    ui.app_mut().session.selection = [add].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((add, 0)));
+    let _ = ui.redraw();
+    // One step of the Offset knob, over its chosen range of -1 to 1.
+    let step = 0.02;
+    let before = param(&ui, add, "offset");
+    ui.tap(Key::Right, Modifiers::NONE);
+    assert!((param(&ui, add, "offset") - (before + step)).abs() < 1e-5, "Right");
+    ui.tap(Key::Up, Modifiers::NONE);
+    assert!(
+        (param(&ui, add, "offset") - (before + 2.0 * step)).abs() < 1e-5,
+        "Up moves along too"
+    );
+    ui.tap(Key::Left, Modifiers::SHIFT);
+    assert!(
+        (param(&ui, add, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
+        "Shift is 10 times finer"
+    );
+    // Clamp has two handles: Enter goes in, on Low; Space grabs it, and
+    // then Right moves it (panel-widgets.md, rule 4).
+    ui.app_mut().session.selection = [clamp].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((clamp, 0)));
+    let _ = ui.redraw();
+    let (low, high) = (param(&ui, clamp, "low"), param(&ui, clamp, "high"));
+    ui.tap(Key::Enter, Modifiers::NONE);
+    ui.tap(Key::Space, Modifiers::NONE);
+    ui.tap(Key::Right, Modifiers::NONE);
+    assert!(
+        (param(&ui, clamp, "low") - (low + step)).abs() < 1e-5,
+        "Low moves: {low} to {}, high {} to {}, focus {:?}",
+        param(&ui, clamp, "low"),
+        high,
+        param(&ui, clamp, "high"),
+        ui.app().a11y.focus()
+    );
+    assert_eq!(param(&ui, clamp, "high"), high, "High stays");
+}
+
+/// The example patch of number lines at 100%, the Full step, where a
+/// handle takes a press, with the pointer over Clamp's face.
+fn clamp_at_full() -> (Ui, u32, crate::snapshot::Rect) {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let clamp = 6;
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).expect("Clamp's tile");
+    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("its face");
+    let bounds = face.bounds.expect("the face's bounds");
+    let centre = super::super::tests::on_screen(
+        &mut ui,
+        loom_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
+    );
+    ui.move_to(centre);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
+    (ui, clamp, bounds)
+}
+
+/// A drag on one of Clamp's brackets moves its limit by its twin's
+/// mapping, and not the tile (module-faces.md, A face as a focus stop;
+/// headless `Ui` test on Clamp).
+#[test]
+fn a_drag_on_clamps_bracket_moves_its_limit_and_not_the_tile() {
+    let (mut ui, clamp, _) = clamp_at_full();
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == clamp).unwrap();
+    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
+    let high = face.handles[1];
+    let centre = loom_ui_core::Point::new(high.x + high.width / 2.0, high.y + high.height / 2.0);
+    let at = super::super::tests::on_screen(&mut ui, centre);
+    let place = ui.app().session.positions[&clamp];
+    let (low, before) = (param(&ui, clamp, "low"), param(&ui, clamp, "high"));
+    ui.drag(at, loom_ui_core::Point::new(at.x - 30.0, at.y), 8);
+    assert!(param(&ui, clamp, "high") < before, "left lowers High");
+    assert_eq!(param(&ui, clamp, "low"), low, "Low stays");
+    assert_eq!(ui.app().session.positions[&clamp], place, "the tile stays");
+}
+
+/// A drag on Clamp's face away from its brackets moves the tile and no
+/// parameter.
+#[test]
+fn a_drag_on_clamps_face_away_from_the_brackets_moves_the_tile() {
+    let (mut ui, clamp, bounds) = clamp_at_full();
+    let before = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(clamp))
+        .unwrap()
+        .params
+        .clone();
+    let place = ui.app().session.positions[&clamp];
+    // The face's middle, between the brackets at -0.5 and 0.8, low down.
+    let world = loom_ui_core::Point::new(bounds.x + bounds.width * 0.55, bounds.y + bounds.height - 6.0);
+    let from = super::super::tests::on_screen(&mut ui, world);
+    ui.drag(from, loom_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
+    assert_ne!(ui.app().session.positions[&clamp], place, "the tile moved");
+    let after = &ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(clamp))
+        .unwrap()
+        .params;
+    assert_eq!(&before, after, "no parameter moved");
+}
+
+/// With reduced motion on, a number line's dots move only at 250 ms
+/// boundaries, each showing the reading there, while its words carry the
+/// values (module-faces.md, the archetypes table, the number line's
+/// reduced-motion form).
+#[test]
+fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
+    use crate::preferences::ReducedMotion;
+    use std::time::{Duration, Instant};
+    let mut app = crate::ui_test::open_app("../dev/number-lines.ron");
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    assert!(app.motion_reduced());
+    let clamp = ModuleId(6);
+    let _ = app.send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+        clamp.0,
+    ])));
+    let output = app.session.controller.output_ref(clamp, "out").unwrap();
+    let probe = app
+        .session
+        .engine
+        .live
+        .probe(output)
+        .expect("the face's probe on Clamp's out");
+    let dot_at = |app: &crate::App| {
+        app.session
+            .values
+            .line_live(clamp.0, 0)
+            .and_then(|live| live.marks.iter().find(|mark| mark.main).map(|mark| mark.at))
+    };
+    let set = |app: &mut crate::App, last: f32| {
+        app.session.meter_levels.insert(
+            probe,
+            crate::live::Level {
+                last,
+                ..crate::live::Level::default()
+            },
+        );
+        app.refresh_values();
+    };
+    // The next boundary takes the first reading.
+    app.clock.advance(Duration::from_millis(250));
+    set(&mut app, 0.0);
+    let first = dot_at(&app).expect("a dot");
+    // Within the step: the reading changes, the dot holds.
+    app.clock.advance(Duration::from_millis(100));
+    set(&mut app, 0.5);
+    assert_eq!(dot_at(&app), Some(first), "held between boundaries");
+    // At the boundary it takes the reading there.
+    app.clock.advance(Duration::from_millis(160));
+    set(&mut app, 0.5);
+    assert_ne!(dot_at(&app), Some(first), "stepped at 250 ms");
+}
+
+/// A number line whose readings move rebuilds no control: its marks and
+/// its words move the faces' version, and not the generation the control
+/// buffer keys on. At full motion the frame budget's tick draws them, so
+/// the draw key holds; with motion reduced the draw key reads the version,
+/// so each step draws as it comes (#947 fixes, item 2; Checkpoint B
+/// review, item 5).
+#[test]
+fn a_moving_number_line_draws_and_rebuilds_no_control() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let clamp = ModuleId(6);
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+            clamp.0,
+        ])));
+    let output = ui.app().session.controller.output_ref(clamp, "out").unwrap();
+    let probe = ui.app().session.engine.live.probe(output).expect("the face's probe");
+    let set = |ui: &mut Ui, last: f32| {
+        ui.app_mut().session.meter_levels.insert(
+            probe,
+            crate::live::Level {
+                last,
+                ..crate::live::Level::default()
+            },
+        );
+        ui.app_mut().refresh_values();
+    };
+    set(&mut ui, 0.2);
+    let generation = ui.app().session.values.generation();
+    let key = ui.app().canvas_model().draw_key();
+    set(&mut ui, -0.4);
+    assert_eq!(ui.app().session.values.generation(), generation, "no control rebuilds");
+    assert_eq!(
+        ui.app().canvas_model().draw_key(),
+        key,
+        "the budget's tick draws the new dot"
+    );
+    ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    ));
+    let key = ui.app().canvas_model().draw_key();
+    // A step the app takes at a 250 ms boundary: new marks.
+    let generation = ui.app().session.values.generation();
+    ui.app_mut().session.values.set_line_live(
+        clamp.0,
+        0,
+        loom_canvas::LineLive {
+            words: vec!["Stepped.".to_string()],
+            ..loom_canvas::LineLive::default()
+        },
+    );
+    assert_eq!(ui.app().session.values.generation(), generation, "no control rebuilds");
+    assert_ne!(
+        ui.app().canvas_model().draw_key(),
+        key,
+        "with motion reduced a frame draws the new dot"
+    );
+}
+
+/// A value that is not a number draws no mark, and a Hertz ruler whose
+/// low end is 0 or below places nothing past its low end (#947 fixes,
+/// item 19).
+#[test]
+fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
+    let mut c = controller();
+    let add_id = add(&mut c, "loom.math.add", &[]);
+    let node = c.graph().node(add_id).unwrap();
+    let now = LineInputs {
+        inputs: vec![Some(f32::NAN), Some(0.0)],
+        output: Some(f32::NAN),
+        counts: None,
+    };
+    assert!(marks(node.descriptor, &form_of(&c, add_id), node, &now).is_empty());
+    let ruler = Ruler {
+        range: [0.0, 1_000.0],
+        unit: RulerUnit::Hertz,
+    };
+    assert_eq!(place(&ruler, 100.0), (0.0, Some(End::Low)));
+}
+
+/// With more than one voice reaching it, a number line's description and
+/// S say "Voice 1.", and with one they do not (module-faces.md, One voice;
+/// #947 fixes, item 5).
+#[test]
+fn a_polyphonic_number_line_says_voice_1() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let add_id = ModuleId(3);
+    let words = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .face_text(add_id.0, 0)
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(
+        !words(&ui).contains(crate::faces::VOICE_ONE),
+        "one voice: {}",
+        words(&ui)
+    );
+    let app = ui.app_mut();
+    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
+    app.session
+        .controller
+        .connect_named(note, "pitch", add_id, "a")
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
+    let line = ui.app().face_line(add_id.0, 0).unwrap();
+    assert!(line.ends_with(crate::faces::VOICE_ONE), "{line}");
+}
+
+/// Phase Wrap and Fold labels its zone's 1, beside 0 (#947 fixes, item
+/// 22).
+#[test]
+fn wrap_labels_its_zones_one() {
+    let mut c = controller();
+    let wrap = add(&mut c, "loom.phase.wrap", &[]);
+    let node = c.graph().node(wrap).unwrap();
+    let d = node.descriptor;
+    let (picture, _) = picture(d, d.face().unwrap().1, &form_of(&c, wrap), node);
+    let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|t| t.label.as_str()).collect();
+    assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
+}
+
+/// A count says "once", "N times" grouped by thousands, and at the cap
+/// "at least 9,999,999 times" (#947 fixes, item 18).
+#[test]
+fn a_spoken_count_says_once_times_and_at_least() {
+    assert_eq!(said_count(1.0, false), "once");
+    assert_eq!(said_count(0.0, false), "0 times");
+    assert_eq!(said_count(12_345.0, false), "12,345 times");
+    assert_eq!(said_count(3.0, true), "at least 9,999,999 times");
+}

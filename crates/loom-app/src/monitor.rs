@@ -48,6 +48,10 @@ const SILENT_READS: u8 = 2;
 pub struct WatchList {
     /// Meter probes whose levels are drawn.
     pub meters: HashSet<ProbeId>,
+    /// Meter probes a face reads, a number line's dot or a ring's hand,
+    /// whose last sample counts as a change. A plain meter's does not, so a
+    /// steady tone sends nothing (module-faces.md, The probe's reading).
+    pub lasts: HashSet<ProbeId>,
     /// Meter probes whose activity (carrying or silent) is shown.
     pub activity: HashSet<ProbeId>,
     /// Scope probes on screen, with the trace each asks for.
@@ -243,7 +247,7 @@ impl Watcher {
             .collect();
         self.shown_levels
             .retain(|probe, _| current.iter().any(|(p, _)| p == probe));
-        let levels = changed(&self.shown_levels, &current);
+        let levels = changed(&self.shown_levels, &current, &watch.lasts);
 
         self.scopes.retain(|probe, _| watch.scopes.contains_key(probe));
         self.shown_traces.retain(|probe, _| watch.scopes.contains_key(probe));
@@ -750,24 +754,48 @@ fn distance_to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
     (x * x + y * y).sqrt()
 }
 
-/// The quantised left and optional right meter levels.
-pub type MeterSteps = (u8, u8, Option<(u8, u8)>);
+/// A meter reading as drawn, so only a visible change is sent: in order,
+/// the left side's RMS and its peak, in 256 steps each; the right side's
+/// RMS and peak, for a stereo port; and the last sample in [`LAST_STEPS`]
+/// steps a unit, which counts only for a probe a face reads.
+pub type MeterSteps = (u8, u8, Option<(u8, u8)>, i32);
 
-/// A level as drawn: 256 steps for RMS and peak.
+/// How finely a reading's last sample counts as a change: 1/1024 of a
+/// unit, under a pixel on any face's axis or ring, so a dot or a hand
+/// that moves is sent and a still one is not (module-faces.md, The
+/// probe's reading).
+const LAST_STEPS: f32 = 1024.0;
+
+/// A level as drawn: 256 steps for RMS and peak, and its last sample's
+/// steps.
 fn steps(level: Level) -> MeterSteps {
     let step = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
     (
         step(level.rms),
         step(level.peak),
         level.right.map(|(rms, peak)| (step(rms), step(peak))),
+        if level.last.is_finite() {
+            (level.last * LAST_STEPS).round() as i32
+        } else {
+            0
+        },
     )
 }
 
-/// The levels that differ from `shown` by at least one step.
-pub fn changed(shown: &HashMap<ProbeId, MeterSteps>, levels: &[(ProbeId, Level)]) -> Vec<(ProbeId, Level)> {
+/// The levels that differ from `shown` by at least one step. The last
+/// sample counts only for the probes in `lasts`, the ones a face reads.
+pub fn changed(
+    shown: &HashMap<ProbeId, MeterSteps>,
+    levels: &[(ProbeId, Level)],
+    lasts: &HashSet<ProbeId>,
+) -> Vec<(ProbeId, Level)> {
     levels
         .iter()
-        .filter(|(probe, level)| shown.get(probe).copied().unwrap_or((0, 0, None)) != steps(*level))
+        .filter(|(probe, level)| {
+            let (rms, peak, right, last) = shown.get(probe).copied().unwrap_or((0, 0, None, 0));
+            let now = steps(*level);
+            (rms, peak, right) != (now.0, now.1, now.2) || (lasts.contains(probe) && last != now.3)
+        })
         .copied()
         .collect()
 }

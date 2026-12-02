@@ -40,7 +40,7 @@ use crate::midi_map::{
 use crate::names::ModuleNames;
 use crate::registry::Registry;
 use crate::safety::OutputSafety;
-use crate::telemetry::{PairProbe, ProbeId, ProbeKind, Telemetry, TelemetrySender};
+use crate::telemetry::{PairProbe, ProbeId, ProbeKind, ProbeTarget, Telemetry, TelemetrySender};
 use crate::transport::{TimeSignature, TransportSettings, clamp_tempo};
 use crate::width;
 use rtrb::{Consumer, Producer, RingBuffer};
