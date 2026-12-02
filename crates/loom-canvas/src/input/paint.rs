@@ -168,9 +168,10 @@ impl CanvasModel<'_> {
                     .line((module.id, widget))
                     .or_else(|| values.line_live(module.id, widget))
                     .map_or(&[][..], |live| &live.marks);
-                if module.voices > 1
-                    && let Some(anchor) = crate::face::number_line::voice_label(&layout, picture, marks)
-                {
+                let voice = (module.voices > 1)
+                    .then(|| crate::face::number_line::voice_label(&layout, picture, marks))
+                    .flatten();
+                if let Some(anchor) = voice {
                     painter.text(&one_line(
                         crate::face::number_line::VOICE_ONE,
                         label_px,
@@ -181,7 +182,7 @@ impl CanvasModel<'_> {
                         clip,
                     ));
                 }
-                for (text, anchor) in crate::face::number_line::tick_labels(&layout, picture) {
+                for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice) {
                     painter.text(&one_line(
                         text,
                         label_px,

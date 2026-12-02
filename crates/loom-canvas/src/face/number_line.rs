@@ -423,47 +423,63 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
 }
 
 /// Where the "voice 1" label sits: its centre, in the tick labels' row
-/// under the axis, at the free place nearest the output's dot. Free means
-/// clear of every tick label in that row, of the output's dot, and of the
-/// offset's handle, and inside the ruler, so it meets no arrow, which walks
-/// above the axis (module-faces.md, One voice; #947 fixes, item 5). With no
-/// free place it sits at the one nearest the dot inside the ruler.
+/// under the axis, beside the output's dot, a label gap from it, on the
+/// side with room inside the ruler and clear of the offset's handle. Below
+/// the axis it meets no arrow, which walks above it. A tick label it would
+/// cover is hidden ([`shown_tick_labels`]; module-faces.md, One voice;
+/// #947 fixes, item 5).
 pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark]) -> Option<Point> {
     let out = marks.iter().find(|mark| mark.main && mark.at.is_finite())?;
     let ruler = usize::from(out.ruler);
     let at = point(layout, picture, ruler, out.at);
-    let label_size = crate::tile_text::LABEL_SIZE;
-    let half = crate::scene::text_width(VOICE_ONE, label_size) * 0.5;
-    let pad = DARK.faces.line.dot * 0.5;
-    let y = label_row(at);
+    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
+    let reach = DARK.faces.line.output_dot * 0.5 + label_gap() + half;
     let (left, right) = (
         point(layout, picture, ruler, 0.0).x + half,
         point(layout, picture, ruler, 1.0).x - half,
     );
-    // Where the label's centre may not be: each box, widened by the
-    // label's half width and a pad.
-    let mut blocked: Vec<[f32; 2]> = tick_labels(layout, picture)
-        .filter(|(_, anchor)| (anchor.y - y).abs() < label_size * 0.5)
-        .map(|(text, anchor)| {
-            let reach = crate::scene::text_width(text, label_size) * 0.5 + pad + half;
-            [anchor.x - reach, anchor.x + reach]
-        })
-        .collect();
-    let round_reach = DARK.faces.line.output_dot * 0.5 + pad + half;
-    blocked.push([at.x - round_reach, at.x + round_reach]);
-    if let Some((on, [_, to])) = picture.offset.filter(|(on, _)| usize::from(*on) == ruler) {
-        let handle = point(layout, picture, usize::from(on), to).x;
-        blocked.push([handle - round_reach, handle + round_reach]);
-    }
-    let free = |x: f32| x >= left && x <= right && blocked.iter().all(|[low, high]| x <= *low || x >= *high);
-    let x = blocked
+    let handle = picture
+        .offset
+        .filter(|(on, _)| usize::from(*on) == ruler)
+        .map(|(on, [_, to])| point(layout, picture, usize::from(on), to).x);
+    let sides = if out.at > 0.5 {
+        [at.x - reach, at.x + reach]
+    } else {
+        [at.x + reach, at.x - reach]
+    };
+    let fits = |x: &f32| *x >= left && *x <= right;
+    let clear = |x: &f32| handle.is_none_or(|handle| (x - handle).abs() >= reach);
+    let x = sides
         .iter()
-        .flat_map(|[low, high]| [*low, *high])
-        .chain([left, right])
-        .filter(|&x| free(x))
-        .min_by(|a, b| (a - at.x).abs().total_cmp(&(b - at.x).abs()))
-        .unwrap_or_else(|| (at.x + round_reach).clamp(left.min(right), right.max(left)));
-    Some(Point::new(x, y))
+        .copied()
+        .find(|x| fits(x) && clear(x))
+        .or_else(|| sides.iter().copied().find(fits))
+        .unwrap_or_else(|| sides[0].clamp(left.min(right), right.max(left)));
+    Some(Point::new(x, label_row(at)))
+}
+
+/// The least room between two labels in a row: half the label size, about
+/// a space, so "voice 1" and a number never read as one word.
+fn label_gap() -> f32 {
+    crate::tile_text::LABEL_SIZE * 0.5
+}
+
+/// The tick labels that show: all of them, but any that would come closer
+/// than a label gap to the "voice 1" label at `voice` (navigator, #947
+/// Checkpoint B: "voice 1 0" read as "voice 10").
+pub fn shown_tick_labels<'a>(
+    layout: &'a FaceLayout,
+    picture: &'a LinePicture,
+    voice: Option<Point>,
+) -> impl Iterator<Item = (&'a str, Point)> + 'a {
+    let size = crate::tile_text::LABEL_SIZE;
+    let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
+    tick_labels(layout, picture).filter(move |(text, anchor)| {
+        voice.is_none_or(|voice| {
+            let apart = (anchor.x - voice.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
+            (anchor.y - voice.y).abs() >= size || apart >= label_gap()
+        })
+    })
 }
 
 /// The y of the tick labels' row under an axis point `at`.
