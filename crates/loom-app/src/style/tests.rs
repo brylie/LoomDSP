@@ -442,10 +442,16 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ("a developer switch's track while on", ACCENT, PANEL_FILL, Mark),
         ("a developer switch's knob on its on track", PANEL_FILL, ACCENT, Mark),
         ("a slider's thumb and fill, on the panel", ACCENT, PANEL_FILL, Mark),
-        ("a slider's fill against its track", ACCENT, EDGE, Mark),
+        ("a slider's fill against its track", ACCENT, SLIDER_TRACK, Mark),
+        (
+            "a rule, or a field's, tab's, or floating panel's border",
+            EDGE,
+            PANEL_FILL,
+            Mark,
+        ),
         (
             "a slider's track, on the panel (1.76:1)",
-            EDGE,
+            SLIDER_TRACK,
             PANEL_FILL,
             // Brylie, 2026-11-27. WCAG 2.2 Understanding 1.4.11 asks 3:1
             // of what identifies a control and its state; a track that

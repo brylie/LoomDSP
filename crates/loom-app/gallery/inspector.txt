@@ -1,7 +1,7 @@
 # gallery view: inspector; written by `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests`
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
-Panels Quad(Quad { rect: Rect { x: 1159.0, y: 40.0, width: 1.0, height: 835.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 0.0, y: 875.0, width: 1440.0, height: 1.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1159.0, y: 40.0, width: 1.0, height: 835.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 0.0, y: 875.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels End
 Panels Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 40.0 })
 Panels Begin(Rect { x: 10.0, y: 10.0, width: 128.0, height: 19.0 })
@@ -35,7 +35,7 @@ Panels Quad(Quad { rect: Rect { x: 1293.0, y: 6.0, width: 40.0, height: 27.0 }, 
 Panels text "Map" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1339.0, y: 6.0, width: 91.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels text "Preferences" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 0.0, y: 39.0, width: 1440.0, height: 1.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 0.0, y: 39.0, width: 1440.0, height: 1.0 }, fill: #686e80ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels End
 Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
 Panels Begin(Rect { x: 0.0, y: 40.0, width: 1159.0, height: 835.0 })
@@ -66,7 +66,7 @@ Panels End
 Panels Quad(Quad { rect: Rect { x: 1176.0, y: 231.0, width: 248.0, height: 4.0 }, fill: #454a59ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1176.0, y: 231.0, width: 122.215454, height: 4.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1291.2155, y: 226.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #00000000, border_width: 0.0, radius: 7.0, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1176.0, y: 251.0, width: 248.0, height: 77.0 }, fill: #393d4880, border: #454a5980, border_width: 1.0, radius: 5.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1176.0, y: 251.0, width: 248.0, height: 77.0 }, fill: #393d4880, border: #686e8080, border_width: 1.0, radius: 5.0, angle: 0.0 })
 Panels Quad(Quad { rect: Rect { x: 1183.0, y: 259.0, width: 14.0, height: 14.0 }, fill: #f5a623ff, border: #f5a623ff, border_width: 1.5, radius: 2.0, angle: 0.0 })
 Panels Segment(Segment { from: Point { x: 1186.36, y: 266.28 }, to: Point { x: 1188.88, y: 268.8 }, width: 2.0, colour: #1c1e23ff })
 Panels Segment(Segment { from: Point { x: 1188.88, y: 268.8 }, to: Point { x: 1193.64, y: 263.48 }, width: 2.0, colour: #1c1e23ff })

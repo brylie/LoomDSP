@@ -16,8 +16,13 @@ crate::group! {
         accent: Colour,
         /// A raised fill: open tabs, cards, dialogs, hover text.
         raised: Colour,
-        /// Rules and the borders of floating panels.
+        /// Rules and the borders of fields, tabs, and floating panels: a
+        /// mark, at least 3:1 on the panel.
         edge: Colour,
+        /// A slider's track: it only shows the range, so it is quiet, at
+        /// 1.76:1 on the panel, and the amber fill and thumb carry the
+        /// value at 3:1 or more against it (Brylie, 2026-11-27).
+        slider_track: Colour,
         /// A warning's and an error's text in the status bar, which their
         /// words and weights tell apart, and a refused field's outline.
         error_text: Colour,

@@ -191,9 +191,10 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("chrome.quiet", Use::Text, PANEL_TEXT),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
-    // A rule only separates, and a floating panel stands apart by its
-    // raised fill and its shadow, so the edge is decoration (rule 9).
-    colour("chrome.edge", Use::Decoration, NONE),
+    colour("chrome.edge", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
+    // A slider's track only shows the range; its fill and thumb carry the
+    // value (WCAG 2.2, Understanding SC 1.4.11; Brylie, 2026-11-27).
+    colour("chrome.slider_track", Use::Decoration, NONE),
     colour("chrome.error_text", Use::Text, PANEL_TEXT),
     colour("chrome.scrim", Use::Shade, NONE),
     colour("chrome.help_scrim", Use::Shade, NONE),

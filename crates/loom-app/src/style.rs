@@ -279,8 +279,12 @@ pub const ACCENT: loom_ui_core::Color = DARK.chrome.accent;
 pub const RAISED: loom_ui_core::Color = DARK.chrome.raised;
 
 /// Rules between parts of the window and the borders of fields, tabs, and
-/// floating panels, about `#454A59`.
+/// floating panels, `#686E80`: a mark, 3.05:1 on the panel.
 pub const EDGE: loom_ui_core::Color = DARK.chrome.edge;
+
+/// A slider's track, about `#454A59`: quiet, since it only shows the
+/// range, so the amber fill reads apart from it.
+pub const SLIDER_TRACK: loom_ui_core::Color = DARK.chrome.slider_track;
 
 /// A modulation card's fill: [`RAISED`] at the card's opacity, half.
 pub const CARD_FILL: loom_ui_core::Color = DARK.card_fill();
