@@ -231,7 +231,7 @@ Every pull request runs these jobs. All must pass before merging: the main branc
 | Spelling | Typos in code and docs | `mise run typos` |
 | ADR status | Every ADR has one allowed status that matches the index, and none is Proposed. Agent instruction files (`AGENTS.md`, `CLAUDE.md`, and the skills under `.claude/`) cite no superseded or missing ADR | `mise run adr-status` |
 | Test placement | Tests are in their own files, not inline in code modules, and every integration test file is built, in one binary per crate ([Where tests live](#where-tests-live)) | `mise run test-placement` |
-| Style ratchet | No merge raises the literal rule's ratchet, the files still allowed size literals ([visual system](docs/design/visual-system.md#the-literal-rule)): it walks the pull request's first-parent history and compares each commit's `crates/loom-app/src/style/ratchet.txt` with its parent's. The literal test itself, `no_style_is_written_outside_the_definition`, runs with `loom-app`'s tests | `mise run style-ratchet` |
+| Style export and gallery | The token export `docs/design/style-tokens.json` is the one the definition writes, and each gallery view draws what its reference says, within 1/64 px and one colour step ([visual system](docs/design/visual-system.md#token-export-and-gallery)). Both run with the tests: `loom-style`'s and `loom-app`'s. The Gallery job also attaches each view as a PNG, for people, never compared | `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style`, `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests` |
 | UI runtime without a toolkit | `loom-ui` builds and passes its tests without its window shell, so the runtime needs no window toolkit | `mise run ui-no-toolkit` |
 
 To change a check, change its task in `mise.toml`. The hooks and CI both pick it up.
@@ -349,7 +349,7 @@ Start from the module's entry in the [module catalogue](docs/product/module-cata
 The canvas (`crates/loom-canvas`) must stay fast on high-resolution displays. Its cost should follow the number of things drawn, not the number of pixels. So:
 
 - Do not rebuild GPU data every frame. It is rebuilt only when the scene's generation or the style changes; pan and zoom change one uniform.
-- Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too; the files that still hold sizes are on the ratchet list (`crates/loom-app/src/style/ratchet.txt`), whose counts only fall. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three.
+- Take every colour from the style definition (`crates/loom-style`, ADR-0054), never write one. A size goes in the definition too: no file outside it holds one. A number constant that is not style, such as a gesture or a threshold, joins the behaviour list in `crates/loom-app/src/style/tests/behaviour.rs` with its reason. `no_style_is_written_outside_the_definition` checks all three. A new token goes in the export with `LOOM_UPDATE_TOKENS=1 cargo test -p loom-style`; a new colour token also gets its use in `crates/loom-style/src/uses.rs`.
 - Do not add shaders that run over the whole window for each shape.
 - In `canvas.wgsl`, avoid names that are reserved in Metal or HLSL (`half`, `in`, `out`, `sample`, and others). The `shader_names` test checks the list.
 

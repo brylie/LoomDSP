@@ -18,7 +18,7 @@ pub(super) enum What {
     /// A number constant, by name: allowed only on the behaviour list.
     Constant(String),
     /// Any number at all, in `style.rs`, which names the definition's
-    /// fields and so holds no number of its own once #948 lands.
+    /// fields and so holds no number of its own.
     Number,
 }
 
