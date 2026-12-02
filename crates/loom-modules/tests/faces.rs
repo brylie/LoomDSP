@@ -145,12 +145,14 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// names, as the spec's table of built modules lists them: the response
 /// curve on SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Scale, Clamp, the three constants,
-/// Convert, Macro, and Phase Wrap and Fold (G22); Spectrum's face draws its
+/// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
+/// Phase, Phase Reset, Reverse, Scale, Shift, and Trigger, Clock,
+/// Transport, and Euclidean Rhythm; Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
-    use loom_core::FaceKind::{NumberLine, ResponseCurve};
+    use loom_core::FaceKind::{NumberLine, PhaseRing, ResponseCurve};
     let built = [
         ("loom.filter.svf", ResponseCurve),
         ("loom.filter.onepole", ResponseCurve),
@@ -169,6 +171,15 @@ fn the_built_faces_match_their_archetype() {
         ("loom.math.convert", NumberLine),
         ("loom.ui.macro", NumberLine),
         ("loom.phase.wrap", NumberLine),
+        ("loom.phase.generator", PhaseRing),
+        ("loom.phase.reset", PhaseRing),
+        ("loom.phase.reverse", PhaseRing),
+        ("loom.phase.scale", PhaseRing),
+        ("loom.phase.shift", PhaseRing),
+        ("loom.phase.trigger", PhaseRing),
+        ("loom.clock.clock", PhaseRing),
+        ("loom.clock.transport", PhaseRing),
+        ("loom.gate.euclid", PhaseRing),
     ];
     let registry = loom_modules::registry();
     let mut found = Vec::new();
@@ -284,5 +295,101 @@ fn converts_map_is_the_modules_output() {
                 "mode {mode}, {x}: face {mapped}, module {y}"
             );
         }
+    }
+}
+
+/// Builds a Euclidean Rhythm with `steps`, `hits`, and `rotation`, in
+/// Phase (0) or Clock (1) mode.
+fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn loom_core::Module> {
+    let d = loom_modules::registry().get("loom.gate.euclid").unwrap();
+    let config = loom_core::ModuleConfig {
+        sample_rate: SAMPLE_RATE,
+        max_block: 512,
+    };
+    let mut module = d.role.factory().unwrap()(&config);
+    for (name, value) in [
+        ("source", source),
+        ("steps", steps),
+        ("hits", hits),
+        ("rotation", rotation),
+    ] {
+        module.set_param(d.param_index(name).unwrap(), value);
+    }
+    module
+}
+
+/// Euclidean Rhythm's face draws the module's own pattern: each step the
+/// face marks as a hit is a step whose gate is high, for several settings
+/// (module-faces.md, Which phase ring is which; G21).
+#[test]
+fn the_euclid_faces_pattern_is_the_modules_gates() {
+    use loom_core::{FaceDraw, RingForm, testing::run};
+    let d = loom_modules::registry().get("loom.gate.euclid").unwrap();
+    let FaceDraw::PhaseRing {
+        form: RingForm::Euclid { pattern, .. },
+    } = d.face().unwrap().1.draws
+    else {
+        panic!("Euclidean Rhythm draws a ring of steps");
+    };
+    for (steps, hits, rotation) in [(16.0, 4.0, 0.0), (8.0, 3.0, 2.0), (13.0, 5.0, 7.0), (32.0, 31.0, 1.0)] {
+        let (count, bits) = pattern(&[0.0, steps, hits, rotation]);
+        assert_eq!(count, steps as u32);
+        let mut module = euclid(0.0, steps, hits, rotation);
+        // A phase that dwells in each step's middle for a while.
+        let per = 64;
+        let phase: Vec<f32> = (0..count as usize * per)
+            .map(|i| ((i / per) as f32 + 0.5) / count as f32)
+            .collect();
+        let (mut trigger, mut gate, mut accent) =
+            (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
+        let zeros = vec![0.0; phase.len()];
+        run(
+            module.as_mut(),
+            SAMPLE_RATE,
+            &[&phase, &zeros, &zeros],
+            &[true, false, false],
+            &mut [&mut trigger, &mut gate, &mut accent],
+            &[],
+        );
+        for step in 0..count as usize {
+            let high = gate[step * per + per / 2] > 0.5;
+            assert_eq!(high, bits >> step & 1 == 1, "{steps} {hits} {rotation}: step {step}");
+        }
+    }
+}
+
+/// In Clock mode Euclidean Rhythm publishes the step it is on, counted
+/// from 1, the same at block sizes 1, 77, and 512 (module-faces.md, Which
+/// phase ring is which).
+#[test]
+fn euclid_publishes_the_step_it_is_on() {
+    use loom_core::testing::run;
+    let n = 2_048;
+    // Five rising edges.
+    let clock: Vec<f32> = (0..n)
+        .map(|i| if i % 400 < 10 && i < 2_000 { 1.0 } else { 0.0 })
+        .collect();
+    let phase = vec![0.0; n];
+    let zeros = vec![0.0; n];
+    for block in [1, 77, 512] {
+        let mut module = euclid(1.0, 16.0, 4.0, 0.0);
+        let mut displays = [0.0];
+        module.displays(&mut displays);
+        assert_eq!(displays[0], 0.0, "before the first step");
+        for start in (0..n).step_by(block) {
+            let end = (start + block).min(n);
+            let mut outs = [vec![0.0; end - start], vec![0.0; end - start], vec![0.0; end - start]];
+            let [a, b, c] = &mut outs;
+            run(
+                module.as_mut(),
+                SAMPLE_RATE,
+                &[&phase[start..end], &clock[start..end], &zeros[start..end]],
+                &[false, true, false],
+                &mut [a, b, c],
+                &[],
+            );
+        }
+        module.displays(&mut displays);
+        assert_eq!(displays[0], 5.0, "five clocks: step 5, block {block}");
     }
 }

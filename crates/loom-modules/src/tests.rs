@@ -183,7 +183,9 @@ fn panels_follow_the_spec() {
             "loom.env.envelope" => &["level"],
             "loom.logic.memory" => &["state"],
             // Trigger lights (panels.md, Lights for one-sample triggers).
-            "loom.logic.divide" | "loom.phase.trigger" | "loom.clock.clock" => &["fired"],
+            // Phase Trigger's face has the lamp instead (module-faces.md,
+            // Which phase ring is which; #947 plan, question 12).
+            "loom.logic.divide" | "loom.clock.clock" => &["fired"],
             "loom.clock.transport" => &["beat"],
             _ => &[],
         };

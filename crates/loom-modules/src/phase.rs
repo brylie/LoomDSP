@@ -5,12 +5,30 @@
 //! step indexing) before it becomes sound.
 
 use crate::math::{LINE_COLUMNS, LINE_ROWS};
+
+/// The grid rows of a phase ring with one ring: 60 px at 100%, over its
+/// 48 px minimum (module-faces.md, A face on a tile).
+pub(crate) const RING_ONE_ROWS: u8 = 4;
+/// The grid rows of a phase ring with two rings: 75 px, over its 72 px
+/// minimum.
+pub(crate) const RING_TWO_ROWS: u8 = 5;
+
+/// A phase ring face's spec: no read and no mode, by default.
+pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingForm) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::PhaseRing,
+        handles,
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::PhaseRing { form },
+    }
+}
 use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM};
 use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, TriggerFlag, Widget,
+    RingForm, SignalType, TriggerFlag, Widget,
 };
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
@@ -54,10 +72,28 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[TUNE_PARAM, OCTAVE_PARAM],
     role: ModuleRole::Dsp(|config| Box::new(Phase::new(config))),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "tune"), Widget::knob(3, 0, "octave")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        RING_ONE_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &PHASE_FACE),
+            Widget::knob(2, RING_ONE_ROWS, "tune"),
+            Widget::knob(6, RING_ONE_ROWS, "octave"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Phase's face: one ring, the phase it makes (module-faces.md, Which
+/// phase ring is which).
+static PHASE_FACE: FaceSpec = ring_face(
+    &[],
+    RingForm::One {
+        output: "phase",
+        words: "Phase",
+    },
+);
 
 #[derive(Clone)]
 struct Phase {
@@ -146,7 +182,13 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
             fired: TriggerFlag::default(),
         })
     }),
-    panel: Panel::new(3, 2, &[Widget::light(0, 0, "fired")]),
+    // The face's lamp shows a firing, so the panel has no light of its
+    // own (navigator, #947 plan, question 12).
+    panel: Panel::new(
+        LINE_COLUMNS,
+        RING_ONE_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, RING_ONE_ROWS, &TRIGGER_FACE)],
+    ),
     displays: &[DisplaySpec {
         name: "fired",
         label: "Fired",
@@ -155,6 +197,19 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
         range: DisplayRange::UNIT,
     }],
     roles: &[],
+};
+
+/// Phase Trigger's face: the phase it reads, a Gate-yellow fire mark at
+/// the wrap, and a lamp that lights when it fires (G20).
+static TRIGGER_FACE: FaceSpec = FaceSpec {
+    reads: &["fired"],
+    ..ring_face(
+        &[],
+        RingForm::Trigger {
+            input: "phase",
+            fired: "fired",
+        },
+    )
 };
 
 const TRIGGER_PHASE_IN: usize = PHASE_TRIGGER.input_index("phase").unwrap();
@@ -373,13 +428,26 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(PhaseScale::new())),
     panel: Panel::new(
-        10,
-        2,
-        &[Widget::number(0, 0, "multiply"), Widget::number(5, 0, "divide")],
+        LINE_COLUMNS,
+        RING_TWO_ROWS + 2,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SCALE_FACE),
+            Widget::number(0, RING_TWO_ROWS, "multiply"),
+            Widget::number(5, RING_TWO_ROWS, "divide"),
+        ],
     ),
     displays: &[],
     roles: &[],
 };
+
+/// Phase Scale's face: the phase input outside, the output inside.
+static SCALE_FACE: FaceSpec = ring_face(
+    &[],
+    RingForm::Two {
+        input: "phase",
+        output: "phase",
+    },
+);
 
 #[derive(Clone)]
 struct PhaseScale {
@@ -512,10 +580,23 @@ pub static RESET: ModuleDescriptor = ModuleDescriptor {
             edge: EdgeDetector::new(),
         })
     }),
-    panel: Panel::new(2, 2, &[]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        RING_TWO_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &RESET_FACE)],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Phase Reset's face: the phase input outside, the output inside.
+static RESET_FACE: FaceSpec = ring_face(
+    &[],
+    RingForm::Two {
+        input: "phase",
+        output: "phase",
+    },
+);
 
 /// State for `loom.phase.reset`: `offset` is the input's wrapped value at the
 /// last reset. The module keeps a distance from the input, not a phase of its
@@ -617,10 +698,28 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
             ),
         })
     }),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "offset")]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        RING_TWO_ROWS + 3,
+        &[
+            Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &SHIFT_FACE),
+            Widget::knob(4, RING_TWO_ROWS, "offset"),
+        ],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Phase Shift's face: the phase input outside, the output inside, and
+/// the Offset as the orange arc between their hands, its far end the
+/// handle (module-faces.md, Handles on the number line and the phase ring).
+static SHIFT_FACE: FaceSpec = ring_face(
+    &[loom_core::Handle::along("offset")],
+    RingForm::Two {
+        input: "phase",
+        output: "phase",
+    },
+);
 
 /// State for `loom.phase.shift`: only the knob's glide.
 #[derive(Clone)]
@@ -707,10 +806,23 @@ pub static REVERSE: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(PhaseReverse)),
-    panel: Panel::new(2, 2, &[]),
+    panel: Panel::new(
+        LINE_COLUMNS,
+        RING_TWO_ROWS,
+        &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &REVERSE_FACE)],
+    ),
     displays: &[],
     roles: &[],
 };
+
+/// Phase Reverse's face: the phase input outside, the output inside.
+static REVERSE_FACE: FaceSpec = ring_face(
+    &[],
+    RingForm::Two {
+        input: "phase",
+        output: "phase",
+    },
+);
 
 /// `loom.phase.reverse` has no state.
 struct PhaseReverse;

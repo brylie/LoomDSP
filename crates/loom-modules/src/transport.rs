@@ -167,14 +167,15 @@ const TRANSPORT_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Transport::new())),
     panel: Panel::new(
         12,
-        5,
+        5 + crate::phase::RING_ONE_ROWS,
         &[
-            Widget::toggle(0, 0, "run"),
-            Widget::light(3, 0, "beat"),
-            Widget::momentary(0, 2, "reset"),
-            Widget::number(6, 0, "tempo"),
-            Widget::knob(6, 2, "numerator"),
-            Widget::knob(9, 2, "denominator"),
+            Widget::face(0, 0, 12, crate::phase::RING_ONE_ROWS, &TRANSPORT_FACE),
+            Widget::toggle(0, crate::phase::RING_ONE_ROWS, "run"),
+            Widget::light(3, crate::phase::RING_ONE_ROWS, "beat"),
+            Widget::momentary(0, crate::phase::RING_ONE_ROWS + 2, "reset"),
+            Widget::number(6, crate::phase::RING_ONE_ROWS, "tempo"),
+            Widget::knob(6, crate::phase::RING_ONE_ROWS + 2, "numerator"),
+            Widget::knob(9, crate::phase::RING_ONE_ROWS + 2, "denominator"),
         ],
     ),
     displays: &[
@@ -204,6 +205,16 @@ pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
     },
     ..TRANSPORT_LAYOUT
 };
+
+/// Transport's face: one ring, the bar phase (module-faces.md, Which phase
+/// ring is which).
+const TRANSPORT_FACE: loom_core::FaceSpec = crate::phase::ring_face(
+    &[],
+    loom_core::RingForm::One {
+        output: "bar-phase",
+        words: "Bar phase",
+    },
+);
 
 /// Parameter indices.
 const TEMPO: usize = TRANSPORT.param_index("tempo").unwrap();

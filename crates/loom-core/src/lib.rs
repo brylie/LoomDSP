@@ -50,8 +50,8 @@ pub use descriptor::{
     ButtonMode, Channels, CountChoices, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
     FaceSpec, Family, Handle, LineForm, LineValue, MAX_DISPLAYS, Magnitude, MissingText, ModuleConfig,
     ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapping, ParamOptions, ParamRange, ParamSpec, Polarity,
-    PortDefault, PortRange, PortSpec, Ruler, RulerUnit, ShownWhen, SpecKind, Undocumented, Widget, WidgetKind,
-    assert_documented, number_text,
+    PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented,
+    Widget, WidgetKind, assert_documented, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

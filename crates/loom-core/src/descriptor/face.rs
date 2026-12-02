@@ -16,6 +16,9 @@ pub enum FaceKind {
     /// arrows for adding, and brackets for limits (module-faces.md, the
     /// archetypes table).
     NumberLine,
+    /// A track ring, an arc from 0, and a hand: where a cycle is
+    /// (module-faces.md, Which phase ring is which).
+    PhaseRing,
 }
 
 impl FaceKind {
@@ -25,6 +28,7 @@ impl FaceKind {
         match self {
             Self::ResponseCurve => "response curve",
             Self::NumberLine => "number line",
+            Self::PhaseRing => "phase ring",
         }
     }
 }
@@ -226,6 +230,73 @@ impl LineForm {
     }
 }
 
+/// A Euclidean pattern from a module's parameters: its number of steps
+/// and its hits, one bit per step from bit 0, as the module plays them.
+pub type StepPattern = fn(&[f32]) -> (u32, u32);
+
+/// The picture a phase ring draws, by what the module reads and makes
+/// (module-faces.md, Which phase ring is which). Every name is a port, a
+/// parameter, or a display value of the module, which the registry checks.
+#[derive(Debug, Clone, Copy)]
+pub enum RingForm {
+    /// One ring: a phase the module makes, read from its output (Phase,
+    /// Clock, Transport's bar phase). `words` names it in the spoken line,
+    /// as "Cycle phase" or "Bar phase".
+    One {
+        /// The output whose phase it shows.
+        output: &'static str,
+        /// What the spoken line calls the phase.
+        words: &'static str,
+    },
+    /// Two rings: the phase input outside, the output phase inside (Phase
+    /// Reset, Phase Reverse, Phase Scale, Phase Shift).
+    Two {
+        /// The phase input.
+        input: &'static str,
+        /// The output phase.
+        output: &'static str,
+    },
+    /// One ring of the phase it reads, with a fire mark at the wrap and a
+    /// lamp in the middle that lights when it fires (Phase Trigger; G20).
+    Trigger {
+        /// The phase input.
+        input: &'static str,
+        /// The display value its lamp reads.
+        fired: &'static str,
+    },
+    /// One ring of steps: hits, rests, and the step it is on (Euclidean
+    /// Rhythm; G21). In Phase mode the hand is the input's phase; in Clock
+    /// mode the step the module counts, which it publishes as `step`.
+    Euclid {
+        /// The phase input.
+        input: &'static str,
+        /// The choice parameter that is Phase (0) or Clock (1).
+        source: &'static str,
+        /// The display value of the step it is on, counted from 1.
+        step: &'static str,
+        /// The pattern, from the module's own Euclidean function.
+        pattern: StepPattern,
+    },
+}
+
+impl RingForm {
+    /// The phase input it draws, if it has one.
+    pub fn input(&self) -> Option<&'static str> {
+        match *self {
+            Self::One { .. } => None,
+            Self::Two { input, .. } | Self::Trigger { input, .. } | Self::Euclid { input, .. } => Some(input),
+        }
+    }
+
+    /// The output phase it draws, if it draws one.
+    pub fn output(&self) -> Option<&'static str> {
+        match *self {
+            Self::One { output, .. } | Self::Two { output, .. } => Some(output),
+            Self::Trigger { .. } | Self::Euclid { .. } => None,
+        }
+    }
+}
+
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -256,6 +327,12 @@ pub enum FaceDraw {
         /// What it draws.
         form: LineForm,
     },
+    /// A phase ring: where a cycle is (module-faces.md, Which phase ring is
+    /// which).
+    PhaseRing {
+        /// What it draws.
+        form: RingForm,
+    },
 }
 
 impl PartialEq for FaceDraw {
@@ -278,6 +355,11 @@ impl PartialEq for FaceDraw {
                 },
             ) => a == b && ar == br && ae == be,
             (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
+            (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
+                std::mem::discriminant(a) == std::mem::discriminant(b)
+                    && a.input() == b.input()
+                    && a.output() == b.output()
+            }
             (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)
                     && a.inputs() == b.inputs()
@@ -295,7 +377,7 @@ impl FaceSpec {
     pub const fn measured_output(&self) -> Option<&'static str> {
         match self.draws {
             FaceDraw::Measured { output } => Some(output),
-            FaceDraw::ResponseCurve { .. } | FaceDraw::NumberLine { .. } => None,
+            FaceDraw::ResponseCurve { .. } | FaceDraw::NumberLine { .. } | FaceDraw::PhaseRing { .. } => None,
         }
     }
 
@@ -304,7 +386,7 @@ impl FaceSpec {
     pub const fn responses(&self) -> &'static [&'static str] {
         match self.draws {
             FaceDraw::ResponseCurve { responses, .. } => responses,
-            FaceDraw::Measured { .. } | FaceDraw::NumberLine { .. } => &[],
+            FaceDraw::Measured { .. } | FaceDraw::NumberLine { .. } | FaceDraw::PhaseRing { .. } => &[],
         }
     }
 

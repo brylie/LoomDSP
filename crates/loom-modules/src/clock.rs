@@ -110,12 +110,19 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
     panel: Panel::new(
-        9,
-        3,
+        crate::math::LINE_COLUMNS,
+        crate::phase::RING_ONE_ROWS + 3,
         &[
-            Widget::knob(0, 0, "rate"),
-            Widget::knob(3, 0, "width"),
-            Widget::light(6, 0, "fired"),
+            Widget::face(
+                0,
+                0,
+                crate::math::LINE_COLUMNS,
+                crate::phase::RING_ONE_ROWS,
+                &CLOCK_FACE,
+            ),
+            Widget::knob(1, crate::phase::RING_ONE_ROWS, "rate"),
+            Widget::knob(4, crate::phase::RING_ONE_ROWS, "width"),
+            Widget::light(7, crate::phase::RING_ONE_ROWS, "fired"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -126,6 +133,20 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         range: DisplayRange::UNIT,
     }],
     roles: &[],
+};
+
+/// Clock's face: one ring, the phase of its cycle, locked to the
+/// transport; its rate is its mode (module-faces.md, Which phase ring is
+/// which).
+static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    mode: Some("rate"),
+    ..crate::phase::ring_face(
+        &[],
+        loom_core::RingForm::One {
+            output: "phase",
+            words: "Cycle phase",
+        },
+    )
 };
 
 /// Index of `rate`.
