@@ -49,12 +49,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
     }
 }
 
-/// The widest a parameter's value text gets, in the knob's words: its
+/// The widest a parameter's value text gets, in the face's format: its
 /// text at its minimum, its maximum, and its default, the longest.
 fn widest_value(spec: &loom_core::ParamSpec) -> String {
     [spec.min, spec.max, spec.default]
         .into_iter()
-        .map(|value| crate::param::format(spec, value))
+        .map(|value| value_words(spec, value))
         .max_by(|a, b| loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE)))
         .unwrap_or_default()
 }
@@ -237,7 +237,21 @@ pub(crate) fn value(
         })
         .collect();
     let parts = spoken(d, face, node, &curves);
+    // Each handle axis's readout, in the face's fixed formats, in the
+    // order of the face's axes.
+    let readouts = face
+        .handle_params()
+        .filter_map(|p| d.param_index(p))
+        .filter_map(|i| {
+            Some(format!(
+                "{} {}",
+                node.spec(i)?.label,
+                value_words(&node.spec(i)?, node.params[i])
+            ))
+        })
+        .collect();
     FaceValue {
+        readouts,
         key: value_key(d, node, sample_rate, patched),
         curves,
         handles,
@@ -346,7 +360,7 @@ pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Ve
             } else {
                 spec.label.to_lowercase()
             };
-            Some(format!("{label} {}", crate::param::format(&spec, node.params[i])))
+            Some(format!("{label} {}", value_words(&spec, node.params[i])))
         })
         .collect()
 }
@@ -478,6 +492,20 @@ pub(crate) fn band_sentence(
         crate::param::format(&spec, low),
         crate::param::format(&spec, high),
     ))
+}
+
+/// A parameter's value in a face's one fixed format for its unit (rule 8;
+/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB with
+/// its sign always and one decimal, and any other number with two
+/// decimals and its unit. So every face says a value of one unit the same
+/// way, whatever the knob's range.
+pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
+    match spec.unit {
+        "Hz" => hz_words(value),
+        "dB" => format!("{value:+.1} dB"),
+        "" => format!("{value:.2}"),
+        unit => format!("{value:.2} {unit}"),
+    }
 }
 
 /// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".

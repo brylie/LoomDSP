@@ -610,3 +610,37 @@ fn a_legend_name_has_a_backing_in_the_well_colour() {
         );
     }
 }
+
+/// A press on a handle gives the face the focus with no ring, as a press on
+/// its knob twin does: the canvas rings keyboard focus only
+/// (module-faces.md, A face as a focus stop).
+#[test]
+fn a_press_on_a_handle_shows_no_ring() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let now = Instant::now();
+    drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+        at,
+        now,
+    );
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+        at,
+        now,
+    );
+    assert_eq!(state.focus.control(), Some((1, 0)), "the face has the focus");
+    let focus = loom_ui::paint::packed(DARK.roles.focus);
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    assert!(overlay.shapes.iter().all(|s| s.border() != focus), "no ring");
+}

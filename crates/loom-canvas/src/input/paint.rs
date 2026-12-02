@@ -151,7 +151,6 @@ impl CanvasModel<'_> {
                 ));
             }
             if let Some(row) = layout.readouts {
-                let shown: Vec<bool> = value.handles.iter().map(|place| place.shown).collect();
                 let picked = state
                     .focus
                     .face_handle()
@@ -165,8 +164,7 @@ impl CanvasModel<'_> {
                         }) if (m, w) == (module.id, widget) => Some(handle),
                         _ => None,
                     });
-                let text = |twin: usize| values.get(module.id, twin).map(|v| v.text.clone()).unwrap_or_default();
-                let lines = crate::face::readouts(face, &shown, picked, &text);
+                let lines = crate::face::readouts(face, value, picked);
                 let height = crate::face::READOUT_ROW;
                 for (n, words) in lines.iter().enumerate() {
                     // "…" only as a last resort: a built-in face has room

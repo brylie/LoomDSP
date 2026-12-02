@@ -101,6 +101,9 @@ pub struct FaceValue {
     /// The spoken line: drawn as text when the face is under its minimum
     /// size, and its hover text.
     pub line: String,
+    /// Each handle axis's readout, "Cutoff 1.2 kHz", in the order of the
+    /// face's axes, in the face's one format per unit (rule 8).
+    pub readouts: Vec<String>,
     /// What the app built this from, as a hash of the parameters, the
     /// patched outputs, and the sample rate: the app samples the curves
     /// again only when it changes. The canvas never reads it.
@@ -262,26 +265,32 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 }
 
 /// The readouts under the curve, in the knobs' words (G8), one string per
-/// row: each shown handle's axes as "label value", from `twin_text`, which
-/// gives a twin's value text, on one row or one per axis as the face's
-/// rows say. A face with more than two handles, as EQ's five, shows only
-/// the picked or hovered handle's, and nothing at rest.
-pub fn readouts(
-    face: &FaceView,
-    shown: &[bool],
-    picked: Option<usize>,
-    twin_text: &dyn Fn(usize) -> String,
-) -> Vec<String> {
+/// row: each shown handle's axes from `value`'s readouts, on one row or one
+/// per axis as the face's rows say. A face with more than two handles, as
+/// EQ's five, shows only the picked or hovered handle's, and nothing at
+/// rest.
+pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>) -> Vec<String> {
     let handles: Vec<usize> = if face.handles.len() > 2 {
         picked.into_iter().collect()
     } else {
         (0..face.handles.len()).collect()
     };
+    // Where each handle's axes start in the face's list of axes.
+    let starts: Vec<usize> = face
+        .handles
+        .iter()
+        .scan(0, |at, handle| {
+            let start = *at;
+            *at += handle.axes.len();
+            Some(start)
+        })
+        .collect();
     let words: Vec<String> = handles
         .into_iter()
-        .filter(|&h| shown.get(h).copied().unwrap_or(false))
-        .flat_map(|h| &face.handles[h].axes)
-        .map(|axis| format!("{} {}", axis.label, twin_text(axis.twin)))
+        .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
+        .flat_map(|h| {
+            (starts[h]..starts[h] + face.handles[h].axes.len()).filter_map(|a| value.readouts.get(a).cloned())
+        })
         .collect();
     if face.readout_rows > 1 {
         words

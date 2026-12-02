@@ -553,3 +553,134 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
         value_key(d, node, 48_000.0, &none)
     );
 }
+
+/// Tab from a tile's last followed port lands on its face, and Tab again on
+/// its first control, on SVF and on EQ (module-faces.md, A face as a focus
+/// stop).
+#[test]
+fn tab_from_the_last_port_lands_on_the_face_then_the_first_control() {
+    for eq in [false, true] {
+        let mut ui = Ui::open("subtractive.ron");
+        let id = if eq { with_eq(&mut ui) } else { SVF_TILE };
+        let outputs = ui.app().session.scene.module(id).unwrap().outputs.len();
+        ui.app_mut().session.selection = [id].into_iter().collect();
+        let port = loom_canvas::PortRef {
+            module: id,
+            output: true,
+            index: outputs - 1,
+        };
+        let tile = tile_id(id).with("output").with(
+            ui.app()
+                .session
+                .controller
+                .graph()
+                .node(ModuleId(id))
+                .unwrap()
+                .descriptor
+                .outputs[outputs - 1]
+                .name,
+        );
+        // A screen reader's Focus on the port follows it, and the keys
+        // reach it: the outline's `]` does the same.
+        ui.a11y_action(&tile, accesskit::Action::Focus);
+        ui.app_mut().focus_by_key = true;
+        let _ = ui.redraw();
+        assert_eq!(ui.app().focused_port(), Some(port), "eq {eq}");
+        ui.tap(Key::Tab, Modifiers::NONE);
+        assert_eq!(ui.app().a11y.focus(), Some((id, 0)), "the face, eq {eq}");
+        ui.tap(Key::Tab, Modifiers::NONE);
+        assert_eq!(ui.app().a11y.focus(), Some((id, 1)), "the first control, eq {eq}");
+    }
+}
+
+/// A screen reader's Focus on a face moves the canvas's focus there.
+#[test]
+fn a_screen_readers_focus_on_a_face_focuses_it() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.a11y_action(&tile_id(SVF_TILE).with("face"), accesskit::Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)));
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&tile_id(SVF_TILE).with("face")));
+}
+
+/// With the face focused, Home is the canvas's: it frames the patch, as
+/// from a focused knob (module-faces.md, The response curve's handle).
+#[test]
+fn home_on_a_focused_face_frames_the_patch() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().session.selection = [SVF_TILE].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((SVF_TILE, 0)));
+    let _ = ui.redraw();
+    let messages = ui.tap(Key::Home, Modifiers::NONE);
+    assert!(
+        messages
+            .iter()
+            .any(|m| matches!(m, crate::Message::Canvas(loom_canvas::CanvasEvent::Camera(_)))),
+        "Home framed the patch: {messages:?}"
+    );
+    assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
+}
+
+/// S's reading goes at the next message; S with a port or a tile focused
+/// posts nothing; and the snapshot reports the reading's kind as `reading`
+/// (module-faces.md, Reading a face's whole state).
+#[test]
+fn a_reading_goes_at_the_next_message_and_only_a_face_reads() {
+    let mut ui = Ui::open("subtractive.ron");
+    let s = || key_press(Key::Character('s'), Modifiers::NONE, Some("s"), false);
+    ui.app_mut().session.selection = [SVF_TILE].into_iter().collect();
+    ui.app_mut().a11y.request_control(Some((SVF_TILE, 0)));
+    let _ = ui.redraw();
+    ui.step(&[s()]);
+    let snapshot = serde_json::to_value(ui.app().ui_snapshot()).unwrap();
+    assert_eq!(snapshot["status_severity"], "reading");
+    ui.app_mut().alerts.say("Saved");
+    assert_eq!(ui.app().alerts.reading(), None, "the next message replaces it");
+    // A tile, then a port, with the keys: S reads nothing.
+    ui.app_mut().a11y.request_control(None);
+    let _ = ui.redraw();
+    ui.step(&[s()]);
+    assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Normal, "a tile");
+    ui.a11y_action(
+        &tile_id(SVF_TILE).with("output").with("lowpass"),
+        accesskit::Action::Focus,
+    );
+    let _ = ui.redraw();
+    ui.step(&[s()]);
+    assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Normal, "a port");
+}
+
+/// The spoken line of each of the six faces: its name with its mode, the
+/// responses drawn where the module has several outputs, and its settings
+/// in the knobs' words; Spectrum's peak, or Silent (module-faces.md, the
+/// archetype table, rule 2).
+#[test]
+fn each_face_says_its_line() {
+    let mut app = crate::tests::app();
+    let mut add = |kind: &str| app.session.controller.add_module(kind).unwrap();
+    let svf = add("loom.filter.svf");
+    let one_pole = add("loom.filter.onepole");
+    let ladder = add("loom.filter.ladder");
+    let eq = add("loom.eq.eq");
+    let crossover = add("loom.filter.crossover");
+    let spectrum = add("loom.display.spectrum");
+    app.commit();
+    let line = |id: ModuleId| app.face_line(id.0, 0).expect("a face");
+    assert_eq!(
+        line(svf),
+        "SVF response curve. Lowpass. Cutoff 1.0 kHz, resonance 0.20."
+    );
+    assert_eq!(line(one_pole), "One-Pole response curve. Lowpass. Cutoff 1.0 kHz.");
+    assert_eq!(
+        line(ladder),
+        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
+    );
+    assert!(line(eq).starts_with("EQ response curve. Low cut "), "{}", line(eq));
+    assert!(
+        line(crossover)
+            == "Crossover response curve, Three bands. Low, mid, and high. Low split 200 Hz, high split 2.0 kHz.",
+        "{}",
+        line(crossover)
+    );
+    assert_eq!(line(spectrum), "Spectrum response curve. Silent.");
+}
