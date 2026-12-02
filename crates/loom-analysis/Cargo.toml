@@ -1,6 +1,6 @@
 [package]
 name = "loom-analysis"
-description = "Measurements on recorded LoomDSP audio: peak, clipping, steps, and DC."
+description = "Measurements on recorded LoomDSP audio (peak, clipping, steps, and DC), and reading and writing WAV files."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

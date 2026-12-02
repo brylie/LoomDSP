@@ -13,6 +13,7 @@ categories = ["multimedia::audio", "development-tools::testing"]
 
 [dependencies]
 loom-core.workspace = true
+loom-analysis.workspace = true
 hound.workspace = true
 
 [dev-dependencies]

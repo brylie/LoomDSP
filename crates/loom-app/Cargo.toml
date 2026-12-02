@@ -82,7 +82,6 @@ known-folders = "1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
 
 [dev-dependencies]
-hound.workspace = true
 tempfile.workspace = true
 loom-analysis.workspace = true
 loom-patch = { workspace = true, features = ["test-follows"] }

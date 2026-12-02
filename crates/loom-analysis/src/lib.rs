@@ -6,6 +6,13 @@
 //! oversampling. The only filter is the 1 Hz low-pass of the DC
 //! measurement, two one-pole stages that can be checked by hand. Spec:
 //! `docs/design/audio-qa.md`, `loom analyze` and Measuring DC.
+//!
+//! The WAV files themselves are read and written here too: [`read_wav`],
+//! [`write_wav`], and [`WavFile`].
+
+mod write;
+
+pub use write::{WavFile, WriteError, write_wav};
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};

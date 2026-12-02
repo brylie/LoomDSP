@@ -2030,7 +2030,6 @@ dependencies = [
  "clap",
  "criterion",
  "etcetera",
- "hound",
  "jiff",
  "known-folders",
  "libc",
@@ -2114,7 +2113,7 @@ version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
  "cpal",
- "hound",
+ "loom-analysis",
  "loom-core",
  "loom-modules",
  "loom-patch",
@@ -2176,6 +2175,7 @@ name = "loom-test"
 version = "0.1.0"
 dependencies = [
  "hound",
+ "loom-analysis",
  "loom-core",
  "tempfile",
 ]

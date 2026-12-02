@@ -1,7 +1,8 @@
 //! Reference files: 32-bit float WAV, one channel per output.
 
 use crate::Render;
-use hound::{SampleFormat, WavReader, WavSpec, WavWriter};
+use hound::{SampleFormat, WavReader};
+use loom_analysis::Audio;
 use std::path::Path;
 
 /// Set this environment variable to `1` to write references instead of
@@ -91,22 +92,11 @@ pub(crate) fn write(channels: &Channels<'_>, path: &Path) {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).unwrap_or_else(|error| panic!("cannot create {}: {error}", folder.display()));
     }
-    let spec = WavSpec {
-        channels: u16::try_from(channels.samples.len()).expect("at most 65 535 outputs"),
+    let audio = Audio {
         sample_rate: wav_rate(channels.sample_rate),
-        bits_per_sample: 32,
-        sample_format: SampleFormat::Float,
+        channels: channels.samples.to_vec(),
     };
-    let mut writer =
-        WavWriter::create(path, spec).unwrap_or_else(|error| panic!("cannot write {}: {error}", path.display()));
-    for frame in 0..channels.frames() {
-        for output in channels.samples {
-            writer.write_sample(output[frame]).expect("write a sample");
-        }
-    }
-    writer
-        .finalize()
-        .unwrap_or_else(|error| panic!("cannot write {}: {error}", path.display()));
+    loom_analysis::write_wav(path, &audio).unwrap_or_else(|error| panic!("cannot write {}: {error}", path.display()));
 }
 
 /// Compares `channels` with the reference at `path`. Panics with what
@@ -132,6 +122,8 @@ pub(crate) fn compare_reporting(channels: &Channels<'_>, path: &Path, tolerance:
             path.display()
         );
     }
+    // Not `read_wav`: that scales an integer file to floats, and a reference in
+    // any other format than 32-bit float must fail.
     let mut reader = WavReader::open(path).unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
     let spec = reader.spec();
     let expected_spec = (

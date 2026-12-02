@@ -1,4 +1,5 @@
 use super::*;
+use loom_analysis::read_wav;
 
 /// One stream's frames are written as pushed.
 #[test]
@@ -14,13 +15,9 @@ fn writes_what_was_pushed() {
     assert_eq!(recorder.dropped(), 0);
     drop(recorder);
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    assert_eq!(reader.spec().channels, 2);
-    assert_eq!(reader.spec().sample_rate, 48_000);
-    let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
-    assert_eq!(samples.len(), 2000);
-    assert_eq!(samples[2 * 500], left[500]);
-    assert_eq!(samples[2 * 500 + 1], right[500]);
+    let audio = read_wav(&path).unwrap();
+    assert_eq!(audio.sample_rate, 48_000);
+    assert_eq!(audio.channels, [left, right]);
 }
 
 /// Streams follow each other in the file in the order their taps were
@@ -43,10 +40,9 @@ fn streams_are_written_in_order_with_nothing_between() {
     drop(recorder);
     drop(third);
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    let left: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).step_by(2).collect();
+    let left = &read_wav(&path).unwrap().channels[0];
     let expected: Vec<f32> = [vec![1.0; 200], vec![2.0; 300], vec![3.0; 100]].concat();
-    assert_eq!(left, expected);
+    assert_eq!(*left, expected);
 }
 
 /// Interleaved input frames keep their first two channels, and a mono
@@ -66,9 +62,8 @@ fn interleaved_input_keeps_the_first_two_channels() {
     assert_eq!(recorder.dropped(), 0);
     drop(recorder);
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
-    assert_eq!(samples, [1.0, 2.0, 5.0, 6.0, 9.0, 9.0, 10.0, 10.0]);
+    let channels = read_wav(&path).unwrap().channels;
+    assert_eq!(channels, [[1.0, 5.0, 9.0, 10.0], [2.0, 6.0, 9.0, 10.0]]);
 }
 
 /// Closing a recording that wrote without error reports no error, and
@@ -82,7 +77,7 @@ fn close_reports_no_error_after_a_clean_recording() {
     tap.push(&[0.25; 10], &[0.5; 10]);
     drop(tap);
     assert_eq!(recorder.close(), None);
-    assert_eq!(hound::WavReader::open(&path).unwrap().len(), 20);
+    assert_eq!(read_wav(&path).unwrap().channels, [[0.25; 10], [0.5; 10]]);
 }
 
 /// A writer that keeps what it is given in memory and fails once it

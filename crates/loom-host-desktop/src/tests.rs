@@ -447,9 +447,8 @@ fn a_recorder_spans_streams_and_keeps_one_rate() {
     assert!(matches!(other.record(&recorder), Err(HostError::Record(_))));
     drop(recorder);
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    let left: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).step_by(2).collect();
-    assert_eq!(left, tape.left(), "the file holds both streams, nothing between");
+    let left = &loom_analysis::read_wav(&path).unwrap().channels[0];
+    assert_eq!(*left, tape.left(), "the file holds both streams, nothing between");
 }
 
 #[test]

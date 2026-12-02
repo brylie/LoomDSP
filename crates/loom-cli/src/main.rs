@@ -565,13 +565,7 @@ fn render(
         })
         .collect();
 
-    let spec = hound::WavSpec {
-        channels: 2,
-        sample_rate: sample_rate as u32,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
-    };
-    let mut writer = hound::WavWriter::create(output, spec)?;
+    let mut writer = loom_analysis::WavFile::create(output, sample_rate as u32, 2)?;
     let mut left = vec![0.0; block.max(1)];
     let mut right = vec![0.0; block.max(1)];
     let mut position = 0;
@@ -589,8 +583,7 @@ fn render(
         }
         parts.engine.process(&mut left[..n], &mut right[..n]);
         for (l, r) in left[..n].iter().zip(&right[..n]) {
-            writer.write_sample(*l)?;
-            writer.write_sample(*r)?;
+            writer.write([*l, *r])?;
             peak = peak.max(l.abs()).max(r.abs());
         }
         position += n;

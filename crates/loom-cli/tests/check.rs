@@ -217,12 +217,7 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
         let run = cmd.output().unwrap();
         let notes = String::from_utf8(run.stderr).unwrap();
         assert!(run.status.success(), "{notes}");
-        let sample = hound::WavReader::open(&wave)
-            .unwrap()
-            .samples::<f32>()
-            .last()
-            .unwrap()
-            .unwrap();
+        let sample = *loom_analysis::read_wav(&wave).unwrap().channels[1].last().unwrap();
         (sample, notes)
     };
     assert_eq!(render(false).0, 0.25);

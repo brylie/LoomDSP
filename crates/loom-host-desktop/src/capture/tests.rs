@@ -24,10 +24,9 @@ fn the_sink_writes_and_counts_what_the_input_delivers() {
         }
     );
 
-    let mut reader = hound::WavReader::open(&path).unwrap();
-    assert_eq!(reader.spec().sample_rate, 48_000);
-    let samples: Vec<f32> = reader.samples::<f32>().map(Result::unwrap).collect();
-    assert_eq!(samples, [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]);
+    let audio = loom_analysis::read_wav(&path).unwrap();
+    assert_eq!(audio.sample_rate, 48_000);
+    assert_eq!(audio.channels, [[0.1, 0.3, 0.5], [0.2, 0.4, 0.6]]);
 }
 
 /// Frames that do not fit the ring are reported as dropped, and still
