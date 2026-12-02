@@ -105,12 +105,14 @@ impl ReducedMotion {
     pub fn line(self, system: loom_ui::Motion) -> &'static str {
         match (self, system) {
             (Self::On, _) => {
-                "Nothing on the canvas sweeps, scrolls, or flashes. Faces and modulated marks step, lights hold, and scopes, histories, and spectra show still snapshots."
+                "Nothing on the canvas sweeps, scrolls, or flashes. Scopes, histories, and spectra show still snapshots."
             }
             (Self::Off, _) => "Faces, modulated marks, lights, scopes, histories, and spectra move as the patch plays.",
-            (Self::FollowSystem, loom_ui::Motion::Reduce) => "Your system asks for reduced motion",
-            (Self::FollowSystem, loom_ui::Motion::Allow) => "Your system shows full motion",
-            (Self::FollowSystem, loom_ui::Motion::Reading) => "Reading your system's setting…",
+            (Self::FollowSystem, loom_ui::Motion::Reduce) => {
+                "Your system asks for reduced motion. Choose Off to override."
+            }
+            (Self::FollowSystem, loom_ui::Motion::Allow) => "Your system shows full motion.",
+            (Self::FollowSystem, loom_ui::Motion::Reading) => "Reading your system's setting.",
             (Self::FollowSystem, loom_ui::Motion::Unknown) => {
                 "Your system gives no setting, so full motion is shown. Choose On to reduce it."
             }

@@ -320,7 +320,7 @@ fn still(modules: usize) -> Generate {
 }
 
 /// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum
-/// on every tenth voice's filter, in the free column of its row, so the
+/// on every third voice's filter, in the free column of its row, so the
 /// layout keeps every tile apart.
 #[test]
 fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {

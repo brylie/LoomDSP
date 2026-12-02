@@ -263,7 +263,7 @@ pub struct Generate {
 
 /// With `--moving`, a Spectrum listens to every this many voices' filter,
 /// so many faces move at once for the frame budget's measurement.
-pub const SPECTRUM_EVERY: usize = 10;
+pub const SPECTRUM_EVERY: usize = 3;
 
 /// Builds about `n` modules in voices of four after a note and an output:
 /// phase, saw, filter, gain. Only the first voice is audible. For

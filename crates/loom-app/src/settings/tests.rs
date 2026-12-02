@@ -2183,7 +2183,7 @@ fn reduced_motion_follows_the_system_unless_chosen() {
         .preferences_model()
         .expect("Preferences is open")
         .reduced_motion_line;
-    assert_eq!(line, "Your system asks for reduced motion");
+    assert_eq!(line, "Your system asks for reduced motion. Choose Off to override.");
     let _ = ui
         .app_mut()
         .send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(

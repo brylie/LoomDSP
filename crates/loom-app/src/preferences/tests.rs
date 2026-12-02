@@ -285,6 +285,6 @@ fn reduced_motion_resolves_with_the_system() {
     );
     assert_eq!(
         ReducedMotion::FollowSystem.line(Motion::Reading),
-        "Reading your system's setting…"
+        "Reading your system's setting."
     );
 }

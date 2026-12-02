@@ -566,7 +566,7 @@ Every widget is done when this checklist passes for it, written as tests as for 
 - [ ] Keyboard use reaches every part, with a visible focus ring (rule 4, NFR-UX-01).
 - [ ] Modulation shows as rule 3 says, tested on the geometry.
 - [ ] The UI snapshot (`App::ui_snapshot`) reports the widget, its value as text, and its world place, so the control channel can find it.
-- [ ] The level-of-detail steps follow rule 9. For the widgets that exist, Implemented with #945 (`text_too_small_to_read_is_not_painted`, `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`); a face's steps come with #946, which ticks this line.
+- [x] The level-of-detail steps follow rule 9. For the widgets that exist, Implemented with #945 (`text_too_small_to_read_is_not_painted`, `a_frame_carries_the_camera_and_the_detail_the_zoom_shows`); a face's steps with #946 (`a_face_at_reduced_draws_its_main_mark_only`, `a_handle_at_reduced_takes_no_press`).
 - [ ] Nothing redraws while nothing it shows changes (rule 7).
 - [ ] The test modules from [#208](https://github.com/brylie/LoomDSP/issues/208) gain the widget.
 
@@ -583,7 +583,7 @@ Widget-specific checks:
 | Readout, meter on a display value | Text uses the display value's unit; the meter follows the display value at rule 7's rate. |
 | Level history | A tone that stops shows RMS falling to the floor over the window; a silent input sends the UI nothing; a steady tone stops sending once settled. |
 | Spectrum | A 1 kHz sine peaks in the column holding 1 kHz, within one bin; hold keeps the peak for 2 s; a silent input sends the UI nothing; a steady tone stops sending once settled; one sample that is not finite does not spoil the line. |
-| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated. |
+| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated, and with reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion)). |
 | Step grid | Rows, ring, and keys layouts give the same cell for the same key presses; ring and keys are refused on value lanes; Alt-drag draws values. |
 | Waveform | The outline is built once per buffer change; markers set their parameters; frames draw the strip and the current frame. |
 | Larger view | Opens from the corner mark, Ctrl+Enter, and (waveform) double-click; edits in it show on the tile at once; Escape closes it. |
