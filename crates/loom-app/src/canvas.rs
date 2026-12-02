@@ -124,9 +124,9 @@ pub(crate) struct CanvasElement {
     keys_seen: u64,
     /// The moment of the last call, from which a sync is due at once.
     last_now: Option<Instant>,
-    /// The shell's time for the canvas's last frame, as last handed to the
-    /// frame budget.
-    measured: Option<std::time::Duration>,
+    /// The number of the canvas's last frame handed to the frame budget,
+    /// so each frame's time is handed once.
+    measured: Option<u64>,
     /// The modifier keys the canvas was last told of: the host gives the
     /// held keys with each moment, and the canvas hears a change as an
     /// event of its own.
@@ -241,6 +241,12 @@ impl CanvasElement {
         &self.input
     }
 
+    /// The canvas's frame cache, for a test that reads what a frame built.
+    #[cfg(any(test, feature = "test-ui"))]
+    pub(crate) fn cache(&self) -> &FrameCache {
+        &self.cache
+    }
+
     /// Syncs the canvas with the app: tells it the window lost the keys,
     /// if it did, then runs its redraw.
     fn sync(&mut self, app: &App, model: &CanvasModel<'_>, moment: loom_canvas::Moment) -> Reaction {
@@ -322,11 +328,9 @@ impl Custom<App> for CanvasElement {
         // The shell timed the canvas's last frame: with the units that
         // frame built, the frame budget learns what a unit costs
         // (ui-layer.md, section 3, rule 9).
-        if moment.frame.is_some() && moment.frame != self.measured {
-            self.measured = moment.frame;
-            if let Some(took) = moment.frame {
-                self.input.frame_measured(took, self.cache.built());
-            }
+        if let Some(frame) = moment.frame.filter(|frame| Some(frame.number) != self.measured) {
+            self.measured = Some(frame.number);
+            self.input.frame_measured(frame.took, self.cache.built());
         }
         // The held modifiers first, so a Shift drag is fine from its first
         // move.

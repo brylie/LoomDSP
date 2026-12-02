@@ -621,7 +621,15 @@ fn the_hosts_clock_times_an_elements_frame_for_its_next_moment() {
         "a capture and a host with no clock time nothing"
     );
     panels.prepare_gpu(&plan, &frame(false, Some(stepping_clock)));
-    assert_eq!(panels.customs.frame(&pad), Some(std::time::Duration::from_millis(3)));
+    let three = std::time::Duration::from_millis(3);
+    let first = crate::custom::FrameTime { number: 1, took: three };
+    assert_eq!(panels.customs.frame(&pad), Some(first));
     let moment = panels.custom_moment(&pad, None).expect("a moment after a turn");
-    assert_eq!(moment.frame, Some(std::time::Duration::from_millis(3)));
+    assert_eq!(moment.frame, Some(first));
+    // A second frame of the same length is still a new one.
+    panels.prepare_gpu(&plan, &frame(false, Some(stepping_clock)));
+    assert_eq!(
+        panels.customs.frame(&pad),
+        Some(crate::custom::FrameTime { number: 2, took: three })
+    );
 }

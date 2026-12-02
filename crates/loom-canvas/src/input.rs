@@ -1447,6 +1447,12 @@ impl CanvasInput {
         self.faces.budget.measured(took, units);
     }
 
+    /// What one unit of drawing costs, as the frame budget last learned it
+    /// from the shell's frame times; `None` before the first.
+    pub fn unit_cost(&self) -> Option<std::time::Duration> {
+        self.faces.budget.unit()
+    }
+
     /// True for a moving face the frame budget stepped down.
     pub fn is_simplified(&self, module: u32, widget: usize) -> bool {
         self.faces.is_simplified((module, widget))

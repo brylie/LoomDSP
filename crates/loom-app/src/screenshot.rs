@@ -405,7 +405,7 @@ pub(crate) fn window_pixels(app: crate::App, offscreen: &mut Offscreen, logical:
     let text = std::cell::RefCell::new(loom_ui::paint::Typesetter::new());
     let mut runtime = window_runtime(app, logical, scale, &text);
     let (_, mut panels) = runtime.parts();
-    offscreen.window(&mut panels, &text, logical, scale)
+    offscreen.window(&mut panels, &text, logical, scale, None)
 }
 
 /// `app` in a headless runtime with a window `logical` pixels at `scale`,

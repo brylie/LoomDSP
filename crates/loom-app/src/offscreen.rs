@@ -53,6 +53,7 @@ impl Offscreen {
         text: &RefCell<Typesetter>,
         size: Size,
         scale: f32,
+        clock: Option<fn() -> std::time::Instant>,
     ) -> Option<Vec<u8>> {
         let (texture, extent) = self.texture(physical(size, scale));
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
@@ -63,11 +64,12 @@ impl Offscreen {
             format: FORMAT,
             size,
             scale,
-            capture: true,
+            // With a clock it stands for a frame the window shows, timed as
+            // the shell times one; without, a capture, which nothing times.
+            capture: clock.is_none(),
             // One device for the harness's life.
             generation: 0,
-            // A capture is no frame the window showed: nothing times it.
-            clock: None,
+            clock,
         };
         self.painter.draw(panels, text, &target);
         read_back(&self.device, &self.queue, &texture, extent)

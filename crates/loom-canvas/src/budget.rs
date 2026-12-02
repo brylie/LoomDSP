@@ -139,6 +139,11 @@ impl FrameBudget {
         self.measured = true;
     }
 
+    /// What one unit costs, as last learned; `None` before any frame.
+    pub fn unit(&self) -> Option<Duration> {
+        self.unit
+    }
+
     /// When the next tick is due: `None` before the first, which is due at
     /// once.
     pub fn next_tick(&self) -> Option<Instant> {

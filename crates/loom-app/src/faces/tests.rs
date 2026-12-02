@@ -1051,3 +1051,39 @@ fn a_knob_and_its_face_say_a_frequency_alike() {
     }
     assert!(checked >= 9, "every Hz handle of the five: {checked}");
 }
+
+/// A clock for the timed frame: each read 4 ms after the last, so a
+/// canvas prepare between two reads takes 4 ms.
+fn four_ms_clock() -> std::time::Instant {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    static READS: AtomicU32 = AtomicU32::new(0);
+    let reads = READS.fetch_add(1, Ordering::Relaxed);
+    *START.get_or_init(std::time::Instant::now) + std::time::Duration::from_millis(4) * reads
+}
+
+/// The shell's time for a canvas frame reaches the frame budget: a frame
+/// the window shows, timed by the clock the shell hands down, is in the
+/// canvas's next moment, and the budget learns a unit's cost from it and
+/// the units that frame built (ui-layer.md, section 3, rule 9).
+#[test]
+fn the_shells_frame_time_reaches_the_frame_budget() {
+    let mut ui = Ui::open("subtractive.ron");
+    assert_eq!(ui.canvas_parts().0.unit_cost(), None, "no frame timed yet");
+    if !ui.draw_timed(four_ms_clock) {
+        eprintln!("skipped: no GPU adapter");
+        return;
+    }
+    let built = ui.canvas_parts().1.built();
+    assert!(built > 0, "the first frame builds everything");
+    // Any event the canvas hears carries the moment.
+    let centre = ui.canvas().bounds.center();
+    ui.move_to(centre);
+    let cost = ui.canvas_parts().0.unit_cost().expect("a unit's cost");
+    let expected = std::time::Duration::from_millis(4) / built;
+    assert!(
+        cost.abs_diff(expected) < std::time::Duration::from_nanos(2),
+        "{cost:?} against {expected:?}"
+    );
+}

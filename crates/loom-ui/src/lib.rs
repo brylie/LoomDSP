@@ -104,7 +104,7 @@ mod window;
 pub use app::{App, Context, Deadline, InputState, TabStep, WindowSpec};
 pub use custom::{
     AccessRequest, AccessValue, Custom, CustomEvent, CustomKind, CustomNode, CustomNodes, FramePlan, FrameStep,
-    LIVE_INTERVAL, Moment, Out, Used,
+    FrameTime, LIVE_INTERVAL, Moment, Out, Used,
 };
 #[cfg(feature = "gpu")]
 pub use custom::{CustomGpu, Gpu, GpuFrame, Pass};

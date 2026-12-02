@@ -324,7 +324,18 @@ pub struct Moment {
     /// reads no clock itself: the shell gives one. For an element that
     /// shares a frame budget among its parts (ui-layer.md, section 3,
     /// rule 9).
-    pub frame: Option<std::time::Duration>,
+    pub frame: Option<FrameTime>,
+}
+
+/// How long one of an element's frames took to prepare, as the host's clock
+/// measured it, and which frame it was: the number moves with each frame
+/// measured, so an element takes each time once, even two that are equal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FrameTime {
+    /// Counts the element's measured frames, from 1.
+    pub number: u64,
+    /// How long building and uploading the frame took.
+    pub took: std::time::Duration,
 }
 
 impl Moment {
@@ -464,8 +475,8 @@ struct Hosted<A: App> {
     /// A deadline it gave that did not move past its tick, which the
     /// schedule leaves out until it gives a later one.
     stuck: Option<Instant>,
-    /// How long its last measured prepare took, which its moments carry.
-    frame: Option<std::time::Duration>,
+    /// Its last measured prepare, which its moments carry.
+    frame: Option<FrameTime>,
     /// A layout placed, moved, or resized it since its last
     /// [`CustomEvent::Placed`].
     placed: bool,
@@ -725,7 +736,7 @@ impl<A: App> Customs<A> {
     }
 
     /// How long the element `id`'s last measured prepare took.
-    pub(crate) fn frame(&self, id: &UiId) -> Option<std::time::Duration> {
+    pub(crate) fn frame(&self, id: &UiId) -> Option<FrameTime> {
         self.elements.get(id).and_then(|hosted| hosted.frame)
     }
 
@@ -733,7 +744,8 @@ impl<A: App> Customs<A> {
     #[cfg(feature = "gpu")]
     pub(crate) fn set_frame(&mut self, id: &UiId, took: std::time::Duration) {
         if let Some(hosted) = self.elements.get_mut(id) {
-            hosted.frame = Some(took);
+            let number = hosted.frame.map_or(1, |frame| frame.number + 1);
+            hosted.frame = Some(FrameTime { number, took });
         }
     }
 }
