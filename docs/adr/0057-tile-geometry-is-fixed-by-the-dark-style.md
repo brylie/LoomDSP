@@ -13,7 +13,7 @@ ADR-0054 has the canvas read every value of the style through its model, so a se
 
 ## Options considered
 
-1. **A. Layout from the dark style at compile time; look from the active style.** The sizes and places that layout and hit-testing use (the grid, header, rows, tile and face geometry, jacks, rings' room, level-of-detail edges) are constants read from `loom_style::DARK` when the program is built. Colours, line widths, cables, and shadows are read from the style the canvas is given.
+1. **A. Layout from the dark style at compile time; look from the active style.** The sizes and places that layout and hit-testing use (the grid, header, rows, tile and face geometry, jacks, rings' room, level-of-detail edges) are constants read from `loom_style::DARK` when the program is built. Colours, and the widths and sizes the spec's look list names (cables, shadows, a header's padding), are read from the style the canvas is given.
 2. **B. Everything through the model,** as ADR-0054 says. A second style may resize tiles, and saved patches then move or overlap under it.
 
 ## Decision
@@ -22,6 +22,6 @@ Option A (Brylie, 2026-12-02, after the M2.5 batch's architecture review; the na
 
 ## Consequences
 
-- **A style recolours, and never resizes or moves a tile.** A future light theme changes colours and line widths only.
+- **A style never resizes or moves a tile or a face.** Inside a tile, only what the spec's look list names follows the style: colours, and the widths and small sizes it lists, such as a cable's width or a header's padding. A future light theme changes those only.
 - **One source per size.** Where a drawn width bounds a reserved room (a ring, a label row), both come from the layout side, so drawing never crosses the room it was given. A test changes a copy of the style and checks that no hit target or place moves.
 - **The spec lists which tokens are layout** and which are look ([How the definition is built](../design/visual-system.md#how-the-definition-is-built)).
