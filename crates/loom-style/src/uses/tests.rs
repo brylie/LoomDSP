@@ -97,3 +97,26 @@ fn a_colour_under_its_floor_fails() {
     let ratio = contrast_ratio(DARK.surfaces.tile_edge, DARK.surfaces.tile);
     assert!(ratio >= Floor::Mark.ratio());
 }
+
+/// Each text role of the floors agrees with the uses table: its colour is
+/// its token's, read through the walk, and it is checked as text on the
+/// surfaces its `on` names (the canvas's three, or the panel).
+#[test]
+fn the_text_roles_agree_with_the_uses_table() {
+    let list = tokens(&DARK);
+    for text in crate::floors::TEXT_ROLES {
+        assert_eq!(
+            colour_of(&list, text.token),
+            Some((text.colour)(&DARK)),
+            "{}",
+            text.token
+        );
+        let entry = colour_use(text.token).expect("in the table");
+        let surfaces: Vec<&str> = entry.on.iter().map(|(surface, _)| *surface).collect();
+        let want: Vec<&str> = match text.on {
+            crate::floors::TextOn::Canvas => crate::floors::canvas_surfaces(&DARK).iter().map(|(s, _)| *s).collect(),
+            crate::floors::TextOn::Panels => crate::floors::panel_surfaces(&DARK).iter().map(|(s, _)| *s).collect(),
+        };
+        assert_eq!(surfaces, want, "{}: checked where it is drawn", text.token);
+    }
+}

@@ -555,10 +555,11 @@ pub fn mark_width(style: &Style) -> Vec<String> {
 
 /// Every floor whose check has landed, over `style`: what breaks any.
 pub fn check(style: &Style) -> Vec<String> {
+    // The uses table's check covers the role colours' marks and the text
+    // roles' text (`mark_contrast` and `text_contrast` are views of it), so
+    // a broken contrast is reported once.
     [
         roles_apart(style),
-        mark_contrast(style),
-        text_contrast(style),
         close_pairs(style),
         focus_ring(style),
         text_size(style),

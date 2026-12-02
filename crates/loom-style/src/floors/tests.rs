@@ -404,3 +404,33 @@ fn every_face_mark_reads_on_the_well() {
     let labels = contrast_ratio(well, DARK.surfaces.text_dim);
     assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
 }
+
+/// Every floor of the table is a test over the definition: a copy of the
+/// theme that breaks it, and only it, fails `check` (visual-system.md, The
+/// style definition, the floors' table).
+#[test]
+fn every_floor_fails_a_copy_that_breaks_it() {
+    type Break = fn(&mut crate::Style);
+    let breaks: [(&str, Break); 11] = [
+        ("Text size", |s| s.type_scale.small = 10.0),
+        ("Text contrast", |s| s.roles.phase_text = s.surfaces.tile),
+        ("Mark contrast", |s| s.roles.audio = s.surfaces.tile),
+        ("Role colours apart", |s| s.roles.pitch = s.roles.value),
+        ("Focus ring", |s| s.chrome.focus.gap = 1.0),
+        ("Mark width", |s| s.canvas.knob.ring = 1.0),
+        ("Jack", |s| s.canvas.jack.circle = 8.0),
+        ("Activity ring gap", |s| s.canvas.ring.gap = 1.0),
+        ("Port row", |s| s.canvas.tile.row = 16.0),
+        ("Handle target", |s| s.faces.handle.target = 20.0),
+        ("A face's size", |s| s.faces.min.phase_ring_one = 30.0),
+    ];
+    let names: Vec<&str> = FLOORS.iter().map(|f| f.name).collect();
+    let broken_names: Vec<&str> = breaks.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, broken_names, "one break for every floor, in the table's order");
+    assert!(check(&DARK).is_empty());
+    for (name, brk) in breaks {
+        let mut copy = DARK;
+        brk(&mut copy);
+        assert!(!check(&copy).is_empty(), "{name}: a copy that breaks it fails");
+    }
+}
