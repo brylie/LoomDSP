@@ -38,6 +38,7 @@ mod gpu;
 mod hover;
 mod input;
 mod reaction;
+mod record;
 mod scene;
 mod slot;
 pub mod stats;
@@ -69,6 +70,7 @@ pub use input::{
     MapView, Moment, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP, detail,
 };
 pub use reaction::Reaction;
+pub use record::{FrameRecord, RecordList};
 pub use scene::{
     CableView, CableWidth, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, MIN_COLUMNS, ModulationView, ModuleView,
     PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET, TILE_WIDTH,
