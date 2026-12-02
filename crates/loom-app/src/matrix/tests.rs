@@ -152,8 +152,8 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
     assert_eq!(rows[0].target, "Sweep 2: Brightness");
     assert_eq!(rows[1].target, "Sweep 3: Brightness");
     assert_eq!(rows[0].target_detail.as_deref(), Some("SVF: Cutoff"));
-    assert_eq!(rows[0].range.as_deref(), Some("177.8 Hz to 5623 Hz"));
-    assert_eq!(rows[1].range.as_deref(), Some("20.00 Hz to 20000 Hz"));
+    assert_eq!(rows[0].range.as_deref(), Some("178 Hz to 5.6 kHz"));
+    assert_eq!(rows[1].range.as_deref(), Some("20 Hz to 20.0 kHz"));
     assert_eq!(
         ui.a11y_tree()
             .node_by_id(&access::cell(AssignmentId(rows[0].id), Column::Depth))

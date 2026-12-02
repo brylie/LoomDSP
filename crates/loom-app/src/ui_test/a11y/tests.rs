@@ -66,8 +66,16 @@ fn increment_moves_a_knob_and_the_tree_follows() {
     assert!(after > before, "{before} -> {after}");
     let tree = ui.a11y_tree();
     let cutoff = tree.node_by_id(&cutoff_id());
-    let shown = cutoff.description().unwrap().strip_suffix(" Hz").unwrap();
-    assert_eq!(cutoff.number(), Some(shown.parse().unwrap()));
+    let words = cutoff.description().unwrap();
+    let shown: f64 = match words.strip_suffix(" kHz") {
+        Some(khz) => khz.parse::<f64>().unwrap() * 1_000.0,
+        None => words.strip_suffix(" Hz").unwrap().parse().unwrap(),
+    };
+    assert!(
+        (cutoff.number().unwrap() - shown).abs() < 1e-6,
+        "{words} against {:?}",
+        cutoff.number()
+    );
 }
 
 /// SetValue with a number sets a knob on its tile, and with text sets the

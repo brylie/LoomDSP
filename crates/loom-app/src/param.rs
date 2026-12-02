@@ -34,6 +34,45 @@ const MAX_DIGITS: usize = 6;
 /// on a span under 0.1 shows 4 decimals; otherwise the value's size picks
 /// them, as it always has (control-ranges.md, Showing the value).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
+    // A frequency has one format wherever it shows, a knob's or a face's
+    // (module-faces.md, rule 8; G8, G17).
+    if spec.unit == "Hz" && spec.options.choices.is_empty() {
+        return hz_text(value);
+    }
+    format_exact(spec, value)
+}
+
+/// A frequency in the one format a knob and a face share: kilohertz with
+/// one decimal from 1 kHz, "1.2 kHz", whole hertz from 10 Hz, "600 Hz", and
+/// two decimals below, as a slow LFO's "0.30 Hz" (module-faces.md, rule 8).
+pub(crate) fn hz_text(hz: f32) -> String {
+    let hz = hz_rounded(hz);
+    if hz >= 1_000.0 {
+        format!("{:.1} kHz", hz / 1_000.0)
+    } else if hz >= 10.0 {
+        format!("{hz:.0} Hz")
+    } else {
+        format!("{hz:.2} Hz")
+    }
+}
+
+/// A frequency rounded as [`hz_text`] shows it, so a screen reader's number
+/// is the text's.
+fn hz_rounded(hz: f32) -> f32 {
+    let step = if hz >= 1_000.0 {
+        100.0
+    } else if hz >= 10.0 {
+        1.0
+    } else {
+        0.01
+    };
+    (hz / step).round() * step
+}
+
+/// [`format`] with the precision the value's size gives, in the
+/// parameter's own unit: what a value field shows for typing, so the
+/// text a player edits is the value, not its rounding.
+pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
     // Only a parameter with names is asked, because naming clamps the
     // value, and a clamp to bounds that are not a span would panic.
     if let Some(name) = Some(spec)
@@ -58,6 +97,9 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
 pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
     if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
         return decimal(value);
+    }
+    if spec.unit == "Hz" && spec.options.choices.is_empty() {
+        return decimal(hz_rounded(value));
     }
     let digits = digits(spec, value);
     let scale = 10_f64.powi(digits as i32);

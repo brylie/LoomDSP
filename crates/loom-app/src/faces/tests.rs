@@ -1002,3 +1002,52 @@ fn no_name_meets_the_handle_or_its_cutoff_line() {
     }
     assert!(boxes[0].intersection(boxes[1]).is_none(), "the names apart");
 }
+
+/// A frequency reads the same on a knob and on its face, in one format:
+/// "600 Hz" below 1 kHz and "1.2 kHz" above, across SVF, Ladder, One-Pole,
+/// EQ, and Crossover (module-faces.md, rule 8; G8, G17).
+#[test]
+fn a_knob_and_its_face_say_a_frequency_alike() {
+    let mut app = crate::tests::app();
+    let kinds = [
+        "loom.filter.svf",
+        "loom.filter.ladder",
+        "loom.filter.onepole",
+        "loom.eq.eq",
+        "loom.filter.crossover",
+    ];
+    let ids: Vec<ModuleId> = kinds
+        .iter()
+        .map(|kind| app.session.controller.add_module(kind).unwrap())
+        .collect();
+    app.commit();
+    let mut checked = 0;
+    for id in ids {
+        let node = app.session.controller.graph().node(id).unwrap();
+        let d = node.descriptor;
+        let (face_index, face) = d.face().expect("a face");
+        let readouts = &app
+            .session
+            .values
+            .get(id.0, face_index)
+            .and_then(|value| value.face.as_ref())
+            .expect("the face's value")
+            .readouts;
+        for (axis, param) in face.handle_params().enumerate() {
+            let spec = &d.params[d.param_index(param).unwrap()];
+            if spec.unit != "Hz" {
+                continue;
+            }
+            let twin = d.panel.widgets.iter().position(|w| w.is_twin_of(param)).unwrap();
+            let knob = &app.session.values.get(id.0, twin).unwrap().text;
+            assert_eq!(&readouts[axis].1, knob, "{}: {param}", d.id);
+            assert!(
+                knob.ends_with(" kHz") || knob.ends_with(" Hz") && !knob.contains('.'),
+                "{}: {knob}",
+                d.id
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked >= 9, "every Hz handle of the five: {checked}");
+}

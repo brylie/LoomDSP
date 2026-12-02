@@ -540,11 +540,7 @@ pub(crate) fn value_words(spec: &loom_core::ParamSpec, value: f32) -> String {
 
 /// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".
 pub(crate) fn hz_words(hz: f32) -> String {
-    if hz >= 1_000.0 {
-        format!("{:.1} kHz", hz / 1_000.0)
-    } else {
-        format!("{} Hz", hz.round())
-    }
+    crate::param::hz_text(hz)
 }
 
 /// A level in the face's spoken words: "minus 12 dB", "0 dB".
