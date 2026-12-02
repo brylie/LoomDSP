@@ -841,3 +841,47 @@ fn refresh_drops_what_used_a_name_that_became_a_display() {
     assert!(nested.midi.is_empty());
     loads(&nested);
 }
+
+/// An enclosing stack that spreads a name its linked part no longer exposes
+/// loses the spread with the entry, so the patch opens with the update.
+#[test]
+fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
+    let text = r#"Patch(
+        version: 1,
+        subpatches: {
+            "stack": SubPatch(
+                metadata: Metadata(name: "Stack"),
+                mode: Stack,
+                copies: 3,
+                spread: {"gain": 0.5},
+                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+                exposed: [Exposed(name: "gain", module: 1, param: "gain")],
+            ),
+            "voice": SubPatch(
+                metadata: Metadata(name: "Voice"),
+                modules: [PatchModule(id: 4, kind: "loom.math.mul@1")],
+                exposed: [Exposed(name: "gain", module: 4, param: "gain")],
+                library: Some("Voices/Voice.ron"),
+            ),
+        },
+        modules: [
+            PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("stack")),
+            PatchModule(id: 2, kind: "loom.clock.transport@1"),
+        ],
+    )"#;
+    let file = r#"Patch(
+        version: 1,
+        metadata: Metadata(name: "Voice"),
+        modules: [PatchModule(id: 4, kind: "loom.math.mul@1")],
+        exposed: [Exposed(name: "level", module: 4, param: "gain")],
+    )"#;
+    let mut nested = patch(text);
+    loads(&nested);
+    nested.refresh_linked(&library(&[("Voices/Voice.ron", file)]), &registry());
+    assert_eq!(
+        nested.subpatches["voice"].exposed[0].name, "level",
+        "the update was taken"
+    );
+    assert!(nested.subpatches["stack"].spread.is_empty());
+    loads(&nested);
+}

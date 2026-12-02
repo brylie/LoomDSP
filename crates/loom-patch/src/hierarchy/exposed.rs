@@ -440,6 +440,12 @@ impl Hierarchy {
             return;
         }
         definition.exposed.retain(|e| !goes(e));
+        // A spread names an exposed item, and a file with one that is gone
+        // does not load.
+        definition
+            .modes
+            .spread
+            .retain(|name, _| !gone.iter().any(|item| item.name == *name));
         definition.defaults.retain(|(m, param), _| {
             !(*m == member && items.is_none_or(|items| items.contains(&ItemRef::param(param))))
         });

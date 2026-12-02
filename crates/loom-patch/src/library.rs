@@ -557,6 +557,18 @@ struct LevelMut<'a> {
     modulation: &'a mut Vec<crate::PatchModulation>,
     midi: &'a mut Vec<crate::PatchMidiMapping>,
     exposed: &'a mut Vec<Exposed>,
+    /// A definition's spreads. The top has none.
+    spread: Option<&'a mut BTreeMap<String, f32>>,
+}
+
+impl LevelMut<'_> {
+    /// Forgets the spreads of exposed names that went: a definition that
+    /// spreads a name it does not expose does not load.
+    fn drop_spreads(&mut self, gone: &BTreeSet<String>) {
+        if let Some(spread) = &mut self.spread {
+            spread.retain(|name, _| !gone.contains(name));
+        }
+    }
 }
 
 /// Every level of `patch`, the top first.
@@ -568,6 +580,7 @@ fn levels_mut(patch: &mut Patch) -> Vec<LevelMut<'_>> {
         modulation: &mut patch.modulation,
         midi: &mut patch.midi,
         exposed: &mut patch.exposed,
+        spread: None,
     }];
     for (key, definition) in &mut patch.subpatches {
         levels.push(LevelMut {
@@ -577,6 +590,7 @@ fn levels_mut(patch: &mut Patch) -> Vec<LevelMut<'_>> {
             modulation: &mut definition.modulation,
             midi: &mut definition.midi,
             exposed: &mut definition.exposed,
+            spread: Some(&mut definition.spread),
         });
     }
     levels
@@ -606,7 +620,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
     // Exposed names gone from an enclosing definition, by its key (or the
     // top), still to follow up the levels.
     let mut pending: Vec<(Option<String>, BTreeSet<String>)> = Vec::new();
-    for level in levels_mut(patch) {
+    for mut level in levels_mut(patch) {
         let instances: BTreeSet<u32> = level
             .modules
             .iter()
@@ -664,6 +678,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
             }
             !stale
         });
+        level.drop_spreads(&gone);
         if !gone.is_empty() && level.key.is_some() {
             pending.push((level.key.clone(), gone));
         }
@@ -672,7 +687,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
     // instance of that definition, the value, the assignments and
     // mappings onto it, and the enclosing entries that re-exposed it.
     while let Some((Some(outer_key), names)) = pending.pop() {
-        for level in levels_mut(patch) {
+        for mut level in levels_mut(patch) {
             let instances: BTreeSet<u32> = level
                 .modules
                 .iter()
@@ -710,6 +725,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
                 }
                 !goes
             });
+            level.drop_spreads(&gone);
             if !gone.is_empty() && level.key.is_some() {
                 pending.push((level.key.clone(), gone));
             }
