@@ -94,7 +94,7 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 |---|---|---|---|
 | `Svf` | A. Simper, "Solving the continuous SVF equations using trapezoidal integration and equivalent currents", Cytomic, 2013 | Read | The section on low, band, high, notch, and peak with bounded terms. The code is the same, step for step |
 | `Svf` | V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 | Read | Section 4.4. The code solves the same loop as equation 4.14, with the terms arranged another way |
-| `OnePole` | Zavalishin, as above | Read | Sections 3.8 to 3.10. The code is equation 3.28, with the terms arranged another way |
+| `OnePole` | Zavalishin, as above | Read | Sections 3.8 to 3.10. The code is equations 3.30 to 3.32 |
 | `prewarp`, `warped` | Zavalishin, as above | Read | Sections 3.7 and 3.8 |
 | `Ladder` | T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996 | Read | The loop of one-pole stages, and oscillation at `k = 4` for four stages. The paper does not give `k = 8` for three stages: that is from first principles, and a test checks that 8.4 sings |
 | `Ladder` | Zavalishin, as above | Read | Sections 3.6 to 3.9, 5.2, and 5.3: the stages, the loop with no unit delay (equation 5.8), and `k = 4`. The line that stands in for the `tanh` in the loop is from first principles |
@@ -103,9 +103,9 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `triangle` (ramp, `poly_blamp`) | None | First principles | The integral of the two-sample step |
 | `SlowWave`, `sine` | None | First principles | Not applicable |
 | `Noise` (pink) | R. F. Voss and J. Clarke, "1/f noise in music and speech", Nature 258(5533), 1975, pages 317 to 318 | Record | Publisher record, DOI 10.1038/258317a0. We found no open copy of the text. Background only |
-| `Noise` (pink) | M. Gardner, "White and brown music, fractal curves and one-over-f fluctuations", Scientific American 238(4), 1978, pages 16 to 32 | Record | Publisher record, DOI 10.1038/scientificamerican0478-16. We found no open copy of the text. Background only |
-| `Noise` (pink, which row changes) | None | No citation | The Voss-McCartney method. A test checks the slope of the spectrum |
-| `Noise` (white), `random::xorshift32` | G. Marsaglia, "Xorshift RNGs", Journal of Statistical Software 8(14), 2003 | Read | The list of shift triples includes the code's shifts, 13, 17, and 5, as 5, 17, 13 in reverse |
+| `Noise` (pink) | M. Gardner, "White and brown music, fractal curves and one-over-f fluctuations", Scientific American 238(4), 1978, pages 16 to 32 | Record | Publisher record, DOI 10.1038/scientificamerican0478-16, whose title is "Mathematical Games", the name of the column. We found no record that gives the article title, which comes from our earlier citation. We found no open copy of the text. Background only |
+| `Noise` (pink, the row-update rule) | None | No citation | The Voss-McCartney method. A test checks the slope of the spectrum |
+| `Noise` (white), `random::xorshift32` | G. Marsaglia, "Xorshift RNGs", Journal of Statistical Software 8(14), 2003 | Read | The list of shift triples includes the code's shifts, 13, 17, and 5, as 5, 17, 13 in reverse. The shifts have the full period, 2^32 - 1: raising their matrix to that power gives the identity, and to that power over any of its prime factors does not |
 | `random::Rng` (mixing a word) | A. Appleby, MurmurHash3, the 32-bit finaliser | Read | The author's published notes. The constants match |
 | `euclid::Pattern` | G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56 | Read | The code's patterns match the paper's, up to rotation. The closed form is from first principles, and a test checks it and its even spread |
 | `DelayLine` | E. Catmull and R. Rom, "A Class of Local Interpolating Splines", in *Computer Aided Geometric Design*, 1974, pages 317 to 326 | Record | Publisher record, DOI 10.1016/b978-0-12-079050-0.50020-5. We found no open copy of the text. A test checks the four weights against the formula |
@@ -115,10 +115,11 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `Dynamics` | Giannoulis, Massberg, and Reiss, as above | Record | OpenAlex record, which lists no open copy. The curves are tested against their formulas. [#561](https://github.com/brylie/LoomDSP/issues/561) asks whether its advice on detectors supports our smoothing |
 | `Dynamics` (two thresholds, hold) | None | First principles | Not applicable |
 | `eq::Section` | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, edited by R. Toy, 8 June 2021 | Read | The bell and shelf formulas. A test writes them out |
+| `eq::Section` (how the outputs are mixed) | Simper, as above | Read | The bell, low shelf, and high shelf with bounded terms. The mixes, and the move of the cutoff by the square root of `A`, are the same |
 | `Crossover` (two bands) | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", JAES 24(1), 1976, pages 2 to 8 | Read | The section "Optimum crossover function": two identical Butterworth filters in series, as in the 24 dB network. Page scans on the author's site |
 | `Crossover` (third band, aligned low band) | None | First principles | Not applicable |
 | `blend::equal_power`, `blend::pan`, `MemberFade` | C. Roads, *The Computer Music Tutorial*, MIT Press, 1996 | Record | Open Library record. It dates most copies 1995 and one 1996. The publisher's page did not open. Tests check the laws: the power stays 1, the centre is -3 dB, and a reversed fade does not step |
 | `blend::equal_power`, `blend::pan` | U. Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011 | Record | Open Library record, ISBN 9780470665992. A printed book |
 | `blend::unison_gain` | A. Papoulis and S. U. Pillai, *Probability, Random Variables and Stochastic Processes*, 4th ed., McGraw-Hill, 2002 (variance of a sum of independent variables) | Record | Open Library record. A printed book. A test checks N seeded noise sources at 1/√N keep the power of one |
-| `KWeighting` | ITU-R BS.1770-5, 2023 | Read | Tables 1 and 2. A test uses all their numbers |
-| `LevelMatch` | ITU-R BS.1770-5, 2023 | Read | The standard averages 400 ms blocks and gates them. The code uses a one-pole filter of 400 ms and no gate, so it is not a LUFS reading |
+| `KWeighting` | ITU-R BS.1770-5, 2023 | Read | Tables 1 and 2, the coefficients at 48 kHz. Our filter is a fit to them: at nine frequencies from 20 Hz to 20 kHz, a test finds it within 0.02 dB. The test first takes out about 0.04 dB, the gain at the top of the standard's high-pass, which ours does not have |
+| `LevelMatch` | ITU-R BS.1770-5, 2023 | Read | The standard averages 400 ms blocks and gates them. The code uses a one-pole filter of 400 ms and no block gating, so it is not a LUFS reading. Below a power of 1e-7, about -70 dB, it holds its gain |

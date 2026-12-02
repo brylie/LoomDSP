@@ -40,7 +40,7 @@ The user touches the control on screen, then moves the hardware control. Learn m
 | In learn mode, click an armed control again | It is disarmed. |
 | In learn mode, press Space or Enter on a control focused with Tab | The same as a click: it arms or disarms the control. An [XY pad](panel-widgets.md#xy-pad) or a [range](panel-widgets.md#range) binds two parameters, so a press arms nothing on the tile and the status line says to use the inspector, where each parameter has its own row. It shows no outline or mapping label on the tile; hover text names a mapped controller. The arrow keys do nothing. With no control focused, Space still starts and stops the transport, because that is not a parameter. |
 | Press **MIDI learn** again, or press Escape | Learn mode ends. An armed parameter is disarmed with no change. |
-| Make a new patch (New), or open one | Learn mode ends, and an armed parameter is disarmed. If no new patch comes in, because Open was cancelled or failed, learn mode stays as it was (Agreed, [#656](https://github.com/brylie/LoomDSP/issues/656), 2026-12-03). |
+| Make a new patch (New), or open one | Learn mode ends, and an armed parameter is disarmed. If no new patch comes in, because it was cancelled or failed, learn mode stays as it was (Agreed, [#656](https://github.com/brylie/LoomDSP/issues/656), 2026-12-03). |
 
 - **Touch first, then the hardware.** *Why:* the user points at what they want to control and then shows which hardware control does it. This is direct manipulation, and it is the order the user thinks in. Learning from a list in the inspector alone is harder to follow.
 - **In learn mode, nothing on screen changes a value.** Not a click, a drag, or a key. Only the hardware control that makes or uses a mapping does. *Why:* the mode exists so that touching a control on screen is safe.
@@ -105,7 +105,7 @@ midi: [
 - [x] A control change on another channel or controller number does not move the parameter.
 - [x] Learning a mapped parameter replaces its mapping. Learning a hardware control that is already mapped moves the mapping to the new parameter, and the status bar names the old one.
 - [x] Clicking an armed control disarms it. Escape or a second press of **MIDI learn** ends learn mode with no change.
-- [x] New and Open end learn mode. A cancelled Open, and one that fails, keep it on with the same parameter armed (tests in `loom-app`).
+- [x] New and Open end learn mode. A cancelled New or Open, and an Open that fails, keep it on with the same parameter armed (tests in `loom-app`).
 - [x] The status bar shows `Learning` for as long as learn mode is on, whatever the status message says (`App::ui_snapshot()` test).
 - [x] In learn mode, every mapped control in view shows its `CC` label.
 - [x] The tile knob and the inspector show the value set by the hardware at the first redraw after the watcher's next poll: at most one audio buffer, plus 15 ms, plus one frame. The watcher also wakes when a mapping publishes a value in a later callback (`loom-app/src/tests.rs`). *Why not one frame:* a faster poll buys nothing a player would notice on a knob.

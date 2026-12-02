@@ -6,7 +6,7 @@
 //! are set. It returns one gain, so a caller can use it on any number of
 //! channels.
 //!
-//! Source: D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range
+//! Background: D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range
 //! Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012. The two
 //! thresholds and the hold on a gate are built from first principles.
 //!

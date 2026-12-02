@@ -303,7 +303,8 @@ impl Ladder {
 /// The saturation in the loop is left out, so this is the response to a
 /// quiet input, which a louder one bends. Sources: T. Stilson and J. Smith,
 /// "Analyzing the Moog VCF with Considerations for Digital Implementation",
-/// Proc. ICMC 1996; V. Zavalishin, "The Art of VA Filter Design".
+/// Proc. ICMC 1996; V. Zavalishin, "The Art of VA Filter Design", revision
+/// 2.1.2, 2020.
 #[inline]
 pub fn magnitude_db(slope: Slope, settings: Settings, at_hz: f32) -> f32 {
     let w = warped(

@@ -31,8 +31,8 @@ fn fractional_read_matches_a_slow_sine() {
 }
 
 /// A fractional read gives each of its four samples the weight the
-/// Catmull-Rom formula gives it. A straight line or a slow sine would pass
-/// with a simpler curve too.
+/// Catmull-Rom formula gives it. Another cubic would pass the slow
+/// sine.
 #[test]
 fn fractional_read_weighs_its_samples_by_the_catmull_rom_formula() {
     let t = 0.375_f32;

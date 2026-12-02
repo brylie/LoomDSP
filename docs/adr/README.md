@@ -15,7 +15,7 @@ A useful test: if a detail could change without changing the decision, it belong
 ## Editing rules
 
 - **Proposed:** edit freely while it is discussed, on its own branch. A Proposed ADR does not merge into `main`. Decide it first: it merges with a decided status (Accepted, Deferred, or Rejected), or as Superseded by an ADR that merges with it. A Rejected ADR still merges, so the choice and its reasons stay on record. CI enforces this: `mise run adr-status` (`scripts/check-adr-status.sh`) fails while any ADR is Proposed, or its status line holds anything but one allowed value, or the index row disagrees with it.
-- **Accepted:** frozen. Only fix typos and broken links, or update the status line. To change the decision, write a new ADR. Mark the old one "Superseded by ADR-NNNN" only when the new one replaces all of it ([When a new ADR changes an old one](#when-a-new-adr-changes-an-old-one)). In the same change, update the agent instruction files that cite the old ADR: `mise run adr-status` (`scripts/check-adr-citations.sh`) fails while `AGENTS.md`, a `CLAUDE.md`, or a skill under `.claude/` cites it, unless that line says it was superseded. Why: agents follow those files as written, and nothing else rereads them when a decision changes.
+- **Accepted:** frozen. Only fix typos and broken links, or update the status line. To change the decision, write a new ADR. Mark the old one "Superseded by ADR-NNNN" only when the new one replaces all of it ([When a new ADR changes an old one](#when-a-new-adr-changes-an-old-one)). In the same change, update the agent instruction files that cite the old ADR: `mise run adr-status` (`scripts/check-adr-citations.sh`) fails while `AGENTS.md`, a `CLAUDE.md`, or a skill under `.claude/` cites it, unless that line says it was superseded. The check looks only at ADRs whose status is Superseded, so it covers a whole replacement. For a partial one, read the lines that cite the old ADR yourself. Why: agents follow those files as written, and nothing else rereads them when a decision changes.
 
 Why merge only decided ADRs: a Proposed ADR on `main` looks like a decision but is not one, so work that depends on it waits with no clear owner. Several features were blocked this way. Keeping it on its branch, with its pull request open, keeps the open question visible until someone decides it.
 
@@ -43,7 +43,7 @@ Three cases look alike. Pick by asking whether the old ADR's words are still tru
 
 Why not mark every changed ADR "Superseded": the status line holds one value, so "Superseded" says the whole decision is dead. That would be false for a decision that mostly stands, and the reader would lose the part that still applies. Why name the exact words: an accepted ADR is frozen, so the new ADR is the only place to say what stopped being true. Why the bracket in the index: someone reading only the old ADR's row still learns that part of it is gone.
 
-Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041, ADR-0042, and ADR-0046. They are frozen, so they stay as they are. Use the rule above for new ones.
+Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041, ADR-0042, and ADR-0046. ADR-0052 replaces part of ADR-0029 without quoting the exact words. They are frozen, so they stay as they are. Use the rule above for new ones.
 
 ## Index
 
@@ -78,7 +78,7 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0026](0026-browser-demo-feasibility.md) | A browser demo waits for a spike; pre-rendered audio examples come first | Accepted |
 | [0027](0027-prebuilt-release-downloads.md) | Prebuilt release downloads from a tagged GitHub Actions build | Accepted |
 | [0028](0028-app-accessibility-waits-for-iced.md) | App accessibility waits for AccessKit support in Iced | Superseded by ADR-0041 |
-| [0029](0029-module-families-and-a-shared-palette.md) | Module families and a shared palette | Accepted |
+| [0029](0029-module-families-and-a-shared-palette.md) | Module families and a shared palette (family header colours superseded by ADR-0052) | Accepted |
 | [0030](0030-panels-hide-controls-a-mode-does-not-use.md) | Panels hide the controls a mode does not use | Accepted |
 | [0031](0031-sub-patches-stored-as-definitions-and-flattened.md) | Sub-patches are stored as definitions and flattened before compiling | Accepted |
 | [0032](0032-module-data-in-typed-slots.md) | Module data lives in typed slots, with audio in a sidecar folder | Accepted |

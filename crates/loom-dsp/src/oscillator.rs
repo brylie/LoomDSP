@@ -13,8 +13,9 @@
 //!
 //! The corrections are polynomial. Background: V. Välimäki and A. Huovilainen,
 //! "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing
-//! Magazine 24(2), 2007, pages 116 to 125. The ramp,
-//! [`poly_blamp`], is the integral of that step, from first principles. See `docs/learn/phase-and-cycles.md`.
+//! Magazine 24(2), 2007, pages 116 to 125. The ramp, [`poly_blamp`], is the
+//! integral of that step, from first principles. See
+//! `docs/learn/phase-and-cycles.md`.
 //!
 //! ```
 //! use loom_dsp::oscillator::{Saw, saw};

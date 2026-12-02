@@ -356,6 +356,17 @@ fn midi_learn_ends_with_the_patch_and_not_before() {
     start(&mut ui);
     ui.send(crate::Message::File(crate::FileAction::New));
     assert_eq!(learning(&ui), (false, false), "New ends learn mode");
+
+    // An unsaved change makes New ask first.
+    ui.app_mut().edit(|app| {
+        app.session.controller.add_module("loom.osc.sine").unwrap();
+        app.commit();
+    });
+    start(&mut ui);
+    ui.send(crate::Message::File(crate::FileAction::New));
+    assert!(ui.app().ui_snapshot().question.is_some(), "New asks about the change");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    assert_eq!(learning(&ui), (true, true), "a cancelled New changes nothing");
 }
 
 /// `--output-safety` is not saved, and it holds for the whole run: a patch
