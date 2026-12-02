@@ -35,28 +35,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The design checklist.** Answer these before anything is drawn, the spoken line, the keys, and the reduced-motion form first, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
-  - type: textarea
-    id: spoken_line
-    attributes:
-      label: Its spoken line, written first
-      description: What a screen reader hears from its face, name first (module-faces.md, rule 2).
-    validations:
-      required: true
-  - type: textarea
-    id: keys
-    attributes:
-      label: Every handle's keyboard path
-      description: Each handle's knob twin and its keys, which are the twin's (module-faces.md, rule 1). "No handle" if the face has none.
-    validations:
-      required: true
-  - type: textarea
-    id: reduced_motion
-    attributes:
-      label: Its reduced-motion form
-      description: What steps, and what becomes a still picture or text, while motion is reduced (module-faces.md, rule 3).
-    validations:
-      required: true
+        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
   - type: textarea
     id: anatomy
     attributes:
@@ -76,6 +55,27 @@ body:
     attributes:
       label: Its traits and family
       description: From its catalogue entry. The family gives its icon (visual-system.md, Family icons).
+    validations:
+      required: true
+  - type: textarea
+    id: spoken_line
+    attributes:
+      label: Its spoken line, written first
+      description: What a screen reader hears from its face, name first (module-faces.md, rule 2).
+    validations:
+      required: true
+  - type: textarea
+    id: keys
+    attributes:
+      label: Every handle's keyboard path
+      description: Each handle's knob twin and its keys, which are the twin's (module-faces.md, rule 1). "No handle" if the face has none.
+    validations:
+      required: true
+  - type: textarea
+    id: reduced_motion
+    attributes:
+      label: Its reduced-motion form
+      description: What steps, and what becomes a still picture or text, while motion is reduced (module-faces.md, rule 3).
     validations:
       required: true
   - type: textarea

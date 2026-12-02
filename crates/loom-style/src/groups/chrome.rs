@@ -16,9 +16,12 @@ crate::group! {
         accent: Colour,
         /// A raised fill: open tabs, cards, dialogs, hover text.
         raised: Colour,
-        /// Rules and the borders of fields, tabs, and floating panels: a
-        /// mark, at least 3:1 on the panel.
+        /// The rules between parts of the window, on the panel: a mark, at
+        /// least 3:1 on the panel and on the canvas beside it.
         edge: Colour,
+        /// A rule on a raised fill, such as a dialog's: a mark, at least
+        /// 3:1 on the raised fill.
+        raised_edge: Colour,
         /// A slider's track: it only shows the range, so it is quiet, at
         /// 1.76:1 on the panel, and the amber fill and thumb carry the
         /// value at 3:1 or more against it (Brylie, 2026-11-27).

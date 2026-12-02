@@ -191,7 +191,16 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("chrome.quiet", Use::Text, PANEL_TEXT),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
-    colour("chrome.edge", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
+    // The rules between parts of the window sit on the panel and meet the
+    // canvas. A modulation card's border is this colour at the card's
+    // opacity (`Style::card_border`): a container's edge round a card
+    // already set apart by its fill, so decoration (rule 9).
+    colour(
+        "chrome.edge",
+        Use::Mark,
+        &[("chrome.panel_fill", Floor::Mark), ("surfaces.canvas", Floor::Mark)],
+    ),
+    colour("chrome.raised_edge", Use::Mark, &[("chrome.raised", Floor::Mark)]),
     // A slider's track only shows the range; its fill and thumb carry the
     // value (WCAG 2.2, Understanding SC 1.4.11; Brylie, 2026-11-27).
     colour("chrome.slider_track", Use::Decoration, NONE),

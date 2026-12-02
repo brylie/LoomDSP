@@ -278,9 +278,13 @@ pub const ACCENT: loom_ui_core::Color = DARK.chrome.accent;
 /// dialog's box, a hovered menu item, the highlighted row, hover text.
 pub const RAISED: loom_ui_core::Color = DARK.chrome.raised;
 
-/// Rules between parts of the window and the borders of fields, tabs, and
-/// floating panels, `#686E80`: a mark, 3.05:1 on the panel.
+/// The rules between parts of the window, `#686E80`: a mark, 3.05:1 on the
+/// panel.
 pub const EDGE: loom_ui_core::Color = DARK.chrome.edge;
+
+/// A rule on a raised fill, a dialog's, `#83899C`: a mark, 3.11:1 on
+/// [`RAISED`].
+pub const RAISED_EDGE: loom_ui_core::Color = DARK.chrome.raised_edge;
 
 /// The outline of the picked row in Your patches: a state mark (WCAG 2.2,
 /// SC 1.4.11), in [`QUIET`], at 3:1 or more on the dialog and on the row.
@@ -672,8 +676,8 @@ pub const HIGHLIGHTED_ROW: RowLook = RowLook {
 };
 
 /// How a select of the runtime's looks, and its open list (ui-layer.md,
-/// section 5, rule 18): the box in [`PANEL_FILL`] with a 1 px outline in
-/// [`EDGE`]; the list in
+/// section 5, rule 18): the box in [`RAISED`] with a 1 px outline in
+/// [`FIELD_EDGE`]; the list in
 /// the floating panel's look with the menu's shadow, and the highlighted
 /// option in the highlighted row's fill. The mark is the text colour, so it
 /// keeps 3:1 against the box (WCAG 2.2, SC 1.4.11).

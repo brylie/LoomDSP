@@ -2890,13 +2890,26 @@
     "edge": {
       "$type": "color",
       "$value": { "colorSpace": "srgb", "components": [0.4078, 0.4314, 0.5020], "alpha": 1.0000, "hex": "#686e80" },
-      "$description": "Rules and the borders of fields, tabs, and floating panels: a mark, at least 3:1 on the panel.",
+      "$description": "The rules between parts of the window, on the panel: a mark, at least 3:1 on the panel and on the canvas beside it.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "colour",
           "use": "mark",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "mark 3:1", "contrast": 3.05 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "mark 3:1", "contrast": 3.05 }, { "surface": "surfaces.canvas", "floor": "mark 3:1", "contrast": 3.28 }],
           "nearest_role": { "role": "roles.light_off", "delta_e": 5.8, "vision": "tritanopia" }
+        }
+      }
+    },
+    "raised_edge": {
+      "$type": "color",
+      "$value": { "colorSpace": "srgb", "components": [0.5137, 0.5373, 0.6118], "alpha": 1.0000, "hex": "#83899c" },
+      "$description": "A rule on a raised fill, such as a dialog's: a mark, at least 3:1 on the raised fill.",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "colour",
+          "use": "mark",
+          "checked_on": [{ "surface": "chrome.raised", "floor": "mark 3:1", "contrast": 3.11 }],
+          "nearest_role": { "role": "roles.light_off", "delta_e": 5.2, "vision": "tritanopia" }
         }
       }
     },

@@ -472,11 +472,18 @@ fn every_colour_pair_the_app_draws_meets_its_minimum() {
         ("a slider's thumb and fill, on the panel", ACCENT, PANEL_FILL, Mark),
         ("a slider's fill against its track", ACCENT, SLIDER_TRACK, Mark),
         (
-            "a rule, or a field's, tab's, or floating panel's border",
+            "a rule between parts of the window, on the panel",
             EDGE,
             PANEL_FILL,
             Mark,
         ),
+        (
+            "a rule between parts of the window, beside the canvas",
+            EDGE,
+            loom_style::DARK.surfaces.canvas,
+            Mark,
+        ),
+        ("a rule in a dialog, on its raised fill", RAISED_EDGE, RAISED, Mark),
         (
             "a slider's track, on the panel (1.76:1)",
             SLIDER_TRACK,
