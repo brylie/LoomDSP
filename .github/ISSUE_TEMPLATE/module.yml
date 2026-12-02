@@ -35,28 +35,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **The design checklist.** Answer these before anything is drawn, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
-  - type: textarea
-    id: anatomy
-    attributes:
-      label: Its anatomy
-      description: Header, ports, face, controls, in that order. Which ports, with their signal types, and which controls (visual-system.md, Module anatomy).
-    validations:
-      required: true
-  - type: textarea
-    id: face
-    attributes:
-      label: Its face archetype
-      description: Chosen as module-faces.md, Choosing a face for a new module, says; or "none yet" with the archetype it will take.
-    validations:
-      required: true
-  - type: textarea
-    id: traits
-    attributes:
-      label: Its traits and family
-      description: From its catalogue entry. The family gives its icon (visual-system.md, Family icons).
-    validations:
-      required: true
+        **The design checklist.** Answer these before anything is drawn, the spoken line, the keys, and the reduced-motion form first, so the module gets the design system by default ([visual system, Checklist for a new module](https://github.com/brylie/LoomDSP/blob/main/docs/design/visual-system.md#checklist-for-a-new-module)).
   - type: textarea
     id: spoken_line
     attributes:
@@ -76,6 +55,27 @@ body:
     attributes:
       label: Its reduced-motion form
       description: What steps, and what becomes a still picture or text, while motion is reduced (module-faces.md, rule 3).
+    validations:
+      required: true
+  - type: textarea
+    id: anatomy
+    attributes:
+      label: Its anatomy
+      description: Header, ports, face, controls, in that order. Which ports, with their signal types, and which controls (visual-system.md, Module anatomy).
+    validations:
+      required: true
+  - type: textarea
+    id: face
+    attributes:
+      label: Its face archetype
+      description: Chosen as module-faces.md, Choosing a face for a new module, says; or "none yet" with the archetype it will take.
+    validations:
+      required: true
+  - type: textarea
+    id: traits
+    attributes:
+      label: Its traits and family
+      description: From its catalogue entry. The family gives its icon (visual-system.md, Family icons).
     validations:
       required: true
   - type: textarea

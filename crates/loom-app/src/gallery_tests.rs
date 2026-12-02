@@ -836,7 +836,7 @@ fn every_gallery_view_matches_its_reference() {
     }
     assert!(
         failed.is_empty(),
-        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references.",
+        "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
         failed.join("\n")
     );
 }

@@ -173,6 +173,14 @@ run = [
   "sh scripts/check-test-targets.sh",
 ]
 
+[tasks.gallery-pictures]
+description = "Draw each gallery view with the real fonts as PNG files in four colour visions, in target/gallery (needs a GPU adapter; CI uses lavapipe)"
+# For people, never compared: the gate is the gallery's own tests
+# (docs/design/visual-system.md, Token export and gallery). CI's Gallery
+# pictures job runs this and attaches the folder as the gallery artifact.
+env = { LOOM_GALLERY_CAPTURE = "1" }
+run = "cargo test -p loom-app --lib gallery_tests::capture"
+
 [tasks.portable]
 description = "Check that the portable crates use no files, processes, threads, or clocks (hard rule 6)"
 # A grep, because the wasm build cannot catch these: std builds them as

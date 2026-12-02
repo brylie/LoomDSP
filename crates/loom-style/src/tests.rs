@@ -289,16 +289,30 @@ fn the_icons_meet_three_to_one() {
 fn the_new_module_checklist_is_in_the_form_and_the_guide() {
     let form = include_str!("../../../.github/ISSUE_TEMPLATE/module.yml");
     let guide = include_str!("../../../CONTRIBUTING.md");
-    for question in [
-        "Its anatomy",
-        "Its face archetype",
-        "Its traits and family",
+    let questions = [
         "Its spoken line, written first",
         "Every handle's keyboard path",
         "Its reduced-motion form",
+        "Its anatomy",
+        "Its face archetype",
+        "Its traits and family",
         "Its tokens",
-    ] {
-        assert!(form.contains(question), "the issue form asks: {question}");
+    ];
+    let mut last = 0;
+    for question in questions {
         assert!(guide.contains(question), "CONTRIBUTING.md asks: {question}");
+        let label = format!("label: {question}");
+        let at = form
+            .find(&label)
+            .unwrap_or_else(|| panic!("the issue form asks: {question}"));
+        // Each question is its own required field, and the spoken line,
+        // the keys, and the reduced-motion form come first.
+        let field = &form[at..form[at..].find("  - type: ").map_or(form.len(), |end| at + end)];
+        assert!(
+            field.contains("required: true"),
+            "the form requires an answer to: {question}"
+        );
+        assert!(at > last, "the form asks {question} in the checklist's order");
+        last = at;
     }
 }
