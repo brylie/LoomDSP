@@ -385,6 +385,21 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
     };
+    // A still snapshot says its age and why after its values, so a player
+    // who does not point learns why it is still and where to change it; a
+    // face says them in its own words (module-faces.md, Reduced motion).
+    if let Some(age) = widget
+        .age
+        .as_ref()
+        .filter(|_| !matches!(detail.kind, WidgetViewKind::Face(_)))
+    {
+        let why = format!("{age}. {}", loom_canvas::Trace::REDUCED_MOTION);
+        description = Some(match description {
+            Some(values) if values.ends_with('.') => format!("{values} {why}"),
+            Some(values) => format!("{values}. {why}"),
+            None => why,
+        });
+    }
     match description {
         Some(description) => access.description(description),
         None => access,

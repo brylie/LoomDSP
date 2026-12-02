@@ -7,6 +7,9 @@
 //! curves are sampled from the module's own magnitude function, as a shape
 //! preview's sampler is.
 
+mod ring;
+pub(crate) use ring::BandRing;
+
 use loom_canvas::{AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, axis_hz, axis_position};
 use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind};
 
@@ -440,19 +443,42 @@ fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
     }
 }
 
+/// The frequency the assignments give parameter `along` now, in Hz.
+/// `Controller::modulated` gives a knob position from 0 to 1, so it is
+/// mapped back through the parameter's range. `None` when nothing
+/// modulates it.
+pub(crate) fn modulated_hz(controller: &loom_core::Controller, id: ModuleId, node: &Node, along: usize) -> Option<f32> {
+    let position = controller.modulated(id, along)?;
+    Some(node.spec(along)?.denormalize(position))
+}
+
+/// The frequencies the module used, lowest and highest, in Hz: one reading
+/// twice while motion is full, or the last second's range while it is
+/// reduced. `None` unless both are positive numbers.
+fn used_span(used: Option<[f32; 2]>) -> Option<[f32; 2]> {
+    used.filter(|span| span.iter().all(|hz| hz.is_finite() && *hz > 0.0))
+}
+
 /// The band of one handle: from the knob's frequency to the one the module
 /// uses, as places on the axis, or `None` when nothing moves it or they
-/// agree. `used` is the module's reading in Hz: its `cutoff` display
-/// value, or the modulated value of the parameter. A knob still gliding to
-/// a new value is no source, so it shows no band (module-faces.md, The
-/// band).
-pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<f32>, sample_rate: f32) -> Option<[f32; 2]> {
+/// agree. `used` is the module's reading in Hz, its `cutoff` display value
+/// or the modulated value of the parameter, as a lowest and highest: the
+/// one reading twice, or with reduced motion the last second's range, when
+/// the band is every place the moving band reached in that second, from
+/// the knob's frequency and the range's two ends. A knob still gliding to a
+/// new value is no source, so it shows no band (module-faces.md, The band).
+pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<[f32; 2]>, sample_rate: f32) -> Option<[f32; 2]> {
     if !sources.any() {
         return None;
     }
-    let used = used.filter(|hz| hz.is_finite() && *hz > 0.0)?;
-    let knob = knob_as_played(knob_hz, used, sample_rate);
-    let (from, to) = (axis_position(knob), axis_position(used));
+    let [low, high] = used_span(used)?;
+    let knob = knob_as_played(knob_hz, high, sample_rate);
+    let (from, to) = if low == high {
+        (knob, high)
+    } else {
+        (knob.min(low), knob.max(high))
+    };
+    let (from, to) = (axis_position(from), axis_position(to));
     ((to - from).abs() > 1e-4).then_some([from, to])
 }
 
@@ -463,14 +489,15 @@ pub(crate) fn band_sentence(
     sources: BandSources,
     node: &Node,
     along: usize,
-    used: Option<f32>,
+    used: Option<[f32; 2]>,
     sample_rate: f32,
 ) -> Option<String> {
     let spec = node.spec(along)?;
     let knob = node.params[along];
-    let used = used.filter(|hz| hz.is_finite() && *hz > 0.0)?;
-    let knob = knob_as_played(knob, used, sample_rate);
-    if !sources.any() || (used - knob).abs() <= knob * 1e-3 {
+    let [used_low, used_high] = used_span(used)?;
+    let knob = knob_as_played(knob, used_high, sample_rate);
+    let (low, high) = (knob.min(used_low), knob.max(used_high));
+    if !sources.any() || high - low <= knob * 1e-3 {
         return None;
     }
     let BandSources { input, assignments } = sources;
@@ -484,7 +511,6 @@ pub(crate) fn band_sentence(
         n => sources.push(format!("{n} assignments")),
     }
     let verb = if sources.len() == 1 { "moves" } else { "move" };
-    let (low, high) = (knob.min(used), knob.max(used));
     Some(format!(
         "{} {verb} the {} {} to {}.",
         sentence_case(&sources.join(" and ")),
@@ -557,6 +583,48 @@ impl crate::App {
         spectrum_words(peak, is_on(node, "tilt"), is_on(node, "hold"))
     }
 
+    /// A measured face's description: its words from the spectrum now,
+    /// then, while motion is reduced, its snapshot's age and why, and the
+    /// closing sentence (module-faces.md, Reduced motion, The age label says
+    /// why). It changes only when the snapshot does, so at most once a
+    /// second while motion is reduced.
+    pub(crate) fn measured_text(&self, module: u32, widget: usize, node: &Node) -> String {
+        let mut words = self.measured_words(module, widget, node);
+        if self.motion_reduced() {
+            words.push(format!("{}.", loom_canvas::Trace::SNAPSHOT_AGE));
+            words.push(loom_canvas::Trace::REDUCED_MOTION.to_string());
+        }
+        words.push(PRESS_S.to_string());
+        words.join(" ")
+    }
+
+    /// Sets every measured face's description on the scene's tiles from its
+    /// spectrum now, so a change of the motion setting reaches it with no
+    /// new spectrum. A slot's tile shows its part's face.
+    pub(crate) fn refresh_measured_texts(&mut self) {
+        let graph = self.session.controller.graph();
+        let mut texts = Vec::new();
+        for module in self.session.scene.modules() {
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                if !view.face().is_some_and(|face| face.measured) {
+                    continue;
+                }
+                let id = self
+                    .session
+                    .hierarchy
+                    .slot(ModuleId(module.id))
+                    .and_then(|slot| slot.part)
+                    .map_or(ModuleId(module.id), ModuleId);
+                if let Some(node) = graph.node(id) {
+                    texts.push((module.id, widget, self.measured_text(module.id, widget, node)));
+                }
+            }
+        }
+        for (module, widget, text) in texts {
+            self.session.values.set_face_text(module, widget, text);
+        }
+    }
+
     /// The face's whole line, with every live value as it is now: what S
     /// reads, and what the face's description holds before its closing
     /// sentence (module-faces.md, Reading a face's whole state).
@@ -586,11 +654,20 @@ impl crate::App {
             let Some(along) = d.param_index(handle.along) else {
                 continue;
             };
-            let used = if face.reads.is_empty() {
-                controller.modulated(id, along)
-            } else {
-                reading
-            };
+            // What shows: with reduced motion, the last second's range.
+            let used = self
+                .session
+                .face_ranges
+                .get(&(id.0, widget, along))
+                .copied()
+                .or_else(|| {
+                    let used = if face.reads.is_empty() {
+                        modulated_hz(controller, id, node, along)
+                    } else {
+                        reading
+                    };
+                    used.map(|hz| [hz, hz])
+                });
             let sources = BandSources::of(graph, id, node, along);
             line.extend(band_sentence(sources, node, along, used, rate));
         }

@@ -185,6 +185,62 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// While motion is reduced, labels each display that shows a still
+    /// snapshot with its age, "1 s ago", in the bottom right of its drawing
+    /// area, in the dim text on a backing of the area's own fill, so it
+    /// keeps its contrast over a trace (module-faces.md, Reduced motion,
+    /// The age label).
+    fn paint_snapshot_ages(
+        &self,
+        module: &crate::scene::ModuleView,
+        zoom: f32,
+        label_px: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn Painter,
+    ) {
+        let text = crate::Trace::SNAPSHOT_AGE;
+        let width = crate::scene::text_width(text, LABEL_SIZE);
+        let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
+        let pad = crate::face::LEGEND_PAD;
+        for (widget, view) in module.panel.widgets.iter().enumerate() {
+            let Some(rect) = module
+                .widget_bounds(widget)
+                .filter(|_| view.is_snapshot() && !view.hidden)
+            else {
+                continue;
+            };
+            let (area, fill) = match view.face() {
+                Some(face) => (
+                    crate::face::FaceLayout::new(rect, face.readout_rows).plot,
+                    self.style.surfaces.face_well,
+                ),
+                None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),
+            };
+            let right = area.x + area.width - pad;
+            let middle = area.y + area.height - pad - height * 0.5;
+            let backing = Rect::new(
+                Point::new(right - width, middle - height * 0.5),
+                Size::new(width, height),
+            )
+            .expand(pad);
+            painter.quad(Quad::filled(
+                Rect::new(to_screen(backing.position()), backing.size() * zoom),
+                fill,
+                self.style.faces.well.radius * zoom * 0.5,
+            ));
+            painter.text(&one_line(
+                text,
+                label_px,
+                width * zoom,
+                Align::Right,
+                to_screen(Point::new(right, middle)),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// [`Self::paint_tile_text`], for a test that reads the paint list.
     #[cfg(test)]
     pub(crate) fn paint_tile_text_for_tests(
@@ -366,6 +422,9 @@ impl CanvasModel<'_> {
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
+                if self.reduced_motion {
+                    self.paint_snapshot_ages(module, zoom, label_px, clip, &to_screen, painter);
+                }
             }
         }
 

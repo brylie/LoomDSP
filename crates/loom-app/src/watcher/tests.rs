@@ -127,7 +127,7 @@ fn a_blocking_send_waits_for_room_and_ends_when_closed() {
         1,
         1,
         waker,
-        |n: u32| Message::Lights(vec![((n, 0), 0.0)]),
+        |n: u32| Message::Lights(vec![((n, 0), 0.0)].into()),
         move |outlet| {
             let _ = sent.send(outlet.send(1));
             let _ = sent.send(outlet.send(2));

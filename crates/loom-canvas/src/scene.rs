@@ -386,6 +386,17 @@ impl WidgetView {
             )
     }
 
+    /// True for a display that shows a still snapshot while motion is
+    /// reduced: the scope, the level history, the XY Scope, the Spectrum
+    /// widget, and a face that measures (module-faces.md, Reduced motion,
+    /// The four displays).
+    pub fn is_snapshot(&self) -> bool {
+        matches!(
+            self.kind,
+            WidgetViewKind::Scope | WidgetViewKind::LevelHistory | WidgetViewKind::Spectrum | WidgetViewKind::XyScope
+        ) || self.face().is_some_and(|face| face.measured)
+    }
+
     /// The face's view, if this widget is one.
     pub fn face(&self) -> Option<&crate::face::FaceView> {
         match &self.kind {

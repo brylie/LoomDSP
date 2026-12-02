@@ -360,6 +360,12 @@ pub struct Widget {
     /// out for other widgets, and for a scope with no trace yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trace: Option<TraceShown>,
+    /// While motion is reduced, the label on a display's still snapshot,
+    /// `1 s ago`: on the scope, the level history, the XY Scope, the
+    /// Spectrum widget, and Spectrum's face. Left out otherwise
+    /// (module-faces.md, Reduced motion).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub age: Option<String>,
     /// A face's handles: each one's target, the square that takes a press,
     /// in world units, in the face's handle order. A screen reader's slider
     /// for a handle's axis is there. Empty for other widgets.
@@ -684,6 +690,7 @@ impl App {
 
     /// Reads the visible models, with outline rows on request.
     fn snapshot_models(&self, include_outline: bool) -> UiSnapshot {
+        let reduced = self.motion_reduced();
         let tiles = self
             .session
             .scene
@@ -782,6 +789,8 @@ impl App {
                                     live: second.live,
                                 }),
                                 trace: self.session.traces.get(m.id, index).map(TraceShown::from),
+                                age: (reduced && w.is_snapshot() && !w.hidden)
+                                    .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
                                 handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
                                     (Some(face), Some(bounds), Some(shown)) => {
                                         let layout = loom_canvas::FaceLayout::new(bounds, face.readout_rows);

@@ -64,6 +64,7 @@ mod menus;
 mod modes;
 mod modulation;
 mod monitor;
+mod motion;
 mod offscreen;
 mod outline;
 mod overlays;
@@ -457,8 +458,9 @@ enum Message {
     Audio(audio_watch::Event),
     /// A frame while live modulated values are on screen.
     LiveFrame,
-    /// New brightness for lights on screen.
-    Lights(Vec<(lights::Light, f32)>),
+    /// New brightness for lights on screen, and, while motion is reduced,
+    /// each face's range over the last second.
+    Lights(lights::Sent),
     /// New levels for meter probes.
     Meters(Vec<(ProbeId, live::Level)>),
     /// What the telemetry thread found that changed on screen: meter levels
@@ -1280,6 +1282,13 @@ impl App {
             shown.insert(widget, (level.rms, level.peak, level.right));
         }
         let dragging = self.session.gestures.depth_target();
+        // The faces' ranges show only while motion is reduced; full motion
+        // forgets them, so turning it on again starts a fresh second.
+        let reduced = self.motion_reduced();
+        if !reduced {
+            self.session.face_ranges.clear();
+            self.session.band_rings.clear();
+        }
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1287,6 +1296,7 @@ impl App {
             &shown,
             &self.session.clip_holds,
             dragging,
+            reduced.then_some(&self.session.face_ranges),
         );
         scene::set_ghosts(
             &mut self.session.values,
@@ -1294,6 +1304,7 @@ impl App {
             &self.session.hierarchy,
             self.session.learn.ghosts().shown(),
         );
+        self.refresh_measured_texts();
         // A scope's window or trigger may have changed.
         self.publish_watch();
     }
@@ -1454,6 +1465,7 @@ impl App {
             xy,
             peak_resets: self.peak_resets(),
             full_traces: self.session.full_traces,
+            reduced_motion: self.motion_reduced(),
         };
         // An equal list changes nothing, so the thread is not woken.
         self.session.engine.monitor.watch(list);
@@ -1545,9 +1557,7 @@ impl App {
                     .get(widget)
                     .is_some_and(|w| w.face_spec().is_some_and(|face| face.measured_output().is_some()))
             {
-                let mut words = self.measured_words(module, widget, node);
-                words.push(crate::faces::PRESS_S.to_string());
-                texts.push((module, widget, words.join(" ")));
+                texts.push((module, widget, self.measured_text(module, widget, node)));
             }
         }
         for (module, widget, text) in texts {
@@ -2460,7 +2470,10 @@ impl App {
             Message::Redo => self.redo(),
             Message::OpenBrowser => self.browser_key += 1,
             Message::Panic => self.panic(),
-            Message::WindowRescaled | Message::SystemMotion => {}
+            Message::WindowRescaled => {}
+            // The faces' bands and the watchers follow the new setting at
+            // once (preferences.md, Reduced motion).
+            Message::SystemMotion => self.refresh_values(),
             Message::ToolbarMeasured(width) => self.toolbar_width = Some(width),
             Message::DismissError(cause) => self.alerts.dismiss(cause),
             Message::MidiPoll => self.poll_midi(),
@@ -2495,12 +2508,12 @@ impl App {
             Message::BenchDone => self.quit = true,
             Message::Frame(now) => {
                 self.meter.record(now);
-                self.update_live_values();
+                self.update_live_values(now);
                 self.session.controller.collect_garbage();
                 self.update_dropouts(now);
             }
             Message::LiveFrame => {
-                self.update_live_values();
+                self.update_live_values(self.clock.now());
                 if !self.rig.input.feedback_warned() && self.rig.input.port().is_some() {
                     self.sync_audio_input();
                 }

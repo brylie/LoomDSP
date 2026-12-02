@@ -126,20 +126,20 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
         input: false,
         assignments: 0,
     };
-    assert_eq!(band(cable, 1_000.0, Some(1_000.0), 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), 48_000.0), None);
     assert_eq!(band(cable, 1_000.0, None, 48_000.0), None);
-    assert_eq!(band(cable, 1_000.0, Some(f32::NAN), 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, Some([f32::NAN, f32::NAN]), 48_000.0), None);
     assert_eq!(
-        band(nothing, 1_000.0, Some(1_400.0), 48_000.0),
+        band(nothing, 1_000.0, Some([1_400.0, 1_400.0]), 48_000.0),
         None,
         "a glide is no band"
     );
     assert_eq!(
-        band(cable, 20_000.0, Some(44_100.0 * 0.45), 44_100.0),
+        band(cable, 20_000.0, Some([44_100.0 * 0.45, 44_100.0 * 0.45]), 44_100.0),
         None,
         "Ladder at its ceiling"
     );
-    let [from, to] = band(cable, 1_000.0, Some(2_000.0), 48_000.0).expect("a band");
+    let [from, to] = band(cable, 1_000.0, Some([2_000.0, 2_000.0]), 48_000.0).expect("a band");
     assert!((from - axis_position(1_000.0)).abs() < 1e-6);
     assert!((to - axis_position(2_000.0)).abs() < 1e-6);
 }
@@ -683,4 +683,196 @@ fn each_face_says_its_line() {
         line(crossover)
     );
     assert_eq!(line(spectrum), "Spectrum response curve. Silent.");
+}
+
+/// A face that reads no display value, EQ's, has its band moved by an
+/// assignment on each live frame, with no light reading and no full
+/// refresh (module-faces.md, The band).
+#[test]
+fn an_assignment_moves_a_faces_band_on_each_live_frame() {
+    use crate::Message;
+    use loom_canvas::CanvasEvent;
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let eq = c.add_module("loom.eq.eq").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 2.0).unwrap();
+    c.add_assignment_named(lfo, "out", eq, "mid_freq", 0.5).unwrap();
+    app.commit();
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![eq.0])));
+    let mut bands = Vec::new();
+    for _ in 0..8 {
+        app.process(2_400);
+        let _ = app.send(Message::LiveFrame);
+        bands.push(app.session.values.band(eq.0, 0, "mid_freq"));
+    }
+    assert!(bands.iter().all(Option::is_some), "a band on every frame: {bands:?}");
+    assert!(bands.windows(2).any(|pair| pair[0] != pair[1]), "it follows the LFO");
+    // Its moving end is the frequency the assignment gives, in Hz, not the
+    // knob position `Controller::modulated` reads.
+    let node = app.session.controller.graph().node(eq).unwrap();
+    let hz = modulated_hz(&app.session.controller, eq, node, eq_param(&app, eq, "mid_freq")).unwrap();
+    let [_, to] = bands.last().copied().flatten().unwrap();
+    assert!((to - axis_position(hz)).abs() < 1e-3, "{to} against {hz} Hz");
+}
+
+/// With reduced motion on, a modulated knob's live dot and a face's band
+/// move only at 250 ms boundaries under an LFO at 8 Hz, each showing its
+/// value there, and the band covers the last second's range, so it holds
+/// the LFO's sweep as a still shape (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_live_dot_and_a_band_step_every_250_ms() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use loom_canvas::CanvasEvent;
+    use std::time::{Duration, Instant};
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let eq = c.add_module("loom.eq.eq").unwrap();
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 8.0).unwrap();
+    c.add_assignment_named(lfo, "out", eq, "mid_freq", 0.5).unwrap();
+    c.add_assignment_named(lfo, "out", svf, "resonance", 0.5).unwrap();
+    app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    assert!(app.motion_reduced());
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![eq.0, svf.0])));
+    let knob = svf_widget(&app, svf, "resonance");
+    let frame = Duration::from_millis(33);
+    let samples = (48_000.0 * 0.033) as usize;
+    let (mut dots, mut bands, mut used) = (Vec::new(), Vec::new(), Vec::new());
+    for n in 0..60_u64 {
+        app.process(samples);
+        let _ = app.send(Message::LiveFrame);
+        let ms = n * 33;
+        let dot = app.session.values.get(svf.0, knob).and_then(|v| v.live);
+        if dots.last().is_none_or(|(_, last)| *last != dot) {
+            dots.push((ms, dot));
+        }
+        let band = app.session.values.band(eq.0, 0, "mid_freq");
+        if bands.last().is_none_or(|(_, last)| *last != band) {
+            bands.push((ms, band));
+        }
+        let mid = eq_param(&app, eq, "mid_freq");
+        let node = app.session.controller.graph().node(eq).unwrap();
+        used.push(modulated_hz(&app.session.controller, eq, node, mid).unwrap_or(0.0));
+        app.clock.advance(frame);
+    }
+    assert!(
+        dots.len() <= 9 && dots.len() >= 4,
+        "steps four times a second: {dots:?}"
+    );
+    for (ms, _) in &dots[1..] {
+        assert!(ms % 250 < 33, "a dot moves only at a boundary, at {ms} ms");
+    }
+    assert!(
+        bands.len() <= 9,
+        "the band steps at most four times a second: {bands:?}"
+    );
+    for (ms, _) in &bands[1..] {
+        assert!(ms % 250 < 33, "the band moves only as a quarter ends, at {ms} ms");
+    }
+    let [from, to] = bands.last().and_then(|(_, band)| *band).expect("a band");
+    let second = &used[20..52];
+    let low = axis_position(second.iter().copied().fold(f32::MAX, f32::min));
+    let high = axis_position(second.iter().copied().fold(f32::MIN, f32::max));
+    assert!(
+        from.min(to) <= low + 0.02 && from.max(to) >= high - 0.02,
+        "the band {from} to {to} holds the sweep {low} to {high}"
+    );
+}
+
+/// The index of the SVF widget bound to `name`.
+fn svf_widget(app: &crate::App, svf: ModuleId, name: &str) -> usize {
+    let d = app.session.controller.graph().node(svf).unwrap().descriptor;
+    d.panel.widgets.iter().position(|w| w.binds(name)).unwrap()
+}
+
+/// The index of EQ's parameter `name`.
+fn eq_param(app: &crate::App, eq: ModuleId, name: &str) -> usize {
+    let d = app.session.controller.graph().node(eq).unwrap().descriptor;
+    d.param_index(name).unwrap()
+}
+
+/// With reduced motion on, the scope, the level history, the XY Scope, the
+/// Spectrum widget, and Spectrum's face each show "1 s ago"; a display's
+/// description holds the age and why after its values, and a face's before
+/// its closing sentence; Off takes them away at once (module-faces.md,
+/// Reduced motion, The age label says why).
+#[test]
+fn with_reduced_motion_each_snapshot_says_its_age_and_why() {
+    use crate::preferences::ReducedMotion;
+    use loom_canvas::{CanvasEvent, Trace};
+    let mut ui = Ui::open("subtractive.ron");
+    let mut add = |kind: &str| ui.app_mut().session.controller.add_module(kind).unwrap();
+    let scope = add("loom.display.scope");
+    let meter = add("loom.display.meter");
+    let xy = add("loom.display.xy");
+    let spectrum = add("loom.display.spectrum");
+    // The level history shows in the meter's second view.
+    ui.app_mut()
+        .session
+        .controller
+        .set_param_named(meter, "view", 1.0)
+        .unwrap();
+    ui.app_mut().commit();
+    let shown = vec![scope.0, meter.0, xy.0, spectrum.0];
+    ui.send(crate::Message::Canvas(CanvasEvent::VisibleDisplays(shown.clone())));
+    let ages = |ui: &Ui| -> Vec<(u32, String)> {
+        ui.app()
+            .ui_snapshot()
+            .tiles
+            .iter()
+            .filter(|tile| shown.contains(&tile.id))
+            .flat_map(|tile| {
+                tile.widgets
+                    .iter()
+                    .filter_map(|w| w.age.clone().map(|age| (tile.id, age)))
+            })
+            .collect()
+    };
+    assert!(ages(&ui).is_empty(), "full motion: no label");
+    let choose = |ui: &mut Ui, choice| {
+        ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            choice,
+        )));
+    };
+    choose(&mut ui, ReducedMotion::On);
+    let labelled: std::collections::BTreeSet<u32> = ages(&ui).into_iter().map(|(id, _)| id).collect();
+    assert_eq!(
+        labelled,
+        shown.iter().copied().collect(),
+        "each of the four, and the face"
+    );
+    assert!(ages(&ui).iter().all(|(_, age)| age == Trace::SNAPSHOT_AGE));
+
+    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
+    let why = format!("{}. {}", Trace::SNAPSHOT_AGE, Trace::REDUCED_MOTION);
+    assert!(face.ends_with(&format!("{why} {PRESS_S}")), "{face}");
+    let tree = ui.a11y_tree();
+    for display in [scope, meter, xy] {
+        let mut nodes = Vec::new();
+        all(tree.node_by_id(&tile_id(display.0)), &mut nodes);
+        assert!(
+            nodes
+                .iter()
+                .any(|node| node.description().is_some_and(|words| words.ends_with(&why))),
+            "module {} says its age and why after its values",
+            display.0
+        );
+    }
+    let face_words = tree
+        .node_by_id(&tile_id(spectrum.0).with("face"))
+        .description()
+        .unwrap_or_default();
+    assert!(face_words.ends_with(&format!("{why} {PRESS_S}")), "{face_words}");
+
+    choose(&mut ui, ReducedMotion::Off);
+    assert!(ages(&ui).is_empty(), "Off applies at once");
+    let face = ui.app().session.values.face_text(spectrum.0, 0).unwrap().to_string();
+    assert!(!face.contains(Trace::REDUCED_MOTION), "{face}");
 }

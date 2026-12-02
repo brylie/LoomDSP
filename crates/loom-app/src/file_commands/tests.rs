@@ -205,6 +205,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Rebuilt from the new patch, as the scene is.
         values: _,
         lights,
+        face_ranges,
+        band_rings,
+        // A step boundary: whichever patch, the next dot steps on time.
+        live_step: _,
         meter_levels,
         clip_holds,
         traces,
@@ -245,6 +249,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(linked_before.is_none());
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
+    assert!(face_ranges.is_empty() && band_rings.is_empty());
     assert!(!run_driven);
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);

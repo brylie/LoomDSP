@@ -93,7 +93,9 @@ impl CanvasModel<'_> {
         self.scene
             .module(module)
             .and_then(|m| m.panel.widgets.get(widget))
-            .is_some_and(|w| w.is_control() || !w.hover.description.is_empty())
+            .is_some_and(|w| {
+                w.is_control() || !w.hover.description.is_empty() || (self.reduced_motion && w.is_snapshot())
+            })
     }
 
     /// The pinned output, while its badge shows. A pin on an output that
@@ -224,6 +226,16 @@ impl CanvasModel<'_> {
                         &view.label,
                         &view.hover,
                         Some(crate::Trace::INVALID_LABEL),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
+                // A still snapshot says why it is still (module-faces.md,
+                // Reduced motion, The age label says why).
+                if self.reduced_motion && view.is_snapshot() {
+                    return Some((
+                        &view.label,
+                        &view.hover,
+                        Some(crate::Trace::REDUCED_MOTION),
                         module.widget_bounds(widget)?,
                     ));
                 }

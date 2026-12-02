@@ -2200,3 +2200,49 @@ fn reduced_motion_follows_the_system_unless_chosen() {
     assert!(!ui.app().motion_reduced());
     assert!(!ui.app().canvas_model().is_motion_reduced());
 }
+
+/// On reaches the light thread's list and the telemetry thread's watch as
+/// reduced motion whatever the system reports, and Off as full motion even
+/// when the system asks to reduce, at once (preferences.md, Reduced
+/// motion).
+#[test]
+fn a_motion_choice_reaches_the_watchers_whatever_the_system_reports() {
+    use crate::preferences::ReducedMotion;
+    use loom_ui::Motion;
+    let mut ui = crate::ui_test::Ui::open("subtractive.ron");
+    let shown: Vec<u32> = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .map(|(id, _)| id.0)
+        .collect();
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(shown)));
+    let watchers = |ui: &crate::ui_test::Ui| {
+        let lights = ui.app().watched_lights().expect("lights on screen").lights;
+        assert!(!lights.is_empty());
+        let monitor = ui.app().session.engine.monitor.watched().reduced_motion;
+        (
+            lights.iter().all(|entry| entry.reduced),
+            lights.iter().any(|entry| entry.reduced),
+            monitor,
+        )
+    };
+    for (system, choice, reduced) in [
+        (Motion::Allow, ReducedMotion::On, true),
+        (Motion::Reduce, ReducedMotion::Off, false),
+        (Motion::Reduce, ReducedMotion::FollowSystem, true),
+    ] {
+        ui.system_motion(system);
+        ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+            choice,
+        )));
+        let (all, any, monitor) = watchers(&ui);
+        assert_eq!(
+            (all, any, monitor),
+            (reduced, reduced, reduced),
+            "{system:?} with {choice:?}"
+        );
+    }
+}

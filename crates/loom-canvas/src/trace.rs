@@ -56,6 +56,16 @@ pub struct Trace {
 impl Trace {
     /// The words shared by hover text and the accessible description of the cross.
     pub const INVALID_LABEL: &'static str = "Not a number";
+
+    /// The label on a display's still snapshot while motion is reduced. A
+    /// snapshot is never more than a second behind what the display would
+    /// draw, so the label does not count up (module-faces.md, Reduced
+    /// motion, The age label).
+    pub const SNAPSHOT_AGE: &'static str = "1 s ago";
+
+    /// Why a display is still, and where to change it: the age label's
+    /// hover text, and the end of the display's description.
+    pub const REDUCED_MOTION: &'static str = "Reduced motion is on. Change it in Preferences.";
 }
 
 /// The traces of every scope, by module ID and widget index.

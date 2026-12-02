@@ -245,7 +245,10 @@ fn a_new_lights_first_reading_is_sent() {
     let change = tracker
         .read(&[first, second], &[0.0, 0.0], start + INTERVAL * 2)
         .expect("a light came into view");
-    assert_eq!(change.snapshot, vec![(first.light, 0.0), (second.light, 0.0)]);
+    assert_eq!(
+        change.snapshot,
+        Sent::from(vec![(first.light, 0.0), (second.light, 0.0)])
+    );
 }
 
 /// A trigger light new to the list throws its first read away and starts
@@ -364,7 +367,7 @@ fn a_trigger_light_panned_away_comes_back_dark() {
     // Mid-fade, as the thread sends it.
     let _ = ui
         .app_mut()
-        .send(crate::Message::Lights(vec![(trigger, 0.6), (level, 0.8)]));
+        .send(crate::Message::Lights(vec![(trigger, 0.6), (level, 0.8)].into()));
     show(&mut ui, Vec::new());
     show(&mut ui, vec![trigger.0, level.0]);
     ui.redraw();
@@ -406,7 +409,7 @@ fn a_late_reading_for_a_trigger_light_that_left_is_ignored() {
     show(&mut ui, vec![trigger.0]);
     show(&mut ui, Vec::new());
     // Sent before the light left, and delivered after.
-    let _ = ui.app_mut().send(crate::Message::Lights(vec![(trigger, 0.6)]));
+    let _ = ui.app_mut().send(crate::Message::Lights(vec![(trigger, 0.6)].into()));
     let position = |ui: &crate::ui_test::Ui| {
         let snapshot = ui.app().ui_snapshot();
         let tile = snapshot.tiles.iter().find(|t| t.id == trigger.0).expect("a tile");
@@ -436,4 +439,137 @@ fn a_late_change_for_a_light_that_left_keeps_it_forgotten() {
         .read(&[level], &[0.5], start + INTERVAL * 2)
         .expect("new again, so its reading is sent");
     assert_eq!(shown(&back, level.light), 0.5);
+}
+
+/// `entry` with reduced motion on.
+fn reduced(entry: Entry) -> Entry {
+    Entry { reduced: true, ..entry }
+}
+
+/// The times, in ms from the start, at which `light`'s value changed when
+/// `readings` were read every 33 ms, each sent as soon as read.
+fn changes(list: &[Entry], light: Light, readings: impl Fn(u32) -> Vec<f32>, frames: u32) -> Vec<(u64, f32)> {
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let mut shown_value = f32::NAN;
+    let mut times = Vec::new();
+    for frame in 0..frames {
+        let ms = u64::from(frame) * 33;
+        if let Some(change) = tracker.read(list, &readings(frame), start + Duration::from_millis(ms)) {
+            tracker.sent(&change);
+            let value = shown(&change, light);
+            if value.to_bits() != shown_value.to_bits() {
+                shown_value = value;
+                times.push((ms, value));
+            }
+        }
+    }
+    times
+}
+
+/// With reduced motion on, a trigger light is lit at full when it fires and
+/// dark 250 ms later, with no fade between, at any tempo; a fire within the
+/// hold keeps it lit (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_trigger_light_holds_250_ms_with_no_fade() {
+    let (_app, lights) = lights_on_screen();
+    let trigger = reduced(lights.trigger);
+    // The first read of a light new to the list is thrown away, then one
+    // fire at 33 ms.
+    let once = changes(
+        &[trigger],
+        trigger.light,
+        |frame| vec![if frame == 1 { 1.0 } else { 0.0 }],
+        30,
+    );
+    assert_eq!(
+        once,
+        vec![(0, 0.0), (33, 1.0), (297, 0.0)],
+        "lit, then dark after 250 ms"
+    );
+    // Fires every 200 ms, faster than the hold: it stays lit throughout.
+    let often = changes(
+        &[trigger],
+        trigger.light,
+        |frame| vec![if frame % 6 == 1 { 1.0 } else { 0.0 }],
+        30,
+    );
+    assert_eq!(often, vec![(0, 0.0), (33, 1.0)], "a fire within the hold keeps it lit");
+}
+
+/// With reduced motion on, a light drawn at its brightness steps every
+/// 250 ms, showing its value at each boundary, under a percussive envelope
+/// retriggered at 8 Hz (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_brightness_light_steps_every_250_ms() {
+    let (_app, lights) = lights_on_screen();
+    let level = reduced(lights.levels[0]);
+    // Attack 0, decay 50 ms, retriggered every 125 ms.
+    let envelope = |frame: u32| {
+        let t = (frame as f32 * 0.033) % 0.125;
+        vec![(-t / 0.05).exp()]
+    };
+    let times = changes(&[level], level.light, envelope, 60);
+    assert!(times.len() <= 9, "at most four changes a second: {times:?}");
+    for (ms, _) in &times {
+        assert!(ms % 250 < 33, "a change only on the first read of a step, at {ms} ms");
+    }
+    // Full motion follows every read.
+    let full = changes(&[lights.levels[0]], level.light, envelope, 60);
+    assert!(full.len() > 30, "full motion moves with the envelope: {}", full.len());
+}
+
+/// A meter keeps its ballistics with reduced motion on: its bar follows the
+/// level, which is information, not decoration.
+#[test]
+fn with_reduced_motion_a_meter_keeps_its_ballistics() {
+    let (_app, lights) = lights_on_screen();
+    let meter = reduced(Entry {
+        range: Some(whole_numbers()),
+        ..lights.levels[0]
+    });
+    let ramp = |frame: u32| vec![frame as f32 * 3.0];
+    let times = changes(&[meter], meter.light, ramp, 30);
+    assert_eq!(times.len(), 30, "every read shows");
+}
+
+/// With reduced motion on, a face's read sends the range of the last
+/// second's readings, which changes only when a quarter second ends; the
+/// ring takes every read, before the readout hold (module-faces.md, The
+/// band).
+#[test]
+fn with_reduced_motion_a_faces_read_sends_its_last_seconds_range() {
+    let mut app = crate::tests::app();
+    let svf = app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    app.set_visible_displays(vec![svf.0]);
+    let on = app.watched_lights().expect("the face's read");
+    let face = on
+        .lights
+        .iter()
+        .find(|entry| entry.face)
+        .copied()
+        .expect("a face's read");
+    let face = reduced(face);
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let mut ranges = Vec::new();
+    for frame in 0..60_u32 {
+        let ms = u64::from(frame) * 33;
+        let hz = 1000.0 + 600.0 * (std::f32::consts::TAU * 8.0 * frame as f32 * 0.033).sin();
+        if let Some(change) = tracker.read(&[face], &[hz], start + Duration::from_millis(ms)) {
+            tracker.sent(&change);
+            if let Some(&(_, range)) = change.snapshot.ranges.first()
+                && ranges.last().is_none_or(|(_, last)| *last != range)
+            {
+                ranges.push((ms, range));
+            }
+        }
+    }
+    assert!(ranges.len() <= 9, "at most four changes a second: {ranges:?}");
+    for (ms, _) in &ranges[1..] {
+        assert!(ms % 250 < 33, "a change only as a quarter ends, at {ms} ms");
+    }
+    let [low, high] = ranges.last().expect("a range").1;
+    assert!(low < 450.0 && high > 1550.0, "the sweep: {low} to {high}");
 }

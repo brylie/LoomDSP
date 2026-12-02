@@ -111,6 +111,17 @@ pub(crate) struct PatchSession {
     pub(crate) values: PanelValues,
     /// Last brightness of each light, by module and widget.
     pub(crate) lights: BTreeMap<lights::Light, f32>,
+    /// While motion is reduced, each face's range over the last second, by
+    /// module, widget, and handle parameter (module-faces.md, The band).
+    pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// While motion is reduced, the last second of the faces whose band
+    /// follows a modulated parameter, which no light reading brings: EQ's
+    /// and Crossover's. A face that reads a display value keeps its ring on
+    /// the light thread (`lights.rs`).
+    pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
+    /// The next 250 ms boundary at which live dots move, while motion is
+    /// reduced (module-faces.md, Reduced motion).
+    pub(crate) live_step: crate::motion::Gate,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -280,6 +291,9 @@ impl PatchSession {
             mode_key,
             values,
             lights: BTreeMap::new(),
+            face_ranges: BTreeMap::new(),
+            band_rings: std::collections::HashMap::new(),
+            live_step: crate::motion::Gate::default(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             traces: loom_canvas::ScopeTraces::new(),

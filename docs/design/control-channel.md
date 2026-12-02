@@ -173,6 +173,7 @@ The snapshot from `snapshot` and `--dump-ui` says where things are on the canvas
 | `tiles[].outputs[].badge_bounds` | The assignment count badge, or `null` when the output shows none |
 | `tiles[].inputs[].follows_transport` | The transport signal an input follows while it has no cable, which shows its [clock mark](panels.md#clock-mark-on-transport-inputs): `bar_phase`, `beat_phase`, or `playing`. Left out when it shows none |
 | `tiles[].widgets[].bounds` | A widget's rectangle on the panel |
+| `tiles[].widgets[].age` | While motion is reduced, the label on a display's still snapshot, `1 s ago`: on the scope, the level history, the XY Scope, the Spectrum widget, and Spectrum's face. Left out otherwise ([module faces, Reduced motion](module-faces.md#reduced-motion)) |
 | `cables[]` | Each cable the canvas draws, by its two ends: `from` (an output) and `to` (an input), each with `module`, `index` (from the top of its side), and `point` (the port's centre) |
 
 A rectangle is `{x, y, width, height}`, from its top-left corner. `locate` answers in window pixels instead, because that is where pixel-based automation clicks.

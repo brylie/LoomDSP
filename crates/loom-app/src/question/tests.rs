@@ -442,7 +442,7 @@ fn the_gate_keeps_the_music_going() {
         AppMessage::Midi,
         AppMessage::Panic,
         AppMessage::Autosave,
-        AppMessage::Lights(Vec::new()),
+        AppMessage::Lights(Vec::new().into()),
         AppMessage::Canvas(CanvasEvent::GestureEnd),
         AppMessage::Canvas(CanvasEvent::ButtonReleased { module: 1, widget: 0 }),
     ] {

@@ -238,6 +238,8 @@ impl App {
         if let Some(error) = self.rig.save(preferences) {
             self.alerts.warn(error);
         }
+        // The faces' bands and the watchers follow it at once.
+        self.refresh_values();
     }
 
     /// Saves the port activity choice and updates the probes in this engine.

@@ -175,6 +175,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         &BTreeMap::new(),
         &ClipHolds::default(),
         Some(off),
+        None,
     );
     let value = values.get(filter.0, knob).unwrap();
     assert!(value.live.is_some());
