@@ -36,6 +36,10 @@ impl App {
     pub(crate) fn panic(&mut self) {
         self.session.controller.panic();
         self.session.engine.holding = false;
+        // A panic resets every module, Divide's counts with them, so a kept
+        // reset no longer says where the counting starts (#947 fixes, item
+        // 10).
+        self.session.count_resets.clear();
         self.alerts
             .say("Panic: every note released and every module reset.".to_string());
     }

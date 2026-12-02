@@ -370,3 +370,34 @@ fn every_jack_outline_reads_on_the_tile() {
         "the hand on a filled Phase jack"
     );
 }
+
+/// Every mark a face draws on its well reads at 3:1 or better: each
+/// signal colour a dot, an arrow, a ring, or a hand takes, the
+/// Modulation tint of a second input, the orange of a handle or an offset,
+/// the warning red of Divide's guard line, the hands' white, and the dim
+/// text of a tick and a hollow rest; and the tick labels, dim text, at
+/// 4.5:1 (WCAG 2.2, SC 1.4.11 and 1.4.3; #947 fixes, item 15).
+#[test]
+fn every_face_mark_reads_on_the_well() {
+    let well = DARK.surfaces.face_well;
+    let r = &DARK.roles;
+    for (name, colour) in [
+        ("audio", r.audio),
+        ("modulation", r.modulation),
+        ("pitch", r.pitch),
+        ("gate", r.gate),
+        ("phase", r.phase),
+        ("phase_text", r.phase_text),
+        ("value", r.value),
+        ("modulation_text", r.modulation_text),
+        ("warning", r.warning),
+        ("now", DARK.faces.now),
+        ("text_dim", DARK.surfaces.text_dim),
+        ("handle_edge", DARK.canvas.controls.handle_edge),
+    ] {
+        let ratio = contrast_ratio(well, colour);
+        assert!(ratio >= MARK_CONTRAST, "{name}: {ratio:.2}:1 on the well");
+    }
+    let labels = contrast_ratio(well, DARK.surfaces.text_dim);
+    assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
+}

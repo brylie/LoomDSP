@@ -493,7 +493,9 @@ impl Module for Div {
                 // A huge value over a small one overflows. Give the largest
                 // finite value, not infinity. Nothing smaller changes.
                 let quotient = a / b;
-                clipping = !quotient.is_finite();
+                // Too large to store: a NaN B is no clip (#947 fixes, item
+                // 13).
+                clipping = quotient.is_infinite();
                 hold_finite(quotient)
             } else {
                 a / b

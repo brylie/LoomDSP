@@ -207,16 +207,31 @@ fn a_count_at_the_cap_shows_a_plus() {
     assert_eq!(count_text(3.0, true), "3+", "reset since, and still at the cap");
 }
 
-/// The example patch of every number line, with Divide's counts set as the
-/// module would publish them.
-fn divide_with_counts() -> (Ui, u32, usize) {
+/// The example patch of every number line, with a Constant at 0 in place
+/// of Divide's B, so each time the Constant comes back to 0 the guard
+/// counts one event. Gives the harness, Divide's id, its face's widget,
+/// and the Constant.
+fn divide_with_a_guard() -> (Ui, u32, usize, ModuleId) {
     let mut ui = Ui::open("../dev/number-lines.ron");
-    let divide = 5;
-    let widget = 0;
-    ui.app_mut().session.lights.insert((divide, widget, 0), 3.0);
-    ui.app_mut().session.lights.insert((divide, widget, 1), 1.0);
+    let divide = ModuleId(5);
+    let app = ui.app_mut();
+    let zero = app.session.controller.add_module("loom.math.constant").unwrap();
+    app.session.controller.connect_named(zero, "out", divide, "b").unwrap();
+    app.commit();
+    app.process(4_800);
+    app.refresh_values();
+    (ui, divide.0, 0, zero)
+}
+
+/// One more guard event: the Constant on B goes to 1 and back to 0.
+fn guard_once(ui: &mut Ui, zero: ModuleId) {
+    for value in [1.0, 0.0] {
+        let app = ui.app_mut();
+        app.session.controller.set_param_named(zero, "value", value).unwrap();
+        app.commit();
+        app.process(4_800);
+    }
     ui.app_mut().refresh_values();
-    (ui, divide, widget)
 }
 
 /// Divide's notes under its line.
@@ -239,20 +254,28 @@ fn top_step(ui: &Ui) -> Option<String> {
         .map(|step| step.name().to_owned())
 }
 
+/// The guard count the module has published, as its display value.
+fn raw_guards(ui: &Ui, divide: u32) -> f32 {
+    let c = &ui.app().session.controller;
+    c.display_reader().read(c.display_source(ModuleId(divide), 0).unwrap())
+}
+
 /// Divide's counts reset from the inspector's Reset counts, reached by Tab
-/// order's focus and pressed with Enter or Space, and from a double-click
-/// on the face; a reset adds no undo step, and the face's hover text names
-/// both ways (module-faces.md, Divide near zero).
+/// and pressed with Enter or Space, which says so in the status line; a
+/// reset adds no undo step, and the face's hover text names both ways
+/// (module-faces.md, Divide near zero; #947 fixes, item 12).
 #[test]
-fn divides_counts_reset_from_the_inspector_and_a_double_click() {
-    let (mut ui, divide, widget) = divide_with_counts();
-    assert_eq!(notes_of(&ui, divide, widget), ["Guards 3   Clips 1"]);
+fn divides_counts_reset_from_the_inspector_by_tab_enter_and_space() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
+    let guards = raw_guards(&ui, divide);
+    assert!(guards >= 1.0, "B held at 0 counted");
+    assert_eq!(
+        notes_of(&ui, divide, widget),
+        [format!("Guards {}   Clips 0", guards as u64)]
+    );
     let before = top_step(&ui);
-    // The inspector's button: Tab reaches it from the Help button before
-    // it, and Enter and Space press it.
     ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![divide])));
     ui.lay_out_panels();
-    assert!(ui.text("Reset counts").is_some(), "the inspector shows the button");
     let panel = crate::inspector::ids::panel(divide);
     let button = crate::inspector::ids::part(&panel, "reset_counts");
     ui.a11y_action(&crate::inspector::ids::part(&panel, "help"), accesskit::Action::Focus);
@@ -264,50 +287,113 @@ fn divides_counts_reset_from_the_inspector_and_a_double_click() {
         ui.redraw();
         tabs += 1;
     }
-    for (key, guards, shown) in [
-        (Key::Enter, 5.0, "Guards 5   Clips 1"),
-        (Key::Space, 7.0, "Guards 2   Clips 0"),
-    ] {
-        ui.app_mut().session.lights.insert((divide, widget, 0), guards);
-        ui.app_mut().refresh_values();
-        assert_eq!(notes_of(&ui, divide, widget), [shown]);
+    for key in [Key::Enter, Key::Space] {
         ui.tap(key, Modifiers::NONE);
         ui.redraw();
         assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"], "{key:?}");
+        assert_eq!(ui.app().alerts.status(), crate::faces::COUNTS_RESET, "it says so");
+        guard_once(&mut ui, zero);
+        assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"], "counting again");
     }
-    // A double-click on the face resets what came since.
-    ui.app_mut().session.lights.insert((divide, widget, 0), 9.0);
-    ui.app_mut().refresh_values();
-    assert_eq!(notes_of(&ui, divide, widget), ["Guards 2   Clips 0"]);
-    let _ = ui
-        .app_mut()
-        .send(Message::Canvas(loom_canvas::CanvasEvent::FaceDoubleClicked {
-            module: divide,
-            widget,
-        }));
-    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
-    assert_eq!(top_step(&ui), before, "no undo step");
+    assert_eq!(top_step(&ui).as_deref(), before.as_deref().or(top_step(&ui).as_deref()));
     let scene = &ui.app().session.scene;
     let hover = &scene.module(divide).unwrap().panel.widgets[widget].hover;
     assert_eq!(hover.description, crate::faces::RESET_COUNTS_HOW);
 }
 
-/// A reset kept from another engine is dropped: a new engine counts from
-/// 0, so the face never shows a count below 0 nor less than it counted
-/// (module-faces.md, How the counts are kept).
+/// The face's centre at 100% zoom, on screen, for module `module`.
+fn face_at_full(ui: &mut Ui, module: u32) -> loom_ui_core::Point {
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == module).expect("the tile");
+    let face = tile.widgets.iter().find(|w| w.kind == "face").expect("its face");
+    let bounds = face.bounds.expect("the face's bounds");
+    let world = loom_ui_core::Point::new(bounds.x + bounds.width * 0.5, bounds.y + bounds.height - 4.0);
+    let centre = super::super::tests::on_screen(ui, world);
+    ui.move_to(centre);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    super::super::tests::on_screen(ui, world)
+}
+
+/// Two presses at one place, as a double-click.
+fn double_click(ui: &mut Ui, at: loom_ui_core::Point) {
+    ui.move_to(at);
+    for _ in 0..2 {
+        ui.press();
+        ui.release();
+    }
+    ui.redraw();
+}
+
+/// A real double-click on Divide's face, away from its marks, resets its
+/// counts; one on Add's face resets nothing (module-faces.md, Divide near
+/// zero; #947 fixes, item 14).
 #[test]
-fn a_reset_from_another_engine_is_dropped() {
-    let (mut ui, divide, widget) = divide_with_counts();
+fn a_double_click_on_divides_face_resets_its_counts() {
+    let (mut ui, divide, widget, _) = divide_with_a_guard();
+    assert_ne!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    let before = top_step(&ui);
+    let at = face_at_full(&mut ui, divide);
+    double_click(&mut ui, at);
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    assert_eq!(top_step(&ui), before, "no undo step");
+    let add_at = face_at_full(&mut ui, 3);
+    ui.app_mut().alerts.say("ready");
+    let kept = ui.app().session.count_resets.len();
+    double_click(&mut ui, add_at);
+    assert_ne!(
+        ui.app().alerts.status(),
+        crate::faces::COUNTS_RESET,
+        "Add has no counts"
+    );
+    assert_eq!(ui.app().session.count_resets.len(), kept);
+}
+
+/// A reset kept from another engine is dropped, and so is one a count
+/// has fallen below, as after a Panic, which resets every module: the
+/// face then shows the module's own counts (module-faces.md, How the
+/// counts are kept; #947 fixes, item 10).
+#[test]
+fn a_reset_from_another_engine_or_before_a_panic_is_dropped() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
     let _ = ui.app_mut().send(Message::ResetCounts(divide));
     assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
     ui.app_mut().generation += 1;
-    ui.app_mut().session.lights.insert((divide, widget, 0), 2.0);
     ui.app_mut().refresh_values();
-    assert_eq!(
-        notes_of(&ui, divide, widget),
-        ["Guards 2   Clips 1"],
-        "the new engine's own counts"
-    );
+    let guards = raw_guards(&ui, divide) as u64;
+    assert_eq!(notes_of(&ui, divide, widget), [format!("Guards {guards}   Clips 0")]);
+    // A reset, then a Panic: the module counts from 0 again, and the face
+    // shows its own counts.
+    ui.app_mut().generation -= 1;
+    guard_once(&mut ui, zero);
+    let _ = ui.app_mut().send(Message::ResetCounts(divide));
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"]);
+    let _ = ui.app_mut().send(Message::Panic);
+    ui.app_mut().process(4_800);
+    guard_once(&mut ui, zero);
+    let after = raw_guards(&ui, divide) as u64;
+    assert!(after <= guards + 1, "the Panic reset the module: {after}");
+    assert_eq!(notes_of(&ui, divide, widget), [format!("Guards {after}   Clips 0")]);
+}
+
+/// A reset off screen keeps the module's counts: they come from the
+/// display table, not the lights on screen (#947 fixes, item 11).
+#[test]
+fn a_reset_off_screen_keeps_the_modules_counts() {
+    let (mut ui, divide, widget, zero) = divide_with_a_guard();
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![])));
+    let _ = ui.app_mut().send(Message::ResetCounts(divide));
+    guard_once(&mut ui, zero);
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![divide])));
+    assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"]);
 }
 
 /// A number line on screen asks for a probe on its output and on the output

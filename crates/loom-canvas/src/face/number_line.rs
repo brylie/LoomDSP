@@ -58,6 +58,9 @@ pub struct LineLive {
     pub marks: Vec<LineMark>,
     /// Its notes, one per line.
     pub notes: Vec<String>,
+    /// Its live sentences, after its name and settings: what a face too
+    /// small to draw shows as text (module-faces.md, A face on a tile).
+    pub words: Vec<String>,
 }
 
 /// One ruler: its ticks.

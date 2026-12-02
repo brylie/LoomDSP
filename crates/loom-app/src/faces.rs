@@ -634,6 +634,9 @@ pub(crate) fn voices(controller: &loom_core::Controller, id: ModuleId) -> u32 {
         .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX))
 }
 
+/// What the status line says when a Divide's counts are reset.
+pub(crate) const COUNTS_RESET: &str = "Counts reset";
+
 /// A Divide's counts as read at its last reset, and the engine generation
 /// they were read from (module-faces.md, How the counts are kept).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -812,8 +815,35 @@ impl crate::App {
             .iter()
             .position(|w| w.face_spec().is_some())?;
         self.counts_face(id.0, widget)?;
-        let read = |r: usize| self.session.lights.get(&(id.0, widget, r)).copied().unwrap_or(0.0);
-        Some((widget, [read(0), read(1)]))
+        // From the display table, not the lights on screen, so a reset off
+        // screen keeps the module's counts (#947 fixes, item 11).
+        let controller = &self.session.controller;
+        let reader = controller.display_reader();
+        let read = |name: &str| {
+            let index = node.descriptor.display_index(name)?;
+            Some(reader.read(controller.display_source(id, index)?))
+        };
+        Some((widget, [read("guards").unwrap_or(0.0), read("clips").unwrap_or(0.0)]))
+    }
+
+    /// Drops each kept reset that a count has fallen below: the module's
+    /// counts went back to 0, as after a Panic, which resets every module,
+    /// so the kept value no longer says where the counting starts (#947
+    /// fixes, item 10).
+    pub(crate) fn drop_stale_count_resets(&mut self) {
+        let stale: Vec<u32> = self
+            .session
+            .count_resets
+            .iter()
+            .filter(|(id, reset)| {
+                self.raw_counts(ModuleId(**id))
+                    .is_none_or(|(_, raw)| raw[0] < reset.counts[0] || raw[1] < reset.counts[1])
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        for id in stale {
+            self.session.count_resets.remove(&id);
+        }
     }
 
     /// A Divide's counts since its last reset, each with whether the
@@ -852,6 +882,9 @@ impl crate::App {
                 counts,
             },
         );
+        // A reset changes nothing a player sees until the next event, so
+        // the status line says it happened (#947 fixes, item 12).
+        self.alerts.say(COUNTS_RESET);
         self.refresh_values();
     }
 

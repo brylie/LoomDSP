@@ -119,7 +119,14 @@ impl CanvasModel<'_> {
                 ));
             }
             if !layout.fits {
-                let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
+                // The live words follow the name and the settings, and go
+                // first when room runs short (#947 fixes, item 16).
+                let live = values
+                    .line_live(module.id, widget)
+                    .map(|live| &live.words)
+                    .or_else(|| values.ring_live(module.id, widget).map(|live| &live.words));
+                let parts: Vec<String> = value.parts.iter().chain(live.into_iter().flatten()).cloned().collect();
+                let lines = crate::face::fit_line(&parts, inner.width, inner.height, LABEL_SIZE);
                 for (row, line) in lines.iter().enumerate() {
                     let y = inner.y + (row as f32 + 0.5) * LABEL_SIZE * crate::face::LINE_HEIGHT;
                     painter.text(&one_line(

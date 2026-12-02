@@ -1304,6 +1304,7 @@ impl App {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
         }
+        self.drop_stale_count_resets();
         let mut readings = self.face_readings();
         // With reduced motion a number line's dots step every 250 ms: the
         // samples are taken at the boundaries and held between. The counts

@@ -758,12 +758,14 @@ fn fill_line(
         _ => crate::faces::value(d, face, node, sample_rate, &patched),
     };
     let now = crate::faces::number_line::inputs_now(controller, id, form, readings);
+    let words = crate::faces::number_line::live_words(d, form, node, &now);
     let live = loom_canvas::LineLive {
         marks: crate::faces::number_line::marks(d, form, node, &now),
         notes: crate::faces::number_line::notes(form, &now),
+        words: words.clone(),
     };
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(crate::faces::number_line::live_words(d, form, node, &now));
+    description.extend(words);
     if crate::faces::voices(controller, id) > 1 {
         description.push(crate::faces::VOICE_ONE.to_string());
     }
@@ -805,9 +807,11 @@ fn fill_ring(
         Some(held) => held.clone(),
         None => crate::faces::phase_ring::inputs_now(controller, id, index, form, readings),
     };
-    let (live, handles) = crate::faces::phase_ring::live(form, node, &now);
+    let (mut live, handles) = crate::faces::phase_ring::live(form, node, &now);
+    let words = crate::faces::phase_ring::live_words(form, node, &now);
+    live.words = words.clone();
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    description.extend(crate::faces::phase_ring::live_words(form, node, &now));
+    description.extend(words);
     if crate::faces::voices(controller, id) > 1 {
         description.push(crate::faces::VOICE_ONE.to_string());
     }

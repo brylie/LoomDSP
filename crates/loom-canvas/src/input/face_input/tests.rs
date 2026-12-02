@@ -1035,6 +1035,7 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
                     main: true,
                 }],
                 notes: Vec::new(),
+                words: Vec::new(),
             },
         );
         let canvas = CanvasModel::new(&scene, &selected).values(&values);
@@ -1052,4 +1053,60 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
     };
     assert!(painted_voice(3), "three voices: voice 1");
     assert!(!painted_voice(1), "one voice: no label");
+}
+
+/// A number line too small to draw shows its spoken line as text, its
+/// live words after its name, as a drawn face's words are (module-faces.md,
+/// A face on a tile; #947 fixes, item 16).
+#[test]
+fn a_small_number_line_shows_its_live_words_as_text() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::NumberLine;
+        face.readout_rows = 0;
+        // Narrower than a number line's 120 px.
+        face.width = 4;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                parts: vec!["Clamp.".to_string()],
+                number_line: Some(crate::face::number_line::LinePicture::default()),
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    values.set_line_live(
+        1,
+        0,
+        crate::face::number_line::LineLive {
+            words: vec!["In 1.20.".to_string()],
+            ..crate::face::number_line::LineLive::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut recorder = Recorder::default();
+    canvas.paint_tile_text_for_tests(
+        &CanvasInput::default(),
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut recorder,
+    );
+    let texts: Vec<&str> = recorder
+        .painted
+        .iter()
+        .filter_map(|p| match p {
+            Painted::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    // Wrapped to the face's width: the lines read as one in order.
+    assert!(texts.join(" ").contains("Clamp. In 1.20."), "{texts:?}");
 }

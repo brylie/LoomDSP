@@ -121,3 +121,11 @@ fn divide_counts_stop_at_the_cap_and_reset_clears_them() {
     div.displays(&mut counts);
     assert_eq!(counts, [0.0, 0.0]);
 }
+
+/// A NaN on B makes a NaN result, not one too large to store, so it counts
+/// no clip (#947 fixes, item 13).
+#[test]
+fn a_nan_divisor_counts_no_clip() {
+    let b = [f32::NAN; 8];
+    assert_eq!(divide_counts(&[1.0; 8], &b, 8), [0.0, 0.0]);
+}

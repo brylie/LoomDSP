@@ -53,6 +53,9 @@ pub struct RingLive {
     /// as phases (module-faces.md, Handles on the number line and the phase
     /// ring).
     pub shift: Option<[f32; 2]>,
+    /// Its live sentences, after its name and settings: what a face too
+    /// small to draw shows as text.
+    pub words: Vec<String>,
 }
 
 /// The ring's centre and its outer radius in `layout`.
