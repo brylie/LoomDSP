@@ -1592,3 +1592,65 @@ fn a_knobs_two_rings_take_separate_presses() {
     }
     assert_eq!(both, 0);
 }
+
+/// No tracked patch has two tiles that overlap, at its top level or inside
+/// any sub-patch, after the tiles grew: the example and test patches and
+/// the built-in library (visual-system.md, Module anatomy; criterion 974).
+/// It covers the patches with saved positions and those the auto layout
+/// places.
+#[test]
+fn no_tracked_patch_has_overlapping_tiles() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for dir in ["examples/patches", "examples/dev", "crates/loom-app/library"] {
+        for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
+            let path = entry.expect("an entry").path();
+            if path.extension().is_some_and(|e| e == "ron") {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    assert!(files.len() > 10, "{files:?}");
+    let mut overlaps = Vec::new();
+    for file in &files {
+        let mut args = crate::tests::app_args();
+        args.patch = Some(file.clone());
+        args.test_modules = true;
+        let mut app = crate::App::new(args);
+        let mut levels = vec![loom_patch::ModulePath::root()];
+        while let Some(level) = levels.pop() {
+            if !level.is_root() {
+                let _ = app.send(crate::Message::OpenLevel(level.clone()));
+            }
+            let tiles = app.session.scene.modules();
+            for (i, a) in tiles.iter().enumerate() {
+                for b in &tiles[i + 1..] {
+                    if a.bounds()
+                        .intersection(b.bounds())
+                        .is_some_and(|r| r.width > 0.0 && r.height > 0.0)
+                    {
+                        overlaps.push(format!(
+                            "{}, level {:?}: {} overlaps {}",
+                            file.display(),
+                            level.0,
+                            a.title,
+                            b.title
+                        ));
+                    }
+                }
+                if a.hover.name.as_deref() == Some(loom_patch::SUBPATCH_KIND) {
+                    let lid = *app
+                        .session
+                        .hierarchy
+                        .path_of(ModuleId(a.id))
+                        .0
+                        .last()
+                        .expect("a local id");
+                    levels.push(level.child(lid));
+                }
+            }
+        }
+    }
+    assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
+}
