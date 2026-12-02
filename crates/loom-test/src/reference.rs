@@ -13,6 +13,47 @@ pub(crate) fn update_requested() -> bool {
     std::env::var(UPDATE_VAR).is_ok_and(|value| value == "1")
 }
 
+/// Set this environment variable to `1` to print a line for each reference a
+/// check compares: whether it is bit-identical to the render, and if not, how
+/// much differs. It changes no result and writes no file.
+/// `mise run reference-report` collects the lines.
+pub const REPORT_VAR: &str = "LOOM_REPORT_REFERENCES";
+
+/// What each line [`REPORT_VAR`] prints starts with.
+/// `scripts/reference_report.py` reads it.
+const REPORT_PREFIX: &str = "loom-reference";
+
+/// True when the checks should print what differs from each reference.
+fn report_requested() -> bool {
+    std::env::var(REPORT_VAR).is_ok_and(|value| value == "1")
+}
+
+/// The line about `path`, whose interleaved samples are `file`: separated by ` | ` (nextest drops tabs),
+/// `same` or `differs`, the path, and for a difference, how many samples
+/// differ, of how many, and the largest difference. Samples are compared bit by
+/// bit, so -0 and 0 differ.
+fn report_line(channels: &Channels<'_>, path: &Path, file: &[f32]) -> String {
+    let count = channels.samples.len();
+    let (mut differ, mut largest) = (0usize, 0.0f32);
+    for (port, actual) in channels.samples.iter().enumerate() {
+        for (a, e) in actual.iter().zip(file.iter().skip(port).step_by(count)) {
+            if a.to_bits() != e.to_bits() {
+                differ += 1;
+                largest = largest.max((a - e).abs());
+            }
+        }
+    }
+    let path = path.display();
+    if differ == 0 {
+        format!("{REPORT_PREFIX} | same | {path}")
+    } else {
+        format!(
+            "{REPORT_PREFIX} | differs | {path} | {differ} | {} | {largest:e}",
+            file.len()
+        )
+    }
+}
+
 /// Named channels of audio, with what a message should call them: a
 /// module's outputs, or the two sides of a patch's output.
 pub(crate) struct Channels<'a> {
@@ -69,9 +110,20 @@ pub(crate) fn write(channels: &Channels<'_>, path: &Path) {
 }
 
 /// Compares `channels` with the reference at `path`. Panics with what
-/// differs.
+/// differs. Prints a line about the file first when [`REPORT_VAR`] is `1`.
 #[track_caller]
 pub(crate) fn compare(channels: &Channels<'_>, path: &Path, tolerance: f32) {
+    compare_reporting(channels, path, tolerance, |line| {
+        if report_requested() {
+            println!("{line}");
+        }
+    });
+}
+
+/// [`compare`], giving `report` the line about the file before any difference
+/// can panic.
+#[track_caller]
+pub(crate) fn compare_reporting(channels: &Channels<'_>, path: &Path, tolerance: f32, report: impl FnOnce(&str)) {
     let id = channels.id;
     if !path.exists() {
         panic!(
@@ -108,6 +160,7 @@ pub(crate) fn compare(channels: &Channels<'_>, path: &Path, tolerance: f32) {
         .samples::<f32>()
         .collect::<Result<_, _>>()
         .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
+    report(&report_line(channels, path, &samples));
     let count = channels.samples.len();
     for (port, actual) in channels.samples.iter().enumerate() {
         let expected = samples.iter().skip(port).step_by(count);

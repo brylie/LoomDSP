@@ -32,6 +32,7 @@ typos                                  # spelling
 cargo bench -p loom-modules
 LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration reference::   # write module reference renders
 LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::     # write example patch reference renders
+mise run reference-report              # list reference renders that are not bit-identical to this machine's render (rewrites nothing)
 mise run help-pages                    # regenerate the module help pages in docs/modules (loom modules --markdown)
 LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current   # write docs/design/style-tokens.json, the token export
 LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests   # write the gallery's references in crates/loom-app/gallery

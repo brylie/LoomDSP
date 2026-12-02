@@ -285,8 +285,12 @@ raw = true
 description = "Copy new Claude Code transcripts and spool files into the devtel archive"
 run = "python3 scripts/devtel/devtel.py import"
 
+[tasks.reference-report]
+description = "List the reference renders that are not bit-identical to this machine's render (rewrites nothing)"
+run = "python scripts/reference_report.py"
+
 [tasks.test-run-test]
-description = "Test the test queue and test selection script (docs/dev/test-runs.md)"
+description = "Test the test queue, test selection, and reference report scripts (docs/dev/test-runs.md)"
 run = "python3 -m unittest discover -s scripts/tests -v"
 
 [tasks.devtel-test]

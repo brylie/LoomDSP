@@ -304,6 +304,72 @@ fn differences_within_the_tolerance_pass() {
     close.compare_or_update(&close.render(), &file, false);
 }
 
+/// The report line of `harness` against the reference `file`, or `None` if the
+/// comparison never reached it. Also returns whether the comparison passed.
+fn reported(harness: &Harness, file: &Path) -> (Option<String>, bool) {
+    let render = harness.render();
+    let mut line = None;
+    let passed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let channels = reference::Channels::of(&render);
+        reference::compare_reporting(&channels, file, DEFAULT_TOLERANCE, |text| line = Some(text.to_string()));
+    }));
+    (line, passed.is_ok())
+}
+
+/// A report says a bit-identical reference is the same, and writes nothing.
+#[test]
+fn the_report_says_an_identical_reference_is_the_same() {
+    let file = temp_reference("report-same");
+    let harness = ramp(0.0);
+    harness.compare_or_update(&harness.render(), &file, true);
+    let before = std::fs::read(&*file).unwrap();
+    let (line, passed) = reported(&harness, &file);
+    assert!(passed);
+    assert_eq!(line.unwrap(), format!("loom-reference | same | {}", file.display()));
+    assert_eq!(std::fs::read(&*file).unwrap(), before, "the report writes nothing");
+}
+
+/// A report names a difference the tolerance allows, with the number of samples
+/// and the largest difference, so a stale file shows. -0 and 0 differ too.
+#[test]
+fn the_report_names_a_difference_inside_the_tolerance() {
+    let file = temp_reference("report-within");
+    let harness = ramp(0.0);
+    harness.compare_or_update(&harness.render(), &file, true);
+    let (line, passed) = reported(&ramp(5e-6), &file);
+    assert!(passed, "5e-6 is inside the tolerance");
+    let line = line.unwrap();
+    let fields: Vec<&str> = line.split(" | ").collect();
+    assert_eq!(fields[1], "differs", "{line}");
+    let (differ, total): (usize, usize) = (fields[3].parse().unwrap(), fields[4].parse().unwrap());
+    assert!(differ > 0 && differ <= total, "{line}");
+    let largest: f32 = fields[5].parse().unwrap();
+    assert!(largest > 1e-6 && largest < 1e-5, "{line}");
+
+    let zeros = |value: f32| {
+        Harness::new(&ECHO)
+            .sample_rate(1_000.0)
+            .frames(8)
+            .input("a", Signal::constant(value))
+    };
+    let file = temp_reference("report-zero");
+    zeros(0.0).compare_or_update(&zeros(0.0).render(), &file, true);
+    let (line, passed) = reported(&zeros(-0.0), &file);
+    assert!(passed, "-0 equals 0 in the comparison");
+    assert!(line.unwrap().contains(" | differs | "), "the report compares bits");
+}
+
+/// The report line comes before a difference beyond the tolerance panics.
+#[test]
+fn the_report_comes_before_a_failure() {
+    let file = temp_reference("report-beyond");
+    let harness = ramp(0.0);
+    harness.compare_or_update(&harness.render(), &file, true);
+    let (line, passed) = reported(&ramp(1e-3), &file);
+    assert!(!passed, "1e-3 is beyond the tolerance");
+    assert!(line.unwrap().contains(" | differs | "));
+}
+
 #[test]
 #[should_panic(expected = "test.echo: output `a` differs from")]
 fn differences_beyond_the_tolerance_fail() {

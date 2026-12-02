@@ -115,6 +115,8 @@ output channels do not alias each other or the inputs.
 - Without it, a missing file fails with a message that says how to create it.
 - A file with a different sample rate, channel count, or length fails, and the message says what differs.
 - When a sample differs by more than the tolerance, the test fails. The message names the output, the first frame that differs, the expected and actual values, and the largest difference.
+- A difference inside the tolerance passes, so a stale file can hide. `mise run reference-report` lists every reference that is not bit-identical to this machine's render, with the largest difference and how many samples differ. It compares bits, rewrites nothing, and is a report, not a check: a platform difference is allowed. It fails only when a test fails or no reference was checked.
+- Re-render a file only when a code change altered its render after the file was written (a stale file). Find that change by rendering at the commit that wrote the file and comparing each later commit with its parent, on one machine. If the commit that wrote the file does not reproduce it here, the difference is a platform or toolchain difference, so leave the file. *Why:* a render from another machine would only move the difference.
 - Keep references short, normally 0.25 s or less, so each file stays well under 100 KB.
 
 ### Test modules
