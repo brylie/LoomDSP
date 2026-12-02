@@ -1682,4 +1682,18 @@ fn the_title_starts_with_the_family_icon() {
         (icon.rect.center_y() - name.center_y()).abs() < 2.0,
         "on the name's line"
     );
+    // Decorative: it adds no node, so a screen reader meets the name as
+    // before: the inspector's column holds no image.
+    fn images(node: crate::ui_test::A11yNode<'_>, found: &mut Vec<String>) {
+        if node.role() == accesskit::Role::Image {
+            found.push(node.name().unwrap_or_default().to_string());
+        }
+        for child in node.children() {
+            images(child, found);
+        }
+    }
+    let tree = ui.a11y_tree();
+    let mut found = Vec::new();
+    images(tree.node_by_id(&ids::panel(4)), &mut found);
+    assert!(found.is_empty(), "{found:?}");
 }

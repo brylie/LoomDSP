@@ -97,14 +97,12 @@ pub(crate) fn canvas_nodes(
                     }
                 }
             }
-            // The port's row, its pointer target: its side's half of the
-            // tile, a row high (visual-system.md, Jacks).
-            let half = tile.bounds.width * 0.5;
+            // The port's row, its pointer target (visual-system.md, Jacks).
             let world = WorldRect {
-                x: if output { tile.bounds.x + half } else { tile.bounds.x },
-                y: port.centre.y - loom_canvas::ROW * 0.5,
-                width: half,
-                height: loom_canvas::ROW,
+                x: port.row.x,
+                y: port.row.y,
+                width: port.row.width,
+                height: port.row.height,
             };
             add(nodes, &port.id, access, window(world)).focusable();
         }

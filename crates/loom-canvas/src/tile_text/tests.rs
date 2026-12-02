@@ -390,3 +390,28 @@ fn the_header_drops_poly_before_it_cuts_the_name() {
     assert_eq!(cut.len(), 1);
     assert!(cut[0].1.ends_with('…'), "{cut:?}");
 }
+
+/// Port labels, captions, a knob's value in place of its caption, options,
+/// and box values are all set at `canvas.text.label`, 11 at 100% zoom; the
+/// title at `canvas.text.title` and a badge at `canvas.text.badge`
+/// (visual-system.md, Module anatomy).
+#[test]
+fn every_tile_text_takes_its_token_size() {
+    let mut m = module();
+    m.voices = 2;
+    m.panel.width = 20;
+    let text = &loom_style::DARK.canvas.text;
+    for item in items(&m) {
+        let want = match item.kind {
+            TextKind::Title => text.title,
+            TextKind::Badge => text.badge,
+            _ => text.label,
+        };
+        assert_eq!(item.size, want, "{:?}", item.kind);
+        let replaced = item.caption_replacement(&m, &loom_style::DARK, Some((0, "1.2 kHz")), None);
+        if replaced.is_some() {
+            assert_eq!(item.size, text.label);
+        }
+    }
+    assert_eq!(text.label, loom_style::DARK.type_scale.small);
+}

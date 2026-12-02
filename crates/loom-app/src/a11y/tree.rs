@@ -114,7 +114,9 @@ pub(crate) struct PortNode {
     pub(crate) id: UiId,
     pub(crate) label: String,
     pub(crate) description: String,
-    pub(crate) centre: loom_ui_core::Point,
+    /// The port's row, its pointer target (`ModuleView::port_row`), in
+    /// world units: the node's bounds.
+    pub(crate) row: loom_ui_core::Rect,
     pub(crate) controls: Vec<PortRef>,
 }
 

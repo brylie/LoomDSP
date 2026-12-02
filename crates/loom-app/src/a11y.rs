@@ -221,9 +221,7 @@ impl crate::App {
                         let Some(name) = crate::targets::port_name(graph, hierarchy, reference) else {
                             continue;
                         };
-                        let Some(centre) = self.session.scene.port_position(reference) else {
-                            continue;
-                        };
+                        let row = view.port_row(output, index);
                         let id = tree::tile_id(tile.id)
                             .with(if output { "output" } else { "input" })
                             .with(name);
@@ -255,7 +253,7 @@ impl crate::App {
                                     crate::scene::port_kind((!view.unknown).then_some(port.signal), output)
                                 ),
                                 description,
-                                centre,
+                                row,
                                 controls,
                             },
                         );
