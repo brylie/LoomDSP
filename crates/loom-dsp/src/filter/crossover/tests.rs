@@ -78,3 +78,33 @@ fn reset_clears_the_state() {
     crossover.reset();
     assert_eq!(crossover, Crossover::new());
 }
+
+/// Which band of a crossover's sample a test reads.
+type Pick = fn(Bands) -> f32;
+
+/// [`magnitude_db`] gives what a sine measures in each band, within 0.05 dB
+/// wherever the band is above -60 dB, with the splits crossed too.
+#[test]
+fn magnitude_db_is_what_each_band_measures() {
+    let pick: [(Band, Pick); 5] = [
+        (Band::Low, |b| b.low),
+        (Band::Mid, |b| b.mid),
+        (Band::High, |b| b.high),
+        (Band::Lower, |b| b.lower),
+        (Band::Upper, |b| b.upper),
+    ];
+    for (low, high) in [(200.0, 2_000.0), (1_000.0, 500.0)] {
+        for hz in SWEEP {
+            for (band, output) in pick {
+                let measured = band_db(hz, low, high, output);
+                let computed = f64::from(magnitude_db(band, low, high, hz as f32, RATE));
+                if measured > -60.0 {
+                    assert!(
+                        (measured - computed).abs() < 0.05,
+                        "{band:?} at {hz} Hz, splits {low} and {high}: {measured} against {computed}"
+                    );
+                }
+            }
+        }
+    }
+}

@@ -5,8 +5,8 @@
 use crate::cached::Cached;
 use loom_core::signal::pitch;
 use loom_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 use loom_core::{FillsRole, roles};
 use loom_dsp::filter::eq::{BUTTERWORTH_Q, Coefficients, Cut, CutCoefficients, CutSide, CutSlope, Section, Shape};
@@ -158,20 +158,20 @@ pub static EQ: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Eq::new(config))),
     panel: Panel::new(
         15,
-        16,
+        17,
         &[
-            Widget::shape(0, 0, 15, "out", "Response", response_preview),
-            Widget::segmented(0, 5, 6, "low_slope"),
-            Widget::segmented(9, 5, 6, "high_slope"),
-            Widget::knob(0, 7, "low_cut"),
-            Widget::knob(3, 7, "low_freq"),
-            Widget::knob(3, 10, "low_gain"),
-            Widget::knob(6, 7, "mid_freq"),
-            Widget::knob(6, 10, "mid_gain"),
-            Widget::knob(6, 13, "mid_q"),
-            Widget::knob(9, 7, "high_freq"),
-            Widget::knob(9, 10, "high_gain"),
-            Widget::knob(12, 7, "high_cut"),
+            Widget::face(0, 0, 15, 6, &EQ_FACE),
+            Widget::segmented(0, 6, 6, "low_slope"),
+            Widget::segmented(9, 6, 6, "high_slope"),
+            Widget::knob(0, 8, "low_cut"),
+            Widget::knob(3, 8, "low_freq"),
+            Widget::knob(3, 11, "low_gain"),
+            Widget::knob(6, 8, "mid_freq"),
+            Widget::knob(6, 11, "mid_gain"),
+            Widget::knob(6, 14, "mid_q"),
+            Widget::knob(9, 8, "high_freq"),
+            Widget::knob(9, 11, "high_gain"),
+            Widget::knob(12, 8, "high_cut"),
         ],
     ),
     displays: &[],
@@ -191,19 +191,40 @@ fn slope_of(value: f32) -> Option<CutSlope> {
 /// The highest corner frequency, as a share of the sample rate.
 const TOP_OF_RATE: f32 = 0.49;
 
-/// The curve on the panel: 20 Hz to 20 kHz across on a logarithmic scale, and
-/// -24 to 24 dB up. It adds up the digital response of the same five sections
-/// at this sample rate, so it shows what the filters do near the top of the range
+/// EQ's face: its one response, with a handle for each section, in section
+/// order. The cuts have no gain, so their handles move along the frequency
+/// only (module-faces.md, The response curve's handle).
+static EQ_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[
+        Handle::along("low_cut"),
+        Handle::both("low_freq", "low_gain"),
+        Handle::both("mid_freq", "mid_gain"),
+        Handle::both("high_freq", "high_gain"),
+        Handle::along("high_cut"),
+    ],
+    reads: &[],
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        magnitude: response_db,
+    },
+};
+
+/// The gain at `at_hz`, in dB, for the face. It adds up the digital response
+/// of the same five sections at this sample rate, so it shows what the
+/// filters do near the top of the range
 /// (`docs/learn/filters-near-half-the-sample-rate.md`).
-fn response_preview(params: &[f32], x: f32, sample_rate: f32) -> f32 {
-    let at_hz = 20.0 * 1_000.0f32.powf(x.clamp(0.0, 1.0));
+fn response_db(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    if response != 0 || params.len() != EQ.params.len() {
+        return f32::NAN;
+    }
     // The same limit as the audio.
     let corner = |index: usize| params[index].clamp(1.0, sample_rate * TOP_OF_RATE);
     let cut = |side: CutSide, index: usize, slope: usize| {
         slope_of(params[slope]).map_or(0.0, |slope| side.gain_db(corner(index), slope, at_hz, sample_rate))
     };
     let shape = |shape: Shape| shape.gain_db(at_hz, sample_rate);
-    let db = cut(CutSide::Low, Eq::LOW_CUT, Eq::LOW_SLOPE)
+    cut(CutSide::Low, Eq::LOW_CUT, Eq::LOW_SLOPE)
         + shape(low_shelf(corner(Eq::LOW_FREQ), params[Eq::LOW_GAIN]))
         + shape(Shape::Bell {
             hz: corner(Eq::MID_FREQ),
@@ -211,8 +232,7 @@ fn response_preview(params: &[f32], x: f32, sample_rate: f32) -> f32 {
             q: params[Eq::MID_Q],
         })
         + shape(high_shelf(corner(Eq::HIGH_FREQ), params[Eq::HIGH_GAIN]))
-        + cut(CutSide::High, Eq::HIGH_CUT, Eq::HIGH_SLOPE);
-    ((db + 24.0) / 48.0).clamp(0.0, 1.0)
+        + cut(CutSide::High, Eq::HIGH_CUT, Eq::HIGH_SLOPE)
 }
 
 /// One cut's state: its filters, how far each slope is blended in, and the

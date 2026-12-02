@@ -17,6 +17,7 @@ mod dynamics_eq_crossover;
 mod effect_chain;
 mod engine;
 mod extreme;
+mod faces;
 mod first_values;
 mod hot_patch;
 mod live_changes;

@@ -124,3 +124,30 @@ fn full_resonance_sings_on_the_two_steep_slopes() {
         assert_eq!(peak > 0.01, sings, "{slope:?}: peak {peak}");
     }
 }
+
+/// [`magnitude_db`] gives what a quiet sine measures through each slope,
+/// with feedback and an input gain, within 0.1 dB.
+#[test]
+fn magnitude_db_is_what_a_quiet_input_measures() {
+    for slope in ALL {
+        for (feedback, input_gain) in [(0.0, 1.0), (2.0, 1.0), (1.0, 4.0)] {
+            let settings = Settings {
+                cutoff_hz: 800.0,
+                feedback,
+                input_gain,
+                sample_rate: RATE,
+            };
+            for hz in [100.0, 600.0, 800.0, 1_500.0, 5_000.0] {
+                let mut filter = Ladder::new(RATE);
+                filter.reset(slope);
+                let coefficients = Coefficients::new(settings);
+                let measured = 20.0 * tone_gain(f64::from(hz), 1e-5, |x| filter.tick(x, coefficients)).log10();
+                let computed = f64::from(magnitude_db(slope, settings, hz));
+                assert!(
+                    (measured - computed).abs() < 0.1,
+                    "{slope:?}, k {feedback}, gain {input_gain}, {hz} Hz: {measured} against {computed}"
+                );
+            }
+        }
+    }
+}

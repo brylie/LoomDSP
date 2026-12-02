@@ -11,7 +11,7 @@
 //! assert_eq!(outputs.low + outputs.high, 0.5);
 //! ```
 
-use super::prewarp;
+use super::{prewarp, to_db, warped};
 
 /// The filter's setting for one sample. Computing it costs a tangent, so a
 /// caller with a fixed cutoff computes it once.
@@ -72,6 +72,29 @@ impl OnePole {
         self.state = low + v;
         Outputs { low, high: input - low }
     }
+}
+
+/// One of the filter's two responses, for [`magnitude_db`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Response {
+    /// [`Outputs::low`].
+    Low,
+    /// [`Outputs::high`].
+    High,
+}
+
+/// The magnitude of one response at `at_hz`, in dB: the analogue
+/// prototype's `1 / (s + 1)` or `s / (s + 1)` at the warped frequency, which
+/// is exactly the digital filter's (see [`warped`]). Source: V. Zavalishin,
+/// "The Art of VA Filter Design", the one-pole's transfer functions.
+#[inline]
+pub fn magnitude_db(response: Response, cutoff_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    let w = warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate);
+    let numerator = match response {
+        Response::Low => 1.0,
+        Response::High => w,
+    };
+    to_db(numerator / f32::hypot(1.0, w))
 }
 
 #[cfg(test)]

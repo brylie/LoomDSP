@@ -2,8 +2,8 @@
 //! (FR-LIB-17, ADR-0013).
 
 use loom_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget,
+    Channels, FaceDraw, FaceKind, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
+    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
 };
 
 /// `loom.display.meter`: a mono level meter. Passes its input through, so it
@@ -199,6 +199,17 @@ impl Module for PassTwo {
     }
 }
 
+/// Spectrum's face: the spectrum of its output, measured from the same probe
+/// and analysis as the Spectrum widget, on the response curve's axis. It
+/// takes the widget's place, so the module draws its spectrum once
+/// (module-faces.md, Spectrum's face).
+static SPECTRUM_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[],
+    reads: &[],
+    draws: FaceDraw::Measured { output: "out" },
+};
+
 /// `loom.display.spectrum`: the frequency content of a signal (MT-VIEW-03).
 /// Passes its input through, as the level meter does, so the app reads the
 /// signal from a scope probe on `out`. The FFT runs in the app, never here,
@@ -256,7 +267,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Meter)),
-    panel: Panel::new(9, 5, &[Widget::spectrum(0, 0, "out").captioned("")]),
+    panel: Panel::new(9, 5, &[Widget::face(0, 0, 9, 5, &SPECTRUM_FACE)]),
     displays: &[],
     roles: &[],
 };

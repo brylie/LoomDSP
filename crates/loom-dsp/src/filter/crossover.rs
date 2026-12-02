@@ -121,5 +121,39 @@ impl Crossover {
     }
 }
 
+/// One of the crossover's bands, for [`magnitude_db`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Band {
+    /// [`Bands::low`].
+    Low,
+    /// [`Bands::mid`].
+    Mid,
+    /// [`Bands::high`].
+    High,
+    /// [`Bands::lower`].
+    Lower,
+    /// [`Bands::upper`].
+    Upper,
+}
+
+/// The magnitude of one band at `at_hz`, in dB, for the splits
+/// [`Coefficients::new`] takes. Each split's low and high parts are a
+/// Butterworth low-pass or high-pass twice, so their level is twice one
+/// filter's in dB; the low band's alignment is an all-pass, which changes no
+/// level. Source: S. H. Linkwitz, "Active Crossover Networks for
+/// Noncoincident Drivers", JAES 24, 1976.
+#[inline]
+pub fn magnitude_db(band: Band, low_split_hz: f32, high_split_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    let high_split_hz = high_split_hz.max(low_split_hz);
+    let part = |response, split| 2.0 * svf::magnitude_db(response, split, DAMPING, at_hz, sample_rate);
+    let (low, high) = (svf::Response::Low, svf::Response::High);
+    match band {
+        Band::Low | Band::Lower => part(low, low_split_hz),
+        Band::Mid => part(high, low_split_hz) + part(low, high_split_hz),
+        Band::High => part(high, low_split_hz) + part(high, high_split_hz),
+        Band::Upper => part(high, low_split_hz),
+    }
+}
+
 #[cfg(test)]
 mod tests;

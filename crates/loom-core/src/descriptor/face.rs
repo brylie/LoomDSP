@@ -73,7 +73,9 @@ impl Handle {
 /// The magnitude of one response of a module, in dB: the module's parameter
 /// values, the response's index in [`FaceDraw::ResponseCurve::responses`], a
 /// frequency in Hz, and the sample rate. It runs on the control thread when
-/// a parameter changes, never on the audio thread.
+/// a parameter changes, never on the audio thread. NaN means the response is
+/// not there in the module's mode, as Crossover's mid band with two bands,
+/// so the face does not draw it.
 pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 
 /// What a face's archetype needs from its module.
