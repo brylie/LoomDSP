@@ -5570,3 +5570,32 @@ fn a_cable_hit_follows_the_styles_width() {
     let restyled = CanvasModel::new(&scene, &none).style(&wide);
     assert_eq!(restyled.hit(&state, past), Hit::Cable(0));
 }
+
+/// A measured run opens at the default zoom, the edge of the Full step,
+/// around the scene's centre, or at the zoom and centre it asks for,
+/// instead of fitting the whole scene (module-faces.md, rule 5).
+#[test]
+fn an_opening_frames_at_the_default_zoom_or_the_one_asked() {
+    let scene = chain();
+    let none = BTreeSet::new();
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let moment = Moment {
+        pointer: None,
+        bounds,
+        now: Instant::now(),
+    };
+    let world = scene.bounds().expect("a scene with modules");
+    let opened = |model: CanvasModel<'_>| {
+        let mut state = CanvasInput::default();
+        state.handle(&model, &Event::Redraw, moment);
+        state.camera
+    };
+    let camera = opened(CanvasModel::new(&scene, &none).opening(None, None));
+    assert_eq!(camera.zoom, loom_style::DARK.detail_zooms().full);
+    let centre = camera.to_world(Point::new(400.0, 300.0));
+    assert!((centre.x - world.center().x).abs() < 0.01 && (centre.y - world.center().y).abs() < 0.01);
+    let camera = opened(CanvasModel::new(&scene, &none).opening(Some(2.0), Some(Point::new(10.0, 20.0))));
+    assert_eq!(camera.zoom, 2.0);
+    let centre = camera.to_world(Point::new(400.0, 300.0));
+    assert!((centre.x - 10.0).abs() < 0.01 && (centre.y - 20.0).abs() < 0.01);
+}

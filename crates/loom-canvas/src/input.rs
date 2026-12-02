@@ -155,6 +155,10 @@ pub struct CanvasModel<'a> {
     pub(crate) map: Option<MapView<'a>>,
     centre_request: (u64, Option<Point>),
     pub(crate) still: Option<Still>,
+    /// The zoom and centre a framing uses in place of fitting the whole
+    /// scene: the zoom, or else the default zoom, and the centre, or else
+    /// the scene's. For a measured run (`loom-app --measure`).
+    opening: Option<(Option<f32>, Option<Point>)>,
     window_drag_line: bool,
     /// Physical pixels per window logical pixel.
     pub(crate) display_scale: f32,
@@ -416,6 +420,7 @@ impl<'a> CanvasModel<'a> {
             map: None,
             centre_request: (0, None),
             still: None,
+            opening: None,
             window_drag_line: false,
             display_scale: 1.0,
             reduced_motion: false,
@@ -456,6 +461,7 @@ impl<'a> CanvasModel<'a> {
             map,
             centre_request,
             still,
+            opening: _,
             window_drag_line,
             display_scale,
             reduced_motion,
@@ -558,6 +564,15 @@ impl<'a> CanvasModel<'a> {
     /// usual.
     pub fn still(mut self, still: Still) -> Self {
         self.still = Some(still);
+        self
+    }
+
+    /// Frames the patch at `zoom`, or else the default zoom, the edge of
+    /// the Full step, around `centre`, or else the scene's centre, instead
+    /// of fitting the whole scene. A measured run opens so, to measure what
+    /// a player sees at the default zoom (module-faces.md, rule 5).
+    pub fn opening(mut self, zoom: Option<f32>, centre: Option<Point>) -> Self {
+        self.opening = Some((zoom, centre));
         self
     }
 

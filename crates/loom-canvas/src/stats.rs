@@ -180,6 +180,28 @@ thread_local! {
     static LOCAL: [Cell<u64>; COUNTERS] = const { [const { Cell::new(0) }; COUNTERS] };
 }
 
+/// The frame budget's cost of one unit, in nanoseconds, as last measured,
+/// and how many faces it has stepped down now: gauges for the bench line,
+/// not counts.
+static FACE_UNIT_NANOS: AtomicU64 = AtomicU64::new(0);
+static FACES_SIMPLIFIED: AtomicU64 = AtomicU64::new(0);
+
+/// Notes the frame budget's cost of one unit and how many faces it has
+/// stepped down now, for the bench line.
+pub(crate) fn set_face_budget(unit: std::time::Duration, simplified: usize) {
+    FACE_UNIT_NANOS.store(u64::try_from(unit.as_nanos()).unwrap_or(u64::MAX), Ordering::Relaxed);
+    FACES_SIMPLIFIED.store(simplified as u64, Ordering::Relaxed);
+}
+
+/// The frame budget's cost of one unit, as last measured, and how many
+/// faces it has stepped down now, for the process (`loom-app --measure`).
+pub fn face_budget() -> (std::time::Duration, u64) {
+    (
+        std::time::Duration::from_nanos(FACE_UNIT_NANOS.load(Ordering::Relaxed)),
+        FACES_SIMPLIFIED.load(Ordering::Relaxed),
+    )
+}
+
 /// Adds one to `counter`, for this thread and for the process.
 pub(crate) fn count(counter: Counter) {
     add(counter, 1);

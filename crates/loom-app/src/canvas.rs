@@ -765,6 +765,9 @@ impl App {
         if let Some(still) = self.still {
             model = model.still(still);
         }
+        if let Some((zoom, centre)) = self.opening {
+            model = model.opening(zoom, centre);
+        }
         model
     }
 }

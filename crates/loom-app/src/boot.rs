@@ -120,6 +120,21 @@ impl App {
         if let Some(off) = autosave_off {
             app.alerts.keep_warning(alerts::Cause::Autosave, off);
         }
+        // A measured run opens at the default zoom, or the one asked for,
+        // so it measures what a player sees there (module-faces.md, rule 5).
+        if args.bench.measure {
+            let centre = args.view.center.as_ref().and_then(|centre| {
+                crate::screenshot::world_point(
+                    &app.session.controller,
+                    &app.session.hierarchy,
+                    &app.session.scene,
+                    centre,
+                )
+                .map_err(|e| eprintln!("loom-app: --center: {e}"))
+                .ok()
+            });
+            app.opening = Some((args.view.zoom, centre));
+        }
         app
     }
 
@@ -241,6 +256,7 @@ impl App {
             animating: args.bench.bench,
             dev_tools: args.dev || args.bench.reporter().is_some(),
             still: None,
+            opening: None,
             pending_shortcut: None,
             a11y: crate::a11y::Access::default(),
             effects: loom_ui::Effects::none(),

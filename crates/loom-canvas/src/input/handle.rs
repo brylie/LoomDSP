@@ -1212,9 +1212,24 @@ impl CanvasModel<'_> {
     }
 
     fn frame(&self, state: &mut CanvasInput, size: Size) {
-        if let Some(world) = self.scene.bounds() {
-            state.camera.frame_readable(world, size, READABLE_ZOOM);
+        let Some(world) = self.scene.bounds() else {
+            return;
+        };
+        if let Some((zoom, centre)) = self.opening {
+            let zoom = zoom
+                .unwrap_or(self.style.detail_zooms().full)
+                .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
+            let centre = centre.unwrap_or(world.center());
+            state.camera = Camera {
+                origin: Point::new(
+                    centre.x - size.width / (2.0 * zoom),
+                    centre.y - size.height / (2.0 * zoom),
+                ),
+                zoom,
+            };
+            return;
         }
+        state.camera.frame_readable(world, size, READABLE_ZOOM);
     }
 
     /// Opens the menu of the tile the keys are on, at the tile's top-left

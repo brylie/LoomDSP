@@ -319,15 +319,16 @@ fn still(modules: usize) -> Generate {
     Generate { modules, moving: false }
 }
 
-/// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum on
-/// the first filter, after the voices, so the layout keeps them apart.
+/// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum
+/// on every tenth voice's filter, in the free column of its row, so the
+/// layout keeps every tile apart.
 #[test]
-fn a_moving_generated_patch_moves_every_filter_and_shows_a_spectrum() {
+fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
     generate(
         &mut parts.controller,
         Generate {
-            modules: 40,
+            modules: 300,
             moving: true,
         },
     )
@@ -342,16 +343,23 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_a_spectrum() {
     };
     let lfo = *of("loom.mod.lfo").first().expect("an LFO");
     let filters = of("loom.filter.svf");
-    assert!(!filters.is_empty());
-    for svf in filters {
+    for svf in &filters {
         assert!(
-            graph.cables().any(|(from, to)| from.module == lfo && to.module == svf),
+            graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),
             "SVF {svf:?} is moved"
         );
     }
-    let spectrum = *of("loom.display.spectrum").first().expect("a Spectrum");
-    assert!(graph.cables().any(|(_, to)| to.module == spectrum));
+    let spectra = of("loom.display.spectrum");
+    assert_eq!(spectra.len(), filters.len().div_ceil(SPECTRUM_EVERY));
+    for spectrum in &spectra {
+        assert!(
+            graph
+                .cables()
+                .any(|(from, to)| to.module == *spectrum && filters.contains(&from.module))
+        );
+    }
     let mut positions = BTreeMap::new();
     generated_layout(&parts.controller, &mut positions);
+    assert_eq!(positions.len(), graph.len(), "every tile placed");
     assert_no_overlap(&parts.controller, &positions);
 }

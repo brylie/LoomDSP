@@ -1042,6 +1042,10 @@ struct App {
     /// How the canvas starts, for a still image of the window
     /// (`--screenshot-window`). `None` in the app.
     still: Option<loom_canvas::Still>,
+    /// The zoom and centre a measured run opens at, in place of fitting
+    /// the patch (`--measure`, with `--zoom` and `--center`). `None` in the
+    /// app.
+    opening: Option<(Option<f32>, Option<loom_ui_core::Point>)>,
     /// A shortcut on the patch waiting for the check that no text field
     /// has focus (`shortcut.rs`).
     pending_shortcut: Option<shortcut::Shortcut>,

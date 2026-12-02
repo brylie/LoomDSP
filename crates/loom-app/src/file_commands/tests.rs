@@ -134,6 +134,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         dev_tools,
         // Set only on the screenshot path, which never replaces the patch.
         still: _,
+        // The run's, not the patch's: a measured run opens there once.
+        opening: _,
         // Set and taken within one `update`.
         pending_shortcut: _,
         // The window's, so it stays, but the tiles' node IDs are dropped.

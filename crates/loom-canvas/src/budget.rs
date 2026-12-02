@@ -205,11 +205,15 @@ impl FrameBudget {
                 }
             }
         }
+        // A skip is a new picture held back; a stepped-down face checked for
+        // room with nothing new to draw is none.
+        let fresh = candidates.iter().filter(|candidate| candidate.fresh).count();
         crate::stats::add(crate::stats::Counter::FaceDraws, drawn.len() as u64);
         crate::stats::add(
             crate::stats::Counter::FaceSkips,
-            (candidates.len() - drawn.len()) as u64,
+            fresh.saturating_sub(drawn.len()) as u64,
         );
+        crate::stats::set_face_budget(self.unit.unwrap_or_default(), self.simplified().count());
         drawn
     }
 
