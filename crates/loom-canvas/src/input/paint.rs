@@ -154,14 +154,22 @@ impl CanvasModel<'_> {
             }
             if let Some(picture) = &value.number_line {
                 // One dot for the chord would read as the whole chord: it
-                // says which voice it is (module-faces.md, One voice).
-                if module.voices > 1 {
+                // says which voice it is, beside it (module-faces.md, One
+                // voice).
+                let marks = state
+                    .faces
+                    .line((module.id, widget))
+                    .or_else(|| values.line_live(module.id, widget))
+                    .map_or(&[][..], |live| &live.marks);
+                if module.voices > 1
+                    && let Some((anchor, left)) = crate::face::number_line::voice_label(&layout, picture, marks)
+                {
                     painter.text(&one_line(
                         crate::face::number_line::VOICE_ONE,
                         label_px,
                         inner.width * zoom,
-                        Align::Left,
-                        to_screen(Point::new(inner.x, inner.y + LABEL_SIZE * 0.5)),
+                        if left { Align::Right } else { Align::Left },
+                        to_screen(anchor),
                         self.style.surfaces.text_dim,
                         clip,
                     ));

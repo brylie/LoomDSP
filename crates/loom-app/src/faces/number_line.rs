@@ -305,7 +305,7 @@ pub(crate) fn picture(
     let params = &node.params;
     let rulers = rulers(form, node);
     let count = rulers.len();
-    let views = rulers
+    let views: Vec<RulerView> = rulers
         .iter()
         .enumerate()
         .map(|(index, ruler)| RulerView {
@@ -327,7 +327,26 @@ pub(crate) fn picture(
         })
         .collect();
     let first = rulers[0];
+    // The offset's own arrow, 0 to the offset, the handle at its head:
+    // on Add the walk's first leg, on Scale along the output ruler.
+    let offset: Option<(u8, f32, &Ruler)> = match *form {
+        LineForm::Walk { offset: Some(name), .. } => d.param_index(name).map(|i| (0, params[i], &first)),
+        LineForm::Scale { .. } => d.param_index("offset").map(|i| (1, params[i], &rulers[1])),
+        _ => None,
+    };
+    let offset = offset.map(|(ruler, value, on)| (ruler, [place(on, 0.0).0, place(on, value).0]));
+    let mut views = views;
+    // Phase Wrap and Fold labels its zone's 1 (#947 fixes, item 22).
+    if let LineForm::Wrap { .. } = form
+        && let Some(first) = views.first_mut()
+    {
+        first.ticks.push(Tick {
+            at: place(&rulers[0], 1.0).0,
+            label: "1".to_string(),
+        });
+    }
     let picture = LinePicture {
+        offset,
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),

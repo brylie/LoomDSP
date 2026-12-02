@@ -593,3 +593,50 @@ fn a_nan_draws_no_mark_and_a_bad_hertz_ruler_places_safely() {
     };
     assert_eq!(place(&ruler, 100.0), (0.0, Some(End::Low)));
 }
+
+/// With more than one voice reaching it, a number line's description and
+/// S say "Voice 1.", and with one they do not (module-faces.md, One voice;
+/// #947 fixes, item 5).
+#[test]
+fn a_polyphonic_number_line_says_voice_1() {
+    let mut ui = Ui::open("../dev/number-lines.ron");
+    let add_id = ModuleId(3);
+    let words = |ui: &Ui| {
+        ui.app()
+            .session
+            .values
+            .face_text(add_id.0, 0)
+            .unwrap_or_default()
+            .to_string()
+    };
+    assert!(
+        !words(&ui).contains(crate::faces::VOICE_ONE),
+        "one voice: {}",
+        words(&ui)
+    );
+    let app = ui.app_mut();
+    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
+    app.session
+        .controller
+        .connect_named(note, "pitch", add_id, "a")
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
+    let line = ui.app().face_line(add_id.0, 0).unwrap();
+    assert!(line.ends_with(crate::faces::VOICE_ONE), "{line}");
+}
+
+/// Phase Wrap and Fold labels its zone's 1, beside 0 (#947 fixes, item
+/// 22).
+#[test]
+fn wrap_labels_its_zones_one() {
+    let mut c = controller();
+    let wrap = add(&mut c, "loom.phase.wrap", &[]);
+    let node = c.graph().node(wrap).unwrap();
+    let d = node.descriptor;
+    let (picture, _) = picture(d, d.face().unwrap().1, &form_of(&c, wrap), node);
+    let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|t| t.label.as_str()).collect();
+    assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
+}

@@ -76,7 +76,11 @@ fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
     build(&layout, &picture, &[], false, style, &mut reduced);
     // Full: the zone, the axis, three ticks, the guard line.
     assert_eq!(full.len(), 6);
-    assert_eq!(reduced.len(), 1, "the axis alone");
+    assert_eq!(
+        reduced.len(),
+        2,
+        "the axis, and Divide's guard line, part of its main mark"
+    );
     let live = [dot(0.2, false), dot(0.7, true)];
     assert_eq!(
         marks(&layout, &picture, &live, true, style).len(),
@@ -286,4 +290,59 @@ fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
         ..dot(0.5, false)
     };
     assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
+}
+
+/// The offset draws as its own orange arrow, from 0 to the offset, its
+/// head at the handle; Divide's guard line draws at the Reduced step too,
+/// as part of its main mark (module-faces.md, the number line; #947 fixes,
+/// items 4 and 8).
+#[test]
+fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
+    let style = &loom_style::DARK;
+    let orange = loom_ui::paint::packed(style.roles.value);
+    let red = loom_ui::paint::packed(style.roles.warning);
+    let with_offset = LinePicture {
+        offset: Some((0, [0.5, 0.8])),
+        zone: None,
+        zero: None,
+        ..picture()
+    };
+    let mut shapes = Vec::new();
+    build(
+        &layout(),
+        &with_offset,
+        &[handle_place(0.8, 0, 1)],
+        true,
+        style,
+        &mut shapes,
+    );
+    assert_eq!(
+        shapes.iter().filter(|s| s.fill() == orange).count(),
+        4,
+        "the arrow, its two arms, and the handle"
+    );
+    let mut reduced = Vec::new();
+    build(&layout(), &picture(), &[], false, style, &mut reduced);
+    assert_eq!(
+        reduced.iter().filter(|s| s.fill() == red).count(),
+        1,
+        "the guard line at Reduced"
+    );
+}
+
+/// "voice 1" sits beside the output's dot, on the side with room
+/// (module-faces.md, One voice; #947 fixes, item 5).
+#[test]
+fn the_voice_label_sits_beside_the_output_dot() {
+    let layout = layout();
+    let near_left = [dot(0.2, true)];
+    let (anchor, left) = voice_label(&layout, &picture(), &near_left).expect("a label");
+    let dot_x = layout.at(0.2, LEVEL_ONE).x;
+    assert!(!left && anchor.x > dot_x, "to the right of a dot on the left");
+    let near_right = [dot(0.9, true)];
+    let (anchor, left) = voice_label(&layout, &picture(), &near_right).expect("a label");
+    assert!(
+        left && anchor.x < layout.at(0.9, LEVEL_ONE).x,
+        "to the left of a dot on the right"
+    );
 }

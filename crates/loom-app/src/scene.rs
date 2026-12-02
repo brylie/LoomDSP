@@ -764,6 +764,9 @@ fn fill_line(
     };
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.extend(crate::faces::number_line::live_words(d, form, node, &now));
+    if crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
     description.push(crate::faces::PRESS_S.to_string());
     let text = description.join(" ");
     let value = WidgetValue {
@@ -805,6 +808,9 @@ fn fill_ring(
     let (live, handles) = crate::faces::phase_ring::live(form, node, &now);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.extend(crate::faces::phase_ring::live_words(form, node, &now));
+    if crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
     description.push(crate::faces::PRESS_S.to_string());
     let text = description.join(" ");
     let value = WidgetValue {

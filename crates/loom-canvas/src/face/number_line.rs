@@ -44,6 +44,10 @@ pub struct LinePicture {
     /// True when the output's dot is the handle, as on a constant: at the
     /// Full step the handle shows it, so the live dot is not drawn over it.
     pub dot_is_handle: bool,
+    /// The offset as the orange arrow it adds, from 0 to the offset along a
+    /// ruler, with the handle at its head: the ruler, and the two places
+    /// (module-faces.md, the number line's handles table; Add and Scale).
+    pub offset: Option<(u8, [f32; 2])>,
 }
 
 /// What a number line shows live: its marks, and lines of text under its
@@ -242,7 +246,9 @@ pub(crate) fn build(
             ));
         }
     }
-    if let Some(zero) = picture.zero.filter(|_| full) {
+    // Divide's guard line is part of its main mark, so it draws at the
+    // Reduced step too (#947 fixes, item 8).
+    if let Some(zero) = picture.zero {
         let x = layout.at(zero, 0.0).x;
         shapes.push(Shape::new(
             Rect::new(
@@ -254,6 +260,17 @@ pub(crate) fn build(
             Color::TRANSPARENT,
             0.0,
         ));
+    }
+    // The offset's own arrow, along its ruler, its head at the handle.
+    if let Some((ruler, [from, to])) = picture.offset.filter(|_| full) {
+        let (tail, tip) = (
+            point(layout, picture, usize::from(ruler), from),
+            point(layout, picture, usize::from(ruler), to),
+        );
+        if (tip.x - tail.x).abs() > line.arrow_head {
+            shapes.push(segment(tail, tip, line.arrow_width, style.roles.value));
+            head(tip, (tip.x - tail.x).signum(), style, style.roles.value, shapes);
+        }
     }
     for place in handles.iter().filter(|place| full && place.shown) {
         if picture.brackets {
@@ -400,6 +417,20 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
         edge,
         edge_width,
     )
+}
+
+/// Where the "voice 1" label sits: beside the output's dot, on the side
+/// with room, level with the axis's tick labels' row above them, so it
+/// meets no arrow, which walks above the axis, and no tick label, which
+/// sits below it (module-faces.md, One voice; #947 fixes, item 5). Gives
+/// the anchor and whether the text runs left from it.
+pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark]) -> Option<(Point, bool)> {
+    let out = marks.iter().find(|mark| mark.main && mark.at.is_finite())?;
+    let at = point(layout, picture, usize::from(out.ruler), out.at);
+    let gap = DARK.faces.line.output_dot;
+    let left = out.at > 0.5;
+    let x = if left { at.x - gap } else { at.x + gap };
+    Some((Point::new(x, at.y + gap * 0.5), left))
 }
 
 /// A dashed line from `from` to `to`, for a second input (G24).

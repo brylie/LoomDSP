@@ -608,6 +608,32 @@ fn is_on(node: &Node, name: &str) -> bool {
     node.descriptor.param_index(name).is_some_and(|i| node.params[i] >= 0.5)
 }
 
+/// The words a face adds while more than one voice reaches its module: it
+/// shows voice 1 only (module-faces.md, One voice).
+pub(crate) const VOICE_ONE: &str = "Voice 1.";
+
+/// How many voices module `id` runs as, as compiled: its widest port, in
+/// or out, as the tile's POLY counts them (visual-system.md, Module
+/// anatomy).
+pub(crate) fn voices(controller: &loom_core::Controller, id: ModuleId) -> u32 {
+    let graph = controller.graph();
+    let report = controller.last_report();
+    let Some(node) = graph.node(id) else {
+        return 1;
+    };
+    let d = node.descriptor;
+    (0..d.inputs.len())
+        .map(|port| {
+            graph
+                .source_of(loom_core::InputRef { module: id, port })
+                .map_or(loom_core::Width::MONO, |source| report.width(source))
+        })
+        .chain((0..d.outputs.len()).map(|port| report.width(loom_core::OutputRef { module: id, port })))
+        .map(|width| width.voices)
+        .max()
+        .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX))
+}
+
 /// A Divide's counts as read at its last reset, and the engine generation
 /// they were read from (module-faces.md, How the counts are kept).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -920,12 +946,18 @@ impl crate::App {
             let readings = self.face_readings();
             let now = number_line::inputs_now(controller, id, &form, &readings);
             line.extend(number_line::live_words(d, &form, node, &now));
+            if voices(controller, id) > 1 {
+                line.push(VOICE_ONE.to_string());
+            }
             return Some(line.join(" "));
         }
         if let FaceDraw::PhaseRing { form } = face.draws {
             let readings = self.face_readings();
             let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
             line.extend(phase_ring::live_words(&form, node, &now));
+            if voices(controller, id) > 1 {
+                line.push(VOICE_ONE.to_string());
+            }
             return Some(line.join(" "));
         }
         if face.measured_output().is_some() {

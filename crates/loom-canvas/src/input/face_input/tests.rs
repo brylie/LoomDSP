@@ -991,8 +991,8 @@ fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
 }
 
 /// With more than one voice on its tile, a number line's one dot says
-/// "voice 1", so it is never read as the whole chord; with one voice it
-/// says nothing (module-faces.md, One voice).
+/// "voice 1" beside it, so it is never read as the whole chord; with one
+/// voice it says nothing (module-faces.md, One voice; #947 fixes, item 5).
 #[test]
 fn a_number_line_with_more_than_one_voice_says_voice_1() {
     use loom_ui::paint::testing::{Painted, Recorder};
@@ -1011,10 +1011,30 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
             0,
             WidgetValue {
                 face: Some(FaceValue {
-                    number_line: Some(crate::face::number_line::LinePicture::default()),
+                    number_line: Some(crate::face::number_line::LinePicture {
+                        rulers: vec![crate::face::number_line::RulerView::default()],
+                        ..crate::face::number_line::LinePicture::default()
+                    }),
                     ..FaceValue::default()
                 }),
                 ..WidgetValue::default()
+            },
+        );
+        // The output's dot, which the label sits beside.
+        values.set_line_live(
+            1,
+            0,
+            crate::face::number_line::LineLive {
+                marks: vec![crate::LineMark {
+                    ruler: 0,
+                    kind: crate::MarkKind::Dot,
+                    at: 0.3,
+                    past: None,
+                    role: loom_style::SignalRole::Modulation,
+                    second: false,
+                    main: true,
+                }],
+                notes: Vec::new(),
             },
         );
         let canvas = CanvasModel::new(&scene, &selected).values(&values);
