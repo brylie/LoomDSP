@@ -31,6 +31,7 @@
 mod access;
 mod events;
 mod gpu;
+mod motion;
 mod pacing;
 mod steps;
 
@@ -313,6 +314,7 @@ where
         held: Held::default(),
         shown: false,
         pacing: Pacing::default(),
+        motion: motion::MotionState::default(),
         steps: Steps::default(),
         error: None,
     };
@@ -329,6 +331,9 @@ enum ShellEvent {
     Woken,
     /// A screen reader started, asked for something, or left.
     Access(AccessEvent),
+    /// A read of the system's motion setting that ran on its own thread
+    /// returned: its answer, or `None` for a failure.
+    Motion(Option<crate::Motion>),
 }
 
 impl From<AccessEvent> for ShellEvent {
@@ -375,6 +380,8 @@ struct Handler<A: App, L, S> {
     shown: bool,
     /// The redraw rule.
     pacing: Pacing,
+    /// The system's motion setting, and the read in flight.
+    motion: motion::MotionState,
     /// What stopped the loop, if anything failed.
     error: Option<Error>,
 }
@@ -400,11 +407,15 @@ where
         );
         let gpu = Gpu::new(window.clone()).map_err(Error::Gpu)?;
         let scale = window.scale_factor() as f32;
+        // The first read of the motion setting, before the first turn, so
+        // the first frame already follows it.
+        self.read_motion(true);
         let state = WindowState {
             size: events::logical(window.inner_size(), scale),
             scale,
             focused: true,
             frame: monitor_frame(&window),
+            motion: self.motion.value(),
         };
         let proxy = Mutex::new(self.proxy.clone());
         let wake = Arc::new(move || {
@@ -453,6 +464,35 @@ where
         self.draw(event_loop, FrameKind::Asked);
         window.set_visible(true);
         Ok(())
+    }
+
+    /// Reads the system's motion setting: at once where the platform
+    /// answers at once, or on a thread of its own where it can wait, whose
+    /// answer comes back as [`ShellEvent::Motion`]. Returns the new value
+    /// if it changed now (ui-layer.md, section 2, rule 12).
+    fn read_motion(&mut self, first: bool) -> Option<crate::Motion> {
+        match motion::platform() {
+            motion::Platform::Now(read) => self.motion.read_now(read(), first),
+            motion::Platform::Waits(read) => {
+                let (start, changed) = self.motion.begin(Instant::now(), first);
+                if start {
+                    let proxy = self.proxy.clone();
+                    std::thread::spawn(move || {
+                        // Fails only once the loop has ended, when nothing waits.
+                        let _ = proxy.send_event(ShellEvent::Motion(read()));
+                    });
+                }
+                changed
+            }
+            motion::Platform::None => None,
+        }
+    }
+
+    /// Tells the runtime the motion setting changed.
+    fn motion_changed(&mut self, event_loop: &ActiveEventLoop, changed: Option<crate::Motion>) {
+        if let Some(motion) = changed {
+            self.turn(event_loop, DriverEvent::Window(crate::WindowEvent::Motion(motion)));
+        }
     }
 
     /// Runs one turn for `event`, and the turns its waiting messages need;
@@ -657,6 +697,9 @@ where
             {
                 live.window.request_redraw();
             }
+            // The first motion read had its time, with no answer.
+            let changed = self.motion.tick(Instant::now());
+            self.motion_changed(event_loop, changed);
         }
     }
 
@@ -664,6 +707,10 @@ where
         match event {
             ShellEvent::Woken => self.turn(event_loop, DriverEvent::Woken),
             ShellEvent::Access(event) => self.turn(event_loop, DriverEvent::Accessibility(event)),
+            ShellEvent::Motion(answer) => {
+                let changed = self.motion.answered(answer);
+                self.motion_changed(event_loop, changed);
+            }
         }
     }
 
@@ -711,10 +758,21 @@ where
         steps::gated_turns(converted, self.held.pointer, self, Self::gate, |shell, event| {
             shell.turn(event_loop, event)
         });
+        // The window gained focus: read the motion setting again, as a
+        // player comes back from the system's settings.
+        if matches!(event, WinitEvent::Focused(true)) {
+            let changed = self.read_motion(false);
+            self.motion_changed(event_loop, changed);
+        }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let retry = self.live.as_ref().and_then(|live| live.gpu.recovery.next_try());
+        // The first motion read's time is up then, if it has not answered.
+        let retry = match (retry, self.motion.deadline()) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
         event_loop.set_control_flow(steps::control_flow(steps::wait_for_retry(self.pacing.wait(), retry)));
     }
 }

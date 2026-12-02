@@ -56,12 +56,27 @@ arboard = { version = "3.7", default-features = false, features = ["wayland-data
 [target.'cfg(target_os = "linux")'.dependencies]
 wl-clipboard-rs = { version = "0.9", optional = true }
 rustix = { version = "1", features = ["event", "time"], optional = true }
+# The system's reduced-motion setting, read by the shell (`shell/motion`;
+# ui-layer.md, section 2, rule 12). Each is the version already in the tree
+# (arboard and accesskit bring them), so no new crate version comes in.
+# On Linux: the desktop portal over D-Bus, with the blocking API, on a
+# thread of its own.
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+
+# On macOS: NSWorkspace's accessibilityDisplayShouldReduceMotion.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility"], optional = true }
+
+# On Windows: SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION). 0.52, the
+# version arboard brings; loom-app uses 0.61 for its own calls.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.52", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation"], optional = true }
 
 [features]
 default = ["shell"]
 # The winit shell: a window, its GPU surface, and the loop that drives the
 # runtime (`loom_ui::shell`).
-shell = ["gpu", "clipboard", "dep:winit", "dep:wgpu", "dep:pollster", "dep:accesskit_winit"]
+shell = ["gpu", "clipboard", "dep:winit", "dep:wgpu", "dep:pollster", "dep:accesskit_winit", "dep:objc2-app-kit", "dep:windows-sys", "dep:zbus"]
 # The system clipboard on a thread of its own (`loom_ui::clipboard`), for
 # any desktop driver: the winit shell, and a plugin's with no winit.
 clipboard = ["dep:arboard", "dep:wl-clipboard-rs", "dep:rustix"]

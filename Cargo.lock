@@ -2191,6 +2191,7 @@ dependencies = [
  "fontique",
  "loom-ui-core",
  "naga",
+ "objc2-app-kit 0.3.2",
  "parley",
  "png",
  "pollster",
@@ -2198,8 +2199,10 @@ dependencies = [
  "swash",
  "taffy",
  "wgpu",
+ "windows-sys 0.52.0",
  "winit",
  "wl-clipboard-rs",
+ "zbus",
 ]
 
 [[package]]
