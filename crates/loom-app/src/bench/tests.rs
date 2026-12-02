@@ -17,6 +17,8 @@ fn a_line_is_key_value_pairs() {
             text_uploads: 4,
             glyph_rasters: 50,
             glyph_skips: 0,
+            face_draws: 30,
+            face_skips: 2,
         },
         worst: Duration::from_millis(9),
         causes: FrameCauses([2, 70, 1, 5, 0, 3, 0, 44, 8, 1, 0]),
@@ -27,7 +29,7 @@ fn a_line_is_key_value_pairs() {
         line(&w),
         "fps=120.0 avg_ms=8.33 worst_ms=9.00 frames=600 panel_builds=7 scene_builds=1 control_builds=2 \
              scene_uploads=1 control_uploads=2 overlay_uploads=0 trace_uploads=3 \
-             text_uploads=4 glyph_rasters=50 glyph_skips=0 \
+             text_uploads=4 glyph_rasters=50 glyph_skips=0 face_draws=30 face_skips=2 \
              causes=tick:2,live:70,meters:1,lights:5,control:0,input:3,redraw:0,forced:44,audio:8,lifecycle:1,other:0 cpu=4.1"
     );
 }

@@ -209,6 +209,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         band_rings,
         // A step boundary: whichever patch, the next dot steps on time.
         live_step: _,
+        // Its pictures and paces were the old patch's faces'.
+        face_budget,
         meter_levels,
         clip_holds,
         traces,
@@ -250,6 +252,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
+    assert!(face_budget.deadline().is_none() && face_budget.simplified().is_empty());
     assert!(!run_driven);
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);

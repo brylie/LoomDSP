@@ -94,7 +94,10 @@ impl CanvasModel<'_> {
             .module(module)
             .and_then(|m| m.panel.widgets.get(widget))
             .is_some_and(|w| {
-                w.is_control() || !w.hover.description.is_empty() || (self.reduced_motion && w.is_snapshot())
+                w.is_control()
+                    || !w.hover.description.is_empty()
+                    || (self.reduced_motion && w.is_snapshot())
+                    || self.values.is_some_and(|v| v.is_simplified(module, widget))
             })
     }
 
@@ -236,6 +239,15 @@ impl CanvasModel<'_> {
                         &view.label,
                         &view.hover,
                         Some(crate::Trace::REDUCED_MOTION),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
+                // A face the frame budget stepped down says so (rule 5).
+                if self.values.is_some_and(|v| v.is_simplified(id, widget)) {
+                    return Some((
+                        &view.label,
+                        &view.hover,
+                        Some(crate::SIMPLIFIED_WHY),
                         module.widget_bounds(widget)?,
                     ));
                 }

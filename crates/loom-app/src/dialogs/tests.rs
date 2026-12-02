@@ -133,7 +133,13 @@ fn no_offer_no_deadline_and_the_start_patch_follows_the_command_line() {
     let mut args = crate::tests::app_args();
     assert_eq!(StartPatch::of(&args), StartPatch::Empty);
     args.generate = Some(3);
-    assert_eq!(StartPatch::of(&args), StartPatch::Generated(3));
+    assert_eq!(
+        StartPatch::of(&args),
+        StartPatch::Generated(crate::layout::Generate {
+            modules: 3,
+            moving: false
+        })
+    );
     args.generate = None;
     args.patch = Some(PathBuf::from("a.ron"));
     assert_eq!(StartPatch::of(&args), StartPatch::File(PathBuf::from("a.ron")));
@@ -219,7 +225,10 @@ fn a_recovery_answer_is_used_after_a_replace() {
     let mut app = app();
     app.recovery_offer = Some(RecoveryOffer {
         orphan: recovery::tests::orphan_for(&dir.0, None),
-        start: StartPatch::Generated(2),
+        start: StartPatch::Generated(crate::layout::Generate {
+            modules: 2,
+            moving: false,
+        }),
         found: Instant::now(),
     });
     let _ = update(&mut app, Message::AskRecovery);

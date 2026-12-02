@@ -40,6 +40,11 @@ pub struct RenderCounts {
     pub glyph_rasters: u64,
     /// Glyphs left out because the atlas was full at its largest size.
     pub glyph_skips: u64,
+    /// New pictures of moving faces the frame budget drew.
+    pub face_draws: u64,
+    /// New pictures of moving faces the frame budget held back: a miss, a
+    /// tick sat out at 15 fps, or a face that redraws only on change.
+    pub face_skips: u64,
 }
 
 /// Message classes that can request a canvas frame (#252).
@@ -144,6 +149,8 @@ impl RenderCounts {
             text_uploads: read(Counter::TextUploads),
             glyph_rasters: read(Counter::GlyphRasters),
             glyph_skips: read(Counter::GlyphSkips),
+            face_draws: read(Counter::FaceDraws),
+            face_skips: read(Counter::FaceSkips),
         }
     }
 }
@@ -161,9 +168,11 @@ pub(crate) enum Counter {
     TextUploads,
     GlyphRasters,
     GlyphSkips,
+    FaceDraws,
+    FaceSkips,
 }
 
-const COUNTERS: usize = 11;
+const COUNTERS: usize = 13;
 
 static GLOBAL: [AtomicU64; COUNTERS] = [const { AtomicU64::new(0) }; COUNTERS];
 

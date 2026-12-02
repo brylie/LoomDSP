@@ -38,6 +38,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod face_budget;
 mod faces;
 mod file_commands;
 mod files;
@@ -232,7 +233,10 @@ impl Args {
     /// Where the patch comes from.
     fn source(&self) -> Source<'_> {
         match (&self.patch, self.generate) {
-            (_, Some(n)) => Source::Generated(n),
+            (_, Some(modules)) => Source::Generated(layout::Generate {
+                modules,
+                moving: self.bench.moving,
+            }),
             (Some(path), None) => Source::File(path),
             (None, None) => Source::Empty,
         }
@@ -458,6 +462,9 @@ enum Message {
     Audio(audio_watch::Event),
     /// A frame while live modulated values are on screen.
     LiveFrame,
+    /// The moving faces' shared tick, while a new picture waits for room
+    /// in the frame budget (`face_budget.rs`).
+    FaceTick,
     /// New brightness for lights on screen, and, while motion is reduced,
     /// each face's range over the last second.
     Lights(lights::Sent),
@@ -653,6 +660,7 @@ impl Message {
                 | Self::Autosave
                 | Self::Frame(_)
                 | Self::LiveFrame
+                | Self::FaceTick
                 | Self::MidiPoll
                 | Self::BenchDone
                 | Self::Inspector(inspector::Message::UnknownLabelDraft { .. })
@@ -831,6 +839,7 @@ impl Message {
             | Self::Tick
             | Self::Audio(_)
             | Self::LiveFrame
+            | Self::FaceTick
             | Self::Lights(_)
             | Self::Meters(_)
             | Self::Telemetry(_)
@@ -1087,7 +1096,7 @@ struct App {
 /// Where a patch comes from.
 enum Source<'a> {
     Empty,
-    Generated(usize),
+    Generated(layout::Generate),
     File(&'a Path),
     /// A recovery copy (`docs/design/autosave.md`).
     Recovered(Box<Patch>),
@@ -1537,14 +1546,24 @@ impl App {
 
     /// Gives each new trace from the telemetry thread to the widgets that show
     /// its probe. `shown` is each widget with its probe, if it has one.
+    /// A moving face's picture waits for the frame budget's tick
+    /// (`face_budget.rs`), unless motion is reduced, when it is a still
+    /// snapshot.
     fn give_traces(&mut self, traces: Vec<(ProbeId, loom_canvas::Trace)>, shown: &[((u32, usize), Option<ProbeId>)]) {
+        let budgeted = !self.motion_reduced();
         for (probe, trace) in traces {
             for &((module, widget), showing) in shown {
-                if showing == Some(probe) {
+                if showing != Some(probe) {
+                    continue;
+                }
+                if budgeted && self.is_moving_face((module, widget)) {
+                    self.session.face_budget.hold((module, widget), trace.clone());
+                } else {
                     self.session.traces.set(module, widget, trace.clone());
                 }
             }
         }
+        self.run_face_budget(self.clock.now());
         // A measured face's words follow its spectrum, as a live value.
         let graph = self.session.controller.graph();
         let mut texts = Vec::new();
@@ -1865,7 +1884,7 @@ impl App {
         let cause = match &message {
             Message::Tick => FrameCause::Tick,
             Message::LiveFrame => FrameCause::Live,
-            Message::Meters(_) | Message::Telemetry(_) => FrameCause::Meters,
+            Message::Meters(_) | Message::Telemetry(_) | Message::FaceTick => FrameCause::Meters,
             Message::Lights(_) => FrameCause::Lights,
             Message::Control(_)
             | Message::ControlReply
@@ -2512,6 +2531,7 @@ impl App {
                 self.session.controller.collect_garbage();
                 self.update_dropouts(now);
             }
+            Message::FaceTick => self.run_face_budget(self.clock.now()),
             Message::LiveFrame => {
                 self.update_live_values(self.clock.now());
                 if !self.rig.input.feedback_warned() && self.rig.input.port().is_some() {

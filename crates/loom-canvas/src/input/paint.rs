@@ -185,31 +185,37 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// While motion is reduced, labels each display that shows a still
-    /// snapshot with its age, "1 s ago", in the bottom right of its drawing
-    /// area, in the dim text on a backing of the area's own fill, so it
-    /// keeps its contrast over a trace (module-faces.md, Reduced motion,
-    /// The age label).
-    fn paint_snapshot_ages(
+    /// The marks in a display's bottom right corner: while motion is
+    /// reduced, each still snapshot's age, "1 s ago" (module-faces.md,
+    /// Reduced motion, The age label), and else "Simplified" on a face the
+    /// frame budget stepped down (rule 5). Each is in the dim text on a
+    /// backing of its area's own fill, so it keeps its contrast over a
+    /// trace.
+    #[allow(clippy::too_many_arguments)]
+    fn paint_corner_marks(
         &self,
         module: &crate::scene::ModuleView,
+        values: &PanelValues,
         zoom: f32,
         label_px: f32,
         clip: Rect,
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn Painter,
     ) {
-        let text = crate::Trace::SNAPSHOT_AGE;
-        let width = crate::scene::text_width(text, LABEL_SIZE);
         let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
         let pad = crate::face::LEGEND_PAD;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
-            let Some(rect) = module
-                .widget_bounds(widget)
-                .filter(|_| view.is_snapshot() && !view.hidden)
-            else {
+            let text = if self.reduced_motion && view.is_snapshot() {
+                crate::Trace::SNAPSHOT_AGE
+            } else if view.face().is_some() && values.is_simplified(module.id, widget) {
+                crate::SIMPLIFIED
+            } else {
                 continue;
             };
+            let Some(rect) = module.widget_bounds(widget).filter(|_| !view.hidden) else {
+                continue;
+            };
+            let width = crate::scene::text_width(text, LABEL_SIZE);
             let (area, fill) = match view.face() {
                 Some(face) => (
                     crate::face::FaceLayout::new(rect, face.readout_rows).plot,
@@ -422,9 +428,7 @@ impl CanvasModel<'_> {
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
-                if self.reduced_motion {
-                    self.paint_snapshot_ages(module, zoom, label_px, clip, &to_screen, painter);
-                }
+                self.paint_corner_marks(module, values, zoom, label_px, clip, &to_screen, painter);
             }
         }
 

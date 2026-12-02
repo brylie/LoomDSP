@@ -14,7 +14,7 @@ pub fn auto_layout(controller: &Controller, positions: &mut BTreeMap<u32, (f32, 
 #[test]
 fn places_every_module_without_overlap() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    generate(&mut parts.controller, 22).unwrap();
+    generate(&mut parts.controller, still(22)).unwrap();
     let mut positions = BTreeMap::new();
     auto_layout(&parts.controller, &mut positions);
     assert_eq!(positions.len(), parts.controller.graph().len());
@@ -205,7 +205,7 @@ fn example_patches_are_placed_cleanly() {
 #[test]
 fn generated_layout_has_no_overlap() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    generate(&mut parts.controller, 40).unwrap();
+    generate(&mut parts.controller, still(40)).unwrap();
     let mut positions = BTreeMap::new();
     generated_layout(&parts.controller, &mut positions);
     assert_no_overlap(&parts.controller, &positions);
@@ -214,7 +214,7 @@ fn generated_layout_has_no_overlap() {
 #[test]
 fn generated_layout_is_on_the_grid() {
     let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
-    generate(&mut parts.controller, 300).unwrap();
+    generate(&mut parts.controller, still(300)).unwrap();
     assert!(parts.controller.graph().len() >= 298);
     let mut positions = BTreeMap::new();
     generated_layout(&parts.controller, &mut positions);
@@ -312,4 +312,46 @@ fn a_level_places_its_port_tiles_and_slots_by_flow() {
 fn the_library_grid_is_the_canvas_grid() {
     assert_eq!(loom_patch::library::GRID, loom_canvas::GRID);
     assert_eq!(loom_patch::library::TILE_WIDTH, loom_canvas::TILE_WIDTH);
+}
+
+/// A generated patch of about `modules` modules whose faces do not move.
+fn still(modules: usize) -> Generate {
+    Generate { modules, moving: false }
+}
+
+/// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum on
+/// the first filter, after the voices, so the layout keeps them apart.
+#[test]
+fn a_moving_generated_patch_moves_every_filter_and_shows_a_spectrum() {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    generate(
+        &mut parts.controller,
+        Generate {
+            modules: 40,
+            moving: true,
+        },
+    )
+    .unwrap();
+    let graph = parts.controller.graph();
+    let of = |kind: &'static str| {
+        graph
+            .nodes()
+            .filter(move |(_, node)| node.descriptor.id == kind)
+            .map(|(id, _)| id)
+            .collect::<Vec<_>>()
+    };
+    let lfo = *of("loom.mod.lfo").first().expect("an LFO");
+    let filters = of("loom.filter.svf");
+    assert!(!filters.is_empty());
+    for svf in filters {
+        assert!(
+            graph.cables().any(|(from, to)| from.module == lfo && to.module == svf),
+            "SVF {svf:?} is moved"
+        );
+    }
+    let spectrum = *of("loom.display.spectrum").first().expect("a Spectrum");
+    assert!(graph.cables().any(|(_, to)| to.module == spectrum));
+    let mut positions = BTreeMap::new();
+    generated_layout(&parts.controller, &mut positions);
+    assert_no_overlap(&parts.controller, &positions);
 }

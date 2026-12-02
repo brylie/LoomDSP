@@ -528,9 +528,14 @@ impl Custom<App> for CanvasElement {
 }
 
 impl CustomGpu<App> for CanvasElement {
+    /// Builds and uploads the canvas's frame, and times it with its units
+    /// for the moving faces' frame budget (`face_budget.rs`): the host may
+    /// read the clock, the canvas never does.
     fn prepare(&mut self, app: &App, gpu: &Gpu<'_>) {
+        let started = std::time::Instant::now();
         let model = app.canvas_model();
         let drawing = self.input.drawing(&model, gpu.bounds, &self.cache);
+        let units = drawing.frame.units();
         let renderer = self
             .renderer
             .get_or_insert_with(|| CanvasRenderer::new(gpu.device, gpu.format));
@@ -541,6 +546,7 @@ impl CustomGpu<App> for CanvasElement {
             physical: gpu.target.physical,
         };
         renderer.prepare(gpu.device, gpu.queue, &drawing.frame, target);
+        app.session.face_budget.frame.set(Some((started.elapsed(), units)));
     }
 
     fn draw(&self, pass: &mut Pass<'_>) {

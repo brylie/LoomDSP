@@ -260,6 +260,15 @@ impl App {
             at,
             message: Message::ReadingDone,
         });
+        // A moving face's picture waits for the budget's next tick.
+        let face_tick = self.session.face_budget.deadline().map(|at| loom_ui::Deadline {
+            at,
+            message: Message::FaceTick,
+        });
+        let reading = match (reading, face_tick) {
+            (Some(a), Some(b)) => Some(if b.at < a.at { b } else { a }),
+            (a, b) => a.or(b),
+        };
         let first = match (self.recovery_deadline(), timer) {
             (Some(question), Some(timer)) if timer.at < question.at => Some(timer),
             (Some(question), _) => Some(question),

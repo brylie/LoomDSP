@@ -248,14 +248,31 @@ fn mean_source_y(list: &[(usize, u32)], positions: &BTreeMap<u32, (f32, f32)>) -
     (!ys.is_empty()).then(|| ys.iter().sum::<f32>() / ys.len() as f32)
 }
 
+/// A generated test patch: about how many modules, and whether its faces
+/// move (`--generate N --moving`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Generate {
+    /// About how many modules.
+    pub modules: usize,
+    /// True to cable one LFO into every SVF's cutoff input and put a
+    /// Spectrum on the first filter, so the faces' bands and one moving
+    /// face move, for the frame budget's measurement (module-faces.md,
+    /// rule 5).
+    pub moving: bool,
+}
+
 /// Builds about `n` modules in voices of five: note, phase, saw, filter,
-/// gain. Only the first voice is audible. For performance tests.
-pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> {
+/// gain. Only the first voice is audible. For performance tests. With
+/// `moving`, an LFO moves every filter's cutoff, and a Spectrum shows the
+/// first filter's output, which sounds with no note.
+pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Generate) -> Result<(), LoomError> {
     let c = controller;
     let out = c.add_module("loom.io.audio-out")?;
     let note = c.add_module("loom.midi.note")?;
     let mut made = 2;
     let mut voice = 0;
+    let mut filters = Vec::new();
+    let mut heard = None;
     while made + 4 <= n {
         let phase = c.add_module("loom.phase.generator")?;
         let saw = c.add_module("loom.osc.saw")?;
@@ -265,13 +282,28 @@ pub fn generate(controller: &mut Controller, n: usize) -> Result<(), LoomError> 
         c.connect_named(phase, "phase", saw, "phase")?;
         c.connect_named(saw, "out", svf, "in")?;
         c.connect_named(svf, "lowpass", mul, "a")?;
+        filters.push(svf);
         c.connect_named(note, "gate", mul, "b")?;
         c.set_param_named(mul, "gain", if voice == 0 { 0.2 } else { 0.0 })?;
         if voice == 0 {
             c.connect_named(mul, "out", out, "in")?;
+            // The gate silences the output until a note plays, so the
+            // Spectrum listens before it.
+            heard = Some(svf);
         }
         made += 4;
         voice += 1;
+    }
+    // Last, so the voices keep their rows (`generated_layout`).
+    if moving {
+        let lfo = c.add_module("loom.mod.lfo")?;
+        let spectrum = c.add_module("loom.display.spectrum")?;
+        for svf in filters {
+            c.connect_named(lfo, "out", svf, "cutoff")?;
+        }
+        if let Some(svf) = heard {
+            c.connect_named(svf, "lowpass", spectrum, "in")?;
+        }
     }
     c.commit()?;
     Ok(())

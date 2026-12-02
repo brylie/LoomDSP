@@ -66,6 +66,12 @@ impl Trace {
     /// Why a display is still, and where to change it: the age label's
     /// hover text, and the end of the display's description.
     pub const REDUCED_MOTION: &'static str = "Reduced motion is on. Change it in Preferences.";
+
+    /// The units its picture builds, for the frame budget: a segment for
+    /// each of its points and of its lighter line's (`budget.rs`).
+    pub fn units(&self) -> u32 {
+        u32::try_from(self.points.len() + self.second.len()).unwrap_or(u32::MAX)
+    }
 }
 
 /// The traces of every scope, by module ID and widget index.

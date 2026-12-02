@@ -350,6 +350,7 @@ impl App {
             CanvasEvent::ResetMeter { module, widget } => self.reset_clip((module, widget), true),
             CanvasEvent::VisibleDisplays(ids) => {
                 self.set_visible_displays(ids);
+                self.retain_moving_faces();
                 self.sync_probes();
                 self.refresh_values();
             }

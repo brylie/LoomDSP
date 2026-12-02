@@ -29,6 +29,7 @@
 //! The application owns the data. It builds a [`Scene`], passes it in a
 //! [`CanvasModel`], and applies the [`CanvasEvent`]s the canvas reports.
 
+mod budget;
 mod camera;
 mod controls;
 mod draft;
@@ -43,6 +44,7 @@ pub mod stats;
 mod tile_text;
 mod trace;
 
+pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
     ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring, segment_centre,

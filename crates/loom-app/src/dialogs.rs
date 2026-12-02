@@ -77,8 +77,8 @@ pub(crate) enum DialogAnswer {
 pub(crate) enum StartPatch {
     /// An empty patch.
     Empty,
-    /// A generated patch of this many modules (`--generate`).
-    Generated(usize),
+    /// A generated patch (`--generate`).
+    Generated(crate::layout::Generate),
     /// A patch file.
     File(PathBuf),
 }
@@ -87,7 +87,7 @@ impl StartPatch {
     /// The patch `args` asks for.
     fn of(args: &Args) -> Self {
         match args.source() {
-            Source::Generated(n) => Self::Generated(n),
+            Source::Generated(generate) => Self::Generated(generate),
             Source::File(path) => Self::File(path.to_path_buf()),
             Source::Empty | Source::Recovered(_) => Self::Empty,
         }
@@ -97,7 +97,7 @@ impl StartPatch {
     fn source(&self) -> Source<'_> {
         match self {
             Self::Empty => Source::Empty,
-            Self::Generated(n) => Source::Generated(*n),
+            Self::Generated(generate) => Source::Generated(*generate),
             Self::File(path) => Source::File(path),
         }
     }

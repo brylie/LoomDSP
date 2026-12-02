@@ -318,7 +318,7 @@ impl Loaded {
     ) -> Result<Self, String> {
         let fresh = matches!(source, Source::Empty);
         let generated = match source {
-            Source::Generated(n) => Some(n),
+            Source::Generated(generate) => Some(generate),
             _ => None,
         };
         let (stored, file, stamp) = match source {
@@ -362,10 +362,10 @@ impl Loaded {
             )
         } else {
             let mut parts = create_engine(registry, config);
-            let name = if let Some(n) = generated {
-                layout::generate(&mut parts.controller, n).map_err(|e| format!("generate failed: {e}"))?;
+            let name = if let Some(generate) = generated {
+                layout::generate(&mut parts.controller, generate).map_err(|e| format!("generate failed: {e}"))?;
                 layout::generated_layout(&parts.controller, &mut positions);
-                format!("Generated ({n} modules)")
+                format!("Generated ({} modules)", generate.modules)
             } else {
                 "Untitled".to_owned()
             };
