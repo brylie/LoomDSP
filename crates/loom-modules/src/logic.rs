@@ -10,6 +10,12 @@ use loom_core::{
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 
+mod counter;
+mod step_select;
+
+pub use counter::COUNTER;
+pub use step_select::STEP_SELECT;
+
 /// `loom.logic.divide`: fires on every Nth incoming trigger.
 ///
 /// Counting starts again at each reset. It fires on the triggers numbered

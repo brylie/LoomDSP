@@ -547,6 +547,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | Scale (MT-LEVEL-03) | Range for a range map | Knobs | It has `factor` and `offset`, not two ends of a range. |
 | Crossover (MT-FILTER-07) splits | Range | Knobs | [Its splits](dynamics-eq-crossover.md) have different ranges and hide differently, which the range widget refuses. |
 | Transport (MT-CLOCK-01) position | Readout | None | The module publishes no position display value. It needs one first. |
+| Step Select (MT-LOGIC-05), Counter (MT-LOGIC-04) | Step grid | Readout of the step | The step grid widget does not exist yet. The readout says the same step until it does. |
 | Selector (MT-ROUTE-01) current input | Readout | None | The module has no display values. It needs one first. |
 
 **Not in the baseline.** These catalogue entries need a view of their own. Each gets its own spec when its module is designed, and joins the set then if a second module needs it.

@@ -125,6 +125,7 @@ fn panels_follow_the_spec() {
                 ("loom.eq.eq", "high_slope"),
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
+                ("loom.logic.counter", "first"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -153,6 +154,8 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.euclid", "steps" | "hits" | "rotation")
                 | ("loom.midi.controller", "controller")
                 | ("loom.logic.divide", "n" | "offset")
+                | ("loom.logic.counter", "n")
+                | ("loom.logic.step-select", "steps")
                 | ("loom.phase.scale", "multiply" | "divide")
                 | ("loom.voice.split", "first") => Some(Number),
                 ("loom.mix.mixer", "level1" | "level2" | "level3" | "level4") => Some(Fader { vertical: true }),
@@ -188,6 +191,7 @@ fn panels_follow_the_spec() {
             "loom.logic.divide" | "loom.clock.clock" => &["fired"],
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
+            "loom.logic.counter" => &["wrapped"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);

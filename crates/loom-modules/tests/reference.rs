@@ -611,6 +611,39 @@ fn from_clock() {
         .check(reference!("from_clock"));
 }
 
+/// Reference render for `loom.logic.counter`: three steps, with a reset on a
+/// trigger's frame and one between triggers.
+#[test]
+fn counter() {
+    Harness::new(&logic::COUNTER)
+        .frames(2_400)
+        .param("n", 3.0)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| trigger([1_100, 1_650].contains(&frame))),
+        )
+        .check(reference!("counter"));
+}
+
+/// Reference render for `loom.logic.step-select`: five steps on a phase, with
+/// enable low for a while.
+#[test]
+fn step_select() {
+    Harness::new(&logic::STEP_SELECT)
+        .seconds(0.05)
+        .param("steps", 5.0)
+        .input("phase", Signal::phase(60.0))
+        .input(
+            "enable",
+            Signal::from_fn(|frame| trigger(!(900..1_300).contains(&frame))),
+        )
+        .check(reference!("step_select"));
+}
+
 /// Reference render for `loom.ui.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
@@ -851,6 +884,8 @@ fn every_dsp_module_has_a_reference_test() {
         &display::METER,
         &display::SCOPE,
         &logic::DIVIDE,
+        &logic::COUNTER,
+        &logic::STEP_SELECT,
         &ui::BUTTON,
         &ui::MACRO,
         &gate::EUCLID,
