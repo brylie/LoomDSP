@@ -34,7 +34,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 ## Panel
 
-8 by 9 grid units.
+11 by 9 grid units.
 
 - Response curve face, with handles on **Cutoff** (`cutoff`)
 - Knob: **Cutoff** (`cutoff`)

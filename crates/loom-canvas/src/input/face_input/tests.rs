@@ -41,7 +41,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         width: 9,
         height: 6,
         handles,
-        readouts: true,
+        readout_rows: 1,
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -326,7 +326,7 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
     let centre = layout.handle_centre(MIDDLE);
     let mut state = CanvasInput::default();
     let now = Instant::now();
@@ -450,7 +450,7 @@ fn a_click_then_an_arrow_moves_a_lone_handle() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
     let now = Instant::now();
@@ -502,7 +502,7 @@ fn a_double_click_is_two_presses_on_one_handle() {
     let values = values(&places);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let now = Instant::now();
     let press = |state: &mut CanvasInput, place: HandlePlace| {

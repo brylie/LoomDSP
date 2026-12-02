@@ -456,3 +456,35 @@ fn a_band_follows_a_cable_and_an_assignment() {
     let words = app.session.values.face_text(eq.0, 0).unwrap();
     assert!(words.contains("1 assignment moves the mid freq"), "{words}");
 }
+
+/// Every built-in face has room for every readout it shows: one row where
+/// they fit at 11 px, else a row each, and a face tall enough for its
+/// rows above the minimum curve, so no readout on a built-in face is cut
+/// (G8).
+#[test]
+fn every_built_in_face_has_room_for_its_readouts() {
+    let padding = loom_style::DARK.faces.well.padding;
+    let row = loom_style::DARK.faces.readout_row;
+    for d in loom_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        let (width, height) = d.widget_size(&d.panel.widgets[index]);
+        let rows = readout_rows(d, face, width);
+        let room = f32::from(width) * loom_canvas::GRID - 2.0 * padding;
+        let lines = widest_readouts(d, face);
+        let shown = if rows > 1 {
+            lines.clone()
+        } else {
+            vec![lines.join("   ")]
+        };
+        for line in shown.iter().filter(|line| !line.is_empty()) {
+            let wide = loom_canvas::text_width(line, LABEL_SIZE);
+            assert!(wide <= room, "{}: {line:?} is {wide} wide in {room}", d.id);
+        }
+        let curve = f32::from(height) * loom_canvas::GRID - f32::from(rows) * row;
+        assert!(
+            curve >= loom_style::DARK.faces.min.response_curve[1],
+            "{}: {curve}",
+            d.id
+        );
+    }
+}

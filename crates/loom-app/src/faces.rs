@@ -43,9 +43,64 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         width,
         height,
         handles,
-        readouts: !face.handles.is_empty(),
+        readout_rows: readout_rows(d, face, width),
         measured: face.measured_output().is_some(),
         name: name(d, face, values),
+    }
+}
+
+/// The widest a parameter's value text gets, in the knob's words: its
+/// text at its minimum, its maximum, and its default, the longest.
+fn widest_value(spec: &loom_core::ParamSpec) -> String {
+    [spec.min, spec.max, spec.default]
+        .into_iter()
+        .map(|value| crate::param::format(spec, value))
+        .max_by(|a, b| loom_canvas::text_width(a, LABEL_SIZE).total_cmp(&loom_canvas::text_width(b, LABEL_SIZE)))
+        .unwrap_or_default()
+}
+
+/// The text size of a face's readouts: the canvas's label size.
+const LABEL_SIZE: f32 = loom_style::DARK.canvas.text.label;
+
+/// The readout lines a face shows at once at their widest: every handle
+/// parameter, or one handle's on a face with more than two handles, which
+/// shows only the picked one's (G8).
+pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
+    let words = |handle: &loom_core::Handle| -> Vec<String> {
+        handle
+            .params()
+            .filter_map(|p| d.params.iter().find(|spec| spec.name == p))
+            .map(|spec| format!("{} {}", spec.label, widest_value(spec)))
+            .collect()
+    };
+    if face.handles.len() > 2 {
+        face.handles
+            .iter()
+            .map(words)
+            .max_by(|a, b| {
+                let width = |w: &Vec<String>| loom_canvas::text_width(&w.join("   "), LABEL_SIZE);
+                width(a).total_cmp(&width(b))
+            })
+            .unwrap_or_default()
+    } else {
+        face.handles.iter().flat_map(words).collect()
+    }
+}
+
+/// How many rows of readouts a face takes: none with no handle, one where
+/// every readout it shows at once fits on one row at 11 px, and else one
+/// per handle parameter, so no readout on a built-in face is cut (G8;
+/// navigator, 2026-12-02).
+pub(crate) fn readout_rows(d: &ModuleDescriptor, face: &FaceSpec, width: u8) -> u8 {
+    let lines = widest_readouts(d, face);
+    if lines.is_empty() {
+        return 0;
+    }
+    let room = f32::from(width) * loom_canvas::GRID - 2.0 * loom_style::DARK.faces.well.padding;
+    if loom_canvas::text_width(&lines.join("   "), LABEL_SIZE) <= room {
+        1
+    } else {
+        u8::try_from(lines.len()).unwrap_or(u8::MAX)
     }
 }
 

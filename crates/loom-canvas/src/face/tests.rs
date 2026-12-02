@@ -38,7 +38,7 @@ fn the_octave_grid_has_nine_lines() {
 fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
     assert_eq!(HANDLE_MARGIN, 11.0);
     let rect = Rect::new(Point::new(100.0, 50.0), Size::new(120.0, 90.0));
-    let layout = FaceLayout::new(rect, true);
+    let layout = FaceLayout::new(rect, 1);
     let ring_reach = DARK.chrome.focus.gap + DARK.chrome.focus.width;
     for place in [
         HandlePlace {
@@ -69,14 +69,14 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
         readouts.y >= layout.plot.y + layout.plot.height,
         "the readouts sit under the curve"
     );
-    assert!(!FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 30.0)), true).fits);
+    assert!(!FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 30.0)), 1).fits);
 }
 
 /// A handle's target is at least 24 px across at 100% zoom, round its
 /// centre (visual-system.md, the floors).
 #[test]
 fn a_handles_target_is_24_px() {
-    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), false);
+    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), 0);
     let place = HandlePlace {
         x: 0.5,
         y: 0.5,
@@ -110,7 +110,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         width: 8,
         height: 6,
         handles: vec![HandleView { axes: Vec::new() }],
-        readouts: true,
+        readout_rows: 1,
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -137,7 +137,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         "the handle keeps its place and size"
     );
     assert_ne!(dark.fill(), restyled_handle.fill(), "its colour follows the style");
-    let layout = FaceLayout::new(rect, true);
+    let layout = FaceLayout::new(rect, 1);
     assert_eq!(layout.handle_rect(value.handles[0]).width, DARK.faces.handle.size);
 }
 
@@ -166,7 +166,7 @@ fn a_small_face_drops_its_line_from_the_end() {
 /// (module-faces.md, SVF's responses).
 #[test]
 fn names_stack_as_a_legend_when_they_would_overlap() {
-    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), true);
+    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), 1);
     let curve = |name: &str, output: usize, label: [f32; 2]| FaceCurve {
         name: name.into(),
         output,

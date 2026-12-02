@@ -86,7 +86,7 @@ impl CanvasModel<'_> {
             let Some(value) = values.get(module.id, widget).and_then(|v| v.face.as_ref()) else {
                 continue;
             };
-            let layout = crate::face::FaceLayout::new(rect, face.readouts);
+            let layout = crate::face::FaceLayout::new(rect, face.readout_rows);
             let inner = rect.expand(-crate::face::WELL_PADDING);
             if !layout.fits {
                 let lines = crate::face::fit_line(&value.parts, inner.width, inner.height, LABEL_SIZE);
@@ -131,18 +131,23 @@ impl CanvasModel<'_> {
                         _ => None,
                     });
                 let text = |twin: usize| values.get(module.id, twin).map(|v| v.text.clone()).unwrap_or_default();
-                let words = crate::face::readouts(face, &shown, picked, &text);
-                // Cut with "…" where two readouts are wider than the face.
-                let words = crate::scene::fit_label(&words, row.width, LABEL_SIZE);
-                painter.text(&one_line(
-                    &words,
-                    label_px,
-                    row.width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(row.x, row.center_y())),
-                    colour,
-                    clip,
-                ));
+                let lines = crate::face::readouts(face, &shown, picked, &text);
+                let height = crate::face::READOUT_ROW;
+                for (n, words) in lines.iter().enumerate() {
+                    // "…" only as a last resort: a built-in face has room
+                    // for every readout (module-faces.md, G8).
+                    let words = crate::scene::fit_label(words, row.width, LABEL_SIZE);
+                    let y = row.y + (n as f32 + 0.5) * height;
+                    painter.text(&one_line(
+                        &words,
+                        label_px,
+                        row.width * zoom,
+                        Align::Left,
+                        to_screen(Point::new(row.x, y)),
+                        colour,
+                        clip,
+                    ));
+                }
             }
         }
     }

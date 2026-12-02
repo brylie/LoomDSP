@@ -32,7 +32,7 @@ impl CanvasModel<'_> {
         let face = tile.panel.widgets.get(widget)?.face()?;
         let rect = tile.widget_bounds(widget)?;
         let value = self.values?.get(module, widget)?.face.as_ref()?;
-        Some((face, FaceLayout::new(rect, face.readouts), value))
+        Some((face, FaceLayout::new(rect, face.readout_rows), value))
     }
 
     /// True when handle `handle` of the face at `widget` has an axis shown:

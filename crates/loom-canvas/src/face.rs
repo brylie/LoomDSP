@@ -53,9 +53,10 @@ pub struct FaceView {
     pub height: u8,
     /// Its handles, in the face's order.
     pub handles: Vec<HandleView>,
-    /// True when a row of readouts sits under the curve: on a face with
-    /// handles (module-faces.md, G8).
-    pub readouts: bool,
+    /// How many rows of readouts sit under the curve: none on a face with
+    /// no handle, one where every handle parameter fits on one, and else
+    /// one per handle parameter (module-faces.md, G8).
+    pub readout_rows: u8,
     /// True for a face that draws what it measures, as Spectrum's draws its
     /// output's spectrum from a probe, in the trace buffer (module-faces.md,
     /// Spectrum's face).
@@ -152,8 +153,8 @@ pub struct FaceLayout {
 
 impl FaceLayout {
     /// The layout of a face in `rect`.
-    pub fn new(rect: Rect, readouts: bool) -> Self {
-        let row = if readouts { READOUT_ROW } else { 0.0 };
+    pub fn new(rect: Rect, readout_rows: u8) -> Self {
+        let row = f32::from(readout_rows) * READOUT_ROW;
         let plot = Rect::new(
             Point::new(rect.x + HANDLE_MARGIN, rect.y + HANDLE_MARGIN),
             Size::new(
@@ -161,7 +162,7 @@ impl FaceLayout {
                 (rect.height - 2.0 * HANDLE_MARGIN - row).max(0.0),
             ),
         );
-        let readouts = readouts.then(|| {
+        let readouts = (readout_rows > 0).then(|| {
             Rect::new(
                 Point::new(rect.x + WELL_PADDING, rect.y + rect.height - WELL_PADDING - row),
                 Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), row),
@@ -249,23 +250,33 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
     wrap(&text)
 }
 
-/// The readouts under the curve, in the knobs' words (G8): each shown
-/// handle's axes as "label value", from `twin_text`, which gives a twin's
-/// value text. A face with more than two handles, as EQ's five, shows only
+/// The readouts under the curve, in the knobs' words (G8), one string per
+/// row: each shown handle's axes as "label value", from `twin_text`, which
+/// gives a twin's value text, on one row or one per axis as the face's
+/// rows say. A face with more than two handles, as EQ's five, shows only
 /// the picked or hovered handle's, and nothing at rest.
-pub fn readouts(face: &FaceView, shown: &[bool], picked: Option<usize>, twin_text: &dyn Fn(usize) -> String) -> String {
+pub fn readouts(
+    face: &FaceView,
+    shown: &[bool],
+    picked: Option<usize>,
+    twin_text: &dyn Fn(usize) -> String,
+) -> Vec<String> {
     let handles: Vec<usize> = if face.handles.len() > 2 {
         picked.into_iter().collect()
     } else {
         (0..face.handles.len()).collect()
     };
-    handles
+    let words: Vec<String> = handles
         .into_iter()
         .filter(|&h| shown.get(h).copied().unwrap_or(false))
         .flat_map(|h| &face.handles[h].axes)
         .map(|axis| format!("{} {}", axis.label, twin_text(axis.twin)))
-        .collect::<Vec<_>>()
-        .join("   ")
+        .collect();
+    if face.readout_rows > 1 {
+        words
+    } else {
+        vec![words.join("   ")]
+    }
 }
 
 /// Where each response's name sits: at its feature, as the app gives it,
@@ -354,7 +365,7 @@ pub(crate) fn build(
     shapes: &mut Vec<Shape>,
     lines: &mut Vec<Segment>,
 ) {
-    let layout = FaceLayout::new(rect, face.readouts);
+    let layout = FaceLayout::new(rect, face.readout_rows);
     shapes.push(Shape::new(
         rect,
         style.faces.well.radius,

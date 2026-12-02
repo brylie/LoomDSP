@@ -18,7 +18,7 @@ Patch(
         PatchModule(id: 10, kind: "loom.level.amp@1", position: Some((1200.0, 300.0))),
         PatchModule(id: 11, kind: "loom.level.clamp@1", position: Some((1605.0, 300.0))),
         PatchModule(id: 12, kind: "loom.level.constant@1", position: Some((1995.0, 300.0))),
-        PatchModule(id: 13, kind: "loom.level.scale@1", position: Some((0.0, 600.0))),
+        PatchModule(id: 13, kind: "loom.level.scale@1", position: Some((0.0, 645.0))),
         PatchModule(id: 14, kind: "loom.level.slew@1", position: Some((405.0, 600.0))),
         PatchModule(id: 15, kind: "loom.logic.compare@1", position: Some((795.0, 600.0))),
         PatchModule(id: 16, kind: "loom.logic.divide@1", position: Some((1200.0, 600.0))),

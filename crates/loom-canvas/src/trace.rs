@@ -190,7 +190,7 @@ pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind) -> Rect {
     match kind {
         WidgetViewKind::XyScope => xy_scope_area(rect),
         // A measured face draws on the response curve's axes.
-        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(rect, face.readouts).plot,
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(rect, face.readout_rows).plot,
         _ => trace_area(rect),
     }
 }

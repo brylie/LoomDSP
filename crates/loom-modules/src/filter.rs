@@ -40,6 +40,14 @@ const FILTER_RANGE_DB: [f32; 2] = [-48.0, 24.0];
 /// and one row of readouts under it (module-faces.md, A face on a tile).
 const FACE_ROWS: u8 = 6;
 
+/// The rows of a face whose two handle parameters take a readout row
+/// each, as SVF's and Ladder's do at 11 units (G8).
+const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
+
+/// A filter face's width: the tile's own minimum, 11 units, so it grows no
+/// tile and has room for its readouts.
+const FACE_COLUMNS: u8 = 11;
+
 /// `loom.filter.svf`: state variable filter with lowpass, bandpass,
 /// highpass, and notch outputs.
 pub static SVF: ModuleDescriptor = ModuleDescriptor {
@@ -136,12 +144,12 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     // Eight units wide with the knobs centred: the gutters give the
     // Resonance caption and the Bandpass and Highpass labels room (#455).
     panel: Panel::new(
-        8,
-        FACE_ROWS + 3,
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 3,
         &[
-            Widget::face(0, 0, 8, FACE_ROWS, &SVF_FACE),
-            Widget::knob(1, FACE_ROWS, "cutoff"),
-            Widget::knob(4, FACE_ROWS, "resonance"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &SVF_FACE),
+            Widget::knob(2, TWO_READOUT_ROWS, "cutoff"),
+            Widget::knob(6, TWO_READOUT_ROWS, "resonance"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -367,11 +375,11 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     .smooth(0.01)],
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
-        8,
+        FACE_COLUMNS,
         FACE_ROWS + 3,
         &[
-            Widget::face(0, 0, 8, FACE_ROWS, &ONEPOLE_FACE),
-            Widget::knob(2, FACE_ROWS, "cutoff"),
+            Widget::face(0, 0, FACE_COLUMNS, FACE_ROWS, &ONEPOLE_FACE),
+            Widget::knob(4, FACE_ROWS, "cutoff"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -585,15 +593,15 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
     panel: Panel::new(
-        11,
-        FACE_ROWS + 5,
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 5,
         &[
-            Widget::face(0, 0, 11, FACE_ROWS, &LADDER_FACE),
-            Widget::segmented(0, FACE_ROWS, 11, "slope"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
+            Widget::segmented(0, TWO_READOUT_ROWS, FACE_COLUMNS, "slope"),
             // One unit apart, so "Resonance" fits between its neighbours.
-            Widget::knob(0, FACE_ROWS + 2, "cutoff"),
-            Widget::knob(4, FACE_ROWS + 2, "resonance"),
-            Widget::knob(8, FACE_ROWS + 2, "drive"),
+            Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
+            Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
+            Widget::knob(8, TWO_READOUT_ROWS + 2, "drive"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -843,13 +851,13 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
-        8,
-        FACE_ROWS + 5,
+        FACE_COLUMNS,
+        TWO_READOUT_ROWS + 5,
         &[
-            Widget::face(0, 0, 8, FACE_ROWS, &CROSSOVER_FACE),
-            Widget::segmented(1, FACE_ROWS, 6, "bands"),
-            Widget::knob(1, FACE_ROWS + 2, "low_split"),
-            Widget::knob(4, FACE_ROWS + 2, "high_split"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &CROSSOVER_FACE),
+            Widget::segmented(2, TWO_READOUT_ROWS, 6, "bands"),
+            Widget::knob(2, TWO_READOUT_ROWS + 2, "low_split"),
+            Widget::knob(6, TWO_READOUT_ROWS + 2, "high_split"),
         ],
     ),
     displays: &[],
