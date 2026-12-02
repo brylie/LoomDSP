@@ -289,6 +289,11 @@ pub enum CanvasEvent {
     /// key, a click, a request, or the control going away. It is not an
     /// edit.
     FocusChanged(Option<(u32, usize)>),
+    /// The handle picked inside the focused face changed, or none is
+    /// picked; sent after `FocusChanged` when both change. The tree
+    /// reports the handle's slider as the focused part (module-faces.md,
+    /// Its accessibility nodes).
+    HandleFocused(Option<usize>),
     /// The typed value field opened, closed, or changed without changing controls.
     TypedFieldChanged,
     /// The gesture ended. It is always sent after a start, also when the

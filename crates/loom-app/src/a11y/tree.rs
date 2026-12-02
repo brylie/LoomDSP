@@ -107,6 +107,9 @@ pub(crate) struct WidgetIds {
     live: std::collections::BTreeSet<UiId>,
     /// The control with keyboard focus on the canvas, if one has it.
     focus: Option<(u32, usize)>,
+    /// The handle picked inside the focused face, whose axis slider is the
+    /// focused part (module-faces.md, Its accessibility nodes).
+    pub(crate) focus_handle: Option<usize>,
     /// True while a panel or a menu lies over the window, so a pointer
     /// press reaches nothing below it.
     covered: bool,
@@ -343,6 +346,17 @@ pub(crate) fn canvas_focus(
         && let Some(control) = ids.get(typed.module, typed.widget)
     {
         return Some(control.clone().with("field"));
+    }
+    // A face with a handle picked: that handle's first axis's slider.
+    if let Some((module, widget)) = ids.focus
+        && let Some(handle) = ids.focus_handle
+        && let Some(id) = ids.get(module, widget)
+        && let Some(WidgetViewKind::Face(face)) = ids.detail(module, widget).map(|d| &d.kind)
+        && handle < face.handles.len()
+    {
+        let axis = face.handles[..handle].iter().map(|h| h.axes.len()).sum();
+        let kind = &ids.detail(module, widget).expect("its detail").kind;
+        return Some(piece_id(id, kind, Piece::Axis(axis)));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

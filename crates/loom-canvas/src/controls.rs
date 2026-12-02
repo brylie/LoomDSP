@@ -154,6 +154,10 @@ pub struct PanelValues {
     /// the knob's value to the value the module uses, as places on the
     /// face's axis (module-faces.md, The band). A live value.
     bands: HashMap<(u32, usize, String), [f32; 2]>,
+    /// Each face's description: its settings and live values, which move
+    /// while audio plays, so a live value apart from the face's picture
+    /// (module-faces.md, rule 2).
+    face_texts: HashMap<(u32, usize), String>,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -173,6 +177,7 @@ impl PanelValues {
         Self {
             values: HashMap::new(),
             bands: HashMap::new(),
+            face_texts: HashMap::new(),
             generation,
             steady: generation,
             live: generation,
@@ -215,6 +220,21 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.live = self.generation;
         }
+    }
+
+    /// Sets a face's description, as a live value: the live generation
+    /// moves only if the words changed, and the steady one never.
+    pub fn set_face_text(&mut self, module: u32, widget: usize, text: String) {
+        if self.face_texts.get(&(module, widget)) != Some(&text) {
+            self.face_texts.insert((module, widget), text);
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
+        }
+    }
+
+    /// A face's description, if set.
+    pub fn face_text(&self, module: u32, widget: usize) -> Option<&str> {
+        self.face_texts.get(&(module, widget)).map(String::as_str)
     }
 
     /// A face's band for `read`, if it has one.

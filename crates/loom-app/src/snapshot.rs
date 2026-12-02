@@ -763,7 +763,11 @@ impl App {
                                 right: value.right,
                                 clip: value.clip,
                                 hold: value.hold,
-                                text: value.text,
+                                // A face's words are a live value of their own.
+                                text: match self.session.values.face_text(m.id, index) {
+                                    Some(text) => text.to_string(),
+                                    None => value.text,
+                                },
                                 modulation: value.modulation.into(),
                                 live: value.live,
                                 second: value.second.map(|second| SecondShown {

@@ -129,6 +129,10 @@ pub struct CanvasModel<'a> {
     browser_key: u64,
     /// A request to move keyboard focus: a key that changes with each
     /// request, and the control to focus.
+    /// The handle a focus request picks inside a face, if it names one: a
+    /// screen reader's Focus on a handle's slider (module-faces.md, A face
+    /// as a focus stop).
+    focus_handle: Option<usize>,
     focus_request: (u64, Option<(u32, usize)>),
     /// The level shown, and its camera when the app has one. See
     /// [`CanvasModel::level`].
@@ -398,6 +402,7 @@ impl<'a> CanvasModel<'a> {
             frame_key: 0,
             browser_key: 0,
             focus_request: (0, None),
+            focus_handle: None,
             level_key: 0,
             level_camera: None,
             animate: false,
@@ -437,6 +442,7 @@ impl<'a> CanvasModel<'a> {
             frame_key,
             browser_key,
             focus_request,
+            focus_handle: _,
             level_key,
             level_camera,
             animate,
@@ -697,6 +703,12 @@ impl<'a> CanvasModel<'a> {
     /// effect later (ui-layer.md, section 7 and section 9).
     pub fn focus_request(mut self, key: u64, control: Option<(u32, usize)>) -> Self {
         self.focus_request = (key, control);
+        self
+    }
+
+    /// The handle the focus request picks, when its control is a face.
+    pub fn focus_handle(mut self, handle: Option<usize>) -> Self {
+        self.focus_handle = handle;
         self
     }
 
@@ -1122,6 +1134,10 @@ pub struct CanvasInput {
     hover_text: HoverTimer,
     /// The last press on a control, for double-click.
     last_click: Option<(Instant, u32, usize, ControlPart)>,
+    /// The last press on a face's handle, for double-click: when, the
+    /// module, the face, and the handle, so two presses on two handles of
+    /// one face are no double-click.
+    last_handle_click: Option<(Instant, u32, usize, usize)>,
     /// The last press on empty canvas, in screen coordinates, for
     /// double-click.
     last_empty_click: Option<(Instant, Point)>,
@@ -1244,6 +1260,7 @@ impl CanvasInput {
             self.fitted = None;
         }
         let before = self.focus.control();
+        let handle_before = self.focus.face_handle().map(|face| face.handle);
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         match event {
@@ -1254,8 +1271,14 @@ impl CanvasInput {
         self.reveal_focus(model, moment.bounds, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
+        let handle_after = self.focus.face_handle().map(|face| face.handle);
         if after != before {
             out.emit(CanvasEvent::FocusChanged(after));
+            if handle_after.is_some() {
+                out.emit(CanvasEvent::HandleFocused(handle_after));
+            }
+        } else if handle_after != handle_before {
+            out.emit(CanvasEvent::HandleFocused(handle_after));
         } else if model.report_typed && typed.as_ref() != self.focus.typed() {
             out.emit(CanvasEvent::TypedFieldChanged);
         }

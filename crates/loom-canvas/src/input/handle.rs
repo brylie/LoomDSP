@@ -248,6 +248,13 @@ impl CanvasModel<'_> {
                                 // the inspector follows.
                                 self.select_for_edit(module, out);
                                 state.focus.set(module, widget, true);
+                                // A Focus on a handle's slider picks the
+                                // handle inside its face.
+                                if let Some(handle) = self.focus_handle {
+                                    state
+                                        .focus
+                                        .set_face_handle(Some(super::focus::FaceFocus { handle, grab: false }));
+                                }
                                 // Asked for from outside, as a key moves
                                 // it: the camera shows it.
                                 state.keyed = true;

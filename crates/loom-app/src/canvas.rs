@@ -149,6 +149,8 @@ struct FocusKey {
     level: u64,
     selection: Vec<u32>,
     control: Option<(u32, usize)>,
+    /// The handle picked inside a focused face: its slider is the part.
+    handle: Option<usize>,
     port: Option<loom_canvas::PortRef>,
     typed: Option<(u32, usize)>,
     covered: bool,
@@ -190,6 +192,7 @@ impl CanvasElement {
             level: app.session.level_key,
             selection: app.session.selection.iter().copied().collect(),
             control: app.a11y.focus(),
+            handle: app.a11y.handle,
             port: app.session.outline.focus_port,
             typed,
             covered: !app.pointer_reaches_window(),
@@ -724,6 +727,7 @@ impl App {
             .browser_key(self.browser_key)
             .focus_policy(self.canvas_focus_policy())
             .focus_request(self.a11y.focus_request().0, self.a11y.focus_request().1)
+            .focus_handle(self.a11y.focus_handle)
             .edit_group(match self.session.edits.arrow_group() {
                 // A screen reader's group waits as a released arrow group
                 // does, so the canvas is shown both as an open group: it

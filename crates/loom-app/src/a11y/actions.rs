@@ -210,6 +210,23 @@ pub(crate) fn focus_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) ->
     (shown && control).then_some((module, index))
 }
 
+/// The handle of a face a screen reader's Focus on `id` picks: the handle
+/// of the axis slider it names, or `None` for any other node.
+pub(crate) fn focus_handle(ids: &WidgetIds, id: &UiId) -> Option<usize> {
+    let (module, index, piece) = ids.find_piece(id)?;
+    let Piece::Axis(n) = piece else {
+        return None;
+    };
+    let WidgetViewKind::Face(face) = &ids.detail(module, index)?.kind else {
+        return None;
+    };
+    let mut seen = 0;
+    face.handles.iter().position(|handle| {
+        seen += handle.axes.len();
+        n < seen
+    })
+}
+
 /// A range handle's new position: `sent`, stopped at the other handle. The
 /// handle stays on the side of the other that it is on now, at `own`.
 /// Where the two are together, low is the one below and high the one

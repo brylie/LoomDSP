@@ -439,3 +439,105 @@ fn every_face_ring_lies_inside_the_face() {
         }
     }
 }
+
+/// A press on a one-handle face's handle, then an arrow, moves the handle:
+/// a face with one handle has no inside to move between.
+#[test]
+fn a_click_then_an_arrow_moves_a_lone_handle() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let now = Instant::now();
+    drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+        at,
+        now,
+    );
+    drive(
+        &canvas,
+        &mut state,
+        &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+        at,
+        now,
+    );
+    assert!(state.focus.face_handle().is_some(), "the press picked the handle");
+    let events = drive(
+        &canvas,
+        &mut state,
+        &key(Key::Right, Modifiers::NONE, None, false),
+        at,
+        now,
+    );
+    assert_eq!(set(&events).len(), 1, "{events:?}");
+    assert_eq!(set(&events)[0].0, 1, "the cutoff's knob moves");
+}
+
+/// Two presses on two handles of one face soon after each other are two
+/// presses, not a double-click; two on one handle reset it.
+#[test]
+fn a_double_click_is_two_presses_on_one_handle() {
+    let places = [
+        HandlePlace {
+            x: 0.2,
+            y: 0.5,
+            shown: true,
+        },
+        HandlePlace {
+            x: 0.8,
+            y: 0.5,
+            shown: true,
+        },
+    ];
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&places);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let module = scene.module(1).unwrap();
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), true);
+    let mut state = CanvasInput::default();
+    let now = Instant::now();
+    let press = |state: &mut CanvasInput, place: HandlePlace| {
+        let at = state.camera.to_screen(layout.handle_centre(place));
+        drive(&canvas, state, &Event::Pointer(PointerEvent::Moved), at, now);
+        let mut events = drive(
+            &canvas,
+            state,
+            &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+            at,
+            now,
+        );
+        events.extend(drive(
+            &canvas,
+            state,
+            &Event::Pointer(PointerEvent::Released(PointerButton::Left)),
+            at,
+            now,
+        ));
+        events
+    };
+    let resets = |events: &[CanvasEvent]| {
+        events
+            .iter()
+            .filter(|e| matches!(e, CanvasEvent::ResetControl { .. }))
+            .count()
+    };
+    press(&mut state, places[0]);
+    assert_eq!(
+        resets(&press(&mut state, places[1])),
+        0,
+        "another handle is no double-click"
+    );
+    assert_eq!(
+        resets(&press(&mut state, places[1])),
+        2,
+        "the same handle resets both its axes"
+    );
+}

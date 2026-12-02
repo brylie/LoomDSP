@@ -76,7 +76,10 @@ impl App {
                 }
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
+            CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
             CanvasEvent::FocusChanged(control) => {
+                // A handle picked in the new focus follows as its own event.
+                self.a11y.handle = None;
                 if control.is_some() {
                     self.session.outline.focus_port = None;
                 }

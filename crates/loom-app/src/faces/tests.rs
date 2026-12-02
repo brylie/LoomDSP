@@ -312,3 +312,57 @@ fn a_handles_parameter_is_found_on_its_twin() {
         }
     }
 }
+
+/// An EQ added to `ui`, selected and redrawn, with its id.
+fn with_eq(ui: &mut Ui) -> u32 {
+    let eq = ui.app_mut().session.controller.add_module("loom.eq.eq").unwrap().0;
+    ui.app_mut().commit();
+    ui.app_mut().session.selection = [eq].into_iter().collect();
+    ui.centre_on(eq);
+    let _ = ui.redraw();
+    eq
+}
+
+/// The picked handle's axis slider is the focused node: the keys inside
+/// EQ's face move the tree's focus from slider to slider, and a screen
+/// reader's Focus on a slider picks its handle (module-faces.md, Its
+/// accessibility nodes).
+#[test]
+fn the_picked_handle_is_the_focused_node() {
+    let mut ui = Ui::open("subtractive.ron");
+    let eq = with_eq(&mut ui);
+    ui.app_mut().a11y.request_control(Some((eq, 0)));
+    let _ = ui.redraw();
+    let face = tile_id(eq).with("face");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face), "the face, outside");
+    ui.tap(Key::Enter, Modifiers::NONE);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face.clone().with("low_cut")));
+    ui.tap(Key::Right, Modifiers::NONE);
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face.clone().with("low_freq")));
+    // A screen reader's Focus on another handle's slider picks that handle.
+    let mid_gain = face.clone().with("mid_gain");
+    ui.a11y_action(&mid_gain, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y.handle, Some(2), "the mid section's handle");
+    assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face.with("mid_freq")));
+}
+
+/// A face's words move as a live value: a new reading moves the live
+/// generation and leaves the steady one, so the picture and the canvas's
+/// nodes are not rebuilt for it (module-faces.md, rule 2).
+#[test]
+fn a_faces_words_are_a_live_value() {
+    let mut ui = Ui::open("subtractive.ron");
+    ui.app_mut().session.lights.insert((SVF_TILE, 0), 300.0);
+    ui.app_mut().refresh_values();
+    let (steady, live) = (
+        ui.app().session.values.steady_generation(),
+        ui.app().session.values.live_generation(),
+    );
+    ui.app_mut().session.lights.insert((SVF_TILE, 0), 1_900.0);
+    ui.app_mut().refresh_values();
+    assert_eq!(ui.app().session.values.steady_generation(), steady, "the picture stays");
+    assert_ne!(ui.app().session.values.live_generation(), live, "the words move");
+    let text = ui.app().session.values.face_text(SVF_TILE, 0).unwrap().to_string();
+    assert!(text.contains("to 1.9 kHz") || text.contains("1900"), "{text}");
+}

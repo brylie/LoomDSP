@@ -176,8 +176,9 @@ impl CanvasModel<'_> {
                     // No handle: the arrows do nothing, and the face keeps
                     // its focus.
                     ([], _) => {}
-                    // One handle, or a grabbed one, moves.
-                    ([only], None) => self.step_handle((module, widget), *only, named, modifiers.shift, now, out),
+                    // One handle moves, picked by a press or not: a face
+                    // with one handle has no inside. A grabbed one moves.
+                    ([only], _) => self.step_handle((module, widget), *only, named, modifiers.shift, now, out),
                     (_, Some(FaceFocus { handle, grab: true })) => {
                         self.step_handle((module, widget), handle, named, modifiers.shift, now, out)
                     }
@@ -257,11 +258,13 @@ impl CanvasModel<'_> {
                 }
                 twins
             });
-        let double = state.last_click.is_some_and(|(at, m, w, p)| {
-            m == module && w == widget && p == ControlPart::Main && now - at < DOUBLE_CLICK
-        });
+        // A double-click is two presses on the same handle: two handles of
+        // one face are two targets.
+        let double = state
+            .last_handle_click
+            .is_some_and(|(at, m, w, h)| (m, w, h) == (module, widget, handle) && now - at < DOUBLE_CLICK);
         if double {
-            state.last_click = None;
+            state.last_handle_click = None;
             for twin in twins {
                 self.emit(
                     out,
@@ -274,7 +277,7 @@ impl CanvasModel<'_> {
             }
             return;
         }
-        state.last_click = Some((now, module, widget, ControlPart::Main));
+        state.last_handle_click = Some((now, module, widget, handle));
         let along = self.axis_twin(module, widget, handle, Axis::Along);
         let across = self
             .axis_twin(module, widget, handle, Axis::Across)

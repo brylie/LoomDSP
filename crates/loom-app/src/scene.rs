@@ -682,11 +682,17 @@ pub fn update_panel_values_dragging(
                     bands.push((handle.along, crate::faces::band(node.params[along], used)));
                 }
                 description.push(crate::faces::PRESS_S.to_string());
+                // The picture is steady; the words move with the readings,
+                // so they are a live value (module-faces.md, rule 2).
                 let value = WidgetValue {
                     face: Some(face_value),
-                    text: description.join(" "),
                     ..WidgetValue::default()
                 };
+                let text = description.join(" ");
+                if let Some(slot) = slot {
+                    values.set_face_text(slot.0, index, text.clone());
+                }
+                values.set_face_text(id.0, index, text);
                 for (along, band) in bands {
                     if let Some(slot) = slot {
                         values.set_band(slot.0, index, along, band);
