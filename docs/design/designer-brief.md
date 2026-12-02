@@ -24,7 +24,7 @@ The text sizes are five: `SMALL` 11, `BODY` 12, `CONTROL` 13, `HEADING` 15, `TIT
 
 **Floors.** Every accessibility floor (text size, contrast, ΔE, mark width, jack and target sizes, the focus ring) is a test over the style definition with M2.5, so a restyle may change any token, and CI refuses one that breaks a floor ([visual system, The style definition](visual-system.md#the-style-definition); NFR-UX-08).
 
-**Not built yet:** a JSON export of every token, with a CI check that keeps it in step with the code, and a gallery of every widget, jack state, button role, and face. They are M2.5 work ([#949](https://github.com/brylie/LoomDSP/issues/949); [visual system, Token export and gallery](visual-system.md#token-export-and-gallery)). Once the export is built, it is the place to read values from.
+**The token export:** [`style-tokens.json`](style-tokens.json), every token in the W3C Design Tokens Format Module 2025.10, which design tools read, with each colour's use, its measured contrast on what it is drawn on, and its nearest role. CI checks that it is current, so it is the place to read values from. **The gallery:** every widget, jack state, button role, and face, drawn by the app's own code; each CI run attaches its pictures as the `gallery` artifact, in the normal vision and three colour-vision simulations ([visual system, Token export and gallery](visual-system.md#token-export-and-gallery); [#949](https://github.com/brylie/LoomDSP/issues/949)).
 
 ## Signals
 

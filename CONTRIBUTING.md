@@ -292,6 +292,18 @@ Modules must also give the same output whether they process 1 frame or 128 frame
 
 Start from the module's entry in the [module catalogue](docs/product/module-catalogue.md), and name its catalogue ID (such as `MT-FILTER-02`) in the issue and pull request. If the module has no entry, propose one first. Design the module in a clean room ([ADR-0018](docs/adr/0018-clean-room-module-development.md)): work from its purpose and from textbooks, papers, and standards, and cite them. Do not read other audio projects' source code, except the source code of a dependency accepted under ADR-0006 when using that dependency. Do not copy their help text, control names, or panel layouts. Why: LoomDSP's modules must be its own, so every patch can be shared under a permissive licence without doubt.
 
+**The design checklist.** Before you draw anything, answer these, in the issue and in the pull request, so the module gets the design system by default ([visual system, Checklist for a new module](docs/design/visual-system.md#checklist-for-a-new-module)). The new-module issue form asks each one.
+
+- **Its anatomy:** header, ports, face, controls, in that order; which ports, with their signal types, and which controls.
+- **Its face archetype,** chosen as [module faces](docs/design/module-faces.md#choosing-a-face-for-a-new-module) says, or "none yet" with the archetype it will take.
+- **Its traits and family,** from its catalogue entry; the family gives its icon.
+- **Its spoken line, written first:** what a screen reader hears from its face, name first.
+- **Every handle's keyboard path:** its knob twin and its keys, which are the twin's.
+- **Its reduced-motion form:** what steps, and what becomes a still picture or text.
+- **Its tokens:** the tokens it uses, and any new one, by path, with its kind and the floor it meets. No value is written in its code.
+
+Why: the spoken line, the keys, and the reduced-motion form are the parts a module most often gets late or never, and each is cheaper to write before the picture than to fit to it after.
+
 1. Add a `static` `ModuleDescriptor` and a struct implementing `Module` in `crates/loom-modules/src/`. If it has an algorithm useful outside a patch, such as a filter or a compressor, write that in `crates/loom-dsp` first, using the [checklist in its specification](docs/design/dsp-algorithms.md#adding-an-algorithm), and keep ports, parameter mapping, smoothing, and guards in the module (ADR-0035).
 2. Add it to `ALL` in `crates/loom-modules/src/lib.rs`.
 3. Give it a stable, namespaced ID (`loom.<category>.<name>`) and version 1. Never rename a released ID, port, or parameter. Add a new version instead. During the early alpha nothing is released, so renames are allowed when they improve the design ([AGENTS.md](AGENTS.md#project-stage-early-alpha)).

@@ -280,3 +280,25 @@ fn the_icons_meet_three_to_one() {
         assert!(ratio >= 3.0, "{what}: {ratio:.2}");
     }
 }
+
+/// The new-module issue form and the contributor guide each ask every
+/// question of the visual system's checklist for a new module, so a new
+/// module gets the design system by default (visual-system.md, Checklist
+/// for a new module).
+#[test]
+fn the_new_module_checklist_is_in_the_form_and_the_guide() {
+    let form = include_str!("../../../.github/ISSUE_TEMPLATE/module.yml");
+    let guide = include_str!("../../../CONTRIBUTING.md");
+    for question in [
+        "Its anatomy",
+        "Its face archetype",
+        "Its traits and family",
+        "Its spoken line, written first",
+        "Every handle's keyboard path",
+        "Its reduced-motion form",
+        "Its tokens",
+    ] {
+        assert!(form.contains(question), "the issue form asks: {question}");
+        assert!(guide.contains(question), "CONTRIBUTING.md asks: {question}");
+    }
+}
