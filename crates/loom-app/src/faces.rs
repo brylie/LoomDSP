@@ -184,12 +184,23 @@ fn height_at(points: &[f32], x: f32) -> f32 {
     points[i] + (points[i + 1] - points[i]) * t
 }
 
-/// Where a response's name sits: just above its pass band or its peak, at
-/// its highest point, or, for a notch, over its dip (module-faces.md, SVF's
-/// responses, F7). A notch is a curve whose two ends are near its top and
-/// whose lowest point lies between them.
+/// How far a pass band may fall below its end's level, in the curve's
+/// height (a 0 to 1 share of the dB axis), and still be pass band: about
+/// 3 dB on a filter face's 72 dB axis.
+const PASS_BAND: f32 = 0.04;
+
+/// Where a response's name sits, as a place on the face's axes
+/// (module-faces.md, SVF's responses, F7; G14): a low-pass's and a
+/// high-pass's on their flat pass band, never on a resonant peak; a
+/// band-pass's at its peak; a notch's over its dip. The shape says which:
+/// a response high at its left end and low at its right is a low-pass, the
+/// other way a high-pass, low at both ends a band-pass, and high at both
+/// ends with a deep dip a notch.
 fn feature(points: &[f32]) -> [f32; 2] {
     let last = points.len().saturating_sub(1).max(1) as f32;
+    let (Some(&left), Some(&right)) = (points.first(), points.last()) else {
+        return [0.5, 0.5];
+    };
     let (high, top) = points.iter().enumerate().fold(
         (0, f32::MIN),
         |(at, best), (i, &y)| if y > best { (i, y) } else { (at, best) },
@@ -198,16 +209,39 @@ fn feature(points: &[f32]) -> [f32; 2] {
         (0, f32::MAX),
         |(at, best), (i, &y)| if y < best { (i, y) } else { (at, best) },
     );
-    let ends_high = points
-        .first()
-        .zip(points.last())
-        .is_some_and(|(a, b)| top - a < 0.05 && top - b < 0.05);
-    let dip = ends_high && low > 0 && low + 1 < points.len() && top - bottom > 0.2;
-    let (at, y) = if dip { (low, top) } else { (high, top) };
-    // A pass band's highest point can sit at the axis's end, where the name
-    // would not fit, so it moves in a little.
+    // The middle of the run, from `start` going by `step`, that stays within
+    // PASS_BAND of `level`: the flat part of a pass band.
+    let pass_band = |start: usize, step: isize, level: f32| {
+        let mut end = start;
+        while let Some(next) = end.checked_add_signed(step).filter(|&n| n < points.len()) {
+            if (points[next] - level).abs() > PASS_BAND {
+                break;
+            }
+            end = next;
+        }
+        (start + end) / 2
+    };
+    let edge = PASS_BAND * 2.0;
+    let at = if left > right + edge {
+        pass_band(0, 1, left)
+    } else if right > left + edge {
+        pass_band(points.len() - 1, -1, right)
+    } else if top - left.max(right) > edge {
+        high
+    } else if left.min(right) - bottom > edge {
+        low
+    } else {
+        high
+    };
+    // Just above the curve where the name sits, or over a dip, at the level
+    // of the response's ends.
+    let level = if at == low && at != high {
+        left.max(right)
+    } else {
+        points[at]
+    };
     let x = (at as f32 / last).clamp(0.15, 0.85);
-    [x, (y + 0.12).min(0.9)]
+    [x, (level + 0.12).min(0.9)]
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then
@@ -270,13 +304,68 @@ pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, outp
     graph.cables().any(|(from, _)| from.module == id && from.port == port)
 }
 
+/// What moves a handle's frequency now: a cable into the module's input
+/// of the parameter's name, and the enabled assignments on the parameter.
+/// Both the band and its sentence ask this, so they agree
+/// (module-faces.md, The band).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct BandSources {
+    /// A cable reaches the input of the parameter's name.
+    pub(crate) input: bool,
+    /// How many enabled assignments act on the parameter.
+    pub(crate) assignments: usize,
+}
+
+impl BandSources {
+    /// What moves parameter `along` of module `id` now.
+    pub(crate) fn of(graph: &Graph, id: ModuleId, node: &Node, along: usize) -> Self {
+        let d = node.descriptor;
+        let name = d.params[along].name;
+        let input = d
+            .inputs
+            .iter()
+            .position(|p| p.name == name)
+            .is_some_and(|port| graph.cables().any(|(_, to)| to.module == id && to.port == port));
+        let assignments = graph
+            .assignments()
+            .filter(|(_, a)| a.target == id && a.param == along && a.enabled)
+            .count();
+        Self { input, assignments }
+    }
+
+    /// True when something moves the frequency.
+    pub(crate) fn any(self) -> bool {
+        self.input || self.assignments > 0
+    }
+}
+
+/// The frequency the module uses when it plays the knob's `knob_hz` with
+/// nothing moving it: a module keeps its cutoff below a share of the
+/// sample rate, as Ladder keeps 0.45 of it, so a knob above that is
+/// compared at the module's ceiling. A reading at least as high as the
+/// lowest such ceiling, 0.45, is taken as the ceiling.
+fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
+    let ceiling = sample_rate * 0.45;
+    if knob_hz >= used && used >= ceiling {
+        used
+    } else {
+        knob_hz
+    }
+}
+
 /// The band of one handle: from the knob's frequency to the one the module
-/// uses, as places on the axis, or `None` when they are the same. `used`
-/// is the module's reading in Hz: its `cutoff` display value, or the
-/// modulated value of the parameter (module-faces.md, The band).
-pub(crate) fn band(knob_hz: f32, used: Option<f32>) -> Option<[f32; 2]> {
+/// uses, as places on the axis, or `None` when nothing moves it or they
+/// agree. `used` is the module's reading in Hz: its `cutoff` display
+/// value, or the modulated value of the parameter. A knob still gliding to
+/// a new value is no source, so it shows no band (module-faces.md, The
+/// band).
+pub(crate) fn band(sources: BandSources, knob_hz: f32, used: Option<f32>, sample_rate: f32) -> Option<[f32; 2]> {
+    if !sources.any() {
+        return None;
+    }
     let used = used.filter(|hz| hz.is_finite() && *hz > 0.0)?;
-    let (from, to) = (axis_position(knob_hz), axis_position(used));
+    let knob = knob_as_played(knob_hz, used, sample_rate);
+    let (from, to) = (axis_position(knob), axis_position(used));
     ((to - from).abs() > 1e-4).then_some([from, to])
 }
 
@@ -284,25 +373,20 @@ pub(crate) fn band(knob_hz: f32, used: Option<f32>) -> Option<[f32; 2]> {
 /// far: "Cutoff input and 1 assignment move the cutoff 1.2 to 1.8 kHz."
 /// (module-faces.md, The band). `None` while nothing moves it.
 pub(crate) fn band_sentence(
-    graph: &Graph,
-    id: ModuleId,
+    sources: BandSources,
     node: &Node,
     along: usize,
     used: Option<f32>,
+    sample_rate: f32,
 ) -> Option<String> {
-    let d = node.descriptor;
     let spec = node.spec(along)?;
     let knob = node.params[along];
-    let used = used.filter(|hz| hz.is_finite() && (hz - knob).abs() > knob * 1e-3)?;
-    let input = d
-        .inputs
-        .iter()
-        .position(|p| p.name == spec.name)
-        .is_some_and(|port| graph.cables().any(|(_, to)| to.module == id && to.port == port));
-    let assignments = graph
-        .assignments()
-        .filter(|(_, a)| a.target == id && a.param == along && a.enabled)
-        .count();
+    let used = used.filter(|hz| hz.is_finite() && *hz > 0.0)?;
+    let knob = knob_as_played(knob, used, sample_rate);
+    if !sources.any() || (used - knob).abs() <= knob * 1e-3 {
+        return None;
+    }
+    let BandSources { input, assignments } = sources;
     let mut sources = Vec::new();
     if input {
         sources.push(format!("{} input", spec.label));
@@ -312,14 +396,7 @@ pub(crate) fn band_sentence(
         1 => sources.push("1 assignment".to_string()),
         n => sources.push(format!("{n} assignments")),
     }
-    if sources.is_empty() {
-        return None;
-    }
-    let verb = if sources.len() == 1 && !input && assignments == 1 || sources.len() == 1 && input {
-        "moves"
-    } else {
-        "move"
-    };
+    let verb = if sources.len() == 1 { "moves" } else { "move" };
     let (low, high) = (knob.min(used), knob.max(used));
     Some(format!(
         "{} {verb} the {} {} to {}.",
@@ -351,6 +428,7 @@ impl crate::App {
         let value = value(d, face, node, controller.config().sample_rate, &patched);
         let mut line = value.parts;
         let reading = self.session.lights.get(&(id.0, widget)).copied();
+        let rate = controller.config().sample_rate;
         for handle in face.handles {
             let Some(along) = d.param_index(handle.along) else {
                 continue;
@@ -360,7 +438,8 @@ impl crate::App {
             } else {
                 reading
             };
-            line.extend(band_sentence(graph, id, node, along, used));
+            let sources = BandSources::of(graph, id, node, along);
+            line.extend(band_sentence(sources, node, along, used, rate));
         }
         Some(line.join(" "))
     }

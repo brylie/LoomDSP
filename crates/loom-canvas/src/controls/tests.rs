@@ -1155,3 +1155,25 @@ fn no_handle_is_white_and_each_edge_reads() {
     let body_on_track = contrast_ratio(style.surfaces.control_body, style.surfaces.control_edge);
     assert!(body_on_track >= 3.0, "the body on the track: {body_on_track}");
 }
+
+/// A face's band rebuilds the control buffer only when it changes: the
+/// same band again, as an unchanged reading gives, moves no generation, so
+/// nothing is rebuilt (module-faces.md, The band).
+#[test]
+fn an_unchanged_band_moves_no_generation() {
+    let mut values = PanelValues::new();
+    values.set_band(4, 0, "cutoff", Some([0.2, 0.4]));
+    let (generation, live, steady) = (
+        values.generation(),
+        values.live_generation(),
+        values.steady_generation(),
+    );
+    values.set_band(4, 0, "cutoff", Some([0.2, 0.4]));
+    assert_eq!(values.generation(), generation, "the same band rebuilds nothing");
+    values.set_band(4, 0, "cutoff", Some([0.2, 0.5]));
+    assert_ne!(values.live_generation(), live, "a new band is a live change");
+    assert_eq!(values.steady_generation(), steady);
+    assert_eq!(values.band(4, 0, "cutoff"), Some([0.2, 0.5]));
+    values.set_band(4, 0, "cutoff", None);
+    assert_eq!(values.band(4, 0, "cutoff"), None);
+}

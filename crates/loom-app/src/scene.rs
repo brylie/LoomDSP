@@ -678,8 +678,10 @@ pub fn update_panel_values_dragging(
                     } else {
                         reading
                     };
-                    description.extend(crate::faces::band_sentence(controller.graph(), id, node, along, used));
-                    bands.push((handle.along, crate::faces::band(node.params[along], used)));
+                    let sources = crate::faces::BandSources::of(controller.graph(), id, node, along);
+                    description.extend(crate::faces::band_sentence(sources, node, along, used, sample_rate));
+                    let band = crate::faces::band(sources, node.params[along], used, sample_rate);
+                    bands.push((handle.along, band));
                 }
                 description.push(crate::faces::PRESS_S.to_string());
                 // The picture is steady; the words move with the readings,

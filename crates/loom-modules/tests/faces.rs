@@ -8,18 +8,22 @@ use common::*;
 use loom_core::{EngineConfig, EngineParts, FaceDraw, ModuleDescriptor, ModuleId};
 use loom_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
 
-/// An engine with `filter` fed a sine, and a Constant on its cutoff input
-/// that adds 0.1 of pitch, an octave. Returns the engine and the filter.
-fn filter_with_cutoff_input(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
+/// An engine with `filter` fed a sine, its cutoff knob at `cutoff`, and a
+/// moving modulator on its cutoff input: a saw, scaled to a twentieth,
+/// so the cutoff ramps up and down an octave around the knob. Returns the
+/// engine and the filter.
+fn filter_with_a_ramp(filter: &str, cutoff: f32) -> (EngineParts, ModuleId) {
     let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let module = c.add_module(filter).unwrap();
-    let constant = c.add_module("loom.math.constant").unwrap();
+    let ramp = c.add_module("loom.osc.saw").unwrap();
+    let scale = c.add_module("loom.math.mul").unwrap();
     let sine = c.add_module("loom.osc.sine").unwrap();
     let out = c.add_module("loom.io.audio-out").unwrap();
-    c.set_param_named(constant, "value", 0.1).unwrap();
+    c.set_param_named(scale, "gain", 0.05).unwrap();
     c.set_param_named(module, "cutoff", cutoff).unwrap();
-    c.connect_named(constant, "out", module, "cutoff").unwrap();
+    c.connect_named(ramp, "out", scale, "a").unwrap();
+    c.connect_named(scale, "out", module, "cutoff").unwrap();
     c.connect_named(sine, "out", module, "in").unwrap();
     let output = c.graph().node(module).unwrap().descriptor.outputs[0].name;
     c.connect_named(module, output, out, "in").unwrap();
@@ -28,19 +32,20 @@ fn filter_with_cutoff_input(filter: &str, cutoff: f32) -> (EngineParts, ModuleId
 }
 
 /// SVF, Ladder, and One-Pole publish `cutoff`: the cutoff the last sample
-/// used, after the cutoff input. An octave up from the knob reads twice its
-/// frequency, and the value is the same bits at block sizes 1, 77, and 512
-/// (module-faces.md, The band; hard rule 2).
+/// used, after the cutoff input. With the cutoff moving under a ramp, the
+/// value is the same bits at block sizes 1, 77, and 512, and lies within the
+/// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
     for id in ["loom.filter.svf", "loom.filter.ladder", "loom.filter.onepole"] {
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
-            let (mut parts, module) = filter_with_cutoff_input(id, 500.0);
+            let (mut parts, module) = filter_with_a_ramp(id, 700.0);
             let index = display_index(&parts, module, "cutoff");
-            render(&mut parts, 4_096, block, &[]);
+            render(&mut parts, 4_001, block, &[]);
             let value = parts.controller.display(module, index).expect("a display value");
-            assert!((value - 1_000.0).abs() < 1.0, "{id} at block {block}: {value}");
+            assert!((349.0..=1_401.0).contains(&value), "{id} at block {block}: {value}");
+            assert_ne!(value, 700.0, "{id}: the ramp moves it off the knob");
             seen.push(value.to_bits());
         }
         assert!(seen.windows(2).all(|w| w[0] == w[1]), "{id}: {seen:?}");

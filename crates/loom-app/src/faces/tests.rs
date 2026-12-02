@@ -113,27 +113,67 @@ fn crossover_draws_the_bands_of_its_mode() {
 }
 
 /// The band runs from the knob's frequency to the one the module uses, and
-/// is none while they agree (module-faces.md, The band).
+/// is none while they agree, while nothing moves it (a knob's glide), and
+/// where the module holds its cutoff at its ceiling (module-faces.md, The
+/// band).
 #[test]
 fn the_band_runs_from_the_knob_to_what_the_module_uses() {
-    assert_eq!(band(1_000.0, Some(1_000.0)), None);
-    assert_eq!(band(1_000.0, None), None);
-    assert_eq!(band(1_000.0, Some(f32::NAN)), None);
-    let [from, to] = band(1_000.0, Some(2_000.0)).expect("a band");
+    let cable = BandSources {
+        input: true,
+        assignments: 0,
+    };
+    let nothing = BandSources {
+        input: false,
+        assignments: 0,
+    };
+    assert_eq!(band(cable, 1_000.0, Some(1_000.0), 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, None, 48_000.0), None);
+    assert_eq!(band(cable, 1_000.0, Some(f32::NAN), 48_000.0), None);
+    assert_eq!(
+        band(nothing, 1_000.0, Some(1_400.0), 48_000.0),
+        None,
+        "a glide is no band"
+    );
+    assert_eq!(
+        band(cable, 20_000.0, Some(44_100.0 * 0.45), 44_100.0),
+        None,
+        "Ladder at its ceiling"
+    );
+    let [from, to] = band(cable, 1_000.0, Some(2_000.0), 48_000.0).expect("a band");
     assert!((from - axis_position(1_000.0)).abs() < 1e-6);
     assert!((to - axis_position(2_000.0)).abs() < 1e-6);
 }
 
-/// A name sits over its pass band or its peak, and a notch's over its dip.
+/// On a real, resonant SVF, each name sits at its feature: the low-pass's
+/// and the high-pass's on their flat pass bands, away from the resonant
+/// peak at the cutoff; the band-pass's at its peak; the notch's over its
+/// dip (module-faces.md, SVF's responses; G14).
 #[test]
 fn a_name_sits_at_its_feature() {
-    let low: Vec<f32> = (0..CURVE_POINTS).map(|i| if i < 40 { 0.8 } else { 0.2 }).collect();
-    assert!(feature(&low)[0] < 0.5, "a low-pass's name sits on its pass band");
-    let notch: Vec<f32> = (0..CURVE_POINTS)
-        .map(|i| if (45..52).contains(&i) { 0.1 } else { 0.8 })
-        .collect();
-    let at = feature(&notch);
-    assert!((at[0] - 48.0 / 96.0).abs() < 0.05, "over the dip: {at:?}");
+    let (mut controller, svf) = one("loom.filter.svf");
+    controller.set_param_named(svf, "resonance", 0.85).unwrap();
+    let node = controller.graph().node(svf).unwrap();
+    let all = |_: &str| true;
+    let value = value(node.descriptor, face_of(node), node, 48_000.0, &all);
+    let cutoff = axis_position(1_000.0);
+    let label = |name: &str| value.curves.iter().find(|c| c.name == name).expect(name).label;
+    let low = label("Lowpass");
+    assert!(
+        low[0] < cutoff - 0.15,
+        "the low-pass name sits left of the peak: {low:?}"
+    );
+    let high = label("Highpass");
+    assert!(
+        high[0] > cutoff + 0.15,
+        "the high-pass name sits right of the peak: {high:?}"
+    );
+    let band = label("Bandpass");
+    assert!((band[0] - cutoff).abs() < 0.05, "at the band-pass's peak: {band:?}");
+    let notch = label("Notch");
+    assert!((notch[0] - cutoff).abs() < 0.05, "over the notch's dip: {notch:?}");
+    // The low-pass's name is near its pass band's level, not the peak's.
+    let points = &value.curves[0].points;
+    assert!(low[1] < points.iter().copied().fold(f32::MIN, f32::max) + 0.12 - 0.01);
 }
 
 /// Lists read as a sentence does.
@@ -365,4 +405,54 @@ fn a_faces_words_are_a_live_value() {
     assert_ne!(ui.app().session.values.live_generation(), live, "the words move");
     let text = ui.app().session.values.face_text(SVF_TILE, 0).unwrap().to_string();
     assert!(text.contains("to 1.9 kHz") || text.contains("1900"), "{text}");
+}
+
+/// End to end: with a cable into SVF's cutoff input, the engine's
+/// reading reaches the band and the description; with an assignment on
+/// EQ's mid frequency, the modulated value does; and with neither, there
+/// is no band (module-faces.md, The band).
+#[test]
+fn a_band_follows_a_cable_and_an_assignment() {
+    use crate::Message;
+    use loom_canvas::CanvasEvent;
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    let up = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(up, "value", 0.1).unwrap();
+    let eq = c.add_module("loom.eq.eq").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    app.commit();
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![svf.0, eq.0])));
+    app.process(4_800);
+    let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
+    assert_eq!(app.session.values.band(svf.0, 0, "cutoff"), None, "nothing moves it");
+
+    app.session.controller.connect_named(up, "out", svf, "cutoff").unwrap();
+    app.commit();
+    app.process(4_800);
+    let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
+    let [from, to] = app
+        .session
+        .values
+        .band(svf.0, 0, "cutoff")
+        .expect("a band from the cable");
+    assert!((from - axis_position(1_000.0)).abs() < 1e-3 && (to - axis_position(2_000.0)).abs() < 1e-3);
+    let words = app.session.values.face_text(svf.0, 0).unwrap();
+    assert!(words.contains("Cutoff input moves the cutoff"), "{words}");
+
+    app.session
+        .controller
+        .add_assignment_named(lfo, "out", eq, "mid_freq", 0.5)
+        .unwrap();
+    app.commit();
+    app.process(9_600);
+    let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
+    app.refresh_values();
+    assert!(
+        app.session.values.band(eq.0, 0, "mid_freq").is_some(),
+        "a band from the assignment"
+    );
+    let words = app.session.values.face_text(eq.0, 0).unwrap();
+    assert!(words.contains("1 assignment moves the mid freq"), "{words}");
 }
