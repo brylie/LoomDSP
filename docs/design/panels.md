@@ -3,7 +3,7 @@
 How modules, sub-patches, and patches show controls and displays, and how users build them.
 
 - **Kind:** living specification. It changes as panels are built and used.
-- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27). [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Agreed (M2, 2026-11-01). [Default panels](#default-panels) is Draft, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30); the level of detail, the tile layout, and the framing bounds are Implemented with [#945](https://github.com/brylie/LoomDSP/issues/945) (2026-12-02).
+- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27). [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Agreed (M2, 2026-11-01). [Default panels](#default-panels) is Draft, not for implementation, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30); the level of detail, the tile layout, and the framing bounds are Implemented with [#945](https://github.com/brylie/LoomDSP/issues/945) (2026-12-02).
 - **Decision behind it:** [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) (modules carry their own panel), [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language, and panels derived from the declaration).
 - **Requirements:** FR-PANEL-*, FR-CANVAS-10, FR-CANVAS-11, FR-LIB-18, FR-VIS-01 to 04, FR-ENCAP-03, NFR-PERF-04, NFR-UX-01.
 - **Builds on:** [Telemetry](telemetry.md) for live data, [ADR-0010](../adr/0010-own-patch-canvas.md) for the canvas, [parameter mapping](modulation.md#parameter-mapping) for control values.
@@ -117,7 +117,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 **Settled:** every control and display on a panel is bound by exposing. Only labels and frames are unbound.
 
 - **Expose by drag:** drag a control or display from an inner tile, or a row from the inspector, onto the pane. It is exposed ([exposed controls](#exposed-controls-in-a-sub-patch)) and placed where it is dropped, snapped to the grid. Works in both modes.
-- **Expose from a menu:** **Expose** in an inspector row's menu places the widget at the first free place, in reading order.
+- **Expose from the inspector:** the **Expose** button on an inspector row places the widget at the first free place, in reading order.
 - At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way.
 - **Palette** (Edit mode only): **Label** (static text) and **Frame** (a group). Nothing else. *Why:* an unbound knob does nothing, and a panel must never hold broken widgets.
 - **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. If the same item has a second widget on the panel, only this widget goes. Delete removes the selected labels and frames, and unexposes the selected widgets.
@@ -184,7 +184,7 @@ panel: Some(Panel(
 ### Acceptance criteria: panel editor
 
 - [ ] Dragging an inner knob onto the pane exposes the parameter and places a knob where it was dropped; the sub-patch tile in the parent shows it (`Ui` harness).
-- [ ] Expose from the inspector menu places the widget at the first free place in reading order (test).
+- [ ] Expose from the inspector places the widget at the first free place in reading order (test).
 - [ ] In Play mode, turning a pane knob changes the parameter; in Edit mode, the same drag moves the knob and the value does not change (`Ui` harness).
 - [ ] Moves and resizes snap to whole grid units; a drop onto another widget lands at the nearest free place (test).
 - [ ] Align left on three widgets gives them one x; Distribute horizontally gives equal gaps (test).
@@ -818,7 +818,7 @@ The table below applies when no text field has focus.
 
 ## Default panels
 
-**Status:** Draft, M2. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-PANEL-09, FR-SDK-01, NFR-UX-01.
+**Status:** Draft, not for implementation, except the flow and wrap rules of its [Layout](#layout-1), which are Agreed. Nothing else on this page relies on it (Brylie, 2026-12-03). Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-PANEL-09, FR-SDK-01, NFR-UX-01.
 
 A module that declares no panel gets one derived from its parameters, display values, and data slots. The author can change one parameter's widget with a hint, or write the whole panel. *Why:* most of a panel follows from the parameters. M1 panels are already "a knob for every parameter", with a few kept in the inspector. Deriving them means every module, built-in or third-party, gets a consistent, keyboard-reachable panel with no layout work.
 
@@ -852,7 +852,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 
 ### Layout
 
-**Status:** The flow and wrap rules (the second and third bullets) are Agreed (2026-11-07) and Implemented for the derived sub-patch surface. The order of data editors and choice widgets, and everything else in Default panels, is still Draft.
+**Status:** The flow and wrap rules (the second and third bullets) are Agreed (2026-11-07) and Implemented for the derived sub-patch surface. The order of data editors and choice widgets, and everything else in Default panels, is Draft, not for implementation.
 
 - Data editors come first, each on its own row, at the full panel width. Then choice widgets (segmented controls, select lists), then the other parameter widgets in the order the parameters are declared. Then the display values, in their declared order ([Panel layout](#panel-layout)).
 - Widgets flow left to right on the panel grid and wrap at 12 grid units, four knobs wide. Each row is as tall as its tallest widget.
@@ -877,7 +877,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 
 ## Exposed controls in a sub-patch
 
-**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07): display values and data slots wait for the widgets that would show them. The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
+**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07). Displays are Agreed (Brylie, 2026-12-03, [#701](https://github.com/brylie/LoomDSP/issues/701)), not built yet. Curves and step grids are [#281](https://github.com/brylie/LoomDSP/issues/281) and [#287](https://github.com/brylie/LoomDSP/issues/287). The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
 
 A sub-patch's surface is made of the same widgets as its inside. *Why:* a user who enters a sub-patch, or leaves it, must not have to learn a new set of widgets. The knob outside is the knob inside, and so is the light, the scope, and the curve.
 
@@ -887,7 +887,11 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 - **The same widget on both sides.** The surface shows the widget the inner tile shows for that parameter: a fader inside is a fader outside. In the panel editor, the user can switch it for another widget in the same group, as a hint does.
 - **One parameter, two controls.** Both controls are bound to the same parameter, so they move together, show the same modulation, and an edit on either is one undo step (FR-PANEL-03).
 - **A sub-patch with no designed panel** gets a panel derived from what it exposes. Each exposed item keeps the widget it has inside, and the widgets are placed by the [Default panels layout](#layout-1) rules, in the order the items were exposed. When the user opens the panel editor, it starts from that panel.
-- **Seeing the link.** Inside the sub-patch, a widget that is exposed has a small mark, a shape and not only a colour (NFR-UX-03), and its hover text adds "Exposed as" and the surface label. On the surface, the hover text adds which inner module and parameter it controls. *Why:* entering a sub-patch, the user should find the knob they just turned outside without searching.
+- **Exposing a display.** A light, a readout, a meter, or a scope can be exposed when it has a widget on the inner tile. The inspector of a module inside a sub-patch lists them under **Displays**, after its parameters, and each row has the same Expose and Unexpose buttons as a parameter. The surface shows the same widget with the same live value. *Why the same buttons:* things that act alike are exposed the same way. *Why a list:* a display takes no focus, so a player without a pointer needs a row to act on.
+- **A display on a surface is read, not played.** It takes no input. Its accessibility node has its name and its value, so a screen reader user reaches every display a sighted player can see. Tab does not stop on it.
+- **A display inside a stack** shows copy 0, as probes and lights do ([ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md), point 8).
+- **One reading, several widgets.** Each surface widget shows the reading of the inner one. An output keeps one probe, a trigger light keeps its one reader, and a scope drawn at several sizes takes the larger ([the drawn size](#drawing-the-scope-trace)). A meter's clip light and peak hold belong to the widget: resetting one leaves the other lit. *Why:* a reset must not hide a clip from the meter the player is looking at elsewhere.
+- **Seeing the link.** Inside the sub-patch, a widget that is exposed, a control or a display, has a small mark, a shape and not only a colour (NFR-UX-03), and its hover text adds "Exposed as" and the surface label. On the surface, the hover text adds which inner module and parameter it controls. *Why:* entering a sub-patch, the user should find the knob they just turned outside without searching.
 
 ### Acceptance criteria: exposed controls
 
@@ -895,7 +899,9 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 - [x] Turning the surface control moves the inner control, and the reverse. One undo step reverts either (`Ui` harness: `crates/loom-app/src/levels/tests.rs`, `surface_and_inner_controls_move_together_and_undo_as_one`).
 - [x] A sub-patch with three exposed parameters and no designed panel shows three widgets in the order exposed (test: `crates/loom-app/src/surface/tests.rs`, `three_exposed_parameters_make_three_widgets_in_exposure_order`).
 - [x] An exposed control inside the sub-patch has its mark and its "Exposed as" hover text (UI snapshot and scene: `crates/loom-app/src/surface/tests.rs`, `an_exposed_control_inside_has_its_mark_and_hover_text`; `crates/loom-app/src/levels/tests.rs`, `exposing_a_fader_puts_a_fader_on_the_surface`).
-- [ ] A light and a curve exposed from inside a sub-patch show on its surface. The light follows the inner display value, and a point dragged on the surface curve moves on the inner curve. One undo step reverts it (`Ui` harness). Waits for display values and data slots to be exposable; slice 3 exposes parameters only.
+- [ ] A light exposed from inside a sub-patch shows on its surface and follows the inner display value (`Ui` harness, [#701](https://github.com/brylie/LoomDSP/issues/701)).
+- [ ] A meter exposed from an inner output shows the same level outside (test, [#701](https://github.com/brylie/LoomDSP/issues/701)).
+- [ ] A curve exposed from inside a sub-patch shows on its surface. A point dragged on the surface curve moves on the inner curve, and one undo step reverts it (`Ui` harness, [#281](https://github.com/brylie/LoomDSP/issues/281)).
 
 ## Voice-count choice filtering
 
