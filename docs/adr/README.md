@@ -15,7 +15,7 @@ A useful test: if a detail could change without changing the decision, it belong
 ## Editing rules
 
 - **Proposed:** edit freely while it is discussed, on its own branch. A Proposed ADR does not merge into `main`. Decide it first: it merges with a decided status (Accepted, Deferred, or Rejected), or as Superseded by an ADR that merges with it. A Rejected ADR still merges, so the choice and its reasons stay on record. CI enforces this: `mise run adr-status` (`scripts/check-adr-status.sh`) fails while any ADR is Proposed, or its status line holds anything but one allowed value, or the index row disagrees with it.
-- **Accepted:** frozen. Only fix typos and broken links, or update the status line. To change the decision, write a new ADR and mark the old one "Superseded by ADR-NNNN". In the same change, update the agent instruction files that cite the old ADR: `mise run adr-status` (`scripts/check-adr-citations.sh`) fails while `AGENTS.md`, a `CLAUDE.md`, or a skill under `.claude/` cites it, unless that line says it was superseded. Why: agents follow those files as written, and nothing else rereads them when a decision changes.
+- **Accepted:** frozen. Only fix typos and broken links, or update the status line. To change the decision, write a new ADR. Mark the old one "Superseded by ADR-NNNN" only when the new one replaces all of it ([When a new ADR changes an old one](#when-a-new-adr-changes-an-old-one)). In the same change, update the agent instruction files that cite the old ADR: `mise run adr-status` (`scripts/check-adr-citations.sh`) fails while `AGENTS.md`, a `CLAUDE.md`, or a skill under `.claude/` cites it, unless that line says it was superseded. Why: agents follow those files as written, and nothing else rereads them when a decision changes.
 
 Why merge only decided ADRs: a Proposed ADR on `main` looks like a decision but is not one, so work that depends on it waits with no clear owner. Several features were blocked this way. Keeping it on its branch, with its pull request open, keeps the open question visible until someone decides it.
 
@@ -30,6 +30,20 @@ Why freeze accepted ADRs: an ADR is a record of why things are the way they are.
 - **Rejected**: considered and declined (kept for the record).
 
 The status line holds one of these values and nothing else. The date line is the day the ADR got its current status: the day it was accepted, or deferred, superseded, or rejected. Why: a reader, or a script, can then read both at a glance, and the reasons stay in the ADR's own sections.
+
+## When a new ADR changes an old one
+
+Three cases look alike. Pick by asking whether the old ADR's words are still true.
+
+| Case | The new ADR has | The old ADR |
+|---|---|---|
+| **It adds to the old decision, or fills a gap it left open.** The old words stay true. | `- **Refines:** [ADR-NNNN](...)`, and what it adds | Stays Accepted. Nothing in it changes. |
+| **It replaces part of the old decision.** One sentence or line in it is no longer true, and the rest is. | `- **Supersedes:** [ADR-NNNN](...) in part:`, then the exact words that no longer hold, and "Everything else in it still holds" | Stays Accepted. Its title in the index below says in brackets which part is superseded, and by which ADR. |
+| **It replaces the whole decision.** | `- **Supersedes:** [ADR-NNNN](...)` | Its status becomes "Superseded by ADR-NNNN", in the file and in the index. |
+
+Why not mark every changed ADR "Superseded": the status line holds one value, so "Superseded" says the whole decision is dead. That would be false for a decision that mostly stands, and the reader would lose the part that still applies. Why name the exact words: an accepted ADR is frozen, so the new ADR is the only place to say what stopped being true. Why the bracket in the index: someone reading only the old ADR's row still learns that part of it is gone.
+
+Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041, ADR-0042, and ADR-0046. They are frozen, so they stay as they are. Use the rule above for new ones.
 
 ## Index
 
