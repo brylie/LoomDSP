@@ -46,6 +46,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Clock to Phase](loom.phase.from-clock.md) | `loom.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock. |
 | [Counter](loom.logic.counter.md) | `loom.logic.counter` | Moves one step on each trigger and starts again after the last. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
 | [Euclidean Rhythm](loom.gate.euclid.md) | `loom.gate.euclid` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. |
+| [Gate Shaper](loom.gate.shaper.md) | `loom.gate.shaper` | Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends. |
 | [Phase](loom.phase.generator.md) | `loom.phase.generator` | Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs. |
 | [Phase Reset](loom.phase.reset.md) | `loom.phase.reset` | Restarts a phase at zero on a trigger. After that, the phase moves at the input's speed. |
 | [Phase Reverse](loom.phase.reverse.md) | `loom.phase.reverse` | Runs a phase backward, at the same speed. An input of 0 stays 0, so the cycles still line up. |

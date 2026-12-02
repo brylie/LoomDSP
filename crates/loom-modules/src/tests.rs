@@ -126,6 +126,9 @@ fn panels_follow_the_spec() {
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
                 ("loom.logic.counter", "first"),
+                ("loom.gate.shaper", "mode"),
+                ("loom.gate.shaper", "unit"),
+                ("loom.gate.shaper", "retrigger"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {
                 assert!(
@@ -192,6 +195,7 @@ fn panels_follow_the_spec() {
             "loom.clock.transport" => &["beat"],
             "loom.phase.from-clock" => &["running"],
             "loom.logic.counter" => &["wrapped"],
+            "loom.gate.shaper" => &["gate"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);
@@ -234,9 +238,15 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // Random's glide and Selector's fade start at 0 (instant), for the
-            // same reason.
-            if [("loom.rand.random", "glide"), ("loom.route.selector", "fade")].contains(&(descriptor.id, param.name)) {
+            // Random's glide, Selector's fade, and Gate Shaper's delay start at
+            // 0 (instant), for the same reason.
+            if [
+                ("loom.rand.random", "glide"),
+                ("loom.route.selector", "fade"),
+                ("loom.gate.shaper", "delay"),
+            ]
+            .contains(&(descriptor.id, param.name))
+            {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }

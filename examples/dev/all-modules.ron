@@ -74,6 +74,7 @@ Patch(
         PatchModule(id: 66, kind: "loom.phase.from-clock@1", position: Some((0.0, 4200.0))),
         PatchModule(id: 67, kind: "loom.logic.counter@1", position: Some((405.0, 4200.0))),
         PatchModule(id: 68, kind: "loom.logic.step-select@1", position: Some((795.0, 4200.0))),
+        PatchModule(id: 69, kind: "loom.gate.shaper@1", position: Some((1200.0, 4200.0))),
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
     ],
     cables: [],

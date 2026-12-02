@@ -203,7 +203,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-GATE-01 | Gate shaper | Sets the length of a gate, delays it, or turns its start or end into a trigger. Proposed: several delayed copies on separate outputs, and a rest time after each gate during which new ones are ignored. | Timebase | M3 | New | Planned |
+| MT-GATE-01 | Gate shaper | Sets the length of a gate, delays it, or turns its start or end into a trigger. Proposed: several delayed copies on separate outputs, and a rest time after each gate during which new ones are ignored. | Timebase | M3 | New | Built in part (`loom.gate.shaper`, [spec](../design/p2-modules.md#gate-shaper-mt-gate-01)); the proposed parts are not built |
 | MT-GATE-02 | Euclidean rhythm | Spreads N hits as evenly as possible over M steps, with rotation. | | M2 | FR-LIB-08 | Built (`loom.gate.euclid`) |
 | MT-GATE-03 | Repeater | Repeats a gate at a rate while it is high, or fires a quick burst of N triggers from one trigger. | Timebase | M3 | New | Planned |
 | MT-GATE-04 | Euclidean rings (abstraction) | Four Euclidean rhythms read from one phase, each with its own hits, steps, and rotation, so the hits that land together line up under one hand. | | M3 | New | Planned |

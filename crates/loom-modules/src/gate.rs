@@ -22,7 +22,7 @@ const fn gate_input(name: &'static str, label: &'static str, description: &'stat
     }
 }
 
-/// A gate output of Euclidean rhythm.
+/// A gate output of a gate module.
 const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
@@ -34,6 +34,10 @@ const fn gate_output(name: &'static str, label: &'static str, description: &'sta
         channels: Channels::PerChannel,
     }
 }
+
+mod shaper;
+
+pub use shaper::SHAPER;
 
 /// `loom.gate.euclid` (MT-GATE-02): spreads a number of hits as evenly as
 /// possible over a number of steps, with rotation.

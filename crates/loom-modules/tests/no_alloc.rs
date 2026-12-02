@@ -148,6 +148,36 @@ fn every_module_never_allocates() {
     }
 }
 
+/// The worst burst for a Gate Shaper: far more edges than it has room for, each
+/// with a shorter delay than the last, so every gate goes to the front of a
+/// full queue and the last one is dropped.
+#[test]
+fn a_gate_shaper_burst_never_allocates() {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    let pitch = c.add_module("loom.phase.generator").unwrap();
+    c.set_param_named(pitch, "octave", 5.5).unwrap();
+    let edges = c.add_module("loom.osc.sine").unwrap();
+    c.connect_named(pitch, "phase", edges, "phase").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "shape", 3.0).unwrap();
+    let shaper = c.add_module("loom.gate.shaper").unwrap();
+    c.connect_named(edges, "out", shaper, "gate").unwrap();
+    c.set_param_named(shaper, "delay", 5.0).unwrap();
+    c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
+    let gate = c.output_ref(shaper, "gate").unwrap();
+    c.add_probe(gate, ProbeKind::Meter).unwrap();
+    c.commit().unwrap();
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    let mut played = false;
+    // The delay falls from 10 s to 0 in one second, so the gates start in it.
+    for _ in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+        played |= parts.telemetry.meters().any(|reading| reading.peak > 0.0);
+    }
+    assert!(played, "no gate played");
+}
+
 #[test]
 fn audio_thread_never_allocates() {
     for patch in [

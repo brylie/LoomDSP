@@ -644,6 +644,19 @@ fn step_select() {
         .check(reference!("step_select"));
 }
 
+/// Reference render for `loom.gate.shaper`: a gate of 5 ms, 3 ms after each
+/// rising edge of a square wave, with a reset part way.
+#[test]
+fn gate_shaper() {
+    Harness::new(&gate::SHAPER)
+        .seconds(0.1)
+        .param("length", 0.005)
+        .param("delay", 0.003)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 600 < 300)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_700)))
+        .check(reference!("gate_shaper"));
+}
+
 /// Reference render for `loom.ui.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
@@ -889,6 +902,7 @@ fn every_dsp_module_has_a_reference_test() {
         &ui::BUTTON,
         &ui::MACRO,
         &gate::EUCLID,
+        &gate::SHAPER,
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,

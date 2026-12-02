@@ -1,0 +1,123 @@
+# Gate Shaper
+
+<!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
+
+Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends.
+
+| | |
+|---|---|
+| ID | `loom.gate.shaper` |
+| Version | 1 |
+| Family | Time and rhythm |
+| Category | Gate |
+
+## Inputs
+
+| Port | Signal | Unconnected | Description |
+|---|---|---|---|
+| **Gate** (`gate`) | gate | 0 | Each rising edge starts a gate, after the delay. |
+| **Reset** (`reset`) | gate | 0 | A rising edge ends the gate and drops every gate that waits. The end does not fire. |
+
+## Outputs
+
+| Port | Signal | Polarity | Description |
+|---|---|---|---|
+| **Gate** (`gate`) | gate | unipolar | The shaped gate. |
+| **Start** (`start`) | gate | unipolar | Fires when a gate starts. |
+| **End** (`end`) | gate | unipolar | Fires when a gate ends, on the frame after its last. |
+
+## Parameters
+
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Gate length** (`mode`) | Fixed or From input | Fixed | Fixed: every gate lasts the Length. From input: each gate lasts as long as the input's. |
+| **Times in** (`unit`) | Seconds or Notes | Seconds | Seconds: Length and Delay set the times. Notes: Note length and Note delay do, at the tempo. |
+| **Retrigger** (`retrigger`) | Restart or Ignore | Restart | What a gate does while another plays. Restart: it takes over. Ignore: it is dropped. |
+| **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | Fixed only. How long each gate lasts. |
+| **Delay** (`delay`) | 0 to 10 s | 0 s | How much later each gate starts. |
+| **Note length** (`length_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | Fixed only. How long each gate lasts, as a note length at the tempo of its start. |
+| **Note delay** (`delay_note`) | None, 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | None | How much later each gate starts, as a note length at the tempo of the input's edge. |
+
+## Panel
+
+12 by 9 grid units.
+
+- Segmented control: **Gate length** (`mode`)
+- Light: **Gate** (`gate`): Lit while the shaped gate is high.
+- Segmented control: **Times in** (`unit`)
+- Segmented control: **Retrigger** (`retrigger`)
+- Knob: **Length** (`length`)
+- Knob: **Delay** (`delay`)
+- Knob: **Note length** (`length_note`)
+- Knob: **Note delay** (`delay_note`)
+
+<!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
+
+## When to use it
+
+- **Make a trigger longer.** A trigger is one sample long. Hardware outside the computer can miss a pulse that short. Put Gate Shaper before the output, with a **Length** of about 10 ms.
+- **Set note lengths.** A sequencer's trigger becomes a gate of the length you want, in seconds or in notes.
+- **Delay an event.** Turn up **Delay**. Every gate comes later by that much, in the same order.
+- **Do something when a gate ends.** Patch **End** into the next thing: a sound on release, or a step that follows another.
+
+With **From input**, each gate lasts as long as the one that came in. Use it to delay gates without changing them, or only for **Start** and **End**.
+
+## Times in notes
+
+Set **Times in** to Notes, and the times follow the tempo. They are read when the input rises. A tempo change reaches the next gate, and does not stretch the one that plays. Notes work while the transport is stopped, too.
+
+## When gates meet
+
+- **Restart:** a new gate takes over from the one that plays. The output stays high, and the gate lasts its full length from there.
+- **Ignore:** a new gate is dropped while one plays. This is judged when the gate would start, after the delay.
+
+A gate exactly as long as the time between gates never goes low: one ends on the sample the next starts. **End** and **Start** both fire there, but a module that counts rising edges sees one long gate. Make the gate a little shorter to leave a gap.
+
+**End** fires on the frame after the gate's last. When another gate takes over on that frame, the output stays high.
+
+**Reset** ends the gate and drops every gate that waits. **End** does not fire then.
+
+## A long delay and many gates
+
+Up to 512 gates can wait. That is 51 per second for a delay of 10 seconds. With more, the gate that would start last is dropped. If that one is still held at the input, its release then does nothing.
+
+## Example patch
+
+A trigger on each quarter note becomes a gate of a sixteenth note, and its end plays a second, quieter sound.
+
+```ron
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Note And Tail"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 12}),
+        PatchModule(id: 2, kind: "loom.gate.shaper@1", params: {"unit": 1, "length_note": 18}),
+        PatchModule(id: 3, kind: "loom.env.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
+        PatchModule(id: 4, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.05}),
+        PatchModule(id: 5, kind: "loom.osc.triangle@1"),
+        PatchModule(id: 6, kind: "loom.osc.noise@1"),
+        PatchModule(id: 7, kind: "loom.level.amp@1"),
+        PatchModule(id: 8, kind: "loom.level.amp@1"),
+        PatchModule(id: 9, kind: "loom.mix.mixer@1", params: {"level1": 0.5, "level2": 0.2}),
+        PatchModule(id: 10, kind: "loom.io.audio-out@1"),
+    ],
+    cables: [
+        PatchCable(from: (1, "trigger"), to: (2, "gate")),
+        PatchCable(from: (2, "gate"), to: (3, "gate")),
+        PatchCable(from: (2, "end"), to: (4, "gate")),
+        PatchCable(from: (5, "out"), to: (7, "in")),
+        PatchCable(from: (3, "out"), to: (7, "level")),
+        PatchCable(from: (6, "out"), to: (8, "in")),
+        PatchCable(from: (4, "out"), to: (8, "level")),
+        PatchCable(from: (7, "out"), to: (9, "in1")),
+        PatchCable(from: (8, "out"), to: (9, "in2")),
+        PatchCable(from: (9, "out"), to: (10, "in")),
+    ],
+)
+```
+
+## See also
+
+- [Triggers and gates](../learn/triggers-and-gates.md)
+- [Clock](loom.clock.clock.md)
+- [Euclidean Rhythm](loom.gate.euclid.md)

@@ -3,12 +3,12 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift and reverse, Macro, Euclidean rhythm, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift and reverse, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md).
 - **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby).
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/loom-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
@@ -101,6 +101,31 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Changes apply at the next step.** The pattern for a step is taken when the step is entered, so turning a knob never cuts a step in half.
 - In Phase mode, the first frame counts as entering its step (rule 3), so a pattern that starts on a hit fires at once.
 - [Euclidean rhythms](../learn/euclidean-rhythms.md) explains the spread and the wait.
+
+## Gate shaper (MT-GATE-01)
+
+`loom.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
+
+| | |
+|---|---|
+| Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
+| Outputs | `gate`, `start`, `end` |
+| Parameters | `mode`, "Gate length": 0 Fixed (default), 1 From input. `unit`, "Times in": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 10 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
+| Panel | Segmented controls for `mode`, `unit`, and `retrigger`. Knobs for the two times, in seconds or in notes ([which controls show](panels.md)). A light for the shaped gate |
+
+- **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
+- **Fixed:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
+- **A gate keeps its settings.** The mode, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
+- **Whole samples.** A time is rounded to the nearest sample, once. A length is at least one sample. *Why:* the count is the same at every block size.
+- **Notes** are the Clock's note lengths ([clock](clock.md)) at the tempo and the time signature of the rising edge. They come from the tempo, not from the moving position, so they also work while the transport is stopped.
+- **`retrigger`** says what a gate does when its start comes while another plays. Restart: the new one takes over, `start` fires, and the output stays high with no gap, so `end` fires only once, for the new gate. Ignore: the new one is dropped. This is judged when the gate is due, not when its edge came, with the setting of that frame.
+- **`start` fires on a gate's first frame. `end` fires on the frame after its last.** When one gate ends on the frame another starts, both fire, and the output stays high. The next module then sees one long gate. *The cost:* a Fixed gate as long as its period never goes low. A shorter length leaves a gap.
+- **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
+- **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
+- **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 10 s delay holds 51 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. Adding a gate moves at most 511 others, and with a steady delay none. The worst burst, 12,000 edges per second that each go to the front of a full queue, takes at most 27 µs of a block of 128 samples, which lasts 2,667 µs at 48 kHz (measured on an Apple silicon laptop with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`).
+- `length` and `delay` are not smoothed: each is read once per gate.
+- [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
 
 ## Selector (MT-ROUTE-01)
 
@@ -301,8 +326,21 @@ Multi-lane sequencer:
 - [ ] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test).
 - [ ] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md)).
 
+Gate shaper:
+
+- [x] A one-sample trigger becomes a gate of the length, in whole samples, at 44.1, 48, and 96 kHz (test).
+- [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change does not stretch a gate (test).
+- [x] From input keeps the input's length with a delay, and a gate keeps the mode of its rise (test).
+- [x] Restart and Ignore do what the rule says, judged when a gate is due (test).
+- [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
+- [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).
+- [x] A full queue drops the gate that starts last, and the fall of a dropped gate does nothing (test).
+- [x] The worst burst allocates nothing (test), and its time is measured (benchmark).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
 ## Out of scope
 
+- Gate shaper: several delayed copies on separate outputs, and a rest time after each gate. They are proposed in the catalogue, with no agreed rules.
 - The Smoothing trait itself (TR-11). Random uses a plain `glide` until it exists.
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
