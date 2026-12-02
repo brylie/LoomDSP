@@ -412,6 +412,37 @@ jobs:
       - uses: jdx/mise-action@v5
       - run: mise run test-placement
 
+  # The gallery's pictures, for people (docs/design/visual-system.md, Token
+  # export and gallery): each view drawn with the real fonts on Mesa's
+  # software Vulkan (lavapipe), saved as PNG files in the normal vision and
+  # the three colour-vision simulations, and attached to the run as the
+  # "gallery" artifact for 7 days. They are never compared: the gate is the
+  # gallery's own test, in the Test and Coverage jobs. The job reads only
+  # (contents: read), and no step sees a secret, so a pull request from a
+  # fork uploads pictures and nothing else.
+  gallery:
+    name: Gallery pictures
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+      - name: Draw the gallery
+        run: cargo test -p loom-app --lib gallery_tests::capture
+        env:
+          LOOM_GALLERY_CAPTURE: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gallery
+          path: target/gallery/
+          retention-days: 7
+          if-no-files-found: error
+
   portable:
     name: Portable crates
     runs-on: ubuntu-latest
@@ -475,7 +506,7 @@ jobs:
   ci-success:
     name: CI success
     if: always()
-    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, portable, worktree-targets, ui-no-toolkit]
+    needs: [fmt, clippy, test, coverage, loopback, docs, msrv, wasm, deny, advisories, typos, adr-status, test-placement, gallery, portable, worktree-targets, ui-no-toolkit]
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs passed
