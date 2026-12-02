@@ -1457,7 +1457,7 @@ fn range_distance(rect: Rect, vertical: bool, t: f32, world: Point, style: &Styl
 }
 
 /// Where a press takes a range's handle at `t` of its travel: within
-/// [`RANGE_REACH`] of it along the track, across the whole widget `rect`.
+/// `RANGE_REACH` of it along the track, across the whole widget `rect`.
 /// What the target report measures (visual-system.md, Module anatomy).
 pub fn range_handle_target(rect: Rect, vertical: bool, t: f32, style: &Style) -> Rect {
     let at = range_point(rect, vertical, t, style);

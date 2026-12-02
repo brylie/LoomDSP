@@ -1417,7 +1417,7 @@ pub enum Detail {
 }
 
 /// The step a tile at `zoom` draws, unless it is the focused tile, which
-/// draws at Full at every zoom ([`CanvasInput::full_tile`]).
+/// draws at Full at every zoom (`CanvasInput::full_tile`).
 pub fn detail(zoom: f32) -> Detail {
     let zooms = DARK.detail_zooms();
     if zoom >= zooms.full {
