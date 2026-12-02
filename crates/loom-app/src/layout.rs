@@ -255,9 +255,9 @@ pub struct Generate {
     /// About how many modules.
     pub modules: usize,
     /// True to cable one LFO into every SVF's cutoff input and put a
-    /// Spectrum on the first filter, so the faces' bands and one moving
-    /// face move, for the frame budget's measurement (module-faces.md,
-    /// rule 5).
+    /// Spectrum on every third voice's filter, so the faces' bands and
+    /// many moving faces move, for the frame budget's measurement
+    /// (module-faces.md, rule 5).
     pub moving: bool,
 }
 

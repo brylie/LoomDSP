@@ -40,11 +40,11 @@ A cable into the cutoff input, or a modulation assignment on the cutoff, moves t
 
 The module publishes the cutoff it used as a display value, about 30 times a second. So the band shows where the cutoff goes, not every sample: a very fast modulation shows as an edge that jumps about its range. The face's description says the same in words: "Cutoff input moves the cutoff 1.2 to 1.8 kHz."
 
-With [reduced motion](reduced-motion.md) the band does not sweep. It is the range of the last second, as a still shape.
+With [reduced motion](reduced-motion.md) the band does not sweep. It is the range of the last second and the knob's frequency, as a still shape: every place the moving band reached in that second.
 
 ## Names on the curve
 
-SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass on its flat pass band, a band-pass at its peak, a notch at its dip. When two names would overlap, they move to a legend in the top right corner, on a backing so no name lies on a line. A module with one output, such as Ladder, needs no names.
+SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass above its flat pass band, a band-pass above its peak, a notch by its dip. A name never sits on the handle or across its dashed cutoff line: it moves beside the line instead. Every name has a backing in the face's colour, so no name lies on a line, and it sits just off its curve, so the backing hides none of it. When two names would still overlap, they move to a legend in the top right corner. A module with one output, such as Ladder, needs no names.
 
 ## Reading it without the picture
 
