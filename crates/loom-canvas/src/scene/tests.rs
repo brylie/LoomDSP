@@ -381,11 +381,11 @@ fn distant_cable_hit_testing_includes_the_minimum_pixel_stroke() {
     let point = Point::new((from.x + to.x) / 2.0, (from.y + to.y) / 2.0 + 25.0);
     let radius = TILE_WIDTH * 0.25;
     assert_eq!(
-        scene.hit_at_scale(point, radius, 0.05, crate::Steps::default()),
+        scene.hit_at_scale(point, radius, 0.05, crate::Steps::default(), &DARK.canvas.cable),
         Hit::Cable(0)
     );
     assert_eq!(
-        scene.hit_at_scale(point, radius, 0.1, crate::Steps::default()),
+        scene.hit_at_scale(point, radius, 0.1, crate::Steps::default(), &DARK.canvas.cable),
         Hit::Nothing
     );
 }

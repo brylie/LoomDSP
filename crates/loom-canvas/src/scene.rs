@@ -1130,7 +1130,7 @@ impl Scene {
     /// over tiles, because they sit on the tile edges. Tiles drawn later win
     /// over earlier ones.
     pub fn hit(&self, point: Point, port_radius: f32) -> Hit {
-        self.hit_at_scale(point, port_radius, 1.0, crate::Steps::default())
+        self.hit_at_scale(point, port_radius, 1.0, crate::Steps::default(), &DARK.canvas.cable)
     }
 
     /// Hit-tests at the current number of physical pixels per world unit,
@@ -1138,7 +1138,14 @@ impl Scene {
     /// step draws no control, so its panel takes no control's press and
     /// moves the tile; its port rows stay targets at every step
     /// (visual-system.md, Jacks; panels.md, Level of detail).
-    pub(crate) fn hit_at_scale(&self, point: Point, port_radius: f32, px_per_world: f32, steps: crate::Steps) -> Hit {
+    pub(crate) fn hit_at_scale(
+        &self,
+        point: Point,
+        port_radius: f32,
+        px_per_world: f32,
+        steps: crate::Steps,
+        widths: &loom_style::Cable,
+    ) -> Hit {
         // Badges sit beside their own port. The pill as drawn wins over its
         // own tile's ports, so a click on it never starts a cable, though
         // an inside badge lies over the row of the output above. Its grown
@@ -1245,16 +1252,17 @@ impl Scene {
         }
         // Cables last, with a tighter tolerance than ports: they are thin,
         // and empty canvas near a cable should still start a selection box.
-        if let Some(index) = self.cable_at(point, port_radius * 0.5, px_per_world) {
+        if let Some(index) = self.cable_at(point, port_radius * 0.5, px_per_world, widths) {
             return Hit::Cable(index);
         }
         Hit::Nothing
     }
 
-    /// The topmost cable within `tolerance` of a world point.
-    fn cable_at(&self, point: Point, tolerance: f32, px_per_world: f32) -> Option<usize> {
+    /// The topmost cable within `tolerance` of a world point, or of its
+    /// stroke at `widths`, as drawn.
+    fn cable_at(&self, point: Point, tolerance: f32, px_per_world: f32, widths: &loom_style::Cable) -> Option<usize> {
         self.cables.iter().enumerate().rev().find_map(|(index, cable)| {
-            let width = crate::gpu::CABLE_WIDTH.max(crate::gpu::CABLE_MIN_PX / px_per_world);
+            let width = widths.width.max(widths.min / px_per_world);
             let tolerance = tolerance.max(width * cable.width.scale() * 0.5);
             let t2 = tolerance * tolerance;
             let from = self.port_position(PortRef {

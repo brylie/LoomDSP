@@ -304,3 +304,12 @@ fn a_level_places_its_port_tiles_and_slots_by_flow() {
         assert_eq!(app.session.positions.get(&part.0), Some(&(m.position.x, m.position.y)));
     }
 }
+
+/// The library places a dropped module's port tiles on the canvas's grid,
+/// with the canvas's tile width: `loom-patch` repeats the two constants,
+/// since it builds for the web, and they must stay equal.
+#[test]
+fn the_library_grid_is_the_canvas_grid() {
+    assert_eq!(loom_patch::library::GRID, loom_canvas::GRID);
+    assert_eq!(loom_patch::library::TILE_WIDTH, loom_canvas::TILE_WIDTH);
+}

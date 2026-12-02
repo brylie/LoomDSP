@@ -13,12 +13,6 @@ use loom_ui::paint::{
 };
 use loom_ui_core::{Color, Point, Rect, Size};
 
-/// Cable width, in world units. Read from the one definition, as the tile's
-/// geometry is, since a press on a cable is hit-tested with it.
-pub(crate) const CABLE_WIDTH: f32 = loom_style::DARK.canvas.cable.width;
-/// Thinnest a cable is drawn, in physical pixels.
-pub(crate) const CABLE_MIN_PX: f32 = loom_style::DARK.canvas.cable.min;
-
 /// The boxes of a jack at `centre` (visual-system.md, How a jack is drawn):
 /// its shape's box at its outside size, stroke included, with a border in
 /// `colour`, filled in it when `patched`; and Phase's hand, in the jack's
@@ -81,13 +75,15 @@ pub struct Cable {
 }
 
 impl Cable {
-    /// A cable between two world points.
-    pub fn new(from: Point, to: Point, colour_from: Color, colour_to: Color, dashed: bool) -> Self {
+    /// A cable between two world points, `style`'s width at 100% zoom and
+    /// never thinner on screen than its least (`canvas.cable`).
+    pub fn new(from: Point, to: Point, colour_from: Color, colour_to: Color, dashed: bool, style: &Style) -> Self {
+        let cable = &style.canvas.cable;
         Self {
             ends: [from.x, from.y, to.x, to.y],
             colour_from: packed(colour_from),
             colour_to: packed(colour_to),
-            params: [CABLE_WIDTH, if dashed { 1.0 } else { 0.0 }, CABLE_MIN_PX, 0.0],
+            params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 0.0],
         }
     }
 
@@ -100,7 +96,7 @@ impl Cable {
     /// An installed cable uses the same stroke in the scene and when focused.
     pub(crate) fn installed(from: Point, to: Point, cable: &crate::CableView, style: &Style) -> Self {
         let (from_colour, to_colour) = (style.signal(cable.signal_from), style.signal(cable.signal_to));
-        let mut line = Self::new(from, to, from_colour, to_colour, cable.delayed);
+        let mut line = Self::new(from, to, from_colour, to_colour, cable.delayed, style);
         line.params[0] *= cable.width.scale();
         line.params[2] *= cable.width.scale();
         line
@@ -108,7 +104,7 @@ impl Cable {
 
     /// Draws the cable at a third of the usual width: a modulation line.
     pub fn thin(mut self) -> Self {
-        self.params[0] = CABLE_WIDTH / 3.0;
+        self.params[0] /= 3.0;
         self
     }
 

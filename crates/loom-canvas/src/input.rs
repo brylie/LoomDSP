@@ -482,6 +482,7 @@ impl<'a> CanvasModel<'a> {
             state.hit_radius(),
             state.camera.zoom * self.display_scale,
             self.steps(state),
+            &self.style.canvas.cable,
         )
     }
 

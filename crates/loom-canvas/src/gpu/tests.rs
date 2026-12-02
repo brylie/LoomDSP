@@ -5,7 +5,15 @@ use crate::scene::{CableView, ModuleView, PortView};
 /// limits, so it stays thinner at close and far zoom (#197).
 #[test]
 fn disabled_modulation_line_is_half_width() {
-    let normal = Cable::new(Point::ORIGIN, Point::new(100.0, 0.0), Color::WHITE, Color::WHITE, true).thin();
+    let normal = Cable::new(
+        Point::ORIGIN,
+        Point::new(100.0, 0.0),
+        Color::WHITE,
+        Color::WHITE,
+        true,
+        &loom_style::DARK,
+    )
+    .thin();
     let off = normal.half_width();
     assert_eq!(off.params[0], normal.params[0] * 0.5);
     assert_eq!(off.params[2], normal.params[2] * 0.5);
@@ -269,7 +277,8 @@ fn installed_cable_widths_and_delay_dash_share_the_gpu_instance() {
             delayed: true,
         };
         let installed = Cable::installed(Point::ORIGIN, Point::new(100.0, 0.0), &cable, &loom_style::DARK);
-        assert_eq!(installed.params, [CABLE_WIDTH * scale, 1.0, CABLE_MIN_PX * scale, 0.0]);
+        let widths = loom_style::DARK.canvas.cable;
+        assert_eq!(installed.params, [widths.width * scale, 1.0, widths.min * scale, 0.0]);
         assert_eq!(installed.focused().params[..3], installed.params[..3]);
     }
 }
@@ -653,4 +662,23 @@ fn the_triangles_differ_and_the_errors_mark_is_a_hole() {
             assert_eq!(at(8.0, 7.75), 0, "the mark's centre is empty at {side} px");
         }
     }
+}
+
+/// A cable's width is look: it reads the borrowed style, so a restyled
+/// cable draws at its style's width and its least on screen.
+#[test]
+fn a_cable_takes_its_width_from_the_style() {
+    let mut style = loom_style::DARK;
+    style.canvas.cable.width = 5.0;
+    style.canvas.cable.min = 2.0;
+    let cable = Cable::new(
+        Point::ORIGIN,
+        Point::new(100.0, 0.0),
+        Color::WHITE,
+        Color::WHITE,
+        false,
+        &style,
+    );
+    assert_eq!((cable.params[0], cable.params[2]), (5.0, 2.0));
+    assert_eq!(cable.thin().params[0], 5.0 / 3.0);
 }

@@ -331,9 +331,9 @@ impl CanvasModel<'_> {
                     };
                     let colour = p.signal(port.signal);
                     let cable = if from.output {
-                        Cable::new(start, end, colour, colour, false)
+                        Cable::new(start, end, colour, colour, false, p)
                     } else {
-                        Cable::new(end, start, colour, colour, false)
+                        Cable::new(end, start, colour, colour, false, p)
                     }
                     .focused();
                     overlay.cables.push(cable);
@@ -456,7 +456,7 @@ impl CanvasModel<'_> {
             } else {
                 p.assignment_off()
             };
-            let mut line = Cable::new(start, end, colour, colour, true).thin().focused();
+            let mut line = Cable::new(start, end, colour, colour, true, p).thin().focused();
             if !m.enabled {
                 line = line.half_width();
             }
@@ -515,11 +515,10 @@ impl CanvasModel<'_> {
             let view = self.scene.port(port)?;
             let jack = self.scene.port_position(port)?;
             let far = module.bounds().center_x();
-            Some((
-                p.row_box(view.shape, jack, far, crate::scene::ROW, px),
-                view.shape,
-                jack,
-            ))
+            // The box is layout, from the one definition, as the label it
+            // rings is: the two cannot drift apart under another style.
+            let row_box = loom_style::DARK.row_box(view.shape, jack, far, crate::scene::ROW, px);
+            Some((row_box, view.shape, jack))
         };
         let focused = self.focused_port;
         if let Some(port) = focused
