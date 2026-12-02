@@ -2,3 +2,9 @@
 # Marking them vendored keeps them out of GitHub's language statistics, so
 # the repository shows as Rust (see CONTRIBUTING.md, "Coverage gate").
 .agents/** linguist-vendored
+
+# Files compared byte for byte by tests, on every OS: the token export and
+# the gallery's references (docs/design/visual-system.md, Token export and
+# gallery). LF everywhere, so a Windows checkout holds the same bytes.
+docs/design/style-tokens.json text eol=lf
+crates/loom-app/gallery/*.txt text eol=lf

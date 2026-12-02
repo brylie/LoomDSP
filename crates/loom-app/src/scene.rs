@@ -44,14 +44,10 @@ pub fn signal_role(signal: SignalType) -> SignalRole {
 /// The jack shape of a signal type (ADR-0052, rule 2): Audio a circle,
 /// Modulation a diamond, Pitch a pill, Gate a square, and Phase a ring with
 /// a hand, so each type differs by shape as well as colour (NFR-UX-03).
+/// The style definition holds the map (`SignalRole::jack`), so the token
+/// export reports it.
 pub(crate) fn signal_shape(signal: SignalType) -> PortShape {
-    match signal {
-        SignalType::Audio => PortShape::Circle,
-        SignalType::Modulation => PortShape::Diamond,
-        SignalType::Pitch => PortShape::Pill,
-        SignalType::Gate => PortShape::Square,
-        SignalType::Phase => PortShape::PhaseRing,
-    }
+    signal_role(signal).jack()
 }
 
 /// A signal role's word, as a port's name and hover text say it.

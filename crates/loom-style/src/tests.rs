@@ -122,13 +122,38 @@ fn dependencies(crate_dir: &str) -> Vec<String> {
     dependencies_in(&std::fs::read_to_string(&path).expect("a Cargo.toml"))
 }
 
+/// A manifest with its `[dev-dependencies]` table left out: what reaches a
+/// user and the web build.
+fn without_dev_dependencies(manifest: &str) -> String {
+    let mut out = String::new();
+    let mut dev = false;
+    for line in manifest.lines() {
+        if line.trim_start().starts_with('[') {
+            dev = line.contains("dev-dependencies");
+        }
+        if !dev {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
 /// `loom-style` depends on `loom-ui-core` alone, so it builds for the web,
-/// and the canvas and the app read it. That `loom-ui` does not depend on it
-/// is checked in `loom-ui`'s own purity test, which a change to `loom-ui`'s
-/// manifest runs (ADR-0051).
+/// and the canvas and the app read it. Its tests may read JSON
+/// (`serde_json`, a dev-dependency, which reaches no user). That `loom-ui`
+/// does not depend on it is checked in `loom-ui`'s own purity test, which a
+/// change to `loom-ui`'s manifest runs (ADR-0051).
 #[test]
 fn the_definition_depends_on_loom_ui_core_alone() {
-    assert_eq!(dependencies("loom-style"), ["loom-ui-core"]);
+    let manifest = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"))
+        .expect("a Cargo.toml");
+    assert_eq!(dependencies_in(&without_dev_dependencies(&manifest)), ["loom-ui-core"]);
+    assert_eq!(
+        dependencies("loom-style"),
+        ["loom-ui-core", "serde_json"],
+        "serde_json for the tests only"
+    );
     assert!(!dependencies("loom-ui-core").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-canvas").iter().any(|d| d == "loom-style"));
     assert!(dependencies("loom-app").iter().any(|d| d == "loom-style"));

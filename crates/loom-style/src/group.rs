@@ -145,6 +145,11 @@ impl std::fmt::Display for Path {
 /// The function [`Group::visit_in`] calls once for each token.
 pub type Visitor<'a> = dyn FnMut(&Path, Kind, Value) + 'a;
 
+/// The function [`Group::describe_in`] calls once for each field, a
+/// token's or a group's, with its doc comment's lines, each ending in a
+/// newline.
+pub type Describer<'a> = dyn FnMut(&Path, &'static str) + 'a;
+
 /// A group of tokens: a struct [`group!`](crate::group!) wrote.
 pub trait Group {
     /// How many tokens the group holds, list items and nested groups'
@@ -155,6 +160,11 @@ pub trait Group {
     /// Calls `visit` once for every token in the group, each with its path
     /// under `path`.
     fn visit_in(&self, path: &mut Path, visit: &mut Visitor<'_>);
+
+    /// Calls `describe` once for every field of the group, and of each
+    /// group inside it, with its path under `path` and its doc comment: the
+    /// token export's descriptions. A list's items share their field's.
+    fn describe_in(&self, path: &mut Path, describe: &mut Describer<'_>);
 }
 
 /// The Rust type of a field, from its kind.
@@ -242,16 +252,35 @@ macro_rules! token_visit {
     };
 }
 
+/// Describes one field's insides, from its kind: a group's fields, or
+/// each group in a list.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! token_describe {
+    (($group:ty), $value:expr, $path:ident, $describe:ident) => {
+        $crate::Group::describe_in(&$value, $path, $describe)
+    };
+    ([$kind:tt ; $n:literal], $value:expr, $path:ident, $describe:ident) => {
+        for (index, item) in $value.iter().enumerate() {
+            $path.push_index(index);
+            $crate::token_describe!($kind, *item, $path, $describe);
+            $path.pop();
+        }
+    };
+    ($kind:ident, $value:expr, $path:ident, $describe:ident) => {};
+}
+
 /// Writes a group's struct and its [`Group`] impl from one list of fields,
 /// each `name: Kind` (see the module's table). Doc comments on the struct
-/// and each field are kept.
+/// and each field are kept, and each field's is handed to
+/// [`Group::describe_in`] too, so a field takes only doc comments.
 #[macro_export]
 macro_rules! group {
     (
         $(#[$meta:meta])*
         pub struct $name:ident {
             $(
-                $(#[$field_meta:meta])*
+                $(#[doc = $doc:literal])*
                 $field:ident : $kind:tt
             ),* $(,)?
         }
@@ -260,7 +289,7 @@ macro_rules! group {
         #[derive(Debug, Clone, PartialEq)]
         pub struct $name {
             $(
-                $(#[$field_meta])*
+                $(#[doc = $doc])*
                 pub $field: $crate::token_type!($kind),
             )*
         }
@@ -273,6 +302,16 @@ macro_rules! group {
                 $(
                     path.push(stringify!($field));
                     $crate::token_visit!($kind, self.$field, path, visit);
+                    path.pop();
+                )*
+            }
+
+            #[allow(unused_variables)]
+            fn describe_in(&self, path: &mut $crate::Path, describe: &mut $crate::Describer<'_>) {
+                $(
+                    path.push(stringify!($field));
+                    describe(path, concat!($($doc, "\n"),*));
+                    $crate::token_describe!($kind, self.$field, path, describe);
                     path.pop();
                 )*
             }

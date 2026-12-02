@@ -27,6 +27,31 @@ pub enum SignalRole {
 impl SignalRole {
     /// Every role, in the role table's order.
     pub const ALL: [Self; 5] = [Self::Audio, Self::Modulation, Self::Pitch, Self::Gate, Self::Phase];
+
+    /// The jack shape of the role (ADR-0052, rule 2): Audio a circle,
+    /// Modulation a diamond, Pitch a pill, Gate a square, and Phase a ring
+    /// with a hand, so each type differs by shape as well as colour
+    /// (NFR-UX-03).
+    pub const fn jack(self) -> crate::JackShape {
+        match self {
+            Self::Audio => crate::JackShape::Circle,
+            Self::Modulation => crate::JackShape::Diamond,
+            Self::Pitch => crate::JackShape::Pill,
+            Self::Gate => crate::JackShape::Square,
+            Self::Phase => crate::JackShape::PhaseRing,
+        }
+    }
+
+    /// The role's name, as the role table and the token paths say it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Audio => "audio",
+            Self::Modulation => "modulation",
+            Self::Pitch => "pitch",
+            Self::Gate => "gate",
+            Self::Phase => "phase",
+        }
+    }
 }
 
 /// A meter's zone, chosen by the meter from its level (panels.md, Meter

@@ -2168,6 +2168,7 @@ name = "loom-style"
 version = "0.1.0"
 dependencies = [
  "loom-ui-core",
+ "serde_json",
 ]
 
 [[package]]
