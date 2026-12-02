@@ -35,6 +35,15 @@ pub const PORT_ROW: f32 = 26.0;
 pub const HANDLE_TARGET: f32 = 24.0;
 /// The room between a jack and its activity ring, where it is smallest.
 pub const RING_GAP: f32 = 2.0;
+/// A response curve face's smallest size, width and height
+/// (module-faces.md, A face on a tile).
+pub const FACE_RESPONSE_CURVE: (f32, f32) = (120.0, 48.0);
+/// A number line face's smallest size, width and height.
+pub const FACE_NUMBER_LINE: (f32, f32) = (120.0, 32.0);
+/// A phase ring face's smallest size across, with one ring.
+pub const FACE_PHASE_RING_ONE: f32 = 48.0;
+/// A phase ring face's smallest size across, with two rings.
+pub const FACE_PHASE_RING_TWO: f32 = 72.0;
 /// The circle jack, across its outside edge.
 pub const JACK_CIRCLE: f32 = 12.0;
 /// The diamond jack, tip to tip.
@@ -475,6 +484,45 @@ pub fn ring_gap(style: &Style) -> Vec<String> {
     }
 }
 
+/// A face handle's pointer target at least [`HANDLE_TARGET`] across. Returns
+/// what breaks it.
+pub fn handle_target(style: &Style) -> Vec<String> {
+    let target = style.faces.handle.target;
+    if target < HANDLE_TARGET {
+        vec![format!("faces.handle.target: {target} px")]
+    } else {
+        Vec::new()
+    }
+}
+
+/// Each face kind's smallest size at least its floor, so no restyle lets a
+/// face draw a picture too small to read. Returns what breaks it.
+pub fn face_size(style: &Style) -> Vec<String> {
+    let min = &style.faces.min;
+    let mut broken = Vec::new();
+    for (name, size, floor) in [
+        (
+            "faces.min.response_curve.0",
+            min.response_curve[0],
+            FACE_RESPONSE_CURVE.0,
+        ),
+        (
+            "faces.min.response_curve.1",
+            min.response_curve[1],
+            FACE_RESPONSE_CURVE.1,
+        ),
+        ("faces.min.number_line.0", min.number_line[0], FACE_NUMBER_LINE.0),
+        ("faces.min.number_line.1", min.number_line[1], FACE_NUMBER_LINE.1),
+        ("faces.min.phase_ring_one", min.phase_ring_one, FACE_PHASE_RING_ONE),
+        ("faces.min.phase_ring_two", min.phase_ring_two, FACE_PHASE_RING_TWO),
+    ] {
+        if size < floor {
+            broken.push(format!("{name}: {size} px, under {floor}"));
+        }
+    }
+    broken
+}
+
 /// Every token of kind Stroke, a line that is a mark, at least
 /// [`MARK_WIDTH`] wide. Returns what breaks it.
 pub fn mark_width(style: &Style) -> Vec<String> {
@@ -502,6 +550,8 @@ pub fn check(style: &Style) -> Vec<String> {
         ring_gap(style),
         mark_width(style),
         port_row(style),
+        handle_target(style),
+        face_size(style),
     ]
     .concat()
 }

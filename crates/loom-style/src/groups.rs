@@ -16,13 +16,13 @@ mod type_scale;
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
     Badge, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map, ModulationLines,
-    Ring, RowHover, SelectPopup, Selection, Tile, TypedField,
+    Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
 };
 pub use chrome::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Panels, Radii, Radio, Scroll, Select, Shadow, Slider,
     Space, Stats, Toolbar, Window,
 };
-pub use faces::Faces;
+pub use faces::{CutoffLine, FaceCurve, FaceHandle, FaceMinimums, FaceWell, Faces};
 pub use icons::Icons;
 pub use roles::Roles;
 pub use surfaces::Surfaces;

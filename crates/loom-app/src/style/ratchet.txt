@@ -17,6 +17,3 @@
 # deletes this list once it is empty.
 #
 # Each line: <issue> <path> <count>
-
-## #946: the faces, which draw on the scope trace's segments
-946 crates/loom-canvas/src/trace.rs 5

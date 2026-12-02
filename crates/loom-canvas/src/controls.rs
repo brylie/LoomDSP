@@ -931,11 +931,11 @@ fn preview_line<'a>(
             plot.y + inset + (plot.height - 2.0 * inset) * (1.0 - y.clamp(0.0, 1.0)),
         )
     };
-    let width = style.canvas.controls.preview_line;
+    let (width, min_px) = (style.canvas.controls.preview_line, style.canvas.trace.min_px);
     samples
         .windows(2)
         .enumerate()
-        .map(move |(i, pair)| Segment::with_width(at(i, pair[0]), at(i + 1, pair[1]), colour, plot, width))
+        .map(move |(i, pair)| Segment::with_width(at(i, pair[0]), at(i + 1, pair[1]), colour, plot, width, min_px))
 }
 
 /// The live value dot: on the range arc, at the knob angle of `position`.

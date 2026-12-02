@@ -19,16 +19,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// skipped.
 pub const MAX_POINTS: usize = 1024;
 
-/// Line width of a trace, in world units.
-const TRACE_WIDTH: f32 = 1.2;
-/// Thinnest a trace is drawn, in physical pixels.
-const TRACE_MIN_PX: f32 = 1.0;
-/// How far the trace area sits inside the scope widget's rectangle.
-const INSET: f32 = 2.0;
-/// Width of a lighter second line, in world units.
-const PEAK_WIDTH: f32 = 0.8;
-/// How bright an XY scope's oldest point is, from 0 to 1.
-const XY_FADEST: f32 = 0.15;
+/// How far the trace area sits inside the scope widget's rectangle. Layout,
+/// read from the definition at compile time, because the app places each
+/// display's points by the area (`canvas.trace.inset`).
+const INSET: f32 = loom_style::DARK.canvas.trace.inset;
 /// How far a level history's column reaches over the next one, in world units.
 const SEAM: f32 = 0.6;
 /// Where a spectrum's faint grid lines sit: 100 Hz, 1 kHz, and 10 kHz, on its
@@ -126,19 +120,28 @@ pub struct Segment {
 }
 
 impl Segment {
-    fn new(from: Point, to: Point, colour: Color, clip: Rect) -> Self {
-        Self::with_width(from, to, colour, clip, TRACE_WIDTH)
+    /// A piece of a trace, at the style's trace width.
+    fn new(from: Point, to: Point, colour: Color, clip: Rect, style: &loom_style::Style) -> Self {
+        Self::with_width(
+            from,
+            to,
+            colour,
+            clip,
+            style.canvas.trace.width,
+            style.canvas.trace.min_px,
+        )
     }
 
-    /// A piece `width` world units wide, never thinner than one physical
-    /// pixel. Result previews use it for their curves, so a preview is one
-    /// anti-aliased line with round joins at every zoom (#455).
-    pub(crate) fn with_width(from: Point, to: Point, colour: Color, clip: Rect, width: f32) -> Self {
+    /// A piece `width` world units wide, never thinner than `min_px`
+    /// physical pixels, the style's `canvas.trace.min_px`. Result previews and faces use it for
+    /// their curves, so a curve is one anti-aliased line with round joins
+    /// at every zoom (#455).
+    pub(crate) fn with_width(from: Point, to: Point, colour: Color, clip: Rect, width: f32, min_px: f32) -> Self {
         Self {
             ends: [from.x, from.y, to.x, to.y],
             colour: packed(colour),
             clip: [clip.x, clip.y, clip.width, clip.height],
-            params: [width, TRACE_MIN_PX, 0.0, 0.0],
+            params: [width, min_px, 0.0, 0.0],
         }
     }
 
@@ -245,10 +248,10 @@ impl TraceGeometry {
                 // The lighter line: a level history's peak, or a spectrum's hold.
                 let second_line = || {
                     let colour = style.trace_bright();
-                    trace
-                        .second
-                        .windows(2)
-                        .map(move |pair| Segment::with_width(at(pair[0]), at(pair[1]), colour, area, PEAK_WIDTH))
+                    trace.second.windows(2).map(move |pair| {
+                        let (width, min_px) = (style.canvas.trace.peak_width, style.canvas.trace.min_px);
+                        Segment::with_width(at(pair[0]), at(pair[1]), colour, area, width, min_px)
+                    })
                 };
                 if trace.invalid {
                     let centre = area.center();
@@ -256,7 +259,7 @@ impl TraceGeometry {
                     for dy in [arm, -arm] {
                         let from = Point::new(centre.x - arm, centre.y - dy);
                         let to = Point::new(centre.x + arm, centre.y + dy);
-                        segments.push(Segment::new(from, to, style.surfaces.text, area));
+                        segments.push(Segment::new(from, to, style.surfaces.text, area, style));
                     }
                 } else if widget.kind == WidgetViewKind::LevelHistory {
                     // One flat column per point, because a capsule has a
@@ -285,19 +288,20 @@ impl TraceGeometry {
                     // Older points fade, so the newest part is brightest. The
                     // app sends one point at the Reduced step, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
-                        segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area));
+                        segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area, style));
                     }
                     let last = trace.points.len().saturating_sub(2).max(1) as f32;
                     segments.extend(trace.points.windows(2).enumerate().map(|(i, pair)| {
-                        let age = XY_FADEST + (1.0 - XY_FADEST) * i as f32 / last;
+                        let fadest = style.canvas.trace.xy_fadest;
+                        let age = fadest + (1.0 - fadest) * i as f32 / last;
                         let colour = style.trace_fade(age);
-                        Segment::new(at(pair[0]), at(pair[1]), colour, area)
+                        Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
                 } else if widget.kind == WidgetViewKind::Spectrum {
                     if full {
                         for x in SPECTRUM_GRID {
                             let (top, bottom) = (at([x, 1.0]), at([x, -1.0]));
-                            segments.push(Segment::new(top, bottom, style.surfaces.tile_edge, area));
+                            segments.push(Segment::new(top, bottom, style.surfaces.tile_edge, area, style));
                         }
                         segments.extend(second_line());
                     }
@@ -305,18 +309,18 @@ impl TraceGeometry {
                         trace
                             .points
                             .windows(2)
-                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area)),
+                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area, style)),
                     );
                 } else if full {
                     segments.extend(
                         trace
                             .points
                             .windows(2)
-                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area)),
+                            .map(|pair| Segment::new(at(pair[0]), at(pair[1]), style.roles.light_on, area, style)),
                     );
                 } else if trace.level > 0.0 {
                     let colour = style.light(trace.level.clamp(0.0, 1.0));
-                    segments.push(Segment::new(at([0.0, 0.0]), at([1.0, 0.0]), colour, area));
+                    segments.push(Segment::new(at([0.0, 0.0]), at([1.0, 0.0]), colour, area, style));
                 }
             }
         }
