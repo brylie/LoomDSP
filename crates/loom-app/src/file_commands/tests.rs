@@ -41,7 +41,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         draft: loom_canvas::TypedDraft::new("1".to_string(), |_| Ok(())),
     });
     app.focus = Some(crate::patch_info::tags_part());
-    app.session.lights.insert((added.0, 0), 1.0);
+    app.session.lights.insert((added.0, 0, 0), 1.0);
     app.session.run_driven = true;
     app.session.meter_levels.insert(ProbeId(99), live::Level::default());
     app.session.clip_holds.reset((added.0, 0));
@@ -215,6 +215,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         live_step: _,
         meter_levels,
         clip_holds,
+        count_resets,
+        line_lasts,
+        // A step boundary, as for the live dots.
+        line_step: _,
         traces,
         face_traces,
         carrying,
@@ -258,6 +262,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(!run_driven);
     assert!(meter_levels.is_empty());
     assert_eq!(clip_holds.resets((added.0, 0)), 0);
+    assert!(count_resets.is_empty() && line_lasts.is_empty());
     assert!(traces.get(added.0, 0).is_none());
     assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());

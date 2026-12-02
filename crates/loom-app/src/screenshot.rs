@@ -345,6 +345,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
         &crate::clip::ClipHolds::default(),
         shown.dragging,
         None,
+        &crate::faces::FaceReadings::default(),
     );
     let physical = physical_size(logical, options.scale)?;
     let selection = shown.selected.into_iter().collect();

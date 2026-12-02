@@ -283,6 +283,11 @@ pub struct ModuleRows {
     /// clip** button: a display takes no keyboard focus (panels.md, Meter
     /// widget).
     pub resets_clip: bool,
+    /// True for a module whose face counts events, Divide's, which shows a
+    /// **Reset counts** button: a Tab stop that Enter and Space press, the
+    /// keyboard's way to the face's double-click (module-faces.md, Divide
+    /// near zero).
+    pub resets_counts: bool,
     /// The **Add modulation…** button and its chooser, when a parameter
     /// takes a new assignment.
     pub add: Option<chooser::AddModulation>,
@@ -1306,6 +1311,14 @@ impl App {
                 .widgets
                 .iter()
                 .any(|w| w.kind == WidgetKind::Meter && d.meter_display(w).is_none()),
+            resets_counts: d.panel.widgets.iter().any(|w| {
+                matches!(
+                    w.face_spec().map(|face| face.draws),
+                    Some(loom_core::FaceDraw::NumberLine {
+                        form: loom_core::LineForm::Quotient { .. }
+                    })
+                )
+            }),
             ports: d
                 .inputs
                 .iter()

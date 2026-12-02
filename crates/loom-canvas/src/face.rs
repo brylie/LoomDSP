@@ -13,6 +13,8 @@
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
 
+pub mod number_line;
+
 use crate::trace::Segment;
 use loom_style::{DARK, Style};
 use loom_ui::paint::Shape;
@@ -42,11 +44,34 @@ pub const FOCUS_INSET: f32 = DARK.faces.focus_inset;
 /// spoken line as text.
 pub const MIN_SIZE: [f32; 2] = DARK.faces.min.response_curve;
 
+/// Which archetype a face draws (module-faces.md, the archetypes table).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Archetype {
+    /// Magnitude on a log-frequency axis.
+    #[default]
+    ResponseCurve,
+    /// An axis in the ports' units, or two rulers.
+    NumberLine,
+}
+
+impl Archetype {
+    /// Its smallest size at 100% zoom, under which it shows its spoken line
+    /// as text: layout (module-faces.md, A face on a tile).
+    pub const fn min_size(self) -> [f32; 2] {
+        match self {
+            Self::ResponseCurve => MIN_SIZE,
+            Self::NumberLine => DARK.faces.min.number_line,
+        }
+    }
+}
+
 /// The part of a face a widget is: plain data the app fills from the
 /// descriptor's `FaceSpec` in `loom-core`, so the canvas does not
 /// depend on the engine.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FaceView {
+    /// Which archetype it draws.
+    pub archetype: Archetype,
     /// Width in panel grid units.
     pub width: u8,
     /// Height in panel grid units.
@@ -118,6 +143,9 @@ pub struct FaceValue {
     /// size drops them from the end, never the first (module-faces.md, A
     /// face on a tile).
     pub parts: Vec<String>,
+    /// A number line's still picture: its rulers, ticks, zone, guard line,
+    /// and notes. `None` on every other archetype.
+    pub number_line: Option<number_line::LinePicture>,
 }
 
 /// One response curve.
@@ -165,7 +193,19 @@ pub struct FaceLayout {
 
 impl FaceLayout {
     /// The layout of a face in `rect`.
-    pub fn new(rect: Rect, readout_rows: u8) -> Self {
+    pub fn new(rect: Rect, face: &FaceView) -> Self {
+        Self::sized(rect, face.readout_rows, face.archetype.min_size())
+    }
+
+    /// The layout of a response curve with `readout_rows` rows of readouts
+    /// in `rect`.
+    pub fn curve(rect: Rect, readout_rows: u8) -> Self {
+        Self::sized(rect, readout_rows, MIN_SIZE)
+    }
+
+    /// The layout in `rect` of a face with `readout_rows` rows of readouts
+    /// and a smallest size of `min`.
+    fn sized(rect: Rect, readout_rows: u8, min: [f32; 2]) -> Self {
         let row = f32::from(readout_rows) * READOUT_ROW;
         let plot = Rect::new(
             Point::new(rect.x + HANDLE_MARGIN, rect.y + HANDLE_MARGIN),
@@ -184,7 +224,7 @@ impl FaceLayout {
             area: rect,
             plot,
             readouts,
-            fits: rect.width >= MIN_SIZE[0] && rect.height >= MIN_SIZE[1],
+            fits: rect.width >= min[0] && rect.height >= min[1],
         }
     }
 
@@ -448,7 +488,7 @@ pub(crate) fn build(
     shapes: &mut Vec<Shape>,
     lines: &mut Vec<Segment>,
 ) {
-    let layout = FaceLayout::new(rect, face.readout_rows);
+    let layout = FaceLayout::new(rect, face);
     shapes.push(Shape::new(
         rect,
         style.faces.well.radius,
@@ -459,6 +499,10 @@ pub(crate) fn build(
     let Some(value) = value.filter(|_| layout.fits) else {
         return;
     };
+    if let Some(picture) = &value.number_line {
+        number_line::build(&layout, picture, &value.handles, full, style, shapes);
+        return;
+    }
     let plot = layout.plot;
     let bands = if full { bands } else { &[] };
     for &[low, high] in bands {

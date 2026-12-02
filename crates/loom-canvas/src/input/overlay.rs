@@ -18,14 +18,27 @@ impl CanvasModel<'_> {
         let focused = state.focus.control();
         let ports = [Self::hovered_port(state), self.focused_port];
         for module in self.scene.modules() {
-            if self.steps(state).of(module.id) != Detail::Full {
+            let step = self.steps(state).of(module.id);
+            if step == Detail::HeaderAndJacks {
                 continue;
             }
+            let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
                 let Some((_, layout, value)) = self.face_parts(module.id, widget) else {
                     continue;
                 };
                 if !layout.fits {
+                    continue;
+                }
+                // A number line's dots and arrows: at the Reduced step,
+                // only the output's dot (rule 7).
+                if let (Some(picture), Some(values)) = (&value.number_line, self.values) {
+                    let marks = values.line_live(module.id, widget).map_or(&[][..], |live| &live.marks);
+                    overlay.shapes.extend(crate::face::number_line::marks(
+                        &layout, picture, marks, full, self.style,
+                    ));
+                }
+                if !full {
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));

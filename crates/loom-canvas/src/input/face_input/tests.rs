@@ -39,6 +39,7 @@ fn handle(along: usize, across: Option<usize>) -> HandleView {
 /// A filter-like tile: a face with `handles` over knobs 1, 2, and 3.
 fn face_module(handles: Vec<HandleView>) -> ModuleView {
     let face = FaceView {
+        archetype: crate::face::Archetype::ResponseCurve,
         width: 9,
         height: 6,
         handles,
@@ -327,7 +328,7 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let centre = layout.handle_centre(MIDDLE);
     let mut state = CanvasInput::default();
     let now = Instant::now();
@@ -451,7 +452,7 @@ fn a_click_then_an_arrow_moves_a_lone_handle() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
     let now = Instant::now();
@@ -503,7 +504,7 @@ fn a_double_click_is_two_presses_on_one_handle() {
     let values = values(&places);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let now = Instant::now();
     let press = |state: &mut CanvasInput, place: HandlePlace| {
@@ -552,7 +553,7 @@ fn a_handle_at_reduced_takes_no_press() {
     let none = BTreeSet::new();
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
     let centre = layout.handle_centre(MIDDLE);
     let mut state = CanvasInput::default();
     assert!(matches!(canvas.hit(&state, centre), Hit::Handle { .. }), "at Full");
@@ -621,7 +622,7 @@ fn a_press_on_a_handle_shows_no_ring() {
     let selected = BTreeSet::from([1]);
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let layout = crate::face::FaceLayout::new(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
     let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
     let now = Instant::now();

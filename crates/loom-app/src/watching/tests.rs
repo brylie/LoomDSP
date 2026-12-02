@@ -235,7 +235,7 @@ fn level_light(app: &crate::App, env: u32) -> crate::lights::Light {
         .node(loom_core::ModuleId(env))
         .unwrap()
         .descriptor;
-    (env, d.panel.widgets.iter().position(|w| w.binds("level")).unwrap())
+    (env, d.panel.widgets.iter().position(|w| w.binds("level")).unwrap(), 0)
 }
 
 /// Takes and applies what the threads send, as the app does, until `light`
@@ -600,7 +600,7 @@ fn every_engine_reading_from_a_replaced_engine_is_dropped() {
                 ledgers.monitor.clone(),
                 Message::Telemetry(crate::monitor::Update::default()),
             ),
-            (ledgers.lights.clone(), Message::Lights(vec![((1, 0), 1.0)].into())),
+            (ledgers.lights.clone(), Message::Lights(vec![((1, 0, 0), 1.0)].into())),
             (ledgers.audio.clone(), Message::Audio(stats)),
             (ledgers.input.clone(), Message::InputAudio(input)),
         ]

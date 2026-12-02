@@ -1,0 +1,406 @@
+//! The number line face (module-faces.md, the number line; G22 to G26): an
+//! axis in the ports' units, or two rulers, with dots for the inputs and
+//! the output, arrows for adding, and brackets for limits.
+//!
+//! The app gives what it shows as plain data, as for every face: the still
+//! picture ([`LinePicture`], on change) and the live marks ([`LineMark`],
+//! from probes). The canvas draws the picture in the control buffer and
+//! the marks in the overlay, so a moving dot rebuilds no tile.
+//!
+//! Places along a ruler run from 0 at its left end to 1 at its right. A
+//! value past an end sits at that end with an arrow pointing out (G23).
+
+use super::{FaceLayout, HandlePlace};
+use loom_style::{DARK, SignalRole, Style};
+use loom_ui::paint::Shape;
+use loom_ui_core::{Color, Point, Rect, Size};
+
+/// The height of a single axis in the plot, from its bottom: layout, so a
+/// handle sits on it.
+pub const LEVEL_ONE: f32 = DARK.faces.line.level_one;
+/// The heights of two rulers, input above and output below (G26).
+pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
+/// A tick's length below its ruler: layout, since its label sits under it.
+pub const TICK: f32 = DARK.faces.line.tick;
+
+/// The still part of a number line, from the parameters and the patch:
+/// built on change, never per frame.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LinePicture {
+    /// Each ruler, top to bottom: one axis, or two rulers (G26).
+    pub rulers: Vec<RulerView>,
+    /// Phase Wrap and Fold's 0 to 1 zone, as places on the first ruler
+    /// (G22).
+    pub zone: Option<[f32; 2]>,
+    /// Divide's guard line at zero, as a place on the first ruler (G25).
+    pub zero: Option<f32>,
+    /// True when the handles are limits, drawn as brackets (Clamp, G25).
+    pub brackets: bool,
+    /// True when the output's dot is the handle, as on a constant: at the
+    /// Full step the handle shows it, so the live dot is not drawn over it.
+    pub dot_is_handle: bool,
+}
+
+/// What a number line shows live: its marks, and lines of text under its
+/// rulers, such as Divide's counts, in tabular figures.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LineLive {
+    /// Its dots, arrows, and links.
+    pub marks: Vec<LineMark>,
+    /// Its notes, one per line.
+    pub notes: Vec<String>,
+}
+
+/// One ruler: its ticks.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RulerView {
+    /// Its ticks, left to right.
+    pub ticks: Vec<Tick>,
+}
+
+/// A tick on a ruler, and its label, which may be empty.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Tick {
+    /// Its place, from 0 to 1.
+    pub at: f32,
+    /// Its label: the value in its ruler's unit, such as "0" or "1 kHz".
+    pub label: String,
+}
+
+/// A live mark on a number line: a dot, an arrow, or the line from an
+/// input's dot to the output's on two rulers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LineMark {
+    /// The ruler it is on, from the top.
+    pub ruler: u8,
+    /// What it is.
+    pub kind: MarkKind,
+    /// Its place, or its head's, from 0 to 1.
+    pub at: f32,
+    /// Set when the value is past an end of the ruler: the mark sits at
+    /// that end with an arrow pointing out (G23).
+    pub past: Option<End>,
+    /// The signal it shows, for its colour.
+    pub role: SignalRole,
+    /// True for a second input of one role, drawn in its tint and dashed,
+    /// so A and B differ by line, never by hue (G24).
+    pub second: bool,
+    /// True for the output's dot: the face's main mark, the one it draws at
+    /// the Reduced step (rule 7).
+    pub main: bool,
+}
+
+/// What a live mark is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MarkKind {
+    /// A dot at its place.
+    Dot,
+    /// An arrow from `from` to its place: adding is walking.
+    Arrow {
+        /// Where its tail is.
+        from: f32,
+    },
+    /// A line from `from` on the first ruler to its place on its own: a
+    /// scaled value's input to its output (G26).
+    Link {
+        /// Where it starts on the first ruler.
+        from: f32,
+    },
+}
+
+/// An end of a ruler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum End {
+    /// The left end.
+    Low,
+    /// The right end.
+    High,
+}
+
+/// A value's place on a ruler from `low` to `high`, clamped to 0 to 1, and
+/// the end it is past, if it is.
+pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
+    let span = high - low;
+    if !value.is_finite() || span == 0.0 {
+        return (0.0, None);
+    }
+    let at = (value - low) / span;
+    if at < 0.0 {
+        (0.0, Some(End::Low))
+    } else if at > 1.0 {
+        (1.0, Some(End::High))
+    } else {
+        (at, None)
+    }
+}
+
+/// The height of ruler `ruler` of `rulers` in the plot, from its bottom (0)
+/// to its top (1): where a handle on it sits.
+pub fn level(ruler: usize, rulers: usize) -> f32 {
+    if rulers > 1 {
+        LEVELS_TWO[ruler.min(1)]
+    } else {
+        LEVEL_ONE
+    }
+}
+
+/// A handle's place on ruler `ruler` of `rulers`, at `at` along it.
+pub fn handle_place(at: f32, ruler: usize, rulers: usize) -> HandlePlace {
+    HandlePlace {
+        x: at,
+        y: level(ruler, rulers),
+        shown: true,
+    }
+}
+
+/// The world point at `at` along ruler `ruler`.
+fn point(layout: &FaceLayout, picture: &LinePicture, ruler: usize, at: f32) -> Point {
+    layout.at(at, level(ruler, picture.rulers.len().max(1)))
+}
+
+/// A line from `from` to `to`, `width` wide, as one turned capsule.
+fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+    let delta = to - from;
+    let length = delta.x.hypot(delta.y) + width;
+    let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
+    Shape::new(
+        Rect::new(
+            Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
+            Size::new(length, width),
+        ),
+        width * 0.5,
+        colour,
+        Color::TRANSPARENT,
+        0.0,
+    )
+    .turned(delta.y.atan2(delta.x))
+}
+
+/// An arrow head at `tip` pointing along `direction` (+1 right, -1 left):
+/// two short arms.
+fn head(tip: Point, direction: f32, style: &Style, colour: Color, shapes: &mut Vec<Shape>) {
+    let arm = style.faces.line.arrow_head;
+    let width = style.faces.line.arrow_width;
+    for side in [-1.0, 1.0] {
+        let back = Point::new(tip.x - direction * arm, tip.y + side * arm);
+        shapes.push(segment(back, tip, width, colour));
+    }
+}
+
+/// The still picture, into the control buffer: the zone, each ruler and
+/// its ticks, the guard line, and the handles (brackets or round). At the
+/// Reduced step (`full` false) only the axis: the main mark is the
+/// output's dot, in the overlay (rule 7).
+pub(crate) fn build(
+    layout: &FaceLayout,
+    picture: &LinePicture,
+    handles: &[HandlePlace],
+    full: bool,
+    style: &Style,
+    shapes: &mut Vec<Shape>,
+) {
+    let plot = layout.plot;
+    let line = &style.faces.line;
+    if let Some([from, to]) = picture.zone.filter(|_| full) {
+        let (left, right) = (layout.at(from, 0.0).x, layout.at(to, 0.0).x);
+        shapes.push(Shape::new(
+            Rect::new(Point::new(left, plot.y), Size::new(right - left, plot.height)),
+            0.0,
+            style.face_zone(),
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    for (index, ruler) in picture.rulers.iter().enumerate() {
+        let (left, right) = (point(layout, picture, index, 0.0), point(layout, picture, index, 1.0));
+        shapes.push(Shape::new(
+            Rect::new(
+                Point::new(left.x, left.y - line.axis_width * 0.5),
+                Size::new(right.x - left.x, line.axis_width),
+            ),
+            0.0,
+            line.axis,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        for tick in ruler.ticks.iter().filter(|_| full) {
+            let at = point(layout, picture, index, tick.at);
+            shapes.push(Shape::new(
+                Rect::new(
+                    Point::new(at.x - line.tick_width * 0.5, at.y),
+                    Size::new(line.tick_width, TICK),
+                ),
+                0.0,
+                style.surfaces.text_dim,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
+    }
+    if let Some(zero) = picture.zero.filter(|_| full) {
+        let x = layout.at(zero, 0.0).x;
+        shapes.push(Shape::new(
+            Rect::new(
+                Point::new(x - line.guard_width * 0.5, plot.y),
+                Size::new(line.guard_width, plot.height),
+            ),
+            0.0,
+            style.roles.warning,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    for place in handles.iter().filter(|place| full && place.shown) {
+        if picture.brackets {
+            bracket(layout, *place, style, shapes);
+        } else {
+            let handle = layout.handle_rect(*place);
+            shapes.push(Shape::new(
+                handle,
+                handle.width * 0.5,
+                style.roles.value,
+                style.canvas.controls.handle_edge,
+                style.canvas.controls.handle_edge_width,
+            ));
+        }
+    }
+}
+
+/// A limit as an orange bracket across the axis (G25): a bar the bracket's
+/// height, and two short arms pointing in, toward the other limit. Which
+/// way is in comes from the place: the left half points right.
+fn bracket(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
+    let line = &style.faces.line;
+    let centre = layout.handle_centre(place);
+    let half = line.bracket * 0.5;
+    let width = line.arrow_width;
+    let inward = if place.x < 0.5 { 1.0 } else { -1.0 };
+    let arm = line.arrow_head;
+    let colour = style.roles.value;
+    shapes.push(segment(
+        Point::new(centre.x, centre.y - half),
+        Point::new(centre.x, centre.y + half),
+        width,
+        colour,
+    ));
+    for y in [centre.y - half, centre.y + half] {
+        shapes.push(segment(
+            Point::new(centre.x, y),
+            Point::new(centre.x + inward * arm, y),
+            width,
+            colour,
+        ));
+    }
+}
+
+/// The live marks, for the overlay: each arrow, link, and dot, and the
+/// arrow at a ruler's end for a value past it. At the Reduced step
+/// (`full` false) only the main mark, the output's dot (rule 7).
+pub(crate) fn marks(
+    layout: &FaceLayout,
+    picture: &LinePicture,
+    marks: &[LineMark],
+    full: bool,
+    style: &Style,
+) -> Vec<Shape> {
+    let line = &style.faces.line;
+    let mut shapes = Vec::new();
+    // Arrows walk just above the axis, so they never hide a dot on it.
+    let lift = line.dot;
+    let shown = |mark: &&LineMark| {
+        if full {
+            !(mark.main && picture.dot_is_handle)
+        } else {
+            mark.main
+        }
+    };
+    for mark in marks.iter().filter(shown) {
+        let ruler = usize::from(mark.ruler);
+        let colour = if mark.second && mark.role == SignalRole::Modulation {
+            style.roles.modulation_text
+        } else {
+            style.signal(mark.role)
+        };
+        let at = point(layout, picture, ruler, mark.at);
+        match mark.kind {
+            MarkKind::Dot => {
+                let dot = line.dot;
+                shapes.push(Shape::new(
+                    Rect::new(Point::new(at.x - dot * 0.5, at.y - dot * 0.5), Size::new(dot, dot)),
+                    dot * 0.5,
+                    colour,
+                    Color::TRANSPARENT,
+                    0.0,
+                ));
+            }
+            MarkKind::Arrow { from } => {
+                let tail = point(layout, picture, ruler, from);
+                let (tail, tip) = (Point::new(tail.x, tail.y - lift), Point::new(at.x, at.y - lift));
+                if mark.second {
+                    dashed(tail, tip, style, colour, &mut shapes);
+                } else {
+                    shapes.push(segment(tail, tip, line.arrow_width, colour));
+                }
+                if (tip.x - tail.x).abs() > line.arrow_head {
+                    head(tip, (tip.x - tail.x).signum(), style, colour, &mut shapes);
+                }
+            }
+            MarkKind::Link { from } => {
+                let start = point(layout, picture, 0, from);
+                shapes.push(segment(start, at, line.tick_width, colour));
+            }
+        }
+        if let Some(end) = mark.past {
+            let direction = match end {
+                End::Low => -1.0,
+                End::High => 1.0,
+            };
+            let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y);
+            head(tip, direction, style, colour, &mut shapes);
+        }
+    }
+    shapes
+}
+
+/// A dashed line from `from` to `to`, for a second input (G24).
+fn dashed(from: Point, to: Point, style: &Style, colour: Color, shapes: &mut Vec<Shape>) {
+    let [dash, gap] = style.faces.line.dash;
+    let delta = to - from;
+    let length = delta.x.hypot(delta.y);
+    if length <= 0.0 || dash <= 0.0 {
+        return;
+    }
+    let step = (delta.x / length, delta.y / length);
+    let mut along = 0.0;
+    while along < length {
+        let end = (along + dash).min(length);
+        let a = Point::new(from.x + step.0 * along, from.y + step.1 * along);
+        let b = Point::new(from.x + step.0 * end, from.y + step.1 * end);
+        shapes.push(segment(a, b, style.faces.line.arrow_width, colour));
+        along += dash + gap;
+    }
+}
+
+/// Where each tick's label sits: under its tick, centred, in world units,
+/// with its text, for the paint list.
+pub fn tick_labels<'a>(
+    layout: &'a FaceLayout,
+    picture: &'a LinePicture,
+) -> impl Iterator<Item = (&'a str, Point)> + 'a {
+    picture.rulers.iter().enumerate().flat_map(move |(index, ruler)| {
+        ruler
+            .ticks
+            .iter()
+            .filter(|tick| !tick.label.is_empty())
+            .map(move |tick| {
+                let at = point(layout, picture, index, tick.at);
+                (
+                    tick.label.as_str(),
+                    Point::new(at.x, at.y + TICK + crate::tile_text::LABEL_SIZE * 0.6),
+                )
+            })
+    })
+}
+
+#[cfg(test)]
+mod tests;

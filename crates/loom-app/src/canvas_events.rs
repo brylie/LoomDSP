@@ -357,6 +357,13 @@ impl App {
             }
             CanvasEvent::ClearClip { module, widget } => self.reset_clip((module, widget), false),
             CanvasEvent::ResetMeter { module, widget } => self.reset_clip((module, widget), true),
+            // Only a face whose archetype gives a double-click acts on it:
+            // Divide's resets its counts.
+            CanvasEvent::FaceDoubleClicked { module, widget } => {
+                if self.counts_face(module, widget).is_some() {
+                    self.reset_counts(module);
+                }
+            }
             CanvasEvent::VisibleDisplays(ids) => {
                 self.set_visible_displays(ids);
                 self.sync_probes();

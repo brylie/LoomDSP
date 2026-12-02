@@ -348,6 +348,9 @@ enum Message {
     ShowModuleHelp(u32),
     /// Reset every clip light and peak hold on a module, from the inspector.
     ResetClip(u32),
+    /// Reset a Divide's two counts, from the inspector's Reset counts or a
+    /// double-click on its face (module-faces.md, Divide near zero).
+    ResetCounts(u32),
     /// Close module help.
     CloseHelp,
     /// Open the current help example as a patch.
@@ -869,6 +872,7 @@ impl Message {
             | Self::ShowShortcuts
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
+            | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
             | Self::HelpLink(_)
@@ -1258,7 +1262,7 @@ impl App {
 
     /// Rebuilds the control, light, and meter values. Only changed values
     /// change what the canvas uploads.
-    fn refresh_values(&mut self) {
+    pub(crate) fn refresh_values(&mut self) {
         // A mode change shows or hides controls, which changes the panel
         // (ADR-0030). Rare: a mode click, never a knob turn.
         let mode_key = scene::mode_key(&self.session.controller);
@@ -1277,7 +1281,8 @@ impl App {
             .session
             .lights
             .iter()
-            .map(|(&light, &level)| (light, (level, 0.0, None)))
+            .filter(|((_, _, read), _)| *read == 0)
+            .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let modules: Vec<u32> = self.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
         for (widget, output) in scene::meter_outputs(&self.session.controller, &modules) {
@@ -1299,6 +1304,16 @@ impl App {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
         }
+        let mut readings = self.face_readings();
+        // With reduced motion a number line's dots step every 250 ms: the
+        // samples are taken at the boundaries and held between. The counts
+        // stay current, so a reset shows at once.
+        if reduced {
+            if self.session.line_step.open(self.clock.now(), crate::motion::STEP) {
+                self.session.line_lasts = readings.lasts.clone();
+            }
+            readings.lasts = self.session.line_lasts.clone();
+        }
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1307,6 +1322,7 @@ impl App {
             &self.session.clip_holds,
             dragging,
             reduced.then_some(&self.session.face_ranges),
+            &readings,
         );
         scene::set_ghosts(
             &mut self.session.values,
@@ -1352,6 +1368,10 @@ impl App {
                     .into_iter()
                     .map(|history| history.output),
             )
+            .chain(scene::line_outputs(
+                &self.session.controller,
+                &self.session.visible_displays,
+            ))
             .collect()
     }
 
@@ -2404,6 +2424,7 @@ impl App {
                     self.reset_clip(meter, true);
                 }
             }
+            Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenTile(id) => {
                 self.overlays.close_tile_menu();

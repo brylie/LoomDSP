@@ -295,6 +295,7 @@ fn the_role_table_is_as_measured() {
         ("gate", r.gate, 12.33, 10.05),
         ("phase", r.phase, 3.78, 3.08),
         ("phase_text", r.phase_text, 7.91, 6.45),
+        ("modulation_text", r.modulation_text, 9.47, 7.72),
         ("value", r.value, 8.23, 6.71),
         ("assignment", r.assignment, 5.82, 4.74),
         ("focus", r.focus, 7.48, 6.10),

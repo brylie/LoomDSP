@@ -224,3 +224,65 @@ fn a_handles_axis_hides_with_its_twin_under_every_mode() {
         }
     }
 }
+
+/// Each number line has exactly the handles of module-faces.md's table,
+/// Handles on the number line and the phase ring, each on one axis with a
+/// twin on its panel (the registry checks the twin).
+#[test]
+fn the_number_lines_have_exactly_their_handles() {
+    let registry = loom_modules::registry();
+    for (id, handles) in [
+        ("loom.math.add", &["offset"][..]),
+        ("loom.math.sub", &[]),
+        ("loom.math.div", &[]),
+        ("loom.level.scale", &["offset"]),
+        ("loom.level.clamp", &["low", "high"]),
+        ("loom.math.constant", &["value"]),
+        ("loom.level.constant", &["level"]),
+        ("loom.pitch.constant", &["semitones"]),
+        ("loom.math.convert", &[]),
+        ("loom.ui.macro", &["value"]),
+        ("loom.phase.wrap", &[]),
+    ] {
+        let d = registry.get(id).expect(id);
+        let (_, face) = d.face().expect("a face");
+        let found: Vec<&str> = face.handles.iter().map(|h| h.along).collect();
+        assert_eq!(found, handles, "{id}");
+        assert!(face.handles.iter().all(|h| h.across.is_none()), "{id}: one axis");
+    }
+}
+
+/// Convert's face maps an input as the module does: its `map` is the
+/// module's own conversion, in every mode, so the output ruler cannot
+/// disagree with the sound (module-faces.md, G26).
+#[test]
+fn converts_map_is_the_modules_output() {
+    use loom_core::{FaceDraw, LineForm, testing::run};
+    let registry = loom_modules::registry();
+    let d = registry.get("loom.math.convert").unwrap();
+    let FaceDraw::NumberLine {
+        form: LineForm::Convert { map, .. },
+    } = d.face().unwrap().1.draws
+    else {
+        panic!("Convert draws two rulers");
+    };
+    let inputs = [-0.4, -0.1, 0.0, 0.05, 0.3, 0.9];
+    for mode in 0..4 {
+        let params = [mode as f32];
+        let config = loom_core::ModuleConfig {
+            sample_rate: SAMPLE_RATE,
+            max_block: inputs.len(),
+        };
+        let mut module = d.role.factory().unwrap()(&config);
+        module.set_param(0, mode as f32);
+        let mut out = vec![0.0; inputs.len()];
+        run(module.as_mut(), SAMPLE_RATE, &[&inputs], &[true], &mut [&mut out], &[]);
+        for (x, y) in inputs.iter().zip(&out) {
+            let mapped = map(&params, *x);
+            assert!(
+                mapped.to_bits() == y.to_bits() || (mapped - y).abs() <= y.abs() * 1e-6,
+                "mode {mode}, {x}: face {mapped}, module {y}"
+            );
+        }
+    }
+}

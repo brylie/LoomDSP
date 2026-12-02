@@ -610,6 +610,14 @@ impl ModuleView {
             .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Meter { clips: true, .. }))
     }
 
+    /// The face under a world point, by widget index: a double-click there
+    /// is the face's own where its archetype gives one, as Divide's reset
+    /// of its counts is (module-faces.md, A face as a focus stop).
+    pub fn face_at(&self, point: Point) -> Option<usize> {
+        self.display_at(point)
+            .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Face(_)))
+    }
+
     /// The meter whose clip light is under a world point, by widget index. The
     /// light takes the top grid row, so it is an easy target.
     pub fn clip_light_at(&self, point: Point) -> Option<usize> {

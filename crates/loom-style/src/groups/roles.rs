@@ -35,6 +35,9 @@ crate::group! {
         /// Phase drawn as text, since the Phase colour is under 4.5:1 on
         /// the tile.
         phase_text: Colour,
+        /// The Modulation tint: a second Modulation input on a face, dashed,
+        /// so A and B differ by line and lightness, never by hue (G24).
+        modulation_text: Colour,
         /// A warning's or an error's text on a tile or a raised fill: the
         /// app's error text mixed a quarter of the way to white.
         warning_text: Colour,

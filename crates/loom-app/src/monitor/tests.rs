@@ -45,6 +45,7 @@ fn only_visible_changes_are_sent() {
             rms: 0.5,
             peak: 0.8,
             right: None,
+            last: 0.0,
         },
     )];
     assert_eq!(changed(&shown, &loud).len(), 1);
@@ -56,6 +57,7 @@ fn only_visible_changes_are_sent() {
             rms: 0.501,
             peak: 0.799,
             right: None,
+            last: 0.0,
         },
     )];
     assert!(changed(&shown, &close).is_empty());

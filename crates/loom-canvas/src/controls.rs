@@ -161,6 +161,10 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
+    /// Each number line's live marks: its dots and arrows from probes.
+    /// The overlay draws them every frame, so a change moves no generation
+    /// and rebuilds no control (module-faces.md, Drawing).
+    line_live: HashMap<(u32, usize), crate::number_line::LineLive>,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -181,6 +185,7 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
+            line_live: HashMap::new(),
             generation,
             steady: generation,
             live: generation,
@@ -234,6 +239,22 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.live = self.generation;
         }
+    }
+
+    /// Sets what a number line shows live. Gives whether it changed, so the
+    /// caller asks for a frame only then. No generation moves: the overlay
+    /// and the paint list read it on every frame.
+    pub fn set_line_live(&mut self, module: u32, widget: usize, live: crate::number_line::LineLive) -> bool {
+        if self.line_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.line_live.insert((module, widget), live);
+        true
+    }
+
+    /// What a number line shows live, if it has read anything.
+    pub fn line_live(&self, module: u32, widget: usize) -> Option<&crate::number_line::LineLive> {
+        self.line_live.get(&(module, widget))
     }
 
     /// A face's description, if set.

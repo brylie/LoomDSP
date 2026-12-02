@@ -40,6 +40,8 @@ crate::group! {
         now: Colour,
         /// The height of the row of readouts under a response curve (G8).
         readout_row: Size,
+        /// A number line's axis, dots, arrows, and brackets (G23 to G26).
+        line: (FaceLine),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -87,6 +89,44 @@ crate::group! {
         width: Stroke,
         /// Its dash and the space after it.
         dash: [Size; 2],
+    }
+}
+
+crate::group! {
+    /// A number line's parts (module-faces.md, the number line; G22 to
+    /// G26). The axis is decoration: the dots, arrows, ticks, and labels are
+    /// the marks, each at 3:1 or more on the well.
+    pub struct FaceLine {
+        /// The axis line's colour: decoration, as the board draws it (G23).
+        axis: Colour,
+        /// The axis line's width.
+        axis_width: Rule,
+        /// A tick's length below the axis: layout.
+        tick: Size,
+        /// A tick's width: a mark, in `text_dim`.
+        tick_width: Stroke,
+        /// A dot's side, for an input or the output.
+        dot: Size,
+        /// An arrow's width: A solid, B dashed (G24).
+        arrow_width: Stroke,
+        /// An arrow head's arm, and the arrow at an axis's end that says a
+        /// value is past it (G23).
+        arrow_head: Size,
+        /// B's dash and the space after it (G24).
+        dash: [Size; 2],
+        /// A bracket's height across the axis, for Clamp's limits (G25).
+        bracket: Size,
+        /// The opacity of Phase Wrap and Fold's 0 to 1 zone (G22).
+        zone_alpha: Ratio,
+        /// The width of Divide's guard line at zero, in the warning colour
+        /// (G25).
+        guard_width: Stroke,
+        /// The height of a single axis in the plot, from its bottom (0) to
+        /// its top (1): layout, so a handle sits on it.
+        level_one: Ratio,
+        /// The heights of two rulers, input above and output below (G26):
+        /// layout.
+        levels_two: [Ratio; 2],
     }
 }
 

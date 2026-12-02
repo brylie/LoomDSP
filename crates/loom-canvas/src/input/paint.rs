@@ -99,7 +99,7 @@ impl CanvasModel<'_> {
             let Some(value) = values.get(module.id, widget).and_then(|v| v.face.as_ref()) else {
                 continue;
             };
-            let layout = crate::face::FaceLayout::new(rect, face.readout_rows);
+            let layout = crate::face::FaceLayout::new(rect, face);
             let inner = rect.expand(-crate::face::WELL_PADDING);
             // A face that measures with nothing to show says so, rather than
             // drawing an empty grid (module-faces.md, Spectrum's face).
@@ -131,6 +131,39 @@ impl CanvasModel<'_> {
                         colour,
                         clip,
                     ));
+                }
+                continue;
+            }
+            // A number line's tick labels under its rulers, and its notes,
+            // such as Divide's counts, in tabular figures, so a count that
+            // grows keeps its place (module-faces.md, rule 8).
+            if let Some(picture) = &value.number_line {
+                for (text, anchor) in crate::face::number_line::tick_labels(&layout, picture) {
+                    painter.text(&one_line(
+                        text,
+                        label_px,
+                        inner.width * zoom,
+                        Align::Center,
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+                let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
+                if let Some(row) = layout.readouts {
+                    let height = crate::face::READOUT_ROW;
+                    for (n, note) in notes.iter().enumerate() {
+                        let y = row.y + (n as f32 + 0.5) * height;
+                        painter.text(&tabular(one_line(
+                            note,
+                            label_px,
+                            row.width * zoom,
+                            Align::Left,
+                            to_screen(Point::new(row.x, y)),
+                            colour,
+                            clip,
+                        )));
+                    }
                 }
                 continue;
             }
@@ -273,7 +306,7 @@ impl CanvasModel<'_> {
             let width = crate::scene::text_width(text, LABEL_SIZE);
             let (area, fill) = match view.face() {
                 Some(face) => (
-                    crate::face::FaceLayout::new(rect, face.readout_rows).plot,
+                    crate::face::FaceLayout::new(rect, face).plot,
                     self.style.surfaces.face_well,
                 ),
                 None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),

@@ -185,6 +185,9 @@ pub struct Level {
     pub peak: f32,
     /// Normalised RMS and peak of the right channel, if stereo.
     pub right: Option<(f32, f32)>,
+    /// The newest reading's last sample, signed, as it is: where a face's
+    /// dot or hand sits (module-faces.md, The probe's reading).
+    pub last: f32,
 }
 
 #[derive(Default)]
@@ -201,6 +204,8 @@ struct Tracked {
     right_frames: u64,
     stereo: bool,
     level: Level,
+    /// The newest reading's last sample.
+    last: f32,
     /// When the last reading arrived.
     heard: Option<Instant>,
 }
@@ -248,6 +253,7 @@ impl Levels {
                 meter.right_squares += f64::from(rms).powi(2) * f64::from(reading.frames);
                 meter.right_frames += u64::from(reading.frames);
             }
+            meter.last = reading.last;
             meter.heard = Some(now);
         }
 
@@ -272,7 +278,12 @@ impl Levels {
                 let peak = decay(previous.1, normalise(meter.right_peak), dt).max(rms);
                 (rms, peak)
             });
-            meter.level = Level { rms, peak, right };
+            meter.level = Level {
+                rms,
+                peak,
+                right,
+                last: meter.last,
+            };
             meter.peak = 0.0;
             meter.squares = 0.0;
             meter.frames = 0;

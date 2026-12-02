@@ -1146,7 +1146,10 @@ impl CanvasModel<'_> {
                     .scene
                     .module(id)
                     .filter(|_| tile_detail(state.camera.zoom, id, state.full_tile(self)) != Detail::HeaderAndJacks);
-                let meter = module.and_then(|m| m.clip_meter_at(world));
+                // A face takes a double-click the same way, away from its
+                // handles, which are hits of their own.
+                let face = module.and_then(|m| m.face_at(world));
+                let meter = module.and_then(|m| m.clip_meter_at(world)).or(face);
                 let last = state.last_meter_click.take();
                 let again = meter.filter(|&widget| {
                     last.is_some_and(|(at, m, w, point)| {
@@ -1154,7 +1157,14 @@ impl CanvasModel<'_> {
                     })
                 });
                 let click = if let Some(widget) = again {
-                    self.emit(out, CanvasEvent::ResetMeter { module: id, widget });
+                    self.emit(
+                        out,
+                        if face == Some(widget) {
+                            CanvasEvent::FaceDoubleClicked { module: id, widget }
+                        } else {
+                            CanvasEvent::ResetMeter { module: id, widget }
+                        },
+                    );
                     None
                 } else {
                     state.last_meter_click = meter.map(|widget| (now, id, widget, screen));

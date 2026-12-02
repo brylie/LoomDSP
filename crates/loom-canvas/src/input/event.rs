@@ -157,6 +157,15 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// A double-click on a face away from its handles: the face's own
+    /// action, where its archetype gives one, such as Divide's reset of its
+    /// counts (module-faces.md, Divide near zero).
+    FaceDoubleClicked {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+    },
     /// A double-click on a meter: clear its clip light and its peak hold.
     ResetMeter {
         /// Module ID.

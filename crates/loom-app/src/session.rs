@@ -127,6 +127,18 @@ pub(crate) struct PatchSession {
     /// Each meter's clip light and peak hold. By widget, not by probe, because
     /// a probe goes away with the meter on screen (`clip.rs`).
     pub(crate) clip_holds: clip::ClipHolds,
+    /// Each Divide's counts as read at its last reset, with the engine
+    /// generation they were read from: its face shows each count less
+    /// these. A reset sends nothing to the engine, and one kept from
+    /// another engine is dropped (module-faces.md, How the counts are
+    /// kept).
+    pub(crate) count_resets: BTreeMap<u32, crate::faces::CountReset>,
+    /// The probed outputs' last samples the number lines show while
+    /// motion is reduced, taken at 250 ms boundaries, so their dots step
+    /// (module-faces.md, the number line's reduced-motion form).
+    pub(crate) line_lasts: BTreeMap<loom_core::OutputRef, f32>,
+    /// The 250 ms boundaries those steps fall on.
+    pub(crate) line_step: crate::motion::Gate,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: loom_canvas::ScopeTraces,
@@ -302,6 +314,9 @@ impl PatchSession {
             live_step: crate::motion::Gate::default(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
+            count_resets: BTreeMap::new(),
+            line_lasts: BTreeMap::new(),
+            line_step: crate::motion::Gate::default(),
             traces: loom_canvas::ScopeTraces::new(),
             face_traces: loom_canvas::ScopeTraces::new(),
             carrying: BTreeSet::new(),

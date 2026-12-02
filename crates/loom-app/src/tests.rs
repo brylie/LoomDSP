@@ -1565,7 +1565,7 @@ fn the_watcher_sends_a_moving_reduction_meter() {
     let entry = watch
         .lights
         .iter()
-        .position(|entry| entry.light == (dynamics.0, meter))
+        .position(|entry| entry.light == (dynamics.0, meter, 0))
         .unwrap();
     let readings = |watch: &lights::OnScreen| watch.read().iter().map(|&(_, r)| r).collect::<Vec<f32>>();
     let ranges: Vec<_> = watch.lights.iter().map(|entry| entry.range).collect();
@@ -1594,7 +1594,7 @@ fn a_meter_says_its_value_past_its_range() {
     app.commit();
     let d = app.session.controller.graph().node(dynamics).unwrap().descriptor;
     let meter = d.panel.widgets.iter().position(|w| w.binds("reduction")).unwrap();
-    let _ = app.send(Message::Lights(vec![((dynamics.0, meter), -60.0)].into()));
+    let _ = app.send(Message::Lights(vec![((dynamics.0, meter, 0), -60.0)].into()));
     let widget = tile_widget(&app, dynamics, meter);
     assert_eq!(widget.position, 0.0);
     assert_eq!(widget.text, "Reduction: -60.0 dB");
@@ -2347,6 +2347,7 @@ fn removed_probes_lose_their_levels() {
             rms: 0.5,
             peak: 0.6,
             right: None,
+            last: 0.0,
         };
         let _ = app.send(Message::Meters(vec![(probe, level)]));
         assert_eq!(app.session.meter_levels.len(), 1);

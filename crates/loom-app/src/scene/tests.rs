@@ -176,6 +176,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         &ClipHolds::default(),
         Some(off),
         None,
+        &crate::faces::FaceReadings::default(),
     );
     let value = values.get(filter.0, knob).unwrap();
     assert!(value.live.is_some());

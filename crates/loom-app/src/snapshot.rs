@@ -793,7 +793,7 @@ impl App {
                                     .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
                                 handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
                                     (Some(face), Some(bounds), Some(shown)) => {
-                                        let layout = loom_canvas::FaceLayout::new(bounds, face.readout_rows);
+                                        let layout = loom_canvas::FaceLayout::new(bounds, face);
                                         shown
                                             .handles
                                             .iter()

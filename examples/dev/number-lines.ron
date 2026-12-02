@@ -1,0 +1,40 @@
+// Every number line face (module-faces.md, the number line), each with
+// slow LFOs into its inputs, so its dots and arrows move: for looking at
+// the faces and for screenshots. Not a patch to play.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Number lines",
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.mod.lfo@1", label: Some("Slow"), params: {"rate": 0.2}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", label: Some("Slower"), params: {"rate": 0.13, "shape": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 3, kind: "loom.math.add@1", params: {"offset": 0.1}, position: Some((300.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.math.sub@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 5, kind: "loom.math.div@1", position: Some((900.0, 0.0))),
+        PatchModule(id: 6, kind: "loom.level.clamp@1", params: {"low": -0.5, "high": 0.8}, position: Some((1200.0, 0.0))),
+        PatchModule(id: 7, kind: "loom.level.scale@1", params: {"factor": 0.5, "offset": 0.1}, position: Some((300.0, 300.0))),
+        PatchModule(id: 8, kind: "loom.math.convert@1", params: {"mode": 2.0}, position: Some((600.0, 300.0))),
+        PatchModule(id: 9, kind: "loom.phase.wrap@1", params: {"mode": 1.0}, position: Some((900.0, 300.0))),
+        PatchModule(id: 10, kind: "loom.math.mul@1", label: Some("Wide"), params: {"gain": 3.0}, position: Some((900.0, 600.0))),
+        PatchModule(id: 11, kind: "loom.math.constant@1", params: {"value": 0.3}, position: Some((1200.0, 300.0))),
+        PatchModule(id: 12, kind: "loom.level.constant@1", params: {"level": -6.0}, position: Some((300.0, 600.0))),
+        PatchModule(id: 13, kind: "loom.pitch.constant@1", params: {"semitones": 7.0}, position: Some((600.0, 600.0))),
+        PatchModule(id: 14, kind: "loom.ui.macro@1", params: {"value": 0.3}, position: Some((1200.0, 600.0))),
+        PatchModule(id: 15, kind: "loom.clock.transport@1", position: Some((0.0, 600.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (3, "a")),
+        PatchCable(from: (2, "out"), to: (3, "b")),
+        PatchCable(from: (1, "out"), to: (4, "a")),
+        PatchCable(from: (2, "out"), to: (4, "b")),
+        PatchCable(from: (1, "out"), to: (5, "a")),
+        PatchCable(from: (2, "out"), to: (5, "b")),
+        PatchCable(from: (1, "out"), to: (6, "in")),
+        PatchCable(from: (2, "out"), to: (7, "in")),
+        PatchCable(from: (1, "out"), to: (8, "in")),
+        PatchCable(from: (1, "out"), to: (10, "a")),
+        PatchCable(from: (10, "out"), to: (9, "in")),
+    ],
+)
