@@ -307,3 +307,16 @@ fn a_rings_voice_label_sits_beside_its_output_hand_clear_of_the_rings() {
         }
     }
 }
+
+/// An arc whose span is not finite draws nothing, and one over a turn
+/// draws one turn (#947 Checkpoint B review, item 15).
+#[test]
+fn an_arc_with_no_finite_span_draws_nothing() {
+    let centre = Point::new(50.0, 50.0);
+    let mut shapes = Vec::new();
+    arc(centre, 20.0, [0.0, f32::NAN], 2.0, Color::WHITE, &mut shapes);
+    arc(centre, 20.0, [0.0, f32::INFINITY], 2.0, Color::WHITE, &mut shapes);
+    assert!(shapes.is_empty());
+    arc(centre, 20.0, [0.0, 1.0e9], 2.0, Color::WHITE, &mut shapes);
+    assert_eq!(shapes.len(), 48, "one turn, in 48 pieces");
+}
