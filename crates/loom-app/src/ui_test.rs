@@ -401,7 +401,13 @@ impl Ui {
 
     /// Draws the first frame of an app built by the test, for example one
     /// that plays with `--fake-audio`.
-    pub(crate) fn with_app(mut app: App) -> Self {
+    pub(crate) fn with_app(app: App) -> Self {
+        Self::with_app_and_motion(app, loom_ui::Motion::Unknown)
+    }
+
+    /// [`Ui::with_app`], with the system's motion setting already `motion`
+    /// when the window opens, as a driver that read it at start reports it.
+    pub(crate) fn with_app_and_motion(mut app: App, motion: loom_ui::Motion) -> Self {
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
@@ -415,7 +421,8 @@ impl Ui {
                 }
             })
         };
-        let window = WindowState::new(WINDOW);
+        let mut window = WindowState::new(WINDOW);
+        window.motion = motion;
         let mut ui = Self {
             runtime: Runtime::new(app, window, wake),
             driver: UiDriver::default(),

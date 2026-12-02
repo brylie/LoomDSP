@@ -148,6 +148,15 @@ fn tabular_figures_give_every_digit_one_width() {
         tabular: true,
         ..style(12.0)
     };
+    let plain = (
+        text.measure("1111 Hz", style(12.0), None),
+        text.measure("8888 Hz", style(12.0), None),
+    );
+    // A font whose digits are one width already shows nothing here.
+    if (plain.0.width - plain.1.width).abs() < 0.01 {
+        eprintln!("skipped: this font's digits are one width already");
+        return;
+    }
     let ones = text.measure("1111 Hz", tabular, None);
     let eights = text.measure("8888 Hz", tabular, None);
     assert!((ones.width - eights.width).abs() < 0.01, "{ones:?} {eights:?}");

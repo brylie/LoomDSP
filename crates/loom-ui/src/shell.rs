@@ -479,6 +479,9 @@ where
             motion::Platform::Now(read) => self.motion.read_now(read(), first),
             motion::Platform::Waits(read) => {
                 let (start, changed) = self.motion.begin(Instant::now(), first);
+                // A read starts only when none is out (`MotionState::begin`),
+                // so a bus that hangs holds at most this one thread, and a
+                // read on focus waits for it rather than starting another.
                 if start {
                     let proxy = self.proxy.clone();
                     std::thread::spawn(move || {

@@ -257,6 +257,7 @@ impl App {
             dev_tools: args.dev || args.bench.reporter().is_some(),
             still: None,
             opening: None,
+            motion_seen: None,
             pending_shortcut: None,
             a11y: crate::a11y::Access::default(),
             effects: loom_ui::Effects::none(),

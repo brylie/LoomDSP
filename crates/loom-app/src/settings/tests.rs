@@ -2246,3 +2246,26 @@ fn a_motion_choice_reaches_the_watchers_whatever_the_system_reports() {
         );
     }
 }
+
+/// A system already set to reduce motion when the window opens sends no
+/// change, yet the telemetry thread's list and the light thread's list say
+/// reduced motion from the first update (preferences.md, Reduced motion).
+#[test]
+fn a_system_set_to_reduce_at_start_reaches_the_watchers() {
+    let text = std::fs::read_to_string(crate::ui_test::example_path("subtractive.ron")).unwrap();
+    let mut ui = crate::ui_test::Ui::with_app_and_motion(crate::tests::app_with_text(&text), loom_ui::Motion::Reduce);
+    assert!(ui.app().motion_reduced());
+    // Before anything else sends the list again.
+    assert!(ui.app().session.engine.monitor.watched().reduced_motion);
+    let shown: Vec<u32> = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .nodes()
+        .map(|(id, _)| id.0)
+        .collect();
+    ui.send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(shown)));
+    let lights = ui.app().watched_lights().expect("lights on screen").lights;
+    assert!(lights.iter().all(|entry| entry.reduced));
+}

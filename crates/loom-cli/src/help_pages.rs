@@ -480,7 +480,12 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
                         .iter()
                         .find(|p| p.name == output)
                         .map_or_else(|| format!("`{output}`"), port_name);
-                    format!("{kind} face: the spectrum of {output}")
+                    // A face that measures draws what its output carries,
+                    // not a response the parameters set.
+                    format!(
+                        "Face: the spectrum measured at {output}, drawn as a {}",
+                        face.kind.words()
+                    )
                 }
                 None => {
                     let handles: Vec<String> = face

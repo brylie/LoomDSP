@@ -1042,6 +1042,9 @@ struct App {
     /// How the canvas starts, for a still image of the window
     /// (`--screenshot-window`). `None` in the app.
     still: Option<loom_canvas::Still>,
+    /// Whether motion was reduced at the last update, so a change of the
+    /// resolved setting refreshes what follows it once.
+    motion_seen: Option<bool>,
     /// The zoom and centre a measured run opens at, in place of fitting
     /// the patch (`--measure`, with `--zoom` and `--center`). `None` in the
     /// app.
@@ -1745,6 +1748,14 @@ impl App {
             );
         }
         self.read_window(cx);
+        // A change of the resolved motion, from the system or from
+        // Preferences, or the first update with a system already set to
+        // reduce, reaches the faces and both watcher threads at once.
+        let reduced = self.motion_reduced();
+        if self.motion_seen != Some(reduced) {
+            self.motion_seen = Some(reduced);
+            self.refresh_values();
+        }
         // Where the canvas is and its open value field, for a screen
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
