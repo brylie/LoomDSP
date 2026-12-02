@@ -319,6 +319,45 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_ne!(alerts.status(), "said");
 }
 
+/// New and Open end MIDI learn. When no patch comes in, because Open was
+/// cancelled or failed, learn mode stays on with the same parameter armed
+/// (midi-learn.md, Making a mapping).
+#[test]
+fn midi_learn_ends_with_the_patch_and_not_before() {
+    let tmp = TempDir::new("learn-and-open");
+    let param = (4, 0);
+    let mut ui = Ui::open("subtractive.ron");
+    let example = ui.app().session.document.file().unwrap().to_path_buf();
+    let start = |ui: &mut Ui| {
+        let app = ui.app_mut();
+        app.session.learn.start();
+        app.session.learn.arm(param, None);
+    };
+    let learning = |ui: &Ui| {
+        let app = ui.app();
+        (app.ui_snapshot().learning, app.session.learn.is_armed(param))
+    };
+
+    start(&mut ui);
+    fake::answer_open(None);
+    ui.send(crate::Message::File(crate::FileAction::Open));
+    assert_eq!(learning(&ui), (true, true), "a cancelled Open changes nothing");
+
+    fake::answer_open(Some(tmp.0.join("missing.ron")));
+    ui.send(crate::Message::File(crate::FileAction::Open));
+    assert_eq!(learning(&ui), (true, true), "a failed Open changes nothing");
+    ui.tap(Key::Escape, Modifiers::NONE);
+
+    start(&mut ui);
+    fake::answer_open(Some(example));
+    ui.send(crate::Message::File(crate::FileAction::Open));
+    assert_eq!(learning(&ui), (false, false), "Open ends learn mode");
+
+    start(&mut ui);
+    ui.send(crate::Message::File(crate::FileAction::New));
+    assert_eq!(learning(&ui), (false, false), "New ends learn mode");
+}
+
 /// `--output-safety` is not saved, and it holds for the whole run: a patch
 /// opened later plays with it too.
 #[test]
