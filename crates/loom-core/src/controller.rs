@@ -485,14 +485,14 @@ impl Controller {
             .fills
             .iter()
             .filter(|fill| !fill.is_extra_copy() && fill.is_modulated())
-            .map(|fill| fill.key)
+            .map(|fill| fill.key.live())
             .collect();
         let (released, missing) = self.live.assign(&keys);
         for fill in &mut schedule.fills {
             fill.live = if fill.is_extra_copy() || !fill.is_modulated() {
                 NO_CELL
             } else {
-                self.live.cell(fill.key).unwrap_or(NO_CELL)
+                self.live.cell(fill.key.live()).unwrap_or(NO_CELL)
             };
         }
         schedule.live_release = released;

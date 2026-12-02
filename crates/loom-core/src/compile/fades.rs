@@ -17,8 +17,8 @@ use crate::display::DisplaySource;
 pub(crate) enum FadeKey {
     /// One channel of an input ([`input_key`]).
     Input(u64),
-    /// One assignment's contribution on one copy's fill (fill key).
-    Contribution(u64, AssignmentId),
+    /// One assignment's contribution on one copy's fill.
+    Contribution(FillKey, AssignmentId),
 }
 
 /// The kind of a mixer the editor adds.
@@ -300,7 +300,7 @@ pub(crate) struct FadePlan {
     /// each leaving assignment with whether it left in this compile.
     leaving: BTreeMap<(ModuleId, usize), BTreeMap<AssignmentId, bool>>,
     /// Contributions carried by fill key.
-    carried_contributions: BTreeSet<(u64, AssignmentId)>,
+    carried_contributions: BTreeSet<(FillKey, AssignmentId)>,
     /// Fade length in frames.
     pub(super) length: u32,
 }
@@ -573,7 +573,7 @@ impl FadePlan {
 
     /// How the contribution of assignment `id` on fill `fill` of
     /// `(target, param)` fades: `Some(fresh)` or `None` for no ramp.
-    pub(super) fn contribution(&self, target: ModuleId, param: usize, id: AssignmentId, fill: u64) -> Option<bool> {
+    pub(super) fn contribution(&self, target: ModuleId, param: usize, id: AssignmentId, fill: FillKey) -> Option<bool> {
         match self.live.get(&(target, param, id)) {
             Some(&fresh) => Some(fresh),
             None => self.carried_contributions.contains(&(fill, id)).then_some(false),
@@ -587,7 +587,7 @@ impl FadePlan {
         &self,
         target: ModuleId,
         param: usize,
-        fill: u64,
+        fill: FillKey,
         current: &BTreeSet<AssignmentId>,
     ) -> Vec<(AssignmentId, bool)> {
         let mut leaving: BTreeMap<AssignmentId, bool> = self.leaving.get(&(target, param)).cloned().unwrap_or_default();
@@ -606,7 +606,7 @@ impl FadePlan {
     }
 
     /// Fill keys with carried contributions.
-    pub(super) fn carried_fills(&self) -> impl Iterator<Item = u64> + '_ {
+    pub(super) fn carried_fills(&self) -> impl Iterator<Item = FillKey> + '_ {
         self.carried_contributions.iter().map(|&(fill, _)| fill)
     }
 }

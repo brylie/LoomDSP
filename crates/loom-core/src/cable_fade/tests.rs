@@ -293,7 +293,7 @@ fn runtime(id: u32, depth: f32, source_polarity: crate::descriptor::Polarity) ->
 }
 
 /// A fill with key `key` and the given sources, reading nothing.
-fn fill(key: u64, sources: Vec<ModSource>) -> crate::compile::ParamFill {
+fn fill(key: FillKey, sources: Vec<ModSource>) -> crate::compile::ParamFill {
     crate::compile::ParamFill {
         key,
         slot: 0,
@@ -358,13 +358,22 @@ fn a_stale_old_source_counts_as_no_match() {
     let running = ContributionRamp::from_map((0.5, 0.1), 240);
     // Runtime 7 does not exist in the old schedule.
     let old = schedule(
-        vec![fill(1, vec![live(1, 7, running, 0.3)])],
+        vec![fill(
+            FillKey::new(crate::ModuleId(1), 0, 0),
+            vec![live(1, 7, running, 0.3)],
+        )],
         vec![runtime(1, 0.5, Polarity::Bipolar)],
     );
     let mut new = schedule(
         vec![
-            fill(1, vec![live(1, 0, ContributionRamp::finished(240), 0.0)]),
-            fill(2, vec![live(1, 0, ContributionRamp::finished(240), 0.0)]),
+            fill(
+                FillKey::new(crate::ModuleId(1), 0, 0),
+                vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+            ),
+            fill(
+                FillKey::new(crate::ModuleId(2), 0, 0),
+                vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+            ),
         ],
         vec![runtime(1, 0.25, Polarity::Bipolar)],
     );
@@ -383,9 +392,8 @@ fn new_sides_and_voices_take_their_fallback_fill_s_ramp() {
     use crate::descriptor::Polarity;
     let mut running = ContributionRamp::from_map((0.5, 0.1), 240);
     running.next(0.0, 0.0);
-    let left = 4 << 32;
-    let right = left | (1 << 31);
-    let voice = left | (2 << 24);
+    let key = |channel| FillKey::new(crate::ModuleId(4), 0, channel);
+    let (left, right, voice) = (key(0), key(1), key(4));
     let old = schedule(
         vec![fill(left, vec![live(1, 0, running, 0.3)])],
         vec![runtime(1, 0.5, Polarity::Bipolar)],
@@ -411,11 +419,17 @@ fn new_sides_and_voices_take_their_fallback_fill_s_ramp() {
 fn a_swap_with_new_settings_blends_from_the_setting_that_played() {
     use crate::descriptor::Polarity;
     let old = schedule(
-        vec![fill(1, vec![live(1, 0, ContributionRamp::finished(240), 0.3)])],
+        vec![fill(
+            FillKey::new(crate::ModuleId(1), 0, 0),
+            vec![live(1, 0, ContributionRamp::finished(240), 0.3)],
+        )],
         vec![runtime(1, 0.5, Polarity::Bipolar)],
     );
     let mut new = schedule(
-        vec![fill(1, vec![live(1, 0, ContributionRamp::finished(240), 0.0)])],
+        vec![fill(
+            FillKey::new(crate::ModuleId(1), 0, 0),
+            vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+        )],
         vec![runtime(1, 0.25, Polarity::Bipolar)],
     );
     take_contributions_from(&mut new, &old, 64);
@@ -424,7 +438,10 @@ fn a_swap_with_new_settings_blends_from_the_setting_that_played() {
     assert_eq!(last, 0.3);
     // The same settings carry the old ramp on instead.
     let mut same = schedule(
-        vec![fill(1, vec![live(1, 0, ContributionRamp::finished(240), 0.0)])],
+        vec![fill(
+            FillKey::new(crate::ModuleId(1), 0, 0),
+            vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+        )],
         vec![runtime(1, 0.5, Polarity::Bipolar)],
     );
     take_contributions_from(&mut same, &old, 64);
@@ -440,10 +457,22 @@ fn the_pass_after_a_batch_starts_ramps_only_where_settings_changed() {
     let build = || {
         schedule(
             vec![
-                fill(1, vec![live(1, 0, ContributionRamp::finished(240), 0.0)]),
-                fill(2, vec![live(2, 1, ContributionRamp::finished(240), 0.0)]),
-                fill(3, vec![live(3, 2, ContributionRamp::finished(240), 0.0)]),
-                fill(4, vec![live(1, 0, ContributionRamp::finished(240), 0.0)]),
+                fill(
+                    FillKey::new(crate::ModuleId(1), 0, 0),
+                    vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+                ),
+                fill(
+                    FillKey::new(crate::ModuleId(2), 0, 0),
+                    vec![live(2, 1, ContributionRamp::finished(240), 0.0)],
+                ),
+                fill(
+                    FillKey::new(crate::ModuleId(3), 0, 0),
+                    vec![live(3, 2, ContributionRamp::finished(240), 0.0)],
+                ),
+                fill(
+                    FillKey::new(crate::ModuleId(4), 0, 0),
+                    vec![live(1, 0, ContributionRamp::finished(240), 0.0)],
+                ),
             ],
             vec![
                 runtime(1, 0.5, Polarity::Bipolar),

@@ -850,7 +850,7 @@ impl Engine {
                     }
                     for fill in &schedule.fills {
                         if fill.live != NO_CELL {
-                            self.live.claim(fill.live, fill.key);
+                            self.live.claim(fill.live, fill.key.live());
                         }
                     }
                     let old = std::mem::replace(&mut self.schedule, schedule);

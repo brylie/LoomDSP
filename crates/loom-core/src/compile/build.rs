@@ -534,14 +534,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     param_spec.options.smooth_seconds,
                 )
             });
-            let key = (u64::from(layout.ids[v].0) << 32)
-                | (spec.param as u64)
-                | ((layout.copy_channel(v, ch) / 2) as u64) << 24
-                | if layout.copy_channel(v, ch) % 2 == 1 {
-                    RIGHT_FILL
-                } else {
-                    0
-                };
+            let key = FillKey::new(layout.ids[v], spec.param, layout.copy_channel(v, ch));
             let target = layout.ids[v];
             let length = self.fades.length;
             // Every source onto a parameter that ramps gets a slot, planned
@@ -618,13 +611,11 @@ impl<'l, 'a> Builder<'l, 'a> {
             .iter()
             .map(|&i| Tap {
                 key: taps[i].key,
-                source: taps[i].source.map_or(NO_SOURCE, |source| {
+                source: taps[i].source.map_or(SourceKey::NONE, |source| {
                     let width = self.layout.widths.outputs.get(&source).copied().unwrap_or_default();
-                    output_key(source)
-                        | copy_tap(
-                            (if width.voices == 1 { 0 } else { taps[i].channel / 2 }) * 2
-                                + if width.sides == 2 { taps[i].channel % 2 } else { 0 },
-                        )
+                    let voice = if width.voices == 1 { 0 } else { taps[i].channel / 2 };
+                    let side = if width.sides == 2 { taps[i].channel % 2 } else { 0 };
+                    SourceKey::new(source, voice * 2 + side)
                 }),
                 input: taps[i].input.map_or(self.zero, |b| self.ptr(b) as *const f32),
                 output: self.ptr(taps[i].output),
@@ -635,10 +626,9 @@ impl<'l, 'a> Builder<'l, 'a> {
         // A Unit Delay module's input fades like any input (rule 9). Only a
         // delay that runs reads it.
         for (tap, &i) in built.iter_mut().zip(&tap_order) {
-            if tap.key & AUTO_TAP != 0 {
+            let Some(module) = tap.key.user_module() else {
                 continue;
-            }
-            let module = ModuleId((tap.key & 0xFFFF_FFFF) as u32);
+            };
             if !self.layout.index_of.get(&module).is_some_and(|&v| self.live[v]) {
                 continue;
             }
@@ -795,31 +785,31 @@ impl<'l, 'a> Builder<'l, 'a> {
 
     /// Every output's buffer by key, the right channel of a stereo output
     /// marked, sorted by key.
-    fn sources(&self) -> Vec<(u64, *const f32)> {
+    fn sources(&self) -> Vec<(SourceKey, *const f32)> {
         let layout = self.layout;
         let mut sources = Vec::new();
         for (v, ports) in layout.out_buf.iter().enumerate() {
             for (port, &buffer) in ports.iter().enumerate() {
-                let key = output_key(OutputRef {
+                let output = OutputRef {
                     module: layout.ids[v],
                     port,
-                });
-                sources.push((key, self.ptr(buffer) as *const f32));
+                };
+                sources.push((SourceKey::new(output, 0), self.ptr(buffer) as *const f32));
             }
         }
         for (v, ports) in layout.right_buf.iter().enumerate() {
             for (port, buffer) in ports.iter().enumerate() {
                 if let Some(buffer) = buffer {
-                    let key = output_key(OutputRef {
+                    let output = OutputRef {
                         module: layout.ids[v],
                         port,
-                    });
-                    sources.push((key | RIGHT_TAP, self.ptr(*buffer) as *const f32));
+                    };
+                    sources.push((SourceKey::new(output, 1), self.ptr(*buffer) as *const f32));
                 }
             }
         }
         for (&(from, channel), &buffer) in &layout.voice_buf {
-            sources.push((output_key(from) | copy_tap(channel), self.ptr(buffer) as *const f32));
+            sources.push((SourceKey::new(from, channel), self.ptr(buffer) as *const f32));
         }
         sources.sort_unstable_by_key(|&(key, _)| key);
         sources

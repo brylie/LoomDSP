@@ -1,7 +1,17 @@
 /// A new right tap first inherits its mono tap, then its mono source.
 #[test]
 fn new_right_taps_inherit_mono_history() {
-    use super::{RIGHT_TAP, Schedule, Tap};
+    use super::{Schedule, SourceKey, Tap, TapKey};
+    use crate::graph::{ModuleId, OutputRef};
+    // The left side of voice 1 is channel 0, and the right side channel 1.
+    let delay = |module, channel| TapKey::module(ModuleId(module), channel);
+    let output = |channel| {
+        let output = OutputRef {
+            module: ModuleId(8),
+            port: 0,
+        };
+        SourceKey::new(output, channel)
+    };
     let source = [0.25, 0.75];
     let tap = |key, source, state| Tap {
         key,
@@ -12,23 +22,23 @@ fn new_right_taps_inherit_mono_history() {
         fade: None,
     };
     let mut old = Schedule::empty();
-    old.taps.push(tap(3, 8, 0.5));
-    old.sources.push((8, source.as_ptr()));
+    old.taps.push(tap(delay(3, 0), output(0), 0.5));
+    old.sources.push((output(0), source.as_ptr()));
     let mut next = Schedule::empty();
-    next.taps.push(tap(3 | RIGHT_TAP, 8 | RIGHT_TAP, 0.0));
-    next.taps.push(tap(4 | RIGHT_TAP, 8 | RIGHT_TAP, 0.0));
+    next.taps.push(tap(delay(3, 1), output(1), 0.0));
+    next.taps.push(tap(delay(4, 1), output(1), 0.0));
     next.take_tap_state_from(&old, source.len());
     assert_eq!(next.taps[0].state, 0.5);
     assert_eq!(next.taps[1].state, 0.75);
 
     // A matching right tap wins over the mono tap and mono source.
-    old.taps.push(tap(3 | RIGHT_TAP, 8 | RIGHT_TAP, -0.5));
+    old.taps.push(tap(delay(3, 1), output(1), -0.5));
     next.take_tap_state_from(&old, source.len());
     assert_eq!(next.taps[0].state, -0.5);
 
     // A previously stereo source wins over its left channel for a new tap.
     let right_source = [-0.25, -0.75];
-    old.sources.push((8 | RIGHT_TAP, right_source.as_ptr()));
+    old.sources.push((output(1), right_source.as_ptr()));
     next.take_tap_state_from(&old, source.len());
     assert_eq!(next.taps[1].state, -0.75);
 }
@@ -534,9 +544,46 @@ fn a_skipped_loop_is_reported_but_not_run() {
     assert_eq!(reconnected.taps[0].state, 0.75);
 }
 
+/// An inserted delay into a module keeps its held sample while that module is an
+/// unknown-module placeholder, and after it is known again: its key names the
+/// module and the port, not the module's type.
+#[test]
+fn an_inserted_delay_keeps_its_state_through_a_placeholder() {
+    let build = |known: bool| {
+        let mut graph = followers(2);
+        cable(&mut graph, 1, 2, 0);
+        cable(&mut graph, 2, 1, 0);
+        if !known {
+            let mut node = crate::Node::new(crate::UnknownModule::descriptor(), Some(1));
+            node.unknown = Some(crate::UnknownModule {
+                kind: "test.gone@1".into(),
+                params: BTreeMap::new(),
+                ranges: BTreeMap::new(),
+                inputs: vec!["bar".into()],
+                outputs: vec!["out".into()],
+                parameters: Vec::new(),
+            });
+            graph.nodes.insert(ModuleId(2), node);
+        }
+        let none = BTreeMap::new();
+        let schedule = compile(&graph, &probes_on([1]), &none, &BTreeMap::new(), 48_000.0, 64).0;
+        assert_eq!(schedule.taps.len(), 1);
+        schedule
+    };
+    let mut known = build(true);
+    known.taps[0].state = 0.75;
+    let mut placeholder = build(false);
+    assert_eq!(placeholder.taps[0].key, known.taps[0].key);
+    placeholder.take_tap_state_from(&known, 64);
+    assert_eq!(placeholder.taps[0].state, 0.75);
+    let mut again = build(true);
+    again.take_tap_state_from(&placeholder, 64);
+    assert_eq!(again.taps[0].state, 0.75);
+}
+
 /// A schedule with one smoothed fill per key, stored in the given order
 /// (execution order, not key order). Each fill's smoother targets `target(key)`.
-fn schedule_with_fills(keys: &[u64], target: impl Fn(u64) -> f32) -> Schedule {
+fn schedule_with_fills(keys: &[FillKey], target: impl Fn(FillKey) -> f32) -> Schedule {
     static SPEC: ParamSpec = ParamSpec {
         name: "p",
         label: "p",
@@ -553,8 +600,8 @@ fn schedule_with_fills(keys: &[u64], target: impl Fn(u64) -> f32) -> Schedule {
         smooth.set_target(target(key));
         schedule.fills.push(ParamFill {
             key,
-            slot: (key >> 32) as u32,
-            param: key as u16,
+            slot: key.module().0,
+            param: key.param() as u16,
             spec: SPEC,
             base: 0.75,
             smooth: Some(smooth),
@@ -572,11 +619,11 @@ fn schedule_with_fills(keys: &[u64], target: impl Fn(u64) -> f32) -> Schedule {
 /// at that value's place in the new range (control-ranges.md).
 #[test]
 fn a_range_change_keeps_the_gliding_value() {
-    let old = schedule_with_fills(&[1 << 32], |_| 1.0);
+    let old = schedule_with_fills(&[FillKey::new(ModuleId(1), 0, 0)], |_| 1.0);
     let mut old = old;
     // Part way: position 0.4 of 0 to 1 is the value 0.4.
     old.fills[0].smooth.as_mut().unwrap().reset(0.4);
-    let mut new = schedule_with_fills(&[1 << 32], |_| 1.0);
+    let mut new = schedule_with_fills(&[FillKey::new(ModuleId(1), 0, 0)], |_| 1.0);
     new.fills[0].spec.min = -1.0;
     new.fills[0].spec.max = 1.0;
     new.take_smooth_state_from(&old, |_, _| None);
@@ -590,14 +637,14 @@ fn a_range_change_keeps_the_gliding_value() {
 fn smooth_state_carries_over_by_key_across_many_shuffled_fills() {
     const N: u64 = 2_000;
     // 1_999 is prime, so this stride visits every index in a scrambled order.
-    let shuffled = |keep: fn(u64) -> bool| -> Vec<u64> {
+    let shuffled = |keep: fn(u64) -> bool| -> Vec<FillKey> {
         (0..N)
             .map(|i| (i * 1_999) % N)
             .filter(|&i| keep(i))
-            .map(|i| ((i / 4) << 32) | (i % 4))
+            .map(|i| FillKey::new(ModuleId((i / 4) as u32), (i % 4) as usize, 0))
             .collect()
     };
-    let old = schedule_with_fills(&shuffled(|i| i % 3 != 0), |key| 0.25 + (key >> 32) as f32 / 1_000.0);
+    let old = schedule_with_fills(&shuffled(|i| i % 3 != 0), |key| 0.25 + key.module().0 as f32 / 1_000.0);
     let mut new = schedule_with_fills(&shuffled(|i| i % 2 == 0), |_| 0.5);
     let calls = std::cell::Cell::new(0);
     new.take_smooth_state_from(&old, |slot, _| {
@@ -632,11 +679,18 @@ fn smooth_state_carries_over_by_key_across_many_shuffled_fills() {
 /// A new right side inherits its own voice's delay; new voices never inherit voice 1.
 #[test]
 fn delay_state_keys_keep_voices_and_sides_separate() {
+    let delay = |channel| {
+        let input = InputRef {
+            module: ModuleId(1),
+            port: 42,
+        };
+        TapKey::cable(input, channel)
+    };
     let mut old = Schedule::empty();
     for voice in 0..4 {
         old.taps.push(Tap {
-            key: AUTO_TAP | 42 | copy_tap(voice * 2),
-            source: NO_SOURCE,
+            key: delay(voice * 2),
+            source: SourceKey::NONE,
             input: std::ptr::null(),
             output: std::ptr::null_mut(),
             state: voice as f32 + 0.25,
@@ -647,8 +701,8 @@ fn delay_state_keys_keep_voices_and_sides_separate() {
     for voice in 0..8 {
         for side in 0..2 {
             next.taps.push(Tap {
-                key: AUTO_TAP | 42 | copy_tap(voice * 2 + side),
-                source: NO_SOURCE,
+                key: delay(voice * 2 + side),
+                source: SourceKey::NONE,
                 input: std::ptr::null(),
                 output: std::ptr::null_mut(),
                 state: 0.0,
@@ -660,7 +714,8 @@ fn delay_state_keys_keep_voices_and_sides_separate() {
     assert_eq!(next.taps.iter().map(|tap| tap.key).collect::<BTreeSet<_>>().len(), 16);
     next.take_tap_state_from(&old, 0);
     for tap in &next.taps {
-        let voice = (tap.key >> 56 & 15) as usize;
+        let voice = (0..8).find(|&voice| tap.key.left().unwrap_or(tap.key) == delay(voice * 2));
+        let voice = voice.unwrap();
         assert_eq!(tap.state, if voice < 4 { voice as f32 + 0.25 } else { 0.0 });
     }
 }
