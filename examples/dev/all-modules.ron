@@ -71,6 +71,7 @@ Patch(
         PatchModule(id: 63, kind: "loom.voice.spread@1", position: Some((1605.0, 3600.0))),
         PatchModule(id: 64, kind: "loom.voice.split@1", position: Some((1995.0, 3600.0))),
         PatchModule(id: 65, kind: "loom.voice.assign@1", position: Some((2400.0, 3600.0))),
+        PatchModule(id: 66, kind: "loom.phase.from-clock@1", position: Some((0.0, 4200.0))),
         PatchModule(id: 99, kind: "loom.clock.transport@1", position: Some((2400.0, 0.0))),
     ],
     cables: [],

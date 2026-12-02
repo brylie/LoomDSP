@@ -5,6 +5,7 @@
 //! update the files with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules`,
 //! listen to them, and commit them.
 
+use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
     ALL, clock, display, dynamics, env, eq, filter, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand,
@@ -596,6 +597,20 @@ fn phase_reverse() {
         .check(reference!("phase_reverse"));
 }
 
+/// Reference render for `loom.phase.from-clock`: a clock that starts, slows
+/// down, stops, and starts again.
+#[test]
+fn from_clock() {
+    const TICKS: [usize; 9] = [100, 1_100, 2_100, 3_100, 4_600, 6_100, 12_000, 12_700, 13_400];
+    Harness::new(&phase::FROM_CLOCK)
+        .frames(14_400)
+        .input(
+            "clock",
+            Signal::from_fn(|frame| trigger(TICKS.iter().any(|&t| (t..t + 50).contains(&frame)))),
+        )
+        .check(reference!("from_clock"));
+}
+
 /// Reference render for `loom.ui.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
@@ -842,6 +857,7 @@ fn every_dsp_module_has_a_reference_test() {
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
+        &phase::FROM_CLOCK,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,

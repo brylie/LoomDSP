@@ -117,6 +117,20 @@ The module that *makes* the motion knows best when its cycle ends. A looper know
 
 Phase Trigger is the general tool for every other phase: one you made yourself, bent, scaled, or received from another module.
 
+## From triggers to a phase
+
+A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
+
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, or fire from it with Phase Trigger.
+
+The guess can be wrong, because nobody knows the next gap yet:
+
+- **The trigger is late.** The phase waits just below 1. Wrapping early would make a hit that the clock never asked for.
+- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. Catching up slowly instead would leave the two clocks apart for a while.
+- **No trigger comes.** After two gaps the clock counts as stopped.
+
+So it needs a steady clock. Add swing after the phase, not before it.
+
 ## Triggers, in short
 
 The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger output is high for exactly one sample, and trigger inputs count rising edges (a sample above 0.5 after one at or below it). *Why one sample:* two triggers close together never merge, so a counter never misses one. See [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers).
@@ -130,6 +144,7 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `loom_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
 | `loom.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
+| `loom.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
 | `loom.logic.divide` (Clock Divide) | Passes on every Nth trigger. |
 | `loom_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `loom_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |

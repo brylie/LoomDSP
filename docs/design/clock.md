@@ -3,7 +3,7 @@
 How musical time reaches every module: the patch transport, inputs that follow it without cables, and the modules that put time on cables and divide it.
 
 - **Kind:** living specification.
-- **Status:** Sections have their own status. **Implemented** for the engine slice ([#72](https://github.com/brylie/LoomDSP/issues/72)): the transport fields, signals derived from the transport, default inputs, rules 1 to 6, and engine and API. Also **Implemented**: the Transport ([#73](https://github.com/brylie/LoomDSP/issues/73)), Clock ([#74](https://github.com/brylie/LoomDSP/issues/74)), Clock Divide ([#48](https://github.com/brylie/LoomDSP/issues/48)), and Phase Trigger modules, and rules 10 and 11. Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) is **Implemented**; its `phase` input defaults to the bar phase. The Button's hold moves to a transient parameter (see Button details). The clock mark on ports is Implemented ([panels](panels.md#clock-mark-on-transport-inputs)). The rest is Draft.
+- **Status:** Sections have their own status. **Implemented** for the engine slice ([#72](https://github.com/brylie/LoomDSP/issues/72)): the transport fields, signals derived from the transport, default inputs, rules 1 to 6, and engine and API. Also **Implemented**: the Transport ([#73](https://github.com/brylie/LoomDSP/issues/73)), Clock ([#74](https://github.com/brylie/LoomDSP/issues/74)), Clock Divide ([#48](https://github.com/brylie/LoomDSP/issues/48)), and Phase Trigger modules, and rules 10 and 11. Phase Scale ([#31](https://github.com/brylie/LoomDSP/issues/31)) is **Implemented**; its `phase` input defaults to the bar phase. [Clock to phase](#clock-to-phase) ([#116](https://github.com/brylie/LoomDSP/issues/116)) is **Implemented**. The Button's hold moves to a transient parameter (see Button details). The clock mark on ports is Implemented ([panels](panels.md#clock-mark-on-transport-inputs)). The rest is Draft.
 - **Decision behind it:** [ADR-0015](../adr/0015-one-transport-per-patch.md) (one transport per patch). Builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) (phase and gate signals) and [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase).
 - **Requirements:** FR-LIB-07, FR-LIB-16, FR-LIB-22, FR-LIB-25 to FR-LIB-27, FR-MIDI-07.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains phase signals and how the end of a cycle is found. [Triggers and gates](../learn/triggers-and-gates.md) explains why a trigger is one sample.
@@ -198,7 +198,7 @@ These details were settled while building the module.
 
 ## Clock to phase
 
-**Status:** Agreed, M3 ([#116](https://github.com/brylie/LoomDSP/issues/116), 2026-11-01). Decides how LoomDSP multiplies a clock that arrives only as triggers: turn it into a phase, then multiply the phase as usual with Phase Scale and Phase Trigger. *Why:* every clock tool in LoomDSP works in the phase domain ([phase and cycles](../learn/phase-and-cycles.md)); this module is the one place that has to measure time.
+**Status:** Implemented, M3 ([#116](https://github.com/brylie/LoomDSP/issues/116)). Code: `loom.phase.from-clock` in `loom-modules/src/phase/from_clock.rs`. Decides how LoomDSP multiplies a clock that arrives only as triggers: turn it into a phase, then multiply the phase as usual with Phase Scale and Phase Trigger. *Why:* every clock tool in LoomDSP works in the phase domain ([phase and cycles](../learn/phase-and-cycles.md)); this module is the one place that has to measure time.
 
 `loom.phase.from-clock` (MT-PHASE-09):
 
@@ -211,8 +211,11 @@ These details were settled while building the module.
 
 - **Period:** the number of samples between the last two triggers. Until the second trigger there is no period: `phase` stays 0 and `running` is low.
 - **On each trigger,** `phase` snaps to 0 and the period becomes the latest measured one at once. *Why snap:* the output stays aligned with the input; a gradual correction would drift for a while after every change.
-- **Between triggers,** `phase` rises by `1 / period` per sample. If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
-- **Stopped:** after 2 periods with no trigger, `running` goes low and `phase` holds. The next trigger starts a new measurement, as at the start.
+- **It needs a steady clock,** because the last gap stands for the next one. A clock that speeds up reaches its trigger before the phase reaches the end, so a multiplied clock misses its last steps there. A swung clock, or one that drops a trigger, waits and misses by turns. *Why accept it:* the module cannot know the next gap, and staying aligned with the input matters more.
+- **Between triggers,** `phase` rises by `1 / period` per sample: sample *k* after a trigger gives *k* / period, rounded up to the next `f32` and held just below 1 (`loom_dsp::phase::fraction`). *Why up:* rounded to the nearest, many points of a multiplied clock come one sample late. If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
+- **Stopped:** after 2 periods with no trigger, `running` goes low and `phase` holds. The next trigger starts a new measurement, as at the start. A trigger exactly 2 periods after the last one is in time. *Why a limit in periods:* it suits slow and fast clocks alike.
+- **Two triggers close together,** as from a switch that bounces, measure a tiny period. `running` goes low 2 of those later, and the next trigger starts a new measurement, so the phase is 0 for one whole period.
+- **Phase Trigger after it** fires where the phase wraps. The second trigger of a start finds the phase at 0 already, so it does not fire there. After a stop the phase is held near 1, so the first trigger does fire.
 - All timing is counted in samples, so the output is the same at any block size.
 
 ## MIDI clock
@@ -283,10 +286,10 @@ These details were settled while building the module.
 
 ### Acceptance criteria: clock to phase
 
-- [ ] Triggers every 1000 samples give a phase that rises by 0.001 per sample and wraps on each trigger; Phase Scale ×4 and Phase Trigger then fire every 250 samples (test).
-- [ ] Before the second trigger, `phase` is 0 and `running` is low; after 2 periods with no trigger, `running` goes low (test).
-- [ ] A late trigger leaves `phase` held below 1, with no early wrap (test).
-- [ ] The output is the same at block sizes 1, 77, and 512 (reference test).
+- [x] Triggers every 1000 samples give a phase that rises by 0.001 per sample and wraps on each trigger from the third on; Phase Scale ×4 and Phase Trigger then fire every 250 samples (test).
+- [x] Before the second trigger, `phase` is 0 and `running` is low; after 2 periods with no trigger, `running` goes low (test).
+- [x] A late trigger leaves `phase` held below 1, with no early wrap (test).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ### Acceptance criteria: MIDI clock
 

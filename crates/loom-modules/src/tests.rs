@@ -187,6 +187,7 @@ fn panels_follow_the_spec() {
             // Which phase ring is which; #947 plan, question 12).
             "loom.logic.divide" | "loom.clock.clock" => &["fired"],
             "loom.clock.transport" => &["beat"],
+            "loom.phase.from-clock" => &["running"],
             _ => &[],
         };
         assert_eq!(lights, expected, "{}", descriptor.id);

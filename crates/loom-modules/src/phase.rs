@@ -37,6 +37,10 @@ use loom_core::{
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
 
+mod from_clock;
+
+pub use from_clock::FROM_CLOCK;
+
 /// `loom.phase.generator`: a ramp from 0 to 1 at the frequency set by pitch.
 pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     id: "loom.phase.generator",
