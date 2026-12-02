@@ -875,7 +875,8 @@ fn body(words: &str, colour: Color) -> Element {
 }
 
 /// A port's jack, drawn from the same boxes the tile draws
-/// (`Style::jack_boxes`, the `canvas.jack` tokens), centred in a box as
+/// (`loom_canvas::jack_parts`: its size from `DARK`, its look from the
+/// style), centred in a box as
 /// wide as the widest jack reaches, on `ground`, the fill it sits on.
 pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Color) -> Element {
     let side = jack_box_side();
@@ -887,33 +888,32 @@ pub(in crate::inspector) fn jack(view: &crate::inspector::JackView, ground: Colo
 pub(in crate::inspector) fn jack_quads(view: &crate::inspector::JackView, ground: Color) -> Vec<loom_ui::paint::Quad> {
     let style = crate::canvas::canvas_style();
     let side = jack_box_side();
-    style
-        .jack_boxes(
-            view.kind,
-            loom_ui_core::Point::new(side * 0.5, side * 0.5),
-            view.paint,
-            view.filled,
-            ground,
-        )
-        .into_iter()
-        .map(|part| loom_ui::paint::Quad {
-            rect: part.rect,
-            fill: part.fill,
-            border: part.border,
-            border_width: part.border_width,
-            radius: part.radius,
-            angle: part.angle,
-        })
-        .collect()
+    loom_canvas::jack_parts(
+        view.kind,
+        loom_ui_core::Point::new(side * 0.5, side * 0.5),
+        view.paint,
+        view.filled,
+        ground,
+        style,
+    )
+    .into_iter()
+    .map(|part| loom_ui::paint::Quad {
+        rect: part.rect,
+        fill: part.fill,
+        border: part.border,
+        border_width: part.border_width,
+        radius: part.radius,
+        angle: part.angle,
+    })
+    .collect()
 }
 
 /// The side of the box a jack is drawn in: twice the farthest any jack
 /// reaches from its centre, so every jack's line lines up.
 pub(in crate::inspector) fn jack_box_side() -> f32 {
-    let style = crate::canvas::canvas_style();
     loom_style::JackShape::ALL
         .into_iter()
-        .map(|shape| 2.0 * style.jack_reach(shape))
+        .map(|shape| 2.0 * loom_style::DARK.jack_reach(shape))
         .fold(0.0, f32::max)
         .ceil()
 }

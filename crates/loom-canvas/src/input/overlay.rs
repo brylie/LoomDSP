@@ -126,7 +126,8 @@ impl CanvasModel<'_> {
                     // the jack where smallest (visual-system.md, How a jack
                     // is drawn). It grows with the jack, in world units.
                     if let (Some(centre), Some(view)) = (self.scene.port_position(port), self.scene.port(port)) {
-                        let r = p.activity_ring(view.shape) * 0.5;
+                        // Its size follows the jack's, which is layout.
+                        let r = loom_style::DARK.activity_ring(view.shape) * 0.5;
                         let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
                         overlay
                             .shapes
@@ -541,7 +542,7 @@ impl CanvasModel<'_> {
         if steps.of(port.module) == Detail::HeaderAndJacks {
             // Its gap and width are screen pixels, so the gap stays 2 px
             // when zoomed out.
-            let r = p.hover_ring(shape, px) * 0.5;
+            let r = loom_style::DARK.hover_ring(shape, px) * 0.5;
             let ring = Rect::new(Point::new(jack.x - r, jack.y - r), Size::new(2.0 * r, 2.0 * r));
             overlay.shapes.push(marks::ring(
                 ring,

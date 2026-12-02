@@ -19,10 +19,36 @@ use loom_ui_core::{Color, Point, Rect, Size};
 /// colour on a hollow jack and the tile's on a filled one. The diamond is a
 /// square turned a quarter of a half turn.
 pub(crate) fn jack(centre: Point, shape: PortShape, colour: Color, patched: bool, style: &Style) -> Vec<Shape> {
-    style
-        .jack_boxes(shape, centre, colour, patched, style.surfaces.tile)
+    jack_parts(shape, centre, colour, patched, style.surfaces.tile, style)
         .into_iter()
         .map(|part| Shape::new(part.rect, part.radius, part.fill, part.border, part.border_width).turned(part.angle))
+        .collect()
+}
+
+/// The boxes of a jack of `shape` at `centre`, as drawn on a tile and in the
+/// inspector: its size, corners, and Phase's hand are layout, from `DARK`,
+/// so the jack drawn is the jack that takes a press and that the label,
+/// the row's marks, and the badge make room for (visual-system.md, Layout,
+/// not look); its colours and its outline's width are look, from `style`.
+pub fn jack_parts(
+    shape: PortShape,
+    centre: Point,
+    colour: Color,
+    patched: bool,
+    ground: Color,
+    style: &Style,
+) -> Vec<loom_style::JackBox> {
+    loom_style::DARK
+        .jack_boxes(shape, centre, colour, patched, ground)
+        .into_iter()
+        .map(|part| loom_style::JackBox {
+            border_width: if part.border_width > 0.0 {
+                style.canvas.jack.stroke
+            } else {
+                0.0
+            },
+            ..part
+        })
         .collect()
 }
 

@@ -51,7 +51,7 @@ pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, segment_target,
 };
 pub use draft::{DraftSubmit, TypedDraft};
-pub use gpu::{Cable, CanvasFrame, CanvasRenderer, scene_shapes};
+pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasModel, CanvasPointer, CanvasTyped, CanvasView,

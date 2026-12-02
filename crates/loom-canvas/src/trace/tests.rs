@@ -210,7 +210,7 @@ fn a_spectrum_has_a_grid_only_close_up() {
 /// An XY scope fades its older points, and at the Reduced step the one point the
 /// app sends is drawn as a dot (panel-widgets.md, XY scope).
 #[test]
-fn an_xy_scope_fades_and_has_a_dot_at_the_middle_zoom() {
+fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
     let mut scene_module = history_scene().modules()[0].clone();
     scene_module.panel.widgets[0].kind = WidgetViewKind::XyScope;
     let scene = Scene::new(vec![scene_module], Vec::new());

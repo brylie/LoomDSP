@@ -682,3 +682,25 @@ fn a_cable_takes_its_width_from_the_style() {
     assert_eq!((cable.params[0], cable.params[2]), (5.0, 2.0));
     assert_eq!(cable.thin().params[0], 5.0 / 3.0);
 }
+
+/// A jack's size is layout: under a style with larger jacks, the drawn
+/// jack's box is still the one definition's, so it stays the size of its
+/// press and of the room the label and the badge leave it, while its
+/// outline's width and colour follow the style.
+#[test]
+fn a_jacks_size_does_not_follow_a_restyle() {
+    let mut big = loom_style::DARK;
+    big.canvas.jack.circle = 20.0;
+    big.canvas.jack.stroke = 3.0;
+    let centre = Point::new(50.0, 50.0);
+    let drawn = jack(centre, PortShape::Circle, Color::WHITE, false, &big);
+    let dark = loom_style::DARK.jack_boxes(PortShape::Circle, centre, Color::WHITE, false, Color::BLACK);
+    let rect = |shape: &Shape| shape.rect();
+    assert_eq!(
+        rect(&drawn[0]),
+        [dark[0].rect.x, dark[0].rect.y, dark[0].rect.width, dark[0].rect.height]
+    );
+    let restyled = big.jack_boxes(PortShape::Circle, centre, Color::WHITE, false, Color::BLACK);
+    assert_ne!(dark[0].rect, restyled[0].rect, "the restyle would have moved it");
+    assert_eq!(drawn[0].border_width(), 3.0, "the outline's width is look");
+}

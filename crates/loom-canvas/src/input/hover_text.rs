@@ -181,7 +181,8 @@ impl CanvasModel<'_> {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
                 let at = self.scene.port_position(port)?;
-                let (width, height) = self.style.jack_size(view.shape);
+                // The jack's size is layout, from the one definition.
+                let (width, height) = loom_style::DARK.jack_size(view.shape);
                 let marker = Rect::new(
                     Point::new(at.x - width * 0.5, at.y - height * 0.5),
                     Size::new(width, height),
