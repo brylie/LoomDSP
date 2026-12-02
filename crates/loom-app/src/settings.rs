@@ -238,7 +238,9 @@ impl App {
         if let Some(error) = self.rig.save(preferences) {
             self.alerts.warn(error);
         }
-        // The faces' bands and the watchers follow it at once.
+        // The faces' bands, the beat probe, and the watchers follow it at
+        // once.
+        self.follow_motion();
         self.refresh_values();
     }
 

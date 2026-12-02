@@ -1,4 +1,5 @@
 use super::*;
+use std::collections::HashSet;
 
 /// A running engine's meter reaches the subscription without an app
 /// timer, and the update names only the watched probe.
@@ -38,7 +39,7 @@ fn only_visible_changes_are_sent() {
     let mut shown = HashMap::new();
     let silent = [(probe, Level::default())];
     // A new probe at level 0 looks the same as no meter: nothing to send.
-    assert!(changed(&shown, &silent).is_empty());
+    assert!(changed(&shown, &silent, &HashSet::new()).is_empty());
     let loud = [(
         probe,
         Level {
@@ -48,7 +49,7 @@ fn only_visible_changes_are_sent() {
             last: 0.0,
         },
     )];
-    assert_eq!(changed(&shown, &loud).len(), 1);
+    assert_eq!(changed(&shown, &loud, &HashSet::new()).len(), 1);
     shown.insert(probe, steps(loud[0].1));
     // Less than one step of 256: not drawn, not sent.
     let close = [(
@@ -60,7 +61,7 @@ fn only_visible_changes_are_sent() {
             last: 0.0,
         },
     )];
-    assert!(changed(&shown, &close).is_empty());
+    assert!(changed(&shown, &close, &HashSet::new()).is_empty());
 }
 
 /// A change on the right side wakes the UI even when the left is still.
@@ -82,7 +83,7 @@ fn right_meter_changes_are_visible() {
     let level = levels.get(probe).unwrap();
     assert_eq!(level.peak, 0.0);
     assert!(level.right.unwrap().1 > 0.0);
-    assert_eq!(changed(&HashMap::new(), &[(probe, level)]).len(), 1);
+    assert_eq!(changed(&HashMap::new(), &[(probe, level)], &HashSet::new()).len(), 1);
 }
 
 fn chunk(probe: ProbeId, frame: u64, value: impl Fn(u64) -> f32) -> ScopeChunk {
@@ -938,6 +939,41 @@ fn a_level_whose_last_sample_changes_sign_is_sent() {
     };
     let mut shown = HashMap::new();
     shown.insert(probe, steps(level(0.3)));
-    assert!(changed(&shown, &[(probe, level(0.3))]).is_empty(), "nothing moved");
-    assert_eq!(changed(&shown, &[(probe, level(-0.3))]).len(), 1, "the sign changed");
+    let faces = HashSet::from([probe]);
+    assert!(
+        changed(&shown, &[(probe, level(0.3))], &faces).is_empty(),
+        "nothing moved"
+    );
+    assert_eq!(
+        changed(&shown, &[(probe, level(-0.3))], &faces).len(),
+        1,
+        "the sign changed"
+    );
+}
+
+/// A plain meter's last sample is not compared: on a steady tone, whose
+/// last sample moves every block while its level holds, a meter that no
+/// face reads sends nothing (#947 Checkpoint B review, item 9).
+#[test]
+fn a_meter_only_probe_whose_last_moves_sends_nothing() {
+    let probe = ProbeId(1);
+    let level = |last: f32| Level {
+        rms: 0.3,
+        peak: 0.4,
+        right: None,
+        last,
+    };
+    let mut shown = HashMap::new();
+    shown.insert(probe, steps(level(0.3)));
+    let none = HashSet::new();
+    assert!(
+        changed(&shown, &[(probe, level(-0.2))], &none).is_empty(),
+        "the meter holds"
+    );
+    let louder = Level { rms: 0.5, ..level(0.3) };
+    assert_eq!(
+        changed(&shown, &[(probe, louder)], &none).len(),
+        1,
+        "a level step still sends"
+    );
 }

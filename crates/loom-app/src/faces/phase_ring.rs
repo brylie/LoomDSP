@@ -26,6 +26,10 @@ pub(crate) struct RingInputs {
     pub step: Option<f32>,
     /// Phase Trigger's lamp, from 0 to 1, as the light thread holds it.
     pub lamp: Option<f32>,
+    /// True when the phase input has no cable, so it reads the bar phase,
+    /// whether or not a reading has come: Phase Scale counts its meeting
+    /// point in bars then.
+    pub from_bar: bool,
 }
 
 /// A phase wrapped into 0 to 1.
@@ -48,6 +52,10 @@ pub(crate) fn inputs_now(
         return RingInputs::default();
     };
     let d = node.descriptor;
+    let from_bar = form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
+        graph.source_of(loom_core::InputRef { module: id, port }).is_none()
+            && d.inputs[port].default == PortDefault::BarPhase
+    });
     let input = form.input().and_then(|name| {
         let port = d.input_index(name)?;
         match graph.source_of(loom_core::InputRef { module: id, port }) {
@@ -78,11 +86,42 @@ pub(crate) fn inputs_now(
         output,
         step,
         lamp,
+        from_bar,
     }
 }
 
-/// True for Euclidean Rhythm in Clock mode.
-fn clocked(form: &RingForm, node: &Node) -> bool {
+/// Phase Scale's meeting point: both rings are at 0 together every
+/// `divide / gcd(multiply, divide)` cycles of the input, counted in bars
+/// when the input is the bar phase (module-faces.md, the phase ring's row:
+/// "Ratio and meeting point always").
+fn meeting(node: &Node, from_bar: bool) -> Option<String> {
+    let param = |name: &str| node.descriptor.param_index(name).map(|i| node.params[i].round());
+    let (multiply, divide) = (param("multiply")?, param("divide")?);
+    if !(multiply >= 1.0 && divide >= 1.0) {
+        return None;
+    }
+    let (multiply, divide) = (multiply as u64, divide as u64);
+    let cycles = divide / gcd(multiply, divide);
+    let unit = match (from_bar, cycles) {
+        (true, 1) => "every bar".to_string(),
+        (true, n) => format!("every {n} bars"),
+        (false, 1) => "every input cycle".to_string(),
+        (false, n) => format!("every {n} input cycles"),
+    };
+    Some(format!("Both meet at 0 {unit}."))
+}
+
+/// The greatest common divisor of `a` and `b`, by Euclid's algorithm.
+fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a.max(1)
+}
+
+/// True for Euclidean Rhythm in Clock mode, which counts a clock and reads
+/// no phase.
+pub(crate) fn clocked(form: &RingForm, node: &Node) -> bool {
     match *form {
         RingForm::Euclid { source, .. } => node
             .descriptor
@@ -205,10 +244,14 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
                 vec![format!("{words} {}{from}.", said(wrap(v), 2))]
             })
             .unwrap_or_default(),
-        RingForm::Two { .. } => match (input(now), now.output) {
-            (Some(input), Some(out)) => vec![format!("{input}, output {}.", said(wrap(out), 2))],
-            _ => Vec::new(),
-        },
+        RingForm::Two { .. } => {
+            let mut words = match (input(now), now.output) {
+                (Some(input), Some(out)) => vec![format!("{input}, output {}.", said(wrap(out), 2))],
+                _ => Vec::new(),
+            };
+            words.extend(meeting(node, now.from_bar));
+            words
+        }
         RingForm::Trigger { .. } => input(now)
             .map(|input| vec![format!("{input}, fires at the wrap.")])
             .unwrap_or_default(),

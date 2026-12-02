@@ -830,7 +830,8 @@ fn fill_ring(
 }
 
 /// Whether a phase ring of `visible` modules reads the transport's bar
-/// phase: an unpatched phase input whose normal it is. Its probe exists
+/// phase: an unpatched phase input whose normal it is, on a ring that reads
+/// its phase input, so not Euclidean Rhythm in Clock mode. Its probe exists
 /// only then (module-faces.md, Only while drawn).
 pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
     let graph = controller.graph();
@@ -844,6 +845,9 @@ pub fn rings_read_the_bar(controller: &Controller, visible: &[u32]) -> bool {
             let Some(loom_core::FaceDraw::PhaseRing { form }) = w.face_spec().map(|face| face.draws) else {
                 return false;
             };
+            if crate::faces::phase_ring::clocked(&form, node) {
+                return false;
+            }
             form.input().and_then(|name| d.input_index(name)).is_some_and(|port| {
                 d.inputs[port].default == loom_core::PortDefault::BarPhase
                     && graph.source_of(loom_core::InputRef { module: id, port }).is_none()
@@ -868,7 +872,11 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         for w in d.panel.widgets {
             let (output, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(loom_core::FaceDraw::NumberLine { form }) => (Some(form.output()), form.inputs()),
-                Some(loom_core::FaceDraw::PhaseRing { form }) => (form.output(), form.input().into_iter().collect()),
+                Some(loom_core::FaceDraw::PhaseRing { form }) => {
+                    // Euclidean Rhythm in Clock mode reads no phase input.
+                    let reads = !crate::faces::phase_ring::clocked(&form, node);
+                    (form.output(), form.input().filter(|_| reads).into_iter().collect())
+                }
                 _ => continue,
             };
             if let Some(port) = output.and_then(|output| d.outputs.iter().position(|p| p.name == output)) {

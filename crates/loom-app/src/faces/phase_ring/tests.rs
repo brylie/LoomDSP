@@ -56,6 +56,7 @@ fn each_phase_ring_says_its_line() {
     let both = |input: f32, bar: bool, output: f32| RingInputs {
         input: Some((input, bar)),
         output: Some(output),
+        from_bar: bar,
         ..RingInputs::default()
     };
     let t = transport(&mut c);
@@ -70,7 +71,7 @@ fn each_phase_ring_says_its_line() {
     let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
     assert_eq!(
         line(&c, scale, &both(0.37, true, 0.56)),
-        "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56."
+        "Phase Scale phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
     );
     let shift = add(&mut c, "loom.phase.shift", &[("offset", 0.1)]);
     assert_eq!(
@@ -397,4 +398,157 @@ fn a_polyphonic_ring_says_voice_1() {
     app.commit();
     app.refresh_values();
     assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
+}
+
+/// Phase Scale says where its two rings meet at 0, always, from the
+/// divisor over the greatest common divisor: in bars when its input is the
+/// bar phase, in input cycles when a cable brings another phase, and with
+/// no reading yet (module-faces.md, the phase ring's row; #947 Checkpoint B
+/// review, item 8).
+#[test]
+fn phase_scale_says_where_its_rings_meet() {
+    let mut c = controller();
+    let says = |c: &Controller, id: ModuleId| {
+        let readings = crate::faces::FaceReadings::default();
+        let form = form_of(c, id);
+        let now = inputs_now(c, id, 0, &form, &readings);
+        live_words(&form, c.graph().node(id).unwrap(), &now).join(" ")
+    };
+    let scale = add(&mut c, "loom.phase.scale", &[("multiply", 3.0), ("divide", 2.0)]);
+    assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "with no reading yet");
+    c.set_param_named(scale, "divide", 4.0).unwrap();
+    c.set_param_named(scale, "multiply", 6.0).unwrap();
+    assert_eq!(says(&c, scale), "Both meet at 0 every 2 bars.", "6 over 4 is 3 over 2");
+    c.set_param_named(scale, "divide", 3.0).unwrap();
+    assert_eq!(says(&c, scale), "Both meet at 0 every bar.", "6 over 3 meets each bar");
+    let lfo = add(&mut c, "loom.mod.lfo", &[]);
+    c.set_param_named(scale, "divide", 5.0).unwrap();
+    c.connect_named(lfo, "phase", scale, "phase").unwrap();
+    assert_eq!(says(&c, scale), "Both meet at 0 every 5 input cycles.");
+}
+
+/// Euclidean Rhythm in Clock mode counts a clock and reads no phase, so it
+/// asks for no bar phase probe; in Phase mode its unpatched input does
+/// (#947 Checkpoint B review, item 13).
+#[test]
+fn a_clocked_euclid_asks_for_no_bar_probe() {
+    let mut c = controller();
+    let euclid = add(&mut c, "loom.gate.euclid", &[("source", 1.0)]);
+    assert!(!crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Clock mode");
+    c.set_param_named(euclid, "source", 0.0).unwrap();
+    assert!(crate::scene::rings_read_the_bar(&c, &[euclid.0]), "Phase mode");
+}
+
+/// Runs the engine for `seconds` of audio and hands the app the meter
+/// readings it made, as the telemetry thread would, without a refresh.
+fn run_and_read(ui: &mut crate::ui_test::Ui, seconds: f32) {
+    let rate = ui.app().session.engine.stream.sample_rate();
+    ui.app_mut().process((seconds * rate).round() as usize);
+    let levels = ui.app().session.engine.monitor.read();
+    ui.app_mut().session.meter_levels.extend(levels);
+}
+
+/// The transport's probe on `target`, if the app has one now.
+fn transport_probe(ui: &crate::ui_test::Ui, target: loom_core::ProbeTarget) -> Option<loom_core::ProbeId> {
+    ui.app().session.engine.live.transport_probe(target)
+}
+
+/// On the ring patch with the engine running: an unpatched ring says
+/// "Input: bar phase" from a real probe, and the bar phase's probe exists
+/// only while a ring that reads it is on screen (module-faces.md, Only
+/// while drawn; #947 Checkpoint B review, item 10).
+#[test]
+fn an_unpatched_ring_reads_the_bar_from_a_real_probe() {
+    use loom_core::ProbeTarget;
+    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let reset = ModuleId(6);
+    let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
+        let _ = ui
+            .app_mut()
+            .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(ids)));
+    };
+    show(&mut ui, vec![reset.0]);
+    assert!(
+        transport_probe(&ui, ProbeTarget::BarPhase).is_some(),
+        "a bar probe while it shows"
+    );
+    run_and_read(&mut ui, 0.3);
+    ui.app_mut().refresh_values();
+    let words = ui
+        .app()
+        .session
+        .values
+        .face_text(reset.0, 0)
+        .unwrap_or_default()
+        .to_string();
+    assert!(words.contains("Input: bar phase 0."), "{words}");
+    // Clock alone reads no bar phase: the probe goes.
+    show(&mut ui, vec![3]);
+    assert!(
+        transport_probe(&ui, ProbeTarget::BarPhase).is_none(),
+        "no ring reads it"
+    );
+}
+
+/// The beat phase's probe exists only while motion is reduced and a ring
+/// the transport drives is on screen; and with motion reduced, Transport's
+/// ring, driven by the running engine, shows a new phase once per beat
+/// (module-faces.md, Reduced motion; #947 Checkpoint B review, item 10).
+#[test]
+fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
+    use loom_core::ProbeTarget;
+    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let show = |ui: &mut crate::ui_test::Ui, ids: Vec<u32>| {
+        let _ = ui
+            .app_mut()
+            .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(ids)));
+    };
+    // Transport's own ring: driven.
+    show(&mut ui, vec![1]);
+    assert!(
+        transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
+        "full motion: no beat probe"
+    );
+    ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    ));
+    assert!(
+        transport_probe(&ui, ProbeTarget::BeatPhase).is_some(),
+        "reduced, driven ring shown"
+    );
+    // Phase's own ring is not driven.
+    show(&mut ui, vec![2]);
+    assert!(
+        transport_probe(&ui, ProbeTarget::BeatPhase).is_none(),
+        "no driven ring shown"
+    );
+    show(&mut ui, vec![1]);
+    assert!(transport_probe(&ui, ProbeTarget::BeatPhase).is_some());
+
+    // 120 BPM: a beat each 500 ms. Read every 33 ms of audio for 3 s, each
+    // with a second refresh 16 ms later that brings no reading.
+    let start = std::time::Instant::now();
+    let mut gate = crate::motion::Gate::default();
+    let mut shown = None;
+    let mut changes = Vec::new();
+    for n in 0..90_u64 {
+        run_and_read(&mut ui, 0.033);
+        for offset in [0, 16] {
+            let ms = n * 33 + offset;
+            let now = start + Duration::from_millis(ms);
+            let boundary = gate.open(now, crate::motion::STEP);
+            let readings = ui.app().face_readings();
+            let held = ui.app_mut().step_rings(&readings, boundary, now);
+            let output = held.get(&(1, 0)).and_then(|inputs| inputs.output);
+            if output != shown {
+                shown = output;
+                changes.push(ms);
+            }
+        }
+    }
+    let gaps: Vec<u64> = changes.windows(2).skip(1).map(|pair| pair[1] - pair[0]).collect();
+    assert!(gaps.len() >= 3, "{changes:?}");
+    for gap in gaps {
+        assert!((460..=540).contains(&gap), "a beat apart: {changes:?}");
+    }
 }

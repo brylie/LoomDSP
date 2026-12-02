@@ -1206,6 +1206,38 @@ impl App {
         self.session.controller.collect_garbage();
     }
 
+    /// Follows a change of the resolved motion, from the system or from
+    /// Preferences, or the first update with a system already set to
+    /// reduce: it reaches the faces, the beat phase's probe, and both
+    /// watcher threads at once. Each update calls it first, and a choice in
+    /// Preferences calls it at once, so the beat probe needs no other
+    /// message to arrive.
+    pub(crate) fn follow_motion(&mut self) {
+        let reduced = self.motion_reduced();
+        if self.motion_seen != Some(reduced) {
+            self.motion_seen = Some(reduced);
+            // Reduced motion draws snapshots through the traces, so the
+            // faces' newest pictures go.
+            if reduced {
+                self.session.face_traces = loom_canvas::ScopeTraces::new();
+            }
+            // The beat phase's probe exists only while motion is reduced and
+            // a ring the transport drives is shown: sync it only when that
+            // changes, so a commit comes only with a new probe.
+            let wanted = reduced && self.a_driven_ring_is_shown();
+            let has = self
+                .session
+                .engine
+                .live
+                .transport_probe(loom_core::ProbeTarget::BeatPhase)
+                .is_some();
+            if wanted != has {
+                self.sync_probes();
+            }
+            self.refresh_values();
+        }
+    }
+
     /// Runs the engine for `frames` frames on silent buffers, as an audio
     /// device would. For tests and `--frames`: the window never runs the
     /// idle engine. Runs in chunks, so a long run needs no long buffers;
@@ -1505,8 +1537,14 @@ impl App {
         self.session
             .carrying
             .retain(|output| self.session.engine.live.probe(*output).is_some());
+        let lasts = scene::line_outputs(&self.session.controller, &self.session.visible_displays)
+            .into_iter()
+            .filter_map(|output| self.session.engine.live.probe(output))
+            .chain(self.session.engine.live.transport_probes())
+            .collect();
         let list = monitor::WatchList {
             meters,
+            lasts,
             activity,
             scopes,
             histories,
@@ -1796,32 +1834,7 @@ impl App {
             );
         }
         self.read_window(cx);
-        // A change of the resolved motion, from the system or from
-        // Preferences, or the first update with a system already set to
-        // reduce, reaches the faces and both watcher threads at once.
-        let reduced = self.motion_reduced();
-        if self.motion_seen != Some(reduced) {
-            self.motion_seen = Some(reduced);
-            // Reduced motion draws snapshots through the traces, so the
-            // faces' newest pictures go.
-            if reduced {
-                self.session.face_traces = loom_canvas::ScopeTraces::new();
-            }
-            // The beat phase's probe exists only while motion is reduced and
-            // a ring the transport drives is shown: sync it only when that
-            // changes, so a commit comes only with a new probe.
-            let wanted = reduced && self.a_driven_ring_is_shown();
-            let has = self
-                .session
-                .engine
-                .live
-                .transport_probe(loom_core::ProbeTarget::BeatPhase)
-                .is_some();
-            if wanted != has {
-                self.sync_probes();
-            }
-            self.refresh_values();
-        }
+        self.follow_motion();
         // Where the canvas is and its open value field, for a screen
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
