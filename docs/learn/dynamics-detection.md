@@ -62,7 +62,7 @@ If each side of a stereo signal had its own compressor, a hit on the left would 
 
 ## A limiter with no lookahead
 
-A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak.
+A limiter turns down any sample that would pass its ceiling. Here its attack is 0, so the gain falls on the very sample that goes over. There is no delay, so it is safe in a parallel path. The cost is a sudden change of gain, which adds some distortion on a fast peak. Limit has no true-peak mode either: it reads samples, and the wave between two samples can pass the ceiling. So it is for shaping sound in a patch, and is not a mastering limiter.
 
 Lookahead would fix that by delaying the audio, so the gain can fall before the peak arrives. [Output safety](output-safety.md) explains how the final limiter does this. That delay would comb-filter against a parallel path, until latency is reported and aligned ([#538](https://github.com/brylie/LoomDSP/issues/538)).
 

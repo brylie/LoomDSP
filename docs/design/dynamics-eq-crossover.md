@@ -184,7 +184,7 @@ What was checked for each is in [DSP algorithms](dsp-algorithms.md#algorithms-an
 |---|---|
 | Static curves, smoothing in dB | D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range Compressor Design: A Tutorial and Analysis", JAES 60, 2012 |
 | Bell and shelf responses | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021 |
-| State variable mixes | V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 |
+| State variable filter | A. Simper, "Solving the continuous SVF equations using trapezoidal integration and equivalent currents", Cytomic, 2013. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 |
 | Crossover | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", JAES 24(1), 1976 |
 | Loudness | ITU-R BS.1770-5 (2023), "Algorithms to measure audio programme loudness and true-peak audio level" |
 

@@ -58,7 +58,7 @@ Free books and papers to design a module from. The clean-room rule ([ADR-0018](.
 | [DAFx paper archive](https://www.dafx.de/paper-archive/) | An effect or an oscillator. Papers from the digital audio effects conference, free to read. |
 | G. Marsaglia, [Xorshift RNGs](https://doi.org/10.18637/jss.v008.i14), 2003 | A source of random values. |
 | G. Toussaint, [The Euclidean Algorithm Generates Traditional Musical Rhythms](https://archive.bridgesmathart.org/2005/bridges2005-47.html), 2005 | A rhythm or a pattern. |
-| D. Benson, [Music: A Mathematical Offering](https://homepages.abdn.ac.uk/d.j.benson/pages/html/maths-music.html), 2006, chapters 4 and 5 | A scale, a tuning, or a pitch quantiser. |
+| D. Benson, [Music: A Mathematical Offering](https://homepages.abdn.ac.uk/d.j.benson/pages/html/maths-music.html), 2006, chapters 4 to 6 | A scale, a tuning, or a pitch quantiser. |
 | [The `.scl` tuning file format](https://www.huygens-fokker.org/scala/scl_format.html) | Anything that reads or writes a tuning file. |
 
 A module whose maths is your own needs no book. Say "our own derivation", and show the steps in a few lines.

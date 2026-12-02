@@ -5,9 +5,13 @@
 //! bilinear transform of the analogue filter, and the filter stays stable when
 //! its cutoff moves at audio rate.
 //!
-//! Source: V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020,
-//! section 4.4. The outputs are equation 4.14 and what follows from it, with the
-//! terms arranged another way.
+//! Sources:
+//!
+//! - A. Simper, "Solving the continuous SVF equations using trapezoidal
+//!   integration and equivalent currents", Cytomic, 2013: the steps of one
+//!   sample, in the form with bounded terms, and the four outputs.
+//! - V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020,
+//!   section 4.4: the same filter in another arrangement.
 //!
 //! ```
 //! use loom_dsp::filter::svf::{Coefficients, Svf};

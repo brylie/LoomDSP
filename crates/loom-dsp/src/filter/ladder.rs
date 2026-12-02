@@ -9,8 +9,8 @@
 //!   to oscillate.
 //! - V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020: the
 //!   trapezoidal one-pole stage and the prewarped cutoff (sections 3.6 to 3.8),
-//!   and solving the feedback loop with no unit delay in it (sections 3.9 and
-//!   5.3).
+//!   and solving the feedback loop with no unit delay in it (sections 3.9, 5.2,
+//!   and 5.3).
 //!
 //! The limits for two and three stages, and the line that stands in for the
 //! `tanh`, are from first principles.
