@@ -527,3 +527,29 @@ fn spectrum_says_its_peak_or_silent() {
         ["Silent.", "Tilt 4.5 dB per octave.", "Hold on."]
     );
 }
+
+/// A face's picture is cached on its parameters, its patched outputs, and
+/// the sample rate: the key moves with each, and with none of them it
+/// stays, so a refresh samples no curve again.
+#[test]
+fn a_faces_picture_is_cached_on_what_it_draws_from() {
+    let (mut controller, svf) = one("loom.filter.svf");
+    let node = controller.graph().node(svf).unwrap();
+    let d = node.descriptor;
+    let none = |_: &str| false;
+    let key = value_key(d, node, 48_000.0, &none);
+    assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
+    assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
+    assert_ne!(
+        value_key(d, node, 48_000.0, &|o: &str| o == "bandpass"),
+        key,
+        "a patched output"
+    );
+    controller.set_param_named(svf, "cutoff", 400.0).unwrap();
+    let node = controller.graph().node(svf).unwrap();
+    assert_ne!(value_key(d, node, 48_000.0, &none), key, "a parameter");
+    assert_eq!(
+        value(d, face_of(node), node, 48_000.0, &none).key,
+        value_key(d, node, 48_000.0, &none)
+    );
+}

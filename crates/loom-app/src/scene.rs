@@ -662,7 +662,13 @@ pub fn update_panel_values_dragging(
             // (module-faces.md, The band). The band is a live value.
             if let WidgetKind::Face { face, .. } = w.kind {
                 let patched = |output: &str| crate::faces::is_patched(controller.graph(), id, d, output);
-                let face_value = crate::faces::value(d, face, node, sample_rate, &patched);
+                // The picture again only when its parameters, patched
+                // outputs, or rate changed.
+                let key = crate::faces::value_key(d, node, sample_rate, &patched);
+                let face_value = match values.get(id.0, index).and_then(|v| v.face.as_ref()) {
+                    Some(kept) if kept.key == key => kept.clone(),
+                    _ => crate::faces::value(d, face, node, sample_rate, &patched),
+                };
                 let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
                 let slot = hierarchy.slot_of_part(id);
                 // Its description: the settings, what moves each frequency,

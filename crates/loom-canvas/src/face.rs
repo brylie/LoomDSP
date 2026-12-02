@@ -101,6 +101,10 @@ pub struct FaceValue {
     /// The spoken line: drawn as text when the face is under its minimum
     /// size, and its hover text.
     pub line: String,
+    /// What the app built this from, as a hash of the parameters, the
+    /// patched outputs, and the sample rate: the app samples the curves
+    /// again only when it changes. The canvas never reads it.
+    pub key: u64,
     /// The spoken line in its sentences, in order: the name and the mode,
     /// then the settings, then the live values. A face under its minimum
     /// size drops them from the end, never the first (module-faces.md, A

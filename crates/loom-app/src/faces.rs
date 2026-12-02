@@ -145,8 +145,25 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
     if chosen.is_empty() { vec![0] } else { chosen }
 }
 
+/// The key a face's picture is cached on: its module's parameters, which
+/// of its outputs are patched, and the sample rate. Equal keys give equal
+/// pictures, so the curves are sampled again only when one changes.
+pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for param in &node.params {
+        param.to_bits().hash(&mut hasher);
+    }
+    for output in d.outputs {
+        patched(output.name).hash(&mut hasher);
+    }
+    sample_rate.to_bits().hash(&mut hasher);
+    hasher.finish()
+}
+
 /// What a face shows now: its curves, its handles' places, and its spoken
-/// line in sentences. `patched` says whether an output has a cable.
+/// line in sentences. `patched` says whether an output has a cable. It runs
+/// when its key changes ([`value_key`]), on the control thread.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -221,6 +238,7 @@ pub(crate) fn value(
         .collect();
     let parts = spoken(d, face, node, &curves);
     FaceValue {
+        key: value_key(d, node, sample_rate, patched),
         curves,
         handles,
         line: parts.join(" "),
