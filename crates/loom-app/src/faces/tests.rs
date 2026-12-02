@@ -907,3 +907,21 @@ fn a_face_is_a_group_with_or_without_handles_and_a_slider_steps_as_its_twin() {
         assert_eq!(slider.range(), knob.range(), "{param}");
     }
 }
+
+/// While the frame budget has any face stepped down, the status line says
+/// so once, and the note goes when the last steps back up, unless another
+/// message took its place (module-faces.md, rule 5).
+#[test]
+fn the_status_line_says_when_faces_are_simplified() {
+    use crate::Message;
+    use loom_canvas::CanvasEvent;
+    let mut app = crate::tests::app();
+    let _ = app.send(Message::Canvas(CanvasEvent::FacesSimplified(true)));
+    assert_eq!(app.alerts.status(), SIMPLIFIED_NOTE);
+    let _ = app.send(Message::Canvas(CanvasEvent::FacesSimplified(false)));
+    assert_eq!(app.alerts.status(), "");
+    let _ = app.send(Message::Canvas(CanvasEvent::FacesSimplified(true)));
+    app.alerts.say("Saved.");
+    let _ = app.send(Message::Canvas(CanvasEvent::FacesSimplified(false)));
+    assert_eq!(app.alerts.status(), "Saved.", "another message stays");
+}

@@ -257,8 +257,8 @@ impl CanvasModel<'_> {
     #[allow(clippy::too_many_arguments)]
     fn paint_corner_marks(
         &self,
+        state: &CanvasInput,
         module: &crate::scene::ModuleView,
-        values: &PanelValues,
         zoom: f32,
         label_px: f32,
         clip: Rect,
@@ -270,7 +270,7 @@ impl CanvasModel<'_> {
         for (widget, view) in module.panel.widgets.iter().enumerate() {
             let text = if self.reduced_motion && view.is_snapshot() {
                 crate::Trace::SNAPSHOT_AGE
-            } else if view.face().is_some() && values.is_simplified(module.id, widget) {
+            } else if view.face().is_some() && state.is_simplified(module.id, widget) {
                 crate::SIMPLIFIED
             } else {
                 continue;
@@ -491,7 +491,7 @@ impl CanvasModel<'_> {
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
                 self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
-                self.paint_corner_marks(module, values, zoom, label_px, clip, &to_screen, painter);
+                self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
             }
         }
 
@@ -730,7 +730,7 @@ impl CanvasModel<'_> {
         let Some(target) = state.hover_text.shown() else {
             return;
         };
-        let Some((label, hover, value, world)) = self.hover_content(target) else {
+        let Some((label, hover, value, world)) = self.hover_content(state, target) else {
             return;
         };
         // A port with a clock mark says which transport signal it follows

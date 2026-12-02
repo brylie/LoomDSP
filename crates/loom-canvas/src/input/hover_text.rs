@@ -67,7 +67,7 @@ impl CanvasModel<'_> {
                         .module(id)
                         .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
                         .and_then(|m| m.display_at(world))
-                        .filter(|&widget| self.has_hover_text(id, widget))
+                        .filter(|&widget| self.has_hover_text(state, id, widget))
                         .map(|widget| HoverTarget::Control(id, widget));
                     // The header names the module's family (ADR-0029).
                     let title = self
@@ -89,7 +89,7 @@ impl CanvasModel<'_> {
 
     /// True for controls, and for lights and meters with a description
     /// (port-and-parameter-text.md, Display values).
-    pub(super) fn has_hover_text(&self, module: u32, widget: usize) -> bool {
+    pub(super) fn has_hover_text(&self, state: &CanvasInput, module: u32, widget: usize) -> bool {
         self.scene
             .module(module)
             .and_then(|m| m.panel.widgets.get(widget))
@@ -97,7 +97,7 @@ impl CanvasModel<'_> {
                 w.is_control()
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
-                    || self.values.is_some_and(|v| v.is_simplified(module, widget))
+                    || state.is_simplified(module, widget)
             })
     }
 
@@ -183,7 +183,11 @@ impl CanvasModel<'_> {
     /// lights and meters have a value line: their current value, which the
     /// app writes as the widget's text (port-and-parameter-text.md, Display
     /// values). A control's value shows on the control itself.
-    pub(crate) fn hover_content(&self, target: HoverTarget) -> Option<(&str, &HoverText, Option<&str>, Rect)> {
+    pub(crate) fn hover_content(
+        &self,
+        state: &CanvasInput,
+        target: HoverTarget,
+    ) -> Option<(&str, &HoverText, Option<&str>, Rect)> {
         match target {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
@@ -243,7 +247,7 @@ impl CanvasModel<'_> {
                     ));
                 }
                 // A face the frame budget stepped down says so (rule 5).
-                if self.values.is_some_and(|v| v.is_simplified(id, widget)) {
+                if state.is_simplified(id, widget) {
                     return Some((
                         &view.label,
                         &view.hover,

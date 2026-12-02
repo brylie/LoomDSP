@@ -161,9 +161,6 @@ pub struct PanelValues {
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
     face_texts: HashMap<(u32, usize), String>,
-    /// The faces the frame budget stepped down, which show the
-    /// "Simplified" mark (module-faces.md, rule 5). A live value.
-    simplified: std::collections::HashSet<(u32, usize)>,
     generation: u64,
     /// Moves when a value set with [`PanelValues::set`] changes: a
     /// control's value, its text, or anything else that is no live value.
@@ -184,7 +181,6 @@ impl PanelValues {
             values: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
-            simplified: std::collections::HashSet::new(),
             generation,
             steady: generation,
             live: generation,
@@ -238,25 +234,6 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.live = self.generation;
         }
-    }
-
-    /// Marks a face as stepped down by the frame budget, or not, as a live
-    /// value: the generation moves only if the mark did.
-    pub fn set_simplified(&mut self, module: u32, widget: usize, on: bool) {
-        let changed = if on {
-            self.simplified.insert((module, widget))
-        } else {
-            self.simplified.remove(&(module, widget))
-        };
-        if changed {
-            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-            self.live = self.generation;
-        }
-    }
-
-    /// True for a face the frame budget stepped down.
-    pub fn is_simplified(&self, module: u32, widget: usize) -> bool {
-        self.simplified.contains(&(module, widget))
     }
 
     /// A face's description, if set.

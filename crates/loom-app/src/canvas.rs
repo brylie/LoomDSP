@@ -124,6 +124,9 @@ pub(crate) struct CanvasElement {
     keys_seen: u64,
     /// The moment of the last call, from which a sync is due at once.
     last_now: Option<Instant>,
+    /// The shell's time for the canvas's last frame, as last handed to the
+    /// frame budget.
+    measured: Option<std::time::Duration>,
     /// The modifier keys the canvas was last told of: the host gives the
     /// held keys with each moment, and the canvas hears a change as an
     /// event of its own.
@@ -175,6 +178,7 @@ impl CanvasElement {
             pressed_elsewhere: app.pressed_elsewhere,
             keys_seen: app.canvas_keys.last,
             last_now: None,
+            measured: None,
             modifiers: loom_ui_core::Modifiers::NONE,
             ticked: None,
             focused: std::cell::RefCell::new(None),
@@ -315,6 +319,15 @@ impl Custom<App> for CanvasElement {
         let model = app.canvas_model();
         let at = canvas_moment(moment);
         self.last_now = Some(moment.now);
+        // The shell timed the canvas's last frame: with the units that
+        // frame built, the frame budget learns what a unit costs
+        // (ui-layer.md, section 3, rule 9).
+        if moment.frame.is_some() && moment.frame != self.measured {
+            self.measured = moment.frame;
+            if let Some(took) = moment.frame {
+                self.input.frame_measured(took, self.cache.built());
+            }
+        }
         // The held modifiers first, so a Shift drag is fine from its first
         // move.
         let mut reaction = Reaction::default();
@@ -528,14 +541,9 @@ impl Custom<App> for CanvasElement {
 }
 
 impl CustomGpu<App> for CanvasElement {
-    /// Builds and uploads the canvas's frame, and times it with its units
-    /// for the moving faces' frame budget (`face_budget.rs`): the host may
-    /// read the clock, the canvas never does.
     fn prepare(&mut self, app: &App, gpu: &Gpu<'_>) {
-        let started = std::time::Instant::now();
         let model = app.canvas_model();
         let drawing = self.input.drawing(&model, gpu.bounds, &self.cache);
-        let units = drawing.frame.units();
         let renderer = self
             .renderer
             .get_or_insert_with(|| CanvasRenderer::new(gpu.device, gpu.format));
@@ -546,7 +554,6 @@ impl CustomGpu<App> for CanvasElement {
             physical: gpu.target.physical,
         };
         renderer.prepare(gpu.device, gpu.queue, &drawing.frame, target);
-        app.session.face_budget.frame.set(Some((started.elapsed(), units)));
     }
 
     fn draw(&self, pass: &mut Pass<'_>) {

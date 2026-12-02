@@ -41,6 +41,9 @@ pub(crate) struct FrameTarget<'a> {
     /// The device's generation: a new one after a lost device was made
     /// again (ui-layer.md, section 2, rule 12).
     pub(crate) generation: u64,
+    /// The shell's clock, which times each custom element's frame, or
+    /// `None` for a capture drawn outside the window's loop.
+    pub(crate) clock: Option<fn() -> std::time::Instant>,
 }
 
 /// The renderers for the window's frames, for one texture format on one
@@ -108,6 +111,7 @@ impl WindowPainter {
             generation: target.generation,
             target: paint_target,
             capture: target.capture,
+            clock: target.clock,
         };
         let _ = self.below.prepare(target.device, target.queue, &below, paint_target);
         let _ = self.above.prepare(target.device, target.queue, &above, paint_target);

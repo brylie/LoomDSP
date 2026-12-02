@@ -323,6 +323,7 @@ impl<A: App> Runtime<A> {
                 bounds: self.customs.bounds(id)?,
                 now: self.pointer.now?,
                 modifiers: self.pointer.modifiers,
+                frame: self.customs.frame(id),
             };
             Some(self.customs.cursor(&self.app, id, &moment).unwrap_or_default())
         };

@@ -511,6 +511,41 @@ impl<'a> CanvasModel<'a> {
         hit
     }
 
+    /// The moving faces the frame budget shares out: each face that draws
+    /// from a probe, on a tile at the Full step, with its newest picture.
+    /// Farther out a face redraws only on change, so it takes its pictures
+    /// as they come (ui-layer.md, section 3, rule 9).
+    pub(crate) fn moving_faces(&self, state: &CanvasInput) -> Vec<crate::budget::MovingFace<'_>> {
+        let steps = self.steps(state);
+        let focus = state.focus.control();
+        let mut faces = Vec::new();
+        for module in self.scene.modules() {
+            if steps.of(module.id) != Detail::Full {
+                continue;
+            }
+            for (widget, view) in module.panel.widgets.iter().enumerate() {
+                if view.hidden || !view.face().is_some_and(|face| face.measured) {
+                    continue;
+                }
+                faces.push(crate::budget::MovingFace {
+                    face: (module.id, widget),
+                    newest: self.traces.and_then(|traces| traces.get(module.id, widget)),
+                    key: self
+                        .values
+                        .and_then(|values| values.get(module.id, widget))
+                        .and_then(|value| value.face.as_ref())
+                        .map(|value| value.key),
+                    focused: focus == Some((module.id, widget)),
+                    selected: self.selection.contains(&module.id),
+                    area: module
+                        .widget_bounds(widget)
+                        .map_or(0.0, |rect| rect.width * rect.height),
+                });
+            }
+        }
+        faces
+    }
+
     /// The step each tile draws at now: the zoom's, but the focused tile's.
     pub(crate) fn steps(&self, state: &CanvasInput) -> Steps {
         Steps::new(state.camera.zoom, state.full_tile(self))
@@ -1173,6 +1208,10 @@ pub struct CanvasInput {
     /// What had the keys when the canvas last looked: the focused control,
     /// or else the one selected tile, so a change is noticed once.
     revealed: Option<(u32, Option<usize>)>,
+    /// The moving faces' pictures under the frame budget (`budget.rs`).
+    pub(crate) faces: crate::budget::MovingFaces,
+    /// The time of the last event, for a tick due at once.
+    last_now: Option<Instant>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -1271,6 +1310,8 @@ impl CanvasInput {
             _ => {}
         }
         self.reveal_focus(model, moment.bounds, &mut out);
+        self.last_now = Some(moment.now);
+        self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
         let handle_after = self.focus.face_handle().map(|face| face.handle);
@@ -1360,7 +1401,42 @@ impl CanvasInput {
             EditGroupView::Open { due } => Some(due),
             _ => None,
         };
-        [edit_group, self.hover_text.due()].into_iter().flatten().min()
+        let faces = (!model.reduced_motion && self.faces.waiting(&model.moving_faces(self)))
+            .then(|| self.faces.budget.next_tick().or(self.last_now))
+            .flatten();
+        [edit_group, self.hover_text.due(), faces].into_iter().flatten().min()
+    }
+
+    /// Notes the canvas's last frame: how long the shell measured it took
+    /// to build and upload, and the units it built, which the host counts
+    /// with [`FrameCache::built`]. The frame budget learns from it what a
+    /// unit costs (module-faces.md, rule 5).
+    pub fn frame_measured(&mut self, took: std::time::Duration, units: u32) {
+        self.faces.budget.measured(took, units);
+    }
+
+    /// True for a moving face the frame budget stepped down.
+    pub fn is_simplified(&self, module: u32, widget: usize) -> bool {
+        self.faces.is_simplified((module, widget))
+    }
+
+    /// One tick of the moving faces' budget at `now`, when one is due: the
+    /// pictures it lets draw ask for a frame, and the first face stepped
+    /// down, or the last stepped back up, is reported. With reduced motion
+    /// each face shows its snapshot as it comes, so nothing is held.
+    fn tick_faces(&mut self, model: &CanvasModel<'_>, now: Instant, out: &mut Reaction) {
+        if model.reduced_motion {
+            self.faces.clear();
+            return;
+        }
+        let faces = model.moving_faces(self);
+        let (redraw, simplified) = self.faces.tick(now, &faces);
+        if redraw {
+            out.redraw();
+        }
+        if let Some(simplified) = simplified {
+            out.emit(CanvasEvent::FacesSimplified(simplified));
+        }
     }
 
     /// The pointer shape to show: the one of the gesture in progress, or

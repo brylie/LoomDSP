@@ -37,6 +37,7 @@ impl<A: App> Panels<'_, A> {
             bounds: self.customs.bounds(id)?,
             now: self.pointer.now?,
             modifiers: self.pointer.modifiers,
+            frame: self.customs.frame(id),
         })
     }
 

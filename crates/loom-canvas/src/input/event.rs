@@ -294,6 +294,10 @@ pub enum CanvasEvent {
     /// reports the handle's slider as the focused part (module-faces.md,
     /// Its accessibility nodes).
     HandleFocused(Option<usize>),
+    /// The frame budget stepped the first moving face down, or the last
+    /// one back up: true while any face is simplified, so the app's status
+    /// line says so (module-faces.md, rule 5).
+    FacesSimplified(bool),
     /// The typed value field opened, closed, or changed without changing controls.
     TypedFieldChanged,
     /// The gesture ended. It is always sent after a start, also when the

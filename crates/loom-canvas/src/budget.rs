@@ -3,10 +3,13 @@
 //!
 //! Moving faces share one tick of at most 30 fps and a fixed slice of each
 //! frame, [`SLICE`]. A face's work is counted in units, the segments its
-//! moving picture builds ([`Trace::units`](crate::Trace::units)). The host
-//! times each canvas frame it builds and uploads, and counts every unit that
-//! frame drew ([`CanvasFrame::units`](crate::CanvasFrame::units)), so the
+//! moving picture builds ([`Trace::units`](crate::Trace::units)). The shell
+//! times each canvas frame, its build and upload, with its own clock, and
+//! hands the time to the canvas in the next moment; the canvas counts the
+//! units that frame built, what it rebuilt and not what it kept, so the
 //! budget knows what a unit costs on this machine ([`FrameBudget::measured`]).
+//! A tick with no frame measured since the last one, as on a still screen,
+//! counts as room, so a stepped-down face steps back up and the ticks stop.
 //!
 //! Each tick goes through the faces that have a new picture in priority
 //! order: the focused face, then selected ones, then the rest by area. A
@@ -38,7 +41,7 @@ const ROOM: u8 = 30;
 pub const SIMPLIFIED: &str = "Simplified";
 
 /// The hover text of the [`SIMPLIFIED`] mark.
-pub const SIMPLIFIED_WHY: &str = "Simplified to keep the frame rate.";
+pub const SIMPLIFIED_WHY: &str = "Simplified to keep the frame rate. It returns when there is room.";
 
 /// How often a moving face draws a new picture.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -70,13 +73,16 @@ impl Pace {
     }
 }
 
-/// A face with a new picture this tick, by module and widget.
+/// A moving face at a tick, by module and widget: one with a new picture,
+/// or one stepped down, which a tick checks for room to step back up.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Candidate {
     /// The face's module and widget.
     pub face: (u32, usize),
-    /// The units its new picture builds.
+    /// The units its picture builds.
     pub units: u32,
+    /// True when it has a new picture to draw.
+    pub fresh: bool,
     /// True for the face that has the keyboard focus.
     pub focused: bool,
     /// True when its tile is selected.
@@ -110,6 +116,8 @@ pub struct FrameBudget {
     /// What one unit costs, as a running mean of the frames measured.
     /// `None` before the first: then every face fits.
     unit: Option<Duration>,
+    /// True when a frame was measured since the last tick.
+    measured: bool,
 }
 
 impl FrameBudget {
@@ -124,6 +132,7 @@ impl FrameBudget {
             Some(unit) => (unit * 3 + now) / 4,
             None => now,
         });
+        self.measured = true;
     }
 
     /// When the next tick is due: `None` before the first, which is due at
@@ -149,38 +158,48 @@ impl FrameBudget {
                 .cmp(&(a.focused, a.selected))
                 .then(b.area.total_cmp(&a.area))
         });
-        let unit = self.unit.unwrap_or_default();
+        // No frame since the last tick: nothing was drawn, so there is
+        // room for every face.
+        let unit = if std::mem::take(&mut self.measured) {
+            self.unit.unwrap_or_default()
+        } else {
+            Duration::ZERO
+        };
         let mut left = SLICE;
         let mut drawn = Vec::new();
         for candidate in order {
             let kept = self.faces.entry(candidate.face).or_default();
+            let pace = kept.pace;
             let cost = unit * candidate.units;
-            if kept.pace == Pace::Half {
+            // At 15 fps a face draws on every other tick.
+            let active = if pace == Pace::Half {
                 kept.resting = !kept.resting;
-                if kept.resting {
-                    continue;
-                }
-            }
+                !kept.resting
+            } else {
+                true
+            };
+            let wants = candidate.fresh && active && (pace != Pace::OnChange || candidate.changed);
             if cost <= left {
                 kept.misses = 0;
-                if kept.pace != Pace::OnChange || candidate.changed {
+                if wants {
                     left -= cost;
                     drawn.push(candidate.face);
                 }
-                if kept.pace != Pace::Full {
+                if pace != Pace::Full {
                     kept.room += 1;
                     if kept.room >= ROOM {
-                        kept.pace = kept.pace.up();
+                        kept.pace = pace.up();
                         kept.room = 0;
                     }
                 }
-            } else {
+            } else if candidate.fresh && active {
                 kept.room = 0;
                 kept.misses += 1;
                 if kept.misses >= MISSES {
-                    kept.pace = kept.pace.down();
+                    kept.pace = pace.down();
                     kept.misses = 0;
                 }
+                // A change of its still picture draws whatever the pace.
                 if kept.pace == Pace::OnChange && candidate.changed {
                     drawn.push(candidate.face);
                 }
@@ -210,6 +229,126 @@ impl FrameBudget {
             .iter()
             .filter(|(_, kept)| kept.pace != Pace::Full)
             .map(|(face, _)| *face)
+    }
+}
+
+/// One moving face the canvas shows at the Full step, as a tick sees it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct MovingFace<'a> {
+    /// Its module and widget.
+    pub face: (u32, usize),
+    /// Its newest picture from the app, if it has one.
+    pub newest: Option<&'a crate::Trace>,
+    /// The key of its still picture, from its value.
+    pub key: Option<u64>,
+    /// True for the face with the keyboard focus.
+    pub focused: bool,
+    /// True when its tile is selected.
+    pub selected: bool,
+    /// Its area on the canvas.
+    pub area: f32,
+}
+
+/// The moving faces' pictures as the canvas draws them: the newest the
+/// budget let each draw, with the budget itself. The app hands every new
+/// picture over at once; the canvas holds it here until a tick has room.
+#[derive(Debug, Default)]
+pub(crate) struct MovingFaces {
+    /// The shared budget.
+    pub budget: FrameBudget,
+    /// Each face's picture as drawn, and the still key it drew with.
+    drawn: HashMap<(u32, usize), (crate::Trace, Option<u64>)>,
+    /// Moves when a drawn picture changes, so the traces build again.
+    version: u64,
+    /// Whether any face was stepped down, as last reported.
+    reported: bool,
+}
+
+impl MovingFaces {
+    /// The picture `face` draws, when the budget holds one for it.
+    pub fn picture(&self, face: (u32, usize)) -> Option<&crate::Trace> {
+        self.drawn.get(&face).map(|(trace, _)| trace)
+    }
+
+    /// Moves whenever a drawn picture changes.
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
+    /// True for a face the budget stepped down.
+    pub fn is_simplified(&self, face: (u32, usize)) -> bool {
+        self.budget.pace(face) != Pace::Full
+    }
+
+    /// True while a tick has work: a face has a newer picture than it
+    /// draws, or a face is stepped down and may step back up.
+    pub fn waiting(&self, faces: &[MovingFace<'_>]) -> bool {
+        faces.iter().any(|face| {
+            self.is_simplified(face.face)
+                || face
+                    .newest
+                    .is_some_and(|newest| self.picture(face.face) != Some(newest))
+        })
+    }
+
+    /// Forgets every face, as when motion is reduced and each face shows
+    /// its snapshot as it comes.
+    pub fn clear(&mut self) {
+        if !self.drawn.is_empty() {
+            self.drawn.clear();
+            self.version += 1;
+        }
+        self.budget.retain(|_| false);
+    }
+
+    /// Runs a tick at `now` if one is due and has work: each face with a
+    /// newer picture, and each stepped-down face, is a candidate, and those
+    /// the budget lets draw take their newest picture. Faces not in `faces`
+    /// are forgotten. Gives whether a picture changed, and the new "any
+    /// face stepped down" when it changed.
+    pub fn tick(&mut self, now: Instant, faces: &[MovingFace<'_>]) -> (bool, Option<bool>) {
+        let shown: Vec<(u32, usize)> = faces.iter().map(|face| face.face).collect();
+        self.drawn.retain(|face, _| shown.contains(face));
+        self.budget.retain(|face| shown.contains(&face));
+        if !self.waiting(faces) || !self.budget.due(now) {
+            return (false, None);
+        }
+        let candidates: Vec<Candidate> = faces
+            .iter()
+            .filter_map(|face| {
+                let newest = face.newest?;
+                let drawn = self.drawn.get(&face.face);
+                let fresh = drawn.is_none_or(|(trace, _)| trace != newest);
+                (fresh || self.is_simplified(face.face)).then(|| Candidate {
+                    face: face.face,
+                    units: newest.units(),
+                    fresh,
+                    focused: face.focused,
+                    selected: face.selected,
+                    area: face.area,
+                    changed: drawn.is_none_or(|(_, key)| *key != face.key),
+                })
+            })
+            .collect();
+        let granted = self.budget.tick(now, &candidates);
+        for face in &granted {
+            if let Some(newest) = faces
+                .iter()
+                .find(|f| f.face == *face)
+                .and_then(|f| f.newest.map(|t| (t, f.key)))
+            {
+                self.drawn.insert(*face, (newest.0.clone(), newest.1));
+            }
+        }
+        if !granted.is_empty() {
+            self.version += 1;
+        }
+        let simplified = self.budget.simplified().next().is_some();
+        let report = (simplified != self.reported).then(|| {
+            self.reported = simplified;
+            simplified
+        });
+        (!granted.is_empty() || report.is_some(), report)
     }
 }
 

@@ -483,6 +483,7 @@ impl Layers<XyApp> for Window {
             generation: 0,
             target,
             capture: frame.capture,
+            clock: Some(frame.clock),
         };
         renderer.prepare(frame.device, frame.queue, &list, target);
         parts.panels.prepare_gpu(&plan, &gpu);

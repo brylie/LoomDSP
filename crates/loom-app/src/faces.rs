@@ -19,6 +19,10 @@ use loom_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, Wid
 /// face's width on screen, and few enough to sample on every change.
 pub(crate) const CURVE_POINTS: usize = 97;
 
+/// The status note while the frame budget has any face stepped down
+/// (module-faces.md, rule 5).
+pub(crate) const SIMPLIFIED_NOTE: &str = "Some faces are simplified to keep the frame rate.";
+
 /// The sentence a face's description ends with (module-faces.md, rule 2).
 pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
 

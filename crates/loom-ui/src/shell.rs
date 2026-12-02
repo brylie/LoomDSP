@@ -87,6 +87,10 @@ pub struct Frame<'a> {
     /// last frame too. Layers keep a capture out of their frame pacing:
     /// it is not a frame the window showed.
     pub capture: bool,
+    /// The shell's clock, for a layer to time what it draws: the app hands
+    /// it to [`GpuFrame::clock`](crate::GpuFrame), so the runtime times each
+    /// custom element's frame with it (ui-layer.md, section 3, rule 9).
+    pub clock: fn() -> std::time::Instant,
 }
 
 /// What the layers lend each call: the app to read, a waker to post

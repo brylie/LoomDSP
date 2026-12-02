@@ -66,6 +66,8 @@ impl Offscreen {
             capture: true,
             // One device for the harness's life.
             generation: 0,
+            // A capture is no frame the window showed: nothing times it.
+            clock: None,
         };
         self.painter.draw(panels, text, &target);
         read_back(&self.device, &self.queue, &texture, extent)

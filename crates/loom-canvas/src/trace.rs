@@ -236,6 +236,7 @@ impl TraceGeometry {
     pub fn build<'s>(
         scene: &Scene,
         traces: &ScopeTraces,
+        faces: &crate::budget::MovingFaces,
         steps: crate::Steps,
         style: impl Into<crate::gpu::Styled<'s>>,
     ) -> Self {
@@ -257,7 +258,11 @@ impl TraceGeometry {
                 if !widget.kind.draws_a_trace() {
                     continue;
                 }
-                let (Some(rect), Some(trace)) = (module.widget_bounds(index), traces.get(module.id, index)) else {
+                // A moving face draws the picture the frame budget let it.
+                let trace = faces
+                    .picture((module.id, index))
+                    .or_else(|| traces.get(module.id, index));
+                let (Some(rect), Some(trace)) = (module.widget_bounds(index), trace) else {
                     continue;
                 };
                 let area = trace_draw_area(rect, &widget.kind);

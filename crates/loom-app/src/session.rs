@@ -122,9 +122,6 @@ pub(crate) struct PatchSession {
     /// The next 250 ms boundary at which live dots move, while motion is
     /// reduced (module-faces.md, Reduced motion).
     pub(crate) live_step: crate::motion::Gate,
-    /// The moving faces' frame budget and the pictures it holds
-    /// (`face_budget.rs`).
-    pub(crate) face_budget: crate::face_budget::FaceBudget,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -297,7 +294,6 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             live_step: crate::motion::Gate::default(),
-            face_budget: crate::face_budget::FaceBudget::default(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             traces: loom_canvas::ScopeTraces::new(),

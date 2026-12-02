@@ -567,21 +567,6 @@ pub struct CanvasFrame {
     pub(crate) grid: GridDots,
 }
 
-impl CanvasFrame {
-    /// The units this frame draws, for the frame budget: every instance and
-    /// segment in its buffers (`budget.rs`).
-    pub fn units(&self) -> u32 {
-        let geometry = self.geometry.cables.len() + self.geometry.shapes.len();
-        let controls = self
-            .controls
-            .as_ref()
-            .map_or(0, |c| c.arcs.len() + c.shapes.len() + c.lines.len());
-        let traces = self.traces.as_ref().map_or(0, |t| t.segments.len() + t.fills.len());
-        let overlay = self.overlay.cables.len() + self.overlay.shapes.len();
-        u32::try_from(geometry + controls + traces + overlay).unwrap_or(u32::MAX)
-    }
-}
-
 /// The dot grid as the grid pipeline's one instance, from the style
 /// definition: the dots' colour, then their spacing in world units, their
 /// radius, and the on-screen spacing below which they fade, both in

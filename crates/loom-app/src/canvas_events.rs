@@ -77,6 +77,15 @@ impl App {
             }
             CanvasEvent::AssignCancel => self.session.gestures.cancel_drag(),
             CanvasEvent::HandleFocused(handle) => self.a11y.handle = handle,
+            // The status line says once that faces are simplified, and the
+            // note goes when the last steps back up, if it still shows
+            // (module-faces.md, rule 5).
+            CanvasEvent::FacesSimplified(true) => self.alerts.say(crate::faces::SIMPLIFIED_NOTE),
+            CanvasEvent::FacesSimplified(false) => {
+                if self.alerts.status() == crate::faces::SIMPLIFIED_NOTE {
+                    self.alerts.say("");
+                }
+            }
             CanvasEvent::FocusChanged(control) => {
                 // A handle picked in the new focus follows as its own event.
                 self.a11y.handle = None;
@@ -350,7 +359,6 @@ impl App {
             CanvasEvent::ResetMeter { module, widget } => self.reset_clip((module, widget), true),
             CanvasEvent::VisibleDisplays(ids) => {
                 self.set_visible_displays(ids);
-                self.retain_moving_faces();
                 self.sync_probes();
                 self.refresh_values();
             }

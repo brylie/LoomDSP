@@ -745,3 +745,72 @@ fn a_handle_a_mode_hides_hands_its_focus_to_the_face() {
         "on the face itself, not a hidden handle"
     );
 }
+
+/// A moving face's new picture waits for the shared tick: the first draws
+/// at once, a newer one on the next tick, through the canvas's deadline;
+/// after a frame where its picture costs more than the slice it steps
+/// down and the canvas reports it; and with reduced motion each picture
+/// draws as it comes (module-faces.md, rule 5).
+#[test]
+fn a_moving_faces_picture_waits_for_the_shared_tick() {
+    use crate::{Moment, ScopeTraces, Trace};
+    let mut module = face_module(Vec::new());
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.measured = true;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let none = BTreeSet::new();
+    let values = values(&[]);
+    let picture = |y: f32| Trace {
+        points: vec![[0.0, 0.0], [0.5, y], [1.0, 0.0]],
+        ..Trace::default()
+    };
+    let bounds = Rect::new(Point::ORIGIN, Size::new(800.0, 600.0));
+    let start = Instant::now();
+    let moment = |ms: u64| Moment {
+        pointer: None,
+        bounds,
+        now: start + Duration::from_millis(ms),
+    };
+    let showing = |y: f32| {
+        let mut traces = ScopeTraces::new();
+        traces.set(1, 0, picture(y));
+        traces
+    };
+    let mut state = CanvasInput::default();
+    let first = showing(0.1);
+    let model = CanvasModel::new(&scene, &none).values(&values).traces(&first);
+    state.handle(&model, &Event::Redraw, moment(0));
+    assert_eq!(state.faces.picture((1, 0)), Some(&picture(0.1)), "the first at once");
+
+    let second = showing(0.2);
+    let model = CanvasModel::new(&scene, &none).values(&values).traces(&second);
+    state.handle(&model, &Event::Redraw, moment(10));
+    assert_eq!(state.faces.picture((1, 0)), Some(&picture(0.1)), "held until the tick");
+    let due = state.next_deadline(&model).expect("the tick's deadline");
+    assert_eq!(due, start + crate::TICK);
+    state.handle(&model, &Event::Redraw, moment(34));
+    assert_eq!(state.faces.picture((1, 0)), Some(&picture(0.2)));
+    assert_eq!(state.next_deadline(&model), None, "nothing waits");
+
+    // Frames where a unit costs 10 ms: three units miss the 4 ms slice.
+    let mut reported = Vec::new();
+    for n in 0..3_u64 {
+        let next = showing(0.3 + n as f32 / 10.0);
+        let model = CanvasModel::new(&scene, &none).values(&values).traces(&next);
+        state.frame_measured(Duration::from_millis(30), 3);
+        reported.extend(state.handle(&model, &Event::Redraw, moment(68 + n * 34)).events);
+    }
+    assert!(state.is_simplified(1, 0), "stepped down");
+    assert!(reported.contains(&CanvasEvent::FacesSimplified(true)), "{reported:?}");
+
+    // With reduced motion, each picture draws as it comes.
+    let last = showing(0.9);
+    let model = CanvasModel::new(&scene, &none)
+        .values(&values)
+        .traces(&last)
+        .reduced_motion(true);
+    state.handle(&model, &Event::Redraw, moment(200));
+    assert_eq!(state.faces.picture((1, 0)), None, "the app's picture, as it comes");
+    assert!(!state.is_simplified(1, 0));
+}
