@@ -142,6 +142,14 @@ pub(crate) struct Seen<'a> {
 }
 
 impl Fields {
+    /// Edits every field with the interface family set in the system's
+    /// monospace one, from the next layout on: a field laid out already
+    /// keeps its editor until its text changes. For a test that proves a
+    /// recording reads no font.
+    pub(crate) fn edit_in_monospace(&mut self) {
+        self.contexts = Some((crate::paint::monospace_fonts(), LayoutContext::new()));
+    }
+
     /// After a layout: keeps a state for each field in `seen` and drops
     /// the rest, so a field's state lives as long as its element (section
     /// 3, rule 4). A field whose text the app changed takes it.
@@ -907,9 +915,35 @@ impl FieldState {
         ))
     }
 
+    /// The field as a painter reads it for
+    /// [`Painter::field_geometry`](crate::paint::Painter::field_geometry),
+    /// set in `style`.
+    pub(crate) fn painted(&self, style: crate::paint::TextStyle) -> crate::paint::FieldText<'_> {
+        let (anchor, focus) = self.selection_bytes();
+        crate::paint::FieldText {
+            text: self.text(),
+            style,
+            anchor,
+            focus,
+            preedit: self.preedit().map(|range| (range.start, range.end)),
+            width: self.width,
+            caret_margin: self.caret_margin,
+        }
+    }
+
+    /// Where its parts go, from its editor's own layout.
+    pub(crate) fn geometry(&self) -> crate::paint::FieldGeometry {
+        crate::paint::FieldGeometry {
+            scroll: self.scroll(),
+            text_width: self.text_width(),
+            selection: self.selection(),
+            caret: self.caret(),
+            preedit: self.preedit_boxes(),
+        }
+    }
+
     /// The selection, as byte offsets into the text: where it started and
     /// where the caret is.
-    #[cfg(test)]
     pub(crate) fn selection_bytes(&self) -> (usize, usize) {
         let selection = self.editor.raw_selection();
         (selection.anchor().index(), selection.focus().index())

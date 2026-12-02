@@ -107,6 +107,31 @@ pub(crate) fn span_of(spans: &[Span], brush: u16) -> Option<&Span> {
     usize::from(brush).checked_sub(1).and_then(|index| spans.get(index))
 }
 
+/// The system's fonts, with the interface family (`system-ui`) set in the
+/// system's monospace family. A test that sets text with these and with the
+/// system's own, and gets the same picture, shows the picture reads no
+/// font's measure. The collection is its own, scanned once for the
+/// process, so it never changes the shared one's families.
+pub(crate) fn monospace_fonts() -> FontContext {
+    static BASE: OnceLock<Mutex<FontContext>> = OnceLock::new();
+    BASE.get_or_init(|| {
+        let mut collection = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: true,
+        });
+        let monospace: Vec<_> = collection.generic_families(GenericFamily::Monospace).collect();
+        collection.set_generic_families(GenericFamily::SystemUi, monospace.into_iter());
+        Mutex::new(FontContext {
+            collection,
+            source_cache: SourceCache::default(),
+        })
+    })
+    .lock()
+    // A panic while cloning leaves the context as it was.
+    .unwrap_or_else(std::sync::PoisonError::into_inner)
+    .clone()
+}
+
 /// The system's fonts and a layout context of their own, for a text field's
 /// editor ([`crate::field`]). A key reaches a field in a turn, where no
 /// typesetter is at hand, and moving by word walks the shaped layout, so
@@ -244,6 +269,16 @@ impl Typesetter {
             previous: Layouts::new(),
             built: 0,
             held: Vec::new(),
+        }
+    }
+
+    /// A typesetter whose interface family is the system's monospace one,
+    /// in a font collection of its own, scanned once: for a test that
+    /// proves a recording, laid out with a fixed measure, reads no font.
+    pub fn in_monospace() -> Self {
+        Self {
+            fonts: monospace_fonts(),
+            ..Self::new()
         }
     }
 

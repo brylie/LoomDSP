@@ -268,7 +268,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "tint",
-          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.22 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.89 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.65 }],
+          "checked_on": [{ "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 7.22 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.89 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.65 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.70 }],
           "nearest_role": { "role": "roles.value", "delta_e": 8.7, "vision": "tritanopia" }
         }
       }
@@ -2856,7 +2856,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 7.12 }, { "surface": "chrome.raised", "floor": "text 4.5:1", "contrast": 4.98 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.0, "vision": "deuteranopia" }
         }
       }
@@ -2934,7 +2934,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 5.06 }],
+          "checked_on": [{ "surface": "chrome.panel_fill", "floor": "text 4.5:1", "contrast": 5.06 }, { "surface": "chrome.raised", "floor": "mark 3:1", "contrast": 3.54 }],
           "nearest_role": { "role": "roles.warning", "delta_e": 9.6, "vision": "protanopia" }
         }
       }

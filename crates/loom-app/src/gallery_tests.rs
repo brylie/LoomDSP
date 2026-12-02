@@ -100,6 +100,13 @@ struct Recording {
 /// `test_modules`, and motion reduced when `reduced`, laid out with the
 /// fixed text measure.
 fn open(patch: Option<&str>, test_modules: bool, reduced: bool) -> Gallery {
+    open_with(patch, test_modules, reduced, false)
+}
+
+/// [`open`], with the system's monospace family as the interface family
+/// behind the window's typesetter and its text fields' editors when
+/// `monospace`.
+fn open_with(patch: Option<&str>, test_modules: bool, reduced: bool, monospace: bool) -> Gallery {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let preferences = Preferences {
         author: "Gallery".into(),
@@ -117,7 +124,11 @@ fn open(patch: Option<&str>, test_modules: bool, reduced: bool) -> Gallery {
         },
         ..crate::tests::app_args()
     });
-    let mut ui = Ui::with_fixed_text(app);
+    let mut ui = if monospace {
+        Ui::with_fixed_text_in_monospace(app)
+    } else {
+        Ui::with_fixed_text(app)
+    };
     ui.app_mut().follow_motion();
     let _ = ui.redraw();
     Gallery { ui, _prefs: dir }
@@ -251,12 +262,13 @@ fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
         loom_ui::Layer::Overlays,
         loom_ui::Layer::Question,
     ] {
-        for painted in g.ui.painted(layer) {
-            if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = &painted {
+        let painted = g.ui.painted(layer);
+        for painted in &painted {
+            if let Painted::Text { text, run } | Painted::Spans { text, run, .. } = painted {
                 runs.push((text.clone(), run.colour));
             }
-            lines.push(format!("{layer:?} {}", painted_line(&painted)));
         }
+        lines.extend(painted.iter().map(|item| format!("{layer:?} {}", painted_line(item))));
     }
     // The canvas's own text, which the window paints over its frame.
     for painted in g.ui.canvas_text(cables) {
@@ -267,6 +279,15 @@ fn record_selecting(g: &mut Gallery, cables: &[usize]) -> Recording {
     }
     frame_lines(&g.ui.canvas_frame_selecting(cables).record(), &mut lines);
     Recording { lines, runs }
+}
+
+/// True when `inner` lies inside `outer`, within half a pixel.
+fn inside(inner: loom_ui_core::Rect, outer: loom_ui_core::Rect) -> bool {
+    let slack = 0.5;
+    inner.x >= outer.x - slack
+        && inner.y >= outer.y - slack
+        && inner.x + inner.width <= outer.x + outer.width + slack
+        && inner.y + inner.height <= outer.y + outer.height + slack
 }
 
 /// Records the window now.
@@ -796,6 +817,34 @@ fn draw(view: &View) -> Recording {
     (view.build)(&mut g)
 }
 
+/// Every view records the same lines with the interface font swapped for
+/// the system's monospace one: no recorded box, such as a text field's
+/// selection or caret, is placed by a font's measure, so a run on one
+/// machine catches what would move on another (visual-system.md, How CI
+/// compares the gallery; #949, the Windows and Linux runs of #968).
+#[test]
+fn no_gallery_view_reads_a_font() {
+    let mut failed = Vec::new();
+    for view in views() {
+        let interface = draw(&view).lines;
+        let mut g = open_with(view.patch, view.test_modules, view.reduced, true);
+        let monospace = (view.build)(&mut g).lines;
+        if interface != monospace {
+            let at = interface.iter().zip(&monospace).position(|(a, b)| a != b);
+            let line = at.map_or_else(
+                || format!("{} lines, {} in monospace", interface.len(), monospace.len()),
+                |at| format!("line {}:\n  {}\n  {}", at + 1, interface[at], monospace[at]),
+            );
+            failed.push(format!("{}: {line}", view.name));
+        }
+    }
+    assert!(
+        failed.is_empty(),
+        "a recorded line reads a font:\n{}",
+        failed.join("\n")
+    );
+}
+
 /// Every view draws what its reference says, within 1/64 px and one
 /// 8-bit colour step, its text by text and style (visual-system.md, How
 /// CI compares the gallery). `LOOM_UPDATE_GALLERY=1` writes them.
@@ -838,6 +887,40 @@ fn every_gallery_view_matches_its_reference() {
         failed.is_empty(),
         "{}\nIf the change is meant, run `{UPDATE}=1 cargo test -p loom-app gallery_tests` and commit the references. Pictures for this run: the `gallery` artifact on the CI run's summary page, or `mise run gallery-pictures` locally.",
         failed.join("\n")
+    );
+}
+
+/// A focused text field's selection is placed by the fixed measure, as
+/// its text is: in the `inspector-focus` view, the selected tempo's box
+/// starts at the text's start and is as wide as the recorder measures the
+/// text (ui-layer.md, section 8, rule 9; #949, the Windows and Linux runs
+/// of #968).
+#[test]
+fn a_fields_selection_takes_the_fixed_measure() {
+    use loom_ui::paint::TextMeasure;
+    let view = views().into_iter().find(|v| v.name == "inspector-focus").unwrap();
+    let mut g = open(view.patch, view.test_modules, view.reduced);
+    let _ = (view.build)(&mut g);
+    let id = g.ui.runtime().focused_field().expect("a field has the keys").clone();
+    let field = g.ui.runtime().bounds(&id).expect("the field's box");
+    let painted = g.ui.painted(loom_ui::Layer::Panels);
+    let start = painted
+        .iter()
+        .position(|p| matches!(p, Painted::Begin(clip) if inside(*clip, field)))
+        .expect("the field's layer");
+    let Some(Painted::Quad(selection)) = painted.get(start + 1) else {
+        panic!("the selection's box first in the field's layer");
+    };
+    let Some(Painted::Text { text, run }) = painted.get(start + 2) else {
+        panic!("the field's text after its selection");
+    };
+    assert_eq!(selection.fill, crate::style::SELECTION);
+    assert_eq!(selection.rect.x, run.anchor.x, "it starts where the text does");
+    let measured = loom_ui::paint::testing::Recorder::default().measure(text, run.style, None);
+    assert_eq!(
+        selection.rect.size(),
+        measured,
+        "it covers the text, by the fixed measure"
     );
 }
 

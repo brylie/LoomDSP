@@ -1,13 +1,13 @@
-//! Each face kind's size, stroke, and marks (module-faces.md). The response
-//! curve's come with #946; the number line's and the phase ring's draw with
-//! #947, and their minimum sizes are here already so the floor covers every
-//! kind.
+//! Each face kind's size, stroke, and marks (module-faces.md), and each
+//! kind's minimum size, under which it shows its spoken line as text.
 //!
 //! The well's padding, the handle's size and target, the focus inset, the
-//! readout row, and the minimum sizes are layout: the canvas reads them from
-//! `DARK` at compile time, because hit-testing and placement use them. The
-//! rest is look, read from the borrowed style (visual-system.md, How the
-//! definition is built).
+//! readout row, the minimum sizes, and the number line's and the phase
+//! ring's sizes, widths, and ratios are layout: the canvas reads them from
+//! `DARK` at compile time, because hit-testing, placement, and the room a
+//! face keeps for its labels and rings use them. The rest is look, read
+//! from the borrowed style: the colours, the zone's opacity, and the
+//! response curve's lines (visual-system.md, Layout, not look).
 
 crate::group! {
     /// The faces' tokens.

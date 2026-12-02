@@ -140,6 +140,83 @@ fn a_faces_layout_does_not_follow_a_restyle() {
     assert_ne!(dark.fill(), restyled_handle.fill(), "its colour follows the style");
     let layout = FaceLayout::curve(rect, 1);
     assert_eq!(layout.handle_rect(value.handles[0]).width, DARK.faces.handle.size);
+    a_faces_widths_do_not_follow_a_restyle(restyled);
+}
+
+/// The widths a face keeps room for are layout too: with the phase ring's
+/// output width, the number line's output dot, and its arrow width
+/// restyled, every shape keeps `DARK`'s place and size, so the room
+/// `frame` and the labels keep still bounds what is drawn; the track's
+/// colour follows the style.
+fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
+    restyled.faces.ring.output_width = DARK.faces.ring.output_width * 3.0;
+    restyled.faces.ring.track = loom_ui_core::Color::rgb(0.9, 0.1, 0.1);
+    restyled.faces.line.output_dot = DARK.faces.line.output_dot * 2.0;
+    restyled.faces.line.arrow_width = DARK.faces.line.arrow_width * 3.0;
+    let rects = |shapes: &[loom_ui::paint::Shape]| shapes.iter().map(loom_ui::paint::Shape::rect).collect::<Vec<_>>();
+    let ring_face = FaceView {
+        archetype: crate::face::Archetype::PhaseRing(false),
+        width: 6,
+        height: 6,
+        handles: Vec::new(),
+        readout_rows: 0,
+        measured: false,
+        name: "Phase ring".into(),
+    };
+    let ring_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 90.0)), &ring_face);
+    let ring = phase_ring::RingPicture::default();
+    let ring_shapes = |style: &Style| {
+        let mut shapes = Vec::new();
+        phase_ring::build(&ring_layout, &ring, true, style, &mut shapes);
+        shapes
+    };
+    let (dark_ring, restyled_ring) = (ring_shapes(&DARK), ring_shapes(&restyled));
+    assert_eq!(rects(&dark_ring), rects(&restyled_ring), "the ring keeps its width");
+    assert_ne!(
+        dark_ring.first().map(loom_ui::paint::Shape::fill),
+        restyled_ring.first().map(loom_ui::paint::Shape::fill),
+        "the track's colour follows the style"
+    );
+    let line_face = FaceView {
+        archetype: crate::face::Archetype::NumberLine,
+        width: 11,
+        height: 3,
+        handles: Vec::new(),
+        readout_rows: 0,
+        measured: false,
+        name: "Number line".into(),
+    };
+    let line_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 45.0)), &line_face);
+    let line = number_line::LinePicture {
+        rulers: vec![number_line::RulerView { ticks: Vec::new() }],
+        ..number_line::LinePicture::default()
+    };
+    let marks = [
+        number_line::LineMark {
+            ruler: 0,
+            kind: number_line::MarkKind::Arrow { from: 0.2 },
+            at: 0.7,
+            past: None,
+            role: loom_style::SignalRole::Modulation,
+            second: false,
+            main: false,
+        },
+        number_line::LineMark {
+            ruler: 0,
+            kind: number_line::MarkKind::Dot,
+            at: 0.5,
+            past: None,
+            role: loom_style::SignalRole::Modulation,
+            second: false,
+            main: true,
+        },
+    ];
+    let line_shapes = |style: &Style| number_line::marks(&line_layout, &line, &marks, true, style);
+    assert_eq!(
+        rects(&line_shapes(&DARK)),
+        rects(&line_shapes(&restyled)),
+        "the arrow and the output dot keep their size"
+    );
 }
 
 /// Under its minimum size a face shows its spoken line as text: whole

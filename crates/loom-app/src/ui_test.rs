@@ -286,6 +286,19 @@ impl Drop for Ui {
     }
 }
 
+/// How a harness window lays out its text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Text {
+    /// With the system's fonts, as the window does.
+    System,
+    /// With the recording painter's fixed measure; text fields edit with
+    /// the system's fonts.
+    Fixed,
+    /// With the fixed measure, and the system's monospace family as the
+    /// interface family behind the typesetter and the text fields' editors.
+    FixedMonospace,
+}
+
 impl Ui {
     /// Opens a patch from `examples/patches` the way `--dump-ui` does: no
     /// preferences file, audio, MIDI, or recovery folder. For the tests in
@@ -442,19 +455,28 @@ impl Ui {
     /// [`Ui::with_app`], with the system's motion setting already `motion`
     /// when the window opens, as a driver that read it at start reports it.
     pub(crate) fn with_app_and_motion(app: App, motion: loom_ui::Motion) -> Self {
-        Self::build(app, motion, false)
+        Self::build(app, motion, Text::System)
     }
 
     /// [`Ui::with_app`], laid out with the recording painter's fixed text
     /// measure from the first frame on, never the system's fonts: the
     /// gallery's views (visual-system.md, How the gallery runs in CI).
     pub(crate) fn with_fixed_text(app: App) -> Self {
-        Self::build(app, loom_ui::Motion::Unknown, true)
+        Self::build(app, loom_ui::Motion::Unknown, Text::Fixed)
+    }
+
+    /// [`Ui::with_fixed_text`], with the interface family set in the
+    /// system's monospace one behind its typesetter and its text fields'
+    /// editors: what the gallery records twice, to show no recorded line
+    /// reads a font.
+    pub(crate) fn with_fixed_text_in_monospace(app: App) -> Self {
+        Self::build(app, loom_ui::Motion::Unknown, Text::FixedMonospace)
     }
 
     /// The window around `app`, with the system's motion setting `motion`,
-    /// laid out with the fixed text measure when `fixed_text` is true.
-    fn build(mut app: App, motion: loom_ui::Motion, fixed_text: bool) -> Self {
+    /// its text laid out as `text` says.
+    fn build(mut app: App, motion: loom_ui::Motion, text: Text) -> Self {
+        let fixed_text = text != Text::System;
         // The harness's own time, which moves only as the test does (#868).
         app.clock = crate::clock::Clock::stepped(Instant::now());
         app.message_log = Some(Vec::new());
@@ -475,13 +497,20 @@ impl Ui {
             driver: UiDriver::default(),
             wakes,
             quiet,
-            text: RefCell::new(Typesetter::new()),
+            text: RefCell::new(if text == Text::FixedMonospace {
+                Typesetter::in_monospace()
+            } else {
+                Typesetter::new()
+            }),
             offscreen: None,
             cursor: None,
             copy: None,
             draws_asked: 0,
             fixed_text,
         };
+        if text == Text::FixedMonospace {
+            ui.runtime.edit_fields_in_monospace();
+        }
         // The window measures the toolbar's widest set with its typesetter
         // before its first frame (`AppLayers::report`); the harness does the
         // same with its own, so the first turn sets the window's minimum.

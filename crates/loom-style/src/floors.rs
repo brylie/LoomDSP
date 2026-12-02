@@ -155,6 +155,9 @@ pub const FLOORS: [Floor; 11] = [
 pub enum TextOn {
     /// On the canvas, a tile, and a face well.
     Canvas,
+    /// On the canvas, a tile, a face well, and a panel's raised fill: a
+    /// warning's line in a raised inspector row.
+    CanvasAndRaised,
     /// On the app's panels only.
     Panels,
 }
@@ -192,7 +195,7 @@ pub const TEXT_ROLES: [TextRole; 4] = [
         role: "warning",
         token: "roles.warning_text",
         colour: |s| s.roles.warning_text,
-        on: TextOn::Canvas,
+        on: TextOn::CanvasAndRaised,
     },
     TextRole {
         role: "warning",

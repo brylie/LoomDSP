@@ -116,6 +116,10 @@ const ON_TILE: &[(&str, Floor)] = &[("surfaces.tile", Floor::Mark)];
 /// Text on the window's panels.
 const PANEL_TEXT: &[(&str, Floor)] = &[("chrome.panel_fill", Floor::Text)];
 
+/// Text on the window's panels and on a raised fill over them: a row or a
+/// card the pointer is on, or a popup's selected item.
+const PANEL_AND_RAISED_TEXT: &[(&str, Floor)] = &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)];
+
 /// Nothing: what this token is drawn on needs no floor.
 const NONE: &[(&str, Floor)] = &[];
 
@@ -136,7 +140,16 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("roles.light_off", Use::Role, CANVAS_MARK),
     colour("roles.phase_text", Use::Tint, CANVAS_TEXT),
     colour("roles.modulation_text", Use::Tint, CANVAS_MARK),
-    colour("roles.warning_text", Use::Tint, CANVAS_TEXT),
+    colour(
+        "roles.warning_text",
+        Use::Tint,
+        &[
+            ("surfaces.canvas", Floor::Text),
+            ("surfaces.tile", Floor::Text),
+            ("surfaces.face_well", Floor::Text),
+            ("chrome.raised", Floor::Text),
+        ],
+    ),
     colour("surfaces.canvas", Use::Surface, NONE),
     colour("surfaces.tile", Use::Surface, NONE),
     colour(
@@ -188,7 +201,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
         Use::Text,
         &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Text)],
     ),
-    colour("chrome.quiet", Use::Text, PANEL_TEXT),
+    colour("chrome.quiet", Use::Text, PANEL_AND_RAISED_TEXT),
     colour("chrome.accent", Use::Mark, &[("chrome.panel_fill", Floor::Mark)]),
     colour("chrome.raised", Use::Surface, NONE),
     // The rules between parts of the window sit on the panel and meet the
@@ -204,7 +217,13 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // A slider's track only shows the range; its fill and thumb carry the
     // value (WCAG 2.2, Understanding SC 1.4.11; Brylie, 2026-11-27).
     colour("chrome.slider_track", Use::Decoration, NONE),
-    colour("chrome.error_text", Use::Text, PANEL_TEXT),
+    // On a raised fill a warning's words take `roles.warning_text`; only the
+    // triangle before them keeps this colour there, a mark.
+    colour(
+        "chrome.error_text",
+        Use::Text,
+        &[("chrome.panel_fill", Floor::Text), ("chrome.raised", Floor::Mark)],
+    ),
     colour("chrome.scrim", Use::Shade, NONE),
     colour("chrome.help_scrim", Use::Shade, NONE),
     colour("chrome.text_selection", Use::Fill, NONE),

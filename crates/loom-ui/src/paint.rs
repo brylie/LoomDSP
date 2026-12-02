@@ -52,7 +52,7 @@ pub(crate) use plan::scissor;
 pub use plan::{Shape, Target, packed};
 
 pub use typesetter::Typesetter;
-pub(crate) use typesetter::{editing_contexts, properties, span_of};
+pub(crate) use typesetter::{editing_contexts, monospace_fonts, properties, span_of};
 
 // The style and the measuring trait live in `loom-ui-core`, so the layout
 // measures text with the same types (docs/design/ui-layer.md, section 1).
@@ -322,6 +322,50 @@ pub trait Painter {
     fn mark(&mut self, mark: Mark) {
         let _ = mark;
     }
+    /// Where a single-line text field's parts go, for a painter that sets
+    /// text by a measure of its own rather than a font's, so they sit on
+    /// the text it sets. `None`, the default, keeps the field editor's own
+    /// geometry, which sets text with the same fonts as the window's
+    /// painter (ui-layer.md, section 8, rule 9).
+    fn field_geometry(&mut self, field: &FieldText<'_>) -> Option<FieldGeometry> {
+        let _ = field;
+        None
+    }
+}
+
+/// A single-line text field as [`Painter::field_geometry`] reads it.
+#[derive(Debug, Clone, Copy)]
+pub struct FieldText<'a> {
+    /// The text it shows, with any text being composed.
+    pub text: &'a str,
+    /// How its text is set.
+    pub style: TextStyle,
+    /// Where its selection started, as a byte offset into the text.
+    pub anchor: usize,
+    /// Where its caret is, the selection's moving end, as a byte offset.
+    pub focus: usize,
+    /// The text being composed, as byte offsets, if any.
+    pub preedit: Option<(usize, usize)>,
+    /// The width its text shows in.
+    pub width: f32,
+    /// The room it keeps between its caret and either edge as it scrolls.
+    pub caret_margin: f32,
+}
+
+/// Where a text field's parts go, each from the start of its text.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FieldGeometry {
+    /// How far its text is slid left, to keep the caret in view.
+    pub scroll: f32,
+    /// The width of its text on one line.
+    pub text_width: f32,
+    /// The selected part's boxes: none when the selection is a caret.
+    pub selection: Vec<Rect>,
+    /// The caret: its left edge and its line's top and height. None while
+    /// something is selected.
+    pub caret: Option<Rect>,
+    /// The boxes of the text being composed, for its underline.
+    pub preedit: Vec<Rect>,
 }
 
 /// Paints and measures with one object, so the size an element lays a box

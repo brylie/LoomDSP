@@ -457,6 +457,15 @@ impl<A: App> Runtime<A> {
         self.focus.id().filter(|id| self.panels.fields.has(id))
     }
 
+    /// Edits the window's text fields with the interface family set in the
+    /// system's monospace one, from the next layout on. Call it before the
+    /// first layout. A test that records the window with the fixed text
+    /// measure twice, once like this and once with the system's own fonts,
+    /// and gets the same picture, shows no field box reads a font.
+    pub fn edit_fields_in_monospace(&mut self) {
+        self.panels.fields.edit_in_monospace();
+    }
+
     /// Every focus stop of the runtime's elements, in focus order, as last
     /// laid out (section 6, rule 2).
     pub fn focus_stops(&self) -> &[UiId] {

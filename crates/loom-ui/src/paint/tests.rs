@@ -72,6 +72,56 @@ fn the_fixed_measure_wraps_by_whole_characters() {
     assert_eq!(measure.measure("", style(10.0), None), Size::new(0.0, 12.0));
 }
 
+/// The recorder places a single-line field's parts by its fixed measure:
+/// the selection across its characters, either way round, the caret at
+/// its character's left edge only while nothing is selected, the composed
+/// text's box, and a scroll that keeps the caret a margin inside the
+/// field; a painter with no measure of its own answers nothing.
+#[test]
+fn the_recorder_places_a_fields_parts_by_its_measure() {
+    let field = |anchor, focus, width| FieldText {
+        text: "abcdef",
+        style: style(10.0),
+        anchor,
+        focus,
+        preedit: Some((1, 2)),
+        width,
+        caret_margin: 2.0,
+    };
+    let mut recorder = Recorder::default();
+    let selected = recorder.field_geometry(&field(4, 1, 100.0)).expect("an answer");
+    assert_eq!(
+        selected.selection,
+        vec![Rect::new(Point::new(5.0, 0.0), Size::new(15.0, 12.0))]
+    );
+    assert_eq!(selected.caret, None);
+    assert_eq!(
+        selected.preedit,
+        vec![Rect::new(Point::new(5.0, 0.0), Size::new(5.0, 12.0))]
+    );
+    assert_eq!((selected.text_width, selected.scroll), (30.0, 0.0));
+    let caret = recorder.field_geometry(&field(6, 6, 20.0)).expect("an answer");
+    assert!(caret.selection.is_empty());
+    assert_eq!(
+        caret.caret,
+        Some(Rect::new(Point::new(30.0, 0.0), Size::new(1.0, 12.0)))
+    );
+    assert_eq!(caret.scroll, 12.0, "the caret 2 px inside the right edge");
+
+    /// A painter that sets text by no measure of its own.
+    struct Plain;
+    impl Painter for Plain {
+        fn text(&mut self, _: &TextRun<'_>) {}
+        fn quad(&mut self, _: Quad) {}
+        fn segment(&mut self, _: Segment) {}
+        fn shadow(&mut self, _: Shadow) {}
+        fn icon(&mut self, _: &IconRun) {}
+        fn begin_layer(&mut self, _: Rect) {}
+        fn end_layer(&mut self) {}
+    }
+    assert_eq!(Plain.field_geometry(&field(0, 0, 20.0)), None);
+}
+
 /// The paint shaders validate alone, as the paint renderer builds them, and
 /// translate to Metal, as wgpu does on macOS. A host that appends its own
 /// stages validates the two together in its own tests.

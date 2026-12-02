@@ -59,7 +59,7 @@ Panels text "The patch's tempo, time signature, and play state. Every patch has 
 Panels text "Tempo" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1340.0, y: 163.0, width: 84.0, height: 21.0 }, fill: #22242aff, border: #a8b0bfff, border_width: 1.5, radius: 2.0, angle: 0.0 })
 Panels Begin(Rect { x: 1343.0, y: 166.0, width: 79.0, height: 15.0 })
-Panels Quad(Quad { rect: Rect { x: 1343.0, y: 166.0, width: 55.628906, height: 16.0 }, fill: #7a5520ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1343.0, y: 166.0, width: 54.0, height: 15.599999 }, fill: #7a5520ff, border: #00000000, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Panels text "120.0 BPM" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels End
 Panels Begin(Rect { x: 1340.0, y: 163.0, width: 84.0, height: 21.0 })

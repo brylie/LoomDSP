@@ -11,7 +11,7 @@
 //! value past an end sits at that end with an arrow pointing out (G23).
 
 use super::{FaceLayout, HandlePlace};
-use loom_style::{DARK, SignalRole, Style};
+use loom_style::{DARK, FaceLine, SignalRole, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 
@@ -22,6 +22,11 @@ pub const LEVEL_ONE: f32 = DARK.faces.line.level_one;
 pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
+/// The line's geometry: its widths, dots, arrows, brackets, and dashes.
+/// Layout, read from `DARK`, so the room the labels keep and the marks it
+/// keeps room for are one source (visual-system.md, Layout, not look). Its
+/// colour, `axis`, is look and comes from the borrowed style.
+const LINE: FaceLine = DARK.faces.line;
 
 /// The label on a face's one dot while more than one voice arrives: a face
 /// shows voice 1 only until displays carry each voice (module-faces.md,
@@ -190,9 +195,9 @@ fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
 
 /// An arrow head at `tip` pointing along `direction` (+1 right, -1 left):
 /// two short arms.
-fn head(tip: Point, direction: f32, style: &Style, colour: Color, shapes: &mut Vec<Shape>) {
-    let arm = style.faces.line.arrow_head;
-    let width = style.faces.line.arrow_width;
+fn head(tip: Point, direction: f32, colour: Color, shapes: &mut Vec<Shape>) {
+    let arm = LINE.arrow_head;
+    let width = LINE.arrow_width;
     for side in [-1.0, 1.0] {
         let back = Point::new(tip.x - direction * arm, tip.y + side * arm);
         shapes.push(segment(back, tip, width, colour));
@@ -212,7 +217,7 @@ pub(crate) fn build(
     shapes: &mut Vec<Shape>,
 ) {
     let plot = layout.plot;
-    let line = &style.faces.line;
+    let line = &LINE;
     if let Some([from, to]) = picture.zone.filter(|_| full) {
         let (left, right) = (layout.at(from, 0.0).x, layout.at(to, 0.0).x);
         shapes.push(Shape::new(
@@ -231,7 +236,7 @@ pub(crate) fn build(
                 Size::new(right.x - left.x, line.axis_width),
             ),
             0.0,
-            line.axis,
+            style.faces.line.axis,
             Color::TRANSPARENT,
             0.0,
         ));
@@ -272,7 +277,7 @@ pub(crate) fn build(
         );
         if (tip.x - tail.x).abs() > line.arrow_head {
             shapes.push(segment(tail, tip, line.arrow_width, style.roles.value));
-            head(tip, (tip.x - tail.x).signum(), style, style.roles.value, shapes);
+            head(tip, (tip.x - tail.x).signum(), style.roles.value, shapes);
         }
     }
     for place in handles.iter().filter(|place| full && place.shown) {
@@ -295,7 +300,7 @@ pub(crate) fn build(
 /// height, and two short arms pointing in, toward the other limit. Which
 /// way is in comes from the place: the left half points right.
 fn bracket(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    let line = &style.faces.line;
+    let line = &LINE;
     let centre = layout.handle_centre(place);
     let half = line.bracket * 0.5;
     let width = line.arrow_width;
@@ -336,7 +341,7 @@ pub(crate) fn marks(
     full: bool,
     style: &Style,
 ) -> Vec<Shape> {
-    let line = &style.faces.line;
+    let line = &LINE;
     let mut shapes = Vec::new();
     // Arrows walk just above the axis, so they never hide a dot on it; a
     // second input's one lane higher.
@@ -377,11 +382,11 @@ pub(crate) fn marks(
                 let (tail, tip) = (Point::new(tail.x, tail.y - lift), Point::new(at.x, at.y - lift));
                 if (tip.x - tail.x).abs() > line.arrow_head {
                     if mark.second {
-                        dashed(tail, tip, style, colour, &mut shapes);
+                        dashed(tail, tip, colour, &mut shapes);
                     } else {
                         shapes.push(segment(tail, tip, line.arrow_width, colour));
                     }
-                    head(tip, (tip.x - tail.x).signum(), style, colour, &mut shapes);
+                    head(tip, (tip.x - tail.x).signum(), colour, &mut shapes);
                 } else {
                     // Too short for its head: a stub across its lane.
                     let half = line.arrow_head * 0.5;
@@ -405,7 +410,7 @@ pub(crate) fn marks(
             };
             // Below the axis, past the end: apart from a walk's head.
             let tip = Point::new(at.x + direction * line.arrow_head * 2.0, at.y + lane);
-            head(tip, direction, style, colour, &mut shapes);
+            head(tip, direction, colour, &mut shapes);
         }
     }
     shapes
@@ -437,7 +442,7 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     let at = point(layout, picture, ruler, out.at);
     let size = crate::tile_text::LABEL_SIZE;
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
-    let reach = DARK.faces.line.output_dot * 0.5 + label_gap() + half;
+    let reach = LINE.output_dot * 0.5 + label_gap() + half;
     // Where the label's centre may be: inside the ruler, and a label gap
     // clear of each end label.
     let (start, finish) = (
@@ -512,8 +517,8 @@ fn label_row(at: Point) -> f32 {
 }
 
 /// A dashed line from `from` to `to`, for a second input (G24).
-fn dashed(from: Point, to: Point, style: &Style, colour: Color, shapes: &mut Vec<Shape>) {
-    let [dash, gap] = style.faces.line.dash;
+fn dashed(from: Point, to: Point, colour: Color, shapes: &mut Vec<Shape>) {
+    let [dash, gap] = LINE.dash;
     let delta = to - from;
     let length = delta.x.hypot(delta.y);
     if length <= 0.0 || dash <= 0.0 {
@@ -525,7 +530,7 @@ fn dashed(from: Point, to: Point, style: &Style, colour: Color, shapes: &mut Vec
         let end = (along + dash).min(length);
         let a = Point::new(from.x + step.0 * along, from.y + step.1 * along);
         let b = Point::new(from.x + step.0 * end, from.y + step.1 * end);
-        shapes.push(segment(a, b, style.faces.line.arrow_width, colour));
+        shapes.push(segment(a, b, LINE.arrow_width, colour));
         along += dash + gap;
     }
 }
@@ -558,7 +563,7 @@ fn labels<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator
                 let at = point(layout, picture, index, tick.at);
                 let half = crate::scene::text_width(&tick.label, crate::tile_text::LABEL_SIZE) * 0.5;
                 // Room at each end for a link line or an end arrow there.
-                let inset = DARK.faces.line.arrow_width;
+                let inset = LINE.arrow_width;
                 let x = if right - left > 2.0 * (half + inset) {
                     at.x.clamp(left + half + inset, right - half - inset)
                 } else {
