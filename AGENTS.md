@@ -33,6 +33,9 @@ cargo bench -p loom-modules
 LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration reference::   # write module reference renders
 LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules --test integration patches::     # write example patch reference renders
 mise run help-pages                    # regenerate the module help pages in docs/modules (loom modules --markdown)
+LOOM_UPDATE_TOKENS=1 cargo test -p loom-style the_export_is_current   # write docs/design/style-tokens.json, the token export
+LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests   # write the gallery's references in crates/loom-app/gallery
+LOOM_GALLERY_CAPTURE=1 cargo test -p loom-app gallery_tests::capture   # the gallery's views as PNG files in four visions, in target/gallery
 mise run devtel-report                 # development telemetry: where agent and check time goes, re-runs, loops (docs/dev/devtel.md)
 mise run test-health -- --probe        # test suite health: CI per-test times, coverage from CI, cost per test process, load; the review-tests skill reads it
 cargo run --release -p loom-cli -- check examples/patches/fm-feedback.ron
