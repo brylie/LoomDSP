@@ -646,3 +646,42 @@ fn the_drop_target_is_a_dashed_orange_ring_outside_the_part() {
         }
     }
 }
+
+/// The port row's box is layout, from the one definition, as the label it
+/// rings is: under a style with other gaps and focus widths, the focus
+/// ring's box is still the compile-time box, so the label and its ring
+/// cannot drift apart.
+#[test]
+fn the_row_box_does_not_follow_a_restyle() {
+    let scene = pair();
+    let none = BTreeSet::new();
+    let port = PortRef {
+        module: 1,
+        output: false,
+        index: 0,
+    };
+    let mut other = DARK;
+    other.canvas.ring.gap = 6.0;
+    other.chrome.focus.gap = 5.0;
+    let model = CanvasModel::new(&scene, &none).style(&other).focused_port(Some(port));
+    let overlay = model.overlay(&at(1.0), &LinesCache::default());
+    let rings = ringed(&overlay, other.roles.focus);
+    let module = scene.module(1).unwrap();
+    let jack = scene.port_position(port).unwrap();
+    let want = DARK.row_box(
+        PortShape::Circle,
+        jack,
+        module.bounds().center_x(),
+        crate::scene::ROW,
+        1.0,
+    );
+    assert_eq!(rect_of(&rings[0]), want);
+    let restyled = other.row_box(
+        PortShape::Circle,
+        jack,
+        module.bounds().center_x(),
+        crate::scene::ROW,
+        1.0,
+    );
+    assert_ne!(want, restyled, "the restyle would have moved it");
+}

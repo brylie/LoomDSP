@@ -49,7 +49,7 @@ pub struct Trace {
     /// A second, lighter line over the same frame: a level history's peak or
     /// a spectrum's hold. Drawn only close up.
     pub second: Vec<[f32; 2]>,
-    /// The signal's level from 0 to 1 (-60 dB to 0 dB). At the middle zoom
+    /// The signal's level from 0 to 1 (-60 dB to 0 dB). At the Reduced step
     /// the scope is a flat line with this brightness.
     pub level: f32,
 }
@@ -283,7 +283,7 @@ impl TraceGeometry {
                     }
                 } else if widget.kind == WidgetViewKind::XyScope {
                     // Older points fade, so the newest part is brightest. The
-                    // app sends one point at the middle zoom, drawn as a dot.
+                    // app sends one point at the Reduced step, drawn as a dot.
                     if let [only] = trace.points.as_slice() {
                         segments.push(Segment::new(at(*only), at(*only), style.roles.light_on, area));
                     }

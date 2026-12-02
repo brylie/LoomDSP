@@ -84,7 +84,7 @@ fn invalid_windows_draw_a_cross() {
 }
 
 /// Close up, the points become pieces in the frame, top at 1 and
-/// bottom at -1. At the middle zoom, one flat line at the centre.
+/// bottom at -1. At the Reduced step, one flat line at the centre.
 #[test]
 fn traces_fill_the_frame_close_up_and_flatten_further_out() {
     let scene = scope_scene();
@@ -179,7 +179,7 @@ fn a_level_history_fills_its_columns() {
     assert_eq!(close.segments.len(), 2, "the peak line");
     let middle = TraceGeometry::build(&scene, &traces, REDUCED, &style);
     assert_eq!(middle.fills.len(), 2, "the RMS shape stays");
-    assert!(middle.segments.is_empty(), "no peak at the middle zoom");
+    assert!(middle.segments.is_empty(), "no peak at the Reduced step");
 }
 
 /// A spectrum draws its line at both zooms, and its grid and hold only close up
@@ -207,7 +207,7 @@ fn a_spectrum_has_a_grid_only_close_up() {
     assert_eq!(middle.segments.len(), 2, "the line only");
 }
 
-/// An XY scope fades its older points, and at the middle zoom the one point the
+/// An XY scope fades its older points, and at the Reduced step the one point the
 /// app sends is drawn as a dot (panel-widgets.md, XY scope).
 #[test]
 fn an_xy_scope_fades_and_has_a_dot_at_the_middle_zoom() {

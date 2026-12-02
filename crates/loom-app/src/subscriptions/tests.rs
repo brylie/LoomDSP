@@ -89,7 +89,7 @@ fn play_a_frame(ui: &mut crate::ui_test::Ui) -> bool {
 }
 
 /// A moving LFO's live dot moves the panel values while its knob is on
-/// screen, and not while the canvas reports it off screen or at far zoom
+/// screen, and not while the canvas reports it off screen or at the header-and-jacks step
 /// (an empty list), so it asks for no frame then (ui-layer.md, section 2,
 /// rule 8). When the knob comes back on screen it shows where the LFO is
 /// now, at once.

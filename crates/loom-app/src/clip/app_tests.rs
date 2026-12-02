@@ -322,7 +322,7 @@ fn a_reset_of_one_meter_keeps_a_clip_on_another() {
     assert_eq!(drawn(&ui, second), (true, "+6.0 dB".to_string()));
 }
 
-/// At far zoom neither the light nor the readout is drawn, so a click or a
+/// At the header-and-jacks step neither the light nor the readout is drawn, so a click or a
 /// double-click there only selects the module. The light may be the only record
 /// of a clip, because no probe runs out there.
 #[test]

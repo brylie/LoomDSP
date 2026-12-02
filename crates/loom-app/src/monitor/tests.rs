@@ -349,7 +349,7 @@ fn where_the_line_crosses_an_edge_is_tested() {
     assert!(!scope_moved(Some(&starting(0.0)), &starting(0.01), size(100, 100)));
 }
 
-/// At the middle zoom a trace is its level: any change of its 256 steps is
+/// At the Reduced step a trace is its level: any change of its 256 steps is
 /// sent. With full traces the points alone count, so a level change sends
 /// nothing. A trace that gains or loses its points, or the first trace, is a
 /// change.

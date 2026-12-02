@@ -913,6 +913,21 @@ fn a_covered_port_row_takes_no_press() {
         scene.hit(Point::new(-5.0, HEADER + 13.0), PORT_HIT_RADIUS),
         Hit::Port(input)
     );
+    // Jacks are drawn above every tile: tile 1's output jack, under tile 2,
+    // still takes a press on the jack as drawn, inside both tiles.
+    let output = PortRef {
+        module: 1,
+        output: true,
+        index: 0,
+    };
+    let jack = scene.module(1).unwrap().output_position(0);
+    let on_jack = Point::new(jack.x - 2.0, jack.y);
+    assert!(scene.module(2).unwrap().bounds().contains(on_jack));
+    assert_eq!(scene.hit(on_jack, PORT_HIT_RADIUS), Hit::Port(output));
+    // The rest of the grown radius, far out, inside both tiles, is tile 2's.
+    let on_radius = Point::new(jack.x - 15.0, jack.y);
+    assert!(on_radius.distance(jack) > DARK.jack_reach(PortShape::Circle));
+    assert_eq!(scene.hit(on_radius, 20.0), Hit::Module(2));
 }
 
 /// A badge's grown target, round its pill, gives way to every port but its
@@ -958,4 +973,41 @@ fn a_badge_gives_way_to_the_output_above_it() {
     assert!(target.contains(on_row) && row.contains(on_row) && !pill.contains(on_row));
     assert_eq!(scene.hit(on_row, PORT_HIT_RADIUS), Hit::Port(above));
     assert_eq!(scene.hit(pill.center(), PORT_HIT_RADIUS), Hit::Badge(own));
+}
+
+/// How far a badge's own presses reach through its pill's centre, across
+/// and down, in world units: where a press there takes the badge.
+fn badge_reach(scene: &Scene) -> (f32, f32) {
+    let c = scene.badge_bounds(1, 1).unwrap().center();
+    let own = |p: Point| matches!(scene.hit(p, PORT_HIT_RADIUS), Hit::Badge(_));
+    let run = |dx: f32, dy: f32| {
+        [-1.0f32, 1.0]
+            .into_iter()
+            .map(|s| {
+                let mut k = 0.0;
+                while own(Point::new(c.x + s * k * dx, c.y + s * k * dy)) && k < 40.0 {
+                    k += 0.25;
+                }
+                k
+            })
+            .sum::<f32>()
+    };
+    (run(1.0, 0.0), run(0.0, 1.0))
+}
+
+/// The badge is Module anatomy's one listed exception to the 24 px target:
+/// its target is 24 px each way about its pill, but its margin gives way to
+/// the output above, so what stays the badge's is at least 23 × 24 px
+/// outside its tile and 21 × 19 px inside it beside a close neighbour. This
+/// test fails if either shrinks below what the spec lists.
+#[test]
+fn a_badges_own_target_is_its_listed_exception() {
+    let outside = Scene::new(vec![badged(1, Point::ORIGIN)], Vec::new());
+    let (across, down) = badge_reach(&outside);
+    assert!(across >= 23.0 && down >= 24.0, "outside: {across} × {down}");
+    let left = badged(1, Point::ORIGIN);
+    let edge = left.bounds().x + left.bounds().width;
+    let inside = Scene::new(vec![left, badged(2, Point::new(edge + GRID, 0.0))], Vec::new());
+    let (across, down) = badge_reach(&inside);
+    assert!(across >= 21.0 && down >= 19.0, "inside: {across} × {down}");
 }

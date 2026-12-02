@@ -213,7 +213,7 @@ fn only_lights_on_screen_are_reported() {
 
 /// Only tiles with a control on screen, at a zoom where controls are
 /// drawn, have live dots to move (ui-layer.md, section 2, rule 8): one
-/// panned away has none, and at far zoom none has.
+/// panned away has none, and at the header-and-jacks step none has.
 #[test]
 fn only_controls_on_screen_are_reported() {
     let mut shown = module(1, 0.0);
@@ -5479,4 +5479,80 @@ fn a_knobs_two_rings_take_separate_presses() {
         }
     }
     assert!(depth > 0 && value > 0, "{depth} depth presses, {value} value presses");
+}
+
+/// At the header-and-jacks step an unfocused tile draws no control, so a
+/// press on a modulated knob's depth ring takes the tile and starts no
+/// depth drag; the focused tile, at Full, keeps it.
+#[test]
+fn far_out_a_hidden_depth_ring_takes_no_drag() {
+    let (scene, values) = modulated_scene();
+    let none = BTreeSet::new();
+    let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
+    let (centre, radius) = crate::controls::knob_range_ring(rect, &loom_style::DARK);
+    let ring = Point::new(centre.x + radius, centre.y);
+    let press = |canvas: &CanvasModel<'_>| {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = 0.3;
+        let at = state.camera.to_screen(ring);
+        drive(canvas, &mut state, &click(PointerButton::Left), at);
+        state.interaction
+    };
+    let plain = CanvasModel::new(&scene, &none).values(&values);
+    assert!(!matches!(press(&plain), Interaction::Depth { .. }));
+    let focused = CanvasModel::new(&scene, &none).values(&values).focused_tile(Some(2));
+    assert!(matches!(press(&focused), Interaction::Depth { .. }));
+}
+
+/// A light is not drawn at the header-and-jacks step, so it shows no hover
+/// text there; at Full it does, and so does the focused tile's far out.
+#[test]
+fn far_out_a_hidden_light_shows_no_hover_text() {
+    let mut tile = module(1, 0.0);
+    tile.panel = panel();
+    tile.panel.widgets[1].hover.description = "Lit while the gate is high.".into();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let light = scene.module(1).unwrap().widget_bounds(1).unwrap().center();
+    let target = |canvas: &CanvasModel<'_>, zoom: f32| {
+        let mut state = CanvasInput {
+            hover: Some(Hit::Module(1)),
+            cursor: Some(light),
+            ..CanvasInput::default()
+        };
+        state.camera.zoom = zoom;
+        canvas.hover_target(&state)
+    };
+    let plain = CanvasModel::new(&scene, &none);
+    assert_eq!(target(&plain, 1.0), Some(HoverTarget::Control(1, 1)));
+    assert_eq!(target(&plain, 0.3), None);
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(1));
+    assert_eq!(target(&focused, 0.3), Some(HoverTarget::Control(1, 1)));
+}
+
+/// A cable's hit tolerance follows the borrowed style: a press just past a
+/// dark cable's stroke misses it, and takes the cable drawn wider by
+/// another style.
+#[test]
+fn a_cable_hit_follows_the_styles_width() {
+    let scene = chain();
+    let none = BTreeSet::new();
+    let from = scene.port_position(OUT).unwrap();
+    let to = scene
+        .port_position(PortRef {
+            module: 2,
+            output: false,
+            index: 0,
+        })
+        .unwrap();
+    let middle = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
+    let mut wide = loom_style::DARK;
+    wide.canvas.cable.width = 40.0;
+    let mut state = CanvasInput::default();
+    state.camera.zoom = 4.0;
+    let past = Point::new(middle.x, middle.y + 15.0);
+    let dark = CanvasModel::new(&scene, &none);
+    assert_ne!(dark.hit(&state, past), Hit::Cable(0));
+    let restyled = CanvasModel::new(&scene, &none).style(&wide);
+    assert_eq!(restyled.hit(&state, past), Hit::Cable(0));
 }

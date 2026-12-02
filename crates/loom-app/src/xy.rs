@@ -56,7 +56,7 @@ impl XyTrace {
     /// [`MAX_POINTS`] points, keeping every Nth by its frame number, so the
     /// kept points do not shimmer as new ones arrive. `x` runs from 0 to 1
     /// across the frame, and `y` from -1 to 1 up it, both clamped, never
-    /// wrapped. With `full` false (middle zoom), only the latest point. A
+    /// wrapped. With `full` false (the Reduced step), only the latest point. A
     /// silent signal is empty, so it draws nothing.
     pub fn trace(&self, frames: usize, range: f32, rotate: bool, full: bool) -> loom_canvas::Trace {
         let frames = frames.max(1) as u64;

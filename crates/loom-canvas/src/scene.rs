@@ -1174,12 +1174,6 @@ impl Scene {
         let mut best: Option<(f32, PortRef)> = None;
         for (at, module) in self.modules.iter().enumerate().rev() {
             let b = module.bounds();
-            // A tile drawn later covers this one's rows there; the part of a
-            // jack's disc outside its own tile stays a target.
-            let covered = self.modules[at + 1..]
-                .iter()
-                .any(|later| later.bounds().contains(point));
-            let inside = b.contains(point);
             // Quick reject: ports stick out of the tile by at most the radius.
             if point.x < b.x - port_radius
                 || point.x > b.x + b.width + port_radius
@@ -1188,6 +1182,13 @@ impl Scene {
             {
                 continue;
             }
+            // A tile drawn later covers this one's rows there. Jacks are
+            // drawn above every tile, so a press on a drawn jack keeps its
+            // port, and so does the part of its disc outside its own tile.
+            let covered = self.modules[at + 1..]
+                .iter()
+                .any(|later| later.bounds().contains(point));
+            let inside = b.contains(point);
             let ports = (0..module.inputs.len())
                 .map(|i| {
                     (
@@ -1213,13 +1214,14 @@ impl Scene {
             // tile, at every zoom (visual-system.md, Jacks).
             for (p, port) in ports {
                 let on_row = !covered && module.port_row(port.output, port.index).contains(point);
-                let on_disc = near(p) && (!covered || !inside);
-                if on_disc || on_row {
-                    let d = point - p;
-                    let dist = d.x * d.x + d.y * d.y;
-                    if best.is_none_or(|(bd, _)| dist < bd) {
-                        best = Some((dist, port));
-                    }
+                let d = point - p;
+                let dist = d.x * d.x + d.y * d.y;
+                let views = if port.output { &module.outputs } else { &module.inputs };
+                let reach = views.get(port.index).map_or(0.0, |view| DARK.jack_reach(view.shape));
+                let on_jack = dist <= reach * reach;
+                let on_disc = near(p) && (!covered || !inside || on_jack);
+                if (on_disc || on_row) && best.is_none_or(|(bd, _)| dist < bd) {
+                    best = Some((dist, port));
                 }
             }
         }

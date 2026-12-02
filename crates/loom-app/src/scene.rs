@@ -16,7 +16,7 @@ use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Segments across a result preview: about one world unit per segment
-/// across a wide preview keeps its line smooth at close zoom.
+/// across a wide preview keeps its line smooth at the Full step.
 const SHAPE_SEGMENTS: usize = 128;
 
 /// Light and meter values by module and widget, including the right meter side.
@@ -521,7 +521,7 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// bound to a parameter with an enabled assignment, on module tiles and on
 /// the sub-patch surfaces that expose the parameter, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
-/// nothing, and a dot off screen or at far zoom asks for no frame.
+/// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,

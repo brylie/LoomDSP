@@ -41,7 +41,7 @@ pub enum TextKind {
     Option(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
-    /// at middle zoom, because the text lives in the panel values.
+    /// at the Reduced step, because the text lives in the panel values.
     Value(usize),
 }
 
@@ -352,7 +352,7 @@ impl TextItem<'_> {
     }
 }
 
-/// What the bar for a [`TextKind::Value`] measures, at middle zoom.
+/// What the bar for a [`TextKind::Value`] measures, at the Reduced step.
 const VALUE_STAND_IN: &str = "00000";
 
 /// Where a widget's live text goes, if it has any: the anchor, the alignment,

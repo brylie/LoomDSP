@@ -93,7 +93,7 @@ Any output can connect to any input. The colour, shape, and range help you choos
 - **A dashed signal cable** marks a one-sample delay inserted to break feedback. You can choose the break yourself with **1-Sample Delay**. See [feedback loops](../learn/feedback-loops.md).
 - **A clock mark** identifies a Transport default on an unpatched input. Hover the port to see its default. For example, Euclidean Rhythm in Phase mode follows the bar phase with no cable. An oscillator's Phase input uses the oscillator's own phase by default. See [normals](../learn/normals.md).
 - **A voice bundle** carries several voices on one cable. Hover an output to see its voice count. **Voice Merge** can sum those voices for a scope or an audio path.
-- **Zoomed out,** tiles hide their text so large patches stay readable and fast.
+- **Zoomed far out,** a tile shows only its header and its jacks, so a large patch stays readable and fast. The module you have selected by keyboard keeps everything. Zoom back in, or press Cmd/Ctrl+0, to read the labels and turn the controls.
 
 ## Editing parameters
 

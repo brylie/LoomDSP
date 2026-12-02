@@ -171,7 +171,7 @@ fn traces_rebuild_on_a_new_trace_and_on_a_change_of_detail() {
         "a zoom at the same detail keeps the traces"
     );
 
-    let middle = frame(&traces, 0.7).traces.expect("a flat line at the middle zoom");
+    let middle = frame(&traces, 0.7).traces.expect("a flat line at the Reduced step");
     assert!(!Arc::ptr_eq(&close, &middle), "the flat line is other data");
     assert!(frame(&traces, 0.2).traces.is_none(), "not drawn far out");
 

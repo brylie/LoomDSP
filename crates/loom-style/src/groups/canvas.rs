@@ -587,7 +587,7 @@ crate::group! {
 
 crate::group! {
     /// The hover text box over the canvas, in screen pixels at any zoom:
-    /// at middle zoom tile text is too small to read, and hover text is
+    /// at the header-and-jacks step tile text is not drawn, and hover text is
     /// what the player needs there.
     pub struct Hover {
         /// Its text's size.

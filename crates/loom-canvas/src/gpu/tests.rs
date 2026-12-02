@@ -2,7 +2,7 @@ use super::*;
 use crate::scene::{CableView, ModuleView, PortView};
 
 /// Disabled modulation keeps its dash pattern and halves both width
-/// limits, so it stays thinner at close and far zoom (#197).
+/// limits, so it stays thinner close up and far out (#197).
 #[test]
 fn disabled_modulation_line_is_half_width() {
     let normal = Cable::new(

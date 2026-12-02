@@ -58,9 +58,13 @@ impl CanvasModel<'_> {
             Some(Hit::Module(id)) => state
                 .cursor
                 .and_then(|world| {
+                    // A light or meter is not drawn at the header-and-jacks
+                    // step, but on the focused tile, so it shows no hover
+                    // text there, as it takes no press (handle.rs).
                     let display = self
                         .scene
                         .module(id)
+                        .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
                         .and_then(|m| m.display_at(world))
                         .filter(|&widget| self.has_hover_text(id, widget))
                         .map(|widget| HoverTarget::Control(id, widget));

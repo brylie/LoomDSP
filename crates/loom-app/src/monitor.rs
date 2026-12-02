@@ -57,8 +57,8 @@ pub struct WatchList {
     /// peak hold, so the thread reports that meter's peaks again from there.
     /// Two meters on one output share the probe and keep their own counts.
     pub peak_resets: HashMap<MeterWidget, (ProbeId, u64)>,
-    /// True when scopes draw full traces (close zoom), false for a flat
-    /// line at their level (middle zoom).
+    /// True when scopes draw full traces (the Full step), false for a flat
+    /// line at their level (the Reduced step).
     pub full_traces: bool,
 }
 
@@ -145,7 +145,7 @@ pub struct Update {
     /// Meter levels that changed by at least one of 256 steps.
     pub levels: Vec<(ProbeId, Level)>,
     /// Scope traces whose line moved by more than half a pixel as drawn, or
-    /// whose level changed at the middle zoom ([`scope_moved`]): a still or
+    /// whose level changed at the Reduced step ([`scope_moved`]): a still or
     /// silent signal, or a steady smooth wave, sends none.
     pub traces: Vec<(ProbeId, loom_canvas::Trace)>,
     /// Level histories that moved: a still or silent one sends none.
@@ -547,7 +547,7 @@ pub const SCOPE_SEGMENT_CAP: usize = 64;
 /// Sampling and the trigger offset are explained in `docs/learn/triggered-scope.md`.
 ///
 /// Nothing shown yet counts as moved. With no drawn size known, any change
-/// counts. When both traces have no points (the middle zoom, where only the
+/// counts. When both traces have no points (the Reduced step, where only the
 /// level is drawn), any change of the level's 256 steps counts. When one has
 /// points and the other has none, it moved. Otherwise only the points are
 /// compared, so a level change alone sends nothing: a point of either trace

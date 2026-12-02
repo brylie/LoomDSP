@@ -626,7 +626,7 @@ fn a_meter_from_zero_takes_the_meter_colour() {
 
 /// A fader's drag is along its track. Up raises a vertical one and right raises
 /// a horizontal one. The full range is at least 200 screen pixels, so a short
-/// fader at middle zoom is never coarse (panel-widgets.md, Fader).
+/// fader zoomed out is never coarse (panel-widgets.md, Fader).
 #[test]
 fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     let tall = Rect::new(Point::ORIGIN, Size::new(2.0 * GRID, 6.0 * GRID));
@@ -635,7 +635,7 @@ fn a_fader_drags_along_its_track_over_at_least_200_pixels() {
     let right = ValueDrag::fader(wide, false, 0.7, &loom_style::DARK);
     assert_eq!(up.along(Point::new(9.0, 40.0)), -40.0);
     assert_eq!(right.along(Point::new(9.0, 40.0)), 9.0);
-    assert_eq!(up.moved(0.0, 100.0, false), 0.5, "200 pixels at middle zoom");
+    assert_eq!(up.moved(0.0, 100.0, false), 0.5, "200 pixels zoomed out");
     assert_eq!(right.moved(0.0, 100.0, false), 0.5);
     assert!((up.moved(0.0, 100.0, true) - 0.05).abs() < 1e-6, "Shift is finer");
 
