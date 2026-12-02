@@ -3,7 +3,7 @@
 How modules, sub-patches, and patches show controls and displays, and how users build them.
 
 - **Kind:** living specification. It changes as panels are built and used.
-- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27). [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Agreed (M2, 2026-11-01). [Default panels](#default-panels) is Draft, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30).
+- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27). [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Agreed (M2, 2026-11-01). [Default panels](#default-panels) is Draft, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30); the level of detail, the tile layout, and the framing bounds are Implemented with [#945](https://github.com/brylie/LoomDSP/issues/945) (2026-12-02).
 - **Decision behind it:** [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) (modules carry their own panel), [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language, and panels derived from the declaration).
 - **Requirements:** FR-PANEL-*, FR-CANVAS-10, FR-CANVAS-11, FR-LIB-18, FR-VIS-01 to 04, FR-ENCAP-03, NFR-PERF-04, NFR-UX-01.
 - **Builds on:** [Telemetry](telemetry.md) for live data, [ADR-0010](../adr/0010-own-patch-canvas.md) for the canvas, [parameter mapping](modulation.md#parameter-mapping) for control values.
@@ -217,15 +217,7 @@ panel: Some(Panel(
 
 ## Level of detail
 
-| Zoom | Controls | Displays |
-|---|---|---|
-| Close | Full widget with label and value | Full detail |
-| Middle | Widget shape only, no text | Simplified (a scope becomes its level) |
-| Far | Not drawn; the tile is a plain shape | Not drawn |
-
-*Why:* large patches stay readable and fast (FR-CANVAS-11). At far zoom you read the structure, not the values.
-
-**Changes with M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945)). The three zooms become the three steps of the [visual system's level of detail](visual-system.md#level-of-detail), and this table reads:
+A tile draws at the three steps of the [visual system's level of detail](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)); the tile that holds the keyboard focus, or whose part does, draws at Full at every zoom:
 
 | Step | Controls | Displays |
 |---|---|---|
@@ -233,7 +225,7 @@ panel: Some(Panel(
 | Reduced: farther out, while port labels are at least 7.5 px on screen | Full widget with label and value | A face shows its main mark, redrawn only on change; a scope becomes its level |
 | Header and jacks | Not drawn | Not drawn |
 
-The middle zoom's "widget shape only, no text" goes: where labels can be read, controls are drawn with their text, and where they cannot, the tile shows its header and jacks only.
+*Why:* large patches stay readable and fast (FR-CANVAS-11). Where labels can be read, controls are drawn with their text; where they cannot, you read the structure, not the values, and the tile shows its header and jacks only.
 
 ## Redraw
 
@@ -409,12 +401,13 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 ### Tile layout ([#68](https://github.com/brylie/LoomDSP/issues/68))
 
-**Status:** Implemented. Code: `ModuleView::width`, `widget_bounds`, and `tile_size` in `loom-canvas/src/scene.rs`. **Changes with M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945), ADR-0053): the anatomy puts the port rows first and the panel under them, not between the port columns; under the header, as many 26 px port rows as the longer side, inputs left and outputs right; then the panel at the tile's full width, face on its top rows, controls under it; the tile as wide as the wider of the panel and its two port label columns, in whole grid units (designer, 2026-11-29; [visual system, Module anatomy](visual-system.md#module-anatomy), open point 18, settled).
+**Status:** Implemented, as the anatomy of ADR-0053 since [#945](https://github.com/brylie/LoomDSP/issues/945) (designer, 2026-11-29; [visual system, Module anatomy](visual-system.md#module-anatomy), open point 18, settled). Code: `ModuleView::width`, `port_row`, `widget_bounds`, and `tile_size` in `loom-canvas/src/scene.rs`.
 
-- **The panel sits between the port columns.** Each side has a port label column 4 grid units wide. A longer label may grow inward into empty space on its row ([Labels and hover text](#labels-and-hover-text)). A label that still does not fit is cut with "…", and the port's hover text shows it in full.
-- Tile width is 4 + panel width + 4 grid units, and at least 11 (today's width), so titles still fit. Tile height is the header plus the taller of the port rows and the panel.
-- A tile with an empty panel keeps the old label layout: each side gets half the tile. *Why:* nothing sits between the columns, so cutting labels would hide text for no reason.
-- *Why:* tiles stay compact, and ports and cables keep their place at the tile edges.
+- **The port rows come first.** Under the 36 px header come as many 26 px port rows as the side with more ports has, inputs on the left and outputs on the right of each row. Each port's row is its side's half of the tile: its pointer target and the box of its hover and focus marks.
+- **The panel sits under the rows,** at the tile's full width, centred when narrower, with the face on its top rows and the controls under it.
+- Tile width is the larger of the panel and two label columns of 4 grid units each, and at least 11 grid units, so titles still fit. Tile height is the header, the rows, the panel, and the padding, rounded up to whole grid units. A grid unit is 15 world units.
+- **A port label** starts inside its row's focus ring and runs inward to the ring's inner edge, short of the tile's middle, where it is cut with "…"; the port's hover text shows it in full.
+- *Why:* every port's row is a target of at least 26 px, and ports and cables keep their place at the tile edges.
 
 ### Interaction ([#68](https://github.com/brylie/LoomDSP/issues/68))
 
@@ -438,20 +431,17 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 ### Level of detail ([#68](https://github.com/brylie/LoomDSP/issues/68))
 
-**Status:** Implemented. Code: `detail` in `loom-canvas/src/input.rs`, `tile_text.rs`. **Changes with M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945)): the table below becomes the three steps of the [visual system](visual-system.md#level-of-detail), whose edges are zooms worked out from the port label's size on screen against two tokens, 9 px and 7.5 px: 9/11 and 7.5/11 with 11 px labels, compared with no rounding ([How the step is chosen](visual-system.md#level-of-detail)). The faint bars stay for a title too small to read, at every step, and for port labels and captions nowhere: at the header-and-jacks step a tile draws no port label, caption, or control, bar or text. The framing rule's bounds change as its last item says.
+**Status:** Implemented. Code: `detail` and `Steps` in `loom-canvas/src/input.rs`, `tile_text.rs`. A tile draws at the three steps of the [visual system](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)), whose edges are zooms worked out from the port label's size on screen against two tokens, 9 px and 7.5 px: 9/11 and 7.5/11 with 11 px labels, compared with no rounding ([How the step is chosen](visual-system.md#level-of-detail)):
 
-The canvas already hides port labels and titles below a size on screen. Panels use the same two thresholds:
-
-| Zoom | Controls and lights | Text |
+| Step | Controls and lights | Text |
 |---|---|---|
-| Port labels shown | Full widgets, with labels and values | All text |
-| Titles shown, port labels hidden | Shapes only: knob and value arc, toggle, button, and light states | Titles. Port labels and captions are bars. |
-| Titles hidden | Not drawn | Titles and port labels are bars |
+| Full and Reduced | Full widgets, with labels and values | All text |
+| Header and jacks | Not drawn | The title while it is at least 6.5 px on screen, else a bar; no port label or caption, bar or text |
 
-- **Text too small to read leaves a faint bar.** A rounded bar, as wide as the text and half as tall as its letters, sits where the text would be. *Why:* a tile that loses all its text looks empty from far out, but a real panel seen from across a room still shows where things are written ([#92](https://github.com/brylie/LoomDSP/issues/92)). Text that small cannot be read anyway, and drawing it would mean thousands of glyph layouts in a large patch.
+- **A title too small to read leaves a faint bar.** A rounded bar, as wide as the text and half as tall as its letters, sits where the text would be. *Why:* a tile that loses all its text looks empty from far out, but a real panel seen from across a room still shows where things are written ([#92](https://github.com/brylie/LoomDSP/issues/92)). Text that small cannot be read anyway, and drawing it would mean thousands of glyph layouts in a large patch.
 - Bars are shapes in the scene's instanced buffer. They are built when the scene changes, never per frame, so they cost almost nothing at any zoom.
 - Text, bars, and hover on port labels all take their places from one list (`tile_text.rs`), so a bar always sits exactly where its text would be.
-- **Framing keeps labels readable** ([#455](https://github.com/brylie/LoomDSP/issues/455)). Opening a patch fits the whole patch with a 40 px margin, but never zooms out past the first zoom where port labels show (7.5 / 9, about 83%), and never zooms in past 100%. **With M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945)): port labels are 11 world units, so the bounds become the [default zoom](visual-system.md#default-zoom) (9/11, about 82%) for the closest and 7.5/11 (about 68%) for the farthest; everything else in this item stays. A patch that does not fit at that zoom shows its left edge at the margin, where automatic placement puts its sources, and its top edge too if it is also too tall; the user pans to the rest. *Why:* fitting a large patch made every label a bar, so a new user opened an example and saw no words on its controls. The signal starts on the left, so the left edge is where reading starts. **Explicit framing (Agreed).** F and Home fit every tile in the visible canvas, including when the inspector is open. Labels may turn into bars at this zoom. `--screenshot` without `--zoom` still fits the whole patch, because its images are overviews.
+- **Framing keeps labels readable** ([#455](https://github.com/brylie/LoomDSP/issues/455)). Opening a patch fits the whole patch with a 40 px margin, but never zooms out past the first zoom where port labels show (7.5/11, about 68%, the Reduced edge), and never zooms in past the [default zoom](visual-system.md#default-zoom) (9/11, about 82%) ([#945](https://github.com/brylie/LoomDSP/issues/945)). A patch that does not fit at that zoom shows its left edge at the margin, where automatic placement puts its sources, and its top edge too if it is also too tall; the user pans to the rest. *Why:* fitting a large patch made every label a bar, so a new user opened an example and saw no words on its controls. The signal starts on the left, so the left edge is where reading starts. **Explicit framing (Agreed).** F and Home fit every tile in the visible canvas, including when the inspector is open, and never zoom in past the default zoom, as opening a patch does (navigator, 2026-12-02). Labels may turn into bars at this zoom, since it has no lower bound. `--screenshot` without `--zoom` still fits the whole patch, because its images are overviews.
 
 ### Redraw ([#68](https://github.com/brylie/LoomDSP/issues/68))
 
@@ -592,7 +582,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 
 - **Names stay out of sight, except in hover text.** The hover text shows the stable name below the description, dimmed, when it differs from the label other than in letter case. So `n` shows under "Division", but `cutoff` does not repeat under "Cutoff". *Why:* names are what patch files and `loom modules` use, so a user who edits a RON file can find the port. Everywhere else, the label is the better text.
 - **Captions and radio options are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Radio buttons are 6 units wide, so no built-in choice name is cut; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
-- **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label may grow inward from its column, along its row, up to 3 units before anything the panel draws there, and never past the middle of the tile. **With M2.5** ([#945](https://github.com/brylie/LoomDSP/issues/945)) it stops 4 px short of the middle, at the inner edge of the port row's focus ring ([visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc, a radio's buttons), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
+- **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label runs inward along its row, which the panel no longer shares, and stops 4 px short of the tile's middle, at the inner edge of the port row's focus ring ([#945](https://github.com/brylie/LoomDSP/issues/945); [visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc, a radio's buttons), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
 
 ### Hover text
 
@@ -694,12 +684,12 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 
 ([#103](https://github.com/brylie/LoomDSP/issues/103).) **Implemented.** Code: `TransportSignal`, `PortView::follows_transport`, and `ModuleView::clock_mark_centre` in `loom-canvas/src/scene.rs`, the shapes in `loom-canvas/src/gpu.rs`, and `transport_default` in `loom-app/src/scene.rs`.
 
-- An input that has no cable and a default of bar phase, beat phase, or playing shows a **clock mark**, drawn between the port marker and its label: two short hands with no ring, in dim text (`surfaces.text_dim`, 5.18:1 on the tile), since the ring with a hand is the Phase jack's, and no family has a colour (designer, 2026-11-29; the visual system's [open points 11 and 13](visual-system.md#open-points), settled; Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30, its sizes `canvas.clock_mark`). It is the same mark for all three; the hover text tells them apart ("Follows the bar phase while nothing is connected").
+- An input that has no cable and a default of bar phase, beat phase, or playing shows a **clock mark**, drawn at its label's start, which moves on to make room for it (`canvas.clock_mark.space`): two short hands with no ring, in dim text (`surfaces.text_dim`, 5.18:1 on the tile), since the ring with a hand is the Phase jack's, and no family has a colour (designer, 2026-11-29; the visual system's [open points 11 and 13](visual-system.md#open-points), settled; Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30, its sizes `canvas.clock_mark`). It is the same mark for all three; the hover text tells them apart ("Follows the bar phase while nothing is connected").
 - It is hidden when a cable is connected, and returns when the cable is removed.
-- It shows at the zoom where port labels show, and as a plain dot at the middle zoom. It is not drawn at far zoom.
+- It shows with its port row, at the Full and Reduced steps, and on the focused tile at every step. It is not drawn at the header-and-jacks step ([#945](https://github.com/brylie/LoomDSP/issues/945)).
 - `PortView` gets `follows_transport: Option<TransportSignal>`, set by the app from the descriptor's `PortDefault` and the cable state. The mark is part of the scene's GPU data, which changes only when cables change (ADR-0010).
 - It is in the UI snapshot as a port field, so the control channel can find it.
-- Settled while building it: the mark is a ring 7 world units across with a hand up and a shorter hand to the right. Its centre is 11 units from the tile edge, and the label moves 8 units right to make room, so a label moves when a cable is connected or removed. The colour is the accent mixed halfway towards the dim text colour, at 80 percent opacity. *Why:* the accents are muted for headers, and at reduced strength alone the mark did not read on the tile. The hover text adds the line after the description. The mark shows whatever the module's mode, for example on the LFO in free mode, because the default is part of the static descriptor (clock.md, Default inputs).
+- Settled while building it: the mark is a hand up and a shorter hand to the right (`canvas.clock_mark`). It sits at the label's start, and the label moves `canvas.clock_mark.space` (10 units) right to make room, so a label moves when a cable is connected or removed. The colour is the accent mixed halfway towards the dim text colour, at 80 percent opacity. *Why:* the accents are muted for headers, and at reduced strength alone the mark did not read on the tile. The hover text adds the line after the description. The mark shows whatever the module's mode, for example on the LFO in free mode, because the default is part of the static descriptor (clock.md, Default inputs).
 
 ### Audio load colour
 
@@ -749,7 +739,7 @@ The table below applies when no text field has focus.
 - **Carrying** means the output's largest absolute value in the last tick was above 0.0001 (−80 dB). *Why:* DC offsets and constants count as signal, since a Constant of 0.5 is a live control. Exactly 0 and noise below −80 dB are silent.
 - **Where it is measured.** With the activity display on (Preferences, default on), `Live::sync` keeps a `Meter` probe on every output that has a cable ([telemetry](telemetry.md#in-the-desktop-app)). The telemetry thread already keeps the peak since the last drain. No new engine path is needed. One-sample triggers count, because the peak covers every frame of every block. When the display is off, no probes are added. *Why reuse meters:* the cost is already measured, and the code is built and waiting (`Live`).
 - **Rate.** The UI reads the peaks 5 times a second. A port becomes *carrying* at once, and *silent* after 2 reads (400 ms) with nothing. *Why:* gates and slow envelopes would flicker otherwise.
-- **At which steps the ring is drawn:** where port labels show. With the level-of-detail steps of [#945](https://github.com/brylie/LoomDSP/issues/945) it is drawn at the Full and Reduced steps and drops at the header-and-jacks step, the first mark a jack loses (designer, 2026-11-29; [visual system, Jacks](visual-system.md#jacks)).
+- **At which steps the ring is drawn:** with the port rows, at the Full and Reduced steps and on the focused tile at every step ([#945](https://github.com/brylie/LoomDSP/issues/945)); it drops at the header-and-jacks step, the first mark a jack loses (designer, 2026-11-29; [visual system, Jacks](visual-system.md#jacks)).
 - Cables do not change brightness. Hover focus rules are unchanged.
 
 ### Drawing the scope trace

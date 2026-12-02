@@ -433,7 +433,8 @@ fn the_grip_and_the_marquee_take_their_marks() {
 
 /// Hover and focus mark the port's row on one box (visual-system.md,
 /// Jacks, The port row's marks): for every jack shape, input and output,
-/// hovered, focused, and both, the focus ring's outer edge is the box from
+/// hovered, focused, and both, carrying and not, the focus ring's outer
+/// edge is the box from
 /// `Style::row_box` and the hover outline the same box, or 3.5 px inside it
 /// with focus too, within 0.5 px, each at its token's width on screen.
 /// Nothing is white.
@@ -453,14 +454,27 @@ fn the_row_marks_take_the_one_box() {
             };
             let module = scene.module(1).unwrap();
             let jack = scene.port_position(port).unwrap();
-            for zoom in [DEFAULT_ZOOM, 1.0] {
+            for zoom in ZOOMS {
                 let px = 1.0 / zoom;
                 let expected = DARK.row_box(shape, jack, module.bounds().center_x(), crate::scene::ROW, px);
                 let near = |a: Rect, b: Rect| {
                     (a.x - b.x).abs() < 0.5 && (a.y - b.y).abs() < 0.5 && (a.width - b.width).abs() < 0.5
                 };
-                for (hover, focus) in [(true, false), (false, true), (true, true)] {
-                    let model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
+                for (hover, focus, carrying) in [
+                    (true, false, false),
+                    (false, true, false),
+                    (true, true, false),
+                    (true, true, true),
+                ] {
+                    // Far out only the focused tile draws its rows; an
+                    // unfocused one rings the jack (the next test).
+                    if !focus && detail(zoom) == Detail::HeaderAndJacks {
+                        continue;
+                    }
+                    let mut model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
+                    if carrying {
+                        model.activity = vec![(1, 0)];
+                    }
                     let state = CanvasInput {
                         hover: hover.then_some(Hit::Port(port)),
                         ..at(zoom)
@@ -474,14 +488,19 @@ fn the_row_marks_take_the_one_box() {
                     assert_eq!(outlines.len(), usize::from(hover), "{what}");
                     if focus {
                         assert!(near(rect_of(&rings[0]), expected), "{what}: {:?}", rect_of(&rings[0]));
-                        assert!(
-                            on_screen(rings[0].border_width(), zoom, DARK.chrome.focus.width),
-                            "{what}"
-                        );
+                        // Its token's width on screen, unless the row on
+                        // screen is too small: then it fills the box
+                        // (Selection and focus, On screen at every zoom).
+                        let width = (DARK.chrome.focus.width * px).min(expected.height * 0.5);
+                        assert!((rings[0].border_width() - width).abs() < 0.1 * px, "{what}");
                     }
                     if hover {
+                        // Inside the ring with focus too, as far as the row
+                        // on screen has room: the inset gives way first.
+                        let line = DARK.canvas.row_hover.width * px;
                         let inset = if focus {
-                            (DARK.chrome.focus.width + DARK.canvas.row_hover.width) * px
+                            ((DARK.chrome.focus.width + DARK.canvas.row_hover.width) * px)
+                                .min((expected.height * 0.5 - line).max(0.0))
                         } else {
                             0.0
                         };
@@ -490,10 +509,8 @@ fn the_row_marks_take_the_one_box() {
                             "{what}: {:?}",
                             rect_of(&outlines[0])
                         );
-                        assert!(
-                            on_screen(outlines[0].border_width(), zoom, DARK.canvas.row_hover.width),
-                            "{what}"
-                        );
+                        let room = rect_of(&outlines[0]).height * 0.5;
+                        assert!((outlines[0].border_width() - line.min(room)).abs() < 0.1 * px, "{what}");
                     }
                 }
             }

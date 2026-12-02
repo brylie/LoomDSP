@@ -5365,4 +5365,10 @@ fn command_minus_on_a_focused_control_zooms_and_types_nothing() {
     drive_away(&canvas, &mut state, &char_key('-', command()));
     assert!(state.focus.typed().is_none(), "no value field");
     assert!((state.camera.zoom - zoom / ZOOM_STEP).abs() < 1e-5);
+    // An open value field keeps the zoom keys.
+    type_text(&canvas, &mut state, "5", Point::new(-50.0, -50.0));
+    assert!(state.focus.typed().is_some(), "a value field opened");
+    let zoom = state.camera.zoom;
+    drive_away(&canvas, &mut state, &char_key('=', command()));
+    assert_eq!(state.camera.zoom, zoom, "the field keeps Cmd+=");
 }

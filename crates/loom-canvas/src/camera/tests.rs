@@ -163,3 +163,23 @@ fn a_tile_bigger_than_the_view_shows_its_start_or_the_part() {
     let bottom = camera.to_screen(Point::new(knob.x, knob.y + knob.height));
     assert!((bottom.y - (600.0 - REVEAL_MARGIN)).abs() < 1e-3, "{bottom:?}");
 }
+
+/// Opening a patch never zooms in past the default zoom, or out past the
+/// Reduced edge, where port labels are 7.5 px on screen; framing with F or
+/// Home never zooms in past the default zoom and has no lower bound
+/// (visual-system.md, Default zoom; panels.md, Explicit framing).
+#[test]
+fn opening_and_framing_keep_to_their_zooms() {
+    let view = Size::new(800.0, 600.0);
+    let small = Rect::new(Point::ORIGIN, Size::new(100.0, 80.0));
+    let huge = Rect::new(Point::ORIGIN, Size::new(20_000.0, 900.0));
+    let mut camera = Camera::default();
+    camera.frame_readable(small, view, crate::input::READABLE_ZOOM);
+    assert_eq!(camera.zoom, crate::input::DEFAULT_ZOOM);
+    camera.frame_readable(huge, view, crate::input::READABLE_ZOOM);
+    assert_eq!(camera.zoom, crate::input::READABLE_ZOOM);
+    camera.frame(small, view);
+    assert_eq!(camera.zoom, crate::input::DEFAULT_ZOOM);
+    camera.frame(huge, view);
+    assert!(camera.zoom < crate::input::READABLE_ZOOM);
+}
