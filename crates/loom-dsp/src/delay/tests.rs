@@ -30,6 +30,30 @@ fn fractional_read_matches_a_slow_sine() {
     }
 }
 
+/// A fractional read gives each of its four samples the weight the
+/// Catmull-Rom formula gives it. A straight line or a slow sine would pass
+/// with a simpler curve too.
+#[test]
+fn fractional_read_weighs_its_samples_by_the_catmull_rom_formula() {
+    let t = 0.375_f32;
+    let weights = [
+        -0.5 * t + t * t - 0.5 * t * t * t,
+        1.0 - 2.5 * t * t + 1.5 * t * t * t,
+        0.5 * t + 2.0 * t * t - 1.5 * t * t * t,
+        -0.5 * t * t + 0.5 * t * t * t,
+    ];
+    let mut line = DelayLine::new(0.01, RATE);
+    // An impulse comes out once for each age the read looks at: 4 to 7.
+    for frame in 0..12 {
+        let y = line.tick(if frame == 0 { 1.0 } else { 0.0 }, 5.0 + f64::from(t));
+        let expected = match frame {
+            4..=7 => weights[frame - 4],
+            _ => 0.0,
+        };
+        assert!((y - expected).abs() < 1e-6, "frame {frame}: {y}, expected {expected}");
+    }
+}
+
 /// A Schroeder all-pass passes every frequency at unity gain, at any feedback.
 #[test]
 fn allpass_has_unity_gain() {
