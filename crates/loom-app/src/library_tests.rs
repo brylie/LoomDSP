@@ -418,7 +418,11 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
     let second = insert(&mut ui, "Voice", true);
     let app = ui.app_mut();
     // An exposed value is the instance's: still linked.
-    let target = app.session.hierarchy.exposed_target(ModuleId(first), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(first), loom_patch::ItemIndex(0))
+        .unwrap();
     let gain = app
         .session
         .controller
@@ -498,7 +502,11 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
     set_inner_tune(app, first, 0.1);
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     // The second keeps an exposed value of its own.
-    let target = app.session.hierarchy.exposed_target(ModuleId(second), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(second), loom_patch::ItemIndex(0))
+        .unwrap();
     app.edit(|app| {
         app.set_param(target.module.0, 0, 0.25);
         app.commit();
@@ -1075,7 +1083,11 @@ fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
     let app = ui.app_mut();
     let inside = app.session.hierarchy.path_of(ModuleId(first));
     let generator = app.session.hierarchy.id_at(&inside, 2).unwrap();
-    let exposed = app.session.hierarchy.exposed_target(ModuleId(second), 0).unwrap();
+    let exposed = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(second), loom_patch::ItemIndex(0))
+        .unwrap();
     let gain = app
         .session
         .controller
@@ -1188,7 +1200,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
     let target = app
         .session
         .hierarchy
-        .exposed_target(part, 0)
+        .exposed_target(part, loom_patch::ItemIndex(0))
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
     let index = loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap();

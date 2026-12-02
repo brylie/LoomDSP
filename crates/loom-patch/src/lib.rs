@@ -53,8 +53,8 @@ pub mod flatten;
 pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
-    Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, LevelCable, Link, Port, Removed,
-    Stored, Tile,
+    Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, ItemIndex, LevelCable, Link, Port,
+    Removed, Stored, Tile,
 };
 pub mod library;
 pub use library::{LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};

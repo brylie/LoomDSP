@@ -296,7 +296,7 @@ fn inserting_a_file_as_a_copy_makes_a_tile_with_its_ports() {
     let placed = inserted.layouts.iter().find(|(id, _)| *id == mul).unwrap();
     assert_eq!(placed.1.position, Some((600.0, 0.0)));
     // The surface item reaches the inner gain.
-    let target = hierarchy.exposed_target(inserted.instance, 0).unwrap();
+    let target = hierarchy.exposed_target(inserted.instance, ItemIndex(0)).unwrap();
     assert_eq!((target.module, target.param.as_str()), (mul, "gain"));
 
     // Cabled between the note and the output, the file loads back to it.
@@ -434,7 +434,7 @@ fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value(
     assert_eq!(before.len(), 1);
     assert!(before.contains_key("voice"));
     // The exposed gain is the instance's value.
-    let target = hierarchy.exposed_target(inserted.instance, 0).unwrap();
+    let target = hierarchy.exposed_target(inserted.instance, ItemIndex(0)).unwrap();
     controller.set_param_named(target.module, &target.param, 0.25).unwrap();
     assert_eq!(hierarchy.linked_fingerprints(controller.graph(), layout), before);
     // An inner value that is not exposed is an edit inside.

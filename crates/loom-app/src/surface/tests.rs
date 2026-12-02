@@ -25,7 +25,14 @@ fn a_module_control_resolves_to_its_own_parameter() {
         .find(|(_, n)| n.descriptor.id == "loom.filter.svf")
         .unwrap();
     let widget = find_control(graph, &hierarchy, id.0, "cutoff").unwrap();
-    let target = control_target(graph, &hierarchy, id.0, widget, ControlPart::Main).unwrap();
+    let target = control_target(
+        graph,
+        &hierarchy,
+        id.0,
+        crate::surface::WidgetIndex(widget),
+        ControlPart::Main,
+    )
+    .unwrap();
     assert_eq!(target.module, id);
     assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
     assert_eq!(target.kind, WidgetKind::Knob);
@@ -33,7 +40,16 @@ fn a_module_control_resolves_to_its_own_parameter() {
     assert!(is_control(graph, &hierarchy, id.0, widget));
     assert!(widget_binds(graph, &hierarchy, id.0, widget, "cutoff"));
     assert_eq!(widget_name(graph, &hierarchy, id.0, widget), Some("cutoff".to_string()));
-    assert!(control_target(graph, &hierarchy, id.0, widget, ControlPart::Second).is_none());
+    assert!(
+        control_target(
+            graph,
+            &hierarchy,
+            id.0,
+            crate::surface::WidgetIndex(widget),
+            ControlPart::Second
+        )
+        .is_none()
+    );
 }
 
 /// On the Voice tile the first surface control is the filter's cutoff two
@@ -48,13 +64,22 @@ fn a_surface_control_resolves_to_the_inner_parameter() {
         .unwrap();
     assert_eq!(find_control(graph, &hierarchy, 2, "cutoff"), Some(0));
     assert_eq!(find_control(graph, &hierarchy, 2, "resonance"), None);
-    let target = control_target(graph, &hierarchy, 2, 0, ControlPart::Main).unwrap();
+    let target = control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(0), ControlPart::Main).unwrap();
     assert_eq!(target.module, svf);
     assert_eq!(target.index, node.parameter_index("cutoff").unwrap());
     assert_eq!(target.kind, WidgetKind::Knob);
     assert_eq!((target.spec.min, target.spec.max), (20.0, 20000.0));
-    assert!(control_target(graph, &hierarchy, 2, 1, ControlPart::Main).is_none());
-    assert!(control_target(graph, &hierarchy, 2, 0, ControlPart::Second).is_none());
+    assert!(control_target(graph, &hierarchy, 2, crate::surface::WidgetIndex(1), ControlPart::Main).is_none());
+    assert!(
+        control_target(
+            graph,
+            &hierarchy,
+            2,
+            crate::surface::WidgetIndex(0),
+            ControlPart::Second
+        )
+        .is_none()
+    );
     assert!(is_control(graph, &hierarchy, 2, 0));
     assert!(!is_control(graph, &hierarchy, 2, 1));
     assert!(widget_binds(graph, &hierarchy, 2, 0, "cutoff"));
@@ -361,7 +386,9 @@ fn voices_app_kind(kind: &str) -> App {
 #[test]
 fn an_exposed_voice_count_changes_the_inner_bundle_width() {
     let mut app = voices_app();
-    let target = app.control_target(1, 0, ControlPart::Main).unwrap();
+    let target = app
+        .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
+        .unwrap();
     assert!(target.spec.options.shapes_graph);
     app.edit(|app| {
         let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::TypedValue {
@@ -390,7 +417,10 @@ fn an_exposed_voice_count_cannot_be_learned() {
     ui.release();
     assert!(ui.app().session.learn.armed().is_none());
     assert!(!ui.app().session.scene.is_live_control(1, 0));
-    let target = ui.app().control_target(1, 0, ControlPart::Main).unwrap();
+    let target = ui
+        .app()
+        .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
+        .unwrap();
     assert!(
         ui.app_mut()
             .session
@@ -411,7 +441,9 @@ fn an_exposed_voice_count_cannot_be_learned() {
 #[test]
 fn an_exposed_voice_count_cannot_take_modulation() {
     let mut app = voices_app();
-    let target = app.control_target(1, 0, ControlPart::Main).unwrap();
+    let target = app
+        .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
+        .unwrap();
     let source = app.session.controller.output_ref(target.module, "out").unwrap();
     assert!(
         app.session
@@ -471,7 +503,9 @@ fn sub_patch_outputs_show_the_underlying_bundle_width() {
 #[test]
 fn an_exposed_note_count_switches_mode_and_undo_together() {
     let mut app = voices_app_kind("loom.midi.note");
-    let target = app.control_target(1, 0, ControlPart::Main).unwrap();
+    let target = app
+        .control_target(1, crate::surface::WidgetIndex(0), ControlPart::Main)
+        .unwrap();
     app.edit(|app| {
         let _ = app.send(crate::Message::Canvas(loom_canvas::CanvasEvent::TypedValue {
             module: 1,
@@ -491,4 +525,23 @@ fn an_exposed_note_count_switches_mode_and_undo_together() {
     assert_eq!(values(&app), (1.0, 2.0));
     let _ = app.send(crate::Message::Redo);
     assert_eq!(values(&app), (8.0, 0.0));
+}
+
+/// The resolver leads from each widget to its item and back, an item has the
+/// widgets that show it, and a place past the end leads nowhere.
+#[test]
+fn widgets_and_items_lead_to_each_other() {
+    let (_controller, hierarchy, _) = three();
+    let tile = ModuleId(1);
+    assert_eq!(surface_widgets(&hierarchy, tile).count(), 3);
+    for (widget, item) in surface_widgets(&hierarchy, tile) {
+        assert_eq!(item_of(&hierarchy, tile, widget), Some(item));
+        assert_eq!(widget_of(&hierarchy, tile, item), Some(widget));
+        let name = hierarchy.exposed_item(tile, item).unwrap().name.clone();
+        assert_eq!(hierarchy.exposed_index(tile, &name), Some(item));
+        assert_eq!(widgets_of(&hierarchy, tile, &name).collect::<Vec<_>>(), [widget]);
+    }
+    assert_eq!(item_of(&hierarchy, tile, WidgetIndex(3)), None);
+    assert_eq!(widget_of(&hierarchy, tile, ItemIndex(3)), None);
+    assert_eq!(widgets_of(&hierarchy, tile, "nothing").count(), 0);
 }

@@ -1418,7 +1418,11 @@ fn a_fader_sets_a_float_value_and_takes_an_assignment() {
 
     let target = ui
         .app()
-        .control_target(id.0, widget_of(&ui, id, "tall"), loom_canvas::ControlPart::Main)
+        .control_target(
+            id.0,
+            crate::surface::WidgetIndex(widget_of(&ui, id, "tall")),
+            loom_canvas::ControlPart::Main,
+        )
         .unwrap();
     let (kind, spec) = (target.kind, target.spec);
     assert_eq!(kind, loom_core::WidgetKind::Fader { vertical: true });
@@ -2189,7 +2193,11 @@ fn a_number_steps_by_one_and_shows_the_base_value() {
     let widget = widget_of(&ui, id, "tempo");
     let target = ui
         .app()
-        .control_target(id.0, widget, loom_canvas::ControlPart::Main)
+        .control_target(
+            id.0,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Main,
+        )
         .unwrap();
     let (kind, spec) = (target.kind, target.spec);
     assert_eq!(kind, loom_core::WidgetKind::Number);

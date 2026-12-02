@@ -537,7 +537,7 @@ impl App {
             let spec = node.descriptor.params.get(index)?;
             return Some((level, lid, spec.name.to_string(), spec.label.to_string()));
         }
-        let exposed = session.hierarchy.definition_of(id)?.exposed.get(index)?;
+        let exposed = session.hierarchy.exposed_item(id, loom_patch::ItemIndex(index))?;
         Some((level, lid, exposed.name.clone(), exposed.name.clone()))
     }
 
@@ -575,17 +575,14 @@ impl App {
     pub(crate) fn unexpose(&mut self, tile: u32, index: usize) {
         self.close_slider_gesture();
         let hierarchy = &self.session.hierarchy;
-        let Some(exposed) = hierarchy
-            .definition_of(ModuleId(tile))
-            .and_then(|d| d.exposed.get(index).cloned())
-        else {
+        let item = loom_patch::ItemIndex(index);
+        let Some(exposed) = hierarchy.exposed_item(ModuleId(tile), item).cloned() else {
             return;
         };
         let inside = hierarchy.path_of(ModuleId(tile));
         // The flat parameter the surface item stood for, for the assignments.
-        let target = self
-            .control_target(tile, index, loom_canvas::ControlPart::Main)
-            .map(|t| (t.module, t.index));
+        let graph = self.session.controller.graph();
+        let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item).map(|t| (t.module, t.index));
         let label = exposed.name.clone();
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
@@ -861,12 +858,12 @@ impl App {
     /// no menu on a control, so the tile's menu carries them.
     fn bound_slot_swaps(&self, instance: u32) -> Vec<(String, Message)> {
         let session = &self.session;
-        let Some(definition) = session.hierarchy.definition_of(ModuleId(instance)) else {
+        if session.hierarchy.definition_of(ModuleId(instance)).is_none() {
             return Vec::new();
-        };
+        }
         let mut slots: Vec<ModuleId> = Vec::new();
         let inside = session.hierarchy.path_of(ModuleId(instance));
-        for (index, exposed) in definition.exposed.iter().enumerate() {
+        for (index, exposed) in session.hierarchy.exposed_items(ModuleId(instance)) {
             // A surface item on a slot's role parameter names the slot
             // itself, so its swaps stay while the slot is empty.
             let on_slot = session

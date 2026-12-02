@@ -701,7 +701,9 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
         .expect("the tile came back");
     assert_eq!(other_hierarchy.library_of(ModuleId(instance)), Some("Voices/Voice.ron"));
     assert_eq!(other.graph().nodes().count(), 5, "the note, the LFO, and three inside");
-    let target = other_hierarchy.exposed_target(ModuleId(instance), 0).unwrap();
+    let target = other_hierarchy
+        .exposed_target(ModuleId(instance), loom_patch::ItemIndex(0))
+        .unwrap();
     let node = other.graph().node(target.module).unwrap();
     let gain = node.parameter_index(&target.param).unwrap();
     assert_eq!(

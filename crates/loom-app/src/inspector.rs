@@ -644,13 +644,10 @@ impl App {
                     .map_or_else(own, |parent| parent.with(ids::Kind::Param.key()).with(spec.name)),
             );
         }
-        let definition = hierarchy.definition_of(part)?;
-        let (_, exposed) = definition
-            .exposed
-            .iter()
-            .enumerate()
-            .filter(|(surface_index, _)| {
-                self.control_target(part.0, *surface_index, loom_canvas::ControlPart::Main)
+        let (_, exposed) = hierarchy
+            .exposed_items(part)
+            .filter(|(item, _)| {
+                crate::surface::item_target(graph, hierarchy, part, *item)
                     .is_some_and(|target| target.module == module && target.index == index)
             })
             .min_by_key(|(_, exposed)| slot.is_some_and(|slot| slot.role.param(&exposed.name).is_none()))?;
@@ -978,10 +975,7 @@ impl App {
             // Unexpose names the item on the enclosing tile's surface.
             Some((enclosing, name)) => ExposureRow {
                 module: enclosing.0,
-                index: hierarchy
-                    .definition_of(enclosing)
-                    .and_then(|d| d.exposed.iter().position(|e| e.name == name))
-                    .unwrap_or(index),
+                index: hierarchy.exposed_index(enclosing, &name).map_or(index, |item| item.0),
                 name: Some(name),
                 surface,
             },
@@ -1049,13 +1043,11 @@ impl App {
                 }
             } else if let Some(definition) = hierarchy.definition_of(part) {
                 part_name = Some(definition.metadata.name.clone());
-                for (index, exposed) in definition.exposed.iter().enumerate() {
-                    let Some(target) =
-                        crate::surface::control_target(graph, hierarchy, part.0, index, loom_canvas::ControlPart::Main)
-                    else {
+                for (item, exposed) in hierarchy.exposed_items(part) {
+                    let Some(target) = crate::surface::item_target(graph, hierarchy, part, item) else {
                         continue;
                     };
-                    let exposure = self.exposure_row(part.0, index, &exposed.name);
+                    let exposure = self.exposure_row(part.0, item.0, &exposed.name);
                     let Some(row) =
                         self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)
                     else {
@@ -1141,61 +1133,44 @@ impl App {
                 // works on it unchanged; the Expose button names the tile
                 // and the item, for exposing one level further out.
                 let params = hierarchy
-                    .definition_of(ModuleId(id))
-                    .map_or_else(Vec::new, |definition| {
-                        definition
-                            .exposed
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(index, exposed)| {
-                                let target = crate::surface::control_target(
-                                    graph,
-                                    hierarchy,
-                                    id,
-                                    index,
-                                    loom_canvas::ControlPart::Main,
-                                )?;
-                                let member = loom_patch::Hierarchy::is_member_entry(exposed);
-                                let mut surface = hierarchy.tile_name(ModuleId(id)).unwrap_or_default();
-                                let mut exposure = self.exposure_row(id, index, &exposed.name);
-                                if !member
-                                    && let Some(outer) = &mut exposure
-                                    && outer.surface == surface
-                                {
-                                    surface.push_str(" (this tile)");
-                                    outer.surface.push_str(" (outer)");
-                                }
-                                let mut row = self.param_row(
-                                    &names,
-                                    target.module.0,
-                                    target.index,
-                                    &target.spec,
-                                    exposure,
-                                    false,
-                                )?;
-                                // On this tile the row is the exposed item,
-                                // not the inner module's parameter.
-                                row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
-                                let label = if member {
-                                    member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
-                                } else {
-                                    exposed.name.clone()
-                                };
-                                Some(ExposedRow {
-                                    member,
-                                    module: target.module.0,
-                                    label,
-                                    own: ExposureRow {
-                                        module: id,
-                                        index,
-                                        name: Some(exposed.name.clone()),
-                                        surface,
-                                    },
-                                    row,
-                                })
-                            })
-                            .collect()
-                    });
+                    .exposed_items(ModuleId(id))
+                    .filter_map(|(item, exposed)| {
+                        let index = item.0;
+                        let target = crate::surface::item_target(graph, hierarchy, ModuleId(id), item)?;
+                        let member = loom_patch::Hierarchy::is_member_entry(exposed);
+                        let mut surface = hierarchy.tile_name(ModuleId(id)).unwrap_or_default();
+                        let mut exposure = self.exposure_row(id, index, &exposed.name);
+                        if !member
+                            && let Some(outer) = &mut exposure
+                            && outer.surface == surface
+                        {
+                            surface.push_str(" (this tile)");
+                            outer.surface.push_str(" (outer)");
+                        }
+                        let mut row =
+                            self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)?;
+                        // On this tile the row is the exposed item,
+                        // not the inner module's parameter.
+                        row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        let label = if member {
+                            member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
+                        } else {
+                            exposed.name.clone()
+                        };
+                        Some(ExposedRow {
+                            member,
+                            module: target.module.0,
+                            label,
+                            own: ExposureRow {
+                                module: id,
+                                index,
+                                name: Some(exposed.name.clone()),
+                                surface,
+                            },
+                            row,
+                        })
+                    })
+                    .collect();
                 return Inspector::SubPatch(SubPatchRows {
                     id,
                     name: self

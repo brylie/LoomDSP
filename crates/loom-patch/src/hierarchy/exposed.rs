@@ -18,7 +18,36 @@ impl Binding {
     }
 }
 
+/// The place of an item in its definition's exposed list. It is not the
+/// index of a widget: a designed panel can show the items in another order,
+/// and one item twice (panels.md, The panel editor). The app's widget index
+/// is a type of its own, so one cannot be passed for the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ItemIndex(pub usize);
+
 impl Hierarchy {
+    /// Every item the tile `instance` exposes, in the order exposed. Empty
+    /// for a tile that is not an instance.
+    pub fn exposed_items(&self, instance: ModuleId) -> impl Iterator<Item = (ItemIndex, &Exposed)> {
+        self.definition_of(instance)
+            .into_iter()
+            .flat_map(|d| d.exposed.iter())
+            .enumerate()
+            .map(|(index, exposed)| (ItemIndex(index), exposed))
+    }
+
+    /// The item `index` of the tile `instance`.
+    pub fn exposed_item(&self, instance: ModuleId, index: ItemIndex) -> Option<&Exposed> {
+        self.definition_of(instance)?.exposed.get(index.0)
+    }
+
+    /// The place of the item called `name` on the tile `instance`.
+    pub fn exposed_index(&self, instance: ModuleId, name: &str) -> Option<ItemIndex> {
+        self.exposed_items(instance)
+            .find(|(_, exposed)| exposed.name == name)
+            .map(|(index, _)| index)
+    }
+
     /// The exposed name of `instance` that stands for the flat parameter
     /// `target`, through any depth of nesting.
     pub fn exposed_name_for(&self, instance: &ModulePath, target: &(ModuleId, String)) -> Option<String> {
@@ -40,9 +69,9 @@ impl Hierarchy {
     }
 
     /// The empty slot that prevents the surface widget from reaching a parameter.
-    pub fn exposed_empty_slot(&self, instance: ModuleId, index: usize) -> Option<ModuleId> {
+    pub fn exposed_empty_slot(&self, instance: ModuleId, index: ItemIndex) -> Option<ModuleId> {
         let path = self.ids.path_of(instance)?;
-        let exposed = self.definition_at(path)?.exposed.get(index)?;
+        let exposed = self.definition_at(path)?.exposed.get(index.0)?;
         match self.binding(path, exposed)? {
             Binding::EmptySlot(slot) => Some(slot),
             Binding::Parameter(_) => None,
@@ -137,10 +166,10 @@ impl Hierarchy {
     /// What the `index`th exposed entry of the instance tile `instance`
     /// stands for, or `None` when the tile is not an instance or has no
     /// such entry.
-    pub fn exposed_target(&self, instance: ModuleId, index: usize) -> Option<ExposedTarget> {
+    pub fn exposed_target(&self, instance: ModuleId, index: ItemIndex) -> Option<ExposedTarget> {
         let path = self.ids.path_of(instance)?;
         let definition = self.definition_at(path)?;
-        let exposed = definition.exposed.get(index)?;
+        let exposed = definition.exposed.get(index.0)?;
         let (module, param) = self.resolve_exposed(path, exposed)?;
         Some(ExposedTarget {
             module,
@@ -169,15 +198,11 @@ impl Hierarchy {
     /// The outermost surface that exposes `param` of the tile `member`,
     /// through every level above it: that instance tile and the index of
     /// its surface item. `None` when nothing exposes it.
-    pub fn outermost_surface(&self, member: ModuleId, param: &str) -> Option<(ModuleId, usize)> {
+    pub fn outermost_surface(&self, member: ModuleId, param: &str) -> Option<(ModuleId, ItemIndex)> {
         let mut found = None;
         let mut at = (member, param.to_string());
         while let Some((instance, name)) = self.exposure_of(at.0, &at.1) {
-            let index = self
-                .definition_of(instance)?
-                .exposed
-                .iter()
-                .position(|e| e.name == name)?;
+            let index = self.exposed_index(instance, &name)?;
             found = Some((instance, index));
             at = (instance, name);
         }
@@ -189,7 +214,7 @@ impl Hierarchy {
     /// entry on its surface. `None` when `target` is on `level` itself or
     /// no exposure reaches it. A parameter exposed twice resolves to the
     /// first entry.
-    pub fn surface_for(&self, level: &ModulePath, target: &(ModuleId, String)) -> Option<(ModuleId, usize)> {
+    pub fn surface_for(&self, level: &ModulePath, target: &(ModuleId, String)) -> Option<(ModuleId, ItemIndex)> {
         let target_level = self.level_of(target.0);
         if target_level == *level || !target_level.starts_with(level) {
             return None;
@@ -200,7 +225,7 @@ impl Hierarchy {
             .exposed
             .iter()
             .position(|e| self.resolve_exposed(&instance, e).as_ref() == Some(target))?;
-        Some((self.ids.get(&instance)?, index))
+        Some((self.ids.get(&instance)?, ItemIndex(index)))
     }
 
     /// Exposes `param` of the member `member` of the definition at `level`

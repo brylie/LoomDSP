@@ -1256,7 +1256,7 @@ fn an_exposed_slider_stores_the_value_over_its_surface_range() {
             app.session.controller.graph(),
             &app.session.hierarchy,
             2,
-            0,
+            crate::surface::WidgetIndex(0),
             loom_canvas::ControlPart::Main,
         )
         .expect("the exposed cutoff")

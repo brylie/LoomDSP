@@ -565,7 +565,9 @@ fn a_sub_patch_saved_to_the_library_plays_the_same_inserted_again() {
         hierarchy.sync(&mut parts.controller).expect("syncs");
         // The example's instance sets the cutoff; the file holds the
         // definition's own value.
-        let cutoff = hierarchy.exposed_target(inserted.instance, 0).expect("the cutoff");
+        let cutoff = hierarchy
+            .exposed_target(inserted.instance, loom_patch::ItemIndex(0))
+            .expect("the cutoff");
         parts
             .controller
             .set_param_named(cutoff.module, &cutoff.param, 300.0)

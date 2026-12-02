@@ -414,7 +414,11 @@ fn tree_shows_tiles_and_controls() {
     assert_eq!(cutoff.role(), Role::Slider);
     assert_eq!(cutoff.label(), Some(shown.label.as_str()));
     // The value is the parameter's own number, in its own range.
-    let spec = ui.app().control_target(module, knob, ControlPart::Main).unwrap().spec;
+    let spec = ui
+        .app()
+        .control_target(module, crate::surface::WidgetIndex(knob), ControlPart::Main)
+        .unwrap()
+        .spec;
     assert_eq!(
         cutoff.numeric_value(),
         Some(f64::from(spec.denormalize(shown.position)))
@@ -688,7 +692,10 @@ fn a_step_is_declared_only_where_it_is_one_number() {
     let update = tree(&mut ui);
     let spec =
         |ui: &crate::ui_test::Ui, widget| ui.app().control_target(module, widget, ControlPart::Main).unwrap().spec;
-    assert_eq!(spec(&ui, knob).options.mapping, loom_core::ParamMapping::Logarithmic);
+    assert_eq!(
+        spec(&ui, crate::surface::WidgetIndex(knob)).options.mapping,
+        loom_core::ParamMapping::Logarithmic
+    );
     assert_eq!(
         node(&update, widget_node(&mut ui, module, knob)).numeric_value_step(),
         None
@@ -698,12 +705,15 @@ fn a_step_is_declared_only_where_it_is_one_number() {
     let linear = (0..tile.widgets.len())
         .find(|i| {
             tile.widgets[*i].kind == "knob"
-                && ui.app().control_target(module, *i, ControlPart::Main).is_some_and(|t| {
-                    t.spec.options.mapping == loom_core::ParamMapping::Linear && !t.spec.options.integer
-                })
+                && ui
+                    .app()
+                    .control_target(module, crate::surface::WidgetIndex(*i), ControlPart::Main)
+                    .is_some_and(|t| {
+                        t.spec.options.mapping == loom_core::ParamMapping::Linear && !t.spec.options.integer
+                    })
         })
         .expect("the filter has a linear knob");
-    let s = spec(&ui, linear);
+    let s = spec(&ui, crate::surface::WidgetIndex(linear));
     let step = node(&update, widget_node(&mut ui, module, linear))
         .numeric_value_step()
         .unwrap();
@@ -1040,7 +1050,10 @@ fn the_canvas_wakes_once_for_an_open_group() {
 fn set_value_is_in_the_parameters_range_and_clamped() {
     let (app, module, knob) = app_with_filter();
     let cutoff = bare_widget_node(&app, module, knob);
-    let spec = app.control_target(module, knob, ControlPart::Main).unwrap().spec;
+    let spec = app
+        .control_target(module, crate::surface::WidgetIndex(knob), ControlPart::Main)
+        .unwrap()
+        .spec;
     let set = |app: &App, value| bare_events(app, &request(Action::SetValue, cutoff, Some(value)));
     let at = |events: Vec<CanvasEvent>| match events.as_slice() {
         [
@@ -1184,7 +1197,10 @@ fn each_value_of_a_two_value_control_is_its_own_slider() {
     let high_at = second_at(&app, module, range);
     let low_at = position(&app, module, range);
     assert!(low_at < high_at, "the test patch's range is open");
-    let spec = app.control_target(module, range, ControlPart::Main).unwrap().spec;
+    let spec = app
+        .control_target(module, crate::surface::WidgetIndex(range), ControlPart::Main)
+        .unwrap()
+        .spec;
     let top = Some(ActionData::NumericValue(f64::from(spec.max) * 2.0));
     let (part, at) = part_of(bare_events(&app, &request(Action::SetValue, low, top)));
     assert_eq!(part, ControlPart::Main);
@@ -2391,7 +2407,11 @@ fn an_inspector_slider_steps_as_its_own_arrow_key_and_groups() {
         .iter()
         .position(|w| w.binds("cutoff"))
         .unwrap();
-    let spec = ui.app().control_target(module, cutoff, ControlPart::Main).unwrap().spec;
+    let spec = ui
+        .app()
+        .control_target(module, crate::surface::WidgetIndex(cutoff), ControlPart::Main)
+        .unwrap()
+        .spec;
     assert_eq!(found.min_numeric_value(), Some(f64::from(spec.min)));
     assert_eq!(found.max_numeric_value(), Some(f64::from(spec.max)));
     assert!(
@@ -2727,7 +2747,11 @@ fn the_inspector_slider_steps_as_the_tile_knob() {
         .unwrap()
         .parameter_index("cutoff")
         .unwrap();
-    let spec = ui.app().control_target(module, knob, ControlPart::Main).unwrap().spec;
+    let spec = ui
+        .app()
+        .control_target(module, crate::surface::WidgetIndex(knob), ControlPart::Main)
+        .unwrap()
+        .spec;
     let position = |ui: &crate::ui_test::Ui| {
         spec.normalize(
             ui.app()

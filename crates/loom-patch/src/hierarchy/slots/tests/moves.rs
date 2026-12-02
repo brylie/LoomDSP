@@ -203,7 +203,7 @@ fn an_empty_slot_can_be_reexposed_and_resolves_when_filled() {
         .unwrap()
         .instance;
     hierarchy.sync(&mut controller).unwrap();
-    assert!(hierarchy.exposed_target(ModuleId(2), 0).is_none());
+    assert!(hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).is_none());
     let mut invalid = written(&hierarchy, &controller);
     invalid.subpatches.get_mut("voice").unwrap().exposed[0].param = "made up".to_string();
     assert!(invalid.flatten(controller.registry(), &mut FlatIds::new()).is_err());
@@ -212,8 +212,11 @@ fn an_empty_slot_can_be_reexposed_and_resolves_when_filled() {
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(hierarchy.exposed_target(ModuleId(2), 0).unwrap().module, part);
-    assert_eq!(hierarchy.exposed_target(nested, 0).unwrap().module, part);
+    assert_eq!(
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().module,
+        part
+    );
+    assert_eq!(hierarchy.exposed_target(nested, ItemIndex(0)).unwrap().module, part);
 }
 
 /// Inner local id 3 also names Audio Out in the outer level. Only the

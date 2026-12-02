@@ -412,7 +412,11 @@ impl App {
     /// Why text typed on a canvas control is not a value, if it is not.
     pub(crate) fn typed_check(&self, module: u32, widget: usize, text: &str) -> Result<(), String> {
         let target = self
-            .control_target(module, widget, loom_canvas::ControlPart::Main)
+            .control_target(
+                module,
+                crate::surface::WidgetIndex(widget),
+                loom_canvas::ControlPart::Main,
+            )
             .ok_or("no such control")?;
         let node = self
             .session
@@ -728,7 +732,11 @@ impl App {
         widget: usize,
         change: impl Fn(loom_core::ButtonMode, f32) -> Option<f32>,
     ) {
-        let Some(target) = self.control_target(module, widget, loom_canvas::ControlPart::Main) else {
+        let Some(target) = self.control_target(
+            module,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Main,
+        ) else {
             return;
         };
         let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
@@ -750,7 +758,11 @@ impl App {
     /// mapping), and the release then resolves to the latch. Without this
     /// the hold would stay high and come back with Momentary mode.
     pub(crate) fn release_hold(&mut self, module: u32, widget: usize) {
-        let Some(target) = self.control_target(module, widget, loom_canvas::ControlPart::Main) else {
+        let Some(target) = self.control_target(
+            module,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Main,
+        ) else {
             return;
         };
         let loom_core::WidgetKind::Button { hold, .. } = target.kind else {
@@ -814,7 +826,7 @@ impl App {
         pinned: Option<loom_canvas::PortRef>,
         delta: f32,
     ) {
-        let Some(target) = self.control_target(module, widget, part) else {
+        let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) else {
             return;
         };
         let (module, param) = (target.module, target.index);

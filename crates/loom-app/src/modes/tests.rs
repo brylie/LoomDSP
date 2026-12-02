@@ -211,7 +211,9 @@ fn select_members_and_the_member_control() {
     assert_eq!(count(&app, "loom.filter.svf"), 2);
     // Member 2 from the surface control.
     let member = app.session.hierarchy.member_module(&ModulePath::top(2)).unwrap();
-    let target = app.control_target(2, 0, loom_canvas::ControlPart::Main).unwrap();
+    let target = app
+        .control_target(2, crate::surface::WidgetIndex(0), loom_canvas::ControlPart::Main)
+        .unwrap();
     assert_eq!(target.module, member);
     assert_eq!((target.spec.min, target.spec.max), (1.0, 2.0));
     app.set_param(member.0, target.index, 2.0);

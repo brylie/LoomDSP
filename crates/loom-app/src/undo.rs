@@ -257,17 +257,22 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
 /// True if the button's stored mode is momentary.
 fn is_momentary_button(controller: &Controller, hierarchy: &loom_patch::Hierarchy, module: u32, widget: usize) -> bool {
     let graph = controller.graph();
-    crate::surface::control_target(graph, hierarchy, module, widget, loom_canvas::ControlPart::Main).is_some_and(
-        |target| {
-            let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
-                return false;
-            };
-            graph
-                .node(target.module)
-                .and_then(|n| n.descriptor.button_mode_for(mode, &n.params))
-                == Some(ButtonMode::Momentary)
-        },
+    crate::surface::control_target(
+        graph,
+        hierarchy,
+        module,
+        crate::surface::WidgetIndex(widget),
+        loom_canvas::ControlPart::Main,
     )
+    .is_some_and(|target| {
+        let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
+            return false;
+        };
+        graph
+            .node(target.module)
+            .and_then(|n| n.descriptor.button_mode_for(mode, &n.params))
+            == Some(ButtonMode::Momentary)
+    })
 }
 
 /// Compares the patch before and after an edit. `touched` lists the

@@ -321,8 +321,10 @@ impl crate::App {
                 } else {
                     view.label.clone()
                 };
-                let spec =
-                    |part| crate::surface::control_target(graph, hierarchy, tile.id, index, part).map(|t| t.spec);
+                let spec = |part| {
+                    crate::surface::control_target(graph, hierarchy, tile.id, crate::surface::WidgetIndex(index), part)
+                        .map(|t| t.spec)
+                };
                 ids.set_detail(
                     tile.id,
                     index,

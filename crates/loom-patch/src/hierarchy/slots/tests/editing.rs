@@ -28,7 +28,7 @@ fn a_slot_file_loads_hidden_part_and_routes_through_it_and_round_trips() {
     assert!(cables(&controller).contains(&((noise.0, "out".into()), (part.0, "in".into()))));
     assert!(cables(&controller).contains(&((part.0, "out".into()), (3, "in".into()))));
     // The exposed cutoff reaches the ladder's cutoff at the instance value.
-    let target = hierarchy.exposed_target(ModuleId(2), 0).unwrap();
+    let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     assert_eq!((target.module, target.param.as_str()), (part, "cutoff"));
     let node = controller.graph().node(part).unwrap();
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 1200.0);
@@ -399,7 +399,7 @@ fn expose_on_a_part_goes_through_the_slot_or_is_refused() {
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     controller.commit().unwrap();
-    let target = hierarchy.exposed_target(ModuleId(2), 1).unwrap();
+    let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(1)).unwrap();
     assert_eq!((target.module, target.param.as_str()), (swapped.part, "resonance"));
     assert_eq!(
         hierarchy.exposure_of(swapped.part, "resonance"),
@@ -426,7 +426,7 @@ fn swapping_to_a_held_sub_patch_restores_its_definition() {
     assert_eq!(comb.metadata.name, "Comb");
     assert!(comb.stored.is_none());
     // The comb's one-pole cutoff took the ladder's 1200 Hz.
-    let target = hierarchy.exposed_target(ModuleId(2), 0).unwrap();
+    let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     let node = controller.graph().node(target.module).unwrap();
     assert_eq!(node.descriptor.id, "loom.filter.onepole");
     assert_eq!(node.params[node.parameter_index("cutoff").unwrap()], 1200.0);

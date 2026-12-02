@@ -197,13 +197,9 @@ impl State {
                     names.structural_endpoint(level, source_id, &shown.source.1)?
                 };
                 let inner = names.target(a.target, a.param);
-                let surface_control = hierarchy.definition_of(target_id).and_then(|definition| {
-                    definition
-                        .exposed
-                        .iter()
-                        .position(|exposed| exposed.name == shown.target.1)
-                        .map(|index| (target_id, index))
-                });
+                let surface_control = hierarchy
+                    .exposed_index(target_id, &shown.target.1)
+                    .map(|item| (target_id, item));
                 let (target, target_detail) = if target_id == a.target {
                     (inner, None)
                 } else {
@@ -286,7 +282,7 @@ fn assignment_range(
     graph: &Graph,
     hierarchy: &loom_patch::Hierarchy,
     assign: &loom_core::Assignment,
-    surface: Option<(ModuleId, usize)>,
+    surface: Option<(ModuleId, loom_patch::ItemIndex)>,
 ) -> Option<String> {
     let node = graph.node(assign.target)?;
     let mut spec = node.control_spec(assign.param)?;

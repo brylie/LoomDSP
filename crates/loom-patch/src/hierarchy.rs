@@ -39,6 +39,7 @@ pub use modes::{MEMBER_LID, PlayingMember};
 pub mod behind;
 mod collapse;
 mod exposed;
+pub use exposed::ItemIndex;
 mod library;
 mod links;
 mod query;

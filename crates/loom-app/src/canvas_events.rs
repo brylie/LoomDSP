@@ -229,7 +229,7 @@ impl App {
                 widget,
                 part,
             } => {
-                if let Some(target) = self.control_target(module, widget, part) {
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                     let source = OutputRef {
                         module: ModuleId(from.module),
                         port: from.index,
@@ -263,13 +263,15 @@ impl App {
                 part,
                 position,
             } => {
-                if let Some(target) = self.control_target(module, widget, part) {
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                     let value = scene::control_value(target.kind, &target.spec, position);
                     self.set_param(target.module.0, target.index, value);
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some(target) = self.control_target(module, widget, ControlPart::Main) {
+                if let Some(target) =
+                    self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main)
+                {
                     // The canvas checked the text before it sent it.
                     if let Err(why) = self.apply_typed_value(target.module.0, target.index, &text) {
                         self.alerts.warn(why);
@@ -293,7 +295,7 @@ impl App {
                     std::slice::from_ref(&part)
                 };
                 for &part in parts {
-                    if let Some(target) = self.control_target(module, widget, part) {
+                    if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                         self.set_param(target.module.0, target.index, target.spec.default);
                     }
                 }
@@ -301,7 +303,7 @@ impl App {
             CanvasEvent::Learn { module, widget } => {
                 // One press cannot say which of two values the player means
                 // (midi-learn.md, Making a mapping).
-                let target = self.control_target(module, widget, ControlPart::Main);
+                let target = self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main);
                 if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
                     self.alerts
                         .say("This control has two values. Arm each one in the inspector.".to_string());

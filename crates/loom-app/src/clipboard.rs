@@ -934,6 +934,7 @@ impl Group {
                     // The exposed values are the instance's, clamped to the
                     // surface's range (flattening rules 3 and 12).
                     for (index, exposed) in definition.exposed.iter().enumerate() {
+                        let index = loom_patch::ItemIndex(index);
                         let Some(&value) = instance.params.get(&exposed.name) else {
                             continue;
                         };
@@ -1004,9 +1005,7 @@ impl Group {
                         hierarchy.slot_parameter(controller.graph(), target, &assignment.target.1)?
                     }
                     None => {
-                        let index = hierarchy
-                            .definition_of(target)
-                            .and_then(|d| d.exposed.iter().position(|e| e.name == assignment.target.1))?;
+                        let index = hierarchy.exposed_index(target, &assignment.target.1)?;
                         let exposed = hierarchy.exposed_target(target, index)?;
                         (exposed.module, exposed.param)
                     }

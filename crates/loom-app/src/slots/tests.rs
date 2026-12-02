@@ -198,7 +198,11 @@ fn make_slot_from_the_tile_menu() {
     assert_eq!(voice.exposed[0].module, slot_lid);
     assert_eq!(voice.exposed[0].param, "cutoff");
     // The Voice tile's surface control still moves the SVF's cutoff.
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     assert_eq!(target.module.0, svf);
     // One undo step: the SVF tile is back where it was, with its cables.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("make Filter slot"));
@@ -273,7 +277,11 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     assert!(app.session.hierarchy.fading_slots().is_empty(), "the fade finished");
     assert!(app.session.controller.graph().node(loom_core::ModuleId(svf)).is_none());
     // The exposure follows the slot.
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     assert_eq!(target.module.0, ladder);
     // One undo step, and it fades: the SVF is back with its own resonance.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("swap Filter"));
@@ -414,7 +422,11 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
         slot,
         to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
     });
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     let node = app.session.controller.graph().node(target.module).unwrap();
     assert_eq!(node.descriptor.id, "loom.filter.ladder");
     assert_eq!(target.param, "cutoff");
@@ -422,7 +434,7 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
         app.session.controller.graph(),
         &app.session.hierarchy,
         2,
-        0,
+        crate::surface::WidgetIndex(0),
         loom_canvas::ControlPart::Main,
     )
     .expect("the surface control resolves");

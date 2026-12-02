@@ -638,15 +638,13 @@ pub fn set_ghosts(
         // The surfaces above it, as `surface::surface_live_values` walks them.
         let mut at = (ModuleId(module), spec.name.to_string());
         while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
-            let index = hierarchy
-                .definition_of(instance)
-                .and_then(|d| d.exposed.iter().position(|e| e.name == name));
-            if let Some(index) = index
-                && let Some(target) =
-                    crate::surface::control_target(graph, hierarchy, instance.0, index, loom_canvas::ControlPart::Main)
+            if let Some(item) = hierarchy.exposed_index(instance, &name)
+                && let Some(target) = crate::surface::item_target(graph, hierarchy, instance, item)
             {
                 let position = control_position(target.kind, &target.spec, value);
-                mark(values, instance.0, index, target.kind, position);
+                for widget in crate::surface::widgets_of(hierarchy, instance, &name) {
+                    mark(values, instance.0, widget.0, target.kind, position);
+                }
             }
             at = (instance, name);
         }
@@ -1987,7 +1985,7 @@ pub fn build_with_clock(
                         graph,
                         hierarchy,
                         module.id,
-                        widget,
+                        crate::surface::WidgetIndex(widget),
                         loom_canvas::ControlPart::Main,
                     )?;
                     target.spec.options.shapes_graph.then_some((module.id, widget))

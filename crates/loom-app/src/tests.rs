@@ -2047,7 +2047,11 @@ fn the_inspector_selects_a_control_range() {
         .position(|w| w.binds("gain"))
         .unwrap();
     let spec = app
-        .control_target(mul.0, widget, loom_canvas::ControlPart::Main)
+        .control_target(
+            mul.0,
+            crate::surface::WidgetIndex(widget),
+            loom_canvas::ControlPart::Main,
+        )
         .unwrap()
         .spec;
     assert_eq!((spec.min, spec.max), (-0.1, 0.1));

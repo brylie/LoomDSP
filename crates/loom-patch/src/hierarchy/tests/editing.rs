@@ -607,7 +607,7 @@ fn exposing_and_unexposing_a_parameter_round_trip_through_the_file() {
     );
     let (_, again) = load(&saved);
     assert_eq!(
-        again.exposed_target(ModuleId(2), 1).map(|t| t.param),
+        again.exposed_target(ModuleId(2), ItemIndex(1)).map(|t| t.param),
         Some("attack".to_string())
     );
 
@@ -668,13 +668,16 @@ fn surface_lookups_resolve_through_levels() {
     let voice = ModulePath::top(2);
     let filter_tile = hierarchy.id_at(&voice, 5).unwrap();
     let svf = hierarchy.id_at(&voice.child(5), 3).unwrap();
-    let target = hierarchy.exposed_target(ModuleId(2), 0).unwrap();
+    let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     assert_eq!(
         (target.module, target.param.as_str(), target.range),
         (svf, "cutoff", Some((20.0, 20000.0)))
     );
-    assert!(hierarchy.exposed_target(ModuleId(2), 1).is_none());
-    assert!(hierarchy.exposed_target(svf, 0).is_none(), "a module has no surface");
+    assert!(hierarchy.exposed_target(ModuleId(2), ItemIndex(1)).is_none());
+    assert!(
+        hierarchy.exposed_target(svf, ItemIndex(0)).is_none(),
+        "a module has no surface"
+    );
     assert_eq!(
         hierarchy.exposure_of(svf, "cutoff"),
         Some((filter_tile, "cutoff".to_string()))
@@ -692,9 +695,12 @@ fn surface_lookups_resolve_through_levels() {
     let cutoff = (svf, "cutoff".to_string());
     assert_eq!(
         hierarchy.surface_for(&ModulePath::root(), &cutoff),
-        Some((ModuleId(2), 0))
+        Some((ModuleId(2), ItemIndex(0)))
     );
-    assert_eq!(hierarchy.surface_for(&voice, &cutoff), Some((filter_tile, 0)));
+    assert_eq!(
+        hierarchy.surface_for(&voice, &cutoff),
+        Some((filter_tile, ItemIndex(0)))
+    );
     assert_eq!(hierarchy.surface_for(&voice.child(5), &cutoff), None, "its own level");
     assert_eq!(
         hierarchy.surface_for(&ModulePath::root(), &(svf, "resonance".to_string())),
@@ -725,7 +731,7 @@ fn exposed_ranges_overlap_outer_then_inner() {
         Some(500.0)
     );
     assert_eq!(
-        hierarchy.exposed_target(ModuleId(2), 0).unwrap().range,
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().range,
         Some((100.0, 500.0))
     );
     // The Filter's own entry is only its own range.
@@ -747,7 +753,7 @@ fn exposed_ranges_overlap_outer_then_inner() {
         "disjoint ranges: the inner clamp is applied last"
     );
     assert_eq!(
-        hierarchy.exposed_target(ModuleId(2), 0).unwrap().range,
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().range,
         Some((20.0, 20000.0))
     );
 }
