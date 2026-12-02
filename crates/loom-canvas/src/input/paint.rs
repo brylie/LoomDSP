@@ -144,15 +144,23 @@ impl CanvasModel<'_> {
             // A number line's tick labels under its rulers, and its notes,
             // such as Divide's counts, in tabular figures, so a count that
             // grows keeps its place (module-faces.md, rule 8).
-            // A ring has no text of its own but "voice 1" (One voice).
-            if value.phase_ring.is_some() {
-                if module.voices > 1 {
+            // A ring has no text of its own but "voice 1", beside its
+            // output's hand (One voice).
+            if let Some(picture) = &value.phase_ring {
+                let live = state
+                    .faces
+                    .ring((module.id, widget))
+                    .or_else(|| values.ring_live(module.id, widget));
+                if module.voices > 1
+                    && let Some(live) = live
+                    && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
+                {
                     painter.text(&one_line(
                         crate::face::number_line::VOICE_ONE,
                         label_px,
                         inner.width * zoom,
-                        Align::Left,
-                        to_screen(Point::new(inner.x, inner.y + LABEL_SIZE * 0.5)),
+                        if left { Align::Right } else { Align::Left },
+                        to_screen(anchor),
                         self.style.surfaces.text_dim,
                         clip,
                     ));

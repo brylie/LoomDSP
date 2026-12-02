@@ -88,6 +88,39 @@ pub fn shift_place(phase: f32) -> HandlePlace {
     }
 }
 
+/// Where a ring's "voice 1" label sits, and whether its text runs left
+/// from there: beside the output's hand (the one ring's, or the inner
+/// output ring's on a two-ring face), on the hand's side, a label gap
+/// outside the outer ring at the label's height, so it meets no ring. It
+/// sits level with the hand's tip as far as the plot allows, or where the
+/// ring is too wide there, at the plot's edge nearer the tip, where the
+/// ring is narrowest (module-faces.md, One voice; #947 Checkpoint B review,
+/// item 7). `None` when the plot has no room beside the ring.
+pub fn voice_label(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Option<(Point, bool)> {
+    let (centre, outer) = frame(layout);
+    let phase = if picture.two { live.inner } else { live.outer }.unwrap_or(0.0);
+    let tip = polar(centre, outer, phase);
+    let left = tip.x < centre.x;
+    let size = crate::tile_text::LABEL_SIZE;
+    let width = crate::scene::text_width(crate::face::number_line::VOICE_ONE, size);
+    let gap = size * 0.5;
+    let plot = layout.plot;
+    let (top, bottom) = (plot.y + size * 0.5, plot.y + plot.height - size * 0.5);
+    let edge = outer + OUTPUT_WIDTH * 0.5;
+    // How far from the centre the ring reaches across a row of text at `y`.
+    let across = |y: f32| {
+        let dy = ((y - centre.y).abs() - size * 0.5).max(0.0);
+        (edge * edge - dy * dy).max(0.0).sqrt()
+    };
+    let fits = |y: f32| plot.width * 0.5 - across(y) - gap >= width;
+    let level = tip.y.clamp(top, bottom);
+    let nearer = if tip.y < centre.y { top } else { bottom };
+    let y = [level, nearer].into_iter().find(|&y| fits(y))?;
+    let reach = across(y) + gap;
+    let x = if left { centre.x - reach } else { centre.x + reach };
+    Some((Point::new(x, y), left))
+}
+
 /// A line from `from` to `to`, `width` wide, as one turned capsule.
 fn segment(from: Point, to: Point, width: f32, colour: Color) -> Shape {
     let delta = to - from;

@@ -187,8 +187,11 @@ pub struct DrawKey {
     focused_port: Option<PortRef>,
     values: Option<u64>,
     traces: Option<u64>,
-    /// The faces' live words and marks: a change draws a frame, with
-    /// marks the budget holds drawn as held, and builds no control.
+    /// The faces' live words and marks, read only while motion is reduced,
+    /// when each comes as the app steps it. Otherwise the frame budget's
+    /// tick asks for the frame that draws them, so they draw on the shared
+    /// tick and never outside it (module-faces.md, rule 5). It builds no
+    /// control.
     marks: Option<u64>,
     activity: Vec<(u32, usize)>,
     style: Style,
@@ -485,7 +488,7 @@ impl<'a> CanvasModel<'a> {
             focused_port: *focused_port,
             values: values.map(PanelValues::generation),
             traces: traces.map(ScopeTraces::generation),
-            marks: values.map(PanelValues::marks_generation),
+            marks: values.filter(|_| *reduced_motion).map(PanelValues::marks_generation),
             activity: activity.clone(),
             style: (*style).clone(),
             frame_key: *frame_key,

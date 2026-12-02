@@ -423,38 +423,59 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
 }
 
 /// Where the "voice 1" label sits: its centre, in the tick labels' row
-/// under the axis, beside the output's dot, a label gap from it, on the
-/// side with room inside the ruler and clear of the offset's handle. Below
-/// the axis it meets no arrow, which walks above it. A tick label it would
-/// cover is hidden ([`shown_tick_labels`]; module-faces.md, One voice;
-/// #947 fixes, item 5).
+/// under the axis, beside the output's dot, a label gap from it. It takes
+/// the side away from the offset's handle first, or with no handle the side
+/// with more room, if the label fits there inside the ruler and clear of
+/// both end labels. With neither side free it sits at the place nearest the
+/// dot that is, and with no such place it is not drawn. Below the axis it
+/// meets no arrow, which walks above it. An inner tick label it would cover
+/// is hidden; an end label, the range, never is ([`shown_tick_labels`];
+/// module-faces.md, One voice; #947 Checkpoint B review, item 6).
 pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark]) -> Option<Point> {
     let out = marks.iter().find(|mark| mark.main && mark.at.is_finite())?;
     let ruler = usize::from(out.ruler);
     let at = point(layout, picture, ruler, out.at);
-    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
+    let size = crate::tile_text::LABEL_SIZE;
+    let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
     let reach = DARK.faces.line.output_dot * 0.5 + label_gap() + half;
-    let (left, right) = (
-        point(layout, picture, ruler, 0.0).x + half,
-        point(layout, picture, ruler, 1.0).x - half,
+    // Where the label's centre may be: inside the ruler, and a label gap
+    // clear of each end label.
+    let (start, finish) = (
+        point(layout, picture, ruler, 0.0).x,
+        point(layout, picture, ruler, 1.0).x,
     );
+    let (mut low, mut high) = (start + half, finish - half);
+    for (text, anchor, end) in labels(layout, picture) {
+        if !end || (anchor.y - label_row(at)).abs() >= size {
+            continue;
+        }
+        let clear = crate::scene::text_width(text, size) * 0.5 + label_gap() + half;
+        if anchor.x < (start + finish) * 0.5 {
+            low = low.max(anchor.x + clear);
+        } else {
+            high = high.min(anchor.x - clear);
+        }
+    }
+    if low > high {
+        return None;
+    }
     let handle = picture
         .offset
         .filter(|(on, _)| usize::from(*on) == ruler)
         .map(|(on, [_, to])| point(layout, picture, usize::from(on), to).x);
-    let sides = if out.at > 0.5 {
-        [at.x - reach, at.x + reach]
-    } else {
-        [at.x + reach, at.x - reach]
+    let right_first = match handle {
+        Some(handle) => handle <= at.x,
+        None => out.at <= 0.5,
     };
-    let fits = |x: &f32| *x >= left && *x <= right;
-    let clear = |x: &f32| handle.is_none_or(|handle| (x - handle).abs() >= reach);
+    let sides = if right_first {
+        [at.x + reach, at.x - reach]
+    } else {
+        [at.x - reach, at.x + reach]
+    };
     let x = sides
-        .iter()
-        .copied()
-        .find(|x| fits(x) && clear(x))
-        .or_else(|| sides.iter().copied().find(fits))
-        .unwrap_or_else(|| sides[0].clamp(left.min(right), right.max(left)));
+        .into_iter()
+        .find(|x| (low..=high).contains(x))
+        .unwrap_or_else(|| at.x.clamp(low, high));
     Some(Point::new(x, label_row(at)))
 }
 
@@ -464,9 +485,10 @@ fn label_gap() -> f32 {
     crate::tile_text::LABEL_SIZE * 0.5
 }
 
-/// The tick labels that show: all of them, but any that would come closer
-/// than a label gap to the "voice 1" label at `voice` (navigator, #947
-/// Checkpoint B: "voice 1 0" read as "voice 10").
+/// The tick labels that show: all of them, but an inner one that would
+/// come closer than a label gap to the "voice 1" label at `voice`
+/// (navigator, #947 Checkpoint B: "voice 1 0" read as "voice 10"). An end
+/// label, the range, always shows.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -474,12 +496,14 @@ pub fn shown_tick_labels<'a>(
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
     let size = crate::tile_text::LABEL_SIZE;
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
-    tick_labels(layout, picture).filter(move |(text, anchor)| {
-        voice.is_none_or(|voice| {
-            let apart = (anchor.x - voice.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
-            (anchor.y - voice.y).abs() >= size || apart >= label_gap()
+    labels(layout, picture)
+        .filter(move |(text, anchor, end)| {
+            *end || voice.is_none_or(|voice| {
+                let apart = (anchor.x - voice.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
+                (anchor.y - voice.y).abs() >= size || apart >= label_gap()
+            })
         })
-    })
+        .map(|(text, anchor, _)| (text, anchor))
 }
 
 /// The y of the tick labels' row under an axis point `at`.
@@ -508,12 +532,19 @@ fn dashed(from: Point, to: Point, style: &Style, colour: Color, shapes: &mut Vec
 
 /// Where each tick's label sits: under its tick, centred, in world units,
 /// with its text, for the paint list. A label near an end moves in until
-/// its box lies inside the ruler's span, so it never meets the arrow a
-/// value past that end draws there (navigator, #947 Checkpoint A).
+/// its box lies an arrow's width inside the ruler's span, so it never meets
+/// the arrow a value past that end draws there, nor a link line at the end
+/// (navigator, #947 Checkpoint A; Checkpoint B review, item 16).
 pub fn tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
+    labels(layout, picture).map(|(text, anchor, _)| (text, anchor))
+}
+
+/// Each tick label's text and place, as [`tick_labels`] gives them, and
+/// whether it is at an end of its ruler: one of the two that say its range.
+fn labels<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator<Item = (&'a str, Point, bool)> + 'a {
     picture.rulers.iter().enumerate().flat_map(move |(index, ruler)| {
         let (left, right) = (
             point(layout, picture, index, 0.0).x,
@@ -526,12 +557,15 @@ pub fn tick_labels<'a>(
             .map(move |tick| {
                 let at = point(layout, picture, index, tick.at);
                 let half = crate::scene::text_width(&tick.label, crate::tile_text::LABEL_SIZE) * 0.5;
-                let x = if right - left > 2.0 * half {
-                    at.x.clamp(left + half, right - half)
+                // Room at each end for a link line or an end arrow there.
+                let inset = DARK.faces.line.arrow_width;
+                let x = if right - left > 2.0 * (half + inset) {
+                    at.x.clamp(left + half + inset, right - half - inset)
                 } else {
                     (left + right) * 0.5
                 };
-                (tick.label.as_str(), Point::new(x, label_row(at)))
+                let end = tick.at <= 0.0 || tick.at >= 1.0;
+                (tick.label.as_str(), Point::new(x, label_row(at)), end)
             })
     })
 }

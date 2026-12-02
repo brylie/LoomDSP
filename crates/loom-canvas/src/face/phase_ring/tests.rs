@@ -253,3 +253,57 @@ fn the_lamp_stays_inside_the_ring_at_the_smallest_size() {
     let large = sized(false, Some(200.0), (11, 11));
     assert_eq!(lamp_radius(&large, &picture, style), style.faces.ring.lamp);
 }
+
+/// A ring's "voice 1" sits beside the output's hand, on the hand's side,
+/// clear of the outer ring at its height and inside the plot: the one
+/// ring's hand, or a two-ring face's inner output hand; level with the
+/// hand's tip, or at the plot's edge nearer it where the ring is too wide
+/// (module-faces.md, One voice; #947 Checkpoint B review, item 7). Checked
+/// on each ring face's size: 11 by 4, 5, and 6 grid units.
+#[test]
+fn a_rings_voice_label_sits_beside_its_output_hand_clear_of_the_rings() {
+    let size = crate::tile_text::LABEL_SIZE;
+    let width = crate::scene::text_width(crate::face::number_line::VOICE_ONE, size);
+    for (two, rows) in [(false, 4), (true, 5), (false, 6)] {
+        let layout = sized(two, None, (11, rows));
+        let picture = RingPicture {
+            two,
+            ..RingPicture::default()
+        };
+        let plot = layout.plot;
+        let centre = plot.center();
+        let outer = plot.width.min(plot.height) * 0.5 - OUTPUT_WIDTH * 0.5;
+        let edge = outer + OUTPUT_WIDTH * 0.5;
+        for n in 0..20 {
+            let phase = n as f32 / 20.0;
+            let live = RingLive {
+                outer: Some(if two { 0.5 } else { phase }),
+                inner: two.then_some(phase),
+                ..RingLive::default()
+            };
+            let (anchor, left) = voice_label(&layout, &picture, &live).expect("room beside the ring");
+            let tip = polar(centre, outer, phase);
+            assert_eq!(left, tip.x < centre.x, "{rows} {phase}: on the hand's side");
+            let far = if left { anchor.x - width } else { anchor.x + width };
+            assert!(
+                far >= plot.x - 0.01 && far <= plot.x + plot.width + 0.01,
+                "{rows} {phase}: in the plot"
+            );
+            // The label's box keeps out of the ring: its nearest corner lies
+            // outside the outer edge.
+            let dy = ((anchor.y - centre.y).abs() - size * 0.5).max(0.0);
+            let dx = (anchor.x - centre.x).abs();
+            assert!(dx.hypot(dy) >= edge, "{rows} {phase}: clear of the rings");
+            let level = tip.y.clamp(plot.y + size * 0.5, plot.y + plot.height - size * 0.5);
+            let nearer = if tip.y < centre.y {
+                plot.y + size * 0.5
+            } else {
+                plot.y + plot.height - size * 0.5
+            };
+            assert!(
+                (anchor.y - level).abs() < 0.01 || (anchor.y - nearer).abs() < 0.01,
+                "{rows} {phase}: level with the hand, or at the nearer edge"
+            );
+        }
+    }
+}

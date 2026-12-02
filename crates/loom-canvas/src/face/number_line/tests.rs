@@ -194,8 +194,8 @@ fn no_tick_label_meets_an_end_arrow() {
     for (text, anchor) in tick_labels(&layout, &picture) {
         let half = crate::scene::text_width(text, size) * 0.5;
         assert!(
-            anchor.x - half >= left - 0.01 && anchor.x + half <= right + 0.01,
-            "{text} stays inside the ruler"
+            anchor.x - half >= left + 2.0 && anchor.x + half <= right - 2.0,
+            "{text} stays 2 px or more inside the ruler"
         );
     }
     // Every arm of the end arrows lies past the ruler's ends.
@@ -330,13 +330,13 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     );
 }
 
-/// "voice 1" sits beside the output's dot wherever the dot is, a label
-/// gap from it and clear of the offset's handle, and no tick label left
-/// showing comes closer to it than a label gap; one it would cover is
-/// hidden, and the rest stay (module-faces.md, One voice; #947 fixes,
-/// item 5).
+/// "voice 1" sits beside the output's dot, a label gap from it, on the
+/// side away from the offset's handle where it fits; an end label, the
+/// range, is never hidden; an inner tick label closer to it than a label
+/// gap is; and with one voice none is (module-faces.md, One voice; #947
+/// Checkpoint B review, item 6).
 #[test]
-fn the_voice_label_sits_beside_the_output_dot_and_hides_a_tick_it_covers() {
+fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
     let layout = layout();
     let size = crate::tile_text::LABEL_SIZE;
     let gap = size * 0.5;
@@ -344,30 +344,43 @@ fn the_voice_label_sits_beside_the_output_dot_and_hides_a_tick_it_covers() {
     for (tick, label) in picture.rulers[0].ticks.iter_mut().zip(["-1", "0", "1"]) {
         tick.label = label.to_string();
     }
-    picture.offset = Some((0, [0.5, 0.55]));
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
     let beside = DARK.faces.line.output_dot * 0.5 + gap + half;
     let mut hidden = 0;
-    for n in 0..=20 {
-        let place = n as f32 / 20.0;
-        let anchor = voice_label(&layout, &picture, &[dot(place, true)]).expect("a label");
-        let dot_x = layout.at(place, LEVEL_ONE).x;
-        assert!(
-            ((anchor.x - dot_x).abs() - beside).abs() < 0.01,
-            "at {place}: beside the dot, a label gap from it"
-        );
-        let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor)).collect();
-        for (text, at) in &shown {
-            let apart = (at.x - anchor.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
-            assert!(
-                apart >= gap - 0.01,
-                "at {place}: \"{text}\" shows {apart} from the label"
-            );
+    let mut beside_count = 0;
+    for handle in [0.3, 0.8] {
+        picture.offset = Some((0, [0.5, handle]));
+        for n in 0..=20 {
+            let place = n as f32 / 20.0;
+            let anchor = voice_label(&layout, &picture, &[dot(place, true)]).expect("room for the label");
+            let dot_x = layout.at(place, LEVEL_ONE).x;
+            if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
+                beside_count += 1;
+            }
+            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor)).collect();
+            for end in ["-1", "1"] {
+                assert!(
+                    shown.iter().any(|(text, _)| *text == end),
+                    "at {place}: the end label {end} shows"
+                );
+            }
+            for (text, at) in &shown {
+                let apart = (at.x - anchor.x).abs() - crate::scene::text_width(text, size) * 0.5 - half;
+                assert!(
+                    apart >= gap - 0.01,
+                    "at {place}: \"{text}\" shows {apart} from the label"
+                );
+            }
+            hidden += 3 - shown.len();
         }
-        hidden += 3 - shown.len();
-        assert!(!shown.is_empty(), "at {place}: the other ticks stay");
     }
-    assert!(hidden > 0, "a tick the label covers is hidden");
+    assert!(hidden > 0, "an inner tick the label covers is hidden");
+    assert!(beside_count >= 21, "beside the dot where it fits: {beside_count} of 42");
+    // Away from the handle: a dot in the middle with its handle to the right
+    // takes the left side.
+    picture.offset = Some((0, [0.5, 0.8]));
+    let anchor = voice_label(&layout, &picture, &[dot(0.5, true)]).expect("a label");
+    assert!(anchor.x < layout.at(0.5, LEVEL_ONE).x, "away from the handle");
     assert_eq!(
         shown_tick_labels(&layout, &picture, None).count(),
         3,

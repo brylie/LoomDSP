@@ -360,3 +360,41 @@ fn phase_shifts_handle_moves_as_its_twins_arrows() {
         "Shift is finer; Down moves along"
     );
 }
+
+/// With more than one voice reaching it, a ring's description says
+/// "Voice 1." after its live words, and with one voice it does not
+/// (module-faces.md, One voice; #947 Checkpoint B review, item 7).
+#[test]
+fn a_polyphonic_ring_says_voice_1() {
+    let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
+    let reset = ModuleId(6);
+    let words = |ui: &crate::ui_test::Ui| {
+        ui.app()
+            .session
+            .values
+            .face_text(reset.0, 0)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
+            reset.0,
+        ])));
+    ui.app_mut().refresh_values();
+    assert!(
+        !words(&ui).contains(crate::faces::VOICE_ONE),
+        "one voice: {}",
+        words(&ui)
+    );
+    let app = ui.app_mut();
+    let note = app.session.controller.add_module("loom.midi.note").unwrap();
+    app.session.controller.set_param_named(note, "voices", 3.0).unwrap();
+    app.session
+        .controller
+        .connect_named(note, "pitch", reset, "phase")
+        .unwrap();
+    app.commit();
+    app.refresh_values();
+    assert!(words(&ui).contains(crate::faces::VOICE_ONE), "{}", words(&ui));
+}

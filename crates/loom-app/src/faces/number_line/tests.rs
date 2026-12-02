@@ -628,8 +628,11 @@ fn with_reduced_motion_a_number_lines_dots_step_every_250_ms() {
 }
 
 /// A number line whose readings move rebuilds no control: its marks and
-/// its words move the faces' version, which the draw key reads, and not
-/// the generation the control buffer keys on (#947 fixes, item 2).
+/// its words move the faces' version, and not the generation the control
+/// buffer keys on. At full motion the frame budget's tick draws them, so
+/// the draw key holds; with motion reduced the draw key reads the version,
+/// so each step draws as it comes (#947 fixes, item 2; Checkpoint B
+/// review, item 5).
 #[test]
 fn a_moving_number_line_draws_and_rebuilds_no_control() {
     let mut ui = Ui::open("../dev/number-lines.ron");
@@ -656,7 +659,31 @@ fn a_moving_number_line_draws_and_rebuilds_no_control() {
     let key = ui.app().canvas_model().draw_key();
     set(&mut ui, -0.4);
     assert_eq!(ui.app().session.values.generation(), generation, "no control rebuilds");
-    assert_ne!(ui.app().canvas_model().draw_key(), key, "a frame draws the new dot");
+    assert_eq!(
+        ui.app().canvas_model().draw_key(),
+        key,
+        "the budget's tick draws the new dot"
+    );
+    ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    ));
+    let key = ui.app().canvas_model().draw_key();
+    // A step the app takes at a 250 ms boundary: new marks.
+    let generation = ui.app().session.values.generation();
+    ui.app_mut().session.values.set_line_live(
+        clamp.0,
+        0,
+        loom_canvas::LineLive {
+            words: vec!["Stepped.".to_string()],
+            ..loom_canvas::LineLive::default()
+        },
+    );
+    assert_eq!(ui.app().session.values.generation(), generation, "no control rebuilds");
+    assert_ne!(
+        ui.app().canvas_model().draw_key(),
+        key,
+        "with motion reduced a frame draws the new dot"
+    );
 }
 
 /// A value that is not a number draws no mark, and a Hertz ruler whose
