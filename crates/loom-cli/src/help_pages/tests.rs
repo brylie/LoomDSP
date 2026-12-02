@@ -1,5 +1,6 @@
 use super::*;
 use loom_core::PortDefault;
+use loom_test::TempDir;
 
 /// The committed folder of help pages.
 fn docs_dir() -> PathBuf {
@@ -8,11 +9,8 @@ fn docs_dir() -> PathBuf {
 
 /// A fresh, empty folder for one test, in the system's temporary folder,
 /// removed when the guard drops, even when the test panics.
-fn temp_dir(name: &str) -> tempfile::TempDir {
-    tempfile::Builder::new()
-        .prefix(&format!("loom-help-pages-{name}-"))
-        .tempdir()
-        .unwrap()
+fn temp_dir(name: &str) -> TempDir {
+    TempDir::new(&format!("help-pages-{name}"))
 }
 
 /// The pages in `docs/modules` match the descriptors. When this fails,

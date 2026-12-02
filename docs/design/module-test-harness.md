@@ -32,6 +32,8 @@ fn sine() {
 
 The harness is its own crate, `loom-test`, used as a dev-dependency. *Why:* it reads and writes files, and `loom-core` must not (AGENTS.md hard rule 6). `loom_core::testing::run` stays for small unit tests.
 
+The crate also has the one folder guard for tests, `TempDir`: a fresh folder, removed on drop even when the test panics. Every test that needs a folder uses it. Only the tests of `loom-analysis` call `tempfile` themselves. *Why:* `loom-test` depends on `loom-analysis`, and a dependency back would be a cycle.
+
 ### Setting up a render
 
 | Call | Default | Meaning |

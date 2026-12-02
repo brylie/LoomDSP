@@ -1,4 +1,5 @@
 use super::*;
+use crate::recovery::tests::TempDir;
 use loom_canvas::CanvasEvent;
 use loom_core::{InputRef, OutputRef};
 
@@ -3234,10 +3235,7 @@ fn copies_live_in_a_folder_of_their_own() {
     );
     // A copy-shaped name straight in the shared temporary folder, removed
     // when the guard drops, even if the assertion fails.
-    let stray = tempfile::Builder::new()
-        .prefix(&format!("loom-app-ui-{}-", std::process::id()))
-        .tempdir_in(std::env::temp_dir())
-        .unwrap();
+    let stray = TempDir::new(&format!("app-ui-{}", std::process::id()));
     assert!(
         !is_copy_folder(stray.path()),
         "a folder in the shared temporary folder is not a copy"

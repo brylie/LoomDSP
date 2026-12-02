@@ -238,30 +238,5 @@ fn write<W: Write + Seek>(
     }
 }
 
-/// A folder for one test, removed when dropped, even if the test fails.
-///
-/// `tempfile` gives the folder a unique name and removes it on drop, so no
-/// test leaves a folder in the temp folder.
-#[cfg(test)]
-pub(crate) struct TestDir(tempfile::TempDir);
-
-#[cfg(test)]
-impl TestDir {
-    /// An empty folder whose name starts with the test's name.
-    pub(crate) fn new(name: &str) -> Self {
-        Self(
-            tempfile::Builder::new()
-                .prefix(&format!("loom-{name}-"))
-                .tempdir()
-                .unwrap(),
-        )
-    }
-
-    /// The folder's path.
-    pub(crate) fn path(&self) -> &std::path::Path {
-        self.0.path()
-    }
-}
-
 #[cfg(test)]
 mod tests;

@@ -18,6 +18,8 @@ hound.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
+# Not `loom_test::TempDir`: loom-test depends on this crate, so that would be a
+# cycle.
 tempfile.workspace = true
 
 [lints]

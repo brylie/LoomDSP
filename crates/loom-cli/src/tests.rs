@@ -1,4 +1,5 @@
 use super::*;
+use loom_test::TempDir;
 
 /// Longest stats line, in columns, that `format_stats` may give for any
 /// realistic value. Wider lines wrap in a narrow terminal panel.
@@ -262,7 +263,7 @@ fn notes_print_only_when_present() {
 /// a page is out of date or for an unknown module.
 #[test]
 fn markdown_writes_then_checks() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-markdown-").tempdir().unwrap();
+    let temp = TempDir::new("cli-markdown");
     // A folder that does not exist yet, as on a first run.
     let dir = temp.path().join("modules");
     assert_eq!(markdown(&dir, true).unwrap(), ExitCode::FAILURE);

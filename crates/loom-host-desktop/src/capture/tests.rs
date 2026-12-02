@@ -1,11 +1,11 @@
 use super::*;
-use crate::record::TestDir;
+use loom_test::TempDir;
 
 /// The sink writes what a fake input delivers, counts its frames and
 /// errors, and reports them when it finishes.
 #[test]
 fn the_sink_writes_and_counts_what_the_input_delivers() {
-    let dir = TestDir::new("capture-sink");
+    let dir = TempDir::new("capture-sink");
     let path = dir.path().join("capture.wav");
     let sink = Sink::start(&path, 48_000).unwrap();
     let mut input = sink.input(2);
@@ -33,7 +33,7 @@ fn the_sink_writes_and_counts_what_the_input_delivers() {
 /// counted as delivered.
 #[test]
 fn the_sink_reports_dropped_frames() {
-    let dir = TestDir::new("capture-sink-full");
+    let dir = TempDir::new("capture-sink-full");
     // 10 Hz: the ring holds 2 seconds, 20 frames.
     let sink = Sink::start(&dir.path().join("capture.wav"), 10).unwrap();
     let mut input = sink.input(1);
@@ -47,7 +47,7 @@ fn the_sink_reports_dropped_frames() {
 /// A file that cannot be created is an error before any device opens.
 #[test]
 fn an_unwritable_file_is_an_error() {
-    let dir = TestDir::new("capture-sink-bad");
+    let dir = TempDir::new("capture-sink-bad");
     let path = dir.path().join("no such folder").join("capture.wav");
     assert!(matches!(Sink::start(&path, 48_000), Err(HostError::Record(_))));
 }

@@ -163,7 +163,7 @@ struct TempReference {
     /// The reference file's path, inside `_folder`.
     path: PathBuf,
     /// Owns the folder and removes it on drop.
-    _folder: tempfile::TempDir,
+    _folder: TempDir,
 }
 
 impl std::ops::Deref for TempReference {
@@ -176,9 +176,9 @@ impl std::ops::Deref for TempReference {
 
 /// A reference file named `name` that does not exist yet.
 fn temp_reference(name: &str) -> TempReference {
-    let folder = tempfile::Builder::new().prefix("loom-test-").tempdir().unwrap();
+    let folder = TempDir::new("test");
     TempReference {
-        path: folder.path().join(format!("{name}.wav")),
+        path: folder.join(format!("{name}.wav")),
         _folder: folder,
     }
 }

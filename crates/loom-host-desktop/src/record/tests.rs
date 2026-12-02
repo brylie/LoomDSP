@@ -1,10 +1,11 @@
 use super::*;
 use loom_analysis::read_wav;
+use loom_test::TempDir;
 
 /// One stream's frames are written as pushed.
 #[test]
 fn writes_what_was_pushed() {
-    let dir = TestDir::new("record-test");
+    let dir = TempDir::new("record-test");
     let path = dir.path().join("out.wav");
     let recorder = Recorder::start(&path, 48_000).unwrap();
     let mut tap = recorder.tap();
@@ -25,7 +26,7 @@ fn writes_what_was_pushed() {
 /// before the first has ended.
 #[test]
 fn streams_are_written_in_order_with_nothing_between() {
-    let dir = TestDir::new("record-streams");
+    let dir = TempDir::new("record-streams");
     let path = dir.path().join("out.wav");
     let recorder = Recorder::start(&path, 48_000).unwrap();
     let mut first = recorder.tap();
@@ -50,7 +51,7 @@ fn streams_are_written_in_order_with_nothing_between() {
 /// uses, tested here with a fake input in place of a device.
 #[test]
 fn interleaved_input_keeps_the_first_two_channels() {
-    let dir = TestDir::new("record-interleaved");
+    let dir = TempDir::new("record-interleaved");
     let path = dir.path().join("out.wav");
     let recorder = Recorder::start(&path, 48_000).unwrap();
     let mut quad = recorder.tap();
@@ -70,7 +71,7 @@ fn interleaved_input_keeps_the_first_two_channels() {
 /// leaves a readable file with what was pushed.
 #[test]
 fn close_reports_no_error_after_a_clean_recording() {
-    let dir = TestDir::new("record-close");
+    let dir = TempDir::new("record-close");
     let path = dir.path().join("out.wav");
     let recorder = Recorder::start(&path, 48_000).unwrap();
     let mut tap = recorder.tap();
@@ -153,7 +154,7 @@ fn a_failing_writer_reports_its_error() {
 /// A full ring drops frames and counts them.
 #[test]
 fn a_full_ring_drops_and_counts() {
-    let dir = TestDir::new("record-full");
+    let dir = TempDir::new("record-full");
     // 10 Hz: the ring holds 2 seconds, 20 frames.
     let recorder = Recorder::start(&dir.path().join("out.wav"), 10).unwrap();
     let mut tap = recorder.tap();
