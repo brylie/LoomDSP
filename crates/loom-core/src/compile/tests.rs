@@ -566,6 +566,7 @@ fn an_inserted_delay_keeps_its_state_through_a_placeholder() {
                 kind: "test.gone@1".into(),
                 params: BTreeMap::new(),
                 ranges: BTreeMap::new(),
+                data: BTreeMap::new(),
                 inputs: vec!["bar".into()],
                 outputs: vec!["out".into()],
                 parameters: Vec::new(),

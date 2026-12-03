@@ -35,7 +35,7 @@ pub enum PatchData {
 
 /// Audio in a patch: the file that holds it, and the audio itself once it is
 /// in memory.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct PatchBuffer {
     /// The file, relative to the patch: one folder, `/`, one file name. Empty
     /// for audio that is in memory and has no file yet.
@@ -50,6 +50,21 @@ pub struct PatchBuffer {
     pub base: Option<Arc<Path>>,
     /// Whether the slot is written with the patch. Not written itself.
     pub saved: bool,
+}
+
+/// Two entries are equal when they hold the same audio, whatever rate the
+/// engine plays it at: a new sample rate is no change to a patch.
+impl PartialEq for PatchBuffer {
+    fn eq(&self, other: &Self) -> bool {
+        let same_audio = match (&self.audio, &other.audio) {
+            (Some(a), Some(b)) => a.same_source(b),
+            (None, None) => true,
+            _ => false,
+        };
+        same_audio
+            && (&self.file, self.frame_length, &self.slices, &self.base, self.saved)
+                == (&other.file, other.frame_length, &other.slices, &other.base, other.saved)
+    }
 }
 
 /// Why data in a patch is not kept.

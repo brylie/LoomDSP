@@ -322,6 +322,9 @@ pub struct ModuleRows {
     /// One row per parameter, in descriptor order. Empty shows "No
     /// parameters."
     pub params: Vec<ParamRow>,
+    /// One row per data slot that holds audio, in descriptor order
+    /// (module-data.md, Loading audio into a slot).
+    pub buffers: Vec<BufferRow>,
     /// **Drives**: one group per output that drives at least one
     /// assignment. Empty shows no **Drives** section.
     pub drives: Vec<DrivesGroup>,
@@ -340,6 +343,24 @@ pub struct ModuleRows {
     /// **Displays**: the module's displays, inside a sub-patch. Empty shows
     /// no **Displays** section.
     pub displays: Vec<DisplayRow>,
+}
+
+/// One audio slot of a module.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BufferRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// What it holds, as `1.20 s, stereo`, or what loads.
+    pub text: String,
+    /// True while audio the player picked loads: the button then does
+    /// nothing.
+    pub loading: bool,
 }
 
 /// One port shown in the inspector.
@@ -1540,9 +1561,31 @@ impl App {
                 })
                 .collect(),
             params,
+            buffers: self.buffer_rows(node, ModuleId(id)),
             drives: self.drives(&names, id),
             add: None,
         })
+    }
+
+    /// The audio slots of a module. A slot that is never saved is the
+    /// module's own, and has no row.
+    fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
+        let slots = node.descriptor.data.iter().enumerate();
+        slots
+            .filter(|(_, spec)| spec.saved)
+            .filter_map(|(index, spec)| {
+                let loom_core::DataKind::Buffer(limits) = &spec.kind;
+                let (text, loading) = self.session.audio.row(id, index, node.data(index)?, limits);
+                Some(BufferRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text,
+                    loading,
+                })
+            })
+            .collect()
     }
 
     /// The assignments on a parameter, in engine order

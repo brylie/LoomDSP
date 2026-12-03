@@ -231,7 +231,7 @@ fn deferred_midi_feedback_wakes_the_app_when_it_plays() {
 }
 
 /// Plays the given engine in 64-frame callbacks with no external device.
-fn start_stepped_engine(app: &mut App, parts: loom_core::EngineParts) -> loom_host_desktop::Tape {
+pub(crate) fn start_stepped_engine(app: &mut App, parts: loom_core::EngineParts) -> loom_host_desktop::Tape {
     let tape = loom_host_desktop::Tape::new();
     let audio = loom_host_desktop::AudioOutput::stepped(48_000, 64, &tape)
         .start(parts.engine)
@@ -2877,7 +2877,7 @@ fn a_broken_help_example_says_why() {
 
 /// An app on an idle engine built with `config`, so a test can fill its
 /// module table or command queue.
-fn app_with_engine(config: EngineConfig) -> App {
+pub(crate) fn app_with_engine(config: EngineConfig) -> App {
     let mut app = app();
     let parts = create_engine(registry(true), config);
     app.session.controller = parts.controller;

@@ -14,7 +14,7 @@
 use loom_canvas::CanvasEvent;
 use loom_core::{
     Assignment, AssignmentId, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
-    ModuleDescriptor, ModuleId, OutputRef, ParamRange,
+    ModuleDescriptor, ModuleId, Node, OutputRef, ParamRange, RawData, SlotData,
 };
 use loom_patch::{Hierarchy, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,6 +40,10 @@ pub struct ModuleState {
     params: Vec<f32>,
     /// The selected control range of each parameter (control-ranges.md).
     ranges: Vec<Option<ParamRange>>,
+    /// The data of each slot (module-data.md). Audio is shared, not copied.
+    data: Vec<SlotData>,
+    /// Data this build does not know.
+    raw_data: BTreeMap<String, RawData>,
     position: Option<(f32, f32)>,
     /// Optional tile dimensions in grid units.
     size: Option<(u8, u8)>,
@@ -58,9 +62,18 @@ impl PartialEq for ModuleState {
             && self.label == other.label
             && self.params == other.params
             && self.ranges == other.ranges
+            && self.data == other.data
+            && self.raw_data == other.raw_data
             && self.position == other.position
             && self.size == other.size
     }
+}
+
+/// The data of each slot of `node`.
+fn data_of(node: &Node) -> Vec<SlotData> {
+    (0..node.descriptor.data.len())
+        .filter_map(|index| node.data(index).cloned())
+        .collect()
 }
 
 /// What the patch holds that undo covers.
@@ -143,6 +156,8 @@ impl Snapshot {
                             // (transient-params.md).
                             params: node.descriptor.saved_values(&node.params),
                             ranges: (0..node.params.len()).map(|index| node.range(index)).collect(),
+                            data: data_of(node),
+                            raw_data: node.raw_data.clone(),
                             position: positions.get(&id.0).copied(),
                             size: sizes.get(&id.0).copied(),
                             slots: controller.slots_of(id),
@@ -480,6 +495,13 @@ fn name(step: &Step, hierarchy: &Hierarchy) -> String {
             );
         }
     }
+    if let Some((_, Some(module))) = step.modules.values().find(|(old, new)| {
+        old.as_ref()
+            .zip(new.as_ref())
+            .is_some_and(|(old, new)| old.data != new.data)
+    }) {
+        return format!("load audio file into {}", module.descriptor.name);
+    }
     let moved: Vec<&ModuleState> = step
         .modules
         .values()
@@ -716,6 +738,9 @@ pub(crate) fn apply_fills(
                 }
                 let changes: Vec<(usize, f32)> = state.params.iter().copied().enumerate().collect();
                 controller.set_params(id, &changes)?;
+                controller.set_raw_data(id, state.raw_data.clone())?;
+                let data = state.data.iter().cloned().enumerate();
+                controller.set_data_all(data.map(|(index, data)| (id, index, data)).collect())?;
             }
             None => {
                 // A sub-patch part: held whole in the live hierarchy, put
@@ -857,12 +882,21 @@ pub(crate) fn apply_rest(
             sizes.remove(&id);
         }
     }
+    let mut data = Vec::new();
     for (&id, pair) in &step.modules {
         if swapped.contains(&id) {
             continue;
         }
         let (have, want) = sides(pair, forward);
         let Some(state) = want else { continue };
+        // As for values: only what the step changed, and everything in a
+        // module that comes back.
+        for (index, value) in state.data.iter().enumerate() {
+            let other = have.as_ref().and_then(|have| have.data.get(index));
+            if *value != *other.unwrap_or(&SlotData::Empty) {
+                data.push((ModuleId(id), index, value.clone()));
+            }
+        }
         if have.is_none() {
             if let Some(unknown) = &state.unknown {
                 controller.add_unknown_with_id(ModuleId(id), unknown.clone())?;
@@ -900,6 +934,9 @@ pub(crate) fn apply_rest(
         if !changes.is_empty() {
             controller.set_params(ModuleId(id), &changes)?;
         }
+        if have.as_ref().is_none_or(|have| have.raw_data != state.raw_data) {
+            controller.set_raw_data(ModuleId(id), state.raw_data.clone())?;
+        }
         match state.position {
             Some(position) => positions.insert(id, position),
             None => positions.remove(&id),
@@ -909,6 +946,8 @@ pub(crate) fn apply_rest(
             None => sizes.remove(&id),
         };
     }
+    // In one command, so it all takes effect in one buffer.
+    controller.set_data_all(data)?;
     for (&input, pair) in &step.cables {
         if swapped.contains(&input.module.0)
             || pair.0.is_some_and(|o| swapped.contains(&o.module.0))

@@ -8,8 +8,8 @@
 //! `<slot>/<part>/others/…`.
 
 use super::super::{
-    AssignmentRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode, ParamRow,
-    RangeRow, SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
+    AssignmentRow, BufferRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode,
+    ParamRow, RangeRow, SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -116,6 +116,10 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
+    if !m.buffers.is_empty() {
+        let rows = m.buffers.iter().map(|row| buffer_row(row, looks));
+        parts.push(rows_column(rows, "data"));
+    }
     if let Some(add) = &m.add {
         parts.push(super::chooser::view(add, looks));
     }
@@ -131,6 +135,44 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
 /// A column of rows keyed `key`, so each row's ID is `…/<key>/<name>`.
 fn rows_column(rows: impl IntoIterator<Item = Element>, key: &'static str) -> Element {
     col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(key)
+}
+
+/// One audio slot (`<t>/data/<name>`): its label and what it holds, then
+/// **Load audio file** (`…/load`). While audio loads the button keeps its
+/// place in the Tab order and does nothing, and its description says what
+/// loads, as ARIA's Authoring Practices ask of a control that is busy.
+fn buffer_row(row: &BufferRow, looks: Looks) -> Element {
+    let load = button(
+        "load",
+        "Load audio file",
+        &format!("Load audio file into {}", row.label),
+        ButtonRole::Secondary,
+    );
+    let load = match row.loading {
+        true => load.access(
+            Access::new(Role::Button, format!("Load audio file into {}", row.label))
+                .description(row.text.clone())
+                .action(Action::Click),
+        ),
+        false => load,
+    };
+    let words = format!("{}: {}", row.label, row.text);
+    let line = Element::row([
+        Element::text(row.label, style::CONTROL_TEXT)
+            .colour(looks.text)
+            .width(Length::FILL),
+        small(&row.text, looks.quiet),
+    ])
+    .spacing(style::SPACE_SMALL)
+    .align_y(Align::Center)
+    .width(Length::FILL)
+    .hover_text(row.description)
+    .key("holds")
+    .access(Access::label(words).description(row.description));
+    col([line, load])
+        .spacing(style::SPACE_SMALL)
+        .width(Length::FILL)
+        .key(row.name)
 }
 
 /// **Drives**: one group per output, each line a button that selects its

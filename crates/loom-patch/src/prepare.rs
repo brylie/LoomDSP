@@ -50,10 +50,7 @@ impl Patch {
         let mut notes = refreshed.refresh_linked(library, &registry);
         // A refreshed surface can change what the panels around it show.
         notes.extend(refreshed.settle_panels(&registry));
-        let mut prepared = if notes
-            .iter()
-            .any(|note| matches!(note, LoadWarning::LibraryRefreshed { .. }))
-        {
+        let mut prepared = if refreshed != self {
             match refreshed.install(&registry, config) {
                 Ok(prepared) => prepared,
                 Err(error) => {

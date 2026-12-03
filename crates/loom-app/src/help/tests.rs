@@ -66,7 +66,7 @@ fn modules_without_notes_have_no_example() {
     let descriptor = app
         .modules
         .iter()
-        .find(|d| d.id.starts_with("test."))
+        .find(|d| d.id.starts_with("test.") && d.roles.is_empty())
         .expect("test module");
     let help = Help::new(descriptor);
     assert!(help.model.notes.is_empty());

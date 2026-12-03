@@ -180,6 +180,16 @@ fn module(m: &ModuleRows) -> Item {
         parts.push(param_row(m.id, row, None));
     }
     parts.extend(displays(&panel, &m.displays));
+    for row in &m.buffers {
+        let choose = crate::audio_data::Message::Choose {
+            module: m.id,
+            index: row.index,
+        };
+        parts.push(Item::button(
+            ids::load_audio(&panel, row.name),
+            Some(AppMessage::AudioData(choose)),
+        ));
+    }
     if let Some(add) = &m.add {
         parts.extend(super::chooser::items(add));
     }

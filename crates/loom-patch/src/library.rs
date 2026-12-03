@@ -25,6 +25,7 @@ use crate::{
 };
 use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 /// The Scale and tuning module's id (`docs/design/scale-and-tuning.md`,
 /// MT-PITCH-03). A patch-wide module like the Transport: it lives only at
@@ -55,6 +56,12 @@ pub enum LibraryError {
 pub trait Library {
     /// The patch file at `path`.
     fn read(&self, path: &str) -> Result<Patch, LibraryError>;
+
+    /// Whether the audio file `file`, named by a patch in the folder `base`,
+    /// is there. Only what the library read is asked about.
+    fn has_audio(&self, _base: &Path, _file: &str) -> bool {
+        true
+    }
 }
 
 /// A library with nothing in it: every linked instance keeps its stored copy.
@@ -485,12 +492,23 @@ fn refresh_table(
         stack.push((path.clone(), name.clone()));
         refresh_table(&mut file, library, registry, stack, notes, &mut Vec::new());
         stack.pop();
+        // The stored copy has its audio; an item without its own would
+        // lose it at the next save (module-data.md, Library items).
+        if let Some(missing) = missing_audio(&mut file, library) {
+            let reason = format!("its audio {missing} is missing");
+            notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
+            continue;
+        }
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
         let repaired = fresh.settle_panel(&mut file.subpatches, registry);
         let old = &patch.subpatches[&key];
-        if fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches) {
+        let same = fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches);
+        // Audio has another name in every patch, and the same name can hold
+        // other audio, so a copy with audio always takes the item's. Nothing
+        // else changes, so there is nothing to say.
+        if same && !file.has_data() {
             continue;
         }
         // The old copy's nested definitions go with it; the fresh ones
@@ -511,12 +529,31 @@ fn refresh_table(
         let surface = Surface::of(&fresh);
         patch.subpatches.insert(key.clone(), fresh);
         drop_stale_references(patch, &key, &surface, &fresh_name, notes);
+        if same {
+            continue;
+        }
         for dropped in &left_out {
             notes.push(dropped.warning(&fresh_name));
         }
         notes.extend(repaired);
         refreshed.push(fresh_name);
     }
+}
+
+/// The first audio file `file` names that is not in the library.
+fn missing_audio(file: &mut Patch, library: &dyn Library) -> Option<String> {
+    let mut missing = None;
+    if file.has_data() {
+        file.each_data(|_, _, entry| {
+            if let Some((name, Some(base))) = entry.file()
+                && missing.is_none()
+                && !library.has_audio(&base, &name)
+            {
+                missing = Some(name);
+            }
+        });
+    }
+    missing
 }
 
 /// What a definition shows outside: its port names and its exposed names.
@@ -783,7 +820,8 @@ fn definition_keys(root: &SubPatch, table: &BTreeMap<String, SubPatch>, include_
 
 /// What a definition and everything nested in it hold, as text, with the
 /// nested keys replaced by their place in the tree, so two copies of one
-/// library file compare equal whatever keys their tables gave them.
+/// library file compare equal whatever keys their tables gave them. The names
+/// of audio files are left out, since each patch has its own.
 pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -> String {
     let mut file = Patch::from_definition(root, table);
     let keys = reachable_keys(root, table);
@@ -799,6 +837,9 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
             .insert(renamed.get(&key).cloned().unwrap_or(key), definition);
     }
     rename_module_keys(&mut file.modules, &renamed);
+    file.each_data(|_, _, entry| {
+        entry.set_file("a.audio/a.wav");
+    });
     file.to_ron().unwrap_or_default()
 }
 

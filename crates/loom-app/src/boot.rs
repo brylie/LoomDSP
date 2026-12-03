@@ -149,6 +149,12 @@ impl App {
     /// Sets up a patch restored from a recovery copy (autosave.md, After a
     /// restore): marked unsaved, with its file only if that is unchanged.
     pub(crate) fn restored(&mut self, state: recovery::FileState, orphan: recovery::Orphan, asked_for: &Source<'_>) {
+        // A save to the same file may delete what it no longer uses there.
+        if let recovery::FileState::Unchanged(path) = &state
+            && let Ok(patch) = crate::patch_file::load(path)
+        {
+            self.session.audio.store.opened(&patch, path);
+        }
         self.session.document.restore(state);
         // Nothing on disk holds this patch.
         self.session.edits.history.clear();
@@ -357,11 +363,14 @@ impl Loaded {
             Source::Generated(generate) => Some(generate),
             _ => None,
         };
+        let mut audio_store = loom_host_desktop::audio_folder::AudioStore::default();
         let (stored, file, stamp) = match source {
             Source::File(path) => {
                 // Stamp before reading, so a later change is detected.
                 let stamp = recovery::Stamp::of(path);
                 let patch = crate::patch_file::load(path).map_err(|e| e.to_string())?;
+                // As the file names them, before a library item changes that.
+                audio_store.opened(&patch, path);
                 (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
             }
             Source::Recovered(patch) => (Some((*patch, None)), None, None),
@@ -459,6 +468,7 @@ impl Loaded {
             file,
             stamp,
             notes,
+            audio_store,
         })
     }
 }

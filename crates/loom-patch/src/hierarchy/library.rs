@@ -289,8 +289,8 @@ impl Hierarchy {
 
     /// What each linked definition and everything nested in it would be
     /// saved as, by key: the text an edit inside changes, and the refresh
-    /// on load compares against the library file. Empty with no link, at
-    /// no cost.
+    /// on load compares against the library file, and which audio it holds.
+    /// Empty with no link, at no cost.
     pub fn linked_fingerprints(&self, graph: &Graph, layout: impl Fn(u32) -> Layout) -> BTreeMap<String, String> {
         if !self.has_links() {
             return BTreeMap::new();
@@ -300,7 +300,15 @@ impl Hierarchy {
             .subpatches
             .iter()
             .filter(|(_, definition)| definition.library.is_some())
-            .map(|(key, definition)| (key.clone(), crate::library::fingerprint(definition, &patch.subpatches)))
+            .map(|(key, definition)| {
+                let mut text = crate::library::fingerprint(definition, &patch.subpatches);
+                Patch::from_definition(definition, &patch.subpatches).each_data(|place, _, entry| {
+                    if let crate::PatchData::Buffer(crate::PatchBuffer { audio: Some(audio), .. }) = entry {
+                        text += &format!("{}: {}\n", crate::data::name::middle(place), audio.source_id());
+                    }
+                });
+                (key.clone(), text)
+            })
             .collect()
     }
 

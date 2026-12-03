@@ -2036,6 +2036,7 @@ dependencies = [
  "clap",
  "criterion",
  "etcetera",
+ "hound",
  "jiff",
  "known-folders",
  "libc",

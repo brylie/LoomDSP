@@ -20,12 +20,24 @@ pub struct RunFiles {
     /// The bundled examples folder, found once at start. A patch opened
     /// from it is an untitled copy (files.md, Defaults for the dialogs).
     examples: Option<PathBuf>,
+    /// The folder the player last picked an audio file in.
+    audio_folder: Option<PathBuf>,
 }
 
 impl RunFiles {
     /// Sets the bundled examples folder.
     pub fn set_examples(&mut self, examples: Option<PathBuf>) {
         self.examples = examples;
+    }
+
+    /// The folder the player last picked an audio file in, in this run.
+    pub fn audio_folder(&self) -> Option<&Path> {
+        self.audio_folder.as_deref()
+    }
+
+    /// Notes the folder of an audio file the player picked.
+    pub fn used_audio_folder_of(&mut self, path: &Path) {
+        self.audio_folder = path.parent().map(Path::to_path_buf);
     }
 
     /// Applies the examples rule to a patch.
@@ -237,6 +249,16 @@ impl Document {
         self.saved_content = Some(patch);
     }
 
+    /// Notes that audio the patch names came into memory, which made `was`
+    /// into `now`: no change to the patch. What the player changed since it
+    /// was saved stays a change.
+    pub fn audio_loaded(&mut self, was: &Patch, now: Patch) {
+        if self.saved_content.as_ref() == Some(was) {
+            self.saved_content = Some(now);
+        }
+        self.settled = false;
+    }
+
     /// Notes that `patch` was saved to `path`, which becomes the current
     /// file. The title and Save As hints from a copy no longer apply.
     pub fn saved(&mut self, path: PathBuf, patch: Patch) {
@@ -275,6 +297,13 @@ impl Document {
     /// Tells autosave to look again: something may have changed the patch.
     pub fn may_have_changed(&mut self) {
         self.settled = false;
+    }
+
+    /// True when `patch` is what the file holds, as autosave sees it, for
+    /// tests.
+    #[cfg(test)]
+    pub fn holds(&self, patch: &Patch) -> bool {
+        self.saved_content.as_ref() == Some(patch)
     }
 
     /// Marks the document as autosave leaves it once nothing is due, for

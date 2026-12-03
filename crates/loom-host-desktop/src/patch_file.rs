@@ -1,5 +1,6 @@
 //! Reading patches and linked sub-patches from disk.
 
+use crate::audio_file::open_named;
 use crate::audio_folder::{AudioProblem, folder_of};
 use loom_patch::{Library, LibraryError, Patch, PatchError};
 use std::fmt;
@@ -130,5 +131,9 @@ impl Library for FolderLibrary {
             }
             Err(error) => Err(LibraryError::Unreadable(error.to_string())),
         }
+    }
+
+    fn has_audio(&self, base: &Path, file: &str) -> bool {
+        open_named(base, file).is_ok()
     }
 }

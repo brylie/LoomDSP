@@ -9,6 +9,7 @@
 
 mod a11y;
 mod alerts;
+mod audio_data;
 mod audio_watch;
 #[cfg(test)]
 mod autosave_tests;
@@ -637,6 +638,8 @@ enum Message {
     A11y(a11y::Event),
     /// A native dialog's answer, for what waits on it (`dialogs.rs`).
     Dialog(dialogs::DialogAnswer),
+    /// Audio in data slots (`audio_data.rs`).
+    AudioData(audio_data::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
 }
@@ -873,6 +876,8 @@ impl Message {
             // A native dialog's answer: what it was asked for is already
             // decided, as a question's answer is.
             | Self::Dialog(_)
+            // Audio that arrives was asked for already.
+            | Self::AudioData(audio_data::Message::Arrived(_))
             | Self::AskRecovery
             // These say they were ignored, so they must arrive.
             | Self::FileDropped(_)
@@ -891,6 +896,7 @@ impl Message {
             // read meanwhile must not go missing.
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
+            | Self::AudioData(audio_data::Message::Choose { .. })
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }
@@ -1158,6 +1164,8 @@ struct Loaded {
     /// What loaded differently from the file, such as a saved control
     /// range that was not kept (control-ranges.md, rule 7).
     notes: Vec<loom_patch::LoadWarning>,
+    /// The audio files the patch file names.
+    audio_store: loom_host_desktop::audio_folder::AudioStore,
 }
 
 impl App {
@@ -2250,6 +2258,7 @@ impl App {
             Message::AskRecovery => {
                 self.ask_recovery();
             }
+            Message::AudioData(message) => self.audio_data_message(message),
             message if self.clipboard_key(&message).is_some() => {
                 self.pending_shortcut = self.clipboard_key(&message).and_then(shortcut::Shortcut::clipboard);
             }
@@ -2283,6 +2292,11 @@ impl App {
                 .is_some_and(|retry| self.command_drains() != retry.before)
         {
             self.retry_staged_commit();
+            self.drain_idle_engine();
+        }
+        self.pump_audio();
+        while self.session.engine.stream.idle_mut().is_some() && self.audio_can_retry() {
+            self.pump_audio();
             self.drain_idle_engine();
         }
         if self.quit {
@@ -2523,6 +2537,7 @@ impl App {
         match message {
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
+            | Message::AudioData(_)
             | Message::AskRecovery
             | Message::Browser(_)
             | Message::Control(_)
