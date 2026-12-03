@@ -413,6 +413,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         return Access::label(text);
     };
     let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
+    if let (Some(text), Some(beyond)) = (&mut description, widget.beyond) {
+        text.push_str(", ");
+        text.push_str(beyond);
+    }
     let role = control_role(&detail.kind);
     let access = match &detail.kind {
         // A face is a group named by its module, its kind, and its mode,

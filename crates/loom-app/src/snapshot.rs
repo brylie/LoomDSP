@@ -404,6 +404,10 @@ pub struct Widget {
     pub hold: String,
     /// The value as text, for controls.
     pub text: String,
+    /// "above the range" or "below the range", while the value is past an
+    /// end of the control's travel. Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beyond: Option<&'static str>,
     pub modulation: Mark,
     /// A knob's live modulated value, as a position.
     pub live: Option<f32>,
@@ -885,6 +889,7 @@ impl App {
                                     Some(text) => text.to_string(),
                                     None => value.text,
                                 },
+                                beyond: value.beyond.map(loom_canvas::Beyond::words),
                                 modulation: value.modulation.into(),
                                 live: value.live,
                                 second: value.second.map(|second| SecondShown {

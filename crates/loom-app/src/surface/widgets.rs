@@ -103,7 +103,9 @@ pub fn item_target(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, ite
     };
     let spec = node.control_spec(index)?;
     let spec = match exposed.range {
-        Some((min, max)) => spec.in_range(ParamRange::new(min, max)),
+        Some((min, max)) => spec
+            .in_range(ParamRange::new(min, max))
+            .as_share(&node.descriptor.params[index]),
         None => spec,
     };
     Some(ControlTarget {
@@ -247,12 +249,13 @@ pub fn widget_named(hierarchy: &Hierarchy, instance: ModuleId, name: &str) -> Op
     widget_of(hierarchy, instance, hierarchy.exposed_index(instance, name)?)
 }
 
-/// Every sub-patch tile in the patch, in path order.
+/// Every surface in the patch: the front panel's, then each sub-patch
+/// tile's, in path order.
 pub(crate) fn instances(hierarchy: &Hierarchy) -> Vec<ModuleId> {
-    hierarchy
+    let tiles = hierarchy
         .ids()
         .paths()
         .filter(|(path, _)| hierarchy.definition_at(path).is_some())
-        .map(|(_, id)| id)
-        .collect()
+        .map(|(_, id)| id);
+    std::iter::once(FRONT_PANEL).chain(tiles).collect()
 }

@@ -1,0 +1,199 @@
+//! The front panel in the app: exposing at the top level, and the values
+//! its controls show (panels.md, The panel editor and Values on the front
+//! panel).
+
+use super::app_tests::{app_of, press};
+use super::{WidgetIndex, item_target, widget_named};
+use crate::inspector::{Inspector, ids};
+use crate::ui_test::Ui;
+use crate::{App, CanvasEvent, Message};
+use loom_core::{EngineConfig, ModuleId, ModuleNames};
+use loom_patch::{FRONT_PANEL, ItemIndex, Patch};
+
+/// A sine through a filter to the output, with `exposed` as the front panel.
+fn patch(cutoff: f32, exposed: &str) -> String {
+    format!(
+        r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Front"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {{"cutoff": {cutoff:?}}}, position: Some((300.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((600.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.math.mul@1", params: {{"gain": 0.0003}}, position: Some((0.0, 400.0))),
+        PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+    ],
+    exposed: [{exposed}],
+)"#
+    )
+}
+
+/// What the front-panel control called `name` shows.
+fn shown(app: &App, name: &str) -> loom_canvas::WidgetValue {
+    let WidgetIndex(index) = widget_named(&app.session.hierarchy, FRONT_PANEL, name).expect("on the panel");
+    app.session.values.get(FRONT_PANEL.0, index).cloned().expect("a value")
+}
+
+/// The value of `param` of module `id` now.
+fn value(app: &App, id: u32, param: &str) -> f32 {
+    let node = app.session.controller.graph().node(ModuleId(id)).expect("the module");
+    node.params[node.parameter_index(param).expect("the parameter")]
+}
+
+/// Types `text` on the front-panel control called `name`.
+fn type_on(app: &mut App, name: &str, text: &str) {
+    let WidgetIndex(widget) = widget_named(&app.session.hierarchy, FRONT_PANEL, name).expect("on the panel");
+    let _ = app.send(Message::Canvas(CanvasEvent::TypedValue {
+        module: FRONT_PANEL.0,
+        widget,
+        text: text.to_string(),
+    }));
+}
+
+/// The names on the front panel.
+fn names(app: &App) -> Vec<String> {
+    let items = app.session.hierarchy.exposed_items(FRONT_PANEL);
+    items.map(|(_, e)| e.name.clone()).collect()
+}
+
+/// At the top level a row's button puts the parameter on the front panel and
+/// takes it off, each as one undo step with its own words, and the focus
+/// stays on the button.
+#[test]
+fn expose_at_the_top_puts_an_item_on_the_front_panel() {
+    let mut ui = Ui::with_app(app_of(&patch(1000.0, "")));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let id = ids::expose(&ids::row(2, ids::Kind::Param, "cutoff"), false);
+    let said = |ui: &mut Ui| {
+        let tree = ui.a11y_tree();
+        tree.node_by_id(&id).name().map(str::to_string).expect("a name")
+    };
+    assert_eq!(said(&mut ui), "Expose on front panel");
+    press(&mut ui, &id);
+    assert_eq!(names(ui.app()), ["Cutoff"]);
+    assert_eq!(ui.app().ui_snapshot().status, "Cutoff added to the panel");
+    assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Cutoff"));
+    assert_eq!(ui.runtime().focused(), Some(&id), "the focus stays");
+    assert_eq!(said(&mut ui), "Unexpose on front panel, exposed as Cutoff");
+    ui.app_mut().undo();
+    assert!(names(ui.app()).is_empty());
+    ui.app_mut().redo();
+    assert_eq!(names(ui.app()), ["Cutoff"]);
+    let _ = ui.redraw();
+    press(&mut ui, &id);
+    assert!(names(ui.app()).is_empty());
+    assert_eq!(ui.app().ui_snapshot().status, "Cutoff is no longer exposed");
+}
+
+/// Deleting a module takes its items off the front panel, in the same undo
+/// step, also in a patch with no sub-patch.
+#[test]
+fn deleting_a_module_takes_its_items_off_the_front_panel() {
+    let exposed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Detune", module: 4, param: "gain")"#;
+    let mut app = app_of(&patch(1000.0, exposed));
+    assert!(app.delete_modules(&[2]));
+    assert_eq!(names(&app), ["Detune"]);
+    assert_eq!(value(&app, 4, "gain"), 0.0003);
+    assert_eq!(shown(&app, "Detune").text, "0.000");
+}
+
+/// A value outside only the front panel's range stays as it is: the control
+/// sits at that end, says so, and shows the real value. The first change,
+/// from the inner control too, brings it inside.
+#[test]
+fn a_value_outside_the_front_panels_range_is_left_alone() {
+    let exposed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 1000.0)))"#;
+    for (cutoff, position, beyond, text) in [
+        (5000.0, 1.0, Some(loom_canvas::Beyond::Above), "5.0 kHz"),
+        (50.0, 0.0, Some(loom_canvas::Beyond::Below), "50 Hz"),
+        (1000.0, 1.0, None, "1.0 kHz"),
+        (100.0, 0.0, None, "100 Hz"),
+    ] {
+        let mut app = app_of(&patch(cutoff, exposed));
+        assert_eq!(app.session.document.load_notes(), [], "nothing to say");
+        assert_eq!(value(&app, 2, "cutoff"), cutoff);
+        let widget = shown(&app, "Cutoff");
+        assert_eq!((widget.position, widget.beyond), (position, beyond));
+        assert_eq!(widget.text, text);
+        let index = app.session.controller.graph().node(ModuleId(2)).unwrap();
+        let index = index.parameter_index("cutoff").unwrap();
+        app.set_param(2, index, 7000.0);
+        assert_eq!(value(&app, 2, "cutoff"), 1000.0, "the inner control brings it in");
+        app.refresh_values();
+        assert_eq!(shown(&app, "Cutoff").beyond, None);
+    }
+}
+
+/// `loom render` and the app play the same file the same, with a value
+/// outside the front panel's range, and as it plays with no front panel.
+#[test]
+fn a_front_panel_does_not_change_how_a_file_plays() {
+    let exposed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 200.0)))"#;
+    let config = EngineConfig::default();
+    let play = |engine: &mut loom_core::Engine| {
+        let (mut left, mut right) = (vec![0.0; 512], vec![0.0; 512]);
+        let mut out = Vec::new();
+        for _ in 0..20 {
+            engine.process(&mut left, &mut right);
+            out.extend(left.iter().map(|sample| sample.to_bits()));
+        }
+        out
+    };
+    let rendered = |exposed: &str| {
+        let patch = Patch::from_ron(&patch(5000.0, exposed)).unwrap();
+        let loaded = patch.prepare(loom_modules::registry(), config, None).unwrap();
+        play(&mut { loaded.parts }.engine)
+    };
+    let with = rendered(exposed);
+    assert_eq!(with, rendered(""), "as with no front panel");
+    assert!(with.iter().any(|&bits| f32::from_bits(bits).abs() > 0.1), "it plays");
+    let mut app = app_of(&patch(5000.0, exposed));
+    let engine = app.session.engine.stream.idle_mut().unwrap();
+    assert_eq!(play(engine), with, "the app too");
+}
+
+/// A linear parameter with no unit reads as a percent of a narrower range
+/// from 0 up, and takes a percent typed on it or in its row; with no range,
+/// or on the inner control, it is the plain number.
+#[test]
+fn a_share_of_a_narrow_range_reads_as_a_percent() {
+    let item = |range: &str| format!(r#"Exposed(name: "Detune", module: 4, param: "gain"{range})"#);
+    let mut app = app_of(&patch(1000.0, &item(", range: Some((0.0, 0.003))")));
+    assert_eq!(shown(&app, "Detune").text, "10%");
+    for (typed, text, set) in [
+        ("50", "50%", 0.0015),
+        ("20 %", "20%", 0.0006),
+        ("0,6%", "1%", 0.000_018),
+        ("150%", "100%", 0.003),
+    ] {
+        type_on(&mut app, "Detune", typed);
+        assert_eq!(shown(&app, "Detune").text, text, "{typed}");
+        assert!((value(&app, 4, "gain") - set).abs() < 1e-7, "{typed}");
+    }
+    assert!(app.typed_check(FRONT_PANEL.0, 0, "half").is_err());
+    let Some(target) = item_target(
+        app.session.controller.graph(),
+        &app.session.hierarchy,
+        FRONT_PANEL,
+        ItemIndex(0),
+    ) else {
+        panic!("the knob moves a parameter");
+    };
+    assert_eq!((target.spec.min, target.spec.max), (0.0, 0.003));
+    app.session.selection = [4].into_iter().collect();
+    let Inspector::Module(rows) = app.inspector_model() else {
+        panic!("a module's inspector");
+    };
+    let row = rows.params.iter().find(|row| row.label == "Gain").expect("gain");
+    assert_eq!(row.value, "0.003", "the inner row keeps its number");
+    for range in ["", ", range: Some((-0.003, 0.003))"] {
+        let app = app_of(&patch(1000.0, &item(range)));
+        assert!(!shown(&app, "Detune").text.contains('%'), "{range}");
+    }
+}

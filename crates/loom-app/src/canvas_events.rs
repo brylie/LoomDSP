@@ -281,11 +281,9 @@ impl App {
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some(target) =
-                    self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main)
-                {
+                if let Some((target, typed)) = self.typed_target(module, widget) {
                     // The canvas checked the text before it sent it.
-                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &text) {
+                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, &text) {
                         self.alerts.warn(why);
                     }
                 }

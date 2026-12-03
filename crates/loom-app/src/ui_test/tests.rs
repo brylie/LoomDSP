@@ -1902,7 +1902,8 @@ fn a_range_widgets_parameters_share_a_control_range() {
     let _ = ui.app_mut().send(Message::Undo);
     assert_eq!(selected(&ui).0, selected(&ui).1, "undo keeps them together");
 
-    ui.app_mut().apply_typed_value(id.0, high, "5").unwrap();
+    let spec = ui.app().session.controller.graph().node(id).unwrap().descriptor.params[high];
+    ui.app_mut().apply_typed_value(id.0, high, &spec, "5").unwrap();
     let (a, b) = selected(&ui);
     assert_eq!(a, b);
     assert!(a.unwrap().contains(5.0) && a.unwrap().contains(param_value(&ui, id, "span_low")));
@@ -2541,7 +2542,7 @@ fn keys_in_an_inspector_field_do_not_reach_the_canvas() {
 }
 
 /// Tab from a value field commits its draft, as Enter does, and moves on
-/// to the next stop in the column, the row's slider, not the canvas; Shift+Tab
+/// to the next stop in the column, the row's Expose button, not the canvas; Shift+Tab
 /// commits and moves back. Text that is not a value keeps the last good one,
 /// and the status line says why (Brylie's decision, 2026-11-25;
 /// panel-widgets.md, Keys in a text field).
@@ -2566,8 +2567,8 @@ fn tab_from_a_value_field_commits_and_moves_on() {
     assert!(ui.app().session.value_draft.is_none());
     assert_eq!(
         ui.runtime().focused(),
-        Some(&crate::inspector::ids::part(&row, "value")),
-        "on to the row's slider"
+        Some(&crate::inspector::ids::expose(&row, false)),
+        "on to the row's Expose button"
     );
 
     // Back the other way, from the field again.

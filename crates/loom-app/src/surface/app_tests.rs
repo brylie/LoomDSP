@@ -48,7 +48,7 @@ const KIT: &str = r#"Patch(
 )"#;
 
 /// The app with the patch `text` open.
-fn app_of(text: &str) -> App {
+pub(super) fn app_of(text: &str) -> App {
     let patch = loom_patch::Patch::from_ron(text).unwrap();
     let loaded = Loaded::read(
         EngineConfig::default(),
@@ -416,7 +416,7 @@ fn button(tile: u32, kind: &'static str, name: &str) -> loom_ui_core::UiId {
 }
 
 /// Presses the button `id` with the keyboard.
-fn press(ui: &mut Ui, id: &loom_ui_core::UiId) {
+pub(super) fn press(ui: &mut Ui, id: &loom_ui_core::UiId) {
     ui.a11y_action(id, accesskit::Action::Focus);
     assert_eq!(ui.runtime().focused(), Some(id));
     let _ = ui.key_down(loom_ui_core::Key::Enter, false);

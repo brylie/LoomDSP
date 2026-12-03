@@ -15,17 +15,17 @@ impl App {
     }
 }
 
-/// The surface of the sub-patch tile `instance`: its designed panel, or one
+/// The surface of the sub-patch tile `instance`, or of the front panel: its
+/// designed panel, or one
 /// widget per exposed item in the order exposed, flowing left to right on
 /// the panel grid and wrapping at 12 units (panels.md, Default panels,
 /// Layout). Each widget has its surface name or its caption, and hover text
 /// that names the inner module and parameter it controls (panels.md, Exposed
 /// controls in a sub-patch). With nothing exposed the panel says so.
 pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -> PanelView {
-    if hierarchy.definition_of(instance).is_none() {
+    let Some(path) = hierarchy.surface_path(instance).cloned() else {
         return empty_surface();
-    }
-    let path = hierarchy.path_of(instance);
+    };
     let widgets: Vec<WidgetView> = surface_widgets(hierarchy, instance)
         .filter_map(|(_, item)| Some((item, hierarchy.exposed_item(instance, item)?)))
         .map(|(item, exposed)| surface_widget(graph, hierarchy, instance, &path, item, exposed))

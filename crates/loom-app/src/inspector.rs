@@ -209,8 +209,8 @@ pub struct DisplayRow {
     /// The Unexpose button for a sub-patch tile's own surface.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub own: Option<ExposureRow>,
-    /// The Expose or Unexpose button for the enclosing sub-patch, when there
-    /// is one.
+    /// The Expose or Unexpose button for the enclosing sub-patch, or for the
+    /// front panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposure: Option<ExposureRow>,
     /// The row's UI ID (`ids.rs`).
@@ -226,13 +226,17 @@ pub struct ExposedRow {
     /// The surface name, shown in place of the parameter's label.
     pub label: String,
     /// The Unexpose button for this tile's own surface. The row's own
-    /// `exposure` is for the enclosing sub-patch, when there is one.
+    /// `exposure` is for the enclosing sub-patch, or for the front panel.
     pub own: ExposureRow,
     /// The parameter's row, with the inner parameter's index.
     pub row: ParamRow,
     /// True for a select's Member control, which cannot be unexposed.
     pub member: bool,
 }
+
+/// What the Expose button calls the patch's own surface (panels.md, Adding
+/// and removing).
+const FRONT_PANEL_NAME: &str = "front panel";
 
 /// The Expose or Unexpose button on a parameter's or a display's row
 /// (sub-patches.md, Exposing). The button names the surface it acts on: "Expose on Voice",
@@ -241,14 +245,16 @@ pub struct ExposedRow {
 pub struct ExposureRow {
     /// The tile the message names: for Expose, the row's own tile (a
     /// module, or a sub-patch tile whose surface item is exposed further
-    /// out); for Unexpose, the sub-patch tile whose surface holds the item.
+    /// out); for Unexpose, the sub-patch tile or the front panel that holds
+    /// the item.
     pub module: u32,
     /// The row's index on that tile: the parameter's index on a module, or
     /// the item's index on the sub-patch's surface.
     pub index: usize,
     /// The surface name it is exposed as, or `None` when it is not exposed.
     pub name: Option<String>,
-    /// The name of the sub-patch whose surface the button acts on.
+    /// The name of the sub-patch whose surface the button acts on, or
+    /// "front panel".
     pub surface: String,
     /// What Expose puts on the surface, on a display's row. `None` on a
     /// parameter's row, whose `index` says it.
@@ -452,8 +458,8 @@ pub struct ParamRow {
     /// Whether a dragged output can target this row.
     #[serde(skip)]
     pub accepts_drop: bool,
-    /// The Expose or Unexpose button, for a parameter inside a sub-patch.
-    /// `None` at the top level, which has no surface.
+    /// The Expose or Unexpose button: for the enclosing sub-patch, or at the
+    /// top level for the front panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exposure: Option<ExposureRow>,
     /// The parameter as this row's control maps it: the module's selected
@@ -985,8 +991,8 @@ impl App {
         let mut chain = Vec::new();
         while let Some((instance, name)) = hierarchy.exposure_of(at.0, &loom_patch::ItemRef::param(&at.1)) {
             let range = hierarchy
-                .definition_of(instance)
-                .and_then(|d| d.exposed.iter().find(|e| e.name == name))
+                .exposed_index(instance, &name)
+                .and_then(|item| hierarchy.exposed_item(instance, item))
                 .and_then(|e| e.range);
             if let Some(range) = range {
                 chain.push((instance, range));
@@ -1005,7 +1011,12 @@ impl App {
                 _ => ((min, max), instance),
             });
         }
-        let name = hierarchy.tile_name(folded?.1)?;
+        let surface = folded?.1;
+        let name = if surface == loom_patch::FRONT_PANEL {
+            format!("the {FRONT_PANEL_NAME}")
+        } else {
+            hierarchy.tile_name(surface)?
+        };
         let span = format!(
             "{} to {}",
             crate::param::format(&spec, swept.min),
@@ -1017,11 +1028,10 @@ impl App {
         })
     }
 
-    /// The Expose or Unexpose button of a row inside a sub-patch: for
-    /// `param` of the tile `tile` (a module's parameter, or a sub-patch
-    /// tile's surface item named `param`), where `index` is what the
-    /// button's message names. `None` at the top level, which has no
-    /// surface to expose onto.
+    /// The Expose or Unexpose button of a row: for `param` of the tile
+    /// `tile` (a module's parameter, or a sub-patch tile's surface item
+    /// named `param`), where `index` is what the button's message names. At
+    /// the top level it acts on the front panel.
     fn exposure_row(&self, tile: u32, index: usize, param: &str) -> Option<ExposureRow> {
         self.item_exposure(tile, index, &ItemRef::param(param))
     }
@@ -1030,7 +1040,11 @@ impl App {
     fn item_exposure(&self, tile: u32, index: usize, item: &ItemRef) -> Option<ExposureRow> {
         let hierarchy = &self.session.hierarchy;
         let level = hierarchy.level_of(ModuleId(tile));
-        let surface = hierarchy.definition_at(&level)?.metadata.name.clone();
+        let surface = match hierarchy.definition_at(&level) {
+            Some(definition) => definition.metadata.name.clone(),
+            None if level.is_root() => FRONT_PANEL_NAME.to_string(),
+            None => return None,
+        };
         let display = (item.as_param().is_none()).then(|| item.clone());
         Some(match hierarchy.exposure_of(ModuleId(tile), item) {
             // Unexpose names the item on the enclosing tile's surface.
@@ -1055,7 +1069,7 @@ impl App {
 
     /// The rows under **Displays** for a module on the tile `id`, inside
     /// `parent`: one for each display value or output a widget on its panel
-    /// shows. None at the top level, which has no surface.
+    /// shows.
     fn module_displays(&self, id: u32, parent: &UiId) -> Vec<DisplayRow> {
         let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
             return Vec::new();

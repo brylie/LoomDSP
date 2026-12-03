@@ -1240,3 +1240,65 @@ fn a_frame_is_drawn_under_its_widgets() {
     assert_eq!(build(&framed, crate::Detail::HeaderAndJacks).shapes.len(), 0);
     assert_eq!(after.shapes[0].fill(), packed(Color::TRANSPARENT), "only a border");
 }
+
+/// A control whose value is past an end of its travel has an arrow at that
+/// end: three strokes that narrow as they point out (panels.md, Values on
+/// the front panel). A toggle has no travel, so it has none.
+#[test]
+fn a_value_past_the_end_has_an_arrow_there() {
+    let style = &loom_style::DARK;
+    let scene = scene_with(vec![
+        (WidgetViewKind::Knob { steps: 0 }, 0),
+        (
+            WidgetViewKind::Fader {
+                vertical: true,
+                steps: 0,
+            },
+            4,
+        ),
+        (
+            WidgetViewKind::Number {
+                steps: 0,
+                key_step: 0.0,
+            },
+            8,
+        ),
+        (WidgetViewKind::Toggle, 12),
+    ]);
+    let module = &scene.modules()[0];
+    let build = |beyond| {
+        let mut values = PanelValues::default();
+        for index in 0..4 {
+            let value = WidgetValue {
+                beyond,
+                ..WidgetValue::default()
+            };
+            values.set(module.id, index, value);
+        }
+        let built = ControlGeometry::build(&scene, &values, crate::Steps::default(), style);
+        let rect = |shape: &Shape| {
+            let [x, y, width, height] = shape.rect();
+            Rect::new(Point::new(x, y), Size::new(width, height))
+        };
+        built.shapes.iter().map(rect).collect::<Vec<_>>()
+    };
+    let plain = build(None);
+    for beyond in [Beyond::Below, Beyond::Above] {
+        let drawn = build(Some(beyond));
+        let added: Vec<_> = drawn.iter().filter(|rect| !plain.contains(rect)).collect();
+        assert_eq!(added.len(), 9, "three strokes on three controls");
+        let out = if beyond == Beyond::Above { 1.0 } else { -1.0 };
+        for (strokes, index) in added.chunks(3).zip(0..) {
+            let centres: Vec<Point> = strokes.iter().map(|rect| rect.center()).collect();
+            // Up and down on the upright fader, left and right elsewhere.
+            let along = |p: &Point| if index == 1 { -p.y } else { p.x };
+            let across = |r: &Rect| if index == 1 { r.width } else { r.height };
+            for pair in [0, 1] {
+                assert!((along(&centres[pair + 1]) - along(&centres[pair])) * out > 0.0);
+                assert!(across(strokes[pair + 1]) < across(strokes[pair]));
+            }
+            let cell = module.widget_bounds(index).unwrap();
+            assert!(centres.iter().all(|&at| cell.contains(at)), "in its own cell");
+        }
+    }
+}

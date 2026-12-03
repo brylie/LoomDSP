@@ -161,7 +161,7 @@ A front-panel widget moves a parameter of a module on the canvas. The value belo
 - **A value outside only the front panel's narrower range** is left alone. The widget sits at that end of its travel with an arrow that points past it, its text shows the real value, and a screen reader hears "above the range" or "below the range". The first change, from any control of the parameter, brings it inside. *Why:* opening a patch must not change how it sounds.
 - **Why a sub-patch's surface does this another way.** There, the value is the instance's and is written through the surface, so each level's range applies when the patch is read ([flattening](sub-patches.md#flattening), rule 12). At the top nothing is written through, and the module's own value is the one in the file.
 - **MIDI** follows a range on the front panel as it follows one on a sub-patch ([exposing](sub-patches.md#exposing)).
-- **A share, not a small number.** A linear parameter with no unit, shown with a narrower range, on the front panel or a sub-patch's surface, reads as a percent of that range: 0.0003 of 0 to 0.003 reads "10%". Typing on it is in percent too, with or without the sign. With no narrower range it reads as a plain number. The inner control always does. *Why:* a range says where the musical part of the travel is, and a share of it is easier to read than 0.0003.
+- **A share, not a small number.** A linear parameter with no unit, shown with a narrower range that does not go below 0, on the front panel or a sub-patch's surface, reads as a percent of that range: 0.0003 of 0 to 0.003 reads "10%". Typing on it is in percent too, with or without the sign. With no narrower range, or one that goes below 0, it reads as a plain number ([control ranges](control-ranges.md#showing-the-value)): a share of -0.01 to 0.01 would read "50%" at 0. The inner control always does. *Why:* a range says where the musical part of the travel is, and a share of it is easier to read than 0.0003.
 
 ### Groups
 
@@ -254,7 +254,7 @@ panel: Some(Panel(
 - [ ] At the top level, Expose and Unexpose change the front panel, with undo and redo, and deleting the module takes its items off (tests).
 - [ ] A patch plays the same in `loom render` and in the app when a value is outside the front panel's range, and the widget says so (tests).
 - [ ] A value outside the parameter's own range is moved in when the patch opens, and the load note says so (test).
-- [ ] A linear parameter with no unit and a narrower range reads and takes a percent (test).
+- [ ] A linear parameter with no unit and a narrower range from 0 up reads and takes a percent (test).
 - [ ] A control in the pane is at least 24 pixels, its text at least 11, the pane leaves the canvas 400 pixels and can always be closed, and nothing overlaps at 200% zoom (tests).
 - [ ] The Panel pane works by keys alone: Tab into the pane, toggle Edit, move a widget with arrows (`Ui` harness, NFR-UX-01).
 
