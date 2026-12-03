@@ -402,7 +402,7 @@ fn a_renamed_patch_gets_its_own_folder() {
     let third = sub.join("Third");
     save(&mut store, &opened, &third);
     assert_eq!(names(&dir.path().join("Better song.audio")), ["a-6-audio.1.wav"]);
-    assert_eq!(names(&sub), ["Third", "Third.audio"]);
+    assert_eq!(names(&sub), ["Third", folder_name(Path::new("Third")).as_str()]);
     assert_eq!(samples(&open(&third).0, 6), buffer.channel(0));
 }
 
@@ -430,6 +430,22 @@ fn two_patches_in_one_folder() {
     save(&mut AudioStore::default(), &song(&second), &two);
     save(&mut store, &patch("modules: []", &[]), &one);
     assert!(!dir.path().join("One.audio").exists());
+    assert_eq!(samples(&open(&two).0, 6), second.channel(0));
+}
+
+/// Two long names that begin alike have two folders. So a save of the copy,
+/// with other audio in it, leaves the first patch's file.
+#[test]
+fn a_long_name_shares_no_folder() {
+    let long = "長い名前".repeat(8);
+    let (dir, one) = home(&format!("{long}1.ron"));
+    let two = dir.path().join(format!("{long}2.ron"));
+    let (first, second) = (audio(0.1), audio(0.2));
+    let mut store = AudioStore::default();
+    save(&mut store, &song(&first), &one);
+    save(&mut store, &song(&first), &two);
+    save(&mut store, &song(&second), &two);
+    assert_eq!(samples(&open(&one).0, 6), first.channel(0));
     assert_eq!(samples(&open(&two).0, 6), second.channel(0));
 }
 
@@ -632,12 +648,11 @@ fn what_is_never_saved_has_no_file() {
 fn every_patch_name_gives_a_folder() {
     let of = |name: &str| folder_name(Path::new(name));
     assert_eq!(of("/x/Song.ron"), "Song.audio");
-    assert_eq!(of("Song.RON"), "Song.audio");
-    assert_eq!(of("Song"), "Song.audio");
-    assert_eq!(of("Song.v2"), "Song.v2.audio");
-    assert_eq!(of(".ron"), "_.ron.audio");
+    assert_eq!(of("Song.v2.ron"), "Song.v2.audio");
     assert_eq!(of("ä.ron"), "ä.audio");
-    assert_eq!(of("con.ron"), "_con.audio");
+    assert_ne!(of("Song.RON"), "Song.audio");
+    assert_ne!(of("Song"), "Song.audio");
+    assert_ne!(of("_con.ron"), of("con.ron"));
 }
 
 /// What the engine plays is what was saved, before and after a reopen.

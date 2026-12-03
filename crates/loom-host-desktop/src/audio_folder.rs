@@ -104,11 +104,7 @@ struct Saving<'a> {
 /// The name of the audio folder of the patch at `path`.
 pub fn folder_name(path: &Path) -> String {
     let file = path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default();
-    let stem = match file.len().checked_sub(4).and_then(|at| file.split_at_checked(at)) {
-        Some((stem, end)) if end.eq_ignore_ascii_case(".ron") && !stem.is_empty() => stem,
-        _ => &file,
-    };
-    name::folder_of(stem)
+    name::folder_of(&file)
 }
 
 /// The folder a patch file is in.

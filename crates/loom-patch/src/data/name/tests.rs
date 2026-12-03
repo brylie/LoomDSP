@@ -14,10 +14,11 @@ fn top(module: u32, slot: &str) -> DataPlace {
 #[test]
 fn plain_names_are_allowed() {
     for reference in [
+        "Song's best!.audio/a.wav",
         "Song.audio/a-6-table.1.wav",
         "Äänitys 2 (live).audio/kick.wav",
         "日本語.audio/a.wav",
-        "Song's \"best\".audio/K_i~c%k-1.2.wav",
+        "Song_~0123456789abcdef.audio/K_i~c%k-1.2.wav",
     ] {
         assert_eq!(check(reference), Ok(()), "{reference}");
     }
@@ -62,6 +63,14 @@ fn other_names_are_refused() {
         "Song.audio/a\0.wav",
         "So\nng.audio/a.wav",
         "So\u{202e}ng.audio/a.wav",
+        "So\u{fff9}ng.audio/a.wav",
+        "So\u{e0041}ng.audio/a.wav",
+        "So\u{ad}ng.audio/a.wav",
+        "So\"ng.audio/a.wav",
+        "So*ng.audio/a.wav",
+        "Song?.audio/a.wav",
+        "<Song>.audio/a.wav",
+        "So|ng.audio/a.wav",
         "CON.audio/a.wav",
         "con .audio/a.wav",
         "Lpt1.x.audio/a.wav",
@@ -151,13 +160,57 @@ fn other_files_are_not_ours() {
 /// its name.
 #[test]
 fn every_patch_has_a_folder() {
-    assert_eq!(folder_of("Song"), "Song.audio");
-    assert_eq!(folder_of("Äänitys 2 (live)"), "Äänitys 2 (live).audio");
-    assert_eq!(folder_of("a:b"), "a_b.audio");
-    assert_eq!(folder_of(".hidden"), "_.hidden.audio");
-    assert_eq!(folder_of("nul"), "_nul.audio");
-    for stem in ["", " ", "ä".repeat(80).as_str(), "\u{202e}", "com1.x"] {
-        let folder = folder_of(stem);
+    assert_eq!(folder_of("Song.ron"), "Song.audio");
+    assert_eq!(folder_of("Song.v2.ron"), "Song.v2.audio");
+    assert_eq!(folder_of("Äänitys 2 (live).ron"), "Äänitys 2 (live).audio");
+    assert_eq!(folder_of("a_b.ron"), "a_b.audio");
+    // The hash is part of the name on disk, so it must never change.
+    assert_eq!(folder_of("a:b.ron"), "a_b~55e315f70f1bd731.audio");
+    let longest = format!("{}.ron", "x".repeat(94));
+    assert_eq!(folder_of(&longest), format!("{}.audio", "x".repeat(94)));
+    for file in [
+        "",
+        " ",
+        ".ron",
+        "\u{202e}.ron",
+        "com1.x.ron",
+        "nul.ron",
+        ".hidden.ron",
+        " a.ron",
+        "Song",
+        "Song.RON",
+    ] {
+        let folder = folder_of(file);
         assert!(folder_is_allowed(&folder), "{folder:?}");
+    }
+}
+
+/// Two patch names never give one folder, however they are changed to fit.
+#[test]
+fn no_two_patches_share_a_folder() {
+    let long = "長い名前".repeat(20);
+    let made = folder_of("a:b.ron").replace(".audio", ".ron");
+    let names = [
+        "a_b.ron".to_string(),
+        "a:b.ron".into(),
+        "a/b.ron".into(),
+        "a?b.ron".into(),
+        "a\u{200b}b.ron".into(),
+        made,
+        format!("{long}1.ron"),
+        format!("{long}2.ron"),
+        "nul.ron".into(),
+        "_nul.ron".into(),
+        ".hidden.ron".into(),
+        "_.hidden.ron".into(),
+        "Song.ron".into(),
+        "Song".into(),
+        "Song.RON".into(),
+        "Song.ron.ron".into(),
+    ];
+    let folders: std::collections::BTreeSet<String> = names.iter().map(|name| folder_of(name)).collect();
+    assert_eq!(folders.len(), names.len(), "{folders:?}");
+    for folder in &folders {
+        assert!(folder_is_allowed(folder), "{folder:?}");
     }
 }

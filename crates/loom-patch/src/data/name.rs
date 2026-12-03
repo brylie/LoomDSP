@@ -14,6 +14,8 @@ const MAX_FILE: usize = 200;
 const MAX_MIDDLE: usize = 120;
 /// What is kept of a middle that is cut.
 const CUT_MIDDLE: usize = 60;
+/// Length of `~` and the 16 digits of a hash.
+const HASH: usize = 17;
 
 /// The end of every audio folder's name.
 pub const FOLDER_END: &str = ".audio";
@@ -53,8 +55,14 @@ pub fn folder_is_allowed(name: &str) -> bool {
         && name.ends_with(FOLDER_END)
         && !name.starts_with('.')
         && !name.starts_with(' ')
-        && !name.chars().any(|c| matches!(c, '/' | '\\' | ':') || is_hidden(c))
+        && !name.chars().any(is_unusable)
         && !is_reserved(name)
+}
+
+/// A character that a folder's name cannot have on some system, or that a
+/// player cannot see.
+fn is_unusable(c: char) -> bool {
+    matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || is_hidden(c)
 }
 
 /// Whether `name` is an audio file's name.
@@ -69,10 +77,22 @@ pub fn file_is_allowed(name: &str) -> bool {
 }
 
 /// A character a player cannot see, or that changes how the text around it
-/// reads: control characters and the direction marks.
+/// reads: control characters, the direction marks, and the other invisible ones.
 pub fn is_hidden(c: char) -> bool {
     c.is_control()
-        || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}')
+        || matches!(
+            c,
+            '\u{ad}'
+                | '\u{34f}'
+                | '\u{61c}'
+                | '\u{180e}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{e0fff}'
+        )
 }
 
 /// Text from a file or a dialog as a message shows it: with no hidden
@@ -102,30 +122,33 @@ fn is_reserved(name: &str) -> bool {
     )
 }
 
-/// The name of the audio folder of a patch file whose name, without `.ron`, is
-/// `stem`. A name that cannot be used as it is loses its unusable characters,
-/// and a long one is cut, so every patch can save its audio.
-pub fn folder_of(stem: &str) -> String {
-    let mut kept: String = stem
-        .chars()
-        .map(|c| {
-            if matches!(c, '/' | '\\' | ':') || is_hidden(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    while kept.len() > MAX_FOLDER - FOLDER_END.len() {
-        kept.pop();
-    }
+/// The name of the audio folder of a patch file named `file`: the same with
+/// `.audio` for `.ron`. A name that cannot be used as it is has `_` for its unusable
+/// characters, and a long one is cut, so every patch can save its audio. Such a
+/// name, and that of a file that does not end in `.ron`, ends in a hash of the
+/// whole, so two patches never share a folder.
+pub fn folder_of(file: &str) -> String {
+    let stem = file.strip_suffix(".ron").unwrap_or(file);
+    let longest = MAX_FOLDER - FOLDER_END.len();
+    let mut kept: String = stem.chars().map(|c| if is_unusable(c) { '_' } else { c }).collect();
     if kept.is_empty() || kept.starts_with(['.', ' ']) || is_reserved(&kept) {
         kept.insert(0, '_');
-        while kept.len() > MAX_FOLDER - FOLDER_END.len() {
-            kept.pop();
-        }
     }
-    kept + FOLDER_END
+    // A name that looks like one this made gets a hash too.
+    if kept == stem && file.len() > stem.len() && kept.len() <= longest && !ends_in_hash(&kept) {
+        return kept + FOLDER_END;
+    }
+    while kept.len() > longest - HASH {
+        kept.pop();
+    }
+    format!("{kept}~{:016x}{FOLDER_END}", fnv1a(file.as_bytes()))
+}
+
+/// Whether `name` ends in `~` and the 16 digits of a hash.
+fn ends_in_hash(name: &str) -> bool {
+    let end = name.len().checked_sub(HASH).and_then(|at| name.get(at..));
+    end.and_then(|end| end.strip_prefix('~'))
+        .is_some_and(|hash| hash.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// The file name of one entry's audio: `a-<where>-<slot>.<n>.wav`. Everything
