@@ -18,3 +18,10 @@ fn moves_gradually() {
     let first = s.tick();
     assert!(first > 0.0 && first < 0.1);
 }
+
+/// Fails on purpose, to show that CI still writes the coverage report (#397).
+/// Never merge this.
+#[test]
+fn fails_on_purpose_for_397() {
+    panic!("this test fails on purpose (#397)");
+}
