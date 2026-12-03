@@ -321,3 +321,19 @@ fn the_example_panels_keep_their_orders() {
         assert_eq!(panels(&patch), before, "{file}");
     }
 }
+
+/// A panel that is not settled has a widget with no item. Its place is read
+/// as one unit, and every other widget keeps its own.
+#[test]
+fn a_widget_with_no_item_moves_no_other_widgets_place() {
+    let (panel, items) = settled(
+        &["a", "b"],
+        r#"Panel(size: (12, 6), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "a"),
+            Widget(kind: Knob, at: (6, 0), bind: "b"),
+        ])"#,
+    );
+    let without: Vec<PanelItem> = items.into_iter().filter(|item| item.0 != "a").collect();
+    let widgets = panel.reading(&without).widgets;
+    assert_eq!(widgets, [Area::new((0, 0), (1, 1)), Area::new((6, 0), (3, 3))]);
+}

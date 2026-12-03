@@ -6,7 +6,7 @@
 mod cut;
 
 use super::settle::by_name;
-use super::{Area, DesignedPanel, PanelFrame, PanelItem};
+use super::{Area, DesignedPanel, PanelFrame, PanelItem, PanelWidget};
 use crate::ItemFacts;
 use cut::Block;
 use std::collections::BTreeMap;
@@ -127,16 +127,16 @@ impl DesignedPanel {
         order
     }
 
+    /// The rectangle of every widget, one for each in turn. A widget with no
+    /// item, which a settled panel never has, is one unit large.
+    fn placed(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
+        let size = |w: &PanelWidget| facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
+        self.widgets.iter().map(|w| Area::new(w.at, size(w))).collect()
+    }
+
     /// Lists everything in reading order.
     pub(super) fn sort(&mut self, facts: &BTreeMap<&str, &ItemFacts>) {
-        let widgets: Vec<Area> = self
-            .widgets
-            .iter()
-            .map(|w| {
-                let size = facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
-                Area::new(w.at, size)
-            })
-            .collect();
+        let widgets = self.placed(facts);
         let order = self.read_order(&widgets);
         let of = |turn: fn(&Part) -> Option<usize>| order.iter().filter_map(turn).collect::<Vec<usize>>();
         let frames = of(|part| {
@@ -168,7 +168,7 @@ impl DesignedPanel {
     /// How the panel reads, on a surface with these items. The panel is
     /// settled.
     pub fn reading(&self, items: &[PanelItem]) -> Reading {
-        let widgets = self.areas(&by_name(items));
+        let widgets = self.placed(&by_name(items));
         let mut frames = vec![0..0; self.frames.len()];
         let mut labels = vec![LabelPlace::default(); self.labels.len()];
         let (mut widgets_read, mut frames_read) = (0, 0);
