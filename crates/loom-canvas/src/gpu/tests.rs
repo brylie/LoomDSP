@@ -658,6 +658,44 @@ fn the_nine_family_icons_differ_by_shape() {
     }
 }
 
+/// At 8 px, the header's size at 51% zoom, the plug shows its two prongs:
+/// between them a pixel is under half as covered as each prong, and its body
+/// under them is full (visual-system.md, Family icons).
+#[test]
+fn the_plug_shows_its_prongs_at_8_px() {
+    let cover = icon_cover(loom_style::DARK.icons.interface, 8, 0);
+    // Prongs at x 5 and 11 on the 16 grid, the gap's centre at 8; the
+    // prongs' part over the body is y 2 to 5.
+    let mean = |from: usize, to: usize, rows: std::ops::Range<usize>| {
+        let pixels: Vec<f32> = rows
+            .flat_map(|y| (from..to).map(move |x| (x, y)))
+            .map(|(x, y)| f32::from(cover[y * 8 + x]) / 255.0)
+            .collect();
+        pixels.iter().sum::<f32>() / pixels.len() as f32
+    };
+    let rows = 1..2;
+    let (left, gap, right) = (mean(2, 3, rows.clone()), mean(3, 5, rows.clone()), mean(5, 6, rows));
+    assert!(gap < left * 0.5 && gap < right * 0.5, "{left} {gap} {right}");
+    let body = mean(2, 6, 3..5);
+    assert!(body > 0.9, "the body is filled: {body}");
+}
+
+/// At 8 px the plug's drawn picture is unlike every other family icon's and
+/// the sub-patch's: they share under 60% of the pixels either covers.
+#[test]
+fn the_plug_is_unlike_every_other_icon_at_8_px() {
+    let plug = icon_cover(loom_style::DARK.icons.interface, 8, 0);
+    for (name, icon) in family_icons().into_iter().filter(|(name, _)| *name != "interface") {
+        // The covered area they share, over the area either covers, with
+        // each pixel counted by its coverage.
+        let other = icon_cover(icon, 8, 0);
+        let sum =
+            |pick: fn(u8, u8) -> u8| -> u32 { plug.iter().zip(&other).map(|(a, b)| u32::from(pick(*a, *b))).sum() };
+        let shared = sum(u8::min) as f32 / sum(u8::max) as f32;
+        assert!(shared < 0.6, "{name}: {shared}");
+    }
+}
+
 /// The warning's outline triangle and the error's filled one rasterise to
 /// different coverage at 12 and 16 px, and the error's mark is a hole in
 /// its fill (criterion 955; the fill is by the even-odd rule). At 1× (12

@@ -643,6 +643,8 @@ Every module belongs to one of eight families. The module browser lists modules 
 
 **The icons' path data** ([#944](https://github.com/brylie/LoomDSP/issues/944)). Our own drawings, by the designer for LoomDSP (JacksIcons board, 2026-11-29). Each is SVG path data on a 16-unit grid, with `0 0` at the top left: a stroke path, drawn 1.5 px wide with round caps and joins, and a fill path, filled in the same colour. They are tokens of kind Icon in `icons`, by name. Each `Family` carries its icon's name (`Family::icon`, such as `"sources"`), as ADR-0052's Consequences ask, and `loom-style` holds the drawing under that name: the engine core keeps a name and no path data, and `Style::icon(name)` finds the drawing. A test checks that every family's name, and the sub-patch's, has an icon. A sub-patch has no family, so the app names `sub_patch` itself.
 
+The plug's prongs stand 6 units apart and its body is filled, so at 8 px, the header's size at 51% zoom, it still shows two prongs on a body. An outline that small closes up into a blob. Tests: `the_plug_shows_its_prongs_at_8_px`, `the_plug_is_unlike_every_other_icon_at_8_px`.
+
 | Token | Stroke | Fill |
 |---|---|---|
 | `icons.sources` | `M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8` | |
@@ -652,7 +654,7 @@ Every module belongs to one of eight families. The module browser lists modules 
 | `icons.notes_and_pitch` | `M8 12.5V2.5C10 3.5 12.5 4 12.5 7` | `M3 12.5a2.5 2 0 1 0 5 0a2.5 2 0 1 0 -5 0Z` |
 | `icons.logic_and_math` | `M2 5.5H7M4.5 3V8M9 11.5H14` | |
 | `icons.level_and_routing` | `M5 2V14M11 2V14M3.25 10.5H6.75M9.25 5H12.75` | |
-| `icons.interface` | `M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5` | |
+| `icons.interface` | `M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z` | `M3 6H13V7.5A5 4 0 0 1 3 7.5Z` |
 | `icons.sub_patch` | `M1.75 1.75H14.25V14.25H1.75ZM5.5 5.5H10.5V10.5H5.5Z` | |
 
 The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Stroke), `icons.header` (16) and `icons.row` (12), the sizes they are drawn at.

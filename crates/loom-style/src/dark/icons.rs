@@ -17,7 +17,10 @@ pub(crate) const ICONS: Icons = Icons {
     ),
     logic_and_math: ("M2 5.5H7M4.5 3V8M9 11.5H14", ""),
     level_and_routing: ("M5 2V14M11 2V14M3.25 10.5H6.75M9.25 5H12.75", ""),
-    interface: ("M6 1.75V5M10 1.75V5M4 5H12V8A4 4 0 0 1 4 8ZM8 12V14.5", ""),
+    interface: (
+        "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z",
+        "M3 6H13V7.5A5 4 0 0 1 3 7.5Z",
+    ),
     sub_patch: ("M1.75 1.75H14.25V14.25H1.75ZM5.5 5.5H10.5V10.5H5.5Z", ""),
     warning: ("M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25", ""),
     error: (
