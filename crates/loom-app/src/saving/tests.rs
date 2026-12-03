@@ -932,8 +932,11 @@ fn two_saves_to_one_library_name() {
             [start("Sampler.ron"), start("Sampler 2.ron")],
             "{picked}"
         );
-        let title = ui.app().overlays.question.as_ref().unwrap().model().title;
-        assert!(title.starts_with("Replace \""), "{title}");
+        let model = ui.app().overlays.question.as_ref().unwrap().model();
+        assert!(model.title.starts_with("Replace \""), "{}", model.title);
+        let name = Path::new(picked).with_extension("ron");
+        let expected = format!("\"{}\" is still being saved. Replace it?", name.display());
+        assert_eq!(model.text, expected);
         answer(&mut ui, Answer::Replace);
         // A disk that tells capitals apart has two files.
         let size = |folder: PathBuf| {
@@ -994,11 +997,120 @@ fn a_question_knows_the_file_that_was_written() {
     let module = sampler(ui.app());
     load_held(&mut ui, &held, &dir, module, 0.5);
     to_library(&mut ui, path.clone());
+    let text = |ui: &Ui| ui.app().overlays.question.as_ref().unwrap().model().text;
+    assert_eq!(text(&ui), "\"Voice.ron\" is still being saved. Replace it?");
     assert!(ui.run_held_work(0));
     assert!(path.is_file());
+    assert_eq!(text(&ui), "A file with this name already exists. Saving replaces it.");
     answer(&mut ui, Answer::Replace);
     finish(&mut ui);
     assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
+}
+
+/// A save of a linked item, whose file was not chosen now, does not put older work
+/// back when a later save wrote that file. One that is asked for again is newer.
+#[test]
+fn an_older_library_save_leaves_a_newer_file() {
+    for again in [false, true] {
+        let dir = TempDir::new("wait-library-older");
+        let path = dir.join("Voice.ron");
+        let (mut ui, _held) = with_subpatch(&dir);
+        std::fs::write(&path, "Patch(version: 1)").unwrap();
+        let linked = library_file(&ui);
+        let target = || Target::known(path.clone());
+        ui.app_mut()
+            .save_library_file(linked.clone(), target(), "Voice".to_string());
+        ui.send(Message::Tick);
+        // The item's own file is opened, edited, and saved at once.
+        open(&mut ui, &path);
+        if ui.app().overlays.question.is_some() {
+            answer(&mut ui, Answer::DontSave);
+        }
+        assert_eq!(file(&ui), Some(&*path), "{}", status(&ui));
+        edit(&mut ui);
+        save(&mut ui);
+        let newer = std::fs::read(&path).unwrap();
+        assert_ne!(newer, b"Patch(version: 1)");
+        if again {
+            ui.app_mut().save_library_file(linked, target(), "Voice".to_string());
+            ui.send(Message::Tick);
+        }
+        assert_eq!(ui.app().saves.library.len(), 1);
+        finish(&mut ui);
+        if again {
+            assert!(status(&ui).starts_with("saved Voice to "), "{}", status(&ui));
+            assert_ne!(std::fs::read(&path).unwrap(), newer);
+        } else {
+            let why = failed(&mut ui);
+            assert!(why.ends_with("it changed on the disk meanwhile. Save again."), "{why}");
+            assert_eq!(std::fs::read(&path).unwrap(), newer);
+            assert!(!dir.join("Voice.audio").exists());
+        }
+    }
+}
+
+/// A save to the library that is asked for again, while a save of the patch to the
+/// same file waits, is the newer of the two.
+#[test]
+fn a_library_save_asked_for_again_is_newer() {
+    let dir = TempDir::new("wait-library-again");
+    let path = dir.join("Voice.ron");
+    let (mut ui, held) = with_subpatch(&dir);
+    std::fs::write(&path, "Patch(version: 1)").unwrap();
+    let linked = library_file(&ui);
+    let ask = |ui: &mut Ui| {
+        let target = Target::known(path.clone());
+        assert!(
+            ui.app_mut()
+                .save_library_file(linked.clone(), target, "Voice".to_string())
+        );
+        ui.send(Message::Tick);
+    };
+    ask(&mut ui);
+    save_as(&mut ui, Some(path.clone()));
+    if ui.app().overlays.question.is_some() {
+        answer(&mut ui, Answer::Replace);
+    }
+    assert_eq!(held.len(), 2);
+    ask(&mut ui);
+    assert_eq!(ui.app().saves.library.len(), 1, "one save");
+    // The patch's work ends first.
+    assert!(ui.run_held_work(1));
+    assert_eq!(file(&ui), Some(&*path), "{}", status(&ui));
+    let of_patch = std::fs::read(&path).unwrap();
+    finish(&mut ui);
+    assert!(status(&ui).starts_with("saved Voice to "), "{}", status(&ui));
+    assert_ne!(std::fs::read(&path).unwrap(), of_patch);
+}
+
+/// Of a Quit that waits for the library and an open that waits for its check, the newer
+/// one goes on.
+#[test]
+fn a_quit_and_a_checked_open_give_way_to_the_newer() {
+    for open_is_newer in [true, false] {
+        let dir = crate::whole_audio::tests::library("wait-quit-check");
+        let linked = dir.join("Linked.ron");
+        let (mut ui, held) = with_subpatch(&dir);
+        save_as(&mut ui, Some(dir.join("Song.ron")));
+        finish(&mut ui);
+        to_library(&mut ui, dir.join("First.ron"));
+        assert_eq!(held.len(), 1);
+        if open_is_newer {
+            close(&mut ui);
+            open(&mut ui, &linked);
+        } else {
+            open(&mut ui, &linked);
+            close(&mut ui);
+            assert!(status(&ui).contains("\"Linked.ron\" was not opened"), "{}", status(&ui));
+        }
+        // The library's save ends first.
+        assert!(ui.run_held_work(0));
+        assert!(dir.join("First.ron").is_file());
+        assert_eq!(ui.exited(), !open_is_newer);
+        finish(&mut ui);
+        assert_eq!(ui.exited(), !open_is_newer);
+        assert_eq!(file(&ui) == Some(&*linked), open_is_newer, "{}", status(&ui));
+    }
 }
 
 /// So does a save that waits for the credit question.

@@ -81,12 +81,18 @@ impl Target {
 
     /// Notes the file that this app wrote at `path`, when that is this one.
     fn wrote(&mut self, path: &Path) {
-        let now = Stamp::at(&self.path);
         if let Some(there) = &mut self.chosen
-            && may_be_same(&self.path, path)
-            && now == Stamp::at(path)
+            && is_same(&self.path, path)
         {
-            *there = now;
+            *there = Stamp::at(&self.path);
+        }
+    }
+
+    /// Notes that a save asked for after this one wrote `path`. When that is this
+    /// file, this save would put the older work back, so it fails.
+    fn overtaken(&mut self, path: &Path) {
+        if self.chosen.is_none() && is_same(&self.path, path) {
+            self.chosen = Some(None);
         }
     }
 
@@ -99,6 +105,11 @@ impl Target {
 /// Whether two paths may be one file. Disks differ in what they make of capitals.
 fn may_be_same(a: &Path, b: &Path) -> bool {
     a == b || a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+/// Whether `written`, which is there, is the file at `path`.
+fn is_same(path: &Path, written: &Path) -> bool {
+    may_be_same(path, written) && Stamp::at(path) == Stamp::at(written)
 }
 
 /// What a round of work gave, on its way to the UI thread.
@@ -587,8 +598,11 @@ impl App {
         Written::Done
     }
 
-    /// The save with the number `order` wrote `path`: those after it know the file.
+    /// The save with the number `order` wrote `path`: those after it know the file,
+    /// and one to the library from before it does not put older work back.
     fn wrote(&mut self, path: &Path, order: u64) {
+        let older = self.saves.library.iter_mut().filter(|save| save.order < order);
+        older.for_each(|save| save.target.overtaken(path));
         let patch = self.saves.patch.iter_mut().filter(|save| save.order > order);
         let library = self.saves.library.iter_mut().filter(|save| save.order > order);
         let waiting = patch
@@ -653,11 +667,14 @@ impl App {
     /// already. False when it could not be. The same sub-patch to the same file again
     /// is one save.
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
+        let order = self.saves.next_order();
         let mut to_it = self.saves.library.iter_mut().rev();
         if let Some(last) = to_it.find(|save| save.target.path == target.path)
             && last.file == file
         {
             last.target = target;
+            // It is asked for now.
+            last.order = order;
             self.say_library();
             return true;
         }
@@ -677,7 +694,7 @@ impl App {
             file,
             after: self.saves.patch.as_ref().map(|save| save.slot),
             round: None,
-            order: self.saves.next_order(),
+            order,
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
@@ -817,6 +834,8 @@ impl App {
             self.overlays.ask(Question::quit_anyway(name::shown(&save.name)));
             return;
         }
+        // It is newer than an open that waits for its check.
+        self.checks.drop_open(None);
         self.saves.quit = Some(Quit {
             edits: self.edits_now(),
         });

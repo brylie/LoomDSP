@@ -233,10 +233,15 @@ impl Question {
                 format!("Save changes to \"{name}\"?"),
                 "Your changes will be lost if you do not save them.".to_string(),
             ),
-            Kind::Replace { target, .. } | Kind::ReplaceLibrary { target, .. } => (
-                format!("Replace \"{}\"?", files::display_name(Some(&target.path))),
-                "A file with this name already exists. Saving replaces it.".to_string(),
-            ),
+            Kind::Replace { target, .. } | Kind::ReplaceLibrary { target, .. } => {
+                let name = files::display_name(Some(&target.path));
+                let text = if target.chosen == Some(None) {
+                    format!("\"{name}\" is still being saved. Replace it?")
+                } else {
+                    "A file with this name already exists. Saving replaces it.".to_string()
+                };
+                (format!("Replace \"{name}\"?"), text)
+            }
             Kind::QuitAnyway { name } => (
                 "Quit anyway?".to_string(),
                 format!("\"{name}\" is still being saved to the library."),

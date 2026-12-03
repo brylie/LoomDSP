@@ -359,7 +359,11 @@ impl App {
     pub(crate) fn wait_for_check(&mut self, request: Request) {
         self.checks.forget_found();
         match &request {
-            Request::Open { path, .. } => self.checks.drop_open(Some(path)),
+            Request::Open { path, .. } => {
+                self.checks.drop_open(Some(path));
+                // A Quit that waits is older.
+                self.take_back_quit();
+            }
             Request::Swap { slot, part, .. } => self.checks.drop_swap(*slot, Some(part), CHANGED),
             Request::Insert { .. } => {}
         }
