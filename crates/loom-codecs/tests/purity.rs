@@ -88,6 +88,9 @@ fn the_crate_denies_what_could_panic() {
         "cast_possible_wrap",
         "allow_attributes_without_reason",
     ] {
-        assert!(source.contains(&format!("    clippy::{lint},\n")), "{lint}");
+        // By line, as a checkout on Windows can end its lines with CRLF. With
+        // its indent, as the list of what tests may do is indented further.
+        let denied = format!("    clippy::{lint},");
+        assert!(source.lines().any(|line| line == denied), "{lint}");
     }
 }

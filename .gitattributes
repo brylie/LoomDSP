@@ -8,3 +8,7 @@
 # gallery). LF everywhere, so a Windows checkout holds the same bytes.
 docs/design/style-tokens.json text eol=lf
 crates/loom-app/gallery/*.txt text eol=lf
+
+# FLAC files that tests read byte for byte. Never text, so git changes no line
+# ends in them, on any OS.
+*.flac binary
