@@ -147,7 +147,7 @@ A row has a short **name**, read at once, and a **description**, read after it o
 
 **Status:** Implemented for M2.
 
-The outline is an **Outline** tab in the right column, beside Inspector and Matrix. O on the canvas, with no text field focused, opens the tab and moves focus to the outline's focused row, or to its first row the first time. Ctrl+Tab moves focus to the next region (canvas, right column, toolbar) and Ctrl+Shift+Tab to the previous one, on every platform, and lands on the outline when its tab is open (ui-layer.md, section 6, rule 7). A click on the tab opens it too, so sighted users can read the outline as well.
+The outline is an **Outline** tab in the right column, beside Inspector and Matrix. O on the canvas, with no text field focused, opens the tab and moves focus to the outline's focused row, or to its first row the first time. Ctrl+Tab moves focus to the next region (canvas, the Panel pane while it is open, right column, toolbar) and Ctrl+Shift+Tab to the previous one, on every platform, and lands on the outline when its tab is open (ui-layer.md, section 6, rule 7). A click on the tab opens it too, so sighted users can read the outline as well.
 
 The outline is one focus stop. While it has focus, it takes these keys before the app's shortcuts (ui-layer.md, section 6, rule 6). The navigation keys follow the WAI-ARIA tree view pattern, so screen reader users meet what they expect from a file tree.
 

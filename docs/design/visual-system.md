@@ -306,7 +306,7 @@ The toolbar shows the patch name, then its buttons in groups, with wider space b
 | Edit | Undo, Redo |
 | Setup | MIDI learn, Panel, Map, Preferences |
 
-No toolbar button is primary unless a mode is on (MIDI learn while learning, Panel while the [Panel pane](panels.md#the-panel-pane) is open). Panic is danger.
+No toolbar button is primary unless a mode is on. Two modes can be on at once, so each may be: MIDI learn while learning, Panel while the [Panel pane](panels.md#the-panel-pane) is open. Panic is danger.
 
 Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 
@@ -838,6 +838,7 @@ The contrast and colour-difference tests read the tokens the export reads, throu
 - one tile at each level-of-detail step;
 - the jack states: each signal type hollow and filled, with and without the activity ring, on a hovered row and on a focused row;
 - selection and focus, alone and together, on a tile, and a selected cable (a cable takes no keyboard focus in M2.5, [Selection and focus](#selection-and-focus));
+- the open [Panel pane](panels.md#the-panel-pane), with a focused knob whose value is past its range;
 - a patch of three tiles with cables and a modulation assignment;
 - the inspector for a selected module.
 
@@ -871,7 +872,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
 
 **The gallery** is `crates/loom-app/src/gallery_tests.rs`, with one reference per view in `crates/loom-app/gallery/`. `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests` writes them.
 
-- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
+- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`, `gallery-panel.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
 - **The views**, 24 of them:
   - `widgets`;
   - `buttons` (each role normal and turned off), `buttons-focus`, and each role hovered and pressed;

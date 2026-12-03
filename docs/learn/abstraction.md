@@ -99,5 +99,5 @@ Two abstractions come with LoomDSP. The **Synth voice** holds two oscillators, a
 
 ## What is still open
 
-- A front panel's sub-panel for the parameters only the current part has waits for the panel editor.
+- A panel has no place yet for the parameters only the current part of a slot has.
 - Undo of a swap fades too, by swapping back. The part that comes back is a new module at its stored values, so its running state, such as a filter's memory, starts from reset, as undo of a delete does.

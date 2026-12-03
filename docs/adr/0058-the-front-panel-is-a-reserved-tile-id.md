@@ -13,7 +13,7 @@ A control is named by two numbers everywhere in the app: the id of the tile it i
 ## Options considered
 
 1. **A. A reserved tile id.** One id that no module can have, `u32::MAX`, stands for the patch's own surface. Every reader of a pair keeps working. A function that turns a tile id into the path of its surface says that this id is the root.
-2. **B. An enum,** `Tile(ModuleId)` or `FrontPanel`, in place of the id. The compiler finds every reader, but the canvas crate, its GPU data, the control channel, and every other batch's code would change with it, though almost all of them treat both cases alike.
+2. **B. An enum,** `Tile(ModuleId)` or `FrontPanel`, in place of the id. The compiler finds every reader, but the canvas crate, its GPU data, the control channel, and every crate that reads a tile id would change with it, though almost all of them treat both cases alike.
 3. **C. A real sub-patch around the whole patch.** The front panel is then that sub-patch's surface. Every path in every patch gets one more step, the file format changes, and the player meets a level that is not theirs.
 
 ## Decision
