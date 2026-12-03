@@ -49,6 +49,7 @@ It cannot know when the next trigger comes, so it takes the last gap as the next
 
 - **A clock that slows down:** the phase waits just below 1 until the trigger comes. So no early trigger is made.
 - **A clock that speeds up:** the trigger sends the phase back to 0 before it reaches the end. So the last steps of a multiplied clock are skipped.
+- **A clock that doubles its speed:** the phase goes back from below a half, which is too small a jump to be a wrap. So Phase Trigger does not fire on that trigger, and a Phase Scale with **Divide** is one cycle behind from then on.
 - **A swung clock, or one with a trigger missing,** is slow and fast by turns, so it skips and waits by turns. Swing the phase after this module instead.
 - **Two triggers close together,** as from a switch that bounces, make a very short period. **Running** goes low, and the phase starts again from the next trigger.
 
@@ -58,7 +59,7 @@ It needs two triggers to know the speed. Until the second one, **Phase** is 0 an
 
 After two periods with no trigger, **Running** goes low and **Phase** holds where it is. The next trigger sets it to 0 and starts measuring again.
 
-A Phase Trigger on **Phase** fires on each wrap, and the phase does not wrap on the second trigger, because it is already at 0. So Phase Trigger misses the second trigger of every start. After a stop it does fire on the first one.
+A Phase Trigger on **Phase** fires on each wrap, and the phase wraps from the third trigger on. So on a first start, neither the first nor the second trigger gives a hit on its own beat. Phase Trigger does fire once on the very first frame, because the phase is exactly 0 there. After a stop, the phase waits near the end of its cycle, so the first trigger gives a hit and the second does not.
 
 ## Example patch
 

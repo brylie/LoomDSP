@@ -83,3 +83,12 @@ fn the_readout_shows_the_step() {
     module.displays(&mut shown);
     assert_eq!(shown, [0.0]);
 }
+
+/// A bad number of steps is in the range: there are always at least two.
+#[test]
+fn a_bad_number_of_steps_is_in_range() {
+    for (value, expected) in [(f32::NAN, 2), (f32::NEG_INFINITY, 2), (f32::INFINITY, 8), (2.6, 3)] {
+        assert_eq!(StepSelect::count(value), expected, "{value}");
+    }
+    assert_eq!(select(f32::NAN, &[0.0, 0.5], &[1.0; 2]), [1, 2]);
+}

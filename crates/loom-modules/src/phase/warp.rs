@@ -79,7 +79,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "amount",
             label: "Amount",
-            description: "How far to bend, and which way. 0 changes nothing.",
+            description: "Above 0, Bend and S-curve start slow, and Skew makes the first half longer. 0 changes nothing.",
             min: -1.0,
             max: 1.0,
             default: 0.0,
@@ -103,12 +103,12 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
     displays: &[
         point(
             "quarter",
-            "At 1/4",
+            "At 0.25",
             "The output where the input is a quarter through its cycle.",
         ),
         point(
             "three_quarters",
-            "At 3/4",
+            "At 0.75",
             "The output where the input is three quarters through its cycle.",
         ),
     ],
@@ -267,10 +267,6 @@ impl Module for PhaseMirror {
             *out = warp::mirror(phase);
         }
     }
-
-    fn set_param(&mut self, _index: usize, _value: f32) {}
-
-    fn reset(&mut self) {}
 }
 
 #[cfg(test)]

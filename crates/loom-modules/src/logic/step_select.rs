@@ -12,12 +12,12 @@ use loom_dsp::phase::wrap;
 const STEPS_MAX: usize = 8;
 
 /// One gate output of Step Select.
-const fn gate_output(name: &'static str, label: &'static str) -> PortSpec {
+const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Gate,
-        description: "High while the phase is on this step. Always low when there are fewer steps than this.",
+        description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -53,14 +53,38 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     outputs: &[
-        gate_output("gate1", "Gate 1"),
-        gate_output("gate2", "Gate 2"),
-        gate_output("gate3", "Gate 3"),
-        gate_output("gate4", "Gate 4"),
-        gate_output("gate5", "Gate 5"),
-        gate_output("gate6", "Gate 6"),
-        gate_output("gate7", "Gate 7"),
-        gate_output("gate8", "Gate 8"),
+        gate_output("gate1", "Gate 1", "High while the phase is on step 1."),
+        gate_output("gate2", "Gate 2", "High while the phase is on step 2."),
+        gate_output(
+            "gate3",
+            "Gate 3",
+            "High while the phase is on step 3. Low when there are fewer steps.",
+        ),
+        gate_output(
+            "gate4",
+            "Gate 4",
+            "High while the phase is on step 4. Low when there are fewer steps.",
+        ),
+        gate_output(
+            "gate5",
+            "Gate 5",
+            "High while the phase is on step 5. Low when there are fewer steps.",
+        ),
+        gate_output(
+            "gate6",
+            "Gate 6",
+            "High while the phase is on step 6. Low when there are fewer steps.",
+        ),
+        gate_output(
+            "gate7",
+            "Gate 7",
+            "High while the phase is on step 7. Low when there are fewer steps.",
+        ),
+        gate_output(
+            "gate8",
+            "Gate 8",
+            "High while the phase is on step 8. Low when there are fewer steps.",
+        ),
     ],
     params: &[ParamSpec {
         name: "steps",
@@ -113,7 +137,9 @@ impl StepSelect {
 
     /// A whole-number parameter's value as a number of steps.
     fn count(value: f32) -> usize {
-        value.round().clamp(2.0, STEPS_MAX as f32) as usize
+        // `max` first, so NaN gives 2. `clamp` would keep it, and there are
+        // always at least two steps.
+        (value.round().max(2.0) as usize).min(STEPS_MAX)
     }
 }
 

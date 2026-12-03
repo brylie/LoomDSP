@@ -158,7 +158,7 @@ fn panels_follow_the_spec() {
                 | ("loom.gate.euclid", "steps" | "hits" | "rotation")
                 | ("loom.midi.controller", "controller")
                 | ("loom.logic.divide", "n" | "offset")
-                | ("loom.logic.counter", "n")
+                | ("loom.logic.counter", "steps")
                 | ("loom.logic.step-select", "steps")
                 | ("loom.phase.scale", "multiply" | "divide")
                 | ("loom.voice.split", "first") => Some(Number),

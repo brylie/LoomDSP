@@ -1,4 +1,4 @@
-use super::super::PhaseTrigger;
+use super::super::{PhaseScale, PhaseTrigger};
 use super::*;
 use loom_core::TriggerFlag;
 use loom_core::signal::WrapDetector;
@@ -43,7 +43,7 @@ fn edges(gate: &[f32]) -> Vec<usize> {
 }
 
 /// A steady clock gives a phase that rises by 1 / period per sample and wraps
-/// on each trigger, from the second one on (spec, acceptance).
+/// on each trigger, from the third one on (spec, acceptance).
 #[test]
 fn a_steady_clock_gives_a_phase() {
     let ticks: Vec<usize> = (0..10).map(|n| 100 + 1_000 * n).collect();
@@ -88,6 +88,31 @@ fn the_latest_period_counts() {
     let (phase, _) = follow(&clock(3_000, &[0, 1_000, 1_500]), 512);
     assert!((phase[1_250] - 0.25).abs() < 1e-6);
     assert!((phase[1_750] - 0.5).abs() < 1e-6, "half of the new period of 500");
+}
+
+/// A clock that doubles its speed sends the phase back from just under a half,
+/// which is too small a jump to be a wrap. So Phase Trigger does not fire on
+/// that trigger, and Phase Scale with a Divide counts one cycle too few. Both
+/// go on from the next trigger (clock.md, Clock to Phase).
+#[test]
+fn doubling_the_speed_is_not_a_wrap() {
+    let (phase, _) = follow(&clock(3_000, &[0, 1_000, 1_500, 2_000, 2_500]), 512);
+    assert!((phase[1_499] - 0.499).abs() < 1e-6);
+    assert_eq!(fires(&phase), [0, 2_000, 2_500]);
+    let mut scale = PhaseScale::new();
+    scale.set_param(PhaseScale::DIVIDE, 2.0);
+    let (reset, mut halved) = (vec![0.0; phase.len()], vec![0.0; phase.len()]);
+    run(
+        &mut scale,
+        48_000.0,
+        &[&phase, &reset],
+        &[true, false],
+        &mut [&mut halved],
+        &[],
+    );
+    assert!(halved[1_500] < 1e-6, "the wrap at 1500 is not counted");
+    assert!((halved[2_000] - 0.5).abs() < 1e-6, "so the one at 2000 is the first");
+    assert!(halved[2_500] < 1e-6, "and the one at 2500 is the second");
 }
 
 /// After two periods with no trigger the clock has stopped: `running` goes low

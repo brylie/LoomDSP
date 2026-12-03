@@ -28,7 +28,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Shape** (`shape`) | Bend, S-curve, or Skew | Bend | Bend: one end is faster. S-curve: the middle or the ends are. Skew: the halves differ in length. |
-| **Amount** (`amount`) | -1 to 1 | 0 | How far to bend, and which way. 0 changes nothing. |
+| **Amount** (`amount`) | -1 to 1 | 0 | Above 0, Bend and S-curve start slow, and Skew makes the first half longer. 0 changes nothing. |
 
 ## Panel
 
@@ -37,8 +37,8 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 - Shape preview: **Curve** (`phase`) (read-only)
 - Segmented control: **Shape** (`shape`)
 - Knob: **Amount** (`amount`)
-- Readout: **At 1/4** (`quarter`): The output where the input is a quarter through its cycle.
-- Readout: **At 3/4** (`three_quarters`): The output where the input is three quarters through its cycle.
+- Readout: **At 0.25** (`quarter`): The output where the input is a quarter through its cycle.
+- Readout: **At 0.75** (`three_quarters`): The output where the input is three quarters through its cycle.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
@@ -54,7 +54,7 @@ On an oscillator's phase, it changes the tone, because the wave is read unevenly
 
 At 0 it changes nothing. The knob's ends make the fastest part 8 times as fast.
 
-**At 1/4** and **At 3/4** say in numbers where the curve is. At 0 they show 0.25 and 0.75.
+**At 0.25** and **At 0.75** say in numbers where the curve is. At 0 they show 0.25 and 0.75.
 
 A [Phase Trigger](loom.phase.trigger.md) after it fires at the same moment as before it. This holds while **Amount** stands still. Moving it quickly moves the phase, and that can look like a wrap.
 

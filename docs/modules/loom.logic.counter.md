@@ -29,14 +29,14 @@ Moves one step on each trigger and starts again after the last. The phase gives 
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Steps** (`n`) | 1 to 64, whole numbers | 4 | How many steps it counts before it starts again. |
+| **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps it counts before it starts again. |
 | **First trigger** (`first`) | Moves or Stays | Moves | Moves: the first trigger moves to the second step. Stays: it plays the first step. |
 
 ## Panel
 
 11 by 4 grid units.
 
-- Number: **Steps** (`n`)
+- Number: **Steps** (`steps`)
 - Readout: **Step** (`step`): The step it is on, counted from 1.
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 - Segmented control: **First trigger** (`first`)
@@ -65,7 +65,7 @@ A [Phase Trigger](loom.phase.trigger.md) on **Phase** fires on each wrap for thr
 
 ## Example patch
 
-A bass note that changes every beat: four steps, read by a pitch that follows the phase.
+A note that jumps every beat: four steps, read by a pitch that follows the phase.
 
 ```ron
 Patch(
@@ -73,7 +73,7 @@ Patch(
     metadata: Metadata(name: "Four Steps"),
     modules: [
         PatchModule(id: 1, kind: "loom.clock.clock@1"),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"n": 4, "first": 1}),
+        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4, "first": 1}),
         PatchModule(id: 3, kind: "loom.math.mul@1", params: {"gain": 0.2}),
         PatchModule(id: 4, kind: "loom.osc.triangle@1"),
         PatchModule(id: 5, kind: "loom.math.mul@1", params: {"gain": 0.3}),

@@ -22,14 +22,14 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Gate 1** (`gate1`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 2** (`gate2`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
-| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on this step. Always low when there are fewer steps than this. |
+| **Gate 1** (`gate1`) | gate | unipolar | High while the phase is on step 1. |
+| **Gate 2** (`gate2`) | gate | unipolar | High while the phase is on step 2. |
+| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on step 3. Low when there are fewer steps. |
+| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on step 4. Low when there are fewer steps. |
+| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on step 5. Low when there are fewer steps. |
+| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on step 6. Low when there are fewer steps. |
+| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on step 7. Low when there are fewer steps. |
+| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on step 8. Low when there are fewer steps. |
 
 ## Parameters
 
@@ -54,6 +54,8 @@ Patch the gates into whatever should take its turn: the play inputs of loops, th
 
 While **Enable** is low, every gate is low. The step goes on underneath, so it comes back where the phase is, not where it left off.
 
+With no cable on **Phase**, it follows the bar. When you stop the transport, the bar phase holds still, so one gate stays high. To turn the gates off when it stops, patch the **Playing** gate of [Transport](loom.clock.transport.md) into **Enable**.
+
 ## More than 8 steps
 
 Use two, and a third to choose between them. For 16 steps:
@@ -67,15 +69,15 @@ A phase that runs backward reaches each step from above. At the exact edge betwe
 
 ## Example patch
 
-Four gates take turns on a Counter, and two of them play a noise burst.
+Four gates take turns on a Counter, one for each eighth note, and two of them play a noise burst.
 
 ```ron
 Patch(
     version: 1,
     metadata: Metadata(name: "Taking Turns"),
     modules: [
-        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 8}),
-        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"n": 4}),
+        PatchModule(id: 1, kind: "loom.clock.clock@1", params: {"rate": 15}),
+        PatchModule(id: 2, kind: "loom.logic.counter@1", params: {"steps": 4, "first": 1}),
         PatchModule(id: 3, kind: "loom.logic.step-select@1", params: {"steps": 4}),
         PatchModule(id: 4, kind: "loom.logic.logic@1", params: {"op": 1}),
         PatchModule(id: 5, kind: "loom.env.envelope@1", params: {"mode": 1, "attack": 0.001, "decay": 0.1}),

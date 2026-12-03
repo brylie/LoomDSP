@@ -658,7 +658,7 @@ fn from_clock() {
 fn counter() {
     Harness::new(&logic::COUNTER)
         .frames(2_400)
-        .param("n", 3.0)
+        .param("steps", 3.0)
         .input(
             "trigger",
             Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),

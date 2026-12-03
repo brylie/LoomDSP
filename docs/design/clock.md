@@ -212,10 +212,12 @@ These details were settled while building the module.
 - **Period:** the number of samples between the last two triggers. Until the second trigger there is no period: `phase` stays 0 and `running` is low.
 - **On each trigger,** `phase` snaps to 0 and the period becomes the latest measured one at once. *Why snap:* the output stays aligned with the input; a gradual correction would drift for a while after every change.
 - **It needs a steady clock,** because the last gap stands for the next one. A clock that speeds up reaches its trigger before the phase reaches the end, so a multiplied clock misses its last steps there. A swung clock, or one that drops a trigger, waits and misses by turns. *Why accept it:* the module cannot know the next gap, and staying aligned with the input matters more.
-- **Between triggers,** `phase` rises by `1 / period` per sample: sample *k* after a trigger gives *k* / period, rounded up to the next `f32` and held just below 1 (`loom_dsp::phase::fraction`). *Why up:* rounded to the nearest, many points of a multiplied clock come one sample late. If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
+- **Between triggers,** `phase` rises by `1 / period` per sample: sample *k* after a trigger gives *k* / period, rounded up to the next `f32` and held just below 1 (`loom_dsp::phase::fraction`). *Why up:* rounded to the nearest, many points of a multiplied clock come one sample late ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)). If it reaches the end before the next trigger (the clock slowed down), it holds just below 1 until the trigger. *Why hold:* wrapping early would fire a multiplied trigger the input never asked for.
 - **Stopped:** after 2 periods with no trigger, `running` goes low and `phase` holds. The next trigger starts a new measurement, as at the start. A trigger exactly 2 periods after the last one is in time. *Why a limit in periods:* it suits slow and fast clocks alike.
 - **Two triggers close together,** as from a switch that bounces, measure a tiny period. `running` goes low 2 of those later, and the next trigger starts a new measurement, so the phase is 0 for one whole period.
-- **Phase Trigger after it** fires where the phase wraps. The second trigger of a start finds the phase at 0 already, so it does not fire there. After a stop the phase is held near 1, so the first trigger does fire.
+- **Phase Trigger after it** fires where the phase wraps. On a first start the phase is 0 until the second trigger, so it fires on the first frame (the first-frame rule) and on neither of the first two triggers. After a stop the phase is held near 1, so the first trigger does fire, and the second does not.
+- **A clock that doubles its speed, or more, sends the phase back from below 0.5,** and a jump of half a cycle or less is not a wrap ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)). So Phase Trigger does not fire on that one trigger, and a Phase Scale with a Divide counts one cycle too few, so it is a cycle behind from then on. A clock that speeds up by less is not affected.
+- **`running` is low before the second trigger, too.** The face says "Stopped." then, so the word also covers a clock that has not started yet (Brylie, 2026-12-03).
 - All timing is counted in samples, so the output is the same at any block size.
 
 ## MIDI clock
@@ -288,6 +290,7 @@ These details were settled while building the module.
 
 - [x] Triggers every 1000 samples give a phase that rises by 0.001 per sample and wraps on each trigger from the third on; Phase Scale ×4 and Phase Trigger then fire every 250 samples (test).
 - [x] Before the second trigger, `phase` is 0 and `running` is low; after 2 periods with no trigger, `running` goes low (test).
+- [x] A clock that doubles its speed is not a wrap on that trigger: Phase Trigger does not fire there, and Phase Scale at Divide 2 counts from the next one (test).
 - [x] A late trigger leaves `phase` held below 1, with no early wrap (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 

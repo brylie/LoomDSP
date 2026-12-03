@@ -51,6 +51,32 @@ fn the_ring_wraps() {
     assert!(expected.iter().filter(|g| g.1 == 1).count() > CAPACITY);
 }
 
+/// Gates put in at every place, near the front and near the back, from every
+/// start of the ring, come out as a stable sort gives them.
+#[test]
+fn every_place_keeps_the_order() {
+    // A count that is odd against the array's size, so the starts of the ring
+    // and the places differ from round to round.
+    let mut seed = 1_u32;
+    let mut waiting = Waiting::new();
+    for round in 0..40_u64 {
+        let base = 10_000 * round;
+        let mut expected = Vec::new();
+        for mark in 1..=(37 + 11 * round as u32) {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let start = base + u64::from(seed >> 24);
+            waiting.add(gate(start, mark));
+            expected.push((start, mark));
+        }
+        expected.sort_by_key(|g| g.0);
+        let mut out = Vec::new();
+        while let Some(gate) = waiting.due(u64::MAX) {
+            out.push((gate.start, gate.length.map_or(0, NonZeroU32::get)));
+        }
+        assert_eq!(out, expected, "round {round}");
+    }
+}
+
 /// When the queue is full, the gate that would start last is dropped: the new
 /// one when it is the latest or equal, or else the latest of those that wait.
 #[test]
@@ -78,16 +104,47 @@ fn a_full_queue_drops_the_latest_start() {
     assert_eq!(out[CAPACITY - 1], (last - 1, 1), "the latest is dropped");
 }
 
-/// The gate with no length gets one, and a gate that was dropped does not.
+/// The gate with no length gets one, wherever it is in the order, and the
+/// others keep theirs.
 #[test]
 fn the_open_gate_is_closed() {
+    for (start, expected) in [
+        (5, [(5, 7), (10, 1), (30, 3)]),
+        (20, [(10, 1), (20, 7), (30, 3)]),
+        (40, [(10, 1), (30, 3), (40, 7)]),
+    ] {
+        let mut waiting = Waiting::new();
+        waiting.add(gate(10, 1));
+        waiting.add(gate(30, 3));
+        waiting.add(gate(start, 0));
+        waiting.close(NonZeroU32::new(7).unwrap());
+        waiting.close(NonZeroU32::new(9).unwrap());
+        assert_eq!(drain(&mut waiting, 40), expected);
+    }
+}
+
+/// A gate that has left the queue open, or that a full queue dropped, or that
+/// was cleared, has no length to set, and no other gate takes it.
+#[test]
+fn a_gone_gate_is_not_closed() {
+    let length = NonZeroU32::new(7).unwrap();
     let mut waiting = Waiting::new();
-    waiting.add(gate(10, 1));
-    waiting.add(gate(20, 0));
     waiting.add(gate(30, 3));
-    waiting.close(NonZeroU32::new(7).unwrap());
-    waiting.close(NonZeroU32::new(9).unwrap());
-    assert_eq!(drain(&mut waiting, 40), [(10, 1), (20, 7), (30, 3)]);
+    waiting.add(gate(10, 0));
+    assert_eq!(waiting.due(10), Some(gate(10, 0)), "started while open");
+    waiting.close(length);
+    assert_eq!(drain(&mut waiting, 40), [(30, 3)]);
+    for n in 0..CAPACITY as u64 {
+        waiting.add(gate(n, 1));
+    }
+    waiting.add(gate(9_000, 0));
+    waiting.close(length);
+    assert!(drain(&mut waiting, 9_000).iter().all(|&(_, mark)| mark == 1), "dropped");
+    waiting.add(gate(10, 0));
+    waiting.clear();
+    waiting.close(length);
+    waiting.add(gate(10, 2));
+    assert_eq!(drain(&mut waiting, 10), [(10, 2)], "cleared");
 }
 
 /// Clearing drops everything.

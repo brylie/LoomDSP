@@ -39,14 +39,14 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | ID | `loom.logic.counter` (MT-LOGIC-04) |
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
-| Parameters | `n` ("Steps"), 1 to 64, default 4; `first` ("First trigger"), Moves (default) or Stays |
-| Panel | Number `n`, readout of the step, wrap light, segmented `first` |
+| Parameters | `steps`, 1 to 64, default 4; `first` ("First trigger"), Moves (default) or Stays |
+| Panel | Number `steps`, readout of the step, wrap light, segmented `first` |
 
-- **The phase** is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2.
+- **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger.** On Moves, the first trigger after the start or a reset moves to the second step. On Stays, it plays the first step, and the one after it moves. *Why a choice:* a trigger at the end of a loop means "this one is done", and a trigger on a beat means "play one now". The first wants Moves, the second Stays.
 - **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. *Why:* a wrap means N triggers have come, which is what "after N times" counts.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it: on Moves the count is then 1, on Stays 0. It is the rule of [Clock Divide](clock.md#clock-divide-details).
-- **Turning N down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
+- **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
 - **The readout** counts steps from 1. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **No latency.** The outputs change on the frame of the trigger.
@@ -74,6 +74,7 @@ Acceptance criteria:
 - **The step** is floor(phase × steps), from 0, with the phase wrapped to 0 to 1 first. Step 0 is `gate1`. The product is in `f64`, so a phase just below a step does not round up to it.
 - **Exactly one gate is high** while `enable` is high, and none while it is low. `enable` defaults to 1 on the port, so an unpatched Step Select is enabled. *Why on the port:* unpatched means normalled (ADR-0043).
 - **The step follows the phase while not enabled.** Enabling it again gives the step the phase is on then. *Why:* the phase is the one place that says where a part is. Rule 6 is the Counter's reset.
+- **With no cable on `phase`, a stopped transport leaves one gate high,** because the bar phase holds still. Transport's `playing` gate into `enable` turns the gates off with it.
 - **A bad phase** (NaN or infinity) holds the last step. A held step past the end, after `steps` is turned down, is the last step. *Why:* the gate that is high must always be one of the steps.
 - **Eight gates, and longer selections chain.** Sixteen steps are two Step Selects on a phase at twice the speed, enabled in turn by a third. *Why not more:* eight gates are a tall tile already, and chaining is the arrangement's own idea.
 - **After Phase Reverse,** a count can read one step low. A count is the smallest phase on its step, and reversing puts it on the top edge of the step below.

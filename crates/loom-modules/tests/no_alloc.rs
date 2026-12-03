@@ -170,7 +170,8 @@ fn a_gate_shaper_burst_never_allocates() {
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     let mut played = false;
-    // The delay falls from 10 s to 0 in one second, so the gates start in it.
+    // The ramp starts at 0, so the delay falls from 5 s to 0 in the first half
+    // second, when the first gates start, and then jumps to 10 s and falls again.
     for _ in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
         played |= parts.telemetry.meters().any(|reading| reading.peak > 0.0);

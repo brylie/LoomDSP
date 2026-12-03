@@ -73,7 +73,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "retrigger",
             label: "Retrigger",
-            description: "What a gate does while another plays. Restart: it takes over. Ignore: it is dropped.",
+            description: "Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -108,7 +108,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "length_note",
             label: "Note length",
-            description: "Fixed only. How long each gate lasts, as a note length at the tempo of its start.",
+            description: "Fixed only. How long each gate lasts, as a note length at the tempo when the input rises.",
             min: 0.0,
             max: (RATE_NAMES.len() - 1) as f32,
             default: 18.0,
@@ -121,7 +121,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "delay_note",
             label: "Note delay",
-            description: "How much later each gate starts, as a note length at the tempo of the input's edge.",
+            description: "How much later each gate starts, as a note length at the tempo when the input rises.",
             min: 0.0,
             max: RATE_NAMES.len() as f32,
             default: 0.0,

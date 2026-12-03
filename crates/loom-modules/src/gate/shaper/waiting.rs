@@ -19,12 +19,17 @@ pub(super) struct Gate {
 ///
 /// They are held in a ring in an array, so adding one allocates nothing, and
 /// taking the first moves nothing. Adding one after the rest, as a steady delay
-/// does, moves nothing either.
+/// does, moves nothing either. Adding one among the rest moves those before it
+/// or those after it, whichever are fewer, so at most half the array.
 #[derive(Clone)]
 pub(super) struct Waiting {
     gates: [Gate; CAPACITY],
     first: usize,
     count: usize,
+    /// Where in the array the gate with no length is. An input must fall before
+    /// it rises again, so this is the newest gate, and nothing is added (so
+    /// nothing moves) until it has its length.
+    open: Option<usize>,
 }
 
 impl Waiting {
@@ -34,6 +39,7 @@ impl Waiting {
             gates: [Gate { start: 0, length: None }; CAPACITY],
             first: 0,
             count: 0,
+            open: None,
         }
     }
 
@@ -42,28 +48,48 @@ impl Waiting {
         (self.first + place) % CAPACITY
     }
 
+    /// The place of a new gate in the order: after every gate that starts with
+    /// it or before it.
+    fn place_of(&self, gate: Gate) -> usize {
+        let (mut from, mut to) = (0, self.count);
+        while from < to {
+            let middle = (from + to) / 2;
+            if self.gates[self.at(middle)].start <= gate.start {
+                from = middle + 1;
+            } else {
+                to = middle;
+            }
+        }
+        from
+    }
+
     /// Adds a gate in its place. When the queue is full, the gate that would
     /// start last is dropped, and that can be this one.
     pub fn add(&mut self, gate: Gate) {
+        self.open = None;
+        let place = self.place_of(gate);
         if self.count == CAPACITY {
-            if gate.start >= self.gates[self.at(CAPACITY - 1)].start {
+            if place == CAPACITY {
                 return;
             }
             self.count -= 1;
         }
-        let mut place = self.count;
-        while place > 0 {
-            let before = self.gates[self.at(place - 1)];
-            if before.start <= gate.start {
-                break;
+        if place < self.count / 2 {
+            self.first = self.at(CAPACITY - 1);
+            for before in 0..place {
+                let (to, from) = (self.at(before), self.at(before + 1));
+                self.gates[to] = self.gates[from];
             }
-            let here = self.at(place);
-            self.gates[here] = before;
-            place -= 1;
+        } else {
+            for after in (place..self.count).rev() {
+                let (to, from) = (self.at(after + 1), self.at(after));
+                self.gates[to] = self.gates[from];
+            }
         }
         let here = self.at(place);
         self.gates[here] = gate;
         self.count += 1;
+        self.open = gate.length.is_none().then_some(here);
     }
 
     /// Takes the first gate, if its start has come.
@@ -72,27 +98,27 @@ impl Waiting {
         if self.count == 0 || gate.start > now {
             return None;
         }
+        // A gate that starts before its length is known leaves the queue open.
+        if self.open == Some(self.first) {
+            self.open = None;
+        }
         self.first = self.at(1);
         self.count -= 1;
         Some(gate)
     }
 
-    /// Gives the gate whose length is not known its length. There is at most
-    /// one, and none when it has been dropped.
+    /// Gives the gate whose length is not known its length. Nothing happens
+    /// when there is none: it has started, or it has been dropped.
     pub fn close(&mut self, length: NonZeroU32) {
-        // It is the newest, so it is most often near the end.
-        for place in (0..self.count).rev() {
-            let here = self.at(place);
-            if self.gates[here].length.is_none() {
-                self.gates[here].length = Some(length);
-                return;
-            }
+        if let Some(open) = self.open.take() {
+            self.gates[open].length = Some(length);
         }
     }
 
     /// Drops every gate.
     pub fn clear(&mut self) {
         self.count = 0;
+        self.open = None;
     }
 }
 

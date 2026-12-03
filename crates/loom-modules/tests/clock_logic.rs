@@ -123,7 +123,7 @@ fn steps_follow_each_other_in_a_loop() {
     const LENGTHS: [usize; 3] = [100, 250, 400];
     for block in BLOCKS {
         let out = play(block, &vec![0.0; FRAMES], |c, _| {
-            let counter = add(c, "loom.logic.counter", &[("n", 3.0)]);
+            let counter = add(c, "loom.logic.counter", &[("steps", 3.0)]);
             let select = add(c, "loom.logic.step-select", &[("steps", 3.0)]);
             let any = add(c, "loom.logic.logic", &[("op", 1.0)]);
             let delay = add(c, "loom.time.delay1", &[]);
@@ -169,7 +169,7 @@ fn part(c: &mut Controller, bar: ModuleId) -> Part {
     }
     let delay = add(c, "loom.time.delay1", &[]);
     let each = add(c, "loom.logic.divide", &[("n", 2.0)]);
-    let counter = add(c, "loom.logic.counter", &[("n", 2.0)]);
+    let counter = add(c, "loom.logic.counter", &[("steps", 2.0)]);
     let rounds = add(c, "loom.logic.divide", &[("n", 2.0)]);
     c.connect_named(ends, "out", delay, "in").unwrap();
     c.connect_named(delay, "out", each, "trigger").unwrap();
@@ -205,7 +205,7 @@ fn two_parts_take_turns() {
     let input = triggers(20 * BAR, &bars);
     for block in BLOCKS {
         let out = play(block, &input, |c, source| {
-            let song = add(c, "loom.logic.counter", &[("n", 2.0)]);
+            let song = add(c, "loom.logic.counter", &[("steps", 2.0)]);
             let parts = add(c, "loom.logic.step-select", &[("steps", 2.0)]);
             let done = add(c, "loom.logic.logic", &[("op", 1.0)]);
             c.connect_named(done, "out", song, "trigger").unwrap();

@@ -256,35 +256,31 @@ fn a_shorter_delay_is_not_held_up_by_a_full_queue() {
     assert_eq!(played.starts[50..], late);
 }
 
-/// A dropped gate's fall is ignored, so nothing hangs: dropped by Ignore when
-/// due, and dropped by a full queue.
+/// A dropped gate's fall is ignored, so nothing hangs and no other gate takes
+/// its length: dropped by Ignore, and dropped by a full queue.
 #[test]
 fn the_fall_of_a_dropped_gate_is_ignored() {
-    // Dropped by Ignore: the second gate is open while it waits its turn.
+    // Dropped by Ignore at 70, while the first plays. Its fall at 75 comes
+    // while the first still plays, and must not end it.
     let params = [
         (Shaper::MODE, FROM_INPUT),
         (Shaper::RETRIGGER, IGNORE),
         (Shaper::DELAY, 0.02),
     ];
-    let played = play(&params, &spans(400, &[(10, 60), (70, 90)]), &[(65, Shaper::DELAY, 0.0)]);
-    assert_eq!(
-        played.gates,
-        [(30, 80)],
-        "the second is due at 70, while the first plays"
-    );
+    let played = play(&params, &spans(400, &[(10, 60), (70, 75)]), &[(65, Shaper::DELAY, 0.0)]);
+    assert_eq!(played.gates, [(30, 80)]);
     assert_eq!(played.ends, [80]);
-    // Evicted: an open gate is the latest in a full queue, and a gate with a
-    // shorter delay pushes it out before its fall.
+    // Dropped by a full queue. An open gate is always the newest, so the only
+    // open gate a full queue drops is the one that has just come. It lasts two
+    // samples, and every gate that waits lasts one.
     let mut module = shaper(&[(Shaper::MODE, FROM_INPUT), (Shaper::DELAY, 9.0)]);
     let mut input: Vec<f32> = (0..2 * CAPACITY).map(|i| trigger(i % 2 == 0)).collect();
     input.extend([1.0, 1.0, 0.0, 0.0]);
     let silent = vec![0.0; input.len()];
     play_with(&mut module, &input, &silent, 512, &[]);
-    assert_eq!(module.waiting.clone().due(u64::MAX).unwrap().length, NonZeroU32::new(1));
-    let mut waiting = module.waiting.clone();
     let mut left = 0;
-    while let Some(gate) = waiting.due(u64::MAX) {
-        assert!(gate.length.is_some(), "no gate is left open");
+    while let Some(gate) = module.waiting.due(u64::MAX) {
+        assert_eq!(gate.length, NonZeroU32::new(1), "gate {left}");
         left += 1;
     }
     assert_eq!(left, CAPACITY);
@@ -310,13 +306,19 @@ fn a_reset_drops_everything() {
     assert_eq!(played.ends, [160]);
 }
 
-/// Times are rounded once, to whole samples, at every sample rate, and a length
-/// is at least one sample.
+/// Times are rounded once, to whole samples, at every sample rate, and a gate
+/// plays for that many. A length is at least one sample.
 #[test]
 fn times_are_whole_samples() {
     for (rate, samples) in [(44_100.0f32, 441), (48_000.0, 480), (96_000.0, 960)] {
-        let module = Shaper::new(&config(rate));
+        let mut module = Shaper::new(&config(rate));
         assert_eq!(module.samples(f64::from(0.01f32)), samples, "{rate}");
+        module.set_param(Shaper::LENGTH, 0.01);
+        module.set_param(Shaper::DELAY, 0.01);
+        let input = spans(3_000, &[(5, 6)]);
+        let played = play_with(&mut module, &input, &vec![0.0; 3_000], 512, &[]);
+        let start = 5 + samples as usize;
+        assert_eq!(played.gates, [(start, start + samples as usize)], "{rate}");
     }
     let mut module = Shaper::new(&config(100.0));
     module.set_param(Shaper::LENGTH, 0.001);
@@ -407,32 +409,33 @@ fn notes_follow_the_tempo() {
     assert_eq!(DELAY_NAMES[1..], *RATE_NAMES);
 }
 
-/// A tempo change does not stretch a gate that plays or waits: its times were
+/// A tempo change does not stretch a gate that waits or plays: its times were
 /// fixed when its input rose.
 #[test]
 fn a_tempo_change_does_not_stretch_a_gate() {
     let quarter = RATE_NAMES.iter().position(|n| *n == "1/4").unwrap() as f32;
-    let mut module = shaper(&[
-        (Shaper::UNIT, 1.0),
-        (Shaper::LENGTH_NOTE, quarter),
-        (Shaper::DELAY_NOTE, quarter + 1.0),
-    ]);
-    let mut high = Vec::new();
-    for (block, tempo) in [120.0, 240.0].into_iter().enumerate() {
-        let input = spans(1_000, if block == 0 { &[(0, 1)] } else { &[] });
-        let silent = vec![0.0; 1_000];
-        let mut outs = vec![vec![0.0; 1_000]; 3];
-        let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
-        run_with_transport(
-            &mut module,
-            RATE,
-            transport(tempo, true),
-            &[&input, &silent],
-            &[true, true],
-            &mut parts,
-            &[],
-        );
-        high.extend(fired(&outs[0]).into_iter().map(|i| i + 1_000 * block));
+    // At 120 BPM the gate waits until 500 and plays until 1000.
+    for (change, what) in [(250, "while it waits"), (750, "while it plays")] {
+        let mut module = shaper(&[
+            (Shaper::UNIT, 1.0),
+            (Shaper::LENGTH_NOTE, quarter),
+            (Shaper::DELAY_NOTE, quarter + 1.0),
+        ]);
+        let input = spans(2_000, &[(0, 1)]);
+        let silent = vec![0.0; 2_000];
+        let mut outs = vec![vec![0.0; 2_000]; 3];
+        for (from, to, tempo) in [(0, change, 120.0), (change, 2_000, 240.0)] {
+            let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(|out| &mut out[from..to]).collect();
+            run_with_transport(
+                &mut module,
+                RATE,
+                transport(tempo, true),
+                &[&input[from..to], &silent[from..to]],
+                &[true, true],
+                &mut parts,
+                &[],
+            );
+        }
+        assert_eq!(fired(&outs[0]), (500..1_000).collect::<Vec<_>>(), "{what}");
     }
-    assert_eq!(high, (500..1_000).collect::<Vec<_>>());
 }

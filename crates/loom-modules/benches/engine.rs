@@ -881,45 +881,63 @@ fn delay_widening() {
     );
 }
 
-/// The worst burst for a Gate Shaper: 12,000 edges per second, each with a
-/// shorter delay than the last, so each gate moves every gate that waits. Every
-/// callback of one second, in which the delay falls from 10 s to 0.
+/// The worst load for a Gate Shaper: 16 voices, each with about 23,500 gates a
+/// second (the fastest phase there is, read as a gate), in From input mode. With
+/// one delay for every gate, each goes after the rest. With a random delay, each
+/// goes among the 500 or so that wait. With a falling delay, each goes before a
+/// full queue. Every callback of one second.
 fn gate_shaper_burst() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if !runs("gate-shaper-burst", &args) {
         return;
     }
     const RATE: f32 = 48_000.0;
-    let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));
-    let c = &mut parts.controller;
-    let pitch = c.add_module("loom.phase.generator").unwrap();
-    c.set_param_named(pitch, "octave", 5.5).unwrap();
-    let edges = c.add_module("loom.osc.sine").unwrap();
-    c.connect_named(pitch, "phase", edges, "phase").unwrap();
-    let lfo = c.add_module("loom.mod.lfo").unwrap();
-    c.set_param_named(lfo, "shape", 3.0).unwrap();
-    let shaper = c.add_module("loom.gate.shaper").unwrap();
-    c.connect_named(edges, "out", shaper, "gate").unwrap();
-    c.set_param_named(shaper, "delay", 5.0).unwrap();
-    c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
-    let out = c.add_module("loom.io.audio-out").unwrap();
-    c.connect_named(shaper, "gate", out, "in").unwrap();
-    c.commit().unwrap();
-    let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
-    let mut times = Vec::new();
-    for _ in 0..RATE as usize / BLOCK {
-        let started = Instant::now();
-        parts.engine.process(&mut left, &mut right);
-        times.push(started.elapsed().as_secs_f64() * 1e6);
+    // The module that moves the delay, with a parameter of it and the depth.
+    let cases = [
+        ("one delay", 0.02, None),
+        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.002))),
+        ("falling delay", 5.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
+    ];
+    for (name, delay, source) in cases {
+        let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));
+        let c = &mut parts.controller;
+        let note = c.add_module("loom.midi.note").unwrap();
+        c.set_param_named(note, "voices", 16.0).unwrap();
+        let edges = c.add_module("loom.phase.generator").unwrap();
+        c.set_param_named(edges, "octave", 10.0).unwrap();
+        c.connect_named(note, "pitch", edges, "pitch").unwrap();
+        let shaper = c.add_module("loom.gate.shaper").unwrap();
+        c.connect_named(edges, "phase", shaper, "gate").unwrap();
+        c.set_param_named(shaper, "mode", 1.0).unwrap();
+        c.set_param_named(shaper, "delay", delay).unwrap();
+        if let Some((kind, param, depth)) = source {
+            let source = c.add_module(kind).unwrap();
+            if let Some((param, value)) = param {
+                c.set_param_named(source, param, value).unwrap();
+            }
+            c.add_assignment_named(source, "out", shaper, "delay", depth).unwrap();
+        }
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(shaper, "gate", out, "in").unwrap();
+        let shaped = c.output_ref(shaper, "gate").unwrap();
+        let report = c.commit().unwrap();
+        assert_eq!(report.width(shaped).voices, 16, "every voice has a shaper");
+        let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let mut times = Vec::new();
+        for _ in 0..RATE as usize / BLOCK {
+            let started = Instant::now();
+            parts.engine.process(&mut left, &mut right);
+            times.push(started.elapsed().as_secs_f64() * 1e6);
+        }
+        times.sort_by(f64::total_cmp);
+        println!(
+            "gate-shaper-burst, {name}: 16 voices, {} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, max {:.1} µs of {:.1} µs",
+            times.len(),
+            times[times.len() / 2],
+            times[times.len() - 1],
+            BLOCK as f64 * 1e6 / f64::from(RATE),
+        );
     }
-    times.sort_by(f64::total_cmp);
-    println!(
-        "gate-shaper-burst: {} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, max {:.1} µs of {:.1} µs",
-        times.len(),
-        times[times.len() / 2],
-        times[times.len() - 1],
-        BLOCK as f64 * 1e6 / f64::from(RATE),
-    );
 }
 
 /// Run the criterion groups and the measurements that report callback budgets.

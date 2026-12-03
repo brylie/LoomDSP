@@ -96,7 +96,7 @@ When a module starts, there is no earlier sample to compare with. LoomDSP fires 
 
 Some phases move smoothly back and forth and never jump:
 
-- **Ping-pong.** The phase goes 0 to 1 to 0 to 1, like Grid's Ø Mirror and our Phase Mirror. A looper set to ping-pong reads its clip this way.
+- **Ping-pong.** The phase goes 0 to 1 to 0 to 1. Phase Mirror makes one. Bitwig Grid has a module for this too, Ø Mirror. A looper set to ping-pong reads its clip this way.
 - **Scrubbing.** An LFO, envelope, or knob moves a read position back and forth over part of a clip, like scratching a record.
 - **Holding.** The phase stops, or drifts slowly.
 
@@ -140,6 +140,19 @@ Three rules keep a bent phase a phase:
 
 On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
 
+## A count read back from a phase
+
+A phase can also carry a whole number. The Counter counts triggers and gives *count ÷ steps*. After 7 triggers of 10, that is 0.7. A reader with 10 steps multiplies by 10 and drops the fraction, to get 7 back.
+
+But 0.7 has no exact `f32`. The nearest one is a hair too low, and dropping the fraction then gives 6:
+
+| How 0.7 is rounded | The `f32` (about) | Times 10 | Read back |
+|---|---|---|---|
+| To the nearest | 0.69999999 | 6.9999999 | 6, one step early |
+| Up | 0.70000005 | 7.0000005 | 7 |
+
+So LoomDSP rounds a count **up**, to the smallest `f32` that is not below the true fraction (`loom_dsp::phase::fraction`). The error is far too small to reach the next step. A phase made by counting samples, as in Clock to Phase, is rounded up for the same reason: rounded to the nearest, many hits of a multiplied clock would come one sample late.
+
 ## Who should report the end of a cycle
 
 The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they agree with Phase Trigger.
@@ -155,7 +168,7 @@ Eurorack clock multipliers answer this by measuring. They time the gap between t
 The guess can be wrong, because nobody knows the next gap yet:
 
 - **The trigger is late.** The phase waits just below 1. Wrapping early would make a hit that the clock never asked for.
-- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. Catching up slowly instead would leave the two clocks apart for a while.
+- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. If the clock has doubled its speed, the phase goes back from less than 0.5. That jump is too small to be a wrap, so Phase Trigger does not see that one trigger. Catching up slowly instead would leave the two clocks apart for a while.
 - **No trigger comes.** After two gaps the clock counts as stopped.
 
 So it needs a steady clock. Add swing after the phase, not before it.

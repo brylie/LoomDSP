@@ -117,14 +117,15 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Fixed:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
 - **A gate keeps its settings.** The mode, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
 - **Whole samples.** A time is rounded to the nearest sample, once. A length is at least one sample. *Why:* the count is the same at every block size.
-- **Notes** are the Clock's note lengths ([clock](clock.md)) at the tempo and the time signature of the rising edge. They come from the tempo, not from the moving position, so they also work while the transport is stopped.
+- **Notes** are the Clock's note lengths ([clock](clock.md)) at the tempo and the time signature of the input's rising edge. They come from the tempo, not from the moving position, so they also work while the transport is stopped.
 - **`retrigger`** says what a gate does when its start comes while another plays. Restart: the new one takes over, `start` fires, and the output stays high with no gap, so `end` fires only once, for the new gate. Ignore: the new one is dropped. This is judged when the gate is due, not when its edge came, with the setting of that frame.
 - **`start` fires on a gate's first frame. `end` fires on the frame after its last.** When one gate ends on the frame another starts, both fire, and the output stays high. The next module then sees one long gate. *The cost:* a Fixed gate as long as its period never goes low. A shorter length leaves a gap.
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 10 s delay holds 51 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
-- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. Adding a gate moves at most 511 others, and with a steady delay none. The worst burst, 12,000 edges per second that each go to the front of a full queue, takes about 25 µs of a block of 128 samples, which lasts 2,667 µs at 48 kHz (measured on an Apple silicon laptop with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`).
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 53 µs with one delay for every gate, 76 µs with a random delay, where each gate goes among the others, and 68 µs with a falling delay, where each goes before a full queue. The last one's slowest block, where the delay jumps from 0 to 10 s, took 138 µs in three of four runs. The machine was busy with other builds (load average 51 on 10 cores), and single blocks of some runs took up to 633 µs.
 - `length` and `delay` are not smoothed: each is read once per gate.
+- Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
 
 ## Selector (MT-ROUTE-01)
@@ -185,7 +186,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Input | `phase` (phase, default **bar phase**) |
 | Output | `phase` |
 | Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
-| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a segmented control for `shape`, a knob for `amount`, and two readouts, "At 1/4" and "At 3/4": the output where the input is a quarter and three quarters through its cycle |
+| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a segmented control for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
 
 - **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
 - **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
@@ -198,6 +199,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - A non-finite phase gives 0.
 - **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
 - The curves are in `loom_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **Out of scope:** smoothing. It delays the phase, and no use needs it.
 
 `loom.phase.mirror`:
@@ -380,13 +382,15 @@ Multi-lane sequencer:
 Gate shaper:
 
 - [x] A one-sample trigger becomes a gate of the length, in whole samples, at 44.1, 48, and 96 kHz (test).
-- [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change does not stretch a gate (test).
+- [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change while a gate waits or plays does not stretch it (test).
 - [x] From input keeps the input's length with a delay, and a gate keeps the mode of its rise (test).
 - [x] Restart and Ignore do what the rule says, judged when a gate is due (test).
 - [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
 - [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).
-- [x] A full queue drops the gate that starts last, and the fall of a dropped gate does nothing (test).
+- [x] A full queue drops the gate that starts last, and the fall of a dropped gate does nothing, also while another gate plays (test).
 - [x] `end` drives a loop of steps, each on its exact frame (`steps_follow_each_other_in_a_loop`).
+- [x] Gates put in at every place keep the order of their starts (test).
+- [x] Hidden knobs are no focus stops and no nodes, and the note knobs have their whole names (`gate_shapers_hidden_times_are_not_reached`).
 - [x] The worst burst allocates nothing (test), and its time is measured (benchmark).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 

@@ -16,7 +16,7 @@ fn high(frames: usize, at: &[usize]) -> Vec<f32> {
 /// The phase and wrap outputs of a counter of `n` steps.
 fn count(n: f32, triggers: &[f32], reset: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let mut module = Counter::new();
-    module.set_param(Counter::N, n);
+    module.set_param(Counter::STEPS, n);
     play(&mut module, triggers, reset)
 }
 
@@ -102,10 +102,10 @@ fn a_reset_comes_before_a_trigger_on_its_frame() {
 #[test]
 fn fewer_steps_show_the_last_one() {
     let mut module = Counter::new();
-    module.set_param(Counter::N, 8.0);
+    module.set_param(Counter::STEPS, 8.0);
     let (phase, _) = play(&mut module, &high(12, &[0, 2, 4, 6, 8]), &[0.0; 12]);
     assert_eq!(phase[11], 0.625);
-    module.set_param(Counter::N, 4.0);
+    module.set_param(Counter::STEPS, 4.0);
     let (phase, wrap) = play(&mut module, &high(4, &[2]), &[0.0; 4]);
     assert_eq!(phase, [0.75, 0.75, 0.0, 0.0]);
     assert_eq!(frames(&wrap), [2]);
@@ -157,7 +157,7 @@ fn two_steps_do_not_look_like_a_wrap() {
 #[test]
 fn the_panel_shows_the_step_and_the_wrap() {
     let mut module = Counter::new();
-    module.set_param(Counter::N, 3.0);
+    module.set_param(Counter::STEPS, 3.0);
     let mut shown = [0.0; 2];
     for expected in [[2.0, 0.0], [3.0, 0.0], [1.0, 1.0], [2.0, 0.0]] {
         play(&mut module, &[1.0, 0.0], &[0.0; 2]);
@@ -199,7 +199,7 @@ fn the_first_trigger_can_stay() {
 fn a_first_trigger_that_stays_does_not_wrap() {
     let mut module = Counter::new();
     module.set_param(Counter::FIRST, 1.0);
-    module.set_param(Counter::N, 1.0);
+    module.set_param(Counter::STEPS, 1.0);
     let (_, wrap) = play(&mut module, &pulses(3), &[0.0; 6]);
     assert_eq!(frames(&wrap), [2, 4]);
 }
@@ -223,7 +223,7 @@ fn block_size_does_not_change_the_output() {
     let (whole, whole_wrap) = count(5.0, &triggers, &reset);
     for block in [1, 77, 512] {
         let mut module = Counter::new();
-        module.set_param(Counter::N, 5.0);
+        module.set_param(Counter::STEPS, 5.0);
         let (mut phase, mut wrap) = (Vec::new(), Vec::new());
         for (t, r) in triggers.chunks(block).zip(reset.chunks(block)) {
             let (p, w) = play(&mut module, t, r);
@@ -232,4 +232,15 @@ fn block_size_does_not_change_the_output() {
         }
         assert_eq!((&phase, &wrap), (&whole, &whole_wrap), "block {block}");
     }
+}
+
+/// A bad number of steps is in the range: there is always at least one step.
+#[test]
+fn a_bad_number_of_steps_is_in_range() {
+    for (value, expected) in [(f32::NAN, 1), (f32::NEG_INFINITY, 1), (f32::INFINITY, 64), (2.6, 3)] {
+        assert_eq!(Counter::count(value), expected, "{value}");
+    }
+    let (phase, wrap) = count(f32::NAN, &pulses(3), &[0.0; 6]);
+    assert!(phase.iter().all(|&x| x == 0.0));
+    assert_eq!(frames(&wrap), [0, 2, 4]);
 }

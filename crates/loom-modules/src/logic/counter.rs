@@ -61,7 +61,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[
         ParamSpec {
-            name: "n",
+            name: "steps",
             label: "Steps",
             description: "How many steps it counts before it starts again.",
             min: 1.0,
@@ -89,7 +89,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
         11,
         4,
         &[
-            Widget::number(0, 0, "n"),
+            Widget::number(0, 0, "steps"),
             Widget::readout(5, 0, 3, "step"),
             Widget::light(8, 0, "wrapped"),
             Widget::segmented(2, 2, 7, "first"),
@@ -122,13 +122,13 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
 /// State for `loom.logic.counter`.
 #[derive(Clone)]
 struct Counter {
-    n: u64,
+    steps: u64,
     /// Whether the first trigger after the start or a reset plays the first
     /// step, rather than moving to the second.
     stays: bool,
     /// Whether no trigger has come since the start or the last reset.
     fresh: bool,
-    /// The step, from 0. It can be past the end after `n` is turned down: the
+    /// The step, from 0. It can be past the end after `steps` is turned down: the
     /// output is then the last step, and the next trigger wraps.
     count: u64,
     trigger_in: EdgeDetector,
@@ -140,12 +140,12 @@ struct Counter {
 }
 
 impl Counter {
-    const N: usize = COUNTER.param_index("n").unwrap();
+    const STEPS: usize = COUNTER.param_index("steps").unwrap();
     const FIRST: usize = COUNTER.param_index("first").unwrap();
 
     fn new() -> Self {
         Self {
-            n: 4,
+            steps: 4,
             stays: false,
             fresh: true,
             count: 0,
@@ -157,8 +157,10 @@ impl Counter {
     }
 
     /// A whole-number parameter's value as a number of steps.
-    fn steps(value: f32) -> u64 {
-        value.round().clamp(1.0, STEPS_MAX) as u64
+    fn count(value: f32) -> u64 {
+        // `max` first, so NaN gives 1. `clamp` would keep it, and there is
+        // always at least one step.
+        (value.round().max(1.0) as u64).min(STEPS_MAX as u64)
     }
 }
 
@@ -169,10 +171,10 @@ impl Module for Counter {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (n_mod, first_mod) = (io.param(Self::N), io.param(Self::FIRST));
+        let (n_mod, first_mod) = (io.param(Self::STEPS), io.param(Self::FIRST));
         let ([trigger_in, reset], [phase, wrap]) = io.split::<2, 2>();
         for i in 0..phase.len() {
-            let n = n_mod.map_or(i, self.n, Self::steps);
+            let n = n_mod.map_or(i, self.steps, Self::count);
             let stays = first_mod.map_or(i, self.stays, |v| v >= 0.5);
             // Reset first, so a trigger on the same frame counts as the first
             // trigger after it.
@@ -199,7 +201,7 @@ impl Module for Counter {
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::N => self.n = Self::steps(value),
+            Self::STEPS => self.steps = Self::count(value),
             Self::FIRST => self.stays = value >= 0.5,
             _ => {}
         }

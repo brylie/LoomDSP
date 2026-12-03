@@ -53,9 +53,9 @@ There is a minimum gap. Two triggers need at least one low sample between them. 
 
 ## When a pulse must be longer
 
-Inside a patch, one sample is enough, because every module looks at every sample. Outside it, that is not true. At 48 kHz one sample lasts about 21 µs. A hardware module that reads its trigger input once per millisecond, or an audio interface that smooths the edge, can miss it.
+A trigger says when something starts, and nothing about how long it lasts. An envelope with a sustain needs to know that, or the note ends as soon as it begins. Gate Shaper gives a trigger a length: each rising edge starts a gate as long as you set, in seconds or in notes, counted in whole samples. It can also start the gate later, and it fires a trigger when the gate ends, so one event can follow another.
 
-So a trigger that leaves the computer needs to be stretched. The right place is the last module before the output, not the trigger itself. Gate Shaper does this: each rising edge starts a gate of a length you set, 10 ms by default, counted in whole samples.
+Inside a patch that is the only reason to make a pulse longer, because every module looks at every sample. Outside it there is another. At 48 kHz one sample lasts about 21 µs. A hardware module that reads its trigger input once per millisecond can miss it.
 
 Two things to know when you stretch a pulse:
 

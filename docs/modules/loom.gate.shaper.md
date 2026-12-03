@@ -32,11 +32,11 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 |---|---|---|---|
 | **Gate length** (`mode`) | Fixed or From input | Fixed | Fixed: every gate lasts the Length. From input: each gate lasts as long as the input's. |
 | **Times in** (`unit`) | Seconds or Notes | Seconds | Seconds: Length and Delay set the times. Notes: Note length and Note delay do, at the tempo. |
-| **Retrigger** (`retrigger`) | Restart or Ignore | Restart | What a gate does while another plays. Restart: it takes over. Ignore: it is dropped. |
+| **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | Fixed only. How long each gate lasts. |
 | **Delay** (`delay`) | 0 to 10 s | 0 s | How much later each gate starts. |
-| **Note length** (`length_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | Fixed only. How long each gate lasts, as a note length at the tempo of its start. |
-| **Note delay** (`delay_note`) | None, 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | None | How much later each gate starts, as a note length at the tempo of the input's edge. |
+| **Note length** (`length_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | Fixed only. How long each gate lasts, as a note length at the tempo when the input rises. |
+| **Note delay** (`delay_note`) | None, 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | None | How much later each gate starts, as a note length at the tempo when the input rises. |
 
 ## Panel
 
@@ -55,10 +55,10 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 ## When to use it
 
-- **Make a trigger longer.** A trigger is one sample long. Hardware outside the computer can miss a pulse that short. Put Gate Shaper before the output, with a **Length** of about 10 ms.
 - **Set note lengths.** A sequencer's trigger becomes a gate of the length you want, in seconds or in notes.
-- **Delay an event.** Turn up **Delay**. Every gate comes later by that much, in the same order.
+- **Delay an event.** Turn up **Delay**. Every gate comes later by that much. While **Delay** stays the same, the gates keep their order.
 - **Do something when a gate ends.** Patch **End** into the next thing: a sound on release, or a step that follows another.
+- **Make a trigger longer for hardware.** A trigger is one sample long, and a device outside the computer can miss a pulse that short. A **Length** of about 10 ms is enough for most.
 
 With **From input**, each gate lasts as long as the one that came in. Use it to delay gates without changing them, or only for **Start** and **End**.
 
@@ -68,7 +68,7 @@ Set **Times in** to Notes, and the times follow the tempo. They are read when th
 
 ## When gates meet
 
-- **Restart:** a new gate takes over from the one that plays. The output stays high, and the gate lasts its full length from there.
+- **Restart:** the time of the gate starts again. The output stays high, and the gate lasts its full length from there. An envelope on **Gate** sees no new edge, so it does not play again. To play it again on each one, patch **Start** into the envelope.
 - **Ignore:** a new gate is dropped while one plays. This is judged when the gate would start, after the delay.
 
 A gate exactly as long as the time between gates never goes low: one ends on the sample the next starts. **End** and **Start** both fire there, but a module that counts rising edges sees one long gate. Make the gate a little shorter to leave a gap.
