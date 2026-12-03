@@ -4,6 +4,8 @@
 use super::*;
 use loom_core::{Controller, EngineConfig};
 
+mod readouts;
+
 /// A controller with one module of `id`, and its module ID.
 fn one(id: &str) -> (Controller, ModuleId) {
     let parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(48_000.0));

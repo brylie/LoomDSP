@@ -1373,3 +1373,107 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
     assert!(painted_voice(3), "three voices: voice 1");
     assert!(!painted_voice(1), "one voice: no label");
 }
+
+/// Readouts too wide for their row become one line that ends with "…" and
+/// stays in the row; nothing is painted over it (module-faces.md, G8).
+#[test]
+fn readouts_too_wide_for_their_row_are_cut_as_one_line() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    /// Words twice as wide as the recorder's: every character is as wide as
+    /// the text is high.
+    const TWICE: f32 = 1.0;
+    let mut module = face_module(vec![handle(1, Some(2))]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        for axis in &mut face.handles[0].axes {
+            axis.widest = "20.0 kHz".into();
+        }
+    }
+    let layout = match &module.panel.widgets[0].kind {
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face),
+        _ => unreachable!("widget 0 is the face"),
+    };
+    let row = layout.readouts.expect("a row of readouts");
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                handles: vec![MIDDLE],
+                readouts: vec![
+                    ("Cutoff".into(), "20.0 kHz".into()),
+                    ("Resonance".into(), "0.40".into()),
+                ],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut wide = Wide(Recorder::default(), TWICE);
+    canvas.paint_tile_text_for_tests(
+        &CanvasInput::default(),
+        &values,
+        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        &mut wide,
+    );
+    let lines: Vec<(&str, f32)> = wide
+        .0
+        .painted
+        .iter()
+        .filter_map(|p| match p {
+            Painted::Text { text, run } if row.contains(run.anchor) => {
+                Some((text.as_str(), text.chars().count() as f32 * run.style.size * TWICE))
+            }
+            _ => None,
+        })
+        .collect();
+    let [(line, width)] = lines[..] else {
+        panic!("one line, not {lines:?}");
+    };
+    assert!(line.starts_with("Cutoff") && line.ends_with('…'), "{line:?}");
+    assert!(width <= row.width, "{line:?} is {width} in {}", row.width);
+}
+
+/// A [`Recorder`](loom_ui::paint::testing::Recorder) whose characters are
+/// this many times as wide as the text is high.
+struct Wide(loom_ui::paint::testing::Recorder, f32);
+
+impl loom_ui::paint::Painter for Wide {
+    fn text(&mut self, run: &loom_ui::paint::TextRun<'_>) {
+        self.0.text(run);
+    }
+
+    fn quad(&mut self, quad: loom_ui::paint::Quad) {
+        self.0.quad(quad);
+    }
+
+    fn segment(&mut self, segment: loom_ui::paint::Segment) {
+        self.0.segment(segment);
+    }
+
+    fn shadow(&mut self, shadow: loom_ui::paint::Shadow) {
+        self.0.shadow(shadow);
+    }
+
+    fn icon(&mut self, icon: &loom_ui::paint::IconRun) {
+        self.0.icon(icon);
+    }
+
+    fn begin_layer(&mut self, clip: Rect) {
+        self.0.begin_layer(clip);
+    }
+
+    fn end_layer(&mut self) {
+        self.0.end_layer();
+    }
+}
+
+impl loom_ui_core::TextMeasure for Wide {
+    fn measure(&mut self, text: &str, style: loom_ui_core::TextStyle, _: Option<f32>) -> Size {
+        let width = text.chars().count() as f32 * style.size * self.1;
+        Size::new(width, style.size * style.line_height)
+    }
+}

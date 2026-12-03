@@ -58,6 +58,31 @@ fn tabular(run: TextRun<'_>) -> TextRun<'_> {
     }
 }
 
+/// One readout of a face, with the measured widths of its words, in world
+/// units.
+struct Readout<'a> {
+    /// Its name.
+    label: &'a str,
+    /// How wide the name is.
+    label_width: f32,
+    /// Its value.
+    number: &'a str,
+    /// How wide its widest value is, or this one if it is wider.
+    box_width: f32,
+}
+
+/// `text` cut from the end, with "…", to at most `width` logical pixels as
+/// `measure` measures it in `style`.
+fn cut_to_width<'a>(text: &'a str, width: f32, style: TextStyle, measure: &mut dyn TextPainter) -> Cow<'a, str> {
+    let mut fits = |text: &str| measure.measure(text, style, None).width <= width;
+    if fits(text) {
+        return Cow::Borrowed(text);
+    }
+    let ends = text.char_indices().rev().map(|(end, _)| end);
+    let mut cuts = ends.map(|end| format!("{}…", text[..end].trim_end()));
+    Cow::Owned(cuts.find(|cut| fits(cut)).unwrap_or_default())
+}
+
 impl CanvasInput {
     /// Paints everything above the GPU shapes, back to front: tile text,
     /// then the open choice list, the open typed field, and hover text,
@@ -92,7 +117,7 @@ impl CanvasModel<'_> {
         label_px: f32,
         clip: Rect,
         to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn Painter,
+        painter: &mut dyn TextPainter,
     ) {
         let colour = self.style.canvas.port_label;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
@@ -254,35 +279,44 @@ impl CanvasModel<'_> {
                     });
                 let lines = crate::face::readouts(face, value, picked);
                 let height = crate::face::READOUT_ROW;
-                let space = crate::scene::text_width(" ", LABEL_SIZE);
+                // Placed by what the painter measures, at the size it draws:
+                // the estimate that sizes the tile is not the font's own
+                // width, so by it a number can sit on its label (G8).
+                let style = plain(label_px, 1.2);
+                let figures = TextStyle { tabular: true, ..style };
+                let space = painter.measure(" ", style, None).width / zoom;
                 for (n, axes) in lines.iter().enumerate() {
                     let y = row.y + (n as f32 + 0.5) * height;
                     // Each readout is its label, then its number in tabular
                     // figures, right-aligned in a box as wide as its widest
                     // value, so a number that changes keeps its place
                     // (module-faces.md, rule 8).
-                    let pieces: Vec<(&str, &str, f32)> = axes
+                    let pieces: Vec<Readout<'_>> = axes
                         .iter()
                         .filter_map(|&a| {
                             let (label, number) = value.readouts.get(a)?;
                             let widest = crate::face::axis(face, a).map_or(number.as_str(), |axis| &axis.widest);
-                            let box_width = crate::scene::text_width(widest, LABEL_SIZE)
-                                .max(crate::scene::text_width(number, LABEL_SIZE));
-                            Some((label.as_str(), number.as_str(), box_width))
+                            let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
+                            Some(Readout {
+                                label,
+                                label_width: width(label, style),
+                                number,
+                                box_width: width(widest, figures).max(width(number, figures)),
+                            })
                         })
                         .collect();
                     let gap = space * 3.0;
                     let total: f32 = pieces
                         .iter()
-                        .map(|(label, _, box_width)| crate::scene::text_width(label, LABEL_SIZE) + space + box_width)
+                        .map(|piece| piece.label_width + space + piece.box_width)
                         .sum::<f32>()
                         + gap * pieces.len().saturating_sub(1) as f32;
                     if total > row.width {
                         // "…" only as a last resort: a built-in face has
                         // room for every readout (module-faces.md, G8).
-                        let words: Vec<String> = pieces.iter().map(|(l, v, _)| format!("{l} {v}")).collect();
-                        let joined = words.join("   ");
-                        let words = crate::scene::fit_label(&joined, row.width, LABEL_SIZE);
+                        let words: Vec<String> = pieces.iter().map(|p| format!("{} {}", p.label, p.number)).collect();
+                        let words = words.join("   ");
+                        let words = cut_to_width(&words, row.width * zoom, style, painter);
                         painter.text(&one_line(
                             &words,
                             label_px,
@@ -295,22 +329,21 @@ impl CanvasModel<'_> {
                         continue;
                     }
                     let mut x = row.x;
-                    for (label, number, box_width) in pieces {
-                        let label_width = crate::scene::text_width(label, LABEL_SIZE);
+                    for piece in pieces {
                         painter.text(&one_line(
-                            label,
+                            piece.label,
                             label_px,
-                            label_width * zoom,
+                            piece.label_width * zoom,
                             Align::Left,
                             to_screen(Point::new(x, y)),
                             colour,
                             clip,
                         ));
-                        x += label_width + space + box_width;
+                        x += piece.label_width + space + piece.box_width;
                         painter.text(&tabular(one_line(
-                            number,
+                            piece.number,
                             label_px,
-                            box_width * zoom,
+                            piece.box_width * zoom,
                             Align::Right,
                             to_screen(Point::new(x, y)),
                             colour,
@@ -392,7 +425,7 @@ impl CanvasModel<'_> {
         state: &CanvasInput,
         values: &PanelValues,
         bounds: Rect,
-        painter: &mut dyn Painter,
+        painter: &mut dyn TextPainter,
     ) {
         self.paint_tile_text(state, values, bounds, painter);
     }
@@ -444,7 +477,7 @@ impl CanvasModel<'_> {
     /// and at the header-and-jacks step only the title, as text while it is
     /// at least `canvas.detail.title` on screen (visual-system.md, Level of
     /// detail).
-    fn paint_tile_text(&self, state: &CanvasInput, values: &PanelValues, bounds: Rect, painter: &mut dyn Painter) {
+    fn paint_tile_text(&self, state: &CanvasInput, values: &PanelValues, bounds: Rect, painter: &mut dyn TextPainter) {
         let zoom = state.camera.zoom;
         // Quantise sizes so zooming does not create a new text layout every
         // frame for every label.
