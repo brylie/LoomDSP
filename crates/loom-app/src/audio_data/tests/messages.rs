@@ -26,6 +26,27 @@ fn a_missing_file_does_not_hide_a_load_warning() {
     assert_eq!(app.alerts.severity(), Severity::Warning);
 }
 
+/// Slice points the audio has no place for are said when the patch opens.
+#[test]
+fn slice_points_left_out_are_said_on_open() {
+    let dir = TempDir::new("audio-slices");
+    let path = saved_song(&dir, "Song.ron");
+    let text = std::fs::read_to_string(&path).unwrap();
+    let name = "\"Song.audio/a-6-audio.1.wav\"";
+    assert!(text.contains(name), "{text}");
+    std::fs::write(&path, text.replace(name, &format!("{name}, slices: [10, 9000000]"))).unwrap();
+    let mut app = app();
+    assert!(app.open_path(&path), "{}", app.alerts.status());
+    let _ = app.send(AppMessage::Tick);
+    let opened = format!("opened {}", path.display());
+    assert_eq!(
+        app.alerts.status(),
+        format!("{opened}. Song.audio/a-6-audio.1.wav: 1 slice point was left out")
+    );
+    assert_eq!(app.alerts.severity(), Severity::Warning);
+    assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().source_slices(), [10]);
+}
+
 /// Many notes show the first three, and how many more there are.
 #[test]
 fn many_notes_stay_short() {

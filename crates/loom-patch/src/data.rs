@@ -140,28 +140,8 @@ impl PatchData {
         if raw.text.len() > MAX_RAW_DATA {
             return Self::Refused(Refusal::TooLong);
         }
-        if let Some(Written::Buffer {
-            file,
-            frame_length,
-            slices,
-        }) = parse(&raw.text)
-        {
-            return match name::check(&file) {
-                Ok(()) => Self::Buffer(PatchBuffer {
-                    file,
-                    frame_length,
-                    slices,
-                    audio: None,
-                    let_go: None,
-                    base: raw.base.clone(),
-                    saved: true,
-                    // A file does not repeat the line that allows other syntax.
-                    text: ron::from_str::<Written>(&raw.text)
-                        .ok()
-                        .map(|_| raw.text.as_str().into()),
-                }),
-                Err(_) => Self::Refused(Refusal::FileName),
-            };
+        if let Some(entry) = Self::known(raw) {
+            return entry;
         }
         if RawValue::from_ron(&raw.text).is_err() {
             return Self::Refused(Refusal::Text);
@@ -172,14 +152,35 @@ impl PatchData {
         }
     }
 
-    /// The entry that `raw` is, when it was an entry before: only what names
-    /// itself a buffer is read again, since this runs after every edit.
-    pub(crate) fn from_kept(raw: &RawData) -> Self {
-        if raw.text.contains("Buffer") {
-            Self::from_raw(raw)
-        } else {
-            Self::Raw(raw.clone())
+    /// The entry that `raw` is, when this build knows its kind.
+    fn known(raw: &RawData) -> Option<Self> {
+        let Written::Buffer {
+            file,
+            frame_length,
+            slices,
+        } = parse(&raw.text)?;
+        if name::check(&file).is_err() {
+            return Some(Self::Refused(Refusal::FileName));
         }
+        Some(Self::Buffer(PatchBuffer {
+            file,
+            frame_length,
+            slices,
+            audio: None,
+            let_go: None,
+            base: raw.base.clone(),
+            saved: true,
+            // A file does not repeat the line that allows other syntax.
+            text: ron::from_str::<Written>(&raw.text)
+                .ok()
+                .map(|_| raw.text.as_str().into()),
+        }))
+    }
+
+    /// The entry that `raw` is, when it was an entry of a patch before. It was
+    /// checked then, and is not again: this runs after every edit.
+    pub(crate) fn from_kept(raw: &RawData) -> Self {
+        Self::known(raw).unwrap_or_else(|| Self::Raw(raw.clone()))
     }
 
     /// This entry as text to keep in a module that does not know it, or

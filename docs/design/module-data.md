@@ -56,11 +56,11 @@ PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
 
 - Step attributes are written only where they differ from their defaults (chance 1, repeat 1, no accent).
 - A slot that still has its default is not written. *Why:* patches stay short, and the example patches do not change when a module gains a slot.
-- A slot with `saved: false` is never written, and neither is audio that has no file yet.
+- What a slot with `saved: false` holds is never written, and neither is audio that has no file yet.
 - `frame_length` and `slices` are left out at their defaults. `slices` are frame numbers in the file.
 - A part that a slot holds and does not play has the same `data` map ([sub-patches](sub-patches.md#slots)).
 - **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, comments too, up to 256 KB per slot and 16 MB in one patch file. What is past that is dropped, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work. *Why a limit:* every save and every autosave writes all of it.
-- **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. What the slot holds meanwhile does not replace it.
+- **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. Audio that a module puts in the slot plays, but does not replace the name, so it is gone after an undo or a change inside its sub-patch. *Why:* that audio is lost with the session anyway, and the file is not.
 - **Data nested too deep** refuses the whole file, as anything else that deep in a patch does. *Why:* the reader of the patch format goes 128 levels deep, counted from the start of the file.
 - A value that does not fit the slot (too many points, a step past the end) is cut to fit when loading, and the status bar says so. *Why:* a patch must always open.
 - Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`), and each pattern lane is one variant of another (`Gates`, `Values`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change. [Room for notes and chords](#room-for-notes-and-chords) relies on this.
