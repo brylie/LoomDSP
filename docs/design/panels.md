@@ -162,7 +162,7 @@ In Edit mode:
 
 ### Saved format
 
-**Status:** Implemented. Code: `crates/loom-patch/src/panel.rs`.
+**Status:** Implemented, except built-in module panels in code. Code: `crates/loom-patch/src/panel.rs`.
 
 A designed panel is saved with its definition (or, for the front panel, with the patch):
 
@@ -182,18 +182,19 @@ panel: Some(Panel(
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
 - `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
 - The file lists widgets in [reading order](#focus-order), and labels and frames by their row and then their column. A file in another order is read, and saved in this one. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
-- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot, on the front panel only. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
+- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
-- Built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
+- **Agreed, not built ([#76](https://github.com/brylie/LoomDSP/issues/76)):** built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
 
 **Every exposed item has exactly one widget on a designed panel.** *Why:* Expose always shows its result, and one item has one place, one caption, and one clip light.
 
-**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches keeps everything on it.
+**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches keeps everything on it. A number in the file is any whole number. One that is no whole number, or a kind that carries a value, is an error in the file, as it is elsewhere.
 
 | What is wrong | What happens |
 |---|---|
 | A widget's item is not exposed | The widget is dropped |
 | A second widget of one item | It is dropped |
+| Two items with one name on the front panel | The first decides what the name's widget is |
 | An item has no widget | It gets its own widget at the first free place |
 | A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know | The item's own kind. A trigger display keeps its light |
 | A size on a widget that cannot grow, or smaller than its own | The widget's own size |
@@ -201,10 +202,11 @@ panel: Some(Panel(
 | A label or frame off the panel | It moves onto it. A frame too large is cut |
 | A frame with no size, or inside another frame | It is dropped, and its widgets stay |
 | A controller slot that is not 1 to 16, or that another widget has | It is cleared |
+| More than 256 labels, or more than 256 frames | The first 256 in the file stay. *Why:* every edit looks at all of them, so a file with thousands must not make each edit slow |
 | A panel larger than 64 by 64, or smaller than what is on it | The nearest size that holds everything |
 
-- **First free place:** by rows and then columns, in the panel's width (at least 12 units), outside every frame and clear of every label. *Why outside frames:* a new widget belongs to no group until the player puts it in one.
-- **64 by 64** is the largest panel an edit makes. Expose on a panel with no free place is refused with "The panel is full". *Why:* the limit keeps a tile readable. When a patch loads and an item has no free place, the panel grows taller instead, so no item is lost.
+- **First free place:** by rows and then columns, in the panel's width (at least 12 units), outside every frame and clear of every label; then the same in any column; then the first place clear of other widgets, which can be in a frame or on a label. *Why outside frames:* a new widget belongs to no group until the player puts it in one.
+- **64 by 64.** Expose never grows a panel past 64 by 64: on one with no free place it is refused with "The panel is full". *Why:* the limit keeps a tile readable. When something else leaves an item with no free place (a file that is read, or an edit that puts an item on the surface, such as a sub-patch that becomes a select and gets **Member**), the panel grows taller instead, up to 255 rows, and the load note or the status line says so. *Why:* that edit is not about the panel, so a full panel must not stop it. An item past row 255 has no widget, and the note says that there was no room for it. It stays exposed and has its inspector row.
 - An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
 - **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." The patch counts as changed, and the file is written only when the player saves.
 - A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update.

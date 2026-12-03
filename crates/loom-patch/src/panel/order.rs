@@ -3,6 +3,7 @@
 //! together. A settled panel lists its widgets in this order, so a widget's
 //! place in the list is its place in focus order.
 
+use super::settle::by_name;
 use super::{Area, DesignedPanel, PanelItem};
 use crate::ItemFacts;
 use std::collections::BTreeMap;
@@ -62,14 +63,20 @@ impl DesignedPanel {
     /// How the panel reads, on a surface with these items. The panel is
     /// settled.
     pub fn reading(&self, items: &[PanelItem]) -> Reading {
-        let facts: BTreeMap<&str, &ItemFacts> = items.iter().map(|(name, f)| (name.as_str(), f)).collect();
-        let widgets = self.areas(&facts);
-        let places: Vec<Place> = widgets.iter().map(|area| self.place(area)).collect();
-        let before = |place: Place| places.iter().filter(|p| **p < place).count();
-        let frames = (0..self.frames.len())
-            .map(|frame| {
+        let widgets = self.areas(&by_name(items));
+        let held_by: Vec<Option<usize>> = widgets.iter().map(|area| self.frame_of(area)).collect();
+        let mut places: Vec<Place> = widgets.iter().map(|area| self.place(area)).collect();
+        places.sort_unstable();
+        let before = |place: Place| places.partition_point(|p| *p < place);
+        let mut holds = vec![0; self.frames.len()];
+        for frame in held_by.into_iter().flatten() {
+            holds[frame] += 1;
+        }
+        let frames = holds
+            .into_iter()
+            .enumerate()
+            .map(|(frame, held)| {
                 let start = before((self.frame_place(frame), (i64::MIN, i64::MIN)));
-                let held = widgets.iter().filter(|area| self.frame_of(area) == Some(frame)).count();
                 start..start + held
             })
             .collect();

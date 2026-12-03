@@ -2,7 +2,7 @@
 //! panel matched to its surface (`docs/design/panels.md`, The panel editor).
 
 use super::*;
-use crate::panel::kinds::{Behind, ItemKinds, facts, named_facts};
+use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts};
 use crate::{ItemFacts, PanelItem};
 
 /// Why an item cannot be exposed on a designed panel with no room left.
@@ -12,6 +12,18 @@ pub const PANEL_FULL: &str = "The panel is full";
 struct LiveKinds<'a> {
     hierarchy: &'a Hierarchy,
     graph: &'a Graph,
+    indexes: Indexes<'a>,
+}
+
+impl<'a> LiveKinds<'a> {
+    /// The patch `hierarchy` of the modules in `graph`.
+    fn new(hierarchy: &'a Hierarchy, graph: &'a Graph) -> Self {
+        Self {
+            hierarchy,
+            graph,
+            indexes: Indexes::default(),
+        }
+    }
 }
 
 impl ItemKinds for LiveKinds<'_> {
@@ -21,14 +33,11 @@ impl ItemKinds for LiveKinds<'_> {
     /// this build does not have says nothing about its items.
     fn behind(&self, level: &ModulePath, exposed: &Exposed) -> Behind<ModulePath> {
         let member = level.child(exposed.module);
-        if let Some(definition) = self.hierarchy.definition_at(&member) {
-            let entry = definition.exposed.iter().find(|e| e.outward() == exposed.item);
-            return match entry {
-                Some(entry) => {
-                    let shown = definition.panel.as_ref().and_then(|p| p.widget(&entry.name));
-                    let shown = shown.map(|w| w.kind);
-                    Behind::Surface(member, entry.clone(), shown)
-                }
+        let definition = self.hierarchy.instances.get(&member);
+        if let Some((key, definition)) = definition.and_then(|i| self.hierarchy.definitions.get_key_value(&i.key)) {
+            let index = self.indexes.of(key, &definition.exposed, definition.panel.as_ref());
+            return match index.entry(&exposed.item) {
+                Some(entry) => Behind::Surface(member, entry.clone(), index.shown(&entry.name)),
                 None => Behind::Nothing,
             };
         }
@@ -43,14 +52,14 @@ impl ItemKinds for LiveKinds<'_> {
 impl Hierarchy {
     /// What is known of `exposed`, an item on the surface of `level`.
     pub fn item_facts(&self, graph: &Graph, level: &ModulePath, exposed: &Exposed) -> ItemFacts {
-        let kinds = LiveKinds { hierarchy: self, graph };
+        let kinds = LiveKinds::new(self, graph);
         facts(&kinds, level, exposed)
     }
 
     /// Every item on the surface of `level`, in the order exposed, by its
     /// name, and what is known of it.
     pub fn item_facts_at(&self, graph: &Graph, level: &ModulePath) -> Vec<PanelItem> {
-        let kinds = LiveKinds { hierarchy: self, graph };
+        let kinds = LiveKinds::new(self, graph);
         named_facts(&kinds, level, self.surface_items(level))
     }
 
@@ -96,9 +105,17 @@ impl Hierarchy {
             .chain(self.instances.keys().cloned())
             .filter(|level| self.panel_at(level).is_some())
             .collect();
-        for level in levels {
-            let kinds = LiveKinds { hierarchy: self, graph };
-            let items = named_facts(&kinds, &level, self.surface_items(&level));
+        // Settling never changes what a saved kind is shown as, so every
+        // surface is read before any is settled.
+        let kinds = LiveKinds::new(self, graph);
+        let items: Vec<(ModulePath, Vec<PanelItem>)> = levels
+            .into_iter()
+            .map(|level| {
+                let items = named_facts(&kinds, &level, self.surface_items(&level));
+                (level, items)
+            })
+            .collect();
+        for (level, items) in items {
             if let Some(panel) = self.panel_mut(&level) {
                 panel.settle(&items);
             }
@@ -111,7 +128,7 @@ impl Hierarchy {
         let Some(panel) = self.panel_at(level) else {
             return true;
         };
-        let kinds = LiveKinds { hierarchy: self, graph };
+        let kinds = LiveKinds::new(self, graph);
         let items = named_facts(&kinds, level, self.surface_items(level));
         let new = Exposed {
             name: String::new(),

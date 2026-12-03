@@ -444,7 +444,7 @@ impl Hierarchy {
             .exposed
             .iter()
             .filter_map(|e| {
-                let through = inner.exposed.iter().find(|i| i.outward() == e.item)?;
+                let through = inner.exposed.iter().find(|i| i.is_outward(&e.item))?;
                 Some(Exposed {
                     name: e.name.clone(),
                     module: through.module,

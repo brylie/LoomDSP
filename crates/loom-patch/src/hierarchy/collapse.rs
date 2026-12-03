@@ -531,7 +531,7 @@ impl Hierarchy {
         // patch's own surface does the same.
         if let (Some(inner), true) = (&inner, level.is_root()) {
             for entry in self.top_exposed.iter_mut().filter(|e| e.module == ilid) {
-                let Some(through) = inner.exposed.iter().find(|e| e.outward() == entry.item) else {
+                let Some(through) = inner.exposed.iter().find(|e| e.is_outward(&entry.item)) else {
                     continue;
                 };
                 entry.module = renamed.get(&through.module).copied().unwrap_or(through.module);
@@ -544,7 +544,7 @@ impl Hierarchy {
             let outer = self.definitions.get_mut(&outer_key).expect("the enclosing definition");
             let mut moved = Vec::new();
             for entry in outer.exposed.iter_mut().filter(|e| e.module == ilid) {
-                let Some(through) = inner.exposed.iter().find(|e| e.outward() == entry.item) else {
+                let Some(through) = inner.exposed.iter().find(|e| e.is_outward(&entry.item)) else {
                     continue;
                 };
                 let stored = through

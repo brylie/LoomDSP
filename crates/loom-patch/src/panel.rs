@@ -8,8 +8,10 @@
 //! item it shows ([`kinds`]), and a saved panel that does not match its
 //! items is put right by [`DesignedPanel::settle`], so a patch always opens.
 //!
-//! Numbers are wide here, so a number no panel can use is put right and is
-//! not a parse error. In a settled panel every number fits a `u8`.
+//! Numbers are wide here, so a whole number no panel can use is put right
+//! and is not a parse error. A place or a size that is no whole number of 64
+//! bits is one, and so is a kind that carries a value. In a settled panel
+//! every number fits a `u8`.
 
 use serde::de::{self, EnumAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -28,6 +30,10 @@ pub use settle::{PanelItem, PanelRepair};
 /// The largest panel an edit can make, in grid units each way. A panel only
 /// grows taller on load, when its items do not fit.
 pub const MAX_SIDE: u8 = 64;
+
+/// The most labels, and the most frames, a panel can have. A file that has
+/// more loses the rest, so reading it stays quick (panels.md, Saved format).
+pub const MOST_MARKS: usize = 256;
 
 /// The width a panel flows its widgets in, in grid units: four knobs
 /// (panels.md, Default panels, Layout).

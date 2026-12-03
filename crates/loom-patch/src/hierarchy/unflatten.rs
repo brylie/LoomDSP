@@ -263,7 +263,7 @@ impl Hierarchy {
             .filter(|exposed| {
                 let member = ModulePath::top(exposed.module);
                 if let Some(definition) = self.definition_at(&member) {
-                    return definition.exposed.iter().any(|e| e.outward() == exposed.item);
+                    return definition.exposed.iter().any(|e| e.is_outward(&exposed.item));
                 }
                 if let Some(slot) = self.slots.get(&member) {
                     return exposed.param().is_some_and(|param| slot.role.param(param).is_some());

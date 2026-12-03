@@ -1,9 +1,9 @@
 //! Puts a saved panel right, so it always matches what its surface exposes
 //! (`docs/design/panels.md`, Saved format).
 
-use super::grid::{self, Area, MOST_ROWS};
+use super::grid::{Area, Board, Clear, MOST_ROWS};
 use super::kinds::{FileKinds, ItemFacts, grows, kind_of, named_facts, surface_items};
-use super::{DesignedPanel, FLOW_WIDTH, MAX_SIDE, PanelFrame, PanelLabel, PanelWidget};
+use super::{DesignedPanel, FLOW_WIDTH, MAX_SIDE, MOST_MARKS, PanelFrame, PanelLabel, PanelWidget};
 use crate::{LoadWarning, Patch, SubPatch, reachable_keys};
 use loom_core::{Registry, WidgetKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,20 +23,27 @@ pub enum PanelRepair {
     Added(String),
     /// A widget was of a kind its item cannot have, and has its own.
     Kind(String),
-    /// A widget's size was not one it can have.
-    Size(String),
+    /// A widget's size was not one it can have: from, and to.
+    Size(String, (i64, i64), (i64, i64)),
     /// A widget was off the panel or on another, and moved to a free place.
     Moved(String),
     /// A widget's controller slot was not one, or was taken.
     Slot(String),
     /// A label was off the panel.
     Label(String),
-    /// A frame was off the panel or larger than it.
+    /// A frame was off the panel.
     Frame(String),
+    /// A frame was larger than a panel: from, and to.
+    FrameSize(String, (i64, i64), (i64, i64)),
     /// A frame with no size, or inside another, was removed.
     FrameGone(String),
-    /// The saved panel size was too large, or too small for what is on it.
-    PanelSize,
+    /// The panel had more labels than one can have: this many were removed.
+    LabelsCut(usize),
+    /// The panel had more frames than one can have: this many were removed.
+    FramesCut(usize),
+    /// The saved panel size was too large, or too small for what is on it:
+    /// from, and to.
+    PanelSize((i64, i64), (i64, i64)),
     /// The panel is taller than an edit can make it.
     Tall,
     /// There was no room for an item's widget at all.
@@ -45,18 +52,26 @@ pub enum PanelRepair {
 
 impl fmt::Display for PanelRepair {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let resized = |f: &mut fmt::Formatter<'_>, what: &str, (w, h): (i64, i64), to: (i64, i64)| {
+            write!(f, "{what} changed from {w} by {h} to {} by {}", to.0, to.1)
+        };
         match self {
             Self::Gone(name) => write!(f, "\"{name}\" is not exposed, so its widget was removed"),
             Self::Twice(name) => write!(f, "the second widget of \"{name}\" was removed"),
             Self::Added(name) => write!(f, "\"{name}\" was added"),
-            Self::Kind(name) => write!(f, "\"{name}\" has its own widget again"),
-            Self::Size(name) => write!(f, "the size of \"{name}\" changed"),
+            Self::Kind(name) => {
+                write!(f, "\"{name}\" was shown as a widget it cannot be, and was changed")
+            }
+            Self::Size(name, from, to) => resized(f, &format!("the size of \"{name}\""), *from, *to),
             Self::Moved(name) => write!(f, "\"{name}\" moved to a free place"),
             Self::Slot(name) => write!(f, "\"{name}\" lost its controller slot"),
             Self::Label(text) => write!(f, "the label \"{text}\" moved"),
-            Self::Frame(title) => write!(f, "the frame \"{title}\" changed"),
+            Self::Frame(title) => write!(f, "the frame \"{title}\" moved"),
+            Self::FrameSize(title, from, to) => resized(f, &format!("the size of the frame \"{title}\""), *from, *to),
             Self::FrameGone(title) => write!(f, "the frame \"{title}\" was removed"),
-            Self::PanelSize => write!(f, "its size changed"),
+            Self::LabelsCut(count) => write!(f, "{count} labels past the {MOST_MARKS} it can have were removed"),
+            Self::FramesCut(count) => write!(f, "{count} frames past the {MOST_MARKS} it can have were removed"),
+            Self::PanelSize(from, to) => resized(f, "its size", *from, *to),
             Self::Tall => write!(f, "it is taller than {MAX_SIDE} rows"),
             Self::NoRoom(name) => write!(f, "there was no room for \"{name}\""),
         }
@@ -72,28 +87,54 @@ impl DesignedPanel {
     /// widgets overlap. A widget in its place stays there; one that cannot
     /// goes to the nearest free place, and one that is new to the first free
     /// place.
+    ///
+    /// A file can hold any number of everything, and a sync settles again,
+    /// so the work is bounded: a [`Board`] finds places, and labels and
+    /// frames past [`MOST_MARKS`] go.
     pub fn settle(&mut self, items: &[PanelItem]) -> Vec<PanelRepair> {
+        self.settle_counted(items).0
+    }
+
+    /// [`DesignedPanel::settle`], with how many rows it read to find places.
+    fn settle_counted(&mut self, items: &[PanelItem]) -> (Vec<PanelRepair>, u64) {
         let mut repairs = Vec::new();
-        let facts: BTreeMap<&str, &ItemFacts> = items.iter().map(|(name, f)| (name.as_str(), f)).collect();
+        let facts = by_name(items);
+        self.cut_marks(&mut repairs);
         let shown = self.settle_widgets(&facts, &mut repairs);
         self.settle_labels(&mut repairs);
         self.settle_frames(&mut repairs);
         let side = i64::from(MAX_SIDE);
         let saved = self.size;
         self.size = (saved.0.clamp(0, side), saved.1.clamp(0, side));
-        self.settle_places(&shown, &mut repairs);
-        self.add_missing(items, &mut repairs);
+        let placing = self.settle_places(&shown, &mut repairs);
+        let adding = self.add_missing(items, &facts, &mut repairs);
         let (width, height) = self.extent(&facts);
         // A panel that was this tall already is as it was saved.
         if height > side && height > saved.1 {
             repairs.push(PanelRepair::Tall);
         }
         self.size = (self.size.0.max(width), self.size.1.max(height));
-        if self.size != saved && (self.size.0 < saved.0 || repairs.is_empty()) {
-            repairs.push(PanelRepair::PanelSize);
+        // A panel that grew for what was added or moved says that already.
+        let smaller = self.size.0 < saved.0 || self.size.1 < saved.1;
+        if self.size != saved && (smaller || repairs.is_empty()) {
+            repairs.push(PanelRepair::PanelSize(saved, self.size));
         }
         self.sort(&facts);
-        repairs
+        (repairs, placing + adding)
+    }
+
+    /// Keeps the first labels and frames of more than a panel can have.
+    fn cut_marks(&mut self, repairs: &mut Vec<PanelRepair>) {
+        let labels = self.labels.len().saturating_sub(MOST_MARKS);
+        if labels > 0 {
+            self.labels.truncate(MOST_MARKS);
+            repairs.push(PanelRepair::LabelsCut(labels));
+        }
+        let frames = self.frames.len().saturating_sub(MOST_MARKS);
+        if frames > 0 {
+            self.frames.truncate(MOST_MARKS);
+            repairs.push(PanelRepair::FramesCut(frames));
+        }
     }
 
     /// Keeps the first widget of each item there is, with a kind, a size,
@@ -122,8 +163,14 @@ impl DesignedPanel {
             };
             let size = settled_size(widget.size, &kind, facts);
             if size != widget.size {
+                let own = facts.size(&kind);
+                let own = (i64::from(own.0), i64::from(own.1));
+                let (from, to) = (widget.size.unwrap_or(own), size.unwrap_or(own));
                 widget.size = size;
-                repairs.push(PanelRepair::Size(name.clone()));
+                // A size that is the widget's own is only left out.
+                if from != to {
+                    repairs.push(PanelRepair::Size(name.clone(), from, to));
+                }
             }
             if widget.caption.as_ref().is_some_and(String::is_empty) {
                 widget.caption = None;
@@ -166,10 +213,12 @@ impl DesignedPanel {
                 frame.at.0.clamp(0, side - size.0),
                 frame.at.1.clamp(0, MOST_ROWS - size.1),
             );
-            if (at, size) != (frame.at, frame.size) {
-                (frame.at, frame.size) = (at, size);
+            if size != frame.size {
+                repairs.push(PanelRepair::FrameSize(title, frame.size, size));
+            } else if at != frame.at {
                 repairs.push(PanelRepair::Frame(title));
             }
+            (frame.at, frame.size) = (at, size);
             kept.push(frame);
         }
         // A frame inside another goes, whichever comes first in the file;
@@ -189,66 +238,85 @@ impl DesignedPanel {
 
     /// Moves every widget that is off the panel, or on one before it, to the
     /// nearest free place. On a full panel it keeps its place below, or goes
-    /// there.
-    fn settle_places(&mut self, sizes: &[(u8, u8)], repairs: &mut Vec<PanelRepair>) {
-        let mut taken: Vec<Area> = Vec::new();
+    /// there. Returns how many rows it read.
+    fn settle_places(&mut self, sizes: &[(u8, u8)], repairs: &mut Vec<PanelRepair>) -> u64 {
+        // Labels are in the way of a widget that looks for a place, and not
+        // of one that has one.
+        let mut board = Board::new(self.labels.iter().map(PanelLabel::area));
         let mut waiting = Vec::new();
         for (index, widget) in self.widgets.iter().enumerate() {
             let area = Area::new(widget.at, sizes[index]);
-            if on_panel(widget.at, sizes[index]) == widget.at && area.fits() && !taken.iter().any(|t| t.overlaps(&area))
-            {
-                taken.push(area);
+            if on_panel(widget.at, sizes[index]) == widget.at && area.fits() && board.is_free(&area) {
+                board.take(&area);
             } else {
                 waiting.push((index, area));
             }
         }
-        let mut dropped = Vec::new();
+        let mut dropped = BTreeSet::new();
         for (index, area) in waiting {
             let size = sizes[index];
             let widget = &mut self.widgets[index];
-            // Labels are in the way of a widget that looks for a place, and
-            // not of one that has one.
-            let mut obstacles = taken.clone();
-            obstacles.extend(self.labels.iter().map(PanelLabel::area));
-            let place = grid::nearest_free(size, widget.at, &obstacles)
-                .or_else(|| grid::nearest_free(size, widget.at, &taken))
-                .or_else(|| {
-                    let stays = on_panel(widget.at, size) == widget.at && !taken.iter().any(|t| t.overlaps(&area));
-                    stays.then_some(area)
-                })
-                .or_else(|| grid::below(size, &taken));
+            let place = board
+                .nearest_free(size, widget.at, Clear::OfAll)
+                .or_else(|| board.nearest_free(size, widget.at, Clear::OfWidgets))
+                .or_else(|| (on_panel(widget.at, size) == widget.at && board.is_free(&area)).then_some(area))
+                .or_else(|| board.below(size));
             match place {
                 Some(place) => {
                     if (place.x, place.y) != widget.at {
                         widget.at = (place.x, place.y);
                         repairs.push(PanelRepair::Moved(widget.bind.clone()));
                     }
-                    taken.push(place);
+                    board.take(&place);
                 }
-                None => dropped.push(index),
+                None => {
+                    dropped.insert(index);
+                }
             }
         }
-        for index in dropped.into_iter().rev() {
-            let gone = self.widgets.remove(index);
-            repairs.push(PanelRepair::NoRoom(gone.bind));
-        }
+        let mut index = 0;
+        self.widgets.retain(|widget| {
+            let stays = !dropped.contains(&index);
+            index += 1;
+            if !stays {
+                repairs.push(PanelRepair::NoRoom(widget.bind.clone()));
+            }
+            stays
+        });
+        board.rows_read
     }
 
-    /// Gives every item with no widget one, at the first free place.
-    fn add_missing(&mut self, items: &[PanelItem], repairs: &mut Vec<PanelRepair>) {
-        let facts: BTreeMap<&str, &ItemFacts> = items.iter().map(|(name, f)| (name.as_str(), f)).collect();
-        let mut taken = self.areas(&facts);
-        for (name, facts) in items {
-            if self.widget(name).is_some() || repairs.contains(&PanelRepair::NoRoom(name.clone())) {
-                continue;
-            }
+    /// Gives every item with no widget one, at the first free place. Returns
+    /// how many rows it read.
+    fn add_missing(
+        &mut self,
+        items: &[PanelItem],
+        facts: &BTreeMap<&str, &ItemFacts>,
+        repairs: &mut Vec<PanelRepair>,
+    ) -> u64 {
+        let mut board = self.board(facts);
+        let has: BTreeSet<&str> = self.widgets.iter().map(|w| w.bind.as_str()).collect();
+        let no_room: BTreeSet<String> = repairs
+            .iter()
+            .filter_map(|repair| match repair {
+                PanelRepair::NoRoom(name) => Some(name.clone()),
+                _ => None,
+            })
+            .collect();
+        let mut done = BTreeSet::new();
+        let missing: Vec<&PanelItem> = items
+            .iter()
+            .filter(|(name, _)| !has.contains(name.as_str()) && !no_room.contains(name) && done.insert(name))
+            .collect();
+        for (name, _) in missing {
+            let facts = facts[name.as_str()];
             let size = facts.size(&facts.own);
-            let place = self.place_for(size, &taken).or_else(|| grid::below(size, &taken));
+            let place = self.place_for(size, &mut board).or_else(|| board.below(size));
             let Some(place) = place else {
                 repairs.push(PanelRepair::NoRoom(name.clone()));
                 continue;
             };
-            taken.push(place);
+            board.take(&place);
             self.widgets.push(PanelWidget {
                 kind: kind_of(&facts.own),
                 at: (place.x, place.y),
@@ -259,24 +327,35 @@ impl DesignedPanel {
             });
             repairs.push(PanelRepair::Added(name.clone()));
         }
+        board.rows_read
     }
 
-    /// The first free place for a widget `size` large, in reading order in
-    /// the panel's width (at least [`FLOW_WIDTH`]) and then in any column.
-    /// It is never inside a frame, because a new widget belongs to no group
-    /// until the player puts it in one. `None` when the panel is full.
-    fn place_for(&self, size: (u8, u8), widgets: &[Area]) -> Option<Area> {
-        let mut taken = widgets.to_vec();
-        taken.extend(self.labels.iter().map(PanelLabel::area));
-        taken.extend(self.frames.iter().map(PanelFrame::area));
+    /// What is on the panel, for a widget that looks for a place.
+    fn board(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Board {
+        let labels = self.labels.iter().map(PanelLabel::area);
+        let mut board = Board::new(labels.chain(self.frames.iter().map(PanelFrame::area)));
+        for area in self.areas(facts) {
+            board.take(&area);
+        }
+        board
+    }
+
+    /// The first free place for a widget `size` large: in reading order in
+    /// the panel's width (at least [`FLOW_WIDTH`]), then in any column, clear
+    /// of labels and frames, because a new widget belongs to no group until
+    /// the player puts it in one. With no such place left, the first one
+    /// clear of widgets. `None` when the panel is full.
+    fn place_for(&self, size: (u8, u8), board: &mut Board) -> Option<Area> {
         let width = self.size.0.max(i64::from(FLOW_WIDTH));
-        grid::first_free(size, width, &taken).or_else(|| grid::first_free(size, width, widgets))
+        board
+            .first_free(size, width, Clear::OfAll)
+            .or_else(|| board.first_free(size, width, Clear::OfWidgets))
     }
 
     /// True when there is a place for one more item.
     pub fn has_room(&self, items: &[PanelItem], new: &ItemFacts) -> bool {
-        let facts: BTreeMap<&str, &ItemFacts> = items.iter().map(|(name, f)| (name.as_str(), f)).collect();
-        self.place_for(new.size(&new.own), &self.areas(&facts)).is_some()
+        let mut board = self.board(&by_name(items));
+        self.place_for(new.size(&new.own), &mut board).is_some()
     }
 
     /// The rectangle of every widget.
@@ -309,6 +388,16 @@ impl PanelWidget {
         let narrow = |n: i64, least: u8| u8::try_from(n).unwrap_or(least);
         self.size.map_or(own, |(w, h)| (narrow(w, own.0), narrow(h, own.1)))
     }
+}
+
+/// The facts of each item, by its name. Of two items with one name, the
+/// first has it.
+pub(super) fn by_name(items: &[PanelItem]) -> BTreeMap<&str, &ItemFacts> {
+    let mut facts = BTreeMap::new();
+    for (name, item) in items {
+        facts.entry(name.as_str()).or_insert(item);
+    }
+    facts
 }
 
 /// The saved size a widget can have: none for one that cannot grow, and none
@@ -346,9 +435,19 @@ impl Patch {
             .filter(|(_, d)| d.panel.is_some())
             .map(|(key, _)| key.clone())
             .collect();
+        // Settling never changes what a saved kind is shown as, so every
+        // surface is read before any is settled.
+        let kinds = FileKinds::new(registry, &self.subpatches);
+        let items: Vec<(String, Vec<PanelItem>)> = keys
+            .into_iter()
+            .filter_map(|key| {
+                let definition = self.subpatches.get(&key)?;
+                let items = named_facts(&kinds, &&definition.modules[..], &surface_items(definition));
+                Some((key, items))
+            })
+            .collect();
         let mut notes = Vec::new();
-        for key in keys {
-            let items = self.item_facts(registry, &key);
+        for (key, items) in items {
             let Some(definition) = self.subpatches.get_mut(&key) else {
                 continue;
             };
@@ -357,10 +456,7 @@ impl Patch {
             notes.extend(note(Some(name), repairs));
         }
         if let Some(mut panel) = self.panel.take() {
-            let kinds = FileKinds {
-                registry,
-                table: &self.subpatches,
-            };
+            let kinds = FileKinds::new(registry, &self.subpatches);
             let repairs = panel.settle(&named_facts(&kinds, &&self.modules[..], &self.exposed));
             self.panel = Some(panel);
             notes.extend(note(None, repairs));
@@ -381,10 +477,7 @@ impl SubPatch {
         }
         patch.settle_panels(registry);
         if let Some(mut panel) = self.panel.take() {
-            let kinds = FileKinds {
-                registry,
-                table: &patch.subpatches,
-            };
+            let kinds = FileKinds::new(registry, &patch.subpatches);
             panel.settle(&named_facts(&kinds, &&self.modules[..], &surface_items(self)));
             self.panel = Some(panel);
         }

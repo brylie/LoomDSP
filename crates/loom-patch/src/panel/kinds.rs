@@ -7,12 +7,14 @@
 //! what lies behind an item ([`ItemKinds`]), so the two cannot come to
 //! different answers.
 
-use super::PanelKind;
+use super::{DesignedPanel, PanelKind};
 use crate::hierarchy::MEMBER_LID;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
 use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, Registry, WidgetKind};
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 
 /// How deep a chain of exposures is followed. A patch that plays is never
 /// deeper, and a file that contains itself ends here.
@@ -239,12 +241,75 @@ pub(crate) fn surface_items(definition: &SubPatch) -> Vec<Exposed> {
     member.into_iter().chain(definition.exposed.iter().cloned()).collect()
 }
 
+/// A surface's entries and widgets, to find one by what it stands for or by
+/// its name.
+pub(crate) struct SurfaceIndex<'a> {
+    entries: HashMap<(ItemKind, &'a str), &'a Exposed>,
+    shown: HashMap<&'a str, PanelKind>,
+}
+
+impl<'a> SurfaceIndex<'a> {
+    /// The surface that exposes `exposed`, with the designed panel `panel`.
+    fn new(exposed: &'a [Exposed], panel: Option<&'a DesignedPanel>) -> Self {
+        let mut index = Self {
+            entries: HashMap::new(),
+            shown: HashMap::new(),
+        };
+        for entry in exposed {
+            index.entries.entry((entry.item.kind, &entry.name)).or_insert(entry);
+        }
+        for widget in panel.into_iter().flat_map(|panel| &panel.widgets) {
+            index.shown.entry(&widget.bind).or_insert(widget.kind);
+        }
+        index
+    }
+
+    /// The entry that `item` names from outside.
+    pub fn entry(&self, item: &ItemRef) -> Option<&'a Exposed> {
+        self.entries.get(&(item.kind, item.name.as_str())).copied()
+    }
+
+    /// The kind the panel shows the entry `name` as.
+    pub fn shown(&self, name: &str) -> Option<PanelKind> {
+        self.shown.get(name).copied()
+    }
+}
+
+/// The index of each surface that was asked for, by its definition's key.
+/// Built once for a pass over a whole patch, because a patch can have a
+/// surface with thousands of items on another with thousands.
+#[derive(Default)]
+pub(crate) struct Indexes<'a>(RefCell<HashMap<&'a str, Rc<SurfaceIndex<'a>>>>);
+
+impl<'a> Indexes<'a> {
+    /// The index of the definition called `key`.
+    pub fn of(&self, key: &'a str, exposed: &'a [Exposed], panel: Option<&'a DesignedPanel>) -> Rc<SurfaceIndex<'a>> {
+        let mut made = self.0.borrow_mut();
+        let index = made
+            .entry(key)
+            .or_insert_with(|| Rc::new(SurfaceIndex::new(exposed, panel)));
+        Rc::clone(index)
+    }
+}
+
 /// A patch file, as [`ItemKinds`].
 pub(crate) struct FileKinds<'a> {
     /// The modules it can hold.
-    pub registry: &'a Registry,
+    registry: &'a Registry,
     /// Its definitions.
-    pub table: &'a BTreeMap<String, SubPatch>,
+    table: &'a BTreeMap<String, SubPatch>,
+    indexes: Indexes<'a>,
+}
+
+impl<'a> FileKinds<'a> {
+    /// The file that holds the definitions `table`.
+    pub fn new(registry: &'a Registry, table: &'a BTreeMap<String, SubPatch>) -> Self {
+        Self {
+            registry,
+            table,
+            indexes: Indexes::default(),
+        }
+    }
 }
 
 impl<'a> ItemKinds for FileKinds<'a> {
@@ -261,14 +326,17 @@ impl<'a> ItemKinds for FileKinds<'a> {
         let Some(module) = level.iter().find(|m| m.id == exposed.module) else {
             return Behind::Nothing;
         };
-        if let Some(definition) = module.subpatch.as_ref().and_then(|key| self.table.get(key)) {
-            let entry = surface_items(definition)
-                .into_iter()
-                .find(|e| e.outward() == exposed.item);
-            return match entry {
+        let key = module.subpatch.as_deref();
+        if let Some((key, definition)) = key.and_then(|key| self.table.get_key_value(key)) {
+            let index = self.indexes.of(key, &definition.exposed, definition.panel.as_ref());
+            let member = || {
+                let entry = member_entry(definition.members.len());
+                (definition.mode == Mode::Select && entry.is_outward(&exposed.item)).then_some(entry)
+            };
+            return match member().or_else(|| index.entry(&exposed.item).cloned()) {
                 Some(entry) => {
-                    let shown = definition.panel.as_ref().and_then(|p| p.widget(&entry.name));
-                    Behind::Surface(&definition.modules, entry, shown.map(|w| w.kind))
+                    let shown = index.shown(&entry.name);
+                    Behind::Surface(&definition.modules, entry, shown)
                 }
                 None => Behind::Nothing,
             };
@@ -286,10 +354,7 @@ impl Patch {
         let Some(definition) = self.subpatches.get(key) else {
             return Vec::new();
         };
-        let kinds = FileKinds {
-            registry,
-            table: &self.subpatches,
-        };
+        let kinds = FileKinds::new(registry, &self.subpatches);
         named_facts(&kinds, &&definition.modules[..], &surface_items(definition))
     }
 }

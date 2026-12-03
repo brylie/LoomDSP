@@ -128,9 +128,9 @@ fn kinds_and_sizes_are_put_right() {
         settle(&mut patch),
         [
             PanelRepair::Kind("A".into()),
-            PanelRepair::Size("A".into()),
+            PanelRepair::Size("A".into(), (9, 9), (3, 3)),
             PanelRepair::Kind("B".into()),
-            PanelRepair::Size("S".into()),
+            PanelRepair::Size("S".into(), (2, 30), (9, 30)),
         ]
     );
     assert_eq!(panel(&patch).widgets[0].kind, crate::PanelKind::Knob);
@@ -192,7 +192,12 @@ fn frames_are_put_right() {
     let gone = |title: &str| PanelRepair::FrameGone(title.into());
     assert_eq!(
         settle(&mut patch),
-        [gone("Flat"), PanelRepair::Frame("Wide".into()), gone("In"), gone("Two")]
+        [
+            gone("Flat"),
+            PanelRepair::FrameSize("Wide".into(), (900, 2), (64, 2)),
+            gone("In"),
+            gone("Two"),
+        ]
     );
     let titles: Vec<_> = panel(&patch).frames.iter().filter_map(|f| f.title.as_deref()).collect();
     assert_eq!(titles, ["Out", "One", "Wide"]);
@@ -232,10 +237,10 @@ fn the_size_holds_everything() {
         &[knob("A")],
         r#"Panel(widgets: [Widget(kind: Knob, at: (2, 1), bind: "A")])"#,
     );
-    assert_eq!(settle(&mut patch), [PanelRepair::PanelSize]);
+    assert_eq!(settle(&mut patch), [PanelRepair::PanelSize((0, 0), (5, 4))]);
     assert_eq!(panel(&patch).size, (5, 4));
     let mut patch = file(&[], "Panel(size: (300, 20))");
-    assert_eq!(settle(&mut patch), [PanelRepair::PanelSize]);
+    assert_eq!(settle(&mut patch), [PanelRepair::PanelSize((300, 20), (64, 20))]);
     assert_eq!(panel(&patch).size, (64, 20));
 }
 
@@ -297,4 +302,116 @@ fn the_front_panel_settles_too() {
         }]
     );
     assert!(patch.settle_panels(&loom_modules::registry()).is_empty());
+}
+
+/// The words of a size repair say what it was and what it is now.
+#[test]
+fn a_size_repair_says_what_changed() {
+    let mut patch = file(
+        &[knob("A")],
+        r#"Panel(size: (300, 20), widgets: [Widget(kind: Knob, bind: "A", size: Some((5, 5)))], frames: [
+            Frame(at: (0, 4), size: (80, 2), title: Some("Wide")),
+            Frame(at: (70, 8), size: (4, 2), title: Some("Off")),
+        ])"#,
+    );
+    let said: Vec<String> = settle(&mut patch).iter().map(ToString::to_string).collect();
+    assert_eq!(
+        said,
+        [
+            "the size of \"A\" changed from 5 by 5 to 3 by 3",
+            "the size of the frame \"Wide\" changed from 80 by 2 to 64 by 2",
+            "the frame \"Off\" moved",
+            "its size changed from 300 by 20 to 64 by 20",
+        ]
+    );
+}
+
+/// A panel that is only shorter than the file says has a note of it, beside
+/// what else was put right.
+#[test]
+fn a_shorter_panel_is_said_beside_the_rest() {
+    let mut patch = file(
+        &[knob("A")],
+        r#"Panel(size: (64, 200), widgets: [Widget(kind: Knob, bind: "A"), Widget(kind: Knob, bind: "Lost")])"#,
+    );
+    assert_eq!(
+        settle(&mut patch),
+        [
+            PanelRepair::Gone("Lost".into()),
+            PanelRepair::PanelSize((64, 200), (64, 64)),
+        ]
+    );
+}
+
+/// `count` lights, and an item for each.
+fn lights(count: usize) -> Vec<PanelItem> {
+    let patch = file(&[("L", "loom.env.envelope@1", ItemRef::display("level"))], "Panel()");
+    let light = patch.item_facts(&loom_modules::registry(), "voice")[0].1;
+    (0..count).map(|index| (format!("L{index}"), light)).collect()
+}
+
+/// Any number of items costs little: past the last row a panel can have, an
+/// item is refused without a search. A second settle, on a panel that is as
+/// tall as one can be, reads less than one search of it per widget.
+#[test]
+fn many_items_take_a_bounded_search() {
+    let items = lights(5_000);
+    let mut panel = DesignedPanel::default();
+    let (repairs, read) = panel.settle_counted(&items);
+    let refused = |r: &PanelRepair| matches!(r, PanelRepair::NoRoom(_));
+    assert_eq!(
+        panel.widgets.len() + repairs.iter().filter(|r| refused(r)).count(),
+        5_000
+    );
+    assert!(panel.widgets.len() > 2_600, "{}", panel.widgets.len());
+    let bound = 2_000_000;
+    assert!(read < bound, "{read}");
+    let (_, again) = panel.settle_counted(&items);
+    assert!(again < 20_000, "{again}");
+    let (_, more) = DesignedPanel::default().settle_counted(&lights(50_000));
+    assert!(more < read + 1_000, "ten times the items reads no more: {more}");
+}
+
+/// A panel keeps the first labels and frames of a file that has too many,
+/// and the note counts the rest.
+#[test]
+fn too_many_labels_and_frames_are_cut() {
+    let mut panel = DesignedPanel::default();
+    for index in 0..10_000 {
+        let (x, y) = (index % 60, index % 250);
+        panel.labels.push(PanelLabel {
+            at: (x, y),
+            text: format!("{index}"),
+        });
+        panel.frames.push(PanelFrame {
+            at: (x, y),
+            size: (2, 1 + index % 3),
+            title: None,
+        });
+    }
+    let repairs = panel.settle(&[]);
+    assert!(repairs.contains(&PanelRepair::LabelsCut(10_000 - MOST_MARKS)));
+    assert!(repairs.contains(&PanelRepair::FramesCut(10_000 - MOST_MARKS)));
+    assert_eq!(panel.labels.len(), MOST_MARKS);
+    assert!(panel.frames.len() <= MOST_MARKS);
+    assert_eq!(
+        repairs[0].to_string(),
+        "9744 labels past the 256 it can have were removed"
+    );
+    assert!(panel.settle(&[]).is_empty());
+}
+
+/// Of two items with one name, the first decides, and settling is stable.
+#[test]
+fn of_two_items_with_one_name_the_first_counts() {
+    let patch = file(
+        &[knob("A"), ("B", "loom.display.scope@1", ItemRef::output("out"))],
+        "Panel()",
+    );
+    let mut items = patch.item_facts(&loom_modules::registry(), "voice");
+    items[1].0 = "A".to_string();
+    let mut panel = DesignedPanel::default();
+    assert_eq!(panel.settle(&items), [PanelRepair::Added("A".into())]);
+    assert_eq!(panel.widgets[0].kind, crate::PanelKind::Knob);
+    assert!(panel.settle(&items).is_empty());
 }

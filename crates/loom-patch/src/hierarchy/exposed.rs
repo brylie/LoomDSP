@@ -215,7 +215,7 @@ impl Hierarchy {
             let Some(definition) = self.definition_at(&path) else {
                 return Some((self.ids.get(&path)?, exposed.item.clone()));
             };
-            exposed = definition.exposed.iter().find(|e| e.outward() == exposed.item)?;
+            exposed = definition.exposed.iter().find(|e| e.is_outward(&exposed.item))?;
         }
     }
 

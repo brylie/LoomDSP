@@ -36,6 +36,11 @@ impl Exposed {
             name: self.name.clone(),
         }
     }
+
+    /// True when [`Exposed::outward`] is `item`.
+    pub fn is_outward(&self, item: &ItemRef) -> bool {
+        self.item.kind == item.kind && self.name == item.name
+    }
 }
 
 /// What kind of thing an exposed item stands for.
