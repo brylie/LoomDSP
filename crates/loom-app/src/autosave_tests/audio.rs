@@ -409,6 +409,21 @@ fn a_save_that_leaves_audio_behind_deletes_nothing() {
     app.run_files.finish();
 }
 
+/// What autosave says never replaces a Save's warning of audio it left behind.
+#[test]
+fn an_autosave_note_comes_after_a_save_s_warning() {
+    let tmp = TempDir::new("recover-note");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    let saved = "saved Song.ron. Song.audio/a.wav was not copied: it is larger than 512 MB";
+    app.alerts.warn(saved);
+    app.autosave_report(recovery::Report::Note(
+        "Autosave could not copy Song.audio/a.wav.".to_string(),
+    ));
+    let both = format!("{saved}. Autosave could not copy Song.audio/a.wav.");
+    assert_eq!(app.alerts.status(), both);
+    app.run_files.finish();
+}
+
 /// Audio of a restored copy is in the new copy once, however early that was
 /// written, and an edit with no room for more keeps it.
 #[test]
@@ -460,12 +475,12 @@ fn a_copy_without_room_for_audio_says_so_once() {
     keep(&mut app);
     assert!(dir.join("patch.ron").is_file());
     let line = "Autosave could not write all of the audio. Save to keep it.";
-    assert_eq!(app.alerts.status(), line);
+    assert!(app.alerts.status().ends_with(line), "{}", app.alerts.status());
     app.alerts.say("");
     app.session.controller.add_module("loom.filter.svf").unwrap();
     app.commit();
     keep(&mut app);
-    assert_ne!(app.alerts.status(), line);
+    assert!(!app.alerts.status().contains(line), "{}", app.alerts.status());
 }
 
 /// The folder of a session is never deleted as a whole: a file the player put

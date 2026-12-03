@@ -1228,7 +1228,8 @@ impl App {
                 self.alerts.clear(alerts::Cause::Autosave);
                 self.alerts.say(recovery::AUTOSAVE_WORKS);
             }
-            recovery::Report::Note(line) => self.alerts.warn(line),
+            // After what a Save said at the same moment: that may be a warning.
+            recovery::Report::Note(line) => self.alerts.warn_after(&line),
         }
     }
 
