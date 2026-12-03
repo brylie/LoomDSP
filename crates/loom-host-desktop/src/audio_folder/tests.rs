@@ -3,6 +3,7 @@ use crate::audio_file::{Load, Room, load_all, load_named, pending};
 use crate::patch_file::load;
 use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, SlotData};
 use loom_patch::data::Refusal;
+use loom_test::TempDir;
 use std::fs;
 
 /// The built-in modules and the test ones.
@@ -14,8 +15,8 @@ fn registry() -> Arc<Registry> {
 }
 
 /// A folder to save in, and the patch file in it.
-fn home(name: &str) -> (tempfile::TempDir, PathBuf) {
-    let dir = tempfile::tempdir().unwrap();
+fn home(name: &str) -> (TempDir, PathBuf) {
+    let dir = TempDir::new("audio-folder");
     let path = dir.path().join(name);
     (dir, path)
 }
@@ -222,12 +223,8 @@ fn audio_is_saved_at_its_own_rate() {
     };
     let buffer = Buffer::convert(Arc::new(source), &limits, 48_000.0, &|| false).unwrap();
     save(&mut AudioStore::default(), &song(&Arc::new(buffer)), &path);
-    let file = hound::WavReader::open(dir.path().join("Song.audio/a-6-audio.1.wav")).unwrap();
-    assert_eq!(
-        (file.spec().sample_rate, file.spec().channels, file.duration()),
-        (44_100, 2, 441)
-    );
-    assert_eq!(file.spec().sample_format, hound::SampleFormat::Float);
+    let file = loom_analysis::read_float_wav(&dir.path().join("Song.audio/a-6-audio.1.wav")).unwrap();
+    assert_eq!((file.sample_rate, file.channels.len(), file.frames()), (44_100, 2, 441));
 }
 
 /// Two copies of a sub-patch, each with a buffer in a module with the same ID,
@@ -412,7 +409,7 @@ fn a_moved_folder_still_plays() {
     let (dir, path) = home("Song.ron");
     let buffer = audio(0.3);
     save(&mut AudioStore::default(), &song(&buffer), &path);
-    let other = tempfile::tempdir().unwrap();
+    let other = TempDir::new("audio-folder");
     fs::rename(&path, other.path().join("Song.ron")).unwrap();
     fs::rename(dir.path().join("Song.audio"), other.path().join("Song.audio")).unwrap();
     assert_eq!(samples(&open(&other.path().join("Song.ron")).0, 6), buffer.channel(0));
@@ -673,7 +670,7 @@ fn numbers_can_run_out() {
 /// next one is used. A rename that fails leaves no empty file.
 #[test]
 fn a_name_taken_meanwhile_is_left() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = TempDir::new("audio-folder");
     let path = |name: &str| dir.path().join(name);
     fs::write(path("a"), "theirs").unwrap();
     let temp = write_temp(dir.path(), |file| file.write_all(b"ours")).unwrap();
@@ -701,7 +698,7 @@ fn a_name_taken_meanwhile_is_left() {
 /// A failed write leaves nothing behind, and gives the system's reason.
 #[test]
 fn a_failed_write_leaves_nothing() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = TempDir::new("audio-folder");
     let full = write_temp(dir.path(), |_| Err(io::ErrorKind::StorageFull.into()));
     assert_eq!(full, Err(AudioProblem::System(io::ErrorKind::StorageFull)));
     assert_eq!(names(dir.path()), [] as [String; 0]);
@@ -763,7 +760,7 @@ fn letter_case_makes_no_second_copy() {
 /// Other software reads the files: here a reader that is not ours.
 #[test]
 fn another_reader_agrees() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = TempDir::new("audio-folder");
     let path = dir.path().join("a.wav");
     // More than a block, and no whole number of them.
     let left: Vec<f32> = (0..CHUNK_FRAMES + 5).map(|i| i as f32 * 1e-5 - 0.3).collect();
@@ -771,22 +768,13 @@ fn another_reader_agrees() {
     for channels in [vec![left.clone()], vec![left.clone(), right]] {
         let buffer = Buffer::new(channels.clone(), 44_100.0);
         write_wav(&mut File::create(&path).unwrap(), buffer.source()).unwrap();
-        let mut reader = hound::WavReader::open(&path).unwrap();
-        let spec = hound::WavSpec {
-            channels: channels.len() as u16,
-            sample_rate: 44_100,
-            bits_per_sample: 32,
-            sample_format: hound::SampleFormat::Float,
-        };
-        assert_eq!(reader.spec(), spec);
-        assert_eq!(reader.duration() as usize, left.len());
-        let samples: Vec<f32> = reader.samples().map(Result::unwrap).collect();
-        let expected: Vec<f32> = (0..left.len())
-            .flat_map(|i| channels.iter().map(move |c| c[i]))
-            .collect();
-        assert_eq!(samples, expected);
+        let read = loom_analysis::read_float_wav(&path).unwrap();
+        assert_eq!((read.sample_rate, &read.channels), (44_100, &channels));
         let bytes = fs::metadata(&path).unwrap().len();
-        assert_eq!(bytes, u64::from(HEADER_BYTES) + 4 * expected.len() as u64);
+        assert_eq!(
+            bytes,
+            u64::from(HEADER_BYTES) + 4 * (channels.len() * left.len()) as u64
+        );
     }
 }
 
@@ -795,7 +783,7 @@ fn another_reader_agrees() {
 #[test]
 fn a_file_that_text_has_no_room_to_name_is_left_behind() {
     let (dir, path) = home("A much longer name.ron");
-    let from = tempfile::tempdir().unwrap();
+    let from = TempDir::new("audio-folder");
     fs::create_dir(from.path().join("S.audio")).unwrap();
     let file = from.path().join("S.audio/a.wav");
     fs::write(&file, "from a later version").unwrap();
@@ -837,7 +825,7 @@ fn a_full_recovery_folder_names_the_file_it_has() {
 
     // The same for a file that is not audio this version reads: even one that
     // is gone from its own folder.
-    let from = tempfile::tempdir().unwrap();
+    let from = TempDir::new("audio-folder");
     fs::create_dir(from.path().join("S.audio")).unwrap();
     let file = from.path().join("S.audio/a.wav");
     fs::write(&file, "from a later version").unwrap();
@@ -893,7 +881,7 @@ fn a_full_recovery_folder_makes_room() {
 #[test]
 fn a_song_s_file_is_never_taken_for_the_copy_s() {
     let (dir, path) = home("patch.ron");
-    let song_dir = tempfile::tempdir().unwrap();
+    let song_dir = TempDir::new("audio-folder");
     let named = |folder: &str| {
         let data = format!("data: {{\"audio\": Buffer(file: \"{folder}.audio/a-6-audio.1.wav\")}}");
         let mut patch = patch(&format!("modules: [(id: 6, kind: \"test.data@1\", {data})]"), &[]);

@@ -22,17 +22,11 @@ fn boot(dir: &Path, patch: Option<PathBuf>, choice: Choice) -> App {
 /// A WAV file of 100 ms.
 fn kick(dir: &Path) -> PathBuf {
     let path = dir.join("kick.wav");
-    let spec = hound::WavSpec {
-        channels: 1,
+    let audio = loom_analysis::Audio {
         sample_rate: 48_000,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
+        channels: vec![vec![0.25; 4800]],
     };
-    let mut wav = hound::WavWriter::create(&path, spec).unwrap();
-    for _ in 0..4800 {
-        wav.write_sample(0.25_f32).unwrap();
-    }
-    wav.finalize().unwrap();
+    loom_analysis::write_wav(&path, &audio).unwrap();
     path
 }
 

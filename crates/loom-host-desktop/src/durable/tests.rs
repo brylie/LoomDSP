@@ -3,7 +3,7 @@ use super::*;
 /// A disk that cannot be asked is no failed write, and a full one is.
 #[test]
 fn only_a_real_failure_counts() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = loom_test::TempDir::new("durable");
     let file = File::create(dir.path().join("a")).unwrap();
     sync(&file).unwrap();
     sync_folder(dir.path());

@@ -1,4 +1,5 @@
 use super::*;
+use loom_test::TempDir;
 use std::fs;
 
 /// A slot with these limits.
@@ -24,24 +25,16 @@ fn load_for(limits: BufferSpec, sample_rate: f32) -> Load<'static> {
 
 /// Writes a 32-bit float file.
 fn write(path: &Path, rate: u32, channels: &[Vec<f32>]) {
-    let spec = hound::WavSpec {
-        channels: channels.len() as u16,
+    let audio = loom_analysis::Audio {
         sample_rate: rate,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
+        channels: channels.to_vec(),
     };
-    let mut wav = hound::WavWriter::create(path, spec).unwrap();
-    for frame in 0..channels[0].len() {
-        for channel in channels {
-            wav.write_sample(channel[frame]).unwrap();
-        }
-    }
-    wav.finalize().unwrap();
+    loom_analysis::write_wav(path, &audio).unwrap();
 }
 
 /// A folder with one file `k.wav` in it.
-fn file(rate: u32, channels: &[Vec<f32>]) -> (tempfile::TempDir, PathBuf) {
-    let dir = tempfile::tempdir().unwrap();
+fn file(rate: u32, channels: &[Vec<f32>]) -> (TempDir, PathBuf) {
+    let dir = TempDir::new("audio-file");
     let path = dir.path().join("k.wav");
     write(&path, rate, channels);
     (dir, path)
@@ -249,7 +242,7 @@ fn named(base: &Path, file: &str) -> AudioFile {
 /// through a link, and never from something that is no file.
 #[test]
 fn a_named_file_stays_in_its_folder() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = TempDir::new("audio-file");
     let base = dir.path();
     fs::create_dir(base.join("Song.audio")).unwrap();
     write(&base.join("Song.audio/a.wav"), 48_000, &[vec![0.5; 4]]);

@@ -15,17 +15,11 @@ use std::time::Instant;
 
 /// Writes a WAV file with one value in every sample.
 fn write_wav(path: &Path, channels: u16, rate: u32, frames: usize, value: f32) {
-    let spec = hound::WavSpec {
-        channels,
+    let audio = loom_analysis::Audio {
         sample_rate: rate,
-        bits_per_sample: 32,
-        sample_format: hound::SampleFormat::Float,
+        channels: vec![vec![value; frames]; usize::from(channels)],
     };
-    let mut wav = hound::WavWriter::create(path, spec).unwrap();
-    for _ in 0..frames * usize::from(channels) {
-        wav.write_sample(value).unwrap();
-    }
-    wav.finalize().unwrap();
+    loom_analysis::write_wav(path, &audio).unwrap();
 }
 
 /// A stereo file of 1.2 s at the engine's rate.
