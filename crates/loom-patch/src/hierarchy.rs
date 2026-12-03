@@ -38,6 +38,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 mod modes;
 pub use modes::{MEMBER_LID, PlayingMember};
+mod arrange;
+pub use arrange::RemovedParts;
 pub mod behind;
 mod collapse;
 mod exposed;

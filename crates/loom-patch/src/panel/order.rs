@@ -15,7 +15,7 @@ use std::ops::Range;
 /// One thing on a panel, by its number in the panel's list. Where two start
 /// at one place, a frame comes first, then a label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Part {
+pub(super) enum Part {
     /// A frame.
     Frame(usize),
     /// A label.
@@ -76,7 +76,7 @@ impl DesignedPanel {
     }
 
     /// The rectangle of `part`, with its widgets at `widgets`.
-    fn part_area(&self, part: Part, widgets: &[Area]) -> Area {
+    pub(super) fn part_area(&self, part: Part, widgets: &[Area]) -> Area {
         match part {
             Part::Frame(index) => self.frames[index].area(),
             Part::Label(index) => self.labels[index].area(),
@@ -96,7 +96,7 @@ impl DesignedPanel {
 
     /// Everything on the panel in reading order, each frame right before
     /// what it holds, with its widgets at `widgets`.
-    fn read_order(&self, widgets: &[Area]) -> Vec<Part> {
+    pub(super) fn read_order(&self, widgets: &[Area]) -> Vec<Part> {
         let mut held: Vec<Vec<Part>> = vec![Vec::new(); self.frames.len()];
         let mut parts: Vec<Part> = (0..self.frames.len()).map(Part::Frame).collect();
         let labels = (0..self.labels.len()).map(Part::Label);
@@ -129,7 +129,7 @@ impl DesignedPanel {
 
     /// The rectangle of every widget, one for each in turn. A widget with no
     /// item, which a settled panel never has, is one unit large.
-    fn placed(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
+    pub(super) fn placed(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
         let size = |w: &PanelWidget| facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
         self.widgets.iter().map(|w| Area::new(w.at, size(w))).collect()
     }

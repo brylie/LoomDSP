@@ -62,10 +62,10 @@ impl Area {
 }
 
 /// The rows of a panel, one bit for each column: set where something is.
-type Rows = [u64; MOST_ROWS as usize];
+pub(super) type Rows = [u64; MOST_ROWS as usize];
 
 /// Marks `area` as taken.
-fn fill(rows: &mut Rows, area: &Area) {
+pub(super) fn fill(rows: &mut Rows, area: &Area) {
     let side = i64::from(MAX_SIDE);
     let (left, right) = (area.x.clamp(0, side), area.right().clamp(0, side));
     if left >= right {
@@ -79,7 +79,7 @@ fn fill(rows: &mut Rows, area: &Area) {
 }
 
 /// The columns where `w` columns in a row start, of the columns `free`.
-fn starts(free: u64, w: i64) -> u64 {
+pub(super) fn starts(free: u64, w: i64) -> u64 {
     let (mut starts, mut have) = (free, 1);
     while have < w {
         let step = have.min(w - have);

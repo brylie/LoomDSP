@@ -123,18 +123,15 @@ fn surface_widget(
 /// reader.
 pub const NOTHING_EXPOSED: &str = "Nothing exposed";
 
-/// The size of a surface with nothing on it, and the least of any.
-const LEAST: (u8, u8) = (10, 2);
-
 /// A surface with nothing on it: the tile says so.
 fn empty_surface() -> PanelView {
     PanelView {
-        width: LEAST.0,
-        height: LEAST.1,
+        width: LEAST_PANEL.0,
+        height: LEAST_PANEL.1,
         labels: vec![LabelView {
             x: 0,
             y: 0,
-            width: LEAST.0,
+            width: LEAST_PANEL.0,
             text: NOTHING_EXPOSED.to_string(),
             before: 0,
             frames_before: 0,
@@ -198,8 +195,8 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         })
         .collect();
     PanelView {
-        width: unit(panel.size.0).max(LEAST.0),
-        height: unit(panel.size.1).max(LEAST.1),
+        width: unit(panel.size.0).max(LEAST_PANEL.0),
+        height: unit(panel.size.1).max(LEAST_PANEL.1),
         widgets,
         labels,
         frames,
@@ -208,9 +205,9 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
 }
 
 /// Places `widgets` on the panel grid in order, left to right, wrapping at
-/// [`FLOW_WIDTH`] units; each row is as tall as its tallest widget, and the
-/// panel is as wide as its widest row, at least as wide as an empty surface
-/// (panels.md, Default panels, Layout).
+/// [`loom_patch::FLOW_WIDTH`] units ([`flow_places`]); each row is as tall as
+/// its tallest widget, and the panel is as wide as its widest row, at least
+/// as wide as an empty surface (panels.md, Default panels, Layout).
 ///
 /// A surface that would be taller than a tile can be wraps at two, three, or
 /// more times that width, the least that makes it fit. On one that no width
@@ -219,60 +216,24 @@ pub(super) fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
     if widgets.is_empty() {
         return empty_surface();
     }
-    let sizes: Vec<(u16, u16)> = (widgets.iter().map(WidgetView::size))
-        .map(|(w, h)| (u16::from(w), u16::from(h)))
-        .collect();
-    let most = u16::from(u8::MAX);
-    let wraps = (1..=most / u16::from(FLOW_WIDTH)).map(|times| times * u16::from(FLOW_WIDTH));
-    let flows = wraps.map(|wrap| flow(&sizes, wrap));
-    let mut last = None;
-    for places in flows {
-        let fits = places.len() == sizes.len();
-        last = Some(places);
-        if fits {
-            break;
-        }
-    }
-    let places = last.unwrap_or_default();
-    let (mut width, mut height) = (u16::from(LEAST.0), 0);
-    let unit = |n: u16| u8::try_from(n).unwrap_or(u8::MAX);
+    let sizes: Vec<(u8, u8)> = widgets.iter().map(WidgetView::size).collect();
+    let places = flow_places(&sizes);
+    let (mut width, mut height) = (LEAST_PANEL.0, 0);
     for (index, widget) in widgets.iter_mut().enumerate() {
         let Some(&(x, y)) = places.get(index) else {
             widget.hidden = true;
             continue;
         };
-        (widget.x, widget.y) = (unit(x), unit(y));
+        (widget.x, widget.y) = (x, y);
         width = width.max(x + sizes[index].0);
         height = height.max(y + sizes[index].1);
     }
     PanelView {
-        width: unit(width),
-        height: unit(height),
+        width,
+        height,
         widgets,
         ..PanelView::default()
     }
-}
-
-/// Where things of these sizes go in rows `wrap` wide, up to the last one
-/// that ends where a tile can.
-fn flow(sizes: &[(u16, u16)], wrap: u16) -> Vec<(u16, u16)> {
-    let most = u16::from(u8::MAX);
-    let (mut x, mut y, mut row_height) = (0, 0, 0);
-    let mut places = Vec::new();
-    for &(w, h) in sizes {
-        if x > 0 && x + w > wrap {
-            x = 0;
-            y += row_height;
-            row_height = 0;
-        }
-        if x + w > most || y + h > most {
-            break;
-        }
-        places.push((x, y));
-        x += w;
-        row_height = row_height.max(h);
-    }
-    places
 }
 
 /// The canvas widget for a surface control of kind `kind` whose parameter

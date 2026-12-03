@@ -22,7 +22,8 @@ use loom_core::{
     Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, Widget, WidgetKind,
 };
 use loom_patch::{
-    DesignedPanel, Exposed, FLOW_WIDTH, FRONT_PANEL, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem,
+    DesignedPanel, Exposed, FRONT_PANEL, Hierarchy, ItemIndex, ItemKind, ItemRef, LEAST_PANEL, ModulePath, PanelItem,
+    flow_places,
 };
 use std::collections::BTreeMap;
 

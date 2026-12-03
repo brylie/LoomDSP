@@ -17,6 +17,8 @@ use serde::de::{self, EnumAccess, VariantAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 
+pub mod arrange;
+mod flow;
 mod front;
 mod grid;
 mod keys;
@@ -24,6 +26,7 @@ pub mod kinds;
 mod order;
 mod settle;
 
+pub use flow::flow_places;
 pub use grid::Area;
 pub use keys::{MarkKey, MarkKeys};
 pub use kinds::ItemFacts;
@@ -41,6 +44,10 @@ pub const MOST_MARKS: usize = 256;
 /// The width a panel flows its widgets in, in grid units: four knobs
 /// (panels.md, Default panels, Layout).
 pub const FLOW_WIDTH: u8 = 12;
+
+/// The least a panel is shown as, in grid units: an empty surface, so a
+/// tile's name and ports fit.
+pub const LEAST_PANEL: (u8, u8) = (10, 2);
 
 /// A designed panel: the saved layout of a surface.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

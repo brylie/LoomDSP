@@ -52,8 +52,8 @@ pub mod subpatch;
 pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
 pub mod panel;
 pub use panel::{
-    DesignedPanel, FLOW_WIDTH, ItemFacts, MAX_SIDE, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair,
-    PanelWidget, Reading,
+    DesignedPanel, FLOW_WIDTH, ItemFacts, LEAST_PANEL, MAX_SIDE, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel,
+    PanelRepair, PanelWidget, Reading, arrange, flow_places,
 };
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
@@ -64,7 +64,7 @@ pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
     Collapsed, Definition, Direction, Dissolved, End, FRONT_PANEL, Hierarchy, Inserted, Instance, ItemIndex,
-    LevelCable, Link, PANEL_FULL, Port, Removed, Stored, Tile, shown_item,
+    LevelCable, Link, PANEL_FULL, Port, Removed, RemovedParts, Stored, Tile, shown_item,
 };
 pub mod library;
 pub use library::{IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};

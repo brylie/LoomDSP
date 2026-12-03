@@ -352,7 +352,7 @@ impl DesignedPanel {
     }
 
     /// What is on the panel, for a widget that looks for a place.
-    fn board(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Board {
+    pub(super) fn board(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Board {
         let labels = self.labels.iter().map(PanelLabel::area);
         let mut board = Board::new(labels.chain(self.frames.iter().map(PanelFrame::area)));
         for area in self.areas(facts) {
@@ -366,11 +366,16 @@ impl DesignedPanel {
     /// of labels and frames, because a new widget belongs to no group until
     /// the player puts it in one. With no such place left, the first one
     /// clear of widgets. `None` when the panel is full.
-    fn place_for(&self, size: (u8, u8), board: &mut Board) -> Option<Area> {
-        let width = self.size.0.max(i64::from(FLOW_WIDTH));
+    pub(super) fn place_for(&self, size: (u8, u8), board: &mut Board) -> Option<Area> {
+        let width = self.flow_width();
         board
             .first_free(size, width, Clear::OfAll)
             .or_else(|| board.first_free(size, width, Clear::OfWidgets))
+    }
+
+    /// How wide a search for a first free place looks first.
+    pub(super) fn flow_width(&self) -> i64 {
+        self.size.0.max(i64::from(FLOW_WIDTH))
     }
 
     /// True when there is a place for one more item.
@@ -388,7 +393,7 @@ impl DesignedPanel {
     }
 
     /// The size that holds everything on the panel.
-    fn extent(&self, facts: &BTreeMap<&str, &ItemFacts>) -> (i64, i64) {
+    pub(super) fn extent(&self, facts: &BTreeMap<&str, &ItemFacts>) -> (i64, i64) {
         self.areas(facts)
             .into_iter()
             .chain(self.labels.iter().map(PanelLabel::area))
@@ -434,7 +439,7 @@ fn settled_size(saved: Option<(i64, i64)>, kind: &WidgetKind, facts: &ItemFacts)
 
 /// The place nearest to `at` where something `size` large is on a panel that
 /// is as tall as one can be.
-fn on_panel(at: (i64, i64), size: (u8, u8)) -> (i64, i64) {
+pub(super) fn on_panel(at: (i64, i64), size: (u8, u8)) -> (i64, i64) {
     (
         at.0.clamp(0, (i64::from(MAX_SIDE) - i64::from(size.0)).max(0)),
         at.1.clamp(0, (MOST_ROWS - i64::from(size.1)).max(0)),

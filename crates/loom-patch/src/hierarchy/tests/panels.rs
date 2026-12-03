@@ -81,7 +81,7 @@ fn saved(hierarchy: &Hierarchy, controller: &Controller) -> Patch {
 }
 
 /// Syncs, commits, and saves.
-fn settled(hierarchy: &mut Hierarchy, controller: &mut Controller) -> Patch {
+pub(super) fn settled(hierarchy: &mut Hierarchy, controller: &mut Controller) -> Patch {
     hierarchy.sync(controller).unwrap();
     controller.commit().unwrap();
     super::surfaces::check(hierarchy, controller);
