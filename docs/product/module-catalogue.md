@@ -16,9 +16,9 @@ Each entry is a **module type**, not a module ID. A type says what a module does
 - **Catalogue IDs** look like `MT-FILTER-02` (MT for "module type"). They are stable, like requirement IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID. Issues say "Implements MT-FILTER-02", so the link survives renames.
 - **Primitive** entries are modules with one job. **Abstraction** entries are open patches made from primitives (FR-LIB-24): they work as one module, and you can open and change them.
 - **Traits** are shared options, listed by name. They are defined in [Traits](#traits).
-- **Phase** follows the use case the type unblocks: M1 for the subtractive tutorial (UC1), M2 for sub-patches and polyphony, M3 for panels and live play (UC2, UC3), self-arranging sets, and sequencing chords and note clips (UC8, UC10), M4 for the rest. **Later** marks an idea with no milestone yet.
+- **Phase** follows the use case the type unblocks: M1 for the subtractive tutorial (UC1), M2 for sub-patches and polyphony, M3 for panels and live play (UC2, UC3), self-arranging sets, sequencing chords and note clips (UC8, UC10), and the rest of the catalogue. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 - **Req.** links to the requirement that covers the type, or says **New** when no requirement covers it yet.
-- **Status** is **Built** (with its module IDs), **Built in part** (some of the described behaviour is built; the status names what is missing), **Specified** (in a design specification), **Planned**, or **Idea**. An idea is named and described but not yet designed, and nothing is promised: it becomes Planned when backlog refinement gives it a phase.
+- **Status** is **Built** (with its module IDs), **Built in part** (some of the described behaviour is built; the status names what is missing), **Specified** (in a design specification), **Planned**, or **Idea**. An idea is named and described but not yet designed, and nothing is promised, even though it has a phase. It becomes Planned when backlog refinement has settled its design.
 - **Proposed:** a sentence that starts with "Proposed:" is a suggested addition to an entry. It is not specified and not built, and it does not change the entry's status. Backlog refinement decides whether it stays.
 
 Why types and not modules: a plan written as module IDs would fix names and port lists before anyone designs them. A type fixes only the job, so the design stays open until its specification is written.
@@ -53,7 +53,7 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 | MT-PHASE-07 | Span phase | A phase that covers N bars and is anchored to bar 1, so it has the same value at the same musical time after any jump. | | M3 | New | Planned |
 | MT-PHASE-09 | Clock to phase | Turns a clock that arrives as triggers into a phase, by measuring the time between them, so it can be multiplied and divided like any phase. Proposed: a looseness setting, so it leans toward the incoming clock over several beats in place of locking at once. | | M3 | FR-LIB-27 | Built (`loom.phase.from-clock`, [spec](../design/clock.md#clock-to-phase)); the looseness setting is proposed, not built |
 | MT-PHASE-10 | Coupled phases | Several phases, each at its own rate, that pull toward one another each time one of them wraps. With no coupling they drift apart; with more, they fall into step, as many natural oscillators do. Each phase has a trigger output. | Timebase, Seed | M3 | New | Planned |
-| MT-PHASE-11 | Seasons (abstraction) | A slow cycle that changes the depth and rate of a faster one, nested two or three deep. Made from phase modules. | | Later | New | Idea |
+| MT-PHASE-11 | Seasons (abstraction) | A slow cycle that changes the depth and rate of a faster one, nested two or three deep. Made from phase modules. | | M3 | New | Idea |
 
 ## Sound sources
 
@@ -61,16 +61,16 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 |---|---|---|---|---|---|---|
 | MT-SRC-01 | Oscillator | A band-limited periodic wave with pitch, phase, and frequency modulation inputs, hard sync, and a sub output. The shape comes from the shape source trait. Can be read by an external phase, so it also works as a lookup table. | Shape source, Timebase, Retrigger, Quality | M1 | FR-LIB-02 | Built in part (`loom.osc.sine`, `loom.osc.saw`, `loom.osc.pulse`, `loom.osc.triangle`: pitch and phase inputs, tune and octave, [oscillators](../design/oscillators.md); frequency modulation, hard sync, and the sub output to come) |
 | MT-SRC-02 | Noise | White, pink, and other noise colours. Proposed: random impulses at a set density, alone or in clusters, or from a crowd of units that each fire once, so the impulses thin out. | Seed | M1 | FR-LIB-02 | Built (`loom.osc.noise`: white, pink, and brown); impulses are proposed, not built |
-| MT-SRC-03 | Additive oscillator | Builds a tone from many sine partials, with level control per partial and per group. | Quality | M4 | New | Planned |
-| MT-SRC-04 | Chaotic source | Signals from chaotic systems, such as iterated maps, attractors, and stochastic waveforms, at audio rate as sound sources. The slow modulators MT-MOD-06 (Attractor) and MT-MOD-11 (Iterated map) may share their algorithms. | Seed | M4 | New | Planned |
-| MT-SRC-05 | Swept sine | Sweeps a sine between two frequencies, for tests, risers, and effects. | Timebase | M4 | New | Planned |
-| MT-SRC-06 | Modal resonator | A bank of tuned resonant modes that rings like a bar, plate, or membrane when excited. | Character | M4 | FR-LIB-15 | Planned |
+| MT-SRC-03 | Additive oscillator | Builds a tone from many sine partials, with level control per partial and per group. | Quality | M3 | New | Planned |
+| MT-SRC-04 | Chaotic source | Signals from chaotic systems, such as iterated maps, attractors, and stochastic waveforms, at audio rate as sound sources. The slow modulators MT-MOD-06 (Attractor) and MT-MOD-11 (Iterated map) may share their algorithms. | Seed | M3 | New | Planned |
+| MT-SRC-05 | Swept sine | Sweeps a sine between two frequencies, for tests, risers, and effects. | Timebase | M3 | New | Planned |
+| MT-SRC-06 | Modal resonator | A bank of tuned resonant modes that rings like a bar, plate, or membrane when excited. | Character | M3 | FR-LIB-15 | Planned |
 | MT-SRC-07 | FM operator (abstraction) | An oscillator with a phase modulation input, its own envelope, and its own level, for building FM voices. | | M3 | New | Planned |
 | MT-SRC-08 | Synth voice (abstraction) | A subtractive voice with slots for oscillators, a filter, an amplitude envelope, and a modulation envelope. Stackable for unison. | | M2 | FR-ENCAP-08 | Built (`crates/loom-app/library/Synth voice.ron`, a built-in; [sub-patches](../design/sub-patches.md#the-synth-voice-mt-src-08)) |
 | MT-SRC-09 | Drum voice (abstraction) | One template for kick, snare, hat, and percussion: slots for an exciter (oscillator, noise, or sample), a shaper, a filter, and an envelope. | | M3 | New | Planned |
-| MT-SRC-10 | String model (abstraction) | A plucked or bowed string from a tuned delay line, a filter, and feedback. Proposed: a tube in place of the string. | | M4 | New | Planned |
-| MT-SRC-11 | Endless glissando (abstraction) | A tone that seems to rise or fall forever, from octave-spaced partials with level shaped by position. | | M4 | New | Planned |
-| MT-SRC-12 | Cross-modulated pair (abstraction) | Two oscillators that sync, frequency-modulate, and ring-modulate each other. | | M4 | New | Planned |
+| MT-SRC-10 | String model (abstraction) | A plucked or bowed string from a tuned delay line, a filter, and feedback. Proposed: a tube in place of the string. | | M3 | New | Planned |
+| MT-SRC-11 | Endless glissando (abstraction) | A tone that seems to rise or fall forever, from octave-spaced partials with level shaped by position. | | M3 | New | Planned |
+| MT-SRC-12 | Cross-modulated pair (abstraction) | Two oscillators that sync, frequency-modulate, and ring-modulate each other. | | M3 | New | Planned |
 
 ## Samples, buffers, and loops
 
@@ -82,12 +82,12 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | MT-SAMPLE-02 | Buffer reader | Reads a buffer by phase or by position, at a pitch, with loop points and a crossfade at the loop. | Timebase, Retrigger, Quality | M3 | FR-LIB-15 | Planned |
 | MT-SAMPLE-03 | Buffer writer | Records a signal into a buffer, with overdub and clear, into memory allocated before recording starts. | | M3 | FR-LIB-20 | Planned |
 | MT-SAMPLE-04 | Slice map | Turns a slice number into the start and end of a slice, so a reader plays one slice per trigger. | | M3 | New | Planned |
-| MT-SAMPLE-05 | Zone map | Picks a buffer by pitch and velocity range, for multi-sampled instruments. | | M4 | FR-LIB-15 | Planned |
-| MT-SAMPLE-06 | Grain engine | Plays many short, overlapping, windowed reads of one buffer, with control over size, position, density, spread, and pitch. Reading a buffer that is still recording gives live granulation. Its face shows the recent audio and the zone the grains read from (working name on the design canvas: Grain buffer). | Seed, Quality | M4 | FR-LIB-15 | Planned |
-| MT-SAMPLE-07 | Time stretch | Changes speed and pitch of a buffer independently. | Quality | M4 | New | Planned |
-| MT-SAMPLE-08 | File streamer | Streams a long audio file from disk in step with the transport, through a buffer filled on a control thread. | | M4 | New | Planned |
+| MT-SAMPLE-05 | Zone map | Picks a buffer by pitch and velocity range, for multi-sampled instruments. | | M3 | FR-LIB-15 | Planned |
+| MT-SAMPLE-06 | Grain engine | Plays many short, overlapping, windowed reads of one buffer, with control over size, position, density, spread, and pitch. Reading a buffer that is still recording gives live granulation. Its face shows the recent audio and the zone the grains read from (working name on the design canvas: Grain buffer). | Seed, Quality | M3 | FR-LIB-15 | Planned |
+| MT-SAMPLE-07 | Time stretch | Changes speed and pitch of a buffer independently. | Quality | M3 | New | Planned |
+| MT-SAMPLE-08 | File streamer | Streams a long audio file from disk in step with the transport, through a buffer filled on a control thread. | | M3 | New | Planned |
 | MT-SAMPLE-09 | Recorder | Captures a signal to a file while it passes through, without risk to the audio thread. | | M3 | FR-SHARE-03 | Planned |
-| MT-SAMPLE-10 | Sampler (abstraction) | A playable sampler with slots for a zone or slice map, a reader or grain engine, a filter, and an envelope. | | M4 | FR-LIB-15 | Planned |
+| MT-SAMPLE-10 | Sampler (abstraction) | A playable sampler with slots for a zone or slice map, a reader or grain engine, a filter, and an envelope. | | M3 | FR-LIB-15 | Planned |
 
 ## Filters
 
@@ -100,10 +100,10 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | MT-FILTER-05 | Comb filter | A tuned delay with feedback that boosts or cuts a harmonic series. | | M3 | FR-LIB-15 | Planned |
 | MT-FILTER-06 | Low-pass gate | A filter and an amplifier closed together by one control, for plucked and percussive tones. | Character | M3 | New | Planned |
 | MT-FILTER-07 | Crossover | Splits a signal into two or three frequency bands that sum to a flat level. | | M2 | New | Built (`loom.filter.crossover`) |
-| MT-FILTER-08 | Formant filter | Shapes a sound toward vowel sounds, with a morph between vowels. | | M4 | New | Planned |
-| MT-FILTER-09 | Filter bank | Many band-pass filters in parallel, fixed or tuned. With high resonance it is a resonator bank. | | M4 | FR-LIB-15 | Planned |
-| MT-FILTER-10 | Hilbert pair | Splits a signal into two outputs 90 degrees apart, for frequency shifting and envelope detection. | Quality | M4 | New | Planned |
-| MT-FILTER-11 | Biquad | A general two-pole, two-zero filter set by coefficients, for building custom filters in a patch. | | M4 | New | Planned |
+| MT-FILTER-08 | Formant filter | Shapes a sound toward vowel sounds, with a morph between vowels. | | M3 | New | Planned |
+| MT-FILTER-09 | Filter bank | Many band-pass filters in parallel, fixed or tuned. With high resonance it is a resonator bank. | | M3 | FR-LIB-15 | Planned |
+| MT-FILTER-10 | Hilbert pair | Splits a signal into two outputs 90 degrees apart, for frequency shifting and envelope detection. | Quality | M3 | New | Planned |
+| MT-FILTER-11 | Biquad | A general two-pole, two-zero filter set by coefficients, for building custom filters in a patch. | | M3 | New | Planned |
 | MT-FILTER-12 | All-pass stage | A first- or second-order all-pass filter tuned by pitch, for phasers and phase dispersion. | | M3 | FR-LIB-15 | Planned |
 
 ## Shapers and distortion
@@ -113,7 +113,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | MT-SHAPE-01 | Shaper | Bends a signal through a transfer curve to add harmonics. Curves include soft and hard clipping, saturation, folding, rectifying, polynomial curves that pick a harmonic of a sine, and a user-drawn curve. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-SHAPE-02 | Bit and rate reducer | Lowers bit depth and sample rate on purpose, for digital grit. | Mix and output | M3 | New | Planned |
 | MT-SHAPE-03 | Ring and amplitude modulator | Multiplies two signals, with a blend from dry through amplitude modulation to ring modulation. | | M3 | New | Planned |
-| MT-SHAPE-04 | Subharmonic generator | Derives tones at whole-number fractions of the input frequency. | | M4 | New | Planned |
+| MT-SHAPE-04 | Subharmonic generator | Derives tones at whole-number fractions of the input frequency. | | M3 | New | Planned |
 
 ## Level, mixing, and routing
 
@@ -128,13 +128,13 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 | MT-LEVEL-05 | Clamp | Keeps a signal between a lower and an upper limit. | | M1 | FR-LIB-05 | Built (`loom.level.clamp`) |
 | MT-MIX-01 | Mixer | Sums several inputs, with level, pan, and mute per channel. At unity gain it is a quick merge. M1 builds level and mute. Pan comes later, with stereo signals. | | M1 | FR-LIB-05 | Built (`loom.mix.mixer`) |
 | MT-MIX-02 | Crossfade | Blends two signals by a control, with an equal-power or linear law. | | M1 | FR-LIB-05 | Built (`loom.mix.crossfade`) |
-| MT-MIX-03 | Stereo tool | Pans, sets width, converts between left/right and mid/side, and splits or joins channels. M1 builds join and split. Pan, width, and mid/side come later. | | M1 | FR-SIG-07 | Planned |
-| MT-MIX-04 | Channel mixer (abstraction) | A mixer whose channels each have tone controls, a pan, and sends to shared effects, with a master section. | | Later | New | Idea |
+| MT-MIX-03 | Stereo tool | Pans, sets width, converts between left/right and mid/side, and splits or joins channels. M1 builds join and split. Pan, width, and mid/side come later. | | M1 to M3 | FR-SIG-07 | Built in part (`loom.mix.join`, `loom.mix.split`, [stereo](../design/stereo.md); pan, width, and mid/side to come) |
+| MT-MIX-04 | Channel mixer (abstraction) | A mixer whose channels each have tone controls, a pan, and sends to shared effects, with a master section. | | M3 | New | Idea |
 | MT-ROUTE-01 | Selector | Picks one of N inputs. It steps to the next on a trigger, jumps to the input a control value points at, or picks at random. | Seed, Smoothing | M2 | FR-LIB-30 | Built (`loom.route.selector`) |
 | MT-ROUTE-02 | Distributor | Sends one input to one of N outputs, with the same three ways to choose. | Seed | M3 | FR-LIB-30 | Planned |
 | MT-ROUTE-03 | Mute | Silences a signal on a button or gate, with a short fade so it never clicks. | | M3 | New | Planned |
 | MT-ROUTE-04 | Matrix | Connects N inputs to M outputs with a level and a mute at each crossing. Presets cover a plain multiple, a mutable multiple, and a router that rotates by one place on each trigger. | | M3 | New | Planned |
-| MT-ROUTE-05 | Send and receive | Passes a signal by name without a cable. Needs a decision first, because hidden routing makes patches harder to read (ADR-0014 weighed the same risk). | | M4 | New | Planned |
+| MT-ROUTE-05 | Send and receive | Passes a signal by name without a cable. Needs a decision first, because hidden routing makes patches harder to read (ADR-0014 weighed the same risk). | | M3 | New | Planned |
 
 ## Voices
 
@@ -153,7 +153,7 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 | MT-ENV-02 | Segment envelope | An envelope drawn as any number of points, with a hold point or a loop between two points. Uses the shared curve data. | Timebase, Retrigger | M3 | FR-LIB-12 | Planned |
 | MT-ENV-03 | Function generator | A rise and a fall that can be triggered once, looped, or used to slew an input. | Timebase | M3 | New | Planned |
 | MT-ENV-04 | Envelope follower | Outputs the loudness of an audio signal as a control signal. | Sidechain | M3 | FR-LIB-12 | Planned |
-| MT-ENV-05 | Slope detector | Outputs whether a signal is rising, falling, or still. Proposed: also output the size of the change as a value, and build it in M3, because patches made of small building blocks need it. | | M4 | New | Planned |
+| MT-ENV-05 | Slope detector | Outputs whether a signal is rising, falling, or still. Proposed: also output the size of the change as a value, because patches made of small building blocks need it. | | M3 | New | Planned |
 | MT-MOD-01 | LFO | A slow periodic signal, free or synced, with extra outputs at fixed phase offsets. The shape comes from the shape source trait. | Shape source, Timebase, Retrigger, Spread | M1 | FR-LIB-04 | Built (`loom.mod.lfo`) |
 | MT-MOD-02 | Curve reader | Reads the shared curve data in one of three ways: by phase (it repeats), by time over seconds or bars (it runs once), or by value (it maps an input to an output). This one type covers drawn LFOs, section curves, velocity curves, and keytracking curves. Several lanes, each its own output; read by phase, it follows the bar when its phase input is unpatched, so a span phase gives curves many bars long. Edited in a docked editor below the canvas ([module faces](../design/module-faces.md#the-curve-modules-docked-editor)). Working name: Curve. Proposed: a seeded variation that changes the curve a little on each pass, and one-knob bend and S-curve presets for shaping a value such as velocity. | Timebase, Retrigger | M3 | FR-LIB-12, FR-LIB-16 | Planned |
 | MT-MOD-03 | Note values | Turns note information into control signals: keytracking, note count, and one gate per pitch class. | | M3 | FR-LIB-12 | Planned |
@@ -166,7 +166,7 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 | MT-MOD-10 | Fractal noise | Smooth random curves stacked in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. | Seed, Timebase | M3 | New | Planned |
 | MT-MOD-11 | Iterated map | Applies a one-line rule, such as the logistic map, once per trigger, and outputs each new value. One setting moves it from settling on one value, through cycles of 2, 4, and 8, into chaos. Proposed: a two-dimensional map, and the rule that halves an even number and triples an odd one. | | M3 | New | Planned |
 | MT-MOD-12 | Escape-time fractal | Moves a point over the Mandelbrot set or a Julia set. It outputs how many steps the point's orbit takes to escape, fires a trigger when it does, and gives the orbit's position. X and Y inputs can steer the point. | | M3 | New | Planned |
-| MT-MOD-13 | Tides (abstraction) | Several slow cycles whose lengths share no common multiple, summed, so the result rises and falls but never repeats. Made from LFO (MT-MOD-01). | | Later | New | Idea |
+| MT-MOD-13 | Tides (abstraction) | Several slow cycles whose lengths share no common multiple, summed, so the result rises and falls but never repeats. Made from LFO (MT-MOD-01). | | M3 | New | Idea |
 
 ## Randomness
 
@@ -177,8 +177,8 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-RAND-01 | Random | A new random value on each trigger, within a range, on two independent outputs. In walk mode each moves by small steps instead. Proposed: a pick among set values, each with its own chance, and a deal mode that gives every value once before any repeats; a walk with mostly small steps and rare long jumps; and a pool of values copied with random loss until one is left; and chance spread across a bar in stripes, likely in some places and never in others. | Seed, Smoothing | M2 | FR-LIB-12 | Built (`loom.rand.random`); the proposed modes are not built |
 | MT-RAND-02 | Sample and hold | Captures the input on a trigger and holds it, or follows the input while a gate is high. | | M1 | FR-LIB-04 | Built (`loom.rand.sample-hold`) |
 | MT-RAND-03 | Chance | Passes each trigger with a set probability, or sends it to output A or B by chance. Several lanes in one module. Proposed: routing any signal, such as a phase, the same way. | Seed | M2 | FR-LIB-22 | Built (`loom.rand.chance`); routing other signals is proposed, not built |
-| MT-RAND-04 | The box | Two inputs. While the box is closed, the output is a blend that drifts from one input toward the other. A look trigger settles it on one of them, by the odds at that moment, and two gates say which. A linked pair settles two outputs at once, always opposite or always alike. | Seed | Later | New | Idea |
-| MT-RAND-05 | Sharp or sure | One control trades how exactly a note's pitch is fixed against how exactly its time is fixed. | | Later | New | Idea |
+| MT-RAND-04 | The box | Two inputs. While the box is closed, the output is a blend that drifts from one input toward the other. A look trigger settles it on one of them, by the odds at that moment, and two gates say which. A linked pair settles two outputs at once, always opposite or always alike. | Seed | M3 | New | Idea |
+| MT-RAND-05 | Sharp or sure | One control trades how exactly a note's pitch is fixed against how exactly its time is fixed. | | M3 | New | Idea |
 
 ## Math and logic
 
@@ -187,7 +187,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-MATH-01 | Arithmetic | Adds, subtracts, multiplies, or divides two or more signals. | | M1 | FR-LIB-05 | Built (`loom.math.add`, `loom.math.sub`, `loom.math.mul`, `loom.math.div`; Divide outputs 0 while B is within 1e-9 of zero) |
 | MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. The tile shows the symbol. | | M3 | New | Planned |
 | MT-MATH-03 | Convert | Converts between units: linear and decibels, frequency and pitch. Proposed: between a pair of X and Y values and an angle with a distance, with the angle as a phase. | | M1 | FR-SIG-05 | Built (`loom.math.convert`: dB, level, pitch, Hz; limits are -120 to 120 dB, 0.001 Hz, and pitch 1.0); the X and Y conversion is proposed, not built |
-| MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M4 | New | Planned |
+| MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M3 | New | Planned |
 | MT-LOGIC-01 | Compare | Outputs a gate when one signal is above, below, or equal to another, inside a window, or on a rising or falling edge. M1 builds above and below. The other modes come later. Proposed: a soft threshold that a signal below it sometimes passes, less often the further below it is. | | M1 | FR-LIB-05 | Built (`loom.logic.compare`) |
 | MT-LOGIC-02 | Logic | AND, OR, NOT, XOR, and their inverses, on two or more gates. | | M1 | FR-LIB-05 | Built (`loom.logic.logic`) |
 | MT-LOGIC-03 | Memory | Stores a gate state: set and reset, toggle, data on a clock, and a latch that cycles through N states. | | M1 | FR-LIB-05 | Built (`loom.logic.memory`) |
@@ -195,9 +195,9 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-LOGIC-05 | Step select | N gate outputs, one high at a time, chosen by a phase. | | M3 | FR-LIB-22 | Built (`loom.logic.step-select`, [spec](../design/arrangement.md#step-select-details)) |
 | MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Planned |
 | MT-LOGIC-07 | State machine | Moves between named states on triggers and conditions, with one gate out per state. | | M3 | FR-LIB-22 | Planned |
-| MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M4 | New | Planned |
-| MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M4 | New | Planned |
-| MT-LOGIC-10 | Sorter | Sends the high values of a stream one way and the low ones another, with a limit on how long it can go on before it must forget. | | Later | New | Idea |
+| MT-LOGIC-08 | Value stack | Stores values and gives them back first-in-first-out or last-in-first-out. | | M3 | New | Planned |
+| MT-LOGIC-09 | Binary code | Converts a number to one gate per bit, and back. | | M3 | New | Planned |
+| MT-LOGIC-10 | Sorter | Sends the high values of a stream one way and the low ones another, with a limit on how long it can go on before it must forget. | | M3 | New | Idea |
 
 ## Gates and rhythm
 
@@ -215,7 +215,7 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-PITCH-01 | Pitch math | Moves a pitch by octaves, semitones, scale steps, or a frequency ratio; sums several pitches; or spreads a pair around one pitch. Proposed: keeping a pitch inside a chosen register, by moving it in octaves or by scaling. | Scale awareness | M3 | FR-LIB-13 | Planned |
 | MT-PITCH-02 | Pitch quantiser | Snaps a pitch signal to the nearest note of a scale, or of the notes being held. A slowly wandering value sampled on a clock and quantised makes a melody that stays in key. Working name on the design canvas: Quantizer. Proposed: a mode that holds a level until the input has moved far enough, then jumps, and sends a trigger whose size is the jump. | Scale awareness | M3 | FR-LIB-29 | Specified ([M2 modules](../design/p2-modules.md)) |
 | MT-PITCH-03 | Scale and tuning | Sets the patch-wide scale and tuning (equal divisions, just ratios, imported tuning files) that pitch modules follow. Can be changed live by a trigger. | | M3 | FR-LIB-29 | Specified ([scale and tuning](../design/scale-and-tuning.md)) |
-| MT-PITCH-04 | Pitch tracker | Estimates the pitch of incoming audio. Proposed: a rough, cheap estimate from zero crossings as a first mode. | | M4 | New | Planned |
+| MT-PITCH-04 | Pitch tracker | Estimates the pitch of incoming audio. Proposed: a rough, cheap estimate from zero crossings as a first mode. | | M3 | New | Planned |
 
 ## Sequencers and generators
 
@@ -225,18 +225,18 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-SEQ-02 | Parameter sequencer | Each step sets its own group of parameter values elsewhere in the patch. | Timebase | M3 | FR-LIB-12 | Planned |
 | MT-SEQ-03 | Piano roll | Part of the Note cycle (MT-ARR-01), which has the same stored notes and the same tile ([#681](https://github.com/brylie/LoomDSP/issues/681)). The piano roll is that module's editor. | | M3 | New | Withdrawn |
 | MT-SEQ-04 | Generator | Makes melodies or rhythms from a chosen algorithm: random notes in a scale, a random walk, a looping pattern that slowly mutates (for gates and values alone, the Shift register MT-LOGIC-06 does this), or rule systems such as L-systems. Markov chains (MT-SEQ-10) and cellular automata (MT-SEQ-09) are types of their own. | Seed, Scale awareness, Timebase | M3 | FR-LIB-28 | Planned |
-| MT-SEQ-05 | Note file player | Plays a stored note file in step with the transport. | Timebase | M4 | New | Planned |
-| MT-SEQ-06 | Style generator (abstraction) | A bass line, chord part, or drum part from a seed and a style setting, built from a generator and sequencer lanes. | Seed | M4 | FR-LIB-28 | Planned |
+| MT-SEQ-05 | Note file player | Plays a stored note file in step with the transport. | Timebase | M3 | New | Planned |
+| MT-SEQ-06 | Style generator (abstraction) | A bass line, chord part, or drum part from a seed and a style setting, built from a generator and sequencer lanes. | Seed | M3 | FR-LIB-28 | Planned |
 | MT-SEQ-07 | Chord sequencer (abstraction) | Steps through a progression of chords and plays every note of each. A step names its chord (C major, A minor 7) or a step of the patch scale (the fourth chord), with a voicing: inversion and octave spread. Built from a sequencer's pitch and value lanes and a Chord module. | Timebase, Scale awareness | M3 | New | Planned |
 | MT-SEQ-08 | Fugue | Plays one stored phrase with several playheads. Each has its own direction (forward, backward, or back and forth), rate, and transposition, so one subject becomes a canon, read backward or at half speed. One pitch and gate output per playhead. | Timebase, Scale awareness | M3 | New | Planned |
 | MT-SEQ-09 | Automaton | Grows a row of steps from the last one by a rule over each step and its two neighbours, one row per bar or clock, and plays the newest row as gates. Some rules give order, some look random, some build structures. | Seed, Timebase | M3 | New | Planned |
 | MT-SEQ-10 | Markov | Picks each next note from a table of chances for what follows the current note, so a melody keeps its character but never quite repeats. | Seed, Scale awareness, Timebase | M3 | New | Planned |
-| MT-SEQ-11 | Rewriting | A sequence that grows by replacing each symbol with a short string, read as notes, steps, or turns. Presets give rhythms that never repeat yet are never random, and a bar divided by removing its middle again and again. A mode splits or merges one step each bar. | | Later | New | Idea |
-| MT-SEQ-12 | Seed spiral | Each trigger places the next point, turned by the golden angle from the last. The angle is a phase and the distance a value, so a pattern spreads without bunching. | | Later | New | Idea |
-| MT-SEQ-13 | Step order | Points round a circle, each joined to a set multiple of itself. Following the lines gives a new order for the steps of any sequence. | | Later | New | Idea |
-| MT-SEQ-14 | Settling phrase | Every step of a phrase starts able to be any note. Rules for which notes may be neighbours are learned from a phrase the player gives. Each trigger settles the step with the fewest choices left, which narrows its neighbours. Steps can be pinned, and the rest fills in to fit. | | Later | New | Idea |
-| MT-SEQ-15 | Evolving melody | A set of melodies that each change a little every bar. The player keeps or skips what plays, and later melodies take after the ones kept. | Seed | Later | New | Idea |
-| MT-SEQ-16 | Letter strands | A stored string of four letters read as notes. A second voice always plays the partner letter. A copy trigger rewrites the string with rare mistakes. | Seed | Later | New | Idea |
+| MT-SEQ-11 | Rewriting | A sequence that grows by replacing each symbol with a short string, read as notes, steps, or turns. Presets give rhythms that never repeat yet are never random, and a bar divided by removing its middle again and again. A mode splits or merges one step each bar. | | M3 | New | Idea |
+| MT-SEQ-12 | Seed spiral | Each trigger places the next point, turned by the golden angle from the last. The angle is a phase and the distance a value, so a pattern spreads without bunching. | | M3 | New | Idea |
+| MT-SEQ-13 | Step order | Points round a circle, each joined to a set multiple of itself. Following the lines gives a new order for the steps of any sequence. | | M3 | New | Idea |
+| MT-SEQ-14 | Settling phrase | Every step of a phrase starts able to be any note. Rules for which notes may be neighbours are learned from a phrase the player gives. Each trigger settles the step with the fewest choices left, which narrows its neighbours. Steps can be pinned, and the rest fills in to fit. | | M3 | New | Idea |
+| MT-SEQ-15 | Evolving melody | A set of melodies that each change a little every bar. The player keeps or skips what plays, and later melodies take after the ones kept. | Seed | M3 | New | Idea |
+| MT-SEQ-16 | Letter strands | A stored string of four letters read as notes. A second voice always plays the partner letter. A copy trigger rewrites the string with rare mistakes. | Seed | M3 | New | Idea |
 
 ## Note effects
 
@@ -259,34 +259,34 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-DELAY-01 | One-sample delay | Delays by exactly one sample, to close feedback loops. | | M0 | FR-LIB-06 | Built (`loom.time.delay1`) |
 | MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 | FR-LIB-06 | Built in part (`loom.time.delay`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
 | MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
-| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and a choice of how it reacts when the time changes (pitch glide, crossfade, or jump). | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Its modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes (pitch glide, crossfade, or jump). | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-DELAY-05 | Modulated delay | Short delays moved by an LFO, for chorus, ensemble, and flanging. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
-| MT-FX-01 | Reverb | A room, hall, plate, or spring sound from a network of delays and diffusers. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Its modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. | | M3 | FR-LIB-15 | Planned |
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
-| MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M4 | FR-LIB-15 | Planned |
-| MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M4 | FR-LIB-15 | Planned |
-| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. | Mix and output | M4 | New | Planned |
-| MT-FX-08 | Freeze | Holds the current sound as an endless texture. | Mix and output | M4 | New | Planned |
-| MT-FX-09 | Convolution | Applies a recorded impulse response, for real spaces and unusual filters. | Mix and output | M4 | New | Planned |
-| MT-FX-10 | Spatialiser | Moves a sound around a stereo or multichannel field. | | M4 | New | Planned |
-| MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M4 | New | Planned |
-| MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M4 | New | Planned |
-| MT-FX-13 | Exciter (abstraction) | Adds brightness by shaping the high part of a signal and mixing it back in. | Mix and output | Later | New | Idea |
+| MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-FX-07 | Varispeed | Changes playback speed and pitch together, with tape-style wobble. | Mix and output | M3 | New | Planned |
+| MT-FX-08 | Freeze | Holds the current sound as an endless texture. | Mix and output | M3 | New | Planned |
+| MT-FX-09 | Convolution | Applies a recorded impulse response, for real spaces and unusual filters. | Mix and output | M3 | New | Planned |
+| MT-FX-10 | Spatialiser | Moves a sound around a stereo or multichannel field. | | M3 | New | Planned |
+| MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M3 | New | Planned |
+| MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M3 | New | Planned |
+| MT-FX-13 | Exciter (abstraction) | Adds brightness by shaping the high part of a signal and mixing it back in. | Mix and output | M3 | New | Idea |
 
 ## Dynamics, EQ, and spectral
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-DYN-01 | Dynamics | Compresses, limits, gates, expands, or ducks, with a sidechain input that can come from another signal. | Sidechain, Mix and output | M2 | FR-LIB-09 | Built (`loom.dyn.dynamics`) |
-| MT-DYN-02 | Transient shaper | Raises or lowers the attack and sustain of hits. | Mix and output | M4 | FR-LIB-15 | Planned |
-| MT-DYN-03 | Multiband dynamics (abstraction) | A crossover with a dynamics slot on each band. | | M4 | FR-LIB-15 | Planned |
+| MT-DYN-02 | Transient shaper | Raises or lowers the attack and sustain of hits. | Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-DYN-03 | Multiband dynamics (abstraction) | A crossover with a dynamics slot on each band. | | M3 | FR-LIB-15 | Planned |
 | MT-EQ-01 | EQ | A bell, two shelves, and two cuts. Presets give a one-knob tilt and a three-band cut. | | M2 | FR-LIB-15 | Built in part (`loom.eq.eq`: no presets yet) |
-| MT-SPEC-01 | Spectral filter | Filters and reshapes sound in the frequency domain. | Quality, Mix and output | M4 | FR-LIB-10 | Planned |
-| MT-SPEC-02 | Spectral freeze and blur | Holds or smears spectral frames over time. | Mix and output | M4 | FR-LIB-10 | Planned |
-| MT-SPEC-03 | Spectral split | Separates tonal from noisy parts, or attacks from sustain. | | M4 | FR-LIB-15 | Planned |
-| MT-SPEC-04 | Vocoder (abstraction) | Puts the spectrum of one signal onto another, with two filter banks and envelope followers. | Sidechain | M4 | New | Planned |
+| MT-SPEC-01 | Spectral filter | Filters and reshapes sound in the frequency domain. | Quality, Mix and output | M3 | FR-LIB-10 | Planned |
+| MT-SPEC-02 | Spectral freeze and blur | Holds or smears spectral frames over time. | Mix and output | M3 | FR-LIB-10 | Planned |
+| MT-SPEC-03 | Spectral split | Separates tonal from noisy parts, or attacks from sustain. | | M3 | FR-LIB-15 | Planned |
+| MT-SPEC-04 | Vocoder (abstraction) | Puts the spectrum of one signal onto another, with two filter banks and envelope followers. | Sidechain | M3 | New | Planned |
 
 ## Displays and controls
 
@@ -296,13 +296,13 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-VIEW-02 | Level meter | Shows peak and average level, and the level over the last seconds. | | M1 | FR-LIB-17 | Built (`loom.display.meter`) |
 | MT-VIEW-03 | Spectrum | Shows the frequency content of a signal. | | M2 | FR-LIB-17 | Built (`loom.display.spectrum`, [M2 modules](../design/p2-modules.md#spectrum-mt-view-03)) |
 | MT-VIEW-04 | Note monitor | Shows incoming notes and controller values, for checking a setup. | | M3 | New | Planned |
-| MT-VIEW-05 | Tuner | Shows the pitch of a signal against the nearest note. | | M4 | New | Planned |
-| MT-VIEW-06 | Response analyser | Sends a swept sine through any chain and shows the level that comes back at each frequency, so the real response of a patch can be seen. | | Later | New | Idea |
+| MT-VIEW-05 | Tuner | Shows the pitch of a signal against the nearest note. | | M3 | New | Planned |
+| MT-VIEW-06 | Response analyser | Sends a swept sine through any chain and shows the level that comes back at each frequency, so the real response of a patch can be seen. | | M3 | New | Idea |
 | MT-UI-01 | Button | A large button that outputs a toggle or momentary gate. | | M1 | FR-LIB-27 | Built (`loom.ui.button`) |
 | MT-UI-02 | Macro | A knob or slider whose value is a signal. One macro can drive many parameters through modulation assignments. | Smoothing | M2 | FR-LIB-12 | Built (`loom.ui.macro`) |
 | MT-UI-03 | XY and vector pad | A two-axis control, or one point that blends between several sources. Proposed: several outputs, each rising as the point nears its own place on the surface. | Smoothing | M3 | FR-LIB-12 | Planned |
 | MT-UI-04 | Keyboard | Plays notes from the canvas or a front panel. | | M3 | New | Planned |
-| MT-UI-05 | Pad bank | A bank of pads. Each pad sends its own stored value, and a gate while it is pressed. | Smoothing | Later | New | Idea |
+| MT-UI-05 | Pad bank | A bank of pads. Each pad sends its own stored value, and a gate while it is pressed. | Smoothing | M3 | New | Idea |
 
 ## Structure, arrangement, and state
 
@@ -318,11 +318,11 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-ARR-04 | Part (abstraction) | A looper group plus a rounds counter. | | M3 | FR-LIB-24 | Specified ([arrangement](../design/arrangement.md)) |
 | MT-ARR-05 | Song sequencer (abstraction) | Steps through parts as each one finishes. | | M3 | FR-LIB-24 | Specified ([arrangement](../design/arrangement.md)) |
 | MT-ARR-06 | Fade controller (abstraction) | Fades the whole patch in or out on cue, and can start and stop a recorder. | | M3 | New | Planned |
-| MT-ARR-07 | Conductor (abstraction) | A list of sections with lengths in bars. Each section switches sequencer patterns and recalls scenes. | | M4 | New | Planned |
-| MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M4 | New | Planned |
+| MT-ARR-07 | Conductor (abstraction) | A list of sections with lengths in bars. Each section switches sequencer patterns and recalls scenes. | | M3 | New | Planned |
+| MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
 | MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |
-| MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M4 | FR-PERF-03 | Planned |
-| MT-MULTI-01 | Multiband processor (abstraction) | A crossover with an effect slot on each band. | | M4 | FR-ENCAP-08 | Planned |
+| MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-PERF-03 | Planned |
+| MT-MULTI-01 | Multiband processor (abstraction) | A crossover with an effect slot on each band. | | M3 | FR-ENCAP-08 | Planned |
 
 ## Physical systems
 
@@ -330,15 +330,15 @@ Modules that follow the laws of motion: things that swing, bounce, collide, and 
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-PHYS-01 | Spring | Follows its input like a weight on a spring, with an overshoot and a wobble that dies away. It may become a mode of Slew (MT-LEVEL-04). | | Later | New | Idea |
-| MT-PHYS-02 | Mass chain | A row of linked masses. A push at one end travels along the row as a wave and reflects, and each mass is an output. At audio rate it rings as a resonator. | | Later | New | Idea |
-| MT-PHYS-03 | Orbits | Bodies that circle a centre and pull on each other. Each angle is a phase, and a body speeds up when it is close in. Presets give ratios that drift in and out of step, and the flower shape drawn between two orbits. | | Later | New | Idea |
-| MT-PHYS-04 | Charged particle | A particle that circles in a field at a rate set by the field's strength, and bounces between two strong ends while it spirals. Its angle is a phase. | | Later | New | Idea |
-| MT-PHYS-05 | Billiards | A ball in a shaped table that fires a trigger at each wall. A round table gives a steady rhythm; other shapes never repeat. | | Later | New | Idea |
-| MT-PHYS-06 | Stick and slip | A level that builds slowly, then lets go in a jump of uneven size. | | Later | New | Idea |
-| MT-PHYS-07 | Driven oscillator | A simple oscillator pushed by an input. At a low push it locks to the input; at a high push it stumbles and turns chaotic. Presets: a stiff spring, a pulse that builds and snaps back like a heartbeat, and a dripping tap. | | Later | New | Idea |
-| MT-PHYS-08 | Wind chimes (abstraction) | Gusty noise swings several pendulums, which fire when they touch. Made from Noise, Pendulum (MT-MOD-07), and Compare. | Seed | Later | New | Idea |
-| MT-PHYS-09 | Pulse and breath (abstraction) | A heartbeat pulse with a slower cycle that speeds it and slows it. Made from Driven oscillator and LFO. | | Later | New | Idea |
+| MT-PHYS-01 | Spring | Follows its input like a weight on a spring, with an overshoot and a wobble that dies away. It may become a mode of Slew (MT-LEVEL-04). | | M3 | New | Idea |
+| MT-PHYS-02 | Mass chain | A row of linked masses. A push at one end travels along the row as a wave and reflects, and each mass is an output. At audio rate it rings as a resonator. | | M3 | New | Idea |
+| MT-PHYS-03 | Orbits | Bodies that circle a centre and pull on each other. Each angle is a phase, and a body speeds up when it is close in. Presets give ratios that drift in and out of step, and the flower shape drawn between two orbits. | | M3 | New | Idea |
+| MT-PHYS-04 | Charged particle | A particle that circles in a field at a rate set by the field's strength, and bounces between two strong ends while it spirals. Its angle is a phase. | | M3 | New | Idea |
+| MT-PHYS-05 | Billiards | A ball in a shaped table that fires a trigger at each wall. A round table gives a steady rhythm; other shapes never repeat. | | M3 | New | Idea |
+| MT-PHYS-06 | Stick and slip | A level that builds slowly, then lets go in a jump of uneven size. | | M3 | New | Idea |
+| MT-PHYS-07 | Driven oscillator | A simple oscillator pushed by an input. At a low push it locks to the input; at a high push it stumbles and turns chaotic. Presets: a stiff spring, a pulse that builds and snaps back like a heartbeat, and a dripping tap. | | M3 | New | Idea |
+| MT-PHYS-08 | Wind chimes (abstraction) | Gusty noise swings several pendulums, which fire when they touch. Made from Noise, Pendulum (MT-MOD-07), and Compare. | Seed | M3 | New | Idea |
+| MT-PHYS-09 | Pulse and breath (abstraction) | A heartbeat pulse with a slower cycle that speeds it and slows it. Made from Driven oscillator and LFO. | | M3 | New | Idea |
 
 ## Fields and patterns
 
@@ -346,11 +346,11 @@ A surface or a flat pattern, read at a point the patch can move. Voronoi field (
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-FIELD-01 | Ripple surface | A water surface. Each trigger drops a stone, and a reading point gives the height of the water where it sits. | | Later | New | Idea |
-| MT-FIELD-02 | Reaction field | Two substances that spread and react into spots and stripes. A reading point gives the amount of one of them. | | Later | New | Idea |
-| MT-FIELD-03 | Landscape walker | A reading point walks a fractal landscape. Height is a value, slope is another, and crossing a contour fires a trigger. Built on Fractal noise (MT-MOD-10). | | Later | New | Idea |
-| MT-FIELD-04 | Pattern field | A flat pattern made of regions, read at a point: which region, the distance to the nearest edge, and a trigger on crossing one. Kinds: tilings that repeat and tilings that never do, circles packed inside a circle, the still lines of a vibrating plate, two gratings sliding over each other, the field round a set of charges, and the counting numbers wound in a spiral with the primes marked. It has the same ports as Voronoi field (MT-MOD-09). | | Later | New | Idea |
-| MT-FIELD-05 | Grid automaton | A two-dimensional grid of cells that follow a local rule on each step. Presets: cells that live or die by their neighbours, one walker that turns by the colour of its cell, and grains that pile up and slide in avalanches of every size. It may become modes of Automaton (MT-SEQ-09). | | Later | New | Idea |
+| MT-FIELD-01 | Ripple surface | A water surface. Each trigger drops a stone, and a reading point gives the height of the water where it sits. | | M3 | New | Idea |
+| MT-FIELD-02 | Reaction field | Two substances that spread and react into spots and stripes. A reading point gives the amount of one of them. | | M3 | New | Idea |
+| MT-FIELD-03 | Landscape walker | A reading point walks a fractal landscape. Height is a value, slope is another, and crossing a contour fires a trigger. Built on Fractal noise (MT-MOD-10). | | M3 | New | Idea |
+| MT-FIELD-04 | Pattern field | A flat pattern made of regions, read at a point: which region, the distance to the nearest edge, and a trigger on crossing one. Kinds: tilings that repeat and tilings that never do, circles packed inside a circle, the still lines of a vibrating plate, two gratings sliding over each other, the field round a set of charges, and the counting numbers wound in a spiral with the primes marked. It has the same ports as Voronoi field (MT-MOD-09). | | M3 | New | Idea |
+| MT-FIELD-05 | Grid automaton | A two-dimensional grid of cells that follow a local rule on each step. Presets: cells that live or die by their neighbours, one walker that turns by the colour of its cell, and grains that pile up and slide in avalanches of every size. It may become modes of Automaton (MT-SEQ-09). | | M3 | New | Idea |
 
 ## Living things
 
@@ -358,19 +358,19 @@ Modules that behave like living things: they adapt, seek, tire, grow, and act in
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-LIFE-01 | Flock | Many bodies that steer by their neighbours: keep apart, line up, and stay together. Each body is one voice of the output. A mode lets groups fall into step, split, and rejoin. | | Later | New | Idea |
-| MT-LIFE-02 | Cell network | Cells that charge from their inputs, fire when full, rest, and nudge their neighbours. One cell alone is a bucket that fills, leaks, and fires. A ring of them carries a travelling pulse. A mode strengthens the links between cells that fire together. | | Later | New | Idea |
-| MT-LIFE-03 | Tiring | Each trigger gets a weaker response than the last. Left alone, it recovers. | | Later | New | Idea |
-| MT-LIFE-04 | Regulator | Watches a level and slowly moves its output to bring that level back to a target, so a patch leans back when it is pushed. | | Later | New | Idea |
-| MT-LIFE-05 | Population | Amounts that grow, compete, feed on each other, and fade. Presets: a hunter and its prey rising in turn, three kinds that each beat the next, and two that live only while the other does. It may become modes of Attractor (MT-MOD-06). | | Later | New | Idea |
-| MT-LIFE-06 | Life span | One long gesture that grows, matures, and declines over minutes. A push at any point changes how it ends. A preset swells and fades once from a trigger. | | Later | New | Idea |
-| MT-LIFE-07 | Trail walkers | Walkers cross a Figure from node to node and leave a fading mark on each edge. They prefer marked edges, so the routes used most win, and a blocked route is replaced. A mode grows a net and thins it to the busiest routes. Built on Figure. | | Later | New | Idea |
-| MT-LIFE-08 | Forager | A walker that searches an input or a field for high values, lingers where they are, uses them up, and moves on. | | Later | New | Idea |
-| MT-LIFE-09 | Seeker | Moves straight, then turns at random. It turns less often while things improve, so it drifts toward more of its input. | Seed | Later | New | Idea |
-| MT-LIFE-10 | Gait | Four gates for four legs. As speed rises the pattern changes by itself, from a walk to a run. | | Later | New | Idea |
-| MT-LIFE-11 | Division | One voice becomes two slightly changed copies, which divide again up to the voice limit, while old voices fade. | Seed | Later | New | Idea |
-| MT-LIFE-12 | Voices that lean | Pulls each voice's value toward its neighbours' values. One control goes from independent to unison. | | Later | New | Idea |
-| MT-LIFE-13 | Call and answer (abstraction) | Two voices that avoid sounding at once: each waits for the other to finish, then replies. Made from two cells of Cell network. | | Later | New | Idea |
+| MT-LIFE-01 | Flock | Many bodies that steer by their neighbours: keep apart, line up, and stay together. Each body is one voice of the output. A mode lets groups fall into step, split, and rejoin. | | M3 | New | Idea |
+| MT-LIFE-02 | Cell network | Cells that charge from their inputs, fire when full, rest, and nudge their neighbours. One cell alone is a bucket that fills, leaks, and fires. A ring of them carries a travelling pulse. A mode strengthens the links between cells that fire together. | | M3 | New | Idea |
+| MT-LIFE-03 | Tiring | Each trigger gets a weaker response than the last. Left alone, it recovers. | | M3 | New | Idea |
+| MT-LIFE-04 | Regulator | Watches a level and slowly moves its output to bring that level back to a target, so a patch leans back when it is pushed. | | M3 | New | Idea |
+| MT-LIFE-05 | Population | Amounts that grow, compete, feed on each other, and fade. Presets: a hunter and its prey rising in turn, three kinds that each beat the next, and two that live only while the other does. It may become modes of Attractor (MT-MOD-06). | | M3 | New | Idea |
+| MT-LIFE-06 | Life span | One long gesture that grows, matures, and declines over minutes. A push at any point changes how it ends. A preset swells and fades once from a trigger. | | M3 | New | Idea |
+| MT-LIFE-07 | Trail walkers | Walkers cross a Figure from node to node and leave a fading mark on each edge. They prefer marked edges, so the routes used most win, and a blocked route is replaced. A mode grows a net and thins it to the busiest routes. Built on Figure. | | M3 | New | Idea |
+| MT-LIFE-08 | Forager | A walker that searches an input or a field for high values, lingers where they are, uses them up, and moves on. | | M3 | New | Idea |
+| MT-LIFE-09 | Seeker | Moves straight, then turns at random. It turns less often while things improve, so it drifts toward more of its input. | Seed | M3 | New | Idea |
+| MT-LIFE-10 | Gait | Four gates for four legs. As speed rises the pattern changes by itself, from a walk to a run. | | M3 | New | Idea |
+| MT-LIFE-11 | Division | One voice becomes two slightly changed copies, which divide again up to the voice limit, while old voices fade. | Seed | M3 | New | Idea |
+| MT-LIFE-12 | Voices that lean | Pulls each voice's value toward its neighbours' values. One control goes from independent to unison. | | M3 | New | Idea |
+| MT-LIFE-13 | Call and answer (abstraction) | Two voices that avoid sounding at once: each waits for the other to finish, then replies. Made from two cells of Cell network. | | M3 | New | Idea |
 
 ## Geometry
 
@@ -378,12 +378,12 @@ Figures read as signals. A phase traces a figure or walks its nodes, and the fig
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-GEO-01 | Path | A figure traced by a phase, with X, Y, the angle as a phase, the distance from the centre, and a trigger at each marked point. Presets: a flower shape set by one ratio, two swings at right angles, a wheel rolling on a wheel, polygons and stars, a path wound round a ring, and a curve that visits every cell of a square. A drawn path uses the shared curve data, and a chain of turning circles can draw any closed shape. The two-dimensional sibling of Curve reader (MT-MOD-02). | | Later | New | Idea |
-| MT-GEO-02 | Figure | A figure of nodes, edges, and regions, walked by a phase. It gives the point's position and distance, its angle as a phase, how many of the figure's shapes cover it, the pitch of the node last reached, gates at nodes, and one phase per shape as voices. Pitch comes from the ratios of the figure's lengths, from its counts read as harmonics, or from notes set on each node. Presets: overlapping circles on a six-sided grid, in rings; stars; nested triangles; a labyrinth; and a tree of nodes. | | Later | New | Idea |
-| MT-GEO-03 | Turning solid | A regular solid turns in space, and each corner is one voice with its own X and Y. | | Later | New | Idea |
-| MT-GEO-04 | Kaleidoscope | Takes an X and Y pair and gives several copies, turned or mirrored round the centre. | | Later | New | Idea |
-| MT-GEO-05 | Polariser | Passes only the part of an X and Y pair that lies along a chosen angle. | | Later | New | Idea |
-| MT-GEO-06 | Tone lattice | Notes laid out so that a step in one direction is a fifth and in another a third. A walk across it gives chords, and each small move changes one note. | | Later | New | Idea |
+| MT-GEO-01 | Path | A figure traced by a phase, with X, Y, the angle as a phase, the distance from the centre, and a trigger at each marked point. Presets: a flower shape set by one ratio, two swings at right angles, a wheel rolling on a wheel, polygons and stars, a path wound round a ring, and a curve that visits every cell of a square. A drawn path uses the shared curve data, and a chain of turning circles can draw any closed shape. The two-dimensional sibling of Curve reader (MT-MOD-02). | | M3 | New | Idea |
+| MT-GEO-02 | Figure | A figure of nodes, edges, and regions, walked by a phase. It gives the point's position and distance, its angle as a phase, how many of the figure's shapes cover it, the pitch of the node last reached, gates at nodes, and one phase per shape as voices. Pitch comes from the ratios of the figure's lengths, from its counts read as harmonics, or from notes set on each node. Presets: overlapping circles on a six-sided grid, in rings; stars; nested triangles; a labyrinth; and a tree of nodes. | | M3 | New | Idea |
+| MT-GEO-03 | Turning solid | A regular solid turns in space, and each corner is one voice with its own X and Y. | | M3 | New | Idea |
+| MT-GEO-04 | Kaleidoscope | Takes an X and Y pair and gives several copies, turned or mirrored round the centre. | | M3 | New | Idea |
+| MT-GEO-05 | Polariser | Passes only the part of an X and Y pair that lies along a chosen angle. | | M3 | New | Idea |
+| MT-GEO-06 | Tone lattice | Notes laid out so that a step in one direction is a fifth and in another a third. A walk across it gives chords, and each small move changes one note. | | M3 | New | Idea |
 
 ## Numbers
 
@@ -391,11 +391,11 @@ Patterns from the counting numbers and the primes.
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-NUM-01 | Zeta curve | A phase moves along the critical line of the zeta function. The output is the height of the curve, with a trigger at each nontrivial zero. It needs stored zeros and stored values of the curve between them. A second use, finding tunings from the curve's peaks, rests on a claim that is still to be checked. | | Later | New | Idea |
-| MT-NUM-02 | Prime staircase | A staircase that steps at every prime, beside the smooth curve made by adding waves one at a time. | | Later | New | Idea |
-| MT-NUM-03 | Prime steps | A counter that fires on prime-numbered steps and gives the gap since the last one as a value. A mode gives, for each even number, how many ways it is a sum of two primes. | | Later | New | Idea |
-| MT-NUM-04 | Factors | Each count plays one voice for every prime that divides it, so primes play alone. | | Later | New | Idea |
-| MT-NUM-05 | Prime sieve (abstraction) | A stack of clock dividers, one per prime. A step is a prime if it is one of the dividers' own primes, or if no divider hits it and it lies above 1 and below the square of the next prime that has no divider. At that square the rule first goes wrong, and step 1 is not a prime. Made from Clock divide (MT-CLOCK-03) and Logic (MT-LOGIC-02). | | Later | New | Idea |
+| MT-NUM-01 | Zeta curve | A phase moves along the critical line of the zeta function. The output is the height of the curve, with a trigger at each nontrivial zero. It needs stored zeros and stored values of the curve between them. A second use, finding tunings from the curve's peaks, rests on a claim that is still to be checked. | | M3 | New | Idea |
+| MT-NUM-02 | Prime staircase | A staircase that steps at every prime, beside the smooth curve made by adding waves one at a time. | | M3 | New | Idea |
+| MT-NUM-03 | Prime steps | A counter that fires on prime-numbered steps and gives the gap since the last one as a value. A mode gives, for each even number, how many ways it is a sum of two primes. | | M3 | New | Idea |
+| MT-NUM-04 | Factors | Each count plays one voice for every prime that divides it, so primes play alone. | | M3 | New | Idea |
+| MT-NUM-05 | Prime sieve (abstraction) | A stack of clock dividers, one per prime. A step is a prime if it is one of the dividers' own primes, or if no divider hits it and it lies above 1 and below the square of the next prime that has no divider. At that square the rule first goes wrong, and step 1 is not a prime. Made from Clock divide (MT-CLOCK-03) and Logic (MT-LOGIC-02). | | M3 | New | Idea |
 
 ## Input and output
 
@@ -409,8 +409,8 @@ Patterns from the counting numbers and the primes.
 | MT-IO-06 | Note output | Builds outgoing notes from gate, pitch, and velocity signals. | | M3 | FR-MIDI-04 | Planned |
 | MT-IO-07 | Controller output | Sends a signal out as a MIDI controller value. | | M3 | FR-MIDI-04 | Planned |
 | MT-IO-08 | Key state | Reports whether a given key is held, or how many keys are held. | | M3 | New | Planned |
-| MT-IO-09 | OSC input and output | Receives or sends values over Open Sound Control. | | M4 | FR-MIDI-05 | Planned |
-| MT-IO-10 | Hardware CV | Exchanges DC-coupled control voltages with modular hardware through an audio interface. | | M4 | New | Planned |
+| MT-IO-09 | OSC input and output | Receives or sends values over Open Sound Control. | | M3 | FR-MIDI-05 | Planned |
+| MT-IO-10 | Hardware CV | Exchanges DC-coupled control voltages with modular hardware through an audio interface. | | M3 | New | Planned |
 
 ---
 
@@ -478,9 +478,7 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 82 | 38 |
-| M4 | 46 | 30 |
-| Later (ideas) | 53 | 53 |
+| M3 | 181 | 121 |
 | **Total** | **240** | **122** |
 
-Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted. The summary is counted from the tables above; update it when entries change.
+53 of the M3 types are ideas. Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted. The summary is counted from the tables above; update it when entries change.

@@ -171,7 +171,7 @@ Manual, done: `--screenshot-window`, `--screenshot`, and `--dump-ui --frames` on
 - **Lookahead,** which waits for [#538](https://github.com/brylie/LoomDSP/issues/538).
 - **Level match on EQ.** The catalogue gives the Mix and output trait to Dynamics only, and two copies of a matcher would each move their own side and shift the image.
 - **EQ presets.** The catalogue names a one-knob tilt and a three-band cut. Modules have no preset system, so these wait for one.
-- **Multiband dynamics** (MT-DYN-03), an abstraction for M4.
+- **Multiband dynamics** (MT-DYN-03), an abstraction of its own.
 - **A live dot on the curve,** at the input's level now. It belongs to the [transfer curve face](module-faces.md) ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **A Range widget for the two splits.** Crossover keeps two knobs. Its splits have different ranges (20 Hz to 16 kHz, and 40 Hz to 20 kHz), `high_split` hides with the band count while `low_split` does not, and its rule for crossed splits differs from a range's. The [range](panel-widgets.md#range) widget refuses the first two.
 - **Oversampling** (TR-06). Limit's distortion could use it, and it brings latency, so it waits as well.

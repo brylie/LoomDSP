@@ -12,7 +12,7 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with one short pha
 | M1 | Desktop patcher and live basics | Build and play a synth from primitives, with MIDI controllers |
 | M2 | Encapsulation and polyphony | Sub-patches, polyphony, roles and slots, patch metadata, our own UI layer |
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
-| M3 | Living systems | Ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects |
+| M3 | Living systems | Ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
 | M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
@@ -25,7 +25,7 @@ Why this order:
 5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
 6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
 
-**Module types per phase.** The [module catalogue](module-catalogue.md) gives every planned module type a stable ID (such as `MT-FILTER-02`) and a phase. Each phase below builds the catalogue entries marked with that phase. A type's phase follows the use case it unblocks: the subtractive synth in M1, sub-patches and polyphony in M2, panels, live play, and self-arranging sets in M3, and the rest in M4.
+**Module types per phase.** The [module catalogue](module-catalogue.md) gives every planned module type a stable ID (such as `MT-FILTER-02`) and a phase. Each phase below builds the catalogue entries marked with that phase. A type's phase follows the use case it unblocks: the subtractive synth in M1, sub-patches and polyphony in M2, and panels, live play, self-arranging sets, and the rest of the catalogue in M3. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 
 ---
 
@@ -172,7 +172,11 @@ Scope:
 - Note effects, on per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md), FR-LIB-13).
 - Modulation curves over bars and sections (FR-LIB-16), on the M1 transport and clock modules.
 - Record the live output to an audio file while performing (FR-SHARE-03).
-- Seeded melody and rhythm generators (FR-LIB-28), and the rest of the catalogue's M3 module types.
+- Seeded melody and rhythm generators (FR-LIB-28).
+- **The rest of the module catalogue** (moved from M4 and Later, 2026-12-03):
+  - The types that were M3 already ([#989](https://github.com/brylie/LoomDSP/issues/989) to [#1004](https://github.com/brylie/LoomDSP/issues/1004), [#1026](https://github.com/brylie/LoomDSP/issues/1026), and others with issues of their own).
+  - Library breadth, spectral modules, and OSC (FR-LIB-10, FR-LIB-12 to 15, FR-MIDI-05, [#1005](https://github.com/brylie/LoomDSP/issues/1005) to [#1016](https://github.com/brylie/LoomDSP/issues/1016), and [#520](https://github.com/brylie/LoomDSP/issues/520)).
+  - Ideas: named and described, but not designed ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)).
 
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
@@ -197,8 +201,7 @@ Scope:
 - Module SDK release, templates, contributor guide (FR-SDK-02 to 05).
 - Publish stable crates to crates.io (FR-SDK-06).
 - Patch format documentation (FR-FILE-03).
-- Spectral modules, preset morphing, OSC (FR-LIB-10, FR-PERF-03, FR-MIDI-05).
-- Library breadth: the rest of the [module catalogue](module-catalogue.md), including the remaining modulators, note effects, sequencers, and device-style processors (FR-LIB-12 to 15).
+- Preset morphing (FR-PERF-03).
 
 ---
 
