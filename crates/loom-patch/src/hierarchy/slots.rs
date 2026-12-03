@@ -350,7 +350,12 @@ impl Hierarchy {
                 }
             }
         }
-        for (key, definition) in &mut self.definitions {
+        // Borrowing the definitions to change makes the surface maps anew, so
+        // only a patch that has such a copy does it.
+        if self.definitions.values().all(|definition| definition.stored.is_none()) {
+            return;
+        }
+        for (key, definition) in self.definitions.iter_mut() {
             let Some(stored) = &mut definition.stored else { continue };
             let inside = std::iter::once(&mut stored.definition).chain(stored.nested.values_mut());
             for (number, inside) in inside.enumerate() {

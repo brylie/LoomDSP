@@ -115,6 +115,14 @@ For a placeholder, copied text also has a trailing RON comment with its named po
 
 Duplicate does not use the system clipboard. It takes the group straight from the graph, so it also has the incoming cables and assignments, which the clipboard text cannot hold.
 
+### Audio
+
+The clipboard holds no audio, and duplicate copies none. A module with [audio](module-data.md) that is copied, cut, duplicated, or pasted has silent slots in the copy, and the status bar says so each time: **Copied Wavetable without its audio**, **Cut Wavetable without its audio**, **Pasted Wavetable without its audio**, **Duplicated Wavetable without its audio**. For several modules it says **without their audio**. The same holds for the modules inside a sub-patch tile, and for the parts a slot holds. Undo of a cut brings the audio back.
+
+- The copied text ends in a RON comment that says audio was left out, so a paste can say it too.
+- **A paste never takes the name of an audio file.** Text that holds one, such as a whole patch file, loses it. *Why:* the file is beside another patch, or belongs to another module.
+- Other data goes with the module.
+
 ### When a paste cannot be done
 
 Nothing is added, no undo step is made, and the status bar says why, in these cases:
@@ -171,6 +179,7 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [x] Cut copies, then deletes, as one undo step.
 - [x] A cut the clipboard refused keeps the modules and the selection, adds no undo step, and says why; a cut it took deletes exactly the group it copied, as one step; copy says it copied only after the clipboard took the text (`crates/loom-app/src/clipboard_write/tests.rs`).
 - [x] An answer that comes after the selection changed deletes the group that was cut, not the new selection; one that comes after the patch changed, or after New, deletes nothing; a copy still pastes into another patch (`clipboard_write/tests.rs`).
+- [x] A module with audio is copied, cut, pasted, and duplicated without it, and each says so; a paste takes no audio file's name (`crates/loom-app/src/audio_data/tests/clipboard.rs`).
 - [x] Paste of a whole patch file adds its modules and cables and ignores its MIDI mappings.
 - [x] Paste of hand-edited text with a changed parameter value uses the new value.
 - [x] Paste of text that is not a patch, of an unknown parameter on a known module, or of too many modules adds nothing, adds no undo step, and says why in the status bar.

@@ -41,6 +41,7 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Colour roles and colour vision](colour-roles-and-colour-vision.md) | Why colour belongs to signals and state, how contrast and ΔE are measured, how colour vision is simulated, and why every colour has a second cue that is not colour. |
 | [Reading a module face](reading-a-module-face.md) | What a filter's response curve is, why its axes are logarithmic, what resonance does to it, why the curve is drawn from the module's own maths, and what the pink band shows. |
 | [Reduced motion](reduced-motion.md) | Who it is for, why it stills motion without hiding a value, why 250 ms, why a trigger light holds, why the band is a range, why a snapshot says its age, and why the sound never changes. |
+| [Audio in a patch](audio-in-patches.md) | Why audio sits in a folder beside the patch, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, and why undo can run out of it. |
 | [How FLAC works](how-flac-works.md) | How a sound takes less space and comes back exactly, what a predictor, a residual, and a Rice code are, why noise does not shrink and silence does, and why a file from a stranger needs so many checks. |
 
 ## Reading for module authors

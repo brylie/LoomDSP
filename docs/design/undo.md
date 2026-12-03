@@ -5,11 +5,11 @@ How a user takes back and replays edits on the canvas, the inspector, and the pa
 - **Kind:** living specification.
 - **Status:** Implemented
 - **Decision behind it:** none of its own yet. Builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (all edits go through `Controller`). A short ADR is needed only if the `loom-core` change under [Engine support](#engine-support) turns out larger than a few small methods (see [Open points](#open-points)).
-- **Use case and requirements:** FR-CANVAS-04. Related: FR-LIB-19 (module data is covered by undo, built later).
+- **Use case and requirements:** FR-CANVAS-04. Related: FR-LIB-19 (module data is covered by undo).
 - **Background:** none.
 - **Prior art:** every editor has undo. The only conventions we use are the common shortcuts and "one drag is one step".
 - **Issues:** [#12](https://github.com/brylie/LoomDSP/issues/12). Rules this spec collects from elsewhere: [modulation undo](modulation.md#undo), [MIDI learn](midi-learn.md) (out of scope list), [removing an item](panels.md#removing-an-item).
-- **Code:** `crates/loom-app/src/undo.rs` (snapshots, steps, history; tests in `undo/tests.rs`), `edits.rs` (the edit and gesture being recorded, and recording off after a failed commit; tests in `edits/tests.rs`), and the edit wiring in `editing.rs`. `Controller::restore_assignment` and `Controller::free_module_slots` in `loom-core`. `CanvasEvent::GestureStart` and `GestureEnd` in `loom-canvas`.
+- **Code:** `crates/loom-app/src/undo.rs` (snapshots, steps, history; tests in `undo/tests.rs`), `undo/audio.rs` (the audio a step holds, and its limit; tests in `audio_data/tests/undo.rs`), `edits.rs` (the edit and gesture being recorded, and recording off after a failed commit; tests in `edits/tests.rs`), and the edit wiring in `editing.rs`. `Controller::restore_assignment` and `Controller::free_module_slots` in `loom-core`. `CanvasEvent::GestureStart` and `GestureEnd` in `loom-canvas`.
 
 <!-- Spec first: agree on this before building. Keep it true as the code is
      built. See README.md in this folder. -->
@@ -63,6 +63,7 @@ A step is named by a verb and what it acted on, in the same words the user sees 
 | Assignment add, remove, change | **add modulation**, **remove modulation**, **change modulation depth** |
 | MIDI mapping | **learn CC 74**, **remove MIDI mapping**, **move MIDI mapping**, **change MIDI mapping** |
 | Cut, paste, duplicate | **cut Filter**, **paste 3 modules**, **duplicate Filter** ([copy, paste, and duplicate](clipboard.md)) |
+| Load audio into a slot of a module | **load audio file into Wavetable** ([module data](module-data.md#loading-audio-into-a-slot)) |
 | Paste a slot | **paste Filter** for a slot named Filter |
 | Edit a sub-patch's authors | **edit sub-patch authors** |
 | Make or dissolve a sub-patch | **make sub-patch**, **dissolve Voice** ([sub-patches](sub-patches.md)) |
@@ -97,6 +98,7 @@ The exact wording can change while building. Each step must have a name.
 | Paste a slot | The copied slot, its part, and their saved state, together ([copy, paste, and duplicate](clipboard.md)). |
 | Edit a sub-patch's authors | One step for the changes typed before the Authors box loses focus, the selection changes, or Undo or Save is requested. |
 | A button press whose saved value is toggle | The toggle. |
+| Load an audio file | The load, in every stack copy of the module together. It is recorded when the audio arrives. Undo brings the earlier audio back. |
 
 ### What is not undoable
 
@@ -108,6 +110,8 @@ The exact wording can change while building. Each step must have a name.
 | Transport: tempo, time signature, start and stop, position | Performance controls that the user changes while playing. Tempo and time signature are saved in the patch, but in the first version they stay out of the history. *Why:* the user changes them to play, often while the transport runs, and undoing a knob turn should never jump the tempo back. Revisit if users expect them in the history. |
 | Parameter changes that come from a hardware MIDI control | The hardware control is its own undo: move it back. Undo cannot move a physical knob, so taking back a fader move would leave the sound and the fader apart, and the next touch would jump. It would also bury the user's own edits and drop their redo steps. See [Mapped parameters](#mapped-parameters). Pickup (FR-MIDI-09) removes the jump but not the rest of the reason, so hardware moves stay out of undo. |
 | Saving | Writes the file; the patch does not change. |
+| Audio that arrives after a patch was opened, and audio converted for another sample rate | The patch is the same. |
+| Audio a module records | A performance action, like playing a note ([module data](module-data.md#undo)). |
 | Root Patch info: authors, tags, and licence ([patch metadata](patch-metadata.md#patch-info)) | Typed text and small picks that are easy to redo by hand. The edit marks the patch unsaved and is saved with it. While the authors box or tag field has focus, the undo shortcuts undo and redo the typing in that field, and never reach the patch's history (see above). Revisit if users expect patch info in the history. |
 | Learn mode on or off, and arming a parameter | A mode, not an edit. Undo while a parameter is armed disarms it first, then undoes. |
 
@@ -135,18 +139,28 @@ If a gesture is cut off (the pointer is released outside the window, the window 
 
 The history keeps the last **200 steps**. When a new step would make it longer, the oldest step is dropped. A step stores only what it needs to reverse and replay itself (ids, old and new values, a removed module's parameters), so 200 small steps cost little memory. The limit is a constant in the code.
 
+### Memory
+
+A step that loads audio, or deletes, adds, or swaps a module with audio, holds that audio. It shares the memory with the patch.
+
+- **The history may hold 256 MB of audio that the patch does not hold.** Undo and redo steps count together. Each block of memory counts once, however many steps and modules hold it. *Why not by step:* 30 steps that hold one loop cost no more than one.
+- **What goes first.** Past the limit, the audio whose last step is the oldest is dropped, from every step that holds it. The newest step with audio keeps it, whatever its size. *Why:* the player can always take back the load they just made.
+- **Audio that a file holds is not lost.** The step keeps the file's name, and the audio loads again when the step needs it. A save leaves the file in place while the history names it. When the file is gone by then, the module keeps the name and says `Missing audio`.
+- **Audio that no file holds is lost,** and the app says so at once, in the status bar: `Undo memory is full: "load audio file into Wavetable" can no longer be undone`. When the step would bring a module back: `Undo memory is full: undoing "delete Wavetable" will not bring back its audio`. Redo steps say `redone` and `redoing`. When the step is the next one, the hover text of Undo or Redo ends with the same words.
+- **Going over a step that lost audio** leaves the audio in that slot as it is, or gives a module that comes back no audio. Everything else in the step is undone, and the status bar says the words again. The patch then counts as changed, whatever its place in the history. *Why:* it is not the patch that was saved.
+
 ## Rules
 
 1. **One user action, one step.** What the user sees as one action is one step, even when it changes several things in the engine. *Why:* undo must match the user's picture of what they did, not our internal commands.
 2. **A drag is one step.** Gestures are bracketed by start and end events and joined into one step. *Why:* a knob drag makes dozens of values; undoing them one by one is unusable.
 3. **A gesture that ends where it began is not a step.** *Why:* a click that does not change a value should not take an undo press.
-4. **Undo restores the patch, not the sound's history.** Parameters, cables, positions, assignments, and mappings come back exactly. Internal module state (delay lines, oscillator phase, envelope stage) does not, and a module that is removed and restored starts from its reset state. *Why:* the engine state is not part of the patch, and saving it would break the real-time rules.
+4. **Undo restores the patch, not the sound's history.** Parameters, cables, positions, assignments, and mappings come back exactly. Internal module state (delay lines, oscillator phase, envelope stage) does not, and a module that is removed and restored starts from its reset state. A module's data comes back exactly, unless its audio was dropped for [memory](#memory). *Why:* the engine state is not part of the patch, and saving it would break the real-time rules.
 5. **Ids come back.** A restored module or assignment gets its old id. Ids are never given out twice in a session, so the old id is always free. A restored MIDI mapping may get a new id, because mapping ids do not change the sound and no step refers to them. *Why:* other steps in the history refer to module and assignment ids, and assignments on one parameter are summed in id order, which decides the last bits of the output ([modulation undo](modulation.md#undo)).
-6. **Deleting then undoing gives a bit-identical result.** Same patch, same input, same output, at any block size. *Why:* determinism is a hard rule; undo is no exception.
+6. **Deleting then undoing gives a bit-identical result.** Same patch, same input, same output, at any block size, unless audio was dropped for [memory](#memory). *Why:* determinism is a hard rule; undo is no exception.
 7. **Undo and redo are edits on the controller, never on the audio thread.** They call the same `Controller` methods an edit calls and then commit. They keep the real-time rules. *Why:* ADR-0001.
 8. **One commit per step.** A step that changes several things is applied, then committed once, so the engine swaps one schedule. *Why:* the user hears one change, not a set of partial ones.
 9. **Redo is dropped by a new edit.** The history is a line, not a tree. *Why:* a tree is hard to show and rarely needed.
-10. **Undo never fails silently.** Before a step is applied, the app checks what it can: the module kinds are in the registry, and there are enough free module slots. A removed module's slot is free only after the next schedule swap, so the check counts the slots in use, not only the modules in the graph. If the check fails, nothing is applied, the step stays in the history, and the status bar says why. A step can also be refused by the room measure taken after the sync, before the commit; it is then taken back, and the history is kept ([sub-patches, Empty-slot swaps inside a stack](sub-patches.md#empty-slot-swaps-inside-a-stack-agreed-on-the-plan-for-762-2026-11-15), Undo and redo). If a `Controller` call still fails while the step is applied (for example the command queue is full), the history is cleared and the status bar says why. *Why:* a half-applied step that stays in the history would make every later undo wrong. A commit staged behind a full queue leaves the step in history and retries after the engine drains commands ([live patching](live-patching.md), rule 10). Undo and redo wait for a staged edit to reach the engine before taking another step. An undo or redo that stages its own commit records the side it applied. A commit error that cannot retry clears the history. A later successful commit clears the graph error, and the loss of history stays visible until dismissed ([visual system, Status messages](visual-system.md#status-messages)).
+10. **Undo never fails silently.** Before a step is applied, the app checks what it can: the module kinds are in the registry, there are enough free module slots, and the command queue has room for the step's data. With no room in the queue, the status bar says `Cannot undo load audio file into Wavetable: the audio engine is still busy with earlier edits. Try again`, and nothing is tried again by itself. A removed module's slot is free only after the next schedule swap, so the check counts the slots in use, not only the modules in the graph. If the check fails, nothing is applied, the step stays in the history, and the status bar says why. A step can also be refused by the room measure taken after the sync, before the commit; it is then taken back, and the history is kept ([sub-patches, Empty-slot swaps inside a stack](sub-patches.md#empty-slot-swaps-inside-a-stack-agreed-on-the-plan-for-762-2026-11-15), Undo and redo). If a `Controller` call still fails while the step is applied (for example the command queue is full), the history is cleared and the status bar says why. *Why:* a half-applied step that stays in the history would make every later undo wrong. A commit staged behind a full queue leaves the step in history and retries after the engine drains commands ([live patching](live-patching.md), rule 10). Undo and redo wait for a staged edit to reach the engine before taking another step. An undo or redo that stages its own commit records the side it applied. A commit error that cannot retry clears the history. A later successful commit clears the graph error, and the loss of history stays visible until dismissed ([visual system, Status messages](visual-system.md#status-messages)).
 11. **Hardware controls are not history.** Parameter values set by MIDI mappings never become steps ([Mapped parameters](#mapped-parameters)). *Why:* the hardware control is its own undo, undo cannot move it back, and a performer must not lose their last real edit to a fader wiggle.
 
 ## How it works
@@ -193,11 +207,13 @@ The edit log itself lives in `loom-app` and knows nothing about the audio thread
 - [ ] Opening a patch clears the history, and the buttons are disabled.
 - [ ] Undo and redo work from the keyboard and from the toolbar; the toolbar hover text and the status bar name the step.
 - [ ] Undo and redo shortcuts do nothing to the patch while a text field is being edited. Until a field moves to the UI layer, they do nothing at all; after, they act on the typing in the field.
+- [x] Undo of a load, and of the delete of a module with audio, brings the audio back (`audio_data/tests.rs`: `a_load_is_one_step`; `audio_data/tests/undo.rs`: `the_newest_audio_stays`).
+- [x] Past 256 MB the oldest audio goes, and the status bar and the hover text say what is lost; the same audio in 30 steps counts once; audio that a file holds comes back (`audio_data/tests/undo.rs`).
+- [x] With no room in the command queue, undo changes nothing, keeps the step, and says why (`undo_waits_for_room_in_the_command_queue`).
 - [ ] Undo and redo do not allocate or lock on the audio thread (`tests/no_alloc.rs` still passes).
 
 ## Out of scope
 
-- **Module data** (patterns, samples). It joins when it exists (FR-LIB-19, OQ-17). Large data may need steps that share storage.
 - **Undo of arrangement part swaps** (open question on swaps). A swap is one step when it exists.
 - **Reset of a whole module.** There is no such command yet. When it exists, it is one step with every parameter it changed.
 - **Tempo and time signature in the history** (see [What is not undoable](#what-is-not-undoable)).
