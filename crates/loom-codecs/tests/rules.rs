@@ -395,6 +395,14 @@ fn every_rule_has_words() {
     }
 }
 
+/// The rules that are limits of this reader, and no damage, are these two.
+#[test]
+fn own_limits_are_told_apart() {
+    let own = Fault::ALL.iter().filter(|fault| fault.is_own_limit());
+    let own: Vec<&Fault> = own.collect();
+    assert_eq!(own, [&Fault::Channels, &Fault::ManyMetadata]);
+}
+
 /// The specification's table has a row for every rule, with its section, and
 /// no other rows.
 #[test]

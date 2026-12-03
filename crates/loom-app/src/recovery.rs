@@ -263,9 +263,10 @@ impl Orphan {
             && self.load().is_ok_and(|mut patch| {
                 let base = audio_folder::folder_of(&self.patch_path());
                 let mut complete = true;
+                let mut check = audio_file::AudioCheck::default();
                 patch.each_data(|_, _, entry| {
                     if let Some((file, _)) = entry.file() {
-                        complete &= audio_file::has_audio(&base, &file);
+                        complete = complete && check.is_whole(&base, &file);
                     }
                 });
                 complete

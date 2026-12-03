@@ -50,6 +50,10 @@ pub enum LibraryError {
     Unreadable(String),
 }
 
+/// Tells whether the audio file that a patch in a folder names is there and
+/// whole.
+pub type IsWholeAudio = dyn FnMut(&Path, &str) -> bool;
+
 /// Where linked library items are read from (flattening rule 7). A path is
 /// relative to the library folder, with `/` between its parts, as the
 /// `library` field of a definition writes it.
@@ -57,10 +61,11 @@ pub trait Library {
     /// The patch file at `path`.
     fn read(&self, path: &str) -> Result<Patch, LibraryError>;
 
-    /// Whether the audio file `file`, named by a patch in the folder `base`,
-    /// is there and whole. Only what the library read is asked about.
-    fn has_audio(&self, _base: &Path, _file: &str) -> bool {
-        true
+    /// Tells whether an audio file, named by a patch in a folder, is there and
+    /// whole. One check serves all of one refresh, so it can limit what it reads.
+    /// Only what the library read is asked about.
+    fn audio_check(&self) -> Box<IsWholeAudio> {
+        Box::new(|_, _| true)
     }
 }
 
@@ -423,7 +428,16 @@ impl Patch {
     pub fn refresh_linked(&mut self, library: &dyn Library, registry: &Registry) -> Vec<LoadWarning> {
         let mut notes = Vec::new();
         let mut refreshed = Vec::new();
-        refresh_table(self, library, registry, &mut Vec::new(), &mut notes, &mut refreshed);
+        let mut check = library.audio_check();
+        refresh_table(
+            self,
+            library,
+            registry,
+            &mut check,
+            &mut Vec::new(),
+            &mut notes,
+            &mut refreshed,
+        );
         if !refreshed.is_empty() {
             notes.push(LoadWarning::LibraryRefreshed { names: refreshed });
         }
@@ -444,6 +458,7 @@ fn refresh_table(
     patch: &mut Patch,
     library: &dyn Library,
     registry: &Registry,
+    check: &mut IsWholeAudio,
     stack: &mut Vec<(String, String)>,
     notes: &mut Vec<LoadWarning>,
     refreshed: &mut Vec<String>,
@@ -490,12 +505,12 @@ fn refresh_table(
         // The file's own links first, so what comes in is current, and a
         // link back to a file on the way in is a loop.
         stack.push((path.clone(), name.clone()));
-        refresh_table(&mut file, library, registry, stack, notes, &mut Vec::new());
+        refresh_table(&mut file, library, registry, check, stack, notes, &mut Vec::new());
         stack.pop();
         // The stored copy has its audio; an item without its own would
         // lose it at the next save (module-data.md, Library items).
-        if let Some(missing) = missing_audio(&mut file, library) {
-            let reason = format!("its audio {missing} is missing or damaged");
+        if let Some(missing) = missing_audio(&mut file, check) {
+            let reason = format!("its audio {missing} is missing, damaged, or too long for a patch");
             notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
             continue;
         }
@@ -563,13 +578,13 @@ fn fitted_fingerprint(patch: &Patch, key: &str, registry: &Registry) -> String {
 }
 
 /// The first audio file `file` names that the library has not, or not whole.
-fn missing_audio(file: &mut Patch, library: &dyn Library) -> Option<String> {
+fn missing_audio(file: &mut Patch, check: &mut IsWholeAudio) -> Option<String> {
     let mut missing = None;
     if file.has_data() {
         file.each_data(|_, _, entry| {
             if let Some((name, Some(base))) = entry.file()
                 && missing.is_none()
-                && !library.has_audio(&base, &name)
+                && !check(&base, &name)
             {
                 missing = Some(name);
             }

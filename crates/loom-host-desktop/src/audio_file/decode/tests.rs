@@ -97,6 +97,7 @@ fn the_first_bytes_say_what_a_file_is() {
         bits: 24,
         is_float: false,
         frames: Some(3),
+        is_claim: true,
     };
     assert_eq!(in_patch(&flac), Ok(facts));
     assert_eq!(open(&flac).unwrap().facts(), facts);
@@ -271,5 +272,31 @@ fn a_named_file_has_the_scale_of_its_patch() {
         let expected = [8_388_607, -8_388_608, 1].map(|n| limit(scale.from_steps(n)));
         assert_eq!(audio.channel(0), expected);
         assert_eq!(cleaned.limited, if scale == Scale::MOST { 2 } else { 0 });
+    }
+}
+
+/// A FLAC file of 32 bits that a patch names is rounded once, at the scale the
+/// patch states.
+#[test]
+fn a_named_file_of_32_bits_is_rounded_once() {
+    let file = foreign("mono-32.flac");
+    let mut reader = Reader::open(Cursor::new(&file), Formats::InPatch).unwrap();
+    let facts = reader.facts();
+    assert_eq!(facts.bits, 32);
+    let frames = facts.frames.unwrap() as usize;
+    let scale = Scale::from_value(0.25).unwrap();
+    let (audio, _) = decode(&mut reader, frames, 1, Some(scale), &|| false).unwrap();
+    assert_eq!(audio.scale(), scale);
+    let mut reader = loom_codecs::flac::Reader::new(Cursor::new(&file)).unwrap();
+    let mut samples: Vec<i32> = Vec::new();
+    while let Some(block) = reader.next_block().unwrap() {
+        samples.extend_from_slice(block.channel(0).unwrap());
+    }
+    let nearest = |&n: &i32| scale.from_steps(((i64::from(n) + 128) >> 8).min(8_388_607) as i32);
+    let off = audio.channel(0).iter().zip(samples.iter().map(nearest));
+    for (index, (got, expected)) in off.enumerate() {
+        // Halves go away from 0 in one way and up in the other.
+        let is_half = samples[index] & 0xff == 128;
+        assert!(*got == expected || is_half, "sample {index}");
     }
 }

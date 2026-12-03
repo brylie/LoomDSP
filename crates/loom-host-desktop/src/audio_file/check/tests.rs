@@ -1,0 +1,174 @@
+use super::*;
+use loom_codecs::flac::{Format, Writer};
+use loom_test::TempDir;
+use std::cell::Cell;
+use std::fs;
+use std::io::{self, Cursor, SeekFrom};
+
+/// A mono FLAC file of 16 bits with this many frames, of noise: each takes about
+/// two bytes.
+fn flac(sample_rate: u32, frames: usize) -> Vec<u8> {
+    let format = Format {
+        sample_rate,
+        channels: 1,
+        bits: 16,
+    };
+    let mut writer = Writer::new(format).unwrap();
+    let noise = (0..frames as u32).map(|n| (n.wrapping_mul(2_654_435_761) >> 16) as i32 - 32_768);
+    writer.write(&[&noise.collect::<Vec<i32>>()]).unwrap();
+    writer.finish().unwrap()
+}
+
+/// The same file, stating `frames` frames: 36 bits.
+fn claiming(mut file: Vec<u8>, frames: u64) -> Vec<u8> {
+    let bytes = frames.to_be_bytes();
+    file[21] = (file[21] & 0xf0) | (bytes[3] & 0x0f);
+    file[22..26].copy_from_slice(&bytes[4..]);
+    file
+}
+
+/// A file that counts the bytes read of it, and may panic when it is read.
+struct Counted<'a> {
+    file: Cursor<Vec<u8>>,
+    read: &'a Cell<usize>,
+    panics: bool,
+}
+
+impl Read for Counted<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        assert!(!self.panics, "a bug");
+        let read = self.file.read(buffer)?;
+        self.read.set(self.read.get() + read);
+        Ok(read)
+    }
+}
+
+impl Seek for Counted<'_> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.file.seek(to)
+    }
+}
+
+/// What a check finds in a file, and how many bytes it read.
+fn check(check: &mut AudioCheck, file: Vec<u8>, size: u64) -> (Result<(), LoadError>, usize) {
+    let read = Cell::new(0);
+    let file = Counted {
+        file: Cursor::new(file),
+        read: &read,
+        panics: false,
+    };
+    let found = check.read_all(file, size);
+    (found, read.get())
+}
+
+/// A folder `Song.audio` with one file `a.flac`, which holds these bytes.
+fn folder(bytes: &[u8]) -> TempDir {
+    let dir = TempDir::new("audio-check");
+    fs::create_dir(dir.path().join("Song.audio")).unwrap();
+    fs::write(dir.path().join("Song.audio/a.flac"), bytes).unwrap();
+    dir
+}
+
+/// Whether a file with these bytes is whole.
+fn whole(bytes: &[u8]) -> bool {
+    AudioCheck::default().is_whole(folder(bytes).path(), "Song.audio/a.flac")
+}
+
+/// A file that is missing, cut short, or damaged anywhere is not whole. Damage in
+/// the checksum over all samples counts, which no frame's own tells.
+#[test]
+fn only_a_whole_file_has_audio() {
+    let good = flac(8_000, 8_000);
+    assert!(whole(&good));
+    assert!(!whole(&good[..good.len() - 1]));
+    let mut last = good.clone();
+    *last.last_mut().unwrap() ^= 1;
+    assert!(!whole(&last));
+    let mut checksum = good.clone();
+    checksum[30] ^= 1;
+    assert!(!whole(&checksum));
+    assert!(!whole(&claiming(good.clone(), 7_999)), "longer than it says");
+    assert!(!whole(&claiming(good.clone(), 8_001)), "shorter than it says");
+    let mut check = AudioCheck::default();
+    assert!(!check.is_whole(Path::new("/x"), "Song.audio/a.flac"));
+    assert!(!check.is_whole(folder(&good).path(), "../a.flac"));
+}
+
+/// A file that states more than the 30 minutes a patch holds, at its own rate, or
+/// more than its bytes can hold, is refused before any of its frames is read.
+#[test]
+fn a_claim_past_the_room_is_not_read() {
+    // Enough bytes to hold any claim.
+    let size = 100_000_000;
+    let just_the_start = |claim: u64, size: u64, refused: LoadError| {
+        let file = claiming(flac(8_000, 40_000), claim);
+        let (found, read) = check(&mut AudioCheck::default(), file.clone(), size);
+        assert_eq!(found, Err(refused));
+        assert!(read <= 8_192 + 4 && file.len() > 60_000, "{read} bytes");
+    };
+    just_the_start((1 << 36) - 1, size, LoadError::PatchFull);
+    just_the_start(1_801 * 8_000, size, LoadError::PatchFull);
+    just_the_start((1 << 36) - 1, 4_000, LoadError::Incomplete);
+    // At a high rate 30 minutes are more than fits in memory.
+    let file = claiming(flac(384_000, 40_000), 1_700 * 384_000);
+    let (found, read) = check(&mut AudioCheck::default(), file, size);
+    assert_eq!(found, Err(LoadError::MemoryFull));
+    assert!(read <= 8_192 + 4, "{read} bytes");
+    // A file that is itself too large is not read at all.
+    let (found, read) = check(&mut AudioCheck::default(), flac(8_000, 100), MAX_BYTES as u64 + 1);
+    assert_eq!((found, read), (Err(LoadError::MemoryFull), 0));
+}
+
+/// All files together have the room of one patch.
+#[test]
+fn the_files_share_one_room() {
+    let file = flac(8_000, 8_000);
+    let size = file.len() as u64;
+    let mut seconds = AudioCheck::default();
+    seconds.room.seconds = 2.5;
+    let mut memory = AudioCheck::default();
+    memory.room.bytes = 2 * 8_000 * 4 + 1;
+    let mut bytes = AudioCheck {
+        bytes: 2 * size + 1,
+        ..AudioCheck::default()
+    };
+    for (room, refused) in [
+        (&mut seconds, LoadError::PatchFull),
+        (&mut memory, LoadError::MemoryFull),
+        (&mut bytes, LoadError::MemoryFull),
+    ] {
+        let mut next = || check(room, file.clone(), size).0;
+        assert_eq!([next(), next(), next()], [Ok(()), Ok(()), Err(refused)]);
+    }
+}
+
+/// A file that many places name is read once, and takes its room once.
+#[test]
+fn a_file_is_read_once() {
+    let dir = folder(&flac(8_000, 8_000));
+    let mut check = AudioCheck::default();
+    check.room.seconds = 1.0;
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    // It would be found missing if it were looked for again.
+    fs::remove_file(dir.path().join("Song.audio/a.flac")).unwrap();
+    for _ in 0..3 {
+        assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    }
+    assert!(!check.is_whole(dir.path(), "Song.audio/b.flac"));
+}
+
+/// A bug in the reader is an answer, not a crash, and the next file is still
+/// checked.
+#[test]
+fn a_panic_is_no_whole_file() {
+    let mut check = AudioCheck::default();
+    let read = Cell::new(0);
+    let file = Counted {
+        file: Cursor::new(flac(8_000, 8)),
+        read: &read,
+        panics: true,
+    };
+    assert!(!check.guarded_check("Song.audio/a.flac", |check| check.read_all(file, 100)));
+    let dir = folder(&flac(8_000, 8));
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+}

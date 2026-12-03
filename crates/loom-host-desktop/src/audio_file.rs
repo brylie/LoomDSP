@@ -6,6 +6,7 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
+use loom_codecs::flac;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
 };
@@ -19,7 +20,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
+mod check;
 mod decode;
+pub use check::AudioCheck;
 use decode::{Facts, Formats, Reader, Stoppable};
 
 /// Most audio one patch holds, in seconds.
@@ -98,7 +101,7 @@ impl fmt::Display for LoadError {
             Self::ManyChannels => f.write_str("it has more than 2 channels; use mono or stereo"),
             Self::Rate => f.write_str("its sample rate is outside 8 to 384 kHz"),
             Self::Incomplete => f.write_str("the file is incomplete"),
-            Self::Damaged => f.write_str("the file is damaged"),
+            Self::Damaged => f.write_str("the file is damaged, or is not plain FLAC"),
             Self::NoLength => f.write_str("it does not say how long it is"),
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
@@ -319,18 +322,6 @@ pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadErro
     read_audio(&file, &path, load, Some(named.scale))
 }
 
-/// Whether the file `reference` names in `base` is whole audio this build
-/// reads. All of it is read, as only the end of a file tells that it is whole.
-pub fn has_audio(base: &Path, reference: &str) -> bool {
-    let read_all = || -> Result<(), LoadError> {
-        let (_, file) = open_named(base, reference)?;
-        let mut reader = Reader::open(BufReader::new(file), Formats::InPatch)?;
-        reader.count(u64::MAX, &|| false)?;
-        Ok(())
-    };
-    read_all().is_ok()
-}
-
 /// Opens the file `reference` names in `base`: a folder that is no link, with a
 /// regular file in it that is no link either. The folder is looked at again
 /// once the file is open, so a folder swapped for a link is noticed.
@@ -394,7 +385,7 @@ fn open_regular(path: &Path, through_links: bool) -> Result<File, LoadError> {
 /// What `work` gives, or [`LoadError::Failed`].
 pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Result<T, LoadError> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| {
-        eprintln!("loom: a bug stopped the work on {what}");
+        eprintln!("loom: a bug stopped the work on {}", name::shown(what));
         Err(LoadError::Failed)
     })
 }
@@ -411,6 +402,7 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
     let open = || Reader::open(BufReader::new(Stoppable { source: file, stop }), formats);
     let mut reader = open()?;
     let facts = reader.facts();
+    check_claim(&facts, facts_of_file.len())?;
     let rate = facts.sample_rate as f32;
     let most = most_frames(&facts, &load.limits);
     let in_file = match facts.frames {
@@ -448,6 +440,15 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
     })
 }
 
+/// Checks that a file of `size` bytes can hold the frames it states, before
+/// memory is taken for them.
+fn check_claim(facts: &Facts, size: u64) -> Result<(), LoadError> {
+    if facts.is_claim && facts.frames.unwrap_or_default() > flac::most_frames(size) {
+        return Err(LoadError::Incomplete);
+    }
+    Ok(())
+}
+
 /// The most frames of a file that a slot takes.
 fn most_frames(facts: &Facts, limits: &BufferSpec) -> usize {
     limits
@@ -468,8 +469,8 @@ fn frames_to_read(
     }
     let frames = usize::try_from(in_file).unwrap_or(usize::MAX).min(most);
     let is_cut = (frames as u64) < in_file;
-    // A count that stopped early is not the file's length.
-    let is_known = facts.frames.is_some() || !is_cut;
+    // What a FLAC file states is only checked when all of it is read.
+    let is_known = !facts.is_claim || !is_cut;
     let Some(length) = limits.frame_length else {
         let seconds = |frames: u64| frames as f64 / f64::from(facts.sample_rate);
         let of = is_known.then(|| seconds(in_file));

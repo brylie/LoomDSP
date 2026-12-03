@@ -312,6 +312,25 @@ fn a_named_file_stays_in_its_folder() {
     }
 }
 
+/// A junction, the link to a folder that any Windows user can make, is no folder.
+#[cfg(windows)]
+#[test]
+fn a_junction_is_no_folder() {
+    let dir = TempDir::new("audio-junction");
+    let real = dir.path().join("real");
+    fs::create_dir(&real).unwrap();
+    let junction = dir.path().join("Song.audio");
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(&junction)
+        .arg(&real)
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    assert_eq!(check_folder(&real), Ok(()));
+    assert_eq!(check_folder(&junction), Err(LoadError::NotAllowed));
+}
+
 /// A player may choose a file through a link.
 #[cfg(unix)]
 #[test]
@@ -323,7 +342,7 @@ fn a_chosen_file_may_be_a_link() {
 }
 
 /// A FLAC file that does not say how long it is can be chosen. It is counted no
-/// further than the slot's end, so what it holds past that is not said.
+/// further than the slot's end. What any FLAC file holds past that is not said.
 #[test]
 fn a_file_that_does_not_say_its_length_is_counted() {
     let dir = TempDir::new("audio-file");
@@ -341,6 +360,10 @@ fn a_file_that_does_not_say_its_length_is_counted() {
     assert_eq!(take(2.0, None), (8_000, vec![]));
     assert_eq!(take(1.0, None), (8_000, vec![]));
     assert_eq!(take(0.5, None), (4_000, vec!["kept the first 0.5 s".into()]));
+    // A stated length is not checked when only the start is read.
+    write_flac(&path, 8_000, &[16_384; 8_000]);
+    assert_eq!(take(0.5, None), (4_000, vec!["kept the first 0.5 s".into()]));
+    assert_eq!(take(2.0, Some(16)), (4_096, vec!["kept the first 256 frames".into()]));
     assert_eq!(take(2.0, Some(2_048)), (6_144, vec![]));
     assert_eq!(take(2.0, Some(16)), (4_096, vec!["kept the first 256 frames".into()]));
 }
@@ -364,28 +387,26 @@ fn a_flac_file_is_whole_or_its_start_is() {
     let mut wrong = good;
     wrong[30] ^= 1;
     fs::write(&path, wrong).unwrap();
-    assert_eq!(load(1.0).unwrap_err().to_string(), "the file is damaged");
+    assert_eq!(
+        load(1.0).unwrap_err().to_string(),
+        "the file is damaged, or is not plain FLAC"
+    );
     assert_eq!(load(0.5), Ok(4_000), "each frame has a checksum of its own");
 }
 
-/// A file that is cut short, or damaged anywhere, has no audio to rely on.
+/// A FLAC file that states more audio than its bytes can hold is refused before
+/// memory is taken for it.
 #[test]
-fn only_a_whole_file_has_audio() {
+fn a_claim_past_what_a_file_can_hold_is_refused() {
     let dir = TempDir::new("audio-file");
-    let folder = dir.path().join("Song.audio");
-    fs::create_dir(&folder).unwrap();
-    let path = folder.join("a.flac");
-    let reference = "Song.audio/a.flac";
-    assert!(!has_audio(dir.path(), reference));
-    write_flac(&path, 8_000, &[16_384; 8_000]);
-    let good = fs::read(&path).unwrap();
-    assert!(has_audio(dir.path(), reference));
-    fs::write(&path, &good[..good.len() - 1]).unwrap();
-    assert!(!has_audio(dir.path(), reference));
-    let mut wrong = good;
-    *wrong.last_mut().unwrap() ^= 1;
-    fs::write(&path, wrong).unwrap();
-    assert!(!has_audio(dir.path(), reference));
+    let path = dir.path().join("a.flac");
+    write_flac(&path, 48_000, &[16_384; 8_000]);
+    let mut bytes = fs::read(&path).unwrap();
+    bytes[21] |= 0x0f;
+    bytes[22..26].fill(0xff);
+    fs::write(&path, bytes).unwrap();
+    let load = load_for(slot(1, 1_800.0, None), 48_000.0);
+    assert_eq!(load_chosen(&path, &load).unwrap_err(), LoadError::Incomplete);
 }
 
 /// Every reason is a sentence for a player, with no path and no text of the

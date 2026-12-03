@@ -1,6 +1,6 @@
 //! Reading patches and linked sub-patches from disk.
 
-use crate::audio_file::has_audio;
+use crate::audio_file::AudioCheck;
 use crate::audio_folder::{AudioProblem, folder_of};
 use loom_patch::{Library, LibraryError, Patch, PatchError};
 use std::fmt;
@@ -143,7 +143,8 @@ impl Library for FolderLibrary {
         }
     }
 
-    fn has_audio(&self, base: &Path, file: &str) -> bool {
-        has_audio(base, file)
+    fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
+        let mut check = AudioCheck::default();
+        Box::new(move |base, file| check.is_whole(base, file))
     }
 }

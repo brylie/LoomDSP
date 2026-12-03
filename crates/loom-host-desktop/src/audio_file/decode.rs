@@ -37,7 +37,7 @@ impl From<flac::ReadError> for LoadError {
             ReadError::Invalid(Fault::Channels) => Self::ManyChannels,
             ReadError::Invalid(Fault::NotAudio) => Self::Rate,
             // A limit of our own is no damage.
-            ReadError::Invalid(fault) if fault.section() == "ours" => Self::NotAudio,
+            ReadError::Invalid(fault) if fault.is_own_limit() => Self::NotAudio,
             ReadError::Invalid(_) => Self::Damaged,
             _ => Self::Failed,
         }
@@ -79,9 +79,11 @@ pub(super) struct Facts {
     pub bits: u8,
     /// The samples are floats.
     pub is_float: bool,
-    /// Frames, or `None` when the file does not say. A FLAC file's number is a
-    /// claim until all of it was read.
+    /// Frames, or `None` when the file does not say.
     pub frames: Option<u64>,
+    /// The frames are a claim until all of the file was read: FLAC. The size of
+    /// a WAV file was checked.
+    pub is_claim: bool,
 }
 
 impl Facts {
@@ -154,6 +156,7 @@ impl<R: Read + Seek> Reader<R> {
                     bits: header.bits,
                     is_float: header.is_float,
                     frames: Some(header.frames),
+                    is_claim: false,
                 }
             }
             Self::Flac(reader) => {
@@ -164,6 +167,7 @@ impl<R: Read + Seek> Reader<R> {
                     bits: header.bits,
                     is_float: false,
                     frames: header.frames,
+                    is_claim: true,
                 }
             }
         }
@@ -243,7 +247,7 @@ pub(super) fn decode<R: Read + Seek>(
     let facts = reader.facts();
     let mix = kept < facts.channels;
     let channels = kept.min(facts.channels);
-    let mut out = if facts.is_wide() && !facts.is_float && scale.is_none() {
+    let mut out = if facts.is_wide() && !facts.is_float {
         Kept::Wide(room(channels, frames)?)
     } else {
         Kept::Float(room(channels, frames)?)
@@ -277,12 +281,14 @@ pub(super) fn decode<R: Read + Seek>(
         left -= now;
     }
     let rate = facts.sample_rate as f32;
-    let samples = match (out, scale) {
-        (Kept::Wide(channels), _) => Samples::from_32_bits(channels, rate),
-        (Kept::Float(channels), None) if facts.is_float => Samples::new(channels, rate).0,
-        (Kept::Float(channels), scale) => Samples::with_scale(channels, rate, scale.unwrap_or_default()).0,
-    };
-    Ok((samples, cleaned))
+    Ok(match (out, scale) {
+        (Kept::Wide(channels), scale) => Samples::from_32_bits(channels, rate, scale),
+        (Kept::Float(channels), None) if facts.is_float => (Samples::new(channels, rate).0, cleaned),
+        (Kept::Float(channels), scale) => {
+            let (samples, _) = Samples::with_scale(channels, rate, scale.unwrap_or_default());
+            (samples, cleaned)
+        }
+    })
 }
 
 /// Adds a block to the channels. With `mix`, both sides go into one channel.

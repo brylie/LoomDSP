@@ -80,18 +80,21 @@ impl Samples {
         (Self::of(channels, sample_rate, scale), cleaned)
     }
 
-    /// Audio of whole numbers of 32 bits, full scale at 1, rounded to 24 bits
-    /// as [`Self::new`] does. It is rounded once: a float holds no more than 24
-    /// bits, so making floats first would round twice.
+    /// Audio of whole numbers of 32 bits, made safe to play, and rounded to 24
+    /// bits at `scale`, where full scale is. Without one, full scale is 1 and it
+    /// is rounded as [`Self::new`] does. It is rounded once: a float holds no more
+    /// than 24 bits, so making floats first would round twice.
     ///
     /// # Panics
     ///
     /// As [`Self::new`].
-    pub fn from_32_bits(channels: Vec<Vec<i32>>, sample_rate: f32) -> Self {
-        let full_scale = -f64::from(i32::MIN);
+    pub fn from_32_bits(channels: Vec<Vec<i32>>, sample_rate: f32, scale: Option<Scale>) -> (Self, Cleaned) {
+        let full_scale = -f64::from(i32::MIN) / f64::from(scale.unwrap_or_default().value());
         let spare = 32 - BITS;
         let samples = || channels.iter().flatten();
-        let scale = if samples().all(|sample| sample.trailing_zeros() >= spare) {
+        let scale = if let Some(scale) = scale {
+            scale
+        } else if samples().all(|sample| sample.trailing_zeros() >= spare) {
             Scale::ONE
         } else {
             let peak = samples().fold(0, |peak, sample| peak.max(sample.unsigned_abs()));
@@ -104,7 +107,9 @@ impl Samples {
         let channels = channels
             .into_iter()
             .map(|channel| channel.into_iter().map(float).collect());
-        Self::of(channels.collect(), sample_rate, scale)
+        let mut channels: Vec<Vec<f32>> = channels.collect();
+        let cleaned = Cleaned::of(&mut channels);
+        (Self::of(channels, sample_rate, scale), cleaned)
     }
 
     /// Audio that only plays, made safe. It is not rounded.

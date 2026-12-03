@@ -1027,8 +1027,9 @@ impl Library for WithAudio {
         self.0.read(path)
     }
 
-    fn has_audio(&self, _base: &Path, _file: &str) -> bool {
-        self.1
+    fn audio_check(&self) -> Box<IsWholeAudio> {
+        let there = self.1;
+        Box::new(move |_, _| there)
     }
 }
 
@@ -1085,7 +1086,7 @@ fn an_item_without_its_audio_keeps_the_stored_copy() {
     let before = linked.clone();
     let notes = linked.refresh_linked(&library, &registry());
     assert!(matches!(&notes[..], [LoadWarning::LibraryUnreadable { reason, .. }]
-            if reason == "its audio Voice.audio/a-1-table.2.flac is missing or damaged"));
+            if reason == "its audio Voice.audio/a-1-table.2.flac is missing, damaged, or too long for a patch"));
     assert_eq!(linked, before);
 }
 

@@ -72,6 +72,13 @@ macro_rules! faults {
                 }
             }
 
+            /// Whether the rule is a limit of this reader, and not one of the
+            /// standard: such a stream is not damaged.
+            #[must_use]
+            pub fn is_own_limit(self) -> bool {
+                self.section() == "ours"
+            }
+
             /// What is wrong, in words.
             const fn words(self) -> &'static str {
                 match self {

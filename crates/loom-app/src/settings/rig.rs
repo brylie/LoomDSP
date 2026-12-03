@@ -30,10 +30,10 @@ impl loom_patch::Library for RigLibrary {
         }
     }
 
-    fn has_audio(&self, base: &std::path::Path, file: &str) -> bool {
+    fn audio_check(&self) -> Box<loom_patch::IsWholeAudio> {
         match self {
-            Self::Folder(folder) => folder.has_audio(base, file),
-            Self::None => loom_patch::NoLibrary.has_audio(base, file),
+            Self::Folder(folder) => folder.audio_check(),
+            Self::None => loom_patch::NoLibrary.audio_check(),
         }
     }
 }

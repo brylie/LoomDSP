@@ -40,6 +40,8 @@ A number in round brackets with no other name, such as (9.2.7), is a section of 
 
 **The start alone.** `Header::read` reads the first 42 bytes and nothing after them, so a caller can look at a file without reading it. `Header` is what the stream claims. *Checked by:* `the_header_alone`.
 
+**What bytes can hold.** `most_frames` gives the most frames that a stream of so many bytes can hold, so a caller can refuse a claim before it takes memory. The smallest frame of the most samples, 65,535 (9.1.6), has 12 bytes. Its header has 8 (9.1): 2 with the sync code, 2 of codes, 1 of the coded number, 2 of the block size, and 1 of checksum. Its subframe has 8 bits of header (9.2.1) and one sample of at least 4 bits (9.2.3), filled to 2 bytes. Its checksum has 2 (9.3). *Checked by:* `the_smallest_frame_sets_the_bound`.
+
 **The whole standard, by other hands.** The three examples of Appendix D are read to their last sample (`rfc_examples.rs`), and so are twelve files that the `flac` tool wrote (`foreign.rs`).
 
 ## FLAC: what the reader refuses
@@ -91,7 +93,7 @@ Each row is one `Fault`. `every_rule_refuses` takes streams for each row that br
 
 **Stricter than the standard.** `Channels` and `ManyMetadata` are limits of our own. `NotAudio` refuses a rate of 0, which the standard allows for what is not audio (8.2). `FormatChanged` refuses a change that a decoder may choose to follow (9). `Signature` and `Sync` refuse an ID3 tag in front and bytes at the end, which some programs pass over. `UnevenBlocks` refuses blocks of different sizes that are not marked as such. Programs before July 2007 could write them, and the mark was added because a frame number then has two meanings (Appendix B.1). `CommentLength` refuses the whole file, its audio too, when only the comments are damaged. *Why:* a length there that is wrong means that the file is damaged or made to do harm, and then nothing in it is taken.
 
-**A limit is not damage.** A caller can tell them apart: `Fault::section` gives "ours" for `Channels` and `ManyMetadata`. So the app can say "more than two channels" and not "damaged".
+**A limit is not damage.** A caller can tell them apart: `Fault::is_own_limit` is true for `Channels` and `ManyMetadata`. *Checked by:* `own_limits_are_told_apart`. So the app can say "more than two channels" and not "damaged".
 
 The standard lets a decoder stop at data that is not valid (5), and at a frame that differs from streaminfo (9). This one always stops. *Why:* a file that breaks a rule is damaged or made to do harm, and half of a sound is worse than a clear message.
 

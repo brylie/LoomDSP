@@ -236,19 +236,38 @@ fn a_huge_sample_hides_nothing() {
 fn whole_numbers_are_rounded_once() {
     // Two 24-bit steps and a little less than a half, then a full scale.
     let sample = 0x4000_027f;
-    let samples = Samples::from_32_bits(vec![vec![sample, i32::MIN]], 48_000.0);
+    let samples = Samples::from_32_bits(vec![vec![sample, i32::MIN]], 48_000.0, None).0;
     assert_eq!(samples.scale(), Scale::ONE);
     assert_eq!(samples.channel(0), [0x40_0002 as f32 / 8_388_608.0, -1.0]);
     let twice = (f64::from(sample) / 2_147_483_648.0) as f32;
     assert_eq!(Scale::ONE.to_steps(twice), 0x40_0003, "as it would have been");
 
-    let quiet = Samples::from_32_bits(vec![vec![1 << 20, -(1 << 20) + 3]], 48_000.0);
+    let quiet = Samples::from_32_bits(vec![vec![1 << 20, -(1 << 20) + 3]], 48_000.0, None).0;
     assert_eq!(quiet.scale().value(), 2.0_f32.powi(-11));
     assert_eq!(quiet.channel(0)[0], 0.000_488_281_2, "the last step below the scale");
-    let exact = Samples::from_32_bits(vec![vec![0x1234_5600, 0]], 48_000.0);
+    let exact = Samples::from_32_bits(vec![vec![0x1234_5600, 0]], 48_000.0, None).0;
     assert_eq!(exact.scale(), Scale::ONE);
-    let silence = Samples::from_32_bits(vec![vec![0; 4]], 48_000.0);
+    let silence = Samples::from_32_bits(vec![vec![0; 4]], 48_000.0, None).0;
     assert_eq!((silence.scale(), silence.frames()), (Scale::ONE, 4));
+}
+
+/// Whole numbers of 32 bits at a stated scale are rounded once, to the nearest
+/// step of 24 bits, where a float between would give the next one. They are made
+/// safe too.
+#[test]
+fn whole_numbers_at_a_scale_are_rounded_once() {
+    let scale = Scale::from_value(0.5).unwrap();
+    // Just under half a step over a large number of steps: a float first would
+    // round it up to the half, and then to the next step.
+    let sample = (0x40_0001 << 8) + 127;
+    let (samples, cleaned) = Samples::from_32_bits(vec![vec![sample, i32::MIN]], 48_000.0, Some(scale));
+    assert_eq!(samples.scale(), scale);
+    assert_eq!(samples.channel(0), [scale.from_steps(0x40_0001), -0.5]);
+    assert_eq!(cleaned, Cleaned::default());
+    let twice = scale.to_steps((f64::from(sample) / 2_147_483_648.0 * 0.5) as f32);
+    assert_eq!(twice, 0x40_0002, "two roundings give another step");
+    let (loud, cleaned) = Samples::from_32_bits(vec![vec![i32::MIN]], 48_000.0, Some(Scale::MOST));
+    assert_eq!((loud.channel(0)[0], cleaned.limited), (-Samples::LIMIT, 1));
 }
 
 /// A part of some audio keeps the scale of all of it, and audio converted to

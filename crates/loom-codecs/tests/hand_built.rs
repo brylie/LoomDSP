@@ -2,13 +2,34 @@
 
 use crate::support::build::{Bits, Frame, Stream, comments, constant, rice, subframe, verbatim};
 use crate::support::read;
-use loom_codecs::flac::{Header, Reader};
+use loom_codecs::flac::{Header, Reader, most_frames};
 
 /// Reads a stream with one mono frame.
 fn mono(bits: i64, size: usize, subframe: Bits) -> Vec<i32> {
     let mut stream = Stream::mono(vec![Frame::mono(size, subframe).any_depth()]);
     stream.bits = bits;
     read(&stream.bytes()).unwrap().channels.remove(0)
+}
+
+/// The smallest frame with the most samples has the 12 bytes that the bound on a
+/// stream's frames counts with, and a stream of it is read.
+#[test]
+fn the_smallest_frame_sets_the_bound() {
+    let mut frame = Frame::mono(1, constant(0, 4)).any_depth();
+    frame.size_code = 0b0111;
+    frame.uncommon = vec![0xff, 0xfe];
+    let mut stream = Stream::mono(Vec::new());
+    stream.bits = 4;
+    (stream.smallest, stream.largest) = (65_535, 65_535);
+    let start = stream.bytes().len();
+    stream.frames = vec![frame.clone(), frame.numbered(1)];
+    let bytes = stream.bytes();
+    assert_eq!(bytes.len() - start, 2 * 12);
+    assert_eq!(read(&bytes).unwrap().channels[0].len(), 2 * 65_535);
+    assert_eq!(most_frames(2 * 12), 2 * 65_535);
+    assert!(most_frames(bytes.len() as u64) >= 2 * 65_535);
+    assert_eq!((most_frames(11), most_frames(12)), (0, 65_535));
+    assert_eq!(most_frames(u64::MAX), u64::MAX);
 }
 
 /// The lowest and highest sample of each depth, from 4 to 32 bits, with the
