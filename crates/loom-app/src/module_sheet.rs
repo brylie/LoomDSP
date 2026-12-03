@@ -44,8 +44,8 @@ const COLUMNS: usize = 3;
 #[group(skip)]
 pub struct Options {
     /// For developers: with --module, draw a picture of the module's states
-    /// to this PNG file and exit, without a window, audio, or MIDI. With
-    /// --module all, draw every module into this folder.
+    /// and exit, without a window, audio, or MIDI. PATH is a PNG file, or a
+    /// folder with --module all.
     #[arg(
         long,
         value_name = "PATH",
@@ -82,7 +82,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
         } else {
             path.to_path_buf()
         };
-        let mut sheet = Sheet::new(module, RUN, &mut loom_ui::paint::Typesetter::new())?;
+        let mut sheet = Sheet::new(module, RUN, &mut *pen.text())?;
         pen.draw(&mut sheet, &file)?;
         if all {
             println!("{}", file.display());
@@ -154,10 +154,25 @@ impl Cell {
     }
 }
 
+/// A parameter's value with the widest text.
+#[derive(Debug, Clone, PartialEq)]
+struct Widest {
+    /// The parameter, by index.
+    param: usize,
+    /// The value.
+    value: f32,
+    /// Its text.
+    words: String,
+    /// How wide that text is, in logical pixels.
+    width: f32,
+}
+
 /// A module's sheet: its cells, and the patches they show.
 pub(crate) struct Sheet {
     /// The module.
     module: &'static ModuleDescriptor,
+    /// The widest text of each parameter that is no mode and no held button.
+    widest: Vec<Widest>,
     /// The patches, each in an app of its own.
     patches: Vec<App>,
     /// The cells, in order.
@@ -172,15 +187,21 @@ impl Sheet {
         frames: usize,
         text: &mut dyn TextMeasure,
     ) -> Result<Self, String> {
+        let modes = modes(module);
+        let free = |index: &usize| !modes.contains(index) && !module.params[*index].is_transient();
         let mut sheet = Self {
             module,
+            widest: (0..module.params.len())
+                .filter(free)
+                .map(|index| widest(module, index, text))
+                .collect(),
             patches: Vec::new(),
             cells: Vec::new(),
         };
         let plain = sheet.add(module_view::hollow(module))?;
         sheet.add_steps(plain);
-        sheet.add_poses(plain, text)?;
-        sheet.add_values(frames, text)?;
+        sheet.add_poses(plain)?;
+        sheet.add_values(frames)?;
         sheet.add_driven(frames)?;
         Ok(sheet)
     }
@@ -210,22 +231,27 @@ impl Sheet {
     }
 
     /// The cells with the pointer or the keys on a part.
-    fn add_poses(&mut self, plain: usize, text: &mut dyn TextMeasure) -> Result<(), String> {
+    fn add_poses(&mut self, plain: usize) -> Result<(), String> {
         let focused = Pose {
             selected: true,
             ..Pose::default()
         };
         let first = self.controls().next();
         if let Some(widget) = first {
-            let label = format!("{} hovered", self.widget_name(widget));
+            let label = format!("{} hover text", self.widget_name(widget));
             self.cells.push(Cell::new(label, plain).posed(Pose {
                 hover: Some(widget),
                 ..Pose::default()
             }));
         }
-        if let Some((widget, index, value)) = self.widest_control(text) {
-            let patch = self.add(with_values(self.module, &[(index, value)]))?;
-            let label = format!("{} focused, at its widest text", self.widget_name(widget));
+        // Where every control is a mode or a button, the first one, as it comes.
+        let widest = self.widest_control(|_| true).map(|(widget, wide)| {
+            let label = format!("{} focused, widest text {}", self.widget_name(widget), wide.words);
+            (widget, label, vec![(wide.param, wide.value)])
+        });
+        let as_it_comes = || Some((first?, format!("{} focused", self.widget_name(first?)), Vec::new()));
+        if let Some((widget, label, values)) = widest.or_else(as_it_comes) {
+            let patch = self.add(with_values(self.module, &values))?;
             self.cells.push(Cell::new(label, patch).posed(Pose {
                 widget: Some(widget),
                 ..focused
@@ -251,36 +277,34 @@ impl Sheet {
     }
 
     /// The cells with other values, and the Modulated cell.
-    fn add_values(&mut self, frames: usize, text: &mut dyn TextMeasure) -> Result<(), String> {
+    fn add_values(&mut self, frames: usize) -> Result<(), String> {
         let module = self.module;
-        let modes = modes(module);
-        let free = || {
-            module
-                .params
-                .iter()
-                .enumerate()
-                .filter(|(index, spec)| !modes.contains(index) && !spec.is_transient())
-        };
-        let least: Vec<_> = free().map(|(index, spec)| (index, spec.min)).collect();
-        let most: Vec<_> = free().map(|(index, spec)| (index, spec.max)).collect();
-        let widest: Vec<_> = free().map(|(index, spec)| (index, widest(spec, text).0)).collect();
+        let free = || self.widest.iter().map(|wide| wide.param);
+        let least: Vec<_> = free().map(|index| (index, module.params[index].min)).collect();
+        let most: Vec<_> = free().map(|index| (index, module.params[index].max)).collect();
+        let widest: Vec<_> = self.widest.iter().map(|wide| (wide.param, wide.value)).collect();
         if !least.is_empty() {
             let patch = self.add(with_values(module, &least))?;
             self.cells.push(Cell::new("Every control at minimum", patch));
             let patch = self.add(with_values(module, &most))?;
             self.cells.push(Cell::new("Every control at maximum", patch));
         }
-        for &mode in &modes {
+        for mode in modes(module) {
             let spec = &module.params[mode];
             for value in choices(spec) {
                 let patch = self.add(with_values(module, &[(mode, value)]))?;
-                let label = format!("{}: {}", spec.label, param::format(spec, value));
+                let default = if value == spec.default { " (default)" } else { "" };
+                let label = format!("{}: {}{default}", spec.label, param::format(spec, value));
                 self.cells.push(Cell::new(label, patch));
             }
         }
-        if !widest.is_empty() {
+        // Without the keys on it, only such a control shows its text.
+        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number | WidgetKind::Select));
+        if let Some((widget, wide)) = shown {
+            let name = self.widget_name(widget);
+            let label = format!("Every control at its widest text: {name} {}", wide.words);
             let patch = self.add(with_values(module, &widest))?;
-            self.cells.push(Cell::new("Every control at its widest text", patch));
+            self.cells.push(Cell::new(label, patch));
         }
         if let Some(patch) = modulated(module) {
             let patch = self.add(patch)?;
@@ -298,7 +322,7 @@ impl Sheet {
         self.cells.push(driven.clone());
         if moves(self.module) {
             let mut app = open(module_view::driven(self.module), ReducedMotion::On)?;
-            play_reduced(&mut app, self.module, frames);
+            play_reduced(&mut app, self.module, frames, || ());
             self.patches.push(app);
             let patch = self.patches.len() - 1;
             self.cells.push(Cell::new("Driven, with reduced motion", patch));
@@ -338,30 +362,22 @@ impl Sheet {
             .map_or("Control", |index| self.module.params[index].label)
     }
 
-    /// The control whose text can be the widest: its widget, its parameter,
-    /// and that value. A mode or a held button keeps its value.
-    fn widest_control(&self, text: &mut dyn TextMeasure) -> Option<(usize, usize, f32)> {
-        let modes = modes(self.module);
-        let mut best: Option<(f32, (usize, usize, f32))> = None;
+    /// The control of these kinds whose text can be the widest, and that
+    /// text. A mode or a held button keeps its value, so it has none.
+    fn widest_control(&self, kinds: impl Fn(&WidgetKind) -> bool) -> Option<(usize, &Widest)> {
+        let mut best: Option<(usize, &Widest)> = None;
         for widget in self.controls() {
-            let Some(index) = self.module.param_index(self.module.panel.widgets[widget].bind()) else {
-                continue;
-            };
-            let spec = &self.module.params[index];
-            if modes.contains(&index) || spec.is_transient() {
-                continue;
-            }
-            let (value, width) = widest(spec, text);
-            if best.is_none_or(|(most, _)| width > most) {
-                best = Some((width, (widget, index, value)));
+            let spec = &self.module.panel.widgets[widget];
+            let param = self.module.param_index(spec.bind());
+            let wide = self.widest.iter().find(|wide| Some(wide.param) == param);
+            if let Some(wide) = wide
+                && kinds(&spec.kind)
+                && best.is_none_or(|(_, most)| wide.width > most.width)
+            {
+                best = Some((widget, wide));
             }
         }
-        // Every control is a mode or a button: the first one, as it comes.
-        best.map(|(_, found)| found).or_else(|| {
-            let widget = self.controls().next()?;
-            let index = self.module.param_index(self.module.panel.widgets[widget].bind())?;
-            Some((widget, index, self.module.params[index].default))
-        })
+        best
     }
 
     /// The first face with a handle, and the handle the keys are on. A face
@@ -479,7 +495,7 @@ impl Sheet {
         ];
         let face = self.module.panel.widgets.iter().position(|w| w.face_spec().is_some());
         let spoken = face.and_then(|widget| self.patches.first()?.session.values.face_text(MODULE, widget));
-        lines.extend(spoken.map(|text| format!("Spoken: {text}")));
+        lines.push(format!("Spoken: {}", spoken.unwrap_or("none")));
         lines
     }
 }
@@ -523,8 +539,9 @@ fn play(app: &mut App, module: &ModuleDescriptor, frames: usize) {
 
 /// Plays a patch's engine in slices of one reduced-motion step, on a clock
 /// that moves by each slice. So the marks that step every 250 ms show the
-/// same values however long the computer takes.
-fn play_reduced(app: &mut App, module: &ModuleDescriptor, frames: usize) {
+/// same values however long the computer takes. Calls `after` after each
+/// slice.
+fn play_reduced(app: &mut App, module: &ModuleDescriptor, frames: usize, mut after: impl FnMut()) {
     app.clock = Clock::stepped(Instant::now());
     app.follow_motion();
     app.play_midi_to(module);
@@ -534,6 +551,7 @@ fn play_reduced(app: &mut App, module: &ModuleDescriptor, frames: usize) {
     while left > 0 {
         let slice = left.min(step);
         app.run_slice(&mut run, slice);
+        after();
         app.clock.advance(Duration::from_secs_f32(slice as f32 / SAMPLE_RATE));
         left -= slice;
         if left > 0 {
@@ -626,9 +644,10 @@ fn moves(module: &ModuleDescriptor) -> bool {
         .any(|widget| !widget.is_control() && !matches!(widget.kind, WidgetKind::Shape { .. }))
 }
 
-/// The value whose text is the widest, and that width. Each different text is
-/// measured once.
-fn widest(spec: &ParamSpec, text: &mut dyn TextMeasure) -> (f32, f32) {
+/// A parameter's value with the widest text. Each different text is measured
+/// once.
+fn widest(module: &ModuleDescriptor, param: usize, text: &mut dyn TextMeasure) -> Widest {
+    let spec = &module.params[param];
     let steps = (0..=TEXT_STEPS).map(|step| spec.denormalize(f32::from(step) / f32::from(TEXT_STEPS)));
     let values: Vec<f32> = if spec.options.choices.is_empty() {
         steps.chain([spec.min, spec.max]).collect()
@@ -636,7 +655,12 @@ fn widest(spec: &ParamSpec, text: &mut dyn TextMeasure) -> (f32, f32) {
         choices(spec).collect()
     };
     let mut seen = BTreeSet::new();
-    let mut best = (spec.default, 0.0);
+    let mut best = Widest {
+        param,
+        value: spec.default,
+        words: String::new(),
+        width: 0.0,
+    };
     for value in values {
         let value = spec.clamp(value);
         // The text follows the range the control takes for the value.
@@ -648,8 +672,13 @@ fn widest(spec: &ParamSpec, text: &mut dyn TextMeasure) -> (f32, f32) {
             continue;
         }
         let width = text.measure(&words, crate::style::CONTROL_TEXT, None).width;
-        if width > best.1 {
-            best = (value, width);
+        if width > best.width {
+            best = Widest {
+                value,
+                words: words.clone(),
+                width,
+                ..best
+            };
         }
         seen.insert(words);
     }
@@ -657,12 +686,14 @@ fn widest(spec: &ParamSpec, text: &mut dyn TextMeasure) -> (f32, f32) {
 }
 
 /// Where each cell goes, in logical pixels, and the size of the whole sheet:
-/// cells in rows of at most three, lined up at the top, below the header.
-/// Each cell's size takes its label in.
+/// below the header, the close cell alone, then rows of at most three, lined
+/// up at the top. Each cell's size takes its label in.
 fn place(header: Size, cells: &[Size], gap: f32) -> (Vec<Point>, Size) {
     let mut places = Vec::with_capacity(cells.len());
     let mut whole = Size::new(header.width + 2.0 * gap, header.height + 2.0 * gap);
-    for row in cells.chunks(COLUMNS) {
+    // Beside the close cell, small cells would leave a tall hole under them.
+    let (close, others) = cells.split_at(cells.len().min(1));
+    for row in close.chunks(COLUMNS).chain(others.chunks(COLUMNS)) {
         let mut x = gap;
         for size in row {
             places.push(Point::new(x, whole.height));

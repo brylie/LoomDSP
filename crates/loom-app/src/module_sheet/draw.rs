@@ -2,16 +2,20 @@
 //! each label with the window's text, joined into one PNG file.
 
 use super::{Sheet, place};
-use crate::offscreen::{Offscreen, physical};
-use crate::screenshot::{NO_GPU, NO_READ_BACK, Physical, write_png};
+use crate::offscreen::Offscreen;
+use crate::screenshot::{NO_GPU, NO_READ_BACK, Physical, physical_size, write_png};
 use crate::style;
 use loom_ui::paint::{Align, ListPainter, PaintList, Painter, TextRun, Typesetter, Vertical};
 use loom_ui_core::{Point, Rect, Size, TextStyle};
-use std::cell::RefCell;
+use std::cell::{RefCell, RefMut};
 use std::path::Path;
 
 /// The environment variable that holds the commit the header names.
 const COMMIT: &str = "LOOM_SHEET_COMMIT";
+
+/// The most pixels a sheet has, 1 GiB of them. Sheets are about 30 million
+/// at the default scale. A cell or a label has the limit of any picture.
+const MOST_PIXELS: u64 = 1 << 28;
 
 /// What every sheet of a run is drawn with.
 pub(super) struct Pen {
@@ -57,31 +61,15 @@ impl Pen {
         })
     }
 
+    /// The text, for what else a run measures.
+    pub(super) fn text(&self) -> RefMut<'_, Typesetter> {
+        self.text.borrow_mut()
+    }
+
     /// Draws a sheet into a PNG file.
     pub(super) fn draw(&mut self, sheet: &mut Sheet, path: &Path) -> Result<(), String> {
-        let header = sheet.header(self.scale, self.commit.as_deref());
-        let header = self.words(&header, style::TITLE_TEXT, style::CONTROL_TEXT)?;
-        let mut cells = Vec::with_capacity(sheet.cells.len());
-        for index in 0..sheet.cells.len() {
-            let label = sheet.cells[index].label.clone();
-            let label = self.words(&[label], style::BODY_BOLD_TEXT, style::BODY_BOLD_TEXT)?;
-            cells.push((label, self.cell(sheet, index)?));
-        }
-        let logical =
-            |picture: &Picture| Size::new(picture.width as f32 / self.scale, picture.height as f32 / self.scale);
-        let sizes: Vec<Size> = cells
-            .iter()
-            .map(|(label, cell)| {
-                let (label, cell) = (logical(label), logical(cell));
-                Size::new(
-                    label.width.max(cell.width),
-                    label.height + style::SPACE_SMALL + cell.height,
-                )
-            })
-            .collect();
-        let gap = style::SPACE_SECTION;
-        let (places, whole) = place(logical(&header), &sizes, gap);
-        let (width, height) = physical(whole, self.scale);
+        let layout = Layout::new(sheet, self.scale, self.commit.as_deref(), &mut self.text.borrow_mut())?;
+        let Physical { width, height } = layout.whole;
         let background = crate::canvas::canvas_style().surfaces.canvas;
         let byte = |part: f32| (part * f32::from(u8::MAX)).round() as u8;
         let colour = [byte(background.r), byte(background.g), byte(background.b), u8::MAX];
@@ -91,68 +79,159 @@ impl Pen {
             pixels: colour.repeat(width as usize * height as usize),
         };
         // Rounded down, so a cell's far edge stays inside.
-        let at = |length: f32| (length * self.scale) as usize;
-        picture.put(&header, at(gap), at(gap));
-        for ((label, cell), place) in cells.iter().zip(places) {
-            picture.put(label, at(place.x), at(place.y));
-            picture.put(cell, at(place.x), at(place.y + style::SPACE_SMALL) + label.height);
+        let scale = self.scale;
+        let at = |length: f32| (length * scale) as usize;
+        let gap = style::SPACE_SECTION;
+        picture.put(&self.words(&layout.header)?, at(gap), at(gap));
+        for (index, (label, place)) in layout.labels.iter().zip(&layout.places).enumerate() {
+            let label = self.words(label)?;
+            picture.put(&label, at(place.x), at(place.y));
+            let cell = self.cell(sheet, index)?;
+            picture.put(&cell, at(place.x), at(place.y + style::SPACE_SMALL) + label.height);
         }
-        write_png(path, Physical { width, height }, &picture.pixels)
+        write_png(path, layout.whole, &picture.pixels)
     }
 
     /// One cell's picture, as its viewer sees it.
     pub(super) fn cell(&mut self, sheet: &mut Sheet, index: usize) -> Result<Picture, String> {
         let cell = sheet.cells[index].clone();
         let drawing = sheet.drawing(&cell, self.scale);
-        let size = physical(drawing.bounds.size(), self.scale);
+        let Physical { width, height } = physical_size(drawing.bounds.size(), self.scale)?;
         let background = crate::canvas::canvas_style().surfaces.canvas;
         let pixels = self
             .offscreen
-            .canvas(size, self.scale, background, &drawing)
+            .canvas((width, height), self.scale, background, &drawing)
             .ok_or(NO_READ_BACK)?;
         Ok(Picture {
-            width: size.0 as usize,
-            height: size.1 as usize,
+            width: width as usize,
+            height: height as usize,
             pixels: cell.vision.simulate_rgba(&pixels),
         })
     }
 
-    /// Lines of text, the first in one style and the others in another.
-    fn words(&mut self, lines: &[String], first: TextStyle, others: TextStyle) -> Result<Picture, String> {
-        let mut placed = Vec::with_capacity(lines.len());
-        let mut whole = Size::ZERO;
-        for (index, line) in lines.iter().enumerate() {
-            let style = if index == 0 { first } else { others };
-            let size = self.text.borrow_mut().measure(line, style, None);
-            placed.push((line, style, whole.height));
-            whole = Size::new(whole.width.max(size.width.ceil()), whole.height + size.height.ceil());
-        }
-        let bounds = Rect::new(Point::ORIGIN, whole);
+    /// A picture of lines of text.
+    fn words(&mut self, words: &Words) -> Result<Picture, String> {
+        let bounds = Rect::new(Point::ORIGIN, words.size);
         let mut list = PaintList::new(bounds);
         let mut painter = ListPainter::new(&self.text, &mut list);
-        for (text, style, y) in placed {
+        for (text, style, y) in &words.lines {
             painter.text(&TextRun {
                 text,
-                anchor: Point::new(0.0, y),
-                bounds: whole,
+                anchor: Point::new(0.0, *y),
+                bounds: words.size,
                 align: Align::Left,
                 vertical: Vertical::Top,
-                style,
+                style: *style,
                 wrap: false,
                 colour: style::TEXT,
                 clip: bounds,
             });
         }
-        let size = physical(whole, self.scale);
+        let Physical { width, height } = words.physical;
         let background = crate::canvas::canvas_style().surfaces.canvas;
         let pixels = self
             .offscreen
-            .list(size, self.scale, background, &list)
+            .list((width, height), self.scale, background, &list)
             .ok_or(NO_READ_BACK)?;
         Ok(Picture {
-            width: size.0 as usize,
-            height: size.1 as usize,
+            width: width as usize,
+            height: height as usize,
             pixels,
+        })
+    }
+}
+
+/// Lines of text, measured.
+struct Words {
+    /// Each line, its style, and how far down it starts.
+    lines: Vec<(String, TextStyle, f32)>,
+    /// Their size in logical pixels.
+    size: Size,
+    /// The size of their picture.
+    physical: Physical,
+}
+
+impl Words {
+    /// Measures lines of text, the first in one style and the others in
+    /// another.
+    fn new(
+        lines: Vec<String>,
+        first: TextStyle,
+        others: TextStyle,
+        scale: f32,
+        text: &mut Typesetter,
+    ) -> Result<Self, String> {
+        let mut placed = Vec::with_capacity(lines.len());
+        let mut whole = Size::ZERO;
+        for (index, line) in lines.into_iter().enumerate() {
+            let style = if index == 0 { first } else { others };
+            let size = text.measure(&line, style, None);
+            placed.push((line, style, whole.height));
+            whole = Size::new(whole.width.max(size.width.ceil()), whole.height + size.height.ceil());
+        }
+        Ok(Self {
+            lines: placed,
+            size: whole,
+            physical: physical_size(whole, scale)?,
+        })
+    }
+}
+
+/// Where everything on a sheet goes. It needs no GPU, so a scale that is too
+/// large is refused before anything is drawn.
+pub(super) struct Layout {
+    /// The header's lines.
+    header: Words,
+    /// Each cell's label.
+    labels: Vec<Words>,
+    /// Where each label goes, with its cell under it, in logical pixels.
+    places: Vec<Point>,
+    /// The size of the sheet's picture.
+    whole: Physical,
+}
+
+impl Layout {
+    /// Lays a sheet out at `scale`, for this commit. The error says why it
+    /// cannot be drawn.
+    pub(super) fn new(sheet: &Sheet, scale: f32, commit: Option<&str>, text: &mut Typesetter) -> Result<Self, String> {
+        let header = Words::new(
+            sheet.header(scale, commit),
+            style::TITLE_TEXT,
+            style::CONTROL_TEXT,
+            scale,
+            text,
+        )?;
+        let bold = style::BODY_BOLD_TEXT;
+        // Whole physical pixels, so nothing covers its neighbour.
+        let logical = |size: Physical| Size::new(size.width as f32 / scale, size.height as f32 / scale);
+        let mut labels = Vec::with_capacity(sheet.cells.len());
+        let mut sizes = Vec::with_capacity(sheet.cells.len());
+        for cell in &sheet.cells {
+            let label = Words::new(vec![cell.label.clone()], bold, bold, scale, text)?;
+            let (above, below) = (
+                logical(label.physical),
+                logical(physical_size(sheet.size(cell), scale)?),
+            );
+            sizes.push(Size::new(
+                above.width.max(below.width),
+                above.height + style::SPACE_SMALL + below.height,
+            ));
+            labels.push(label);
+        }
+        let (places, whole) = place(logical(header.physical), &sizes, style::SPACE_SECTION);
+        // No part is larger than any picture, so each side fits in a `u32`.
+        let side = |length: f32| (length * scale).round() as u32;
+        let (width, height) = (side(whole.width), side(whole.height));
+        if u64::from(width) * u64::from(height) > MOST_PIXELS {
+            return Err(format!(
+                "at scale {scale}, the sheet has {width} x {height} pixels, more than {MOST_PIXELS} in all"
+            ));
+        }
+        Ok(Self {
+            header,
+            labels,
+            places,
+            whole: Physical { width, height },
         })
     }
 }

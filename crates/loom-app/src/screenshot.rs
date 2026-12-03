@@ -469,7 +469,7 @@ const MOST_TURNS: usize = 1000;
 
 /// The image size in physical pixels. The scale can push it to zero or past
 /// [`MAX_SIDE`] even when the logical size is fine, so it is checked again.
-fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
+pub(crate) fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
     let side = |v: f32| {
         let v = (v * scale).round();
         (1.0..=MAX_SIDE as f32)

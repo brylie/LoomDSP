@@ -29,6 +29,8 @@ pub(crate) struct Offscreen {
     painter: WindowPainter,
     /// The canvas's renderer, for the canvas alone.
     canvas: CanvasRenderer,
+    /// The renderer of a paint list alone, made for the first one.
+    list: Option<PaintRenderer>,
 }
 
 impl Offscreen {
@@ -38,6 +40,7 @@ impl Offscreen {
         Some(Self {
             painter: WindowPainter::new(&device, FORMAT, 0),
             canvas: CanvasRenderer::new(&device, FORMAT),
+            list: None,
             device,
             queue,
         })
@@ -113,9 +116,12 @@ impl Offscreen {
             origin: Point::ORIGIN,
             physical: size,
         };
-        let mut renderer = PaintRenderer::new(&self.device, FORMAT);
+        let kept = self.list.take();
+        let mut renderer = kept.unwrap_or_else(|| PaintRenderer::new(&self.device, FORMAT));
         let _ = renderer.prepare(&self.device, &self.queue, list, target);
-        self.picture(&texture, &view, extent, background, |pass| renderer.draw(pass))
+        let pixels = self.picture(&texture, &view, extent, background, |pass| renderer.draw(pass));
+        self.list = Some(renderer);
+        pixels
     }
 
     /// Clears `view` to `background`, runs `draw` on it, and reads its
