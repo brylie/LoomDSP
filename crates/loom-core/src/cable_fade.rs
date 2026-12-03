@@ -15,7 +15,7 @@
 //!
 //! Background: `docs/learn/hot-patching.md`.
 
-use crate::compile::{ModSource, Schedule, fallback_fill};
+use crate::compile::{FillKey, ModSource, Schedule};
 use crate::signal::hold_finite;
 
 /// Module ID of the hidden Sum that a layer or a stack adds
@@ -601,10 +601,12 @@ pub(crate) fn take_state_from(new: &mut Schedule, old: &Schedule, frames: usize)
 /// Every lookup is a binary search and a checked index, so a stale index
 /// cannot panic on the audio thread. A live source whose runtime `old`
 /// does not have counts as no match.
-fn old_source(old: &Schedule, fill: u64, id: crate::graph::AssignmentId) -> Option<&ModSource> {
+fn old_source(old: &Schedule, fill: FillKey, id: crate::graph::AssignmentId) -> Option<&ModSource> {
     let k = old
         .fill_order
-        .binary_search_by_key(&fill, |&k| old.fills.get(k as usize).map_or(u64::MAX, |fill| fill.key))
+        .binary_search_by_key(&fill, |&k| {
+            old.fills.get(k as usize).map_or(FillKey::LAST, |fill| fill.key)
+        })
         .ok()?;
     let old_fill = old.fills.get(*old.fill_order.get(k)? as usize)?;
     // A fill's sources are sorted by assignment id.
@@ -725,7 +727,7 @@ fn take_contributions_from(new: &mut Schedule, old: &Schedule, frames: usize) {
 fn take_fallback_contributions(new: &mut Schedule, old: &Schedule) {
     for n in 0..new.fill_order.len() {
         let i = new.fill_order[n] as usize;
-        let Some(fallback) = fallback_fill(new.fills[i].key) else {
+        let Some(fallback) = new.fills[i].key.fallback() else {
             continue;
         };
         let Ok(f) = new

@@ -3,7 +3,7 @@
 How modules, sub-patches, and patches show controls and displays, and how users build them.
 
 - **Kind:** living specification. It changes as panels are built and used.
-- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27). [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Agreed (M2, 2026-11-01). [Default panels](#default-panels) is Draft, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30); the level of detail, the tile layout, and the framing bounds are Implemented with [#945](https://github.com/brylie/LoomDSP/issues/945) (2026-12-02).
+- **Status:** Draft, except [Module panels on tiles](#module-panels-on-tiles-m1) and [Level meters and audio load](#level-meters-and-audio-load-m1), which are Implemented. [Labels and hover text](#labels-and-hover-text) is Implemented. [Scope module](#scope-module) is Implemented, with its trace ([#62](https://github.com/brylie/LoomDSP/issues/62)). [The panel editor](#the-panel-editor) is Agreed (M3, 2026-11-01; moved from M2 on 2026-11-27), and its [saved format](#saved-format) is Implemented. [Exposed controls in a sub-patch](#exposed-controls-in-a-sub-patch) is Implemented for parameters and displays. [Default panels](#default-panels) is Draft, not for implementation, except its flow and wrap rules, which are Agreed (2026-11-07). The M2.5 changes to [Level of detail](#level-of-detail), [its module panel section](#level-of-detail-68), [Signal activity on ports](#signal-activity-on-ports), and [the clock mark](#clock-mark-on-transport-inputs) are **Agreed at the M2.5 plan sign-off** (2026-11-30); the level of detail, the tile layout, and the framing bounds are Implemented with [#945](https://github.com/brylie/LoomDSP/issues/945) (2026-12-02).
 - **Decision behind it:** [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) (modules carry their own panel), [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language, and panels derived from the declaration).
 - **Requirements:** FR-PANEL-*, FR-CANVAS-10, FR-CANVAS-11, FR-LIB-18, FR-VIS-01 to 04, FR-ENCAP-03, NFR-PERF-04, NFR-UX-01.
 - **Builds on:** [Telemetry](telemetry.md) for live data, [ADR-0010](../adr/0010-own-patch-canvas.md) for the canvas, [parameter mapping](modulation.md#parameter-mapping) for control values.
@@ -30,7 +30,8 @@ Every panel uses the same widget set.
 | Knob | Continuous values. Shows modulation depth as an arc (FR-MOD-04). |
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
-| Radio buttons | A few choices shown at once, such as filter slopes 6, 12, 18, 24 dB. |
+| Segmented control | Two to four short named choices, shown at once in one row. |
+| Radio buttons | Five named choices, shown at once. |
 | Select list | Many choices, as a menu. |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
@@ -96,7 +97,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 ## The panel editor
 
-**Status:** Agreed, M3 ([#76](https://github.com/brylie/LoomDSP/issues/76); moved from M2 on 2026-11-27). The choices marked "Settled" were made with the maintainer on 2026-11-01. Requirements: FR-PANEL-01, 03, 05, 09, 10. Builds on [sub-patches](sub-patches.md) and [exposed controls](#exposed-controls-in-a-sub-patch).
+**Status:** Agreed, M3 ([#76](https://github.com/brylie/LoomDSP/issues/76); moved from M2 on 2026-11-27), and Implemented for the [saved format](#saved-format) and for tiles that draw a designed panel. The choices marked "Settled" were made with the maintainer on 2026-11-01. Requirements: FR-PANEL-01, 03, 05, 09, 10. Builds on [sub-patches](sub-patches.md) and [exposed controls](#exposed-controls-in-a-sub-patch).
 
 > Inside my Voice sub-patch I open the Panel pane. I drag the filter's cutoff knob onto it, then resonance, then the envelope's shape. I switch the pane to Edit, put a "Filter" frame around the two knobs, and line them up. I go back up a level: the Voice tile now shows exactly that panel.
 
@@ -117,10 +118,10 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 **Settled:** every control and display on a panel is bound by exposing. Only labels and frames are unbound.
 
 - **Expose by drag:** drag a control or display from an inner tile, or a row from the inspector, onto the pane. It is exposed ([exposed controls](#exposed-controls-in-a-sub-patch)) and placed where it is dropped, snapped to the grid. Works in both modes.
-- **Expose from a menu:** **Expose** in an inspector row's menu places the widget at the first free place, in reading order.
+- **Expose from the inspector:** the **Expose** button on an inspector row places the widget at the first free place, in reading order.
 - At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way.
 - **Palette** (Edit mode only): **Label** (static text) and **Frame** (a group). Nothing else. *Why:* an unbound knob does nothing, and a panel must never hold broken widgets.
-- **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. If the same item has a second widget on the panel, only this widget goes. Delete removes the selected labels and frames, and unexposes the selected widgets.
+- **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. Delete removes the selected labels and frames, and unexposes the selected widgets.
 
 ### Arranging
 
@@ -138,7 +139,7 @@ In Edit mode:
 - **Snap:** positions and sizes are whole panel-grid units, the same grid as tiles. *Why:* the same rule as built-in panels; tidy without pixel-pushing (FR-PANEL-05).
 - **No overlap:** a widget dropped on another is moved to the nearest free place. Labels may sit inside frames.
 - **Align and distribute:** with two or more items selected, the pane's **Arrange** menu has Align left, right, top, bottom, centre, and middle, and Distribute horizontally and vertically.
-- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
+- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number; the widget the module itself shows is always offered, such as Voice merge's segmented control of 5. **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
 - **Panel size:** the panel is as large as its items need. A grip at its bottom-right corner makes it larger, never smaller than its items. The sub-patch's tile takes that size, with ports on its edges as on every tile.
 - One drag, one menu command, or one held arrow key is one undo step, in the patch history.
 
@@ -162,37 +163,72 @@ In Edit mode:
 
 ### Saved format
 
+**Status:** Implemented, except built-in module panels in code. Code: `crates/loom-patch/src/panel.rs`.
+
 A designed panel is saved with its definition (or, for the front panel, with the patch):
 
 ```ron
 panel: Some(Panel(
-    size: (8, 6),
+    size: (18, 10),
     widgets: [
         Widget(kind: Knob, at: (0, 1), bind: "cutoff"),
-        Widget(kind: Knob, at: (2, 1), bind: "resonance", caption: Some("Res"), slot: Some(3)),
-        Widget(kind: Curve, at: (0, 3), bind: "shape", size: Some((8, 3))),
+        Widget(kind: Fader, at: (3, 1), bind: "resonance", caption: Some("Res"), slot: Some(3)),
+        Widget(kind: Scope, at: (6, 1), bind: "out", size: Some((12, 6))),
     ],
-    labels: [Label(at: (4, 1), text: "Voice")],
-    frames: [Frame(at: (0, 0), size: (4, 3), title: Some("Filter"))],
+    labels: [Label(at: (0, 8), text: "Voice")],
+    frames: [Frame(at: (0, 0), size: (6, 8), title: Some("Filter"))],
 )),
 ```
 
-- `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)).
-- Built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
-- A widget whose exposed item is gone when the patch loads is dropped, and the status bar says so. *Why:* a patch must always open.
+- `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- The file lists widgets in [reading order](#focus-order), and labels and frames by their row and then their column. A file in another order is read, and saved in this one. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
+- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
+- A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
+- **Agreed, not built ([#76](https://github.com/brylie/LoomDSP/issues/76)):** built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
+
+**Every exposed item has exactly one widget on a designed panel, up to row 255.** *Why:* Expose always shows its result, and one item has one place, one caption, and one clip light.
+
+**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, when a part is inserted, swapped in, or pasted, and after every edit, at every level. A part a slot holds for later is put right with the rest. A panel that matches keeps everything on it. A number in the file is any whole number. One that is no whole number, or a kind that carries a value, is an error in the file, as it is elsewhere.
+
+| What is wrong | What happens |
+|---|---|
+| A widget's item is not exposed | The widget is dropped |
+| A second widget of one item | It is dropped |
+| Two items with one name on the front panel | The first decides what the name's widget is |
+| An item has no widget | It gets its own widget at the first free place |
+| A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know | The item's own kind. A trigger display keeps its light |
+| A size on a widget that cannot grow, or smaller than its own | The widget's own size |
+| A widget off the panel, below row 64, or on one before it in the file | It moves to the nearest free place. With none, one below row 64 stays there |
+| A label or frame off the panel | It moves onto it. A frame too large is cut |
+| A frame with no size, or inside another frame | It is dropped, and its widgets stay |
+| A controller slot that is not 1 to 16, or that another widget has | It is cleared |
+| More than 256 labels, or more than 256 frames | The first 256 in the file stay. *Why:* every edit looks at all of them, so a file with thousands must not make each edit slow |
+| A panel larger than 64 by 64, or smaller than what is on it | The nearest size that holds everything |
+
+- **First free place:** by rows and then columns, in the panel's width (at least 12 units), outside every frame and clear of every label; then the same in any column; then the first place clear of other widgets, which can be in a frame or on a label. *Why outside frames:* a new widget belongs to no group until the player puts it in one.
+- **64 by 64.** Expose never grows a panel past 64 by 64: on one with no free place it is refused with "The panel is full". *Why:* the limit keeps a tile readable. When something else leaves an item with no free place (a file that is read, or an edit that puts an item on the surface, such as a sub-patch that becomes a select and gets **Member**), the panel grows taller instead, up to 255 rows, and the load note or the status line says so. The status line says the first three such lines and counts the rest, each once, and not for an item or a panel that is only renamed or moved. *Why:* that edit is not about the panel, so a full panel must not stop it. An item past row 255 has no widget, and the note says that there was no room for it. It stays exposed and has its inspector row.
+- An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
+- **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." Insert, Swap, and Paste say it in the status bar after what they did. The patch counts as changed, and the file is written only when the player saves.
+- A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update. When the file is taken as an update, the load note says what was put right in it.
 
 ### Acceptance criteria: panel editor
 
 - [ ] Dragging an inner knob onto the pane exposes the parameter and places a knob where it was dropped; the sub-patch tile in the parent shows it (`Ui` harness).
-- [ ] Expose from the inspector menu places the widget at the first free place in reading order (test).
+- [x] Expose from the inspector places the widget at the first free place in reading order (`expose_and_unexpose_change_one_widget`, `the_first_free_place_is_in_reading_order`).
 - [ ] In Play mode, turning a pane knob changes the parameter; in Edit mode, the same drag moves the knob and the value does not change (`Ui` harness).
 - [ ] Moves and resizes snap to whole grid units; a drop onto another widget lands at the nearest free place (test).
 - [ ] Align left on three widgets gives them one x; Distribute horizontally gives equal gaps (test).
 - [ ] Moving a frame moves its widgets; frames cannot be placed inside frames (test).
-- [ ] Focus order is reading order, with a frame's widgets together (test).
+- [x] Focus order is reading order, with a frame's widgets together (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`).
 - [ ] Show as switches a knob to a fader and refuses a widget from another group (test).
 - [ ] Each arrange gesture is one undo step (`Ui` harness).
-- [ ] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (test).
+- [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).
+- [x] An exposed entry has one key, `param`, `display`, or `output`: an entry with none or two, or a display with a range, is refused by name (`a_bad_entry_is_refused_by_name`).
+- [x] Open, Insert, Swap, and Paste put a bad panel right and say what changed; on Open a screen reader hears it (`a_repaired_panel_is_announced`, `inserting_a_file_with_a_bad_panel_says_what_was_put_right`, `swapping_to_a_part_with_a_bad_panel_says_what_was_put_right`, `pasting_a_bad_panel_says_what_was_put_right`).
+- [x] Named choices show as the widgets their number allows (`choices_show_as_the_widgets_their_number_allows`).
+- [ ] One meter's clip is reset by keys ([#76](https://github.com/brylie/LoomDSP/issues/76)).
+- [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
 - [ ] At the top level, the pane edits the patch's front panel and saves it with the patch (test).
 - [ ] The Panel pane works by keys alone: Tab into the pane, toggle Edit, move a widget with arrows (`Ui` harness, NFR-UX-01).
 
@@ -208,7 +244,7 @@ panel: Some(Panel(
 | Gesture | On a control | On a display or empty panel area | On the tile header |
 |---|---|---|---|
 | Drag | Changes the value | Moves the tile | Moves the tile |
-| Click | Toggle, radio, button: acts | Selects the tile | Selects the tile |
+| Click | Toggle, segmented control, radio, button: acts | Selects the tile | Selects the tile |
 | Double-click | Resets to the default | Opens the larger editor, if the module has one | Opens a sub-patch |
 | Shift-drag | Fine adjustment | | |
 
@@ -413,7 +449,7 @@ At confirmation, recheck the chosen endpoints and port pair. If the cable change
 
 **Status:** Implemented. Code: `loom-canvas/src/input/`, `controls.rs`.
 
-| Gesture | Knob | Toggle, radio | Light, empty panel area | Header |
+| Gesture | Knob | Toggle, segmented control, radio | Light, empty panel area | Header |
 |---|---|---|---|---|
 | Drag | Up raises, down lowers. The full range is 200 screen pixels at any zoom. | Moves the tile | Moves the tile | Moves the tile |
 | Shift-drag | 10 times finer | | | |
@@ -507,8 +543,8 @@ The whole app redraws only when something visible changes ([#90](https://github.
   - **Which meters.** Only a meter bound to an output. A meter on a display value, such as gain reduction, has neither, because it does not show a signal's level. A stereo meter has one light and one readout, using the higher side.
   - **Layout.** Both fit inside the meter's 3 × 6, so the bar is shorter. The readout takes the caption's row, so such a meter has no caption, and hover text keeps its label. At the Full and Reduced steps both are drawn with the readout's text. At the header-and-jacks step neither is drawn, but on the focused tile.
   - **Click.** The light clears on release, if the pointer did not move. The press also selects the module, as on any display. A drag from the light moves the tile and leaves it lit. A click elsewhere on the meter changes nothing. At the header-and-jacks step neither is drawn, but on the focused tile, so a click or double-click there only selects the module and resets nothing.
-  - **Keyboard.** A display takes no focus, so the Level Meter's inspector has a **Reset clip** button, which resets both.
-  - **Two meters on one output** (Implemented, M2, [#637](https://github.com/brylie/LoomDSP/issues/637)). Each meter has its own clip light and peak hold. Resetting one clears only that meter. A clip that arrives just before or after the reset still lights the other one, and still raises its readout. *Why:* the player resets the meter they are looking at. A reset there must not hide a clip from the other meter, because catching a short clip is what the light is for. No built-in module has two meters on one output, but the panel editor ([#76](https://github.com/brylie/LoomDSP/issues/76)) can place them. The inspector's **Reset clip** button resets every meter on the module. Resetting one meter by keyboard comes with the panel editor, because only the panel editor can place a second meter on an output.
+  - **Keyboard.** A display takes no focus, so the inspector of a module, a sub-patch, or a slot whose panel has a meter on an output has a **Reset clip** button, which resets both. Resetting one meter by keyboard comes with the panel editor ([#76](https://github.com/brylie/LoomDSP/issues/76)).
+  - **Two meters on one output** (Implemented, M2, [#637](https://github.com/brylie/LoomDSP/issues/637)). Each meter has its own clip light and peak hold. Resetting one clears only that meter. A clip that arrives just before or after the reset still lights the other one, and still raises its readout. *Why:* the player resets the meter they are looking at. A reset there must not hide a clip from the other meter, because catching a short clip is what the light is for. No built-in module has two meters on one output, but a sub-patch's surface can show an inner one ([exposed controls](#exposed-controls-in-a-sub-patch)). The inspector's **Reset clip** button resets every meter on the module. A second meter on an output is one on a sub-patch's surface, which has a Reset clip button of its own in the sub-patch's inspector.
     - **How** (Implemented, #637). Code: `Peaks` in `clip.rs`, `WatchList::peak_resets` in `monitor.rs`, `App::peak_resets` and `App::take_peaks` in `lib.rs`. Probes stay per output, so two meters on one output still share one probe and one stream of readings. The telemetry thread keeps its peak news per meter (module and widget), not per probe. `WatchList::peak_resets` maps each meter on screen to its probe and its own reset count (`ClipHolds::resets`), with no sum. Each reading goes into the news of every meter on its probe. A new count for one meter clears only that meter's news, and the news it sends from then carries that count (`PeakNews::after`). Each piece of news also names the probe it was read from (`PeakNews::probe`). A meter that leaves the list is forgotten, and a meter whose probe changed starts with no news.
     - `Update::peaks` carries each meter's news by meter. `App::take_peaks` drops news whose `after` is not the meter's own count now, because it left before that meter's latest reset. It drops news whose probe is not the meter's probe now, because it left before the probe changed (the meter left the screen and came back, for example), and news for a meter no longer on screen. It gives the rest to that meter's hold alone. So news for the other meter, on its way during the reset, still lights it. One meter on an output works as before. The `--frames` run uses the same `Peaks`.
     - *Tests:* in `clip/tests.rs`, two meters on one probe: a reset of one clears only its news, and the other's news keeps its count. In `clip/app_tests.rs`, two meters on one output, a reset of one while a clip is on its way: the other still lights and its readout rises, and the reset one stays dark. Also in `clip/app_tests.rs`, `a_peak_from_an_old_probe_is_dropped`: a meter leaves the screen and comes back while a clip from its old probe is on its way, and it stays dark.
@@ -708,7 +744,7 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 ([#101](https://github.com/brylie/LoomDSP/issues/101).) Closes the gap that nothing selects a module by key. Keys have four owners, tried in this order, and the first one that has a use for the key takes it:
 
 1. **A text field or text box with focus.** The owners below get no key press, wherever the pointer is, whether or not the field uses the key ([Keys in a text field](panel-widgets.md)). *Why:* a space in an author's name must not stop the music, and a person typing should never change the patch behind the field. Escape leaves the field, and the other owners then have the keys again. Where a view has several text fields, Tab and Shift-Tab move between them in reading order and wrap at the ends: Authors and Tags in the patch form, and search and Author in the patch browser. Focus never leaves the view, so it cannot land behind an overlay. In any other field, Tab closes the field and moves the canvas's focus.
-2. **A focused panel control** (knob, toggle, radio, select list, button).
+2. **A focused panel control** (knob, toggle, segmented control, radio, select list, button).
 3. **The canvas** (selection, movement, clipboard, undo).
 4. **Global keys** (Space for Run).
 
@@ -762,7 +798,7 @@ The table below applies when no text field has focus.
 - **Level of detail.** Drawn in full at the Full step. At the Reduced step a flat line at the frame's centre, brightness following the level. Not drawn at the header-and-jacks step, but on the focused tile, which draws in full.
 - **Redraw.** The scope draws a frame only when it is on screen, big enough to read, and its drawn trace moved by more than the player can see, at the tile's size and zoom. A silent or still signal draws none, and so does a steady smooth wave (Implemented, [#730](https://github.com/brylie/LoomDSP/issues/730)). A wave with corners sharper than a sample, such as a saw's jump, may still draw on some reads, because the corner falls at a new place between samples each time. When it is drawn at about a pixel per sample or more, that move is a real change on screen. A NaN alone is never a change (Implemented, [#637](https://github.com/brylie/LoomDSP/issues/637)). A steady signal with a NaN in it draws once, then stops. The gap it leaves wakes the scope again only when the joined line visibly cuts a corner, which needs a window with fewer samples than pixels. An idle patch or an off-screen scope does not redraw. *Why:* every frame costs battery on stage, and a change nobody can see is not worth one (NFR-PERF-04).
   - **The drawn size** (Implemented, #730). Code: `ScopeWant` and `App::publish_watch`. The UI tells the telemetry thread each scope's size as drawn, in physical pixels: the widget's bounds on its tile (`ModuleView::widget_bounds`), times the camera's zoom, times the window's scale factor. Each side is rounded to a whole pixel, and is at least 1. It travels in the scope's `ScopeWant`, so a zoom step changes the watch list in place and restarts no thread. Rounding keeps a small zoom step from rewriting the list when no side changed by a pixel. The app works it out again after any change that moves the scope's bounds: a camera change (`CanvasEvent::Camera`, whose arm then calls `publish_watch`), a change of the window's scale, a tile resize (`CanvasEvent::Resize` calls `App::refresh`, which rebuilds the scene and then reaches `publish_watch` through `refresh_values`, so a resize republishes the drawn size), and a scene change that moves the widget, such as a control shown or hidden above it. The drawn size reads the window's scale from each update's context (`cx.window().scale`), and the app republishes the watch list when it differs from the scale last used. A scale change arrives as a message, so an update runs. The app keeps the scale it last used (`App::window_scale`). The zoom is the camera the canvas last reported for the level shown (`CanvasEvent::Camera`, which the canvas also sends when it frames a level). With no drawn size known yet, before that first camera, a trace is sent on any change.
-  - **Two scopes on one probe** (Implemented, #730) share one `ScopeWant`, because the watch list keys scopes by probe. Their drawn size is the larger of the two, each side on its own, so neither lags by more than half a pixel. Only the panel editor ([#76](https://github.com/brylie/LoomDSP/issues/76)) can make this case.
+  - **Two scopes on one probe** (Implemented, #730) share one `ScopeWant`, because the watch list keys scopes by probe. Their drawn size is the larger of the two, each side on its own, so neither lags by more than half a pixel. A scope on a sub-patch's surface and the inner one make this case.
   - **What counts as moved** (Implemented, #730). Code: `scope_moved` and `line_check` in `monitor.rs`, called from `Watcher::take`. With full traces, the thread places both traces, the one the UI has and the new one, in pixels at that size: x from 0 to 1 across the width, y from -1 to 1 up the height. The new trace is sent when one is empty and the other is not, or when a point of either trace with x from 0 to 1 lies more than half a pixel from the other trace's whole line, points outside the frame included. The check runs both ways. Points outside the frame are not tested themselves, because the frame clips them, but they still shape the line a point inside is measured against. Where a trace's line crosses the frame's left or right edge (x = 0 or x = 1), the point on that edge, found by linear interpolation along the segment that spans it, is tested too, like a point inside. *Why:* a segment from a point inside to a point outside is drawn up to the edge, so when only the outside point moves, the end of the line at the edge moves while no point inside does. At the Reduced step a trace is only its level, already in 256 steps, and any change of step counts.
   - **The level in the UI snapshot** (Implemented, #730). While the full trace is drawn, only the points are compared, so a level change alone sends nothing. The snapshot's `TraceShown.level` then keeps the level last sent. It is exact again at the Reduced step, where the level is all that is drawn.
   - **Level history and spectrum** ([#810](https://github.com/brylie/LoomDSP/issues/810)). The thread compares the heights at their fixed columns, in physical pixels inside the frame. A line appearing or disappearing, a change in the columns present, or a column moving more than half a pixel sends the trace. The lighter peak or hold line counts while the zoom draws it.
@@ -782,6 +818,7 @@ The table below applies when no text field has focus.
 
 **Status:** Implemented, with the far-edge rule for several trace displays, in both directions, and the rule that a meter moved by a display's edge does not also grow that way ([#637](https://github.com/brylie/LoomDSP/issues/637)). No module in the registry changed with these two rules, but `test.panel` did.
 
+- **A tile with a designed panel has no handle:** its size is the panel's.
 - **The handle.** A small grip at the bottom-right corner of a tile that has a **growable** widget (a scope, a meter, a level history, a spectrum, an XY scope, later a curve). Other tiles have no handle. Dragging it changes the tile's size and snaps to the grid. The cursor shows a resize cursor over it.
 - **Minimum and maximum.** The minimum is the size of the panel as its parameter values show it (the tile cannot be smaller than its layout). The maximum is 64 by 64 grid units.
 - **What grows.** Only growable widgets. They take all extra width and height. Other widgets keep their size and position, top left, except that a widget below a trace display (a scope, a level history, a spectrum, an XY scope) moves down with that display's bottom edge, and a widget to its right moves right with the display's right edge. *Why:* the display sits at the top of its panel, so the controls under it would otherwise be covered, and a tall display is the reason to resize one. The rule for several trace displays on one panel (Implemented, #637) is the same in both directions. Every shown trace display whose bottom edge is level with the lowest one takes the extra height, and every widget at or below that edge moves down. Every shown trace display whose right edge is level with the furthest right one takes the extra width, and every widget at or past that edge moves right. The other displays keep their declared size in that direction. So displays stacked in a column all grow wider together, displays side by side with level bottoms all grow taller together, and of two displays side by side the left one keeps its width. No display ever grows over another or over a widget. *Why one rule for both directions:* it is easy to predict, and it needs no tie-break, so the result never depends on the order widgets were declared. *Why not stop a display at its neighbour,* as a meter stops (the direction [#639](https://github.com/brylie/LoomDSP/issues/639) suggested): the left one of two displays side by side, or a display with a control beside it, would then never widen. The far-edge rule shifts whole halves of the panel, so nothing can overlap by construction. *The cost:* on a wide tile, a row of controls below a narrower display splits at that display's right edge: the controls past it move right and the others stay. The height rule already splits a column of controls the same way. A panel with one trace display, as every module in the registry has, lays out as it did before this rule. In `test.panel`, the far right edge is 27 (the level history and the spectrum) and the lowest edge 18 (the XY scope), so only the history and the spectrum widen, and only the XY scope grows taller. The scope at (0, 8) keeps its width, which is the fix #639 asked for: before this rule it grew over the select, the fader, and the spectrum. The XY scope at (18, 12) keeps its width too, so its square frame cannot grow. `test.panel` keeps its layout and has this look. The XY scope's frame stays square in whatever room it gets. A meter does not grow over a widget. A widget below it, in the meter's columns, stops it growing taller. A widget to its right, in the meter's rows, stops it growing wider. With nothing below it to stop it growing taller, a widget past its lower right corner also stops it growing wider, so it grows taller only. A hidden widget counts, so a meter does not jump when a setting shows or hides one. The exception is a hidden widget past the panel's closed-up width, which no longer takes any room. *Why:* a panel can place a meter above a control, as Dynamics does, and a covered control cannot be read or reached.
@@ -818,7 +855,7 @@ The table below applies when no text field has focus.
 
 ## Default panels
 
-**Status:** Draft, M2. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-PANEL-09, FR-SDK-01, NFR-UX-01.
+**Status:** Draft, not for implementation, except the flow and wrap rules of its [Layout](#layout-1), which are Agreed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-PANEL-09, FR-SDK-01, NFR-UX-01.
 
 A module that declares no panel gets one derived from its parameters, display values, and data slots. The author can change one parameter's widget with a hint, or write the whole panel. *Why:* most of a panel follows from the parameters. M1 panels are already "a knob for every parameter", with a few kept in the inspector. Deriving them means every module, built-in or third-party, gets a consistent, keyboard-reachable panel with no layout work.
 
@@ -852,7 +889,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 
 ### Layout
 
-**Status:** The flow and wrap rules (the second and third bullets) are Agreed (2026-11-07) and Implemented for the derived sub-patch surface. The order of data editors and choice widgets, and everything else in Default panels, is still Draft.
+**Status:** The flow and wrap rules (the second and third bullets) are Agreed (2026-11-07) and Implemented for the derived sub-patch surface. The order of data editors and choice widgets, and everything else in Default panels, is Draft, not for implementation.
 
 - Data editors come first, each on its own row, at the full panel width. Then choice widgets (segmented controls, select lists), then the other parameter widgets in the order the parameters are declared. Then the display values, in their declared order ([Panel layout](#panel-layout)).
 - Widgets flow left to right on the panel grid and wrap at 12 grid units, four knobs wide. Each row is as tall as its tallest widget.
@@ -873,21 +910,27 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 - [ ] Deriving the panel twice from one descriptor gives equal panels (test).
 - [ ] The registry refuses a hint outside its parameter's group, with a message that names the parameter (test).
 - [ ] The registry refuses a hand-written module panel that leaves out a parameter without an "inspector only" hint, with a message that names the parameter (test).
-- [ ] A test module with a 2-choice named parameter gets radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
+- [ ] A test module with a 2-choice named parameter gets a segmented control, a 5-choice named parameter radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
 
 ## Exposed controls in a sub-patch
 
-**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07): display values and data slots wait for the widgets that would show them. The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
+**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07). Implemented for displays ([#701](https://github.com/brylie/LoomDSP/issues/701)). Curves and step grids are [#281](https://github.com/brylie/LoomDSP/issues/281) and [#287](https://github.com/brylie/LoomDSP/issues/287). The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
 
 A sub-patch's surface is made of the same widgets as its inside. *Why:* a user who enters a sub-patch, or leaves it, must not have to learn a new set of widgets. The knob outside is the knob inside, and so is the light, the scope, and the curve.
 
 **Any widget can be exposed:** a control, a light, a readout, a meter, a scope, a curve, a step grid, or a waveform. The surface widget binds to the same inner item: a parameter, a display value, an output's probe, or a data slot. Parameters follow the rules below. A display shows the same live value inside and out. An editor on the surface edits the inner module's data, and each edit is one undo step, whichever side it is made on.
 
-- **Exposing copies the parameter's spec.** When an inner parameter is exposed (FR-ENCAP-03), the sub-patch's new parameter takes its label, description, unit, mapping, choice names, and hint. The user can give it a new name and a narrower range. The mapping and the kind of value stay. *Why:* a logarithmic cutoff must still turn like a cutoff, and a named choice must still show its names.
-- **The same widget on both sides.** The surface shows the widget the inner tile shows for that parameter: a fader inside is a fader outside. In the panel editor, the user can switch it for another widget in the same group, as a hint does.
+- **Exposing copies the parameter's spec.** When an inner parameter is exposed (FR-ENCAP-03), the sub-patch's new parameter takes its label, description, unit, mapping, and choice names. The user can give it a new name and a narrower range. The mapping and the kind of value stay. *Why:* a logarithmic cutoff must still turn like a cutoff, and a named choice must still show its names.
+- **The same widget on both sides.** The surface shows the widget the inner tile shows for that parameter: a fader inside is a fader outside. In the panel editor, the user can switch it for another widget in the same group.
+- **A parameter with no control of its own inside** gets a toggle for a whole number from 0 to 1 with no choice names, a segmented control for 2 to 4 choice names, radio buttons for 5, a select list for more, and a knob otherwise (Implemented).
 - **One parameter, two controls.** Both controls are bound to the same parameter, so they move together, show the same modulation, and an edit on either is one undo step (FR-PANEL-03).
-- **A sub-patch with no designed panel** gets a panel derived from what it exposes. Each exposed item keeps the widget it has inside, and the widgets are placed by the [Default panels layout](#layout-1) rules, in the order the items were exposed. When the user opens the panel editor, it starts from that panel.
-- **Seeing the link.** Inside the sub-patch, a widget that is exposed has a small mark, a shape and not only a colour (NFR-UX-03), and its hover text adds "Exposed as" and the surface label. On the surface, the hover text adds which inner module and parameter it controls. *Why:* entering a sub-patch, the user should find the knob they just turned outside without searching.
+- **A sub-patch with no designed panel** gets a panel derived from what it exposes. Each exposed item keeps the widget it has inside, and the widgets are placed by the [Default panels layout](#layout-1) rules, in the order the items were exposed. A surface too tall for a tile, which ends at 255 grid units, wraps at two, three, or more times 12 units, the least that makes it fit. Items past the end of the widest tile are not drawn; they keep their inspector rows. When the user opens the panel editor, it starts from that panel.
+- **Exposing a display.** A light, a readout, a meter, or a scope can be exposed when it has a widget on the inner tile. The inspector of a module inside a sub-patch lists them under **Displays**, after its parameters, and each row has the same Expose and Unexpose buttons as a parameter. The surface shows the same widget with the same live value. A sub-patch tile's inspector lists the displays on its surface the same way, with Unexpose for that surface and, inside another sub-patch, Expose for the one outside. *Why the same buttons:* things that act alike are exposed the same way. *Why a list:* a display takes no focus, so a player without a pointer needs a row to act on.
+- **A display inside a slot** cannot be exposed. Its Expose button is off. It says why, "Displays inside a slot can't be exposed yet", in its hover text and its accessible name, and Tab still reaches it ([UI layer](ui-layer.md), section 6, rule 2). *Why not:* a swap changes what the slot shows, so the surface's display could have nothing to show.
+- **A display on a surface is read, not played.** It takes no input. Its accessibility node has its name and its value, so a screen reader user reaches every display a sighted player can see. Tab does not stop on it.
+- **A display inside a stack** shows copy 0, as probes and lights do ([ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md), point 8).
+- **One reading, several widgets.** Each surface widget shows the reading of the inner one. An output keeps one probe, a trigger light keeps its one reader, and a scope drawn at several sizes takes the larger ([the drawn size](#drawing-the-scope-trace)). A meter's clip light and peak hold belong to the widget: resetting one leaves the other lit. *Why:* a reset must not hide a clip from the meter the player is looking at elsewhere. The light follows its meter when the surface's widgets move. A sub-patch or a slot with a meter on an output has the **Reset clip** button in its inspector, as a Level Meter does.
+- **Seeing the link.** Inside the sub-patch, a widget that is exposed, a control or a display, has a small mark, a shape and not only a colour (NFR-UX-03), and its hover text adds "Exposed as" and the surface label. On the surface, the hover text adds which inner module and parameter it controls. *Why:* entering a sub-patch, the user should find the knob they just turned outside without searching.
 
 ### Acceptance criteria: exposed controls
 
@@ -895,7 +938,16 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 - [x] Turning the surface control moves the inner control, and the reverse. One undo step reverts either (`Ui` harness: `crates/loom-app/src/levels/tests.rs`, `surface_and_inner_controls_move_together_and_undo_as_one`).
 - [x] A sub-patch with three exposed parameters and no designed panel shows three widgets in the order exposed (test: `crates/loom-app/src/surface/tests.rs`, `three_exposed_parameters_make_three_widgets_in_exposure_order`).
 - [x] An exposed control inside the sub-patch has its mark and its "Exposed as" hover text (UI snapshot and scene: `crates/loom-app/src/surface/tests.rs`, `an_exposed_control_inside_has_its_mark_and_hover_text`; `crates/loom-app/src/levels/tests.rs`, `exposing_a_fader_puts_a_fader_on_the_surface`).
-- [ ] A light and a curve exposed from inside a sub-patch show on its surface. The light follows the inner display value, and a point dragged on the surface curve moves on the inner curve. One undo step reverts it (`Ui` harness). Waits for display values and data slots to be exposable; slice 3 exposes parameters only.
+- [x] A light exposed from inside a sub-patch shows on its surface and follows the inner display value ([#701](https://github.com/brylie/LoomDSP/issues/701); `an_exposed_light_follows_the_inner_light` and `a_surface_light_shows_the_inner_value` in `crates/loom-app/src/surface/app_tests.rs`).
+- [x] A meter exposed from an inner output shows the same level outside ([#701](https://github.com/brylie/LoomDSP/issues/701); `a_surface_meter_and_scope_show_the_inner_signal` in `crates/loom-app/src/surface/app_tests.rs`).
+- [x] A clip light belongs to its widget and follows its meter: resetting one leaves the other lit, and it stays lit when widgets move or tiles are collapsed around it (`a_reset_clears_one_meter_and_leaves_the_other`, `a_clip_light_follows_its_meter_on_the_surface`, `a_clip_light_survives_a_collapse_around_its_tile`).
+- [x] A display inside a slot says why it cannot be exposed (`a_slots_display_says_why_it_cannot_be_exposed`).
+- [x] A display on a surface has a node with its name and value, and Tab passes it (`a_screen_reader_reads_a_surfaces_displays`, `tab_passes_a_surfaces_displays`).
+- [x] A module's inspector lists its displays, and the keyboard exposes one from its row and takes it off again (`a_display_is_exposed_from_its_row`).
+- [x] A stack shows copy 0 of a display, and a display shows through two levels (`a_display_shows_through_levels_and_stacks`).
+- [x] A light, meter, and trace on a slot's tile stay live after a swap and its Undo (`crates/loom-app/src/slots/tests/displays.rs`, `a_swap_keeps_the_slots_displays_live`, `in_a_window_the_slots_light_follows_a_swap`).
+- [x] A surface with many widgets keeps them inside the tile (`a_surface_of_many_widgets_wraps_wider`).
+- [ ] A curve exposed from inside a sub-patch shows on its surface. A point dragged on the surface curve moves on the inner curve, and one undo step reverts it (`Ui` harness, [#281](https://github.com/brylie/LoomDSP/issues/281)).
 
 ## Voice-count choice filtering
 

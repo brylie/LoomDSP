@@ -517,6 +517,13 @@ impl Access {
         matches!(self.value, Some(Value::On(true)))
     }
 
+    /// True for the roles whose one action is a click that acts at once: a
+    /// menu item and a button. Only they can stay focus stops while turned
+    /// off ([`Element::focusable_while_off`](crate::Element::focusable_while_off)).
+    pub(crate) fn acts_on_a_click(&self) -> bool {
+        matches!(self.role, Role::MenuItem | Role::Button)
+    }
+
     /// True when it is turned off. A turned-off element is no focus stop.
     pub fn is_disabled(&self) -> bool {
         self.states.disabled

@@ -15,6 +15,16 @@
 //! setting blends and of the pass after a batch shows (live patching spec,
 //! rule 9, #762).
 //!
+//! `modulation/mixer_level` and `modulation/delay_time` move one parameter of
+//! each other mapping that costs more than a straight line: a decibel level, and
+//! a delay time, which Delay also maps itself while nothing is assigned (#387).
+//! `still` assigns nothing, `assigned` assigns the LFO, and `gliding` assigns it
+//! and turns the knob on every block, so the base never settles.
+//!
+//! The `finite` group measures the modules that hold a sum or a product at the
+//! largest finite value (ADR-0037, #634): 50 Adds, 50 Multiplies, and 50 Mixers in
+//! a chain, each with every input cabled.
+//!
 //! The `modes` group measures sub-patch modes (sub-patches.md, Open
 //! points): one voice alone, then eight as a select, a layer, and a stack.
 //! Every member of a select runs, so a select of 8 should cost about what
@@ -34,6 +44,12 @@
 //! Run with: `cargo bench -p loom-modules`, or only the polysynth with
 //! `cargo bench -p loom-modules --bench engine -- polysynth`, which prints all
 //! three lines, or `-- polysynth-large` for the large patch's line alone.
+//!
+//! To compare two versions of the code, play one case for a set number of blocks,
+//! so both do the same work: `LOOM_BENCH_BLOCKS=100000` and the case's whole name,
+//! such as `modulation/svf_cutoff/assigned`, to a built bench binary. It prints the
+//! mean time per sample and nothing else, and `LOOM_BENCH_BLOCKS` without a name
+//! lists the cases ([`fixed_blocks`]).
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
 use loom_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, create_engine};
@@ -260,6 +276,245 @@ fn assigned_svf(n: usize) -> EngineParts {
     parts
 }
 
+/// How a parameter is moved in [`modulated`].
+#[derive(Clone, Copy, PartialEq)]
+enum Move {
+    /// Not moved, and nothing assigned.
+    Still,
+    /// The LFO is assigned to it.
+    Assigned,
+    /// The LFO is assigned to it, and its knob turns on every block.
+    Gliding,
+}
+
+/// Noise into input `input` of a module of type `kind`, with a sine LFO at about
+/// 2 Hz that moves parameter `param`. The LFO runs in every case, as in
+/// [`modulated_svf`]. Returns the module and the parameter's index, for
+/// [`turn_knob`].
+fn modulated(kind: &str, input: &str, param: &str, how: Move) -> (EngineParts, ModuleId, usize) {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let noise = c.add_module("loom.osc.noise").unwrap();
+    let module = c.add_module(kind).unwrap();
+    c.connect_named(noise, "out", module, input).unwrap();
+    let phase = c.add_module("loom.phase.generator").unwrap();
+    c.set_param_named(phase, "octave", -7.0).unwrap();
+    let lfo = c.add_module("loom.osc.sine").unwrap();
+    c.connect_named(phase, "phase", lfo, "phase").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    let join = c.add_module("loom.mix.join").unwrap();
+    c.connect_named(join, "out", out, "in").unwrap();
+    c.connect_named(module, "out", join, "left").unwrap();
+    c.connect_named(lfo, "out", join, "right").unwrap();
+    if how != Move::Still {
+        c.add_assignment_named(lfo, "out", module, param, 0.1).unwrap();
+    }
+    c.commit().unwrap();
+    let descriptor = c.graph().node(module).unwrap().descriptor;
+    let index = descriptor.param_index(param).unwrap();
+    (parts, module, index)
+}
+
+/// Turns a knob between a quarter and half of its travel, a little on each block.
+fn turn_knob(parts: &mut EngineParts, module: ModuleId, param: usize, block: u32) {
+    let spec = parts.controller.graph().node(module).unwrap().spec(param).unwrap();
+    let value = spec.denormalize(0.25 + (block % 8) as f32 / 32.0);
+    parts.controller.set_param(module, param, value).unwrap();
+}
+
+/// 50 modules of type `kind` in a chain from noise, with every input in `inputs`
+/// cabled: the first to the module before, the rest to a constant of 1, so a
+/// product neither grows nor dies out.
+fn finite_chain(kind: &str, inputs: &[&str]) -> EngineParts {
+    let mut parts = create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let noise = c.add_module("loom.osc.noise").unwrap();
+    let one = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(one, "value", 1.0).unwrap();
+    let mut previous = noise;
+    for _ in 0..50 {
+        let module = c.add_module(kind).unwrap();
+        c.connect_named(previous, "out", module, inputs[0]).unwrap();
+        for input in &inputs[1..] {
+            c.connect_named(one, "out", module, input).unwrap();
+        }
+        if kind == "loom.mix.mixer" {
+            // A quarter of each, so the chain neither grows nor dies out.
+            for level in ["level1", "level2", "level3", "level4"] {
+                c.set_param_named(module, level, 0.25).unwrap();
+            }
+        }
+        previous = module;
+    }
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(previous, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    parts
+}
+
+/// A case that plays one engine block after block. The `modulation/mixer_level`,
+/// `modulation/delay_time`, and `finite` groups time these with criterion, and
+/// [`fixed_blocks`] plays any of them for a set number of blocks.
+struct Case {
+    /// Its name, as criterion shows it.
+    name: String,
+    /// Makes the engine, and what the control thread does before each block.
+    make: Box<dyn Fn() -> Player>,
+}
+
+/// A built [`Case`].
+struct Player {
+    parts: EngineParts,
+    /// The module and parameter whose knob turns on every block.
+    turns: Option<(ModuleId, usize)>,
+    block: u32,
+    left: [f32; BLOCK],
+    right: [f32; BLOCK],
+}
+
+impl Player {
+    fn new(parts: EngineParts, turns: Option<(ModuleId, usize)>) -> Self {
+        Self {
+            parts,
+            turns,
+            block: 0,
+            left: [0.0; BLOCK],
+            right: [0.0; BLOCK],
+        }
+    }
+
+    /// Plays one block.
+    fn play(&mut self) {
+        if let Some((module, param)) = self.turns {
+            self.block = self.block.wrapping_add(1);
+            turn_knob(&mut self.parts, module, param, self.block);
+        }
+        self.parts.engine.process(&mut self.left, &mut self.right);
+        black_box(&self.left);
+    }
+}
+
+impl Case {
+    fn new(name: &str, make: impl Fn() -> EngineParts + 'static) -> Self {
+        Self {
+            name: name.to_string(),
+            make: Box::new(move || Player::new(make(), None)),
+        }
+    }
+
+    fn moving(group: &str, kind: &'static str, input: &'static str, param: &'static str) -> [Self; 3] {
+        [
+            ("still", Move::Still),
+            ("assigned", Move::Assigned),
+            ("gliding", Move::Gliding),
+        ]
+        .map(|(label, how)| Self {
+            name: format!("{group}/{label}"),
+            make: Box::new(move || {
+                let (parts, module, index) = modulated(kind, input, param, how);
+                Player::new(parts, (how == Move::Gliding).then_some((module, index)))
+            }),
+        })
+    }
+}
+
+/// The cases of the groups that this file times through [`Case`].
+fn new_groups() -> Vec<Case> {
+    let mut cases: Vec<Case> = Vec::new();
+    cases.extend(Case::moving(
+        "modulation/mixer_level",
+        "loom.mix.mixer",
+        "in1",
+        "level1",
+    ));
+    cases.extend(Case::moving("modulation/delay_time", "loom.time.delay", "in", "time"));
+    cases.push(Case::new("finite/add", || finite_chain("loom.math.add", &["a", "b"])));
+    cases.push(Case::new("finite/multiply", || {
+        finite_chain("loom.math.mul", &["a", "b"])
+    }));
+    cases.push(Case::new("finite/mixer", || {
+        finite_chain("loom.mix.mixer", &["in1", "in2", "in3", "in4"])
+    }));
+    cases
+}
+
+/// Benchmarks [`new_groups`].
+fn cases(c: &mut Criterion) {
+    for case in new_groups() {
+        let (group, label) = case.name.rsplit_once('/').unwrap();
+        let mut group = c.benchmark_group(group);
+        group.throughput(Throughput::Elements(BLOCK as u64));
+        let mut player = (case.make)();
+        group.bench_function(label, |b| b.iter(|| player.play()));
+        group.finish();
+    }
+}
+
+/// The variable that asks for a set number of blocks ([`fixed_blocks`]).
+const BLOCKS_VAR: &str = "LOOM_BENCH_BLOCKS";
+
+/// Plays the named case for [`BLOCKS_VAR`] blocks after a warm-up, prints its mean
+/// time per sample, and returns true. Without the variable, returns false.
+///
+/// A fixed count, so `/usr/bin/time` on two versions of the code compares the same
+/// work: the instructions of one run less those of a shorter one are what the extra
+/// blocks took, whatever the start-up cost.
+fn fixed_blocks() -> bool {
+    let Ok(blocks) = std::env::var(BLOCKS_VAR) else {
+        return false;
+    };
+    let blocks: u32 = blocks.parse().expect("a number of blocks");
+    let mut cases = new_groups();
+    for n in [1usize, 10, 50] {
+        cases.push(Case::new(&format!("feedback/add/chain/{n}"), move || {
+            chain(n, false, "loom.math.add")
+        }));
+    }
+    for (label, cutoff) in [
+        ("still", Cutoff::Still),
+        ("cable", Cutoff::Cable),
+        ("assigned", Cutoff::Assigned),
+    ] {
+        cases.push(Case::new(&format!("modulation/svf_cutoff/{label}"), move || {
+            modulated_svf(cutoff)
+        }));
+    }
+    for n in [0usize, 1, 4, 16] {
+        cases.push(Case::new(&format!("modulation/assignments/{n}"), move || {
+            assigned_svf(n)
+        }));
+    }
+    cases.push(Case::new("patch/modulation.ron", || {
+        let mut parts = example("modulation.ron");
+        hold(&mut parts, &[60]);
+        parts
+    }));
+    cases.push(Case::new("patch/polysynth-large.ron", || {
+        let mut parts = example("polysynth-large.ron");
+        hold(&mut parts, &POLYSYNTH_NOTES);
+        parts
+    }));
+    let asked = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
+    let Some(case) = cases.iter().find(|case| Some(&case.name) == asked.as_ref()) else {
+        for case in &cases {
+            println!("{}", case.name);
+        }
+        assert!(asked.is_none(), "no case has that name");
+        return true;
+    };
+    let mut player = (case.make)();
+    for _ in 0..WARM_UP_BLOCKS {
+        player.play();
+    }
+    let start = Instant::now();
+    for _ in 0..blocks {
+        player.play();
+    }
+    let per_sample = start.elapsed().as_secs_f64() * 1e9 / (f64::from(blocks) * BLOCK as f64);
+    println!("{}: {blocks} blocks, {per_sample:.3} ns per sample", case.name);
+    true
+}
+
 /// Benchmarks a modulated SVF cutoff against an unmodulated one, and the
 /// fill with 0, 1, 4, and 16 assignments on one parameter (#139).
 fn modulation(c: &mut Criterion) {
@@ -410,7 +665,7 @@ fn modes(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, feedback_regions, patches, modulation, dynamics, modes);
+criterion_group!(benches, feedback_regions, patches, modulation, cases, dynamics, modes);
 
 /// MIDI Note's module ID in `polysynth.ron`.
 const POLYSYNTH_NOTE: ModuleId = ModuleId(1);
@@ -627,6 +882,9 @@ fn delay_widening() {
 
 /// Run the criterion groups and the measurements that report callback budgets.
 fn main() {
+    if fixed_blocks() {
+        return;
+    }
     benches();
     polysynth_share();
     polysynth_large_share();

@@ -45,9 +45,11 @@ An edit that goes into the [undo history](undo.md) counts: add, delete, connect,
 
 A draft being typed in a field also counts, though it is not in the history ([Text still being typed](#asking-before-losing-work)).
 
+A patch whose panel was put right when it opened also counts ([saved format](panels.md#saved-format)). *Why:* saving it would change the file.
+
 Not counted: selection, pan, zoom, transport start or stop, playing notes, and Hold note. They are not in the patch file.
 
-The mark is set when a step is recorded. It is cleared by a successful save, an open, or New. Undoing back to the saved state clears it again: the app remembers the history position at save (closes [undo](undo.md#open-points) open point 1). If the history was trimmed past the saved position, the patch stays marked unsaved.
+The mark is set when a step is recorded. It is cleared by a successful save, an open that puts nothing right, or New. Undoing back to the saved state clears it again: the app remembers the history position at save (closes [undo](undo.md#open-points) open point 1). If the history was trimmed past the saved position, the patch stays marked unsaved.
 
 ### Window title
 

@@ -45,7 +45,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
         InputOwner::Chooser => ui.send(Message::PatchInfo(crate::patch_info::Message::ChooseLicence)),
         InputOwner::Patches => {
             // A folder that does not exist, inside one that is removed after.
-            let parent = crate::recovery::tests::TempDir::new("input-owner");
+            let parent = loom_test::TempDir::new("input-owner");
             let browser = patches::PatchBrowser::open(1, parent.join("no-such-folder")).0;
             ui.app_mut().overlays.open(crate::overlays::Overlay::Patches(browser));
         }

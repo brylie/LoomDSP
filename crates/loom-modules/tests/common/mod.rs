@@ -4,7 +4,7 @@
 
 use loom_core::{
     EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputSafety, ParamSpec, ProbeId,
-    TimeSignature, TransportSettings, create_engine,
+    TimeSignature, TransportSettings, create_engine, offline,
 };
 use loom_modules::ALL;
 use loom_patch::Patch;
@@ -175,30 +175,20 @@ pub fn render_with(
 ) -> (Vec<f32>, Vec<f32>) {
     let mut left = vec![0.0; frames];
     let mut right = vec![0.0; frames];
-    let mut position = 0;
-    while position < frames {
-        let n = block.min(frames - position);
-        between(position, parts);
-        for note in notes {
-            if (position..position + n).contains(&note.on) {
-                assert!(
-                    parts
-                        .midi
-                        .send(MidiEvent::note_on((note.on - position) as u32, 0, note.note, 100))
-                );
-            }
-            if (position..position + n).contains(&note.off) {
-                assert!(
-                    parts
-                        .midi
-                        .send(MidiEvent::note_off((note.off - position) as u32, 0, note.note))
-                );
-            }
-        }
-        parts
-            .engine
-            .process(&mut left[position..position + n], &mut right[position..position + n]);
-        position += n;
+    let events: Vec<_> = notes
+        .iter()
+        .flat_map(|note| {
+            [
+                (note.on, MidiEvent::note_on(0, 0, note.note, 100)),
+                (note.off, MidiEvent::note_off(0, 0, note.note)),
+            ]
+        })
+        .collect();
+    for (start, n) in offline::blocks(frames, block) {
+        between(start, parts);
+        let buffer = start..start + n;
+        let refused = offline::play_block(parts, &events, start, &mut left[buffer.clone()], &mut right[buffer]);
+        assert_eq!(refused, 0, "the MIDI queue takes every event");
     }
     (left, right)
 }

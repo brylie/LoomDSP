@@ -49,7 +49,7 @@ How a user copies modules with their cables and modulation, pastes them into the
 | | Copy, cut, and paste | Duplicate |
 |---|---|---|
 | Modules, with their parameter values | Kept | Kept |
-| Sub-patch tiles, with their definitions, nested ones included, their exposed values, and their link to a library file ([sub-patches](sub-patches.md#copies-and-editing)) | Kept | Kept |
+| Sub-patch tiles, with their definitions, nested ones included, their panels, their exposed values, and their link to a library file ([sub-patches](sub-patches.md#copies-and-editing)) | Kept | Kept |
 | Port tiles inside a sub-patch | Dropped | Dropped |
 | Inside cables | Kept | Kept |
 | Incoming cables | Dropped | Kept: the copy is fed by the same output |

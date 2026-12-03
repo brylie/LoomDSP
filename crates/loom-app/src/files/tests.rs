@@ -1,5 +1,5 @@
 use super::*;
-use crate::recovery::tests::TempDir;
+use loom_test::TempDir;
 
 /// A release bundle takes its own examples even while the checkout's
 /// examples exist, and a checkout build still takes the source folder.

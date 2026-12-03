@@ -237,9 +237,10 @@ impl LiveValues {
     }
 }
 
-/// The live-table key of a parameter, as the compiler builds it for fills.
+/// The live-table key of a parameter, as the engine takes it from the fill of
+/// voice 1, left side.
 fn live_key(module: ModuleId, param: usize) -> u64 {
-    (u64::from(module.0) << 32) | param as u64
+    crate::compile::FillKey::new(module, param, 0).live()
 }
 
 #[cfg(test)]

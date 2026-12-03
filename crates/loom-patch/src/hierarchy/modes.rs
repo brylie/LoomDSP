@@ -102,21 +102,27 @@ impl Hierarchy {
     /// to the member count, and off every other surface (sub-patches.md,
     /// The editor for modes). It is an exposed item of the Member module,
     /// named by its reserved level id ([`MEMBER_LID`]), so every surface
-    /// path works on it unchanged; the file never holds it.
+    /// path works on it unchanged; the file never holds it. A surface that
+    /// is right is not written, so it is not looked at again.
     pub fn refresh_member_entries(&mut self) {
-        for definition in self.definitions.values_mut() {
+        let mut stale = Vec::new();
+        for (key, definition) in self.definitions.iter() {
+            let wanted = (definition.modes.mode == Mode::Select)
+                .then(|| crate::panel::kinds::member_entry(definition.modes.members.len()));
+            let mut held = definition
+                .exposed
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.module == MEMBER_LID);
+            if held.next() != wanted.as_ref().map(|entry| (0, entry)) || held.next().is_some() {
+                stale.push((key.clone(), wanted));
+            }
+        }
+        for (key, wanted) in stale {
+            let definition = self.definitions.get_mut(&key).expect("it was just read");
             definition.exposed.retain(|e| e.module != MEMBER_LID);
-            if definition.modes.mode == Mode::Select {
-                let count = definition.modes.members.len().max(1) as f32;
-                definition.exposed.insert(
-                    0,
-                    Exposed {
-                        name: MEMBER_PARAM.to_string(),
-                        module: MEMBER_LID,
-                        param: MEMBER_PARAM.to_string(),
-                        range: (count > 1.0).then_some((1.0, count)),
-                    },
-                );
+            if let Some(entry) = wanted {
+                definition.exposed.insert(0, entry);
             }
         }
     }
@@ -322,27 +328,7 @@ impl Hierarchy {
         }
         let taken: BTreeSet<String> = definition.exposed.iter().map(|e| e.name.clone()).collect();
         let name = unique_name(MEMBER_PARAM, |n| taken.contains(n));
-        for exposed in &mut self.definitions.get_mut(&key).expect("checked above").exposed {
-            if exposed.name == MEMBER_PARAM && !Self::is_member_entry(exposed) {
-                exposed.name = name.clone();
-            }
-        }
-        let Some(parent) = path.parent() else { return };
-        let Some(parent_key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
-            return;
-        };
-        let outer = self
-            .definitions
-            .get_mut(&parent_key)
-            .expect("an instance has a definition");
-        for exposed in &mut outer.exposed {
-            if exposed.module == path.last() && exposed.param == MEMBER_PARAM {
-                exposed.param = name.clone();
-            }
-        }
-        if let Some(stored) = outer.defaults.remove(&(path.last(), MEMBER_PARAM.to_string())) {
-            outer.defaults.insert((path.last(), name), stored);
-        }
+        self.rename_item(path, MEMBER_PARAM, &name);
     }
 
     /// Moves the inside of the instance at `path` into a new member
@@ -360,6 +346,7 @@ impl Hierarchy {
         let values: Vec<(String, Option<f32>)> = outer
             .exposed
             .iter()
+            .filter(|e| e.param().is_some())
             .map(|e| (e.name.clone(), self.exposed_value(graph, path, e)))
             .collect();
         let member_lid = self.next_level_id(path);
@@ -394,6 +381,9 @@ impl Hierarchy {
             Definition {
                 metadata: outer.metadata.clone(),
                 exposed: outer.exposed.clone(),
+                // The inside keeps the look the player gave it, and so does
+                // the outside.
+                panel: outer.panel.clone(),
                 defaults: outer.defaults.clone(),
                 library: None,
                 roles: Vec::new(),
@@ -408,7 +398,7 @@ impl Hierarchy {
             .map(|e| Exposed {
                 name: e.name.clone(),
                 module: member_lid,
-                param: e.name.clone(),
+                item: e.outward(),
                 range: None,
             })
             .collect();
@@ -468,11 +458,11 @@ impl Hierarchy {
             .exposed
             .iter()
             .filter_map(|e| {
-                let through = inner.exposed.iter().find(|i| i.name == e.param)?;
+                let through = inner.exposed.iter().find(|i| i.is_outward(&e.item))?;
                 Some(Exposed {
                     name: e.name.clone(),
                     module: through.module,
-                    param: through.param.clone(),
+                    item: through.item.clone(),
                     range: through.range.or(e.range),
                 })
             })
@@ -509,7 +499,7 @@ impl Hierarchy {
         let Some(definition) = self.definitions.get_mut(&key) else {
             return;
         };
-        if !definition.exposed.iter().any(|e| e.name == name) {
+        if !definition.exposed.iter().any(|e| e.name == name && e.param().is_some()) {
             return;
         }
         let amount = if amount.is_finite() {

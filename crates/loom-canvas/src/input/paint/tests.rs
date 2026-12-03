@@ -30,6 +30,7 @@ fn widget(kind: WidgetViewKind, label: &str) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -65,6 +66,7 @@ fn scene_with_ports(widgets: Vec<WidgetView>, hover: HoverText) -> Scene {
                 width: 6,
                 height: 3,
                 widgets,
+                ..PanelView::default()
             },
         }],
         Vec::new(),

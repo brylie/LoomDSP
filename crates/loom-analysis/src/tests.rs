@@ -226,7 +226,8 @@ fn silence_and_empty_audio() {
     assert_eq!(a.channels[0].first, 0.0);
 }
 
-/// Integer and float WAV files read back to the same values.
+/// Integer and float WAV files read back to the same values. The strict reader
+/// takes the float file only, and names the file and its format.
 #[test]
 fn reads_16_24_and_32_bit_files() {
     let temp = tempfile::Builder::new().prefix("loom-analysis-").tempdir().unwrap();
@@ -256,5 +257,17 @@ fn reads_16_24_and_32_bit_files() {
         let audio = read_wav(&path).unwrap();
         assert_eq!(audio.sample_rate, 44_100);
         assert_eq!(audio.channels, vec![vec![0.5, 0.0], vec![-0.25, 0.75]], "{bits}-bit");
+        match (read_float_wav(&path), format) {
+            (Ok(strict), hound::SampleFormat::Float) => assert_eq!(strict, audio),
+            (Err(refused), hound::SampleFormat::Int) => {
+                let message = refused.to_string();
+                assert!(message.contains(&format!("{bits}.wav")), "{message}");
+                assert!(
+                    message.contains(&format!("not a 32-bit float WAV file ({bits}-bit Int)")),
+                    "{message}"
+                );
+            }
+            (strict, _) => panic!("{bits}-bit: {strict:?}"),
+        }
     }
 }

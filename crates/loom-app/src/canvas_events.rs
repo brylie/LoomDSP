@@ -229,7 +229,7 @@ impl App {
                 widget,
                 part,
             } => {
-                if let Some(target) = self.control_target(module, widget, part) {
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                     let source = OutputRef {
                         module: ModuleId(from.module),
                         port: from.index,
@@ -263,13 +263,27 @@ impl App {
                 part,
                 position,
             } => {
-                if let Some(target) = self.control_target(module, widget, part) {
-                    let value = scene::control_value(target.kind, &target.spec, position);
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                    let known = self.known_values(target.module, target.index, &target.spec);
+                    let value = scene::control_value(target.kind, &target.spec, position, &known);
                     self.set_param(target.module.0, target.index, value);
                 }
             }
+            CanvasEvent::SetValue {
+                module,
+                widget,
+                part,
+                value,
+            } => {
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                    // As sent, kept in range (ui-layer.md, section 7, rule 5).
+                    self.set_param(target.module.0, target.index, target.spec.clamp(value));
+                }
+            }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some(target) = self.control_target(module, widget, ControlPart::Main) {
+                if let Some(target) =
+                    self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main)
+                {
                     // The canvas checked the text before it sent it.
                     if let Err(why) = self.apply_typed_value(target.module.0, target.index, &text) {
                         self.alerts.warn(why);
@@ -293,7 +307,7 @@ impl App {
                     std::slice::from_ref(&part)
                 };
                 for &part in parts {
-                    if let Some(target) = self.control_target(module, widget, part) {
+                    if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
                         self.set_param(target.module.0, target.index, target.spec.default);
                     }
                 }
@@ -301,7 +315,7 @@ impl App {
             CanvasEvent::Learn { module, widget } => {
                 // One press cannot say which of two values the player means
                 // (midi-learn.md, Making a mapping).
-                let target = self.control_target(module, widget, ControlPart::Main);
+                let target = self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main);
                 if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
                     self.alerts
                         .say("This control has two values. Arm each one in the inspector.".to_string());
@@ -355,8 +369,14 @@ impl App {
                         .with_roles(roles),
                 ));
             }
-            CanvasEvent::ClearClip { module, widget } => self.reset_clip((module, widget), false),
-            CanvasEvent::ResetMeter { module, widget } => self.reset_clip((module, widget), true),
+            CanvasEvent::ClearClip { module, widget } => {
+                let module = crate::surface::part_tile(&self.session.hierarchy, module);
+                self.reset_clip((module, widget), false);
+            }
+            CanvasEvent::ResetMeter { module, widget } => {
+                let module = crate::surface::part_tile(&self.session.hierarchy, module);
+                self.reset_clip((module, widget), true);
+            }
             // Only a face whose archetype gives a double-click acts on it:
             // Divide's resets its counts.
             CanvasEvent::FaceDoubleClicked { module, widget } => {

@@ -111,7 +111,7 @@ impl Hierarchy {
         }
         // Instances, with their exposed values. One that is leaving a slot
         // is not written; its definition is stored whole instead.
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             let Some(level) = path.parent() else { continue };
             if leaving.covers(path) {
                 continue;
@@ -209,7 +209,7 @@ impl Hierarchy {
         patch.cables = top.cables;
         patch.modulation = top.modulation;
         patch.midi = top.midi;
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if leaving.covers(path) {
                 continue;
             }
@@ -229,6 +229,7 @@ impl Hierarchy {
                     .filter(|e| !Self::is_member_entry(e))
                     .cloned()
                     .collect(),
+                panel: definition.panel.clone(),
                 library: definition.library.clone(),
                 roles: definition.roles.clone(),
                 ..SubPatch::new("")
@@ -238,7 +239,7 @@ impl Hierarchy {
         }
         // Definitions a slot holds but does not play, with what nests in
         // them, rekeyed where a live definition took the key since.
-        for (key, definition) in &self.definitions {
+        for (key, definition) in self.definitions.iter() {
             let Some(stored) = &definition.stored else { continue };
             if patch.subpatches.contains_key(key) {
                 continue;
@@ -262,21 +263,30 @@ impl Hierarchy {
             .filter(|exposed| {
                 let member = ModulePath::top(exposed.module);
                 if let Some(definition) = self.definition_at(&member) {
-                    return definition.exposed.iter().any(|e| e.name == exposed.param);
+                    return definition.exposed.iter().any(|e| e.is_outward(&exposed.item));
                 }
                 if let Some(slot) = self.slots.get(&member) {
-                    return slot.role.param(&exposed.param).is_some();
+                    return exposed.param().is_some_and(|param| slot.role.param(param).is_some());
                 }
                 let id = ModuleId(exposed.module);
                 !skip.contains(&id)
                     && self.path_of(id) == member
                     && graph.node(id).is_some_and(|node| match &node.unknown {
-                        Some(unknown) => unknown.params.contains_key(&exposed.param),
-                        None => node.parameter_index(&exposed.param).is_some(),
+                        Some(unknown) => match exposed.param() {
+                            Some(param) => unknown.params.contains_key(param),
+                            None => true,
+                        },
+                        None => crate::flatten::descriptor_has(node.descriptor, &exposed.item),
                     })
             })
             .cloned()
             .collect();
+        // The front panel goes with it: no widget for an entry just left out.
+        patch.panel = self.top_panel.clone();
+        if let Some(panel) = &mut patch.panel {
+            let exposed = &patch.exposed;
+            panel.widgets.retain(|w| exposed.iter().any(|e| e.name == w.bind));
+        }
         patch.canonicalise();
         patch
     }
@@ -432,7 +442,7 @@ impl Hierarchy {
         let mut direct = BTreeSet::new();
         let mut levels: Vec<(ModulePath, &[PatchModule], &[PatchCable])> =
             vec![(ModulePath::root(), &patch.modules, &patch.cables)];
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if let Some(definition) = patch.subpatches.get(&instance.key) {
                 levels.push((path.clone(), &definition.modules, &definition.cables));
             }

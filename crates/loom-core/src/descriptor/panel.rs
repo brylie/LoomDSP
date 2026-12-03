@@ -614,6 +614,60 @@ impl WidgetKind {
     pub const fn takes_modulation(&self) -> bool {
         self.is_mapped() || matches!(self, Self::Toggle | Self::Radio | Self::Select | Self::Segmented { .. })
     }
+
+    /// Width and height in grid units, for a parameter with `choices` choice
+    /// names. Radio buttons are two rows per choice name, so each option is
+    /// at least a 24 px pointer target at 100% zoom (30 px)
+    /// (visual-system.md, Module anatomy), plus one for the label, and wide
+    /// enough that the built-in choice names are not cut (#394).
+    pub fn size(&self, choices: usize) -> (u8, u8) {
+        match *self {
+            Self::Knob => (3, 3),
+            Self::Fader { vertical: true } | Self::Range { vertical: true, .. } => (2, 6),
+            Self::Fader { vertical: false } | Self::Range { vertical: false, .. } => (6, 2),
+            Self::XyPad { .. } => (6, 6),
+            Self::Number => (5, 2),
+            Self::Readout { width } => (width, 2),
+            Self::Meter => (3, 6),
+            Self::Scope => (9, 5),
+            Self::LevelHistory => (9, 6),
+            Self::Spectrum => (9, 5),
+            Self::XyScope { .. } => (6, 6),
+            Self::Shape { width, .. } => (width, 5),
+            Self::Face { width, height, .. } => (width, height),
+            Self::Toggle | Self::Light => (3, 2),
+            Self::Select => (6, 2),
+            Self::Segmented { width } => (width, 2),
+            Self::Button { .. } => (6, 3),
+            Self::Radio => (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX)),
+        }
+    }
+
+    /// The widget a kind of value gets when nothing else says (panels.md,
+    /// Exposed controls in a sub-patch, A parameter with no control of its
+    /// own inside): a toggle for a whole number from 0 to
+    /// 1 with no choice names, a segmented control for 2 to 4 names, radio
+    /// buttons for 5, a select list for more, and a knob for anything else.
+    pub fn derived(spec: &ParamSpec) -> Self {
+        if !spec.options.integer {
+            return Self::Knob;
+        }
+        let choices = spec.options.choices.len();
+        match choices {
+            0 if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
+            0 => Self::Knob,
+            2..=4 => Self::segmented(choices),
+            5 => Self::Radio,
+            _ => Self::Select,
+        }
+    }
+
+    /// A segmented control wide enough for `choices` short names.
+    pub fn segmented(choices: usize) -> Self {
+        Self::Segmented {
+            width: u8::try_from(choices * 3).unwrap_or(u8::MAX),
+        }
+    }
 }
 
 impl PartialEq for WidgetKind {
@@ -733,37 +787,12 @@ impl ButtonMode {
 }
 
 impl ModuleDescriptor {
-    /// Width and height of `widget` in grid units. Radio buttons are two
-    /// rows per choice name of their parameter, so each option is at least a
-    /// 24 px pointer target at 100% zoom (30 px) (visual-system.md, Module anatomy), plus
-    /// one for the label, and wide enough that the built-in choice names are
-    /// not cut (#394).
+    /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        match widget.kind {
-            WidgetKind::Knob => (3, 3),
-            WidgetKind::Fader { vertical: true } | WidgetKind::Range { vertical: true, .. } => (2, 6),
-            WidgetKind::Fader { vertical: false } | WidgetKind::Range { vertical: false, .. } => (6, 2),
-            WidgetKind::XyPad { .. } => (6, 6),
-            WidgetKind::Number => (5, 2),
-            WidgetKind::Readout { width } => (width, 2),
-            WidgetKind::Meter => (3, 6),
-            WidgetKind::Scope => (9, 5),
-            WidgetKind::LevelHistory => (9, 6),
-            WidgetKind::Spectrum => (9, 5),
-            WidgetKind::XyScope { .. } => (6, 6),
-            WidgetKind::Shape { width, .. } => (width, 5),
-            WidgetKind::Face { width, height, .. } => (width, height),
-            WidgetKind::Toggle | WidgetKind::Light => (3, 2),
-            WidgetKind::Select => (6, 2),
-            WidgetKind::Segmented { width } => (width, 2),
-            WidgetKind::Button { .. } => (6, 3),
-            WidgetKind::Radio => {
-                let choices = self
-                    .param_index(widget.bind)
-                    .map_or(0, |index| self.params[index].options.choices.len());
-                (6, u8::try_from(2 * choices + 1).unwrap_or(u8::MAX))
-            }
-        }
+        let choices = self
+            .param_index(widget.bind)
+            .map_or(0, |index| self.params[index].options.choices.len());
+        widget.kind.size(choices)
     }
 
     /// True when `widget` shows for these parameter values: a control while

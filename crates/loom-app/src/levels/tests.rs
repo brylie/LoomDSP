@@ -896,7 +896,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
         ui.app().session.values.get(2, 0).unwrap().text,
         crate::param::format(
             &ui.app()
-                .control_target(2, 0, loom_canvas::ControlPart::Main)
+                .control_target(2, crate::surface::WidgetIndex(0), loom_canvas::ControlPart::Main)
                 .unwrap()
                 .spec,
             turned_inside
@@ -934,7 +934,10 @@ fn an_exposed_range_clamps_writes_from_both_sides() {
         .unwrap();
     let cutoff = node.parameter_index("cutoff").unwrap();
     let default = node.descriptor.params[cutoff].default;
-    let target = ui.app().control_target(2, 0, loom_canvas::ControlPart::Main).unwrap();
+    let target = ui
+        .app()
+        .control_target(2, crate::surface::WidgetIndex(0), loom_canvas::ControlPart::Main)
+        .unwrap();
     assert_eq!(
         (target.spec.min, target.spec.max),
         (200.0, 2000.0),

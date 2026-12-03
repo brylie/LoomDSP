@@ -241,6 +241,7 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
         | CanvasEvent::DragDepth { .. }
         | CanvasEvent::Delete(_)
         | CanvasEvent::SetControl { .. }
+        | CanvasEvent::SetValue { .. }
         | CanvasEvent::TypedValue { .. }
         | CanvasEvent::ResetControl { .. } => true,
         // Space flips the Transport's Run toggle, an edit like a click.
@@ -257,17 +258,22 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
 /// True if the button's stored mode is momentary.
 fn is_momentary_button(controller: &Controller, hierarchy: &loom_patch::Hierarchy, module: u32, widget: usize) -> bool {
     let graph = controller.graph();
-    crate::surface::control_target(graph, hierarchy, module, widget, loom_canvas::ControlPart::Main).is_some_and(
-        |target| {
-            let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
-                return false;
-            };
-            graph
-                .node(target.module)
-                .and_then(|n| n.descriptor.button_mode_for(mode, &n.params))
-                == Some(ButtonMode::Momentary)
-        },
+    crate::surface::control_target(
+        graph,
+        hierarchy,
+        module,
+        crate::surface::WidgetIndex(widget),
+        loom_canvas::ControlPart::Main,
     )
+    .is_some_and(|target| {
+        let loom_core::WidgetKind::Button { mode, .. } = target.kind else {
+            return false;
+        };
+        graph
+            .node(target.module)
+            .and_then(|n| n.descriptor.button_mode_for(mode, &n.params))
+            == Some(ButtonMode::Momentary)
+    })
 }
 
 /// Compares the patch before and after an edit. `touched` lists the
@@ -1018,6 +1024,12 @@ impl History {
     /// Notes that the patch as it is now is on disk.
     pub fn mark_saved(&mut self) {
         self.saved = Some(self.position);
+    }
+
+    /// Notes that the patch as it is now is not what is on disk, whatever is
+    /// undone.
+    pub fn mark_changed(&mut self) {
+        self.saved = None;
     }
 
     /// True when the patch is the one last saved: nothing was done since, or

@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Exposed, PatchCable, PatchModule, SUBPATCH_KIND};
+use crate::{Exposed, ItemRef, PatchCable, PatchModule, SUBPATCH_KIND};
 
 /// A member instance with id `id` and definition key `key`.
 fn member(id: u32, key: &str) -> PatchModule {
@@ -133,7 +133,7 @@ fn mode_problems_are_named() {
                 exposed: vec![Exposed {
                     name: MEMBER_PARAM.to_string(),
                     module: 1,
-                    param: "x".into(),
+                    item: ItemRef::param("x"),
                     range: None,
                 }],
                 ..layer()
@@ -173,11 +173,25 @@ fn mode_problems_are_named() {
         (
             SubPatch {
                 mode: Mode::Stack,
+                spread: [("Level".to_string(), 0.5)].into(),
+                exposed: vec![Exposed {
+                    name: "Level".into(),
+                    module: 1,
+                    item: ItemRef::display("level"),
+                    range: None,
+                }],
+                ..SubPatch::new("Voice")
+            },
+            "it spreads `Level`, which is not a parameter",
+        ),
+        (
+            SubPatch {
+                mode: Mode::Stack,
                 spread: [("cutoff".to_string(), 1.5)].into(),
                 exposed: vec![Exposed {
                     name: "cutoff".into(),
                     module: 1,
-                    param: "cutoff".into(),
+                    item: ItemRef::param("cutoff"),
                     range: None,
                 }],
                 ..SubPatch::new("Voice")

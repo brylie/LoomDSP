@@ -183,7 +183,9 @@ fn only_a_small_title_leaves_a_bar() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             }],
+            ..crate::scene::PanelView::default()
         },
     };
     let style = loom_style::DARK;

@@ -202,7 +202,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
 
 #[test]
 fn halfway_up_the_cutoff_knob_is_632_hz() {
-    let value = control_value(WidgetKind::Knob, &CUTOFF, 0.5);
+    let value = control_value(WidgetKind::Knob, &CUTOFF, 0.5, &[]);
     assert!((value - 632.46).abs() < 0.1, "{value}");
     let back = control_position(WidgetKind::Knob, &CUTOFF, value);
     assert!((back - 0.5).abs() < 1e-4);
@@ -220,13 +220,25 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
     let id = controller.add_module("loom.ui.button").unwrap();
     controller.set_param_named(id, "on", 1.0).unwrap();
     let flat = loom_patch::Hierarchy::flat();
-    let index = crate::surface::control_target(controller.graph(), &flat, id.0, 0, loom_canvas::ControlPart::Main)
-        .unwrap()
-        .index;
+    let index = crate::surface::control_target(
+        controller.graph(),
+        &flat,
+        id.0,
+        crate::surface::WidgetIndex(0),
+        loom_canvas::ControlPart::Main,
+    )
+    .unwrap()
+    .index;
     assert_eq!(controller.graph().node(id).unwrap().descriptor.params[index].name, "on");
     controller.set_param_named(id, "mode", 1.0).unwrap();
-    let target =
-        crate::surface::control_target(controller.graph(), &flat, id.0, 0, loom_canvas::ControlPart::Main).unwrap();
+    let target = crate::surface::control_target(
+        controller.graph(),
+        &flat,
+        id.0,
+        crate::surface::WidgetIndex(0),
+        loom_canvas::ControlPart::Main,
+    )
+    .unwrap();
     let (index, spec) = (target.index, target.spec);
     assert_eq!(spec.name, "hold");
     let node = controller.graph().node(id).unwrap();
@@ -541,13 +553,13 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
 #[test]
 fn toggles_and_radio_buttons_use_whole_values() {
     let on = param("on", 0.0, 1.0, 0.0, "").integer();
-    assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0), 1.0);
+    assert_eq!(control_value(WidgetKind::Toggle, &on, 1.0, &[]), 1.0);
     assert_eq!(control_position(WidgetKind::Toggle, &on, 1.0), 1.0);
     let slope = param("slope", 1.0, 4.0, 1.0, "").integer();
     let radio = WidgetKind::Radio;
-    assert_eq!(control_value(radio, &slope, 2.0), 3.0);
+    assert_eq!(control_value(radio, &slope, 2.0, &[]), 3.0);
     assert_eq!(control_position(radio, &slope, 3.0), 2.0);
-    assert_eq!(control_value(radio, &slope, 9.0), 4.0);
+    assert_eq!(control_value(radio, &slope, 9.0, &[]), 4.0);
 }
 
 #[test]
@@ -754,11 +766,13 @@ fn hiding_a_whole_row_shortens_the_panel() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     let mut panel = PanelView {
         width: 6,
         height: 9,
         widgets: vec![knob(0, 0, "A"), knob(0, 3, "B"), knob(3, 3, "C"), knob(0, 6, "D")],
+        ..PanelView::default()
     };
     close_up(&mut panel, &[false, true, true, false]);
     assert_eq!((panel.width, panel.height), (6, 6));
@@ -1580,4 +1594,25 @@ fn no_tracked_patch_has_overlapping_tiles() {
         }
     }
     assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
+}
+
+/// A known value is not rounded to the key step: 120.37 BPM stays 120.37. A
+/// place with no known value still lands on a tenth of the step.
+#[test]
+fn a_known_value_is_not_rounded_to_the_key_step() {
+    let tempo = ParamSpec {
+        name: "tempo",
+        label: "Tempo",
+        description: "A test parameter.",
+        min: 20.0,
+        max: 300.0,
+        default: 120.0,
+        unit: "BPM",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .key_step(1.0);
+    let knob = WidgetKind::Knob;
+    let position = tempo.normalize(120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[120.37]), 120.37);
+    assert_eq!(control_value(knob, &tempo, position, &[]), 120.4);
 }

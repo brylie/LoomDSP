@@ -7,8 +7,8 @@
 //! the runtime (`docs/design/ui-layer.md`, section 7).
 
 use super::{
-    AssignmentRow, DrivesGroup, ExposureRow, Inspector, MappingRow, Message, ModuleRows, ParamControl, ParamMode,
-    ParamRow, SubPatchRows, UnknownLink, choice_ui, encoding_of, ids,
+    AssignmentRow, DisplayRow, DrivesGroup, ExposureRow, Inspector, MappingRow, Message, ModuleRows, ParamControl,
+    ParamMode, ParamRow, SubPatchRows, UnknownLink, choice_ui, encoding_of, ids,
 };
 use crate::Message as AppMessage;
 use crate::panel_actions::{Item, SetNumber, SetText};
@@ -77,6 +77,15 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
             }
             for (_, module, row) in &s.other_params {
                 parts.push(param_row(*module, row, None));
+            }
+            if let Some(under) = &s.rows_id {
+                parts.extend(displays(under, &s.displays));
+            }
+            if s.resets_clip {
+                parts.push(Item::button(
+                    ids::part(&panel, "reset_clip"),
+                    Some(AppMessage::ResetClip(s.id)),
+                ));
             }
             // An empty slot has no part to put in its place.
             if let Some(add) = &s.add {
@@ -170,6 +179,7 @@ fn module(m: &ModuleRows) -> Item {
     for row in &m.params {
         parts.push(param_row(m.id, row, None));
     }
+    parts.extend(displays(&panel, &m.displays));
     if let Some(add) = &m.add {
         parts.extend(super::chooser::items(add));
     }
@@ -203,6 +213,12 @@ fn sub_patch(s: &SubPatchRows) -> Item {
         ids::part(&panel, "open"),
         Some(AppMessage::OpenTile(s.id)),
     ));
+    if s.resets_clip {
+        parts.push(Item::button(
+            ids::part(&panel, "reset_clip"),
+            Some(AppMessage::ResetClip(s.id)),
+        ));
+    }
     let modes = loom_patch::Mode::ALL;
     let at = modes.iter().position(|mode| *mode == s.mode).unwrap_or(0);
     let set_mode = |at: Option<usize>| {
@@ -297,6 +313,7 @@ fn sub_patch(s: &SubPatchRows) -> Item {
         let own = (!exposed.member).then_some(&exposed.own);
         parts.push(param_row(exposed.module, &exposed.row, own));
     }
+    parts.extend(displays(&panel, &s.displays));
     parts.push(authors(crate::patch_info::part_authors_id(s.id)));
     if let Some(add) = &s.add {
         parts.extend(super::chooser::items(add));
@@ -419,10 +436,31 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
 fn expose(exposure: &ExposureRow, id: &UiId) -> Item {
     let id = id.clone();
     let (module, index) = (exposure.module, exposure.index);
-    match &exposure.name {
-        Some(_) => Item::button(id, Some(AppMessage::Inspector(Message::Unexpose { module, index }))),
-        None => Item::button(id, Some(AppMessage::Inspector(Message::Expose { module, index }))),
-    }
+    let message = match (&exposure.name, &exposure.display) {
+        (Some(_), _) => Message::Unexpose { module, index },
+        (None, Some(item)) => Message::ExposeDisplay {
+            module,
+            item: item.clone(),
+        },
+        (None, None) => Message::Expose { module, index },
+    };
+    Item::button(id, exposure.off.is_none().then_some(AppMessage::Inspector(message)))
+}
+
+/// The **Displays** rows: each a group with its Expose buttons.
+fn displays(parent: &UiId, rows: &[DisplayRow]) -> Option<Item> {
+    let items = rows
+        .iter()
+        .map(|row| {
+            let own = row.own.iter().map(|e| (e, true));
+            let buttons = own
+                .chain(row.exposure.iter().map(|e| (e, false)))
+                .map(|(exposure, own)| expose(exposure, &ids::expose(&row.ui, own)))
+                .collect();
+            Item::group(row.ui.clone(), buttons)
+        })
+        .collect::<Vec<_>>();
+    (!items.is_empty()).then(|| Item::group(ids::part(parent, ids::DISPLAYS), items))
 }
 
 /// A row's MIDI mapping: the control it is mapped to, its Options and ×

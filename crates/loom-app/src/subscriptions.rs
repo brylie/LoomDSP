@@ -7,19 +7,55 @@ use crate::{App, FileAction, Message, lights};
 use loom_core::ModuleId;
 use loom_ui_core::{Event, Key, KeyEvent};
 
+/// A light to watch before its source is known: its key, the module and
+/// the display value it reads, its range, its readout range, and whether it
+/// is a response curve's band.
+type Wanted = (
+    lights::Light,
+    (ModuleId, usize),
+    Option<loom_core::DisplayRange>,
+    Option<loom_core::DisplayRange>,
+    bool,
+);
+
+/// The lights, readouts, and meters on display values on the surface of the
+/// sub-patch tile `tile`, each reading the inner module's value
+/// (`docs/design/panels.md`, Exposed controls in a sub-patch).
+fn surface_lights(graph: &loom_core::Graph, hierarchy: &loom_patch::Hierarchy, tile: u32) -> Vec<Wanted> {
+    crate::surface::tile_displays(graph, hierarchy, &[tile])
+        .filter_map(|display| {
+            let (value, _) = display.value()?;
+            let d = display.node.descriptor;
+            let (tile, widget) = display.key;
+            Some((
+                (tile, widget, 0),
+                (display.module, value),
+                lights::range(d, &display.widget),
+                lights::readout(d, &display.widget),
+                false,
+            ))
+        })
+        .collect()
+}
+
 impl App {
     /// The lights on screen and where their values live, with the reader of
     /// this engine's table, or `None` when there are none.
     pub(crate) fn watched_lights(&self) -> Option<lights::OnScreen> {
         let graph = self.session.controller.graph();
+        let hierarchy = &self.session.hierarchy;
         let reduced = self.motion_reduced();
         let lights: Vec<lights::Entry> = self
-            .session
-            .visible_displays
-            .iter()
-            .filter_map(|&id| Some((id, graph.node(ModuleId(id))?.descriptor)))
-            .flat_map(|(id, d)| {
-                d.panel.widgets.iter().enumerate().flat_map(move |(index, w)| {
+            .visible_owners()
+            .into_iter()
+            .flat_map(|id| {
+                let Some(node) = graph.node(ModuleId(id)) else {
+                    return surface_lights(graph, hierarchy, id);
+                };
+                let module = ModuleId(id);
+                let d = node.descriptor;
+                let widgets = d.panel.widgets.iter().enumerate();
+                let lights = widgets.flat_map(move |(index, w)| {
                     // A face reads each display value it shows, under its
                     // own widget and the read's index (module-faces.md, A
                     // face as a panel widget). A value changes by any
@@ -38,7 +74,7 @@ impl App {
                                 // fades and holds as a trigger light does.
                                 let spec = &d.displays[display];
                                 let readout = (spec.kind != loom_core::DisplayKind::Trigger).then_some(spec.range);
-                                Some(((id, index, read), display, None, readout, band))
+                                Some(((id, index, read), (module, display), None, readout, band))
                             })
                             .collect::<Vec<_>>();
                     }
@@ -47,7 +83,7 @@ impl App {
                         .map(|display| {
                             (
                                 (id, index, 0),
-                                display,
+                                (module, display),
                                 lights::range(d, w),
                                 lights::readout(d, w),
                                 false,
@@ -55,10 +91,11 @@ impl App {
                         })
                         .into_iter()
                         .collect()
-                })
+                });
+                lights.collect()
             })
-            .filter_map(|(light, display, range, readout, face)| {
-                let source = self.session.controller.display_source(ModuleId(light.0), display)?;
+            .filter_map(|(light, (module, display), range, readout, face)| {
+                let source = self.session.controller.display_source(module, display)?;
                 Some(lights::Entry {
                     light,
                     source,
@@ -85,20 +122,13 @@ impl App {
             .collect()
     }
 
-    /// Whether a light shows a trigger display value, by its module's
-    /// descriptor. A light that no longer exists is not one.
+    /// Whether a light shows a trigger display value, by the descriptor of
+    /// the module it reads. A light that no longer exists is not one.
     fn is_trigger_light(&self, (id, widget, _): lights::Light) -> bool {
-        let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
-            return false;
-        };
-        let d = node.descriptor;
-        d.panel
-            .widgets
-            .get(widget)
-            .filter(|w| !w.is_control())
-            .and_then(|w| d.display_index(w.bind()))
-            .and_then(|index| d.displays.get(index))
-            .is_some_and(|spec| spec.kind == loom_core::DisplayKind::Trigger)
+        let graph = self.session.controller.graph();
+        crate::surface::tile_display(graph, &self.session.hierarchy, id, widget)
+            .and_then(|display| display.value())
+            .is_some_and(|(_, spec)| spec.kind == loom_core::DisplayKind::Trigger)
     }
 
     /// Takes the light readings the watcher thread sent. A reading for a
@@ -199,16 +229,23 @@ impl App {
         );
     }
 
-    /// Says which modules' displays are on screen, as the canvas reports. A
-    /// trigger light that leaves the screen is set dark, and so is one new
-    /// to the list, so it does not draw lit for a frame when it comes back,
-    /// before its first reading. A level light keeps its last value, the
-    /// best guess until then (`docs/design/panels.md`, Redraw).
+    /// Says which tiles' displays are on screen, as the canvas reports. A
+    /// slot's tile shows its part's displays, which are kept under the part
+    /// ([`App::visible_owners`]).
     pub(crate) fn set_visible_displays(&mut self, ids: Vec<u32>) {
-        let before = self.watched_triggers();
         self.session.visible_displays = ids;
+        self.darken_new_triggers();
+    }
+
+    /// Sets dark each trigger light that left the screen or is new to it,
+    /// so it does not draw lit for a frame when it comes back, before its
+    /// first reading. A level light keeps its last value, the best guess
+    /// until then (`docs/design/panels.md`, Redraw). An edit can do the same
+    /// as a pan does: a swap puts another part's lights on a slot's tile.
+    pub(crate) fn darken_new_triggers(&mut self) {
         let after = self.watched_triggers();
-        for light in before.symmetric_difference(&after) {
+        let before = std::mem::replace(&mut self.session.shown_triggers, after);
+        for light in before.symmetric_difference(&self.session.shown_triggers) {
             self.session.lights.insert(*light, 0.0);
         }
     }

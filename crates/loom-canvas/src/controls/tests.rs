@@ -26,6 +26,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     Scene::new(
         vec![ModuleView {
@@ -43,6 +44,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
                 width: 9,
                 height: 4,
                 widgets: widgets.into_iter().map(widget).collect(),
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -106,6 +108,32 @@ fn a_dimmed_knob_and_fader_show_no_value() {
     });
     assert_eq!(dimmed.shapes.iter().filter(|s| s.fill() == veil).count(), 2);
     assert_eq!(shown.shapes.len() - 3 + 2, dimmed.shapes.len());
+}
+
+/// The mark of an exposed widget is drawn over the widget, so a display that
+/// fills its cell does not cover it (panels.md, Seeing the link).
+#[test]
+fn the_exposed_mark_is_over_its_widget() {
+    let style = loom_style::DARK;
+    for kind in [
+        WidgetViewKind::Knob { steps: 0 },
+        WidgetViewKind::Light,
+        WidgetViewKind::Readout { width: 3 },
+        WidgetViewKind::Scope,
+    ] {
+        let mut scene = scene_with(vec![(kind.clone(), 0)]);
+        let plain = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
+        let mut modules = scene.modules().to_vec();
+        modules[0].panel.widgets[0].exposed = true;
+        scene = Scene::new(modules, Vec::new());
+        let marked = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
+        assert_eq!(marked.shapes.len(), plain.shapes.len() + 1, "{kind:?}");
+        let last = marked.shapes.last().expect("the mark");
+        assert_eq!(last.fill(), packed(style.surfaces.text_dim), "{kind:?}");
+    }
+    // A scope's mark sits on the canvas's fill.
+    let contrast = loom_style::measure::contrast_ratio(style.surfaces.text_dim, style.surfaces.canvas);
+    assert!(contrast >= 3.0, "{contrast}");
 }
 
 #[test]
@@ -405,7 +433,9 @@ fn the_peak_line_is_never_below_the_bar() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    given_size: None,
                 }],
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -462,7 +492,9 @@ fn stereo_meter_draws_two_tracks() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    given_size: None,
                 }],
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -515,7 +547,9 @@ fn a_result_preview_is_one_joined_line() {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![module], Vec::new());
     let mut values = PanelValues::new();
@@ -574,7 +608,9 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![module], Vec::new());
     let mut values = PanelValues::new();
@@ -1178,6 +1214,33 @@ fn an_unchanged_band_moves_no_generation() {
     assert_eq!(values.band(4, 0, "cutoff"), None);
 }
 
+/// A frame of a designed panel is a border drawn under its widgets, and is
+/// not drawn at the step that shows only a tile's header and jacks.
+#[test]
+fn a_frame_is_drawn_under_its_widgets() {
+    let plain = scene();
+    let mut tile = plain.modules()[0].clone();
+    tile.panel.frames.push(crate::scene::FrameView {
+        x: 0,
+        y: 0,
+        width: 9,
+        height: 4,
+        title: "Filter".into(),
+        widgets: 0..3,
+    });
+    let framed = Scene::new(vec![tile], Vec::new());
+    let style = loom_style::DARK;
+    let build = |scene: &Scene, zoom| {
+        let steps = crate::Steps { zoom, full: None };
+        ControlGeometry::build(scene, &PanelValues::new(), steps, &style)
+    };
+    let full = crate::Detail::Full;
+    let (before, after) = (build(&plain, full), build(&framed, full));
+    assert_eq!(after.shapes.len(), before.shapes.len() + 1);
+    assert_eq!(build(&framed, crate::Detail::HeaderAndJacks).shapes.len(), 0);
+    assert_eq!(after.shapes[0].fill(), packed(Color::TRANSPARENT), "only a border");
+}
+
 /// A scene with one shape preview, and the values that draw `shape` and
 /// `live_shape` in it.
 fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
@@ -1197,7 +1260,9 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let mut values = PanelValues::new();
     values.set(

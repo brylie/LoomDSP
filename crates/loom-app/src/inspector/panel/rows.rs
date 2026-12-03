@@ -8,8 +8,8 @@
 //! `<slot>/<part>/others/…`.
 
 use super::super::{
-    AssignmentRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode, ParamRow, RangeRow,
-    SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
+    AssignmentRow, DisplayRow, DrivesGroup, ExposureRow, MappingRow, ModuleRows, ParamControl, ParamMode, ParamRow,
+    RangeRow, SlotRows, UnknownLink, UnknownRows, ValueField, encoding_name, encoding_of, mode_name,
 };
 use crate::style::{self, Role as ButtonRole};
 use loom_core::{MidiEncoding, MidiMode};
@@ -115,6 +115,7 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
         let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
+    parts.extend(displays(&m.displays, looks));
     if let Some(add) = &m.add {
         parts.push(super::chooser::view(add, looks));
     }
@@ -289,6 +290,64 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
     row.key(last(&p.ui)).access(access)
 }
 
+/// **Displays**: one row per display, with its Expose buttons, in groups by
+/// the kind key in their IDs (`<t>/displays/<kind>/<name>`). Nothing with no
+/// rows.
+fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
+    if rows.is_empty() {
+        return None;
+    }
+    let mut groups: Vec<(IdKey, Vec<Element>)> = Vec::new();
+    for row in rows {
+        let keys = row.ui.keys();
+        let kind = keys[keys.len() - 2].clone();
+        let mut parts = vec![
+            Element::text(row.label.clone(), style::BODY_TEXT)
+                .colour(looks.text)
+                .hover_text(row.description.clone()),
+        ];
+        parts.extend(expose_line(row.own.as_ref(), row.exposure.as_ref(), looks));
+        let element = col(parts)
+            .spacing(style::SPACE_TIGHT)
+            .width(Length::FILL)
+            .key(last(&row.ui))
+            .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()));
+        match groups.iter_mut().find(|(key, _)| *key == kind) {
+            Some((_, rows)) => rows.push(element),
+            None => groups.push((kind, vec![element])),
+        }
+    }
+    let heading = Element::text("Displays", style::CONTROL_TEXT).colour(looks.text);
+    let groups = groups
+        .into_iter()
+        .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind));
+    Some(
+        col(std::iter::once(heading).chain(groups))
+            .spacing(style::SPACE_GAP)
+            .width(Length::FILL)
+            .key(super::super::ids::DISPLAYS)
+            .access(Access::new(Role::Group, "Displays")),
+    )
+}
+
+/// The line of a row's Expose or Unexpose buttons: `own` for the tile's own
+/// surface, then the enclosing sub-patch's. It wraps: two surfaces, each with
+/// the name it is exposed as, can be wider than the column on their own.
+fn expose_line(own: Option<&ExposureRow>, enclosing: Option<&ExposureRow>, looks: Looks) -> Option<Element> {
+    let buttons: Vec<Element> = own
+        .map(|exposure| expose(exposure, true, looks))
+        .into_iter()
+        .chain(enclosing.map(|exposure| expose(exposure, false, looks)))
+        .collect();
+    (!buttons.is_empty()).then(|| {
+        Element::row(buttons)
+            .spacing(style::SPACE_GAP)
+            .align_y(Align::Center)
+            .wrap()
+            .key("expose")
+    })
+}
+
 /// The label line: the label, with the description and the patch name in
 /// hover text, the Expose buttons, the "not used" note, and the value
 /// field or the value as text.
@@ -319,25 +378,10 @@ fn head(label: &str, p: &ParamRow, own: Option<&ExposureRow>, looks: Looks) -> E
         .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
         .width(Length::FILL);
-    let exposures: Vec<(&ExposureRow, bool)> = own
-        .map(|exposure| (exposure, true))
-        .into_iter()
-        .chain(p.exposure.as_ref().map(|exposure| (exposure, false)))
-        .collect();
-    if exposures.is_empty() {
+    // A sub-patch's Expose or Unexpose buttons go on their own line under it.
+    let Some(buttons) = expose_line(own, p.exposure.as_ref(), looks) else {
         return line;
-    }
-    let buttons = exposures
-        .into_iter()
-        .map(|(exposure, own)| expose(exposure, own, looks));
-    // A sub-patch's Expose or Unexpose buttons go on their own line under
-    // it, and wrap: two surfaces, each with the name it is exposed as, can
-    // be wider than the column on their own.
-    let buttons = Element::row(buttons)
-        .spacing(style::SPACE_GAP)
-        .align_y(Align::Center)
-        .wrap()
-        .key("expose");
+    };
     Element::column([line, buttons])
         .spacing(style::SPACE_TIGHT)
         .width(Length::FILL)
@@ -356,9 +400,20 @@ fn expose(exposure: &ExposureRow, own: bool, looks: Looks) -> Element {
         .padding(Padding::all(style::SPACE_HAIR))
         .looks(ButtonRole::Plain.looks())
         .key(key)
-        .focusable()
-        .takes_first(ESCAPE)
-        .access(Access::new(Role::Button, name).action(Action::Click));
+        .takes_first(ESCAPE);
+    // An off button says why, and stays a stop so the keys find it
+    // (ui-layer.md, section 6, rule 2).
+    let button = match exposure.off {
+        Some(reason) => button.focusable_while_off().hover_text(reason).access(
+            Access::new(Role::Button, format!("{name}. {reason}")).states(States {
+                disabled: true,
+                ..States::default()
+            }),
+        ),
+        None => button
+            .focusable()
+            .access(Access::new(Role::Button, name).action(Action::Click)),
+    };
     match shown_name {
         Some(words) => Element::row([Element::text(words, style::SMALL_TEXT).colour(looks.quiet), button])
             .spacing(style::SPACE_SMALL)
@@ -831,6 +886,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
                     .access(Access::new(Role::Group, heading)),
             );
         }
+        inside.extend(displays(&s.displays, looks));
         // The part's keys after the slot's: its descriptor ID, or
         // `subpatch` and its key, one column each.
         let depth = super::super::ids::panel(s.id).keys().len();
@@ -842,6 +898,9 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
     }
     if let Some(add) = &s.add {
         parts.push(super::chooser::view(add, looks));
+    }
+    if s.resets_clip {
+        parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
     }
     if s.part.is_some() {
         parts.push(button(
@@ -1020,15 +1079,19 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
         ButtonRole::Secondary,
         true,
     ));
+    if s.resets_clip {
+        parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
+    }
     parts.extend(mode_rows(s, looks));
-    if s.params.is_empty() {
-        const NOTHING: &str = "Nothing exposed. Open it and press Expose on a parameter.";
+    if s.params.is_empty() && s.displays.is_empty() {
+        const NOTHING: &str = "Nothing exposed. Open it and press Expose on a parameter or a display.";
         parts.push(
             body(NOTHING, looks.quiet)
                 .key("nothing_exposed")
                 .access(Access::label(NOTHING)),
         );
-    } else {
+    }
+    if !s.params.is_empty() {
         let rows = s.params.iter().map(|exposed| {
             // The Member control is the select's own: no Unexpose.
             let own = (!exposed.member).then_some(&exposed.own);
@@ -1039,6 +1102,7 @@ pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Sh
             parts.push(super::chooser::view(add, looks));
         }
     }
+    parts.extend(displays(&s.displays, looks));
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
     parts.push(
         Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN)

@@ -183,6 +183,27 @@ fn spread_settings_reach_the_file() {
     assert!(!written(&hierarchy, &controller).contains("spread: {"));
 }
 
+/// Unexposing an item that a stack spreads forgets the spread with it, so
+/// the saved file opens.
+#[test]
+fn unexposing_a_spread_item_forgets_its_spread() {
+    let (mut controller, mut hierarchy) = load(VOICE);
+    let instance = ModuleId(7);
+    hierarchy
+        .set_mode(controller.graph(), instance, Mode::Stack, &role_name)
+        .unwrap();
+    hierarchy.set_copies(instance, 3).unwrap();
+    hierarchy.set_spread(instance, "cutoff", 0.4);
+    commit(&mut hierarchy, &mut controller);
+    let path = hierarchy.path_of(instance);
+    let exposed = hierarchy.definition_at(&path).unwrap().exposed[0].clone();
+    assert!(hierarchy.unexpose(&path, exposed.module, &exposed.item));
+    commit(&mut hierarchy, &mut controller);
+    let text = written(&hierarchy, &controller);
+    assert!(!text.contains("spread: {"), "{text}");
+    load(&text);
+}
+
 /// Single to layer makes the inside member 1 with every flat id kept and
 /// the cables unchanged; back to single gives the file it started from.
 #[test]

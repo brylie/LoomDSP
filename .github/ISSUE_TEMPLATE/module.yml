@@ -31,7 +31,7 @@ body:
     id: panel
     attributes:
       label: Panel
-      description: Which parameters get a knob, toggle, or radio on the tile, and which stay in the inspector. Which display values get a light.
+      description: Which parameters get a control on the tile, such as a knob, toggle, segmented control, or select list, and which stay in the inspector. Which display values get a light.
   - type: markdown
     attributes:
       value: |

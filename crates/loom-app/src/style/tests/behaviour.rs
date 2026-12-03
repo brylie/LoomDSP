@@ -50,6 +50,56 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where a duplicate lands, in grid units: patch geometry",
     ),
     behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "SAMPLE_RATE",
+        "the rate a module sheet's test run plays at: a signal",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "DEPTH",
+        "how deep a module sheet's test assignments go: a signal",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_sheet.rs",
+        "HEADER_SHARE",
+        "how far below the Reduced step a module sheet looks: the camera",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view.rs",
+        "CLOSEST",
+        "the closest zoom the module view opens at: the camera",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "FAR",
+        "where the test signals stand, in grid units: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "APART",
+        "the room between the test signals, in grid units: patch geometry",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "PITCH_REACH",
+        "the test signals: how far a pitch source goes",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "RATE_OFFSET",
+        "the test signals: the first slow source's rate",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "FIRST_OCTAVE",
+        "the test signals: the first wave a Scope shows",
+    ),
+    behaviour(
+        "crates/loom-app/src/module_view/sources.rs",
+        "MACRO_VALUE",
+        "the test signals: the value of a driven Macro",
+    ),
+    behaviour(
         "crates/loom-app/src/layout.rs",
         "COLUMN_GAP",
         "the automatic layout's room for cables, in grid units: patch geometry",

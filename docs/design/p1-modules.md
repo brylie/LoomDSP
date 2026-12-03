@@ -52,7 +52,7 @@ One module, `loom.phase.wrap`, with a `mode`. *Why one:* both bring any number i
 | Input | `in` (any signal, default 0) |
 | Output | `out` (phase, always in 0 to 1) |
 | Parameter | `mode`: 0 Wrap (default), 1 Fold |
-| Panel | Two radio buttons |
+| Panel | A number line face, a segmented control for `mode` |
 
 - **Wrap:** `out = x - floor(x)`. So 1.25 gives 0.25, -0.25 gives 0.75, and exactly 1 gives 0. If the `f32` result rounds to 1, it becomes 0. *Why:* a phase is always in [0, 1) ([clock.md](clock.md#signals-derived-from-the-transport)).
 - **Fold:** `t = x - 2 × floor(x / 2)` (so `t` is in [0, 2)), then `out = t` if `t <= 1`, else `2 - t`. So 0 gives 0, 1 gives 1, 1.25 gives 0.75, 2 gives 0, and -0.25 gives 0.25. Fold's range is [0, 1], closed. *Why:* a fold has no wrap point, it turns around, so both edges are reachable values.
@@ -70,7 +70,7 @@ Gates are high above 0.5 ([ADR-0007](../adr/0007-polymorphic-signal-model.md)). 
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
 | Parameters | `mode`: 0 Above (default), 1 Below. `hysteresis`: 0 to 1, default 0 |
-| Panel | Two radio buttons, a knob |
+| Panel | A segmented control for `mode`, a knob |
 
 - Above: `gate` is high while `a > b`. Below: high while `a < b`. Equal gives low in both modes.
 - **Hysteresis** is a dead band around `b`: once high, the gate stays high until `a` falls `hysteresis` below `b` (Above), or rises that far above it (Below). *Why:* a noisy signal near the threshold would otherwise chatter.
@@ -83,7 +83,7 @@ Gates are high above 0.5 ([ADR-0007](../adr/0007-polymorphic-signal-model.md)). 
 | Inputs | `in1` to `in4` (gates, default 0) |
 | Output | `out` |
 | Parameters | `op`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | Radio buttons, a toggle |
+| Panel | A segmented control for `op`, a toggle |
 
 - **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
@@ -173,7 +173,7 @@ What the inputs mean depends on the mode:
 | Inputs | `in` (default 0), `trigger` (default 0) |
 | Output | `out` |
 | Parameter | `mode`: 0 Sample (default), 1 Track |
-| Panel | Two radio buttons |
+| Panel | A segmented control |
 
 - **The mode is a setting,** not chosen by what is patched. *Why:* `is_connected` reports cables only, and a module that picks its behaviour from the cables would change when a cable is removed, which is hard to see.
 - **Sample:** on a rising edge of `trigger`, `out` takes the value of `in` on the same frame, then holds. **Track:** while `trigger` is high, `out` follows `in`; when it goes low, `out` holds.
@@ -201,7 +201,7 @@ What the inputs mean depends on the mode:
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `out` (bipolar, −1 to 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square |
-| Panel | Two radio buttons (`sync`, `shape`), knobs for `rate` and `cycles` |
+| Panel | A shape preview, a segmented control for `sync`, a select list for `shape`, knobs for `rate` and `cycles` |
 
 - **Free:** an internal phase moves at `rate` Hz. The `phase` input is ignored, even with a cable on it. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. *Why a mode, not "a cable decides":* the input has a default, so `is_connected` cannot be the switch ([clock.md](clock.md#default-inputs)). A whole `cycles` keeps the wave continuous where the input wraps.
 - With nothing connected in Synced mode, the output follows the transport's bar phase, and holds when the transport stops. Free mode keeps running.
@@ -247,7 +247,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 | Input | `in`, `cutoff` (pitch, default 0) |
 | Output | `out` |
 | Parameters | `cutoff`: 20 to 20000 Hz, logarithmic, default 1000. `resonance`: 0 to 1, default 0.2. `drive`: 0 to 1, default 0. `slope`: a choice, 0 12 dB, 1 18 dB, 2 24 dB (default) |
-| Panel | Radio buttons for `slope`, knobs for the rest |
+| Panel | A response curve face, a segmented control for `slope`, knobs for the rest |
 
 - **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#one-pole-loomfilteronepole), which has no resonance.
 - Cascaded one-pole low-pass stages with feedback from the last stage of the chosen length back to the input. `out` is that last stage.
@@ -256,7 +256,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 - A saturating curve (tanh) sits in the feedback path: the loop input is `drive gain × in − k × tanh(out)`. `drive` scales the input into the first stage by a gain from 1 to 8 (0 to +18 dB), even in dB: 0 is clean, 1 pushes the loop hard. *Why:* saturation limits the self-oscillation to a stable level and gives the sound its character.
 - **The loop has no unit delay** (zero-delay feedback). Each stage is a trapezoidal one-pole, so the loop is solved for its input each sample. The tanh is replaced by its secant through the origin at the last output, so the solve stays one division and can only lower the loop gain. *Why:* a unit delay in the loop moves the peak away from the cutoff at high frequencies and changes the self-oscillation limits.
 - **Changing `slope` while playing** keeps the stage states and does not reset them. A stage that was not in the loop keeps running. The output of the old tap and the output of the new tap crossfade over 10 ms. During the crossfade the feedback gain is `resonance × min(old k_max, new k_max)`, so neither loop goes past its own self-oscillation limit. The gain never jumps: when the new `k_max` is lower, the gain first moves down to it over up to 10 ms with only the old tap heard, and then the taps crossfade. When it is higher, the taps crossfade first and the gain then moves up over up to 10 ms. *Why:* a live switch must not click, restart the sound, or burst into oscillation. Moving the tap at once while `k_max` ramps would let the 4-stage loop run with `k` above 4 for part of the 10 ms, for example when going from 18 dB to 24 dB. A jump in the gain is a jump in the output, so it would click.
-- Designed from published theory only (ADR-0018): Stilson and Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation" (1996), and V. Zavalishin, "The Art of VA Filter Design" (stage and feedback topology, zero-delay form). Cite them in the code and the pull request.
+- Designed from published theory only (ADR-0018): Stilson and Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation" (1996), and V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 (stage and feedback topology, zero-delay form). Cite them in the code and the pull request.
 - **Stability.** The cutoff is clamped to 0.45 of the sample rate. NaN and infinity in the input give 0 and clear the stage state. No allocation.
 - No oversampling in M1, so heavy drive can alias. The catalogue's Quality trait is the place for it later.
 
@@ -268,7 +268,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 |---|---|
 | Output | `out` |
 | Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005 |
-| Panel | Radio buttons for `source`, knobs |
+| Panel | A select list for `source`, a number for `controller`, knobs for `channel` and `smoothing` |
 
 | Source | Output |
 |---|---|

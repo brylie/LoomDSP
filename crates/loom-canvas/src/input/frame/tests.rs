@@ -30,7 +30,9 @@ fn scene() -> Scene {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    given_size: None,
                 }],
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -210,6 +212,7 @@ fn restyle_scene() -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     let tile = |id: u32, x: f32, kind| ModuleView {
         size: None,
@@ -226,6 +229,7 @@ fn restyle_scene() -> Scene {
             width: 9,
             height: 5,
             widgets: vec![widget(kind)],
+            ..PanelView::default()
         },
     };
     let cable = crate::scene::CableView {

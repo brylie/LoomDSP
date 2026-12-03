@@ -445,6 +445,16 @@ impl ControlGeometry {
             .iter()
             .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
         {
+            // A group is a border, under its widgets (panels.md, Groups).
+            for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
+                shapes.push(Shape::new(
+                    rect,
+                    style.canvas.controls.display_radius,
+                    Color::TRANSPARENT,
+                    style.surfaces.tile_edge,
+                    style.canvas.controls.body_edge,
+                ));
+            }
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
@@ -458,9 +468,6 @@ impl ControlGeometry {
                     .map_or(ModulationMark::None, |v| v.modulation);
                 if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, style) {
                     shapes.push(dot);
-                }
-                if widget.exposed {
-                    shapes.push(exposed_mark(rect, style));
                 }
                 let (dot, ring) = (style.canvas.controls.modulation_dot, style.canvas.knob.ring);
                 match &widget.kind {
@@ -1058,6 +1065,10 @@ impl ControlGeometry {
                         crate::face::build(rect, face, value, &bands, full, style, &mut shapes, &mut lines);
                     }
                 }
+                // Over the widget, since a scope or a readout fills its cell.
+                if widget.exposed {
+                    shapes.push(exposed_mark(rect, style));
+                }
             }
         }
         // A control with nothing behind it goes under a veil of the tile's
@@ -1162,7 +1173,7 @@ fn live_dot(centre: Point, position: f32, style: &Style) -> Shape {
     )
 }
 
-/// The mark of a control inside a sub-patch that is exposed on its
+/// The mark of a widget inside a sub-patch that is exposed on its
 /// surface: a small filled square in the top left corner of its cell
 /// (sub-patches.md, Exposing). It differs from the round modulation dot
 /// and the hollow ghost ring by shape, so colour need not tell them apart

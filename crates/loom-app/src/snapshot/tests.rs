@@ -134,6 +134,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     // Two long captions on touching knobs, filling the panel.
     let module = ModuleView {
@@ -151,6 +152,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
             width: 6,
             height: 3,
             widgets: vec![knob(0, "Much longer caption"), knob(3, "Another long caption")],
+            ..loom_canvas::PanelView::default()
         },
     };
     let cut = cut_labels(&module, None, None);

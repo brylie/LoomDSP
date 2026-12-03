@@ -16,6 +16,8 @@ impl Hierarchy {
             let flat = patch.flatten(registry, &mut scratch)?;
             hierarchy.note_flat(&flat);
         }
+        hierarchy.refresh_surfaces(graph);
+        hierarchy.note_panels();
         Ok(hierarchy)
     }
 
@@ -29,6 +31,8 @@ impl Hierarchy {
     ) -> Result<Self, PatchError> {
         let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
         hierarchy.note_flat(flat);
+        hierarchy.refresh_surfaces(graph);
+        hierarchy.note_panels();
         Ok(hierarchy)
     }
 
@@ -36,6 +40,7 @@ impl Hierarchy {
     fn read_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
         let mut hierarchy = Self::with_ids(ids);
         hierarchy.top_exposed = patch.exposed.clone();
+        hierarchy.top_panel = patch.panel.clone();
         hierarchy.read_level(
             &patch.modules,
             &patch.cables,
@@ -93,6 +98,7 @@ impl Hierarchy {
                     Definition {
                         metadata: definition.metadata.clone(),
                         exposed: definition.exposed.clone(),
+                        panel: definition.panel.clone(),
                         defaults: defaults_of(definition, registry),
                         library: definition.library.clone(),
                         roles: definition.roles.clone(),
@@ -157,6 +163,7 @@ impl Hierarchy {
                         Definition {
                             metadata: definition.metadata.clone(),
                             exposed: definition.exposed.clone(),
+                            panel: definition.panel.clone(),
                             defaults: BTreeMap::new(),
                             library: definition.library.clone(),
                             roles: definition.roles.clone(),
@@ -220,7 +227,7 @@ impl Hierarchy {
     /// modules, and every definition's through its instance.
     pub fn layouts(&self, patch: &Patch) -> Vec<(ModuleId, Layout)> {
         let mut levels: Vec<(ModulePath, &[PatchModule])> = vec![(ModulePath::root(), &patch.modules)];
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if let Some(definition) = patch.subpatches.get(&instance.key) {
                 levels.push((path.clone(), &definition.modules));
             }

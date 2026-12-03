@@ -42,6 +42,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
             width: 9,
             height: 3,
             widgets,
+            ..PanelView::default()
         },
     }
 }
@@ -57,6 +58,7 @@ fn widget(kind: WidgetViewKind) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 

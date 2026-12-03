@@ -6,6 +6,7 @@
 
 mod dump_ui;
 mod layout_text;
+mod module_view;
 mod purity;
 mod screenshot;
 mod ui_smoke;

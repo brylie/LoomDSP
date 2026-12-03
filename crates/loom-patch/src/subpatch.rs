@@ -3,7 +3,7 @@
 //!
 //! A patch has one `subpatches` table. A definition is the inside of a
 //! sub-patch: its own modules, cables, assignments, mappings, and the
-//! parameters it exposes. An instance is a [`PatchModule`] of kind
+//! parameters and displays it exposes. An instance is a [`PatchModule`] of kind
 //! [`SUBPATCH_KIND`] whose `subpatch` names a key of the table; its
 //! `params` hold the values of the definition's exposed parameters, by
 //! exposed name. Every instance has its own definition (rule 3: no action
@@ -15,7 +15,7 @@
 
 use crate::level::LevelRef;
 use crate::modes::Mode;
-use crate::{Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, canonicalise_lists};
+use crate::{DesignedPanel, Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, canonicalise_lists};
 use loom_core::Registry;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -81,10 +81,16 @@ pub struct SubPatch {
     /// MIDI mappings. Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub midi: Vec<PatchMidiMapping>,
-    /// Inner parameters shown as the sub-patch's own (FR-ENCAP-03). Omitted
+    /// Inner parameters and displays shown as the sub-patch's own
+    /// (FR-ENCAP-03). Omitted
     /// when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposed: Vec<Exposed>,
+    /// The panel the player designed for its surface (`docs/design/panels.md`, The
+    /// panel editor). Omitted for a surface that
+    /// lays itself out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<DesignedPanel>,
     /// For a linked instance (`docs/design/sub-patches.md`, Linked library
     /// items): the library file this definition follows, as a path
     /// relative to the library folder with `/` between its parts. The
@@ -101,21 +107,9 @@ pub struct SubPatch {
     pub roles: Vec<String>,
 }
 
-/// An inner parameter exposed on the sub-patch (`docs/design/sub-patches.md`,
-/// Exposing).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Exposed {
-    /// The name on the sub-patch. An instance's `params` use it.
-    pub name: String,
-    /// The inner module's ID in the definition.
-    pub module: u32,
-    /// The inner parameter's name.
-    pub param: String,
-    /// A narrower range in the same unit, as `(min, max)`. The value is
-    /// clamped to it, not rescaled. Absent means the parameter's own range.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub range: Option<(f32, f32)>,
-}
+mod exposed;
+
+pub use exposed::{Exposed, ItemKind, ItemRef};
 
 impl SubPatch {
     /// An empty definition called `name`.
@@ -135,6 +129,7 @@ impl SubPatch {
             modulation: Vec::new(),
             midi: Vec::new(),
             exposed: Vec::new(),
+            panel: None,
             library: None,
             roles: Vec::new(),
         }

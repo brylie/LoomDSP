@@ -172,8 +172,8 @@ impl SubPatch {
 }
 
 /// The kind of the inner parameter an exposed item stands for, through
-/// any nesting, or `None` when the chain breaks. A placeholder for an
-/// unknown module gives no kind.
+/// any nesting, or `None` when the chain breaks or it stands for a display.
+/// A placeholder for an unknown module gives no kind.
 fn exposed_kind(
     definition: &SubPatch,
     exposed: &Exposed,
@@ -184,24 +184,25 @@ fn exposed_kind(
     if depth > crate::flatten::MAX_DEPTH {
         return None;
     }
+    let name = exposed.param()?;
     let member = definition.modules.iter().find(|m| m.id == exposed.module)?;
     if let Some(key) = &member.subpatch {
         let nested = table.get(key)?;
-        let inner = nested.exposed.iter().find(|e| e.name == exposed.param)?;
+        let inner = nested.exposed.iter().find(|e| e.name == name)?;
         return exposed_kind(nested, inner, registry, table, depth + 1);
     }
     if member.is_slot() {
         // A slot's role parameter has the role's kind, whatever part is in.
         let slot = member.slot.as_ref()?;
         let role = registry.resolve_role(&slot.role).ok()?;
-        let param = role.param(&exposed.param)?;
+        let param = role.param(name)?;
         return Some(ParamKind {
             unit: param.unit,
             whole: param.whole,
         });
     }
     let descriptor = registry.resolve(&member.kind).ok()?;
-    let spec = descriptor.params.iter().find(|p| p.name == exposed.param)?;
+    let spec = descriptor.params.iter().find(|p| p.name == name)?;
     Some(ParamKind::of(spec))
 }
 

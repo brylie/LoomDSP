@@ -10,7 +10,7 @@ use loom_core::{
     Controller, DisplayKind, InputRef, ModuleDescriptor, ModuleId, OutputRef, ParamSpec, PortDefault, PortSpec,
     SignalType, WidgetKind,
 };
-use loom_patch::{Direction, End, Hierarchy, ModulePath, Tile};
+use loom_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
@@ -284,6 +284,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             }
         })
         .collect();
@@ -291,6 +292,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         width: d.panel.width,
         height: d.panel.height,
         widgets,
+        ..PanelView::default()
     }
 }
 
@@ -454,10 +456,15 @@ pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
     }
 }
 
-/// The parameter value for a control position from the canvas.
-pub fn control_value(kind: WidgetKind, spec: &ParamSpec, position: f32) -> f32 {
+/// The parameter value for a control position from the canvas. A position
+/// that is exactly where one of `known` sits gives that value.
+pub fn control_value(kind: WidgetKind, spec: &ParamSpec, position: f32, known: &[f32]) -> f32 {
     if !kind.is_mapped() {
         return spec.clamp(spec.min + position.round());
+    }
+    // A value that was set is not rounded to a step: 120.37 BPM stays 120.37.
+    if let Some(value) = crate::param::known_at(spec, position, known) {
+        return value;
     }
     let value = spec.denormalize(position);
     // A declared step lands on tenths of itself, because adding steps as
@@ -689,16 +696,14 @@ pub fn set_ghosts(
         }
         // The surfaces above it, as `surface::surface_live_values` walks them.
         let mut at = (ModuleId(module), spec.name.to_string());
-        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
-            let index = hierarchy
-                .definition_of(instance)
-                .and_then(|d| d.exposed.iter().position(|e| e.name == name));
-            if let Some(index) = index
-                && let Some(target) =
-                    crate::surface::control_target(graph, hierarchy, instance.0, index, loom_canvas::ControlPart::Main)
+        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
+            if let Some(item) = hierarchy.exposed_index(instance, &name)
+                && let Some(target) = crate::surface::item_target(graph, hierarchy, instance, item)
             {
                 let position = control_position(target.kind, &target.spec, value);
-                mark(values, instance.0, index, target.kind, position);
+                if let Some(widget) = crate::surface::widget_named(hierarchy, instance, &name) {
+                    mark(values, instance.0, widget.0, target.kind, position);
+                }
             }
             at = (instance, name);
         }
@@ -1118,30 +1123,13 @@ pub fn update_panel_values_dragging(
                     }
                     _ => {
                         display = true;
-                        let (stored, peak, right) = shown.get(&(id.0, index)).copied().unwrap_or_default();
-                        // A display value arrives as stored. A meter draws its
-                        // place in the range (panel-widgets.md), and its text
-                        // says the value, even past the end of the range.
-                        let position = d
-                            .meter_display(w)
-                            .map_or(stored, |display| display.range.position(stored));
-                        let reading = meter_reading(d, w, stored, right);
-                        let mut text = display_text(d, w, stored, right);
-                        let clips = w.kind == WidgetKind::Meter && d.meter_display(w).is_none();
-                        let hold = holds.get((id.0, index));
-                        if clips && hold.lit {
-                            text.push_str(". Would clip at the output");
-                        }
-                        WidgetValue {
-                            position,
-                            peak,
-                            right,
-                            text,
-                            reading,
-                            clip: clips && hold.lit,
-                            hold: if clips { hold.text() } else { String::new() },
-                            ..WidgetValue::default()
-                        }
+                        let shown_as = crate::surface::TileDisplay {
+                            key: (id.0, index),
+                            module: id,
+                            node,
+                            widget: *w,
+                        };
+                        display_value(&shown_as, shown, holds)
                     }
                 }
             };
@@ -1157,7 +1145,46 @@ pub fn update_panel_values_dragging(
             set(values, id.0, index, value);
         }
     }
-    crate::surface::surface_values(values, controller, hierarchy, &reaches, dragged.as_ref(), source);
+    crate::surface::surface_values(
+        values,
+        controller,
+        hierarchy,
+        &reaches,
+        dragged.as_ref(),
+        shown,
+        holds,
+        source,
+    );
+}
+
+/// What a light, readout, meter, or scope shows, on a module's tile or on a
+/// sub-patch's surface: the reading kept for it, and its own clip light.
+pub fn display_value(display: &crate::surface::TileDisplay<'_>, shown: &ShownValues, holds: &ClipHolds) -> WidgetValue {
+    let (d, w) = (display.node.descriptor, &display.widget);
+    let (stored, peak, right) = shown.get(&display.key).copied().unwrap_or_default();
+    // A display value arrives as stored. A meter draws its place in the
+    // range (panel-widgets.md), and its text says the value, even past the
+    // end of the range.
+    let position = d
+        .meter_display(w)
+        .map_or(stored, |display| display.range.position(stored));
+    let reading = meter_reading(d, w, stored, right);
+    let mut text = display_text(d, w, stored, right);
+    let clips = w.kind == WidgetKind::Meter && d.meter_display(w).is_none();
+    let hold = holds.get(display.key);
+    if clips && hold.lit {
+        text.push_str(". Would clip at the output");
+    }
+    WidgetValue {
+        position,
+        peak,
+        right,
+        text,
+        reading,
+        clip: clips && hold.lit,
+        hold: if clips { hold.text() } else { String::new() },
+        ..WidgetValue::default()
+    }
 }
 
 /// A control's value as text. A widget that binds two says both, as a screen
@@ -1294,29 +1321,13 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     }
 }
 
-/// The outputs that meters on these modules show, with the widget each
-/// one feeds.
-pub fn meter_outputs(controller: &Controller, modules: &[u32]) -> Vec<((u32, usize), OutputRef)> {
-    modules
-        .iter()
-        .filter_map(|&id| Some((id, controller.graph().node(ModuleId(id))?.descriptor)))
-        .flat_map(|(id, d)| {
-            d.panel
-                .widgets
-                .iter()
-                .enumerate()
-                .filter(|(_, w)| w.kind == WidgetKind::Meter)
-                .filter_map(move |(index, w)| {
-                    let port = d.outputs.iter().position(|p| p.name == w.bind())?;
-                    Some((
-                        (id, index),
-                        OutputRef {
-                            module: ModuleId(id),
-                            port,
-                        },
-                    ))
-                })
-        })
+/// The outputs that meters on these tiles show, with the widget each one
+/// feeds. A meter on a sub-patch's surface reads the inner output, so it and
+/// the inner meter share one probe.
+pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<((u32, usize), OutputRef)> {
+    crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
+        .filter(|display| display.widget.kind == WidgetKind::Meter)
+        .filter_map(|display| Some((display.key, display.output()?)))
         .collect()
 }
 
@@ -1488,37 +1499,28 @@ pub struct ScopeOutput {
     pub slope: crate::live::Slope,
 }
 
-/// The scopes on these modules (`docs/design/panels.md`, Scope module).
-/// The window and trigger come from the module's `window`, `auto`, `level`,
-/// and `slope` parameters, when it has them.
-pub fn scope_outputs(controller: &Controller, modules: &[u32]) -> Vec<ScopeOutput> {
-    let mut scopes = Vec::new();
-    for &id in modules {
-        let Some(node) = controller.graph().node(ModuleId(id)) else {
-            continue;
-        };
-        let d = node.descriptor;
-        let param = |name: &str, default: f32| d.param_index(name).map_or(default, |i| node.params[i]);
-        for (index, w) in d.panel.widgets.iter().enumerate() {
-            if w.kind != WidgetKind::Scope {
-                continue;
-            }
-            let Some(port) = d.outputs.iter().position(|p| p.name == w.bind()) else {
-                continue;
+/// The scopes on these tiles (`docs/design/panels.md`, Scope module). The
+/// window and trigger come from the `window`, `auto`, `level`, and `slope`
+/// parameters of the module it reads, when that has them, so a scope on a
+/// sub-patch's surface shows what the inner one shows.
+pub fn scope_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<ScopeOutput> {
+    crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
+        .filter(|display| display.widget.kind == WidgetKind::Scope)
+        .filter_map(|display| {
+            let node = display.node;
+            let param = |name: &str, default: f32| {
+                let index = node.descriptor.param_index(name);
+                index.map_or(default, |i| node.params[i])
             };
-            scopes.push(ScopeOutput {
-                widget: (id, index),
-                output: OutputRef {
-                    module: ModuleId(id),
-                    port,
-                },
+            Some(ScopeOutput {
+                widget: display.key,
+                output: display.output()?,
                 window: param("window", 0.02),
                 trigger: crate::live::Trigger::from_params(param("auto", 1.0), param("level", 0.0)),
                 slope: crate::live::Slope::from_param(param("slope", 0.0)),
-            });
-        }
-    }
-    scopes
+            })
+        })
+        .collect()
 }
 
 /// Builds the scene of a flat patch at its top level, for tests.
@@ -1664,6 +1666,7 @@ pub fn build_with_clock(
                         width: 10,
                         height: 4,
                         widgets: Vec::new(),
+                        ..PanelView::default()
                     }
                 } else {
                     let mut panel = panel_for(d, &node.params);
@@ -1678,12 +1681,7 @@ pub fn build_with_clock(
                             view.inert = true;
                             view.hover.description = "Controlled by MIDI clock".into();
                         }
-                        if w.is_control()
-                            && let Some((_, surface_name)) = hierarchy.exposure_of(id, w.bind())
-                        {
-                            view.exposed = true;
-                            view.hover.note = Some(format!("Exposed as {surface_name}"));
-                        }
+                        crate::surface::mark_exposed(hierarchy, id, d, w, view);
                     }
                     panel
                 },
@@ -1736,6 +1734,10 @@ pub fn build_with_clock(
     };
     let place = |id: ModuleId| positions.get(&id.0).map_or(Point::ORIGIN, |&(x, y)| Point::new(x, y));
     for (id, tile) in hierarchy.structural_tiles(level) {
+        // A slot that holds a sub-patch shows its surface on the slot's tile.
+        if hidden.contains(id) {
+            continue;
+        }
         let lid = hierarchy.path_of(id).last();
         let view = match tile {
             Tile::Instance(_) => {
@@ -1822,6 +1824,7 @@ pub fn build_with_clock(
                             width: 10,
                             height: 2,
                             widgets: Vec::new(),
+                            ..PanelView::default()
                         },
                         |d| panel_for(d, &[]),
                     ),
@@ -1859,12 +1862,7 @@ pub fn build_with_clock(
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
                         for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
-                            if w.is_control()
-                                && let Some((_, surface_name)) = hierarchy.exposure_of(part, w.bind())
-                            {
-                                view.exposed = true;
-                                view.hover.note = Some(format!("Exposed as {surface_name}"));
-                            }
+                            crate::surface::mark_exposed(hierarchy, part, node.descriptor, w, view);
                         }
                         panel
                     }
@@ -1888,8 +1886,10 @@ pub fn build_with_clock(
                                     hidden: false,
                                     exposed: false,
                                     inert: false,
+                                    given_size: None,
                                 })
                                 .collect(),
+                            ..PanelView::default()
                         }
                     }
                 };
@@ -2041,7 +2041,7 @@ pub fn build_with_clock(
                         graph,
                         hierarchy,
                         module.id,
-                        widget,
+                        crate::surface::WidgetIndex(widget),
                         loom_canvas::ControlPart::Main,
                     )?;
                     target.spec.options.shapes_graph.then_some((module.id, widget))

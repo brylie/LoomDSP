@@ -41,6 +41,7 @@ impl CustomNodes {
             focusable: false,
             text: None,
             stands_in_for: None,
+            held_in: None,
         });
         self.nodes.last_mut().expect("a node was just added")
     }
@@ -91,6 +92,8 @@ pub struct CustomNode {
     text: Option<NodeText>,
     /// The part it takes the place of while it shows, by path.
     stands_in_for: Option<Vec<IdKey>>,
+    /// The part that holds it, by path, where its own path does not say.
+    held_in: Option<Vec<IdKey>>,
 }
 
 /// The text of a part that is a text field, as a screen reader is told
@@ -147,6 +150,20 @@ impl CustomNode {
     pub fn stands_in_for(&mut self, path: impl IntoIterator<Item = impl Into<IdKey>>) -> &mut Self {
         self.stands_in_for = Some(path.into_iter().map(Into::into).collect());
         self
+    }
+
+    /// Says the part at `path`, added earlier, holds this one in the tree,
+    /// though its own path is not under it: for a group a part can join
+    /// and leave while it keeps its UI ID, as a widget does when it moves
+    /// between the frames of a panel. With no such part, its own path says.
+    pub fn held_in(&mut self, path: impl IntoIterator<Item = impl Into<IdKey>>) -> &mut Self {
+        self.held_in = Some(path.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// The path of the part it said holds it, if it said.
+    pub(crate) fn holder(&self) -> Option<&[IdKey]> {
+        self.held_in.as_deref()
     }
 
     /// The path of the part it takes the place of, if it stands in for one.

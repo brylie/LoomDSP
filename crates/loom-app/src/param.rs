@@ -4,6 +4,24 @@
 
 use loom_core::{ParamMapping, ParamSpec};
 
+/// The first of `known` that sits exactly at `position`. A value's place rounds,
+/// so going there and back can move its last bits, and 1000 Hz would come back as
+/// 999.99994 Hz. `known` holds the values a control can return to, such as its
+/// default. The ends are the bounds, and take no known value.
+pub fn known_at(spec: &ParamSpec, position: f32, known: &[f32]) -> Option<f32> {
+    let inside = position > 0.0 && position < 1.0;
+    known
+        .iter()
+        .copied()
+        .find(|&value| inside && spec.clamp(value) == value && spec.normalize(value) == position)
+}
+
+/// The value at `position`: the known one that sits there ([`known_at`]), or else
+/// what the mapping gives.
+pub fn value_at(spec: &ParamSpec, position: f32, known: &[f32]) -> f32 {
+    known_at(spec, position, known).unwrap_or_else(|| spec.denormalize(position))
+}
+
 /// Slider step in slider positions (0 to 1). Whole-number parameters move
 /// one value per step, so the slider snaps to them.
 pub fn slider_step(spec: &ParamSpec) -> f32 {
@@ -96,7 +114,9 @@ pub fn format_exact(spec: &ParamSpec, value: f32) -> String {
 /// rounding as the widget, except for decibels, which display a different unit.
 pub(crate) fn spoken_value(spec: &ParamSpec, value: f32) -> f64 {
     if matches!(spec.options.mapping, ParamMapping::Decibels { .. }) {
-        return decimal(value);
+        // A gain has no unit to round to. Six digits drop the last bits that a
+        // position loses, so 0.25 is never read out as 0.25000003.
+        return format!("{value:.5e}").parse().expect("formatted float");
     }
     if spec.unit == "Hz" && spec.options.choices.is_empty() {
         return decimal(hz_rounded(value));

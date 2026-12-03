@@ -5,11 +5,11 @@
 //! machine.
 
 use crate::files::fake::{self, Asked};
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source, browser};
 use loom_core::{EngineConfig, ModuleId, ModuleNames};
 use loom_patch::{ModulePath, Patch};
+use loom_test::TempDir;
 use std::path::{Path, PathBuf};
 
 /// A library item: a pitch port into a sine through a multiply whose gain
@@ -418,7 +418,11 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
     let second = insert(&mut ui, "Voice", true);
     let app = ui.app_mut();
     // An exposed value is the instance's: still linked.
-    let target = app.session.hierarchy.exposed_target(ModuleId(first), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(first), loom_patch::ItemIndex(0))
+        .unwrap();
     let gain = app
         .session
         .controller
@@ -449,6 +453,7 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
         app.ui_snapshot().status,
         "Voice is now a copy. It no longer follows the library."
     );
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     assert_eq!(
         app.session.hierarchy.library_of(ModuleId(second)),
@@ -473,6 +478,7 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
         "Voice is now a copy. It no longer follows the library."
     );
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("unlink Voice"));
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(second)), None);
     app.undo();
     assert_eq!(
@@ -498,7 +504,11 @@ fn save_to_library_leaves_the_other_instance_until_the_patch_reloads() {
     set_inner_tune(app, first, 0.1);
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     // The second keeps an exposed value of its own.
-    let target = app.session.hierarchy.exposed_target(ModuleId(second), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(second), loom_patch::ItemIndex(0))
+        .unwrap();
     app.edit(|app| {
         app.set_param(target.module.0, 0, 0.25);
         app.commit();
@@ -1075,7 +1085,11 @@ fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
     let app = ui.app_mut();
     let inside = app.session.hierarchy.path_of(ModuleId(first));
     let generator = app.session.hierarchy.id_at(&inside, 2).unwrap();
-    let exposed = app.session.hierarchy.exposed_target(ModuleId(second), 0).unwrap();
+    let exposed = app
+        .session
+        .hierarchy
+        .exposed_target(ModuleId(second), loom_patch::ItemIndex(0))
+        .unwrap();
     let gain = app
         .session
         .controller
@@ -1124,6 +1138,7 @@ fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
         app.ui_snapshot().status,
         "Voice is now a copy. It no longer follows the library."
     );
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     assert_eq!(
         app.session.hierarchy.library_of(ModuleId(second)),
@@ -1188,7 +1203,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
     let target = app
         .session
         .hierarchy
-        .exposed_target(part, 0)
+        .exposed_target(part, loom_patch::ItemIndex(0))
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
     let index = loom_core::ModuleNames::parameter_index(node, "cutoff").unwrap();
@@ -1196,4 +1211,127 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
     assert_eq!(saved.subpatches.values().next().unwrap().roles, ["loom.role.filter@1"]);
+}
+
+/// A library file whose panel needs repair is inserted with the panel put
+/// right, and the note names the sub-patch.
+#[test]
+fn inserting_a_file_with_a_bad_panel_says_what_was_put_right() {
+    let dir = TempDir::new("library-panel");
+    let mut voice = Patch::from_ron(VOICE_FILE).unwrap();
+    voice.panel = Some(loom_patch::DesignedPanel {
+        size: (300, 4),
+        ..loom_patch::DesignedPanel::default()
+    });
+    write(&dir.0, "Voices/Voice.ron", &voice.to_ron().unwrap());
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", false);
+    let status = ui.app().alerts.status().to_string();
+    assert!(
+        status
+            .contains("Voice: its panel was put right: \"gain\" was added; its size changed from 300 by 4 to 64 by 4."),
+        "{status}"
+    );
+    let path = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    let panel = ui.app().session.hierarchy.panel_at(&path).expect("a designed panel");
+    assert_eq!(panel.widgets[0].bind, "gain");
+}
+
+/// A part from the library is settled whole when a slot takes it, a nested
+/// part held for later included, and the status names each panel. What is
+/// then saved needs no repair when it is opened.
+#[test]
+fn swapping_to_a_part_with_a_bad_panel_says_what_was_put_right() {
+    let mut comb = Patch::from_ron(COMB_FILE).unwrap();
+    let panel = loom_patch::DesignedPanel {
+        size: (300, 4),
+        ..loom_patch::DesignedPanel::default()
+    };
+    comb.panel = Some(panel.clone());
+    let mut held = Patch::from_ron(COMB_FILE).unwrap();
+    held.metadata.name = "Held".to_string();
+    let mut nested = loom_patch::SubPatch::from_patch(&held, &loom_modules::registry(), None).0;
+    nested.panel = Some(panel);
+    comb.subpatches.insert("held".to_string(), nested);
+    comb.modules.push(
+        ron::from_str(
+            r#"PatchModule(id: 9, kind: "loom.struct.slot@1", slot: Some(Slot(
+                role: "loom.role.filter@1",
+                held: {SubPatch("held"): Held(params: {"cutoff": 800.0})},
+            )))"#,
+        )
+        .unwrap(),
+    );
+    let dir = library();
+    write(&dir.0, "Filters/Comb.ron", &comb.to_ron().unwrap());
+    let mut app = app_with(SLOT_HOST, &dir.0);
+    let _ = app.send(Message::SwapSlot {
+        slot: 9,
+        to: crate::slots::SwapTarget::Library("Filters/Comb.ron".to_string()),
+    });
+    let put_right = "its panel was put right: \"cutoff\" was added; its size changed from 300 by 4 to 64 by 4.";
+    let status = app.alerts.status();
+    assert!(status.starts_with("Swapped Filter to Comb. "), "{status}");
+    assert!(status.contains(&format!("Comb: {put_right}")), "{status}");
+    assert!(status.contains(&format!("Held: {put_right}")), "{status}");
+    let mut saved = app.current_patch();
+    assert!(saved.subpatches.values().any(|d| d.metadata.name == "Held"));
+    assert_eq!(saved.settle_panels(app.session.controller.registry()), []);
+}
+
+/// Pasted text is settled as a file is, and a copy of a tile in the patch,
+/// which needs nothing, says nothing.
+#[test]
+fn pasting_a_bad_panel_says_what_was_put_right() {
+    let dir = library();
+    let mut app = app_with(HOST, &dir.0);
+    let text = r#"Patch(
+        version: 1,
+        subpatches: {"amp": SubPatch(
+            metadata: Metadata(name: "Amp"),
+            modules: [PatchModule(id: 1, kind: "loom.math.mul@1")],
+            exposed: [Exposed(name: "gain", module: 1, param: "gain")],
+            panel: Some(Panel(size: (300, 4))),
+        )},
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))],
+    )"#;
+    app.paste(
+        loom_ui_core::Point::ORIGIN,
+        loom_ui::ClipboardText::Text(text.to_string()),
+    );
+    let status = app.alerts.status();
+    assert_eq!(
+        status,
+        "Pasted Amp. Amp: its panel was put right: \"gain\" was added; its size changed from 300 by 4 to 64 by 4."
+    );
+    app.duplicate();
+    assert_eq!(app.alerts.status(), "Duplicated Amp");
+}
+
+/// An edit that unlinks a sub-patch and outgrows its panel says both.
+#[test]
+fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
+    let dir = TempDir::new("library-panel-unlinked");
+    let mut voice = Patch::from_ron(VOICE_FILE).unwrap();
+    voice.modules.push(
+        ron::from_str(r#"PatchModule(id: 9, kind: "loom.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
+    );
+    voice.exposed = vec![loom_patch::Exposed {
+        name: "Scope".to_string(),
+        module: 9,
+        item: loom_patch::ItemRef::output("out"),
+        range: None,
+    }];
+    voice.panel = Some(
+        ron::from_str(r#"Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Scope", size: Some((64, 64)))])"#)
+            .unwrap(),
+    );
+    write(&dir.0, "Voices/Voice.ron", &voice.to_ron().unwrap());
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", true);
+    ui.app_mut().set_mode(tile, loom_patch::Mode::Select);
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Voice is now a copy. It no longer follows the library. The Voice panel is now taller than 64 rows."
+    );
 }

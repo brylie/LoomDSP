@@ -42,6 +42,27 @@ LoomDSP is also a way to learn modular sound design, for musicians and for the p
 | [Reading a module face](reading-a-module-face.md) | What a filter's response curve is, why its axes are logarithmic, what resonance does to it, why the curve is drawn from the module's own maths, and what the pink band shows. |
 | [Reduced motion](reduced-motion.md) | Who it is for, why it stills motion without hiding a value, why 250 ms, why a trigger light holds, why the band is a range, why a snapshot says its age, and why the sound never changes. |
 
+## Reading for module authors
+
+Free books and papers to design a module from. The clean-room rule ([ADR-0018](../adr/0018-clean-room-module-development.md)) says not to read other audio projects' source code, so this list says what to read instead. Every link was opened on 2026-12-03. For what our own code is built on, see [algorithms and sources](../design/dsp-algorithms.md#algorithms-and-sources).
+
+| Read | When you are building |
+|---|---|
+| J. O. Smith, [Mathematics of the Discrete Fourier Transform](https://ccrma.stanford.edu/~jos/mdft/), 2nd ed., 2007 | Anything with a spectrum. Start here for sines, decibels, and complex numbers. |
+| J. O. Smith, [Introduction to Digital Filters](https://ccrma.stanford.edu/~jos/filters/), 2007 | A filter, when you want to know where its response comes from. |
+| J. O. Smith, [Physical Audio Signal Processing](https://ccrma.stanford.edu/~jos/pasp/), 2010 | A delay, a reverb, a string, or a room. |
+| J. O. Smith, [Spectral Audio Signal Processing](https://ccrma.stanford.edu/~jos/sasp/), 2011 | A spectrum display, a window, or noise. |
+| S. W. Smith, [The Scientist and Engineer's Guide to Digital Signal Processing](https://www.dspguide.com/) | A first look at any DSP idea, with little maths. |
+| V. Zavalishin, [The Art of VA Filter Design](https://www.discodsp.net/VAFilterDesign_2.1.2.pdf), revision 2.1.2, 2020 | A filter whose cutoff moves at audio rate. |
+| [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/), W3C Working Group Note, 2021 | An equaliser section. |
+| [DAFx paper archive](https://www.dafx.de/paper-archive/) | An effect or an oscillator. Papers from the digital audio effects conference, free to read. |
+| G. Marsaglia, [Xorshift RNGs](https://doi.org/10.18637/jss.v008.i14), 2003 | A source of random values. |
+| G. Toussaint, [The Euclidean Algorithm Generates Traditional Musical Rhythms](https://archive.bridgesmathart.org/2005/bridges2005-47.html), 2005 | A rhythm or a pattern. |
+| D. Benson, [Music: A Mathematical Offering](https://homepages.abdn.ac.uk/d.j.benson/pages/html/maths-music.html), 2006, chapters 4 to 6 | A scale, a tuning, or a pitch quantiser. |
+| [The `.scl` tuning file format](https://www.huygens-fokker.org/scala/scl_format.html) | Anything that reads or writes a tuning file. |
+
+A module whose maths is your own needs no book. Say "our own derivation", and show the steps in a few lines.
+
 ## Writing one
 
 - **When:** a feature rests on an idea that a newcomer to modular would not know, or an edge case took real thought to settle. If you had to explain it in a review or a chat, it belongs here.

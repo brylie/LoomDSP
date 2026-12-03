@@ -43,6 +43,10 @@ pub enum TextKind {
     /// select list's choice. The content is only a stand-in for the bar drawn
     /// at the Reduced step, because the text lives in the panel values.
     Value(usize),
+    /// A label of a designed panel, by index.
+    Label(usize),
+    /// The title of a designed panel's frame, by index.
+    FrameTitle(usize),
 }
 
 /// One piece of text on a tile.
@@ -186,6 +190,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             width,
         };
         port_boxes.push(item.bounds());
+        f(item);
+    }
+
+    for item in panel_text(module) {
         f(item);
     }
 
@@ -379,9 +387,12 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
     }
 }
 
+/// The owner of a panel's own text, which no widget has.
+const NO_WIDGET: usize = usize::MAX;
+
 /// Something a panel draws, as text beside it sees it.
 struct PanelBox {
-    /// The widget it belongs to, by index.
+    /// The widget it belongs to, by index, or [`NO_WIDGET`].
     owner: usize,
     /// Its box in world units.
     bounds: Rect,
@@ -391,10 +402,41 @@ struct PanelBox {
     text: bool,
 }
 
+/// The text a designed panel places itself: its labels, and the titles of
+/// its frames, each cut to its room. A title sits in its frame's top row.
+fn panel_text(module: &ModuleView) -> impl Iterator<Item = TextItem<'_>> {
+    let line = |kind, text, row: Rect, inset: f32| {
+        let width = row.width - 2.0 * inset;
+        TextItem {
+            kind,
+            content: fit_label(text, width, LABEL_SIZE),
+            anchor: Point::new(row.x + inset, row.y + GRID * 0.5),
+            align: Align::Left,
+            size: LABEL_SIZE,
+            width,
+        }
+    };
+    let labels = module.panel.labels.iter().enumerate().filter_map(move |(i, label)| {
+        let room = module.label_bounds(i)?;
+        Some(line(TextKind::Label(i), label.text.as_str(), room, 0.0))
+    });
+    let titles = module.panel.frames.iter().enumerate().filter_map(move |(i, frame)| {
+        let room = module.frame_bounds(i).filter(|_| !frame.title.is_empty())?;
+        Some(line(TextKind::FrameTitle(i), frame.title.as_str(), room, GAP))
+    });
+    labels.chain(titles)
+}
+
 /// What every widget on a module's panel draws: its control or display,
-/// its caption, and its radio options.
+/// its caption, and its radio options. Then the panel's own text.
 fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
-    let mut boxes = Vec::new();
+    let mut boxes: Vec<PanelBox> = panel_text(module)
+        .map(|item| PanelBox {
+            owner: NO_WIDGET,
+            bounds: item.bounds(),
+            text: true,
+        })
+        .collect();
     for (owner, widget) in module.panel.widgets.iter().enumerate() {
         let Some(rect) = module.widget_bounds(owner) else {
             continue;

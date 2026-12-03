@@ -19,6 +19,9 @@ impl CanvasModel<'_> {
             pinned: still.pinned,
             ..CanvasInput::default()
         };
+        state
+            .focus
+            .set_face_handle(still.handle.map(|handle| focus::FaceFocus { handle, grab: false }));
         if let Some(world) = still.pointer {
             state.cursor = Some(world);
             state.hover = Some(self.hit(&state, world));
@@ -1225,21 +1228,23 @@ impl CanvasModel<'_> {
         let Some(world) = self.scene.bounds() else {
             return;
         };
-        if let Some((zoom, centre)) = self.opening {
-            let zoom = zoom
-                .unwrap_or(DARK.detail_zooms().full)
-                .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
-            let centre = centre.unwrap_or(world.center());
-            state.camera = Camera {
-                origin: Point::new(
-                    centre.x - size.width / (2.0 * zoom),
-                    centre.y - size.height / (2.0 * zoom),
-                ),
-                zoom,
-            };
-            return;
+        match self.opening {
+            Some(Opening::At { zoom, centre }) => {
+                let zoom = zoom
+                    .unwrap_or(DARK.detail_zooms().full)
+                    .clamp(crate::MIN_ZOOM, crate::MAX_ZOOM);
+                let centre = centre.unwrap_or(world.center());
+                state.camera = Camera {
+                    origin: Point::new(
+                        centre.x - size.width / (2.0 * zoom),
+                        centre.y - size.height / (2.0 * zoom),
+                    ),
+                    zoom,
+                };
+            }
+            Some(Opening::Fit { tile, least, most }) => state.camera.fit_between(tile, size, least, most),
+            None => state.camera.frame_readable(world, size, READABLE_ZOOM),
         }
-        state.camera.frame_readable(world, size, READABLE_ZOOM);
     }
 
     /// Opens the menu of the tile the keys are on, at the tile's top-left

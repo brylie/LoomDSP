@@ -4,6 +4,7 @@ use crate::{Loaded, Source};
 use loom_core::{EngineConfig, ModuleNames};
 use loom_patch::{ModulePath, hierarchy};
 
+mod displays;
 mod empty;
 
 /// Noise into a Voice sub-patch, out to the audio output. Inside Voice an
@@ -43,7 +44,12 @@ const VOICE: &str = r#"Patch(
 
 /// The app with [`VOICE`] open, no audio.
 fn voice_app() -> App {
-    let patch = loom_patch::Patch::from_ron(VOICE).unwrap();
+    app_of(VOICE)
+}
+
+/// The app with a patch open, no audio.
+fn app_of(text: &str) -> App {
+    let patch = loom_patch::Patch::from_ron(text).unwrap();
     let loaded = Loaded::read(
         EngineConfig::default(),
         false,
@@ -196,9 +202,13 @@ fn make_slot_from_the_tile_menu() {
     let voice = &saved.subpatches["voice"];
     let slot_lid = app.session.hierarchy.path_of(loom_core::ModuleId(slot)).last();
     assert_eq!(voice.exposed[0].module, slot_lid);
-    assert_eq!(voice.exposed[0].param, "cutoff");
+    assert_eq!(voice.exposed[0].item.name, "cutoff");
     // The Voice tile's surface control still moves the SVF's cutoff.
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     assert_eq!(target.module.0, svf);
     // One undo step: the SVF tile is back where it was, with its cables.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("make Filter slot"));
@@ -273,7 +283,11 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
     assert!(app.session.hierarchy.fading_slots().is_empty(), "the fade finished");
     assert!(app.session.controller.graph().node(loom_core::ModuleId(svf)).is_none());
     // The exposure follows the slot.
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     assert_eq!(target.module.0, ladder);
     // One undo step, and it fades: the SVF is back with its own resonance.
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("swap Filter"));
@@ -397,7 +411,7 @@ fn the_inspector_shows_the_slot_and_swaps_it() {
         voice
             .exposed
             .iter()
-            .any(|e| e.module == slot_lid && e.param == "resonance")
+            .any(|e| e.module == slot_lid && e.param() == Some("resonance"))
     );
 }
 
@@ -414,7 +428,11 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
         slot,
         to: SwapTarget::Module("loom.filter.ladder@1".to_string()),
     });
-    let target = app.session.hierarchy.exposed_target(loom_core::ModuleId(2), 0).unwrap();
+    let target = app
+        .session
+        .hierarchy
+        .exposed_target(loom_core::ModuleId(2), loom_patch::ItemIndex(0))
+        .unwrap();
     let node = app.session.controller.graph().node(target.module).unwrap();
     assert_eq!(node.descriptor.id, "loom.filter.ladder");
     assert_eq!(target.param, "cutoff");
@@ -422,7 +440,7 @@ fn a_bound_surface_control_offers_the_swap_through_its_tile() {
         app.session.controller.graph(),
         &app.session.hierarchy,
         2,
-        0,
+        crate::surface::WidgetIndex(0),
         loom_canvas::ControlPart::Main,
     )
     .expect("the surface control resolves");
@@ -1249,4 +1267,16 @@ fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
     let after = (ui.node_of(&ladder), ui.node_of(&ladder.clone().with("cutoff")));
     assert_ne!(after.0, before.0, "the face has a new node ID");
     assert_ne!(after.1, before.1, "and so does its handle");
+}
+
+/// A slot that holds a sub-patch is one tile: the part has none of its own,
+/// and the sub-patch tile above does not count it (sub-patches.md, Slots).
+#[test]
+fn a_slots_sub_patch_part_has_no_tile_of_its_own() {
+    let mut app = app_with(COMB_SLOT);
+    let structure = app.session.patch_map.structure.tiles.values();
+    let kinds: Vec<&str> = structure.map(|tile| tile.kind.as_str()).collect();
+    assert!(kinds.contains(&"Sub-patch, 3 modules inside"), "{kinds:?}");
+    app.show_level(&ModulePath::top(2));
+    assert_eq!(titles(&app), ["in", "out", "Filter"]);
 }

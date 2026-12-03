@@ -19,7 +19,10 @@
 //! a test passes a map, and the command line passes [`NoLibrary`].
 
 use crate::flatten::port_name;
-use crate::{Exposed, INPUT_KIND, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchModule, SubPatch, unique_name};
+use crate::{
+    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchModule, SubPatch,
+    unique_name,
+};
 use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -157,6 +160,7 @@ impl SubPatch {
                 .cloned()
                 .collect(),
             exposed: file.exposed.clone(),
+            panel: file.panel.clone(),
             library: library.map(str::to_string),
             roles: file.roles.clone(),
             ..SubPatch::new("")
@@ -351,7 +355,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
     if definition
         .exposed
         .iter()
-        .any(|e| e.module == target.0 && e.param == target.1)
+        .any(|e| e.module == target.0 && e.param() == Some(target.1.as_str()))
     {
         return;
     }
@@ -367,7 +371,7 @@ fn expose(definition: &mut SubPatch, registry: &Registry, target: &(u32, String)
     definition.exposed.push(Exposed {
         name,
         module: target.0,
-        param: target.1.clone(),
+        item: ItemRef::param(&target.1),
         range: None,
     });
 }
@@ -386,6 +390,7 @@ impl Patch {
         patch.modulation = definition.modulation.clone();
         patch.midi = definition.midi.clone();
         patch.exposed = definition.exposed.clone();
+        patch.panel = definition.panel.clone();
         patch.roles = definition.roles.clone();
         for key in reachable_keys(definition, table) {
             if let Some(nested) = table.get(&key) {
@@ -480,6 +485,9 @@ fn refresh_table(
         refresh_table(&mut file, library, registry, stack, notes, &mut Vec::new());
         stack.pop();
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
+        // The stored copy was settled when the patch loaded, so the file's is
+        // too before the two are compared.
+        let repaired = fresh.settle_panel(&mut file.subpatches, registry);
         let old = &patch.subpatches[&key];
         if fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches) {
             continue;
@@ -505,6 +513,7 @@ fn refresh_table(
         for dropped in &left_out {
             notes.push(dropped.warning(&fresh_name));
         }
+        notes.extend(repaired);
         refreshed.push(fresh_name);
     }
 }
@@ -513,10 +522,17 @@ fn refresh_table(
 struct Surface {
     inputs: BTreeSet<String>,
     outputs: BTreeSet<String>,
-    exposed: BTreeSet<String>,
+    /// Each exposed name and its kind: a name that now stands for another
+    /// kind of thing is gone for whoever used the old one.
+    exposed: BTreeMap<String, ItemKind>,
 }
 
 impl Surface {
+    /// True when `name` is an exposed parameter.
+    fn has_param(&self, name: &str) -> bool {
+        self.exposed.get(name) == Some(&ItemKind::Param)
+    }
+
     fn of(definition: &SubPatch) -> Self {
         let ports = |kind: &str, fallback: &str| -> BTreeSet<String> {
             definition
@@ -529,7 +545,11 @@ impl Surface {
         Self {
             inputs: ports(INPUT_KIND, "in"),
             outputs: ports(OUTPUT_KIND, "out"),
-            exposed: definition.exposed.iter().map(|e| e.name.clone()).collect(),
+            exposed: definition
+                .exposed
+                .iter()
+                .map(|e| (e.name.clone(), e.item.kind))
+                .collect(),
         }
     }
 }
@@ -543,6 +563,18 @@ struct LevelMut<'a> {
     modulation: &'a mut Vec<crate::PatchModulation>,
     midi: &'a mut Vec<crate::PatchMidiMapping>,
     exposed: &'a mut Vec<Exposed>,
+    /// A definition's spreads. The top has none.
+    spread: Option<&'a mut BTreeMap<String, f32>>,
+}
+
+impl LevelMut<'_> {
+    /// Forgets the spreads of exposed names that went: a definition that
+    /// spreads a name it does not expose does not load.
+    fn drop_spreads(&mut self, gone: &BTreeSet<String>) {
+        if let Some(spread) = &mut self.spread {
+            spread.retain(|name, _| !gone.contains(name));
+        }
+    }
 }
 
 /// Every level of `patch`, the top first.
@@ -554,6 +586,7 @@ fn levels_mut(patch: &mut Patch) -> Vec<LevelMut<'_>> {
         modulation: &mut patch.modulation,
         midi: &mut patch.midi,
         exposed: &mut patch.exposed,
+        spread: None,
     }];
     for (key, definition) in &mut patch.subpatches {
         levels.push(LevelMut {
@@ -563,9 +596,18 @@ fn levels_mut(patch: &mut Patch) -> Vec<LevelMut<'_>> {
             modulation: &mut definition.modulation,
             midi: &mut definition.midi,
             exposed: &mut definition.exposed,
+            spread: Some(&mut definition.spread),
         });
     }
     levels
+}
+
+/// What a note calls an exposed entry that went.
+fn exposed_word(entry: &Exposed) -> &'static str {
+    match entry.item.kind {
+        ItemKind::Param => "exposed parameter",
+        ItemKind::Display | ItemKind::Output => "exposed display",
+    }
 }
 
 /// After the definition `key` was replaced from its library file: drops
@@ -584,7 +626,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
     // Exposed names gone from an enclosing definition, by its key (or the
     // top), still to follow up the levels.
     let mut pending: Vec<(Option<String>, BTreeSet<String>)> = Vec::new();
-    for level in levels_mut(patch) {
+    for mut level in levels_mut(patch) {
         let instances: BTreeSet<u32> = level
             .modules
             .iter()
@@ -595,12 +637,12 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
             continue;
         }
         for module in level.modules.iter_mut().filter(|m| instances.contains(&m.id)) {
-            module.params.retain(|n, _| surface.exposed.contains(n));
-            module.ranges.retain(|n, _| surface.exposed.contains(n));
+            module.params.retain(|n, _| surface.has_param(n));
+            module.ranges.retain(|n, _| surface.has_param(n));
         }
         let stale_input = |end: &(u32, String)| instances.contains(&end.0) && !surface.inputs.contains(&end.1);
         let stale_output = |end: &(u32, String)| instances.contains(&end.0) && !surface.outputs.contains(&end.1);
-        let stale_exposed = |end: &(u32, String)| instances.contains(&end.0) && !surface.exposed.contains(&end.1);
+        let stale_exposed = |end: &(u32, String)| instances.contains(&end.0) && !surface.has_param(&end.1);
         level.cables.retain(|cable| {
             let stale = stale_input(&cable.to) || stale_output(&cable.from);
             if stale {
@@ -634,13 +676,15 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
         });
         let mut gone = BTreeSet::new();
         level.exposed.retain(|entry| {
-            let stale = stale_exposed(&(entry.module, entry.param.clone()));
+            let stale =
+                instances.contains(&entry.module) && surface.exposed.get(&entry.item.name) != Some(&entry.item.kind);
             if stale {
-                notes.push(note(&entry.param, "exposed parameter"));
+                notes.push(note(&entry.item.name, exposed_word(entry)));
                 gone.insert(entry.name.clone());
             }
             !stale
         });
+        level.drop_spreads(&gone);
         if !gone.is_empty() && level.key.is_some() {
             pending.push((level.key.clone(), gone));
         }
@@ -649,7 +693,7 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
     // instance of that definition, the value, the assignments and
     // mappings onto it, and the enclosing entries that re-exposed it.
     while let Some((Some(outer_key), names)) = pending.pop() {
-        for level in levels_mut(patch) {
+        for mut level in levels_mut(patch) {
             let instances: BTreeSet<u32> = level
                 .modules
                 .iter()
@@ -680,13 +724,14 @@ fn drop_stale_references(patch: &mut Patch, key: &str, surface: &Surface, name: 
             });
             let mut gone = BTreeSet::new();
             level.exposed.retain(|entry| {
-                let goes = stale(&(entry.module, entry.param.clone()));
+                let goes = instances.contains(&entry.module) && names.contains(&entry.item.name);
                 if goes {
-                    notes.push(note(&entry.param, "exposed parameter"));
+                    notes.push(note(&entry.item.name, exposed_word(entry)));
                     gone.insert(entry.name.clone());
                 }
                 !goes
             });
+            level.drop_spreads(&gone);
             if !gone.is_empty() && level.key.is_some() {
                 pending.push((level.key.clone(), gone));
             }

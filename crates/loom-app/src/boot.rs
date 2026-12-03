@@ -122,8 +122,10 @@ impl App {
         }
         // A measured run opens at the default zoom, or the one asked for,
         // so it measures what a player sees there (module-faces.md, rule 5).
+        // With --module it looks at that module: the middle of the patch is
+        // empty.
         if args.bench.measure {
-            let centre = args.view.center.as_ref().and_then(|centre| {
+            let asked = args.view.center.as_ref().and_then(|centre| {
                 crate::screenshot::world_point(
                     &app.session.controller,
                     &app.session.hierarchy,
@@ -133,8 +135,14 @@ impl App {
                 .map_err(|e| eprintln!("loom-app: --center: {e}"))
                 .ok()
             });
-            app.opening = Some((args.view.zoom, centre));
+            let module = args.module_view.module.as_ref();
+            let centre = asked.or_else(|| crate::module_view::centre(module.map(|_| &app.session.scene)?));
+            app.opening = Some(loom_canvas::Opening::At {
+                zoom: args.view.zoom,
+                centre,
+            });
         }
+        app.play_module_view(&args);
         app
     }
 
@@ -155,7 +163,10 @@ impl App {
         let notes = self.session.document.load_notes();
         if !notes.is_empty() {
             let details = format!(" {}", crate::file_commands::join_notes(notes));
-            if notes.iter().any(|note| note.level() == loom_patch::LoadLevel::Warning) {
+            if notes
+                .iter()
+                .any(|note| note.level() == loom_patch::LoadLevel::Warning || crate::clipboard::is_panel_note(note))
+            {
                 self.alerts.append_warning(&details);
             } else {
                 self.alerts.append(&details);
@@ -204,6 +215,7 @@ impl App {
             first_midi,
             recording_stopped,
             fresh,
+            repaired,
         } = session::PatchSession::start(
             loaded,
             session::SessionOutput::Boot(output),
@@ -274,7 +286,8 @@ impl App {
             waiting: None,
             recovery_offer: None,
         };
-        app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
+        app.settle_session(first_midi, connect_midi, recording_stopped, fresh, repaired);
+        app.opening = args.module_view.opening(&app.session.scene);
         (app, buffer_note)
     }
 
@@ -287,6 +300,7 @@ impl App {
         connect_midi: bool,
         recording_stopped: Option<String>,
         fresh: bool,
+        repaired: bool,
     ) {
         if let Some(stopped) = recording_stopped {
             self.alerts.error(alerts::Cause::Other, stopped);
@@ -307,8 +321,13 @@ impl App {
             self.session.document.start_new(&author, licence.as_deref());
         }
         self.session.patch_info = crate::patch_info::State::new(self.session.document.info());
-        // A patch just loaded is the one on disk.
+        // A patch just loaded is the one on disk, unless a saved panel was
+        // put right: the file gets that only when the player saves
+        // (panels.md, Saved format).
         self.session.edits.history.mark_saved();
+        if repaired {
+            self.session.edits.history.mark_changed();
+        }
         let patch = self.current_patch();
         self.session.document.mark_loaded(patch);
         if self.alerts.status().is_empty() {
@@ -346,6 +365,10 @@ impl Loaded {
                 (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
             }
             Source::Recovered(patch) => (Some((*patch, None)), None, None),
+            Source::Module(view) => {
+                let patch = view.patch(test_modules)?;
+                (patch.map(|patch| (patch, None)), None, None)
+            }
             Source::Empty | Source::Generated(_) => (None, None, None),
         };
         let registry = registry(test_modules);

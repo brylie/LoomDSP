@@ -6,7 +6,7 @@ Why a chain of simple filters with feedback gives a resonant low-pass, why four 
 - **Used by:** [M1 modules specification, Ladder low-pass](../design/p1-modules.md#ladder-low-pass-loomfilterladder).
 - **Related:** [Feedback loops and the unit delay](feedback-loops.md), [Pitch at 0.1 per octave](pitch.md), [Hot patching](hot-patching.md).
 - **Code:** `crates/loom-dsp/src/filter/ladder.rs`, wrapped by `loom.filter.ladder` in `crates/loom-modules/src/filter.rs`.
-- **Sources:** T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996. V. Zavalishin, "The Art of VA Filter Design".
+- **Sources:** T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020.
 
 ## The patch inside the module
 
@@ -34,7 +34,7 @@ With three stages the phase reaches 180 degrees where each stage delays by 60 de
 
 Two stages can delay by at most 2 × 90 = 180 degrees, and only at an infinite frequency, where the gain is 0. They never sing. At `k = 8` the 12 dB slope has a peak about 4 dB above its own level at low frequencies: strong, but not a whistle.
 
-Stilson and Smith work these limits out from the poles of the loop: the loop rings forever when `(1 + s)^N = -k` has a root on the imaginary axis.
+The limits come from the poles of the loop: the loop rings forever when `(1 + s)^N = -k` has a root on the imaginary axis. Stilson and Smith show the limit of 4 for four stages. The limit of 8 for three stages follows the same way.
 
 | Slope | Stages | Sings at | Feedback limit |
 |---|---|---|---|

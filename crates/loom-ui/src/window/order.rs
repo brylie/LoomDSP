@@ -995,12 +995,16 @@ pub(crate) fn part_nodes(
                 });
             }
         }
-        // The nearest earlier part it is under holds it: the latest of the
-        // parts whose paths are its own path's proper prefixes.
+        // The part it names holds it, or else the nearest earlier part it
+        // is under: the latest of the parts whose paths are its own path's
+        // proper prefixes.
         let path = part.path();
-        let holder = (0..path.len())
-            .filter_map(|len| latest.get(&path[..len]).copied())
-            .max();
+        let named = part.holder().and_then(|path| latest.get(path).copied());
+        let holder = named.or_else(|| {
+            (0..path.len())
+                .filter_map(|len| latest.get(&path[..len]).copied())
+                .max()
+        });
         latest.insert(path, at);
         if let Some(holder) = holder {
             built[holder].children.push(node_id);

@@ -141,5 +141,8 @@ fn every_flat_example_unflattens_as_from_graph_with_does() {
     assert!(checked > 5, "the examples folder has flat patches");
 }
 
+mod displays;
 mod editing;
 mod files;
+mod panels;
+mod surfaces;

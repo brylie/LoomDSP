@@ -1,10 +1,11 @@
 //! Weighted loudness, and a gain that makes one signal as loud as another.
 //!
-//! The filter is the K-weighting of ITU-R BS.1770: a shelf for the effect of the
-//! head, and a high-pass that discounts the lowest bass. The standard gives it
-//! as coefficients at 48 kHz. Solving those for the analogue filter gives a
-//! +4 dB shelf at 1500 Hz and a high-pass at 38 Hz, so it can be built at any
-//! sample rate from the sections in [`crate::filter::eq`].
+//! The filter is the K-weighting of ITU-R BS.1770-5 (2023), Tables 1 and 2: a
+//! shelf for the effect of the head, and a high-pass that discounts the lowest
+//! bass. The standard gives it as coefficients at 48 kHz. Solving those for the
+//! analogue filter gives a +4 dB shelf at 1500 Hz and a high-pass at 38 Hz, so
+//! it can be built at any sample rate from the sections in
+//! [`crate::filter::eq`].
 //!
 //! ```
 //! use loom_dsp::loudness::LevelMatch;

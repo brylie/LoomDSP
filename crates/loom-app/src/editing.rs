@@ -226,6 +226,7 @@ impl App {
                 self.alerts.say(crate::levels::now_a_copy(&name));
             }
         }
+        self.session.hierarchy.refresh_surfaces(self.session.controller.graph());
     }
 
     /// Ends the recording and adds a step if the patch changed.
@@ -243,6 +244,14 @@ impl App {
         self.session.edits.record(step_name, || {
             undo::Snapshot::take_full(controller, hierarchy, level, positions, sizes)
         });
+    }
+
+    /// Says `notes`, if there are any, of an edit whose commit failed: what
+    /// it left is in the patch all the same.
+    pub(crate) fn say_notes(&mut self, notes: &[loom_patch::LoadWarning]) {
+        if !notes.is_empty() {
+            self.alerts.warn(crate::file_commands::join_notes(notes));
+        }
     }
 
     /// Closes the open gesture and records it.
@@ -272,9 +281,22 @@ impl App {
     /// gesture's end makes the step (undo.md, rule 1 and 2).
     pub(crate) fn edit(&mut self, change: impl FnOnce(&mut Self)) {
         self.begin_edit();
+        // What came before, such as an undo, says nothing here.
+        let _ = self.session.hierarchy.take_panel_notes();
+        let before = self.alerts.status().to_string();
         change(self);
+        let mut said = self.session.hierarchy.take_panel_notes();
+        // Before the notes are said, because it can say something too.
         if !self.session.edits.gesture_open() {
             self.record();
+        }
+        if !said.is_empty() {
+            let status = self.alerts.status();
+            if status != before && !status.is_empty() && status != self.loops_text() {
+                let stop = if status.ends_with('.') { "" } else { "." };
+                said.insert(0, format!("{status}{stop}"));
+            }
+            self.alerts.warn(said.join(" "));
         }
     }
 
@@ -402,14 +424,14 @@ impl App {
     pub(crate) fn undo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.step(false);
+            self.keeping_row_focus(|app| app.step(false));
         }
     }
 
     pub(crate) fn redo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.step(true);
+            self.keeping_row_focus(|app| app.step(true));
         }
     }
 
@@ -707,6 +729,8 @@ impl App {
         // Stack copies and the modules a mode adds follow an edit made
         // straight on the graph (ADR-0040).
         self.sync_modes();
+        let session = &mut self.session;
+        session.hierarchy.refresh_surfaces(session.controller.graph());
         self.keep_run_state();
         // Probes follow the graph: a removed module loses its probes.
         self.sync_live();
@@ -812,7 +836,9 @@ impl App {
     pub(crate) fn delete_modules(&mut self, ids: &[u32]) -> bool {
         // Through the hierarchy: a sub-patch tile takes its inside with it,
         // and a port its cables.
-        self.delete_tiles(ids)
+        let mut done = false;
+        self.keeping_row_focus(|app| done = app.delete_tiles(ids));
+        done
     }
 
     /// The clipboard command a message asks for: `'c'`, `'x'`, or `'d'`
@@ -1009,10 +1035,15 @@ impl App {
                     app.session.selection = added.ids.into_iter().collect();
                     if app.commit() {
                         let status = format!("{done} {}", group.describe());
-                        match group.left_out_note() {
-                            Some(note) => app.alerts.warn(format!("{status}. {note}")),
-                            None => app.alerts.say(status),
+                        let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
+                        let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
+                        if notes.is_empty() {
+                            app.alerts.say(status);
+                        } else {
+                            app.alerts.warn(format!("{status}. {}", notes.join(" ")));
                         }
+                    } else {
+                        app.say_notes(&added.notes);
                     }
                 }
                 Err(why) => {

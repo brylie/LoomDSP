@@ -77,7 +77,7 @@ pub fn auto_layout_levels(
             .chain(
                 structural
                     .iter()
-                    .filter(|(_, tile)| !matches!(tile, Tile::Module))
+                    .filter(|(id, tile)| !matches!(tile, Tile::Module) && !hidden.contains(*id))
                     .map(|(id, _)| *id),
             );
         if !shown.into_iter().all(|id| positions.contains_key(&id.0)) {

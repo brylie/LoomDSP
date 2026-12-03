@@ -215,7 +215,7 @@ impl<'a> Names<'a> {
             return self.structural_endpoint(level, tile, slot.role_param_of(spec.name).unwrap_or(spec.name));
         }
         let (part, index) = self.hierarchy.surface_for(level, &(target, spec.name.to_string()))?;
-        let label = &self.hierarchy.definition_of(part)?.exposed.get(index)?.name;
+        let label = &self.hierarchy.exposed_item(part, index)?.name;
         let tile = self.hierarchy.slot_of_part(part).unwrap_or(part);
         self.structural_endpoint(level, tile, label)
     }

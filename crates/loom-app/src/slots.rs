@@ -215,7 +215,7 @@ impl App {
                 app.session.sizes.remove(&module);
                 app.session.selection = std::collections::BTreeSet::from([made.slot.0]);
                 if app.commit() {
-                    app.alerts.say(hierarchy::made_slot_text(role, &made.removed));
+                    app.alerts.say(hierarchy::made_slot_text(role, &made));
                 }
             }
         });
@@ -298,6 +298,7 @@ impl App {
         let Some(name) = self.session.hierarchy.tile_name(ModuleId(slot)) else {
             return;
         };
+        let mut notes = Vec::new();
         let file = match &to {
             SwapTarget::Library(path) => match self.rig.library() {
                 crate::settings::RigLibrary::Folder(folder) => {
@@ -305,7 +306,7 @@ impl App {
                     match folder.read(path) {
                         Ok(mut file) => {
                             let registry = self.session.controller.registry().clone();
-                            file.refresh_linked(&folder, &registry);
+                            notes = file.refresh_linked(&folder, &registry);
                             Some(file)
                         }
                         Err(e) => {
@@ -335,9 +336,17 @@ impl App {
             let result = app.swap_now(slot, &to, file.as_ref());
             match result {
                 Ok(swapped) => {
+                    notes.extend(swapped.notes);
                     if app.commit() {
-                        app.alerts
-                            .say(hierarchy::swapped_text(&name, &swapped.part_name, &swapped.removed));
+                        let done = hierarchy::swapped_text(&name, &swapped.part_name, &swapped.removed);
+                        if notes.is_empty() {
+                            app.alerts.say(done);
+                        } else {
+                            app.alerts
+                                .warn(format!("{done} {}", crate::file_commands::join_notes(&notes)));
+                        }
+                    } else {
+                        app.say_notes(&notes);
                     }
                 }
                 Err(why) => app.alerts.warn(format!("Cannot swap {name}: {why}")),

@@ -129,14 +129,13 @@ impl ModSource {
 
 /// A parameter the engine fills before its module runs.
 pub(crate) struct ParamFill {
-    /// Module in bits 32 up, side in bit 31, voice in bits 24 to 27,
-    /// and parameter in bits 0 to 15. Matches smoother state across swaps.
-    pub key: u64,
+    /// Matches smoother state across swaps.
+    pub key: FillKey,
     pub slot: u32,
     pub param: u16,
-    /// The parameter limited to its selected range, so modulation maps and
-    /// clamps inside it (control-ranges.md, rules 4, 5, and 8).
-    pub spec: ParamSpec,
+    /// Maps inside the parameter's selected range, so modulation clamps there
+    /// (control-ranges.md, rules 4, 5, and 8). Made once (#387).
+    pub mapper: ParamMapper,
     pub base: f32,
     pub smooth: Option<Smoothed>,
     pub buffer: *mut f32,
@@ -149,7 +148,7 @@ pub(crate) struct ParamFill {
 impl ParamFill {
     /// True for an extra voice or side. Live values show voice 1, left side.
     pub fn is_extra_copy(&self) -> bool {
-        self.key & (RIGHT_FILL | (0xF << 24)) != 0
+        self.key.is_extra_copy()
     }
 
     /// True when an assignment in this schedule drives the parameter. A
@@ -159,20 +158,6 @@ impl ParamFill {
         self.sources
             .iter()
             .any(|source| matches!(source, ModSource::Live { .. }))
-    }
-}
-
-/// The key of the fill a new right side or a new copy takes its ramps
-/// from: its own voice's left side for a right side, voice 0 for another
-/// voice. `None` for voice 0's left side.
-pub(crate) fn fallback_fill(key: u64) -> Option<u64> {
-    const VOICE: u64 = 0xF << 24;
-    if key & RIGHT_FILL != 0 {
-        Some(key & !RIGHT_FILL)
-    } else if key & VOICE != 0 {
-        Some(key & !VOICE)
-    } else {
-        None
     }
 }
 
@@ -251,11 +236,11 @@ impl AssignmentRuntime {
 }
 
 pub(crate) struct Tap {
-    pub key: u64,
-    /// [`output_key`] of the output this delay reads, or [`NO_SOURCE`].
+    pub key: TapKey,
+    /// The output this delay reads, or [`SourceKey::NONE`].
     /// A new delay starts with that output's last value (live patching
     /// spec, rule 5).
-    pub source: u64,
+    pub source: SourceKey,
     pub input: *const f32,
     pub output: *mut f32,
     pub state: f32,
@@ -337,9 +322,9 @@ pub(crate) struct Schedule {
     pub ops: Vec<ModuleOp>,
     /// Sorted by key, so tap state can be carried across schedule swaps.
     pub taps: Vec<Tap>,
-    /// Every output port's buffer, sorted by [`output_key`]. The next
+    /// Every output port's buffer, sorted by [`SourceKey`]. The next
     /// schedule reads it at the swap to start its new delays.
-    pub sources: Vec<(u64, *const f32)>,
+    pub sources: Vec<(SourceKey, *const f32)>,
     pub loop_ops: Vec<u32>,
     pub loop_taps: Vec<u32>,
     pub steps: Vec<Step>,
@@ -487,28 +472,16 @@ impl Schedule {
             }
             if j < old.taps.len() && old.taps[j].key == tap.key {
                 tap.state = old.taps[j].state;
-            } else if tap.key & RIGHT_TAP != 0
-                && let Ok(i) = old
-                    .taps
-                    .binary_search_by_key(&(tap.key & !RIGHT_TAP), |old_tap| old_tap.key)
+            } else if let Some(left) = tap.key.left()
+                && let Ok(i) = old.taps.binary_search_by_key(&left, |old_tap| old_tap.key)
             {
                 // A new right channel inherits the running mono delay.
                 tap.state = old.taps[i].state;
             } else if let Some(last) = frames.checked_sub(1)
-                && tap.source != NO_SOURCE
+                && tap.source != SourceKey::NONE
                 && let Some(i) = old
-                    .sources
-                    .binary_search_by_key(&tap.source, |&(key, _)| key)
-                    .ok()
-                    .or_else(|| {
-                        (tap.source & RIGHT_TAP != 0)
-                            .then(|| {
-                                old.sources
-                                    .binary_search_by_key(&(tap.source & !RIGHT_TAP), |&(key, _)| key)
-                                    .ok()
-                            })
-                            .flatten()
-                    })
+                    .source_index(tap.source)
+                    .or_else(|| old.source_index(tap.source.left()?))
             {
                 // SAFETY: every buffer in `sources` is `max_block` floats
                 // long and owned by `old`, which is alive here. The last
@@ -516,6 +489,11 @@ impl Schedule {
                 tap.state = unsafe { *old.sources[i].1.add(last) };
             }
         }
+    }
+
+    /// Where the buffer of `source` is in [`Schedule::sources`].
+    fn source_index(&self, source: SourceKey) -> Option<usize> {
+        self.sources.binary_search_by_key(&source, |&(key, _)| key).ok()
     }
 
     /// Copies in-flight base smoothing onto the new schedule, matched by key.
@@ -549,19 +527,21 @@ impl Schedule {
                 // reached, at that value's place in the new range, so the
                 // sound does not jump and no value is passed that was never
                 // set (control-ranges.md).
-                Some(Some(mut previous)) if previous_spec(old, j) != Some((fill.spec.min, fill.spec.max)) => {
-                    let old_spec = old.fills[old.fill_order[j] as usize].spec;
-                    let value = old_spec.denormalize(previous.current());
-                    previous.reset(fill.spec.normalize(value));
-                    previous.set_target(fill.spec.normalize(fill.base));
+                Some(Some(mut previous))
+                    if previous_spec(old, j) != Some((fill.mapper.spec().min, fill.mapper.spec().max)) =>
+                {
+                    let old_mapper = old.fills[old.fill_order[j] as usize].mapper;
+                    let value = old_mapper.denormalize(previous.current());
+                    previous.reset(fill.mapper.spec().normalize(value));
+                    previous.set_target(fill.mapper.spec().normalize(fill.base));
                     *smooth = previous;
                 }
                 Some(Some(previous)) => *smooth = previous,
                 Some(None) => {}
                 None => {
                     if let Some(value) = glide(fill.slot as usize, usize::from(fill.param)) {
-                        smooth.reset(fill.spec.normalize(value));
-                        smooth.set_target(fill.spec.normalize(fill.base));
+                        smooth.reset(fill.mapper.spec().normalize(value));
+                        smooth.set_target(fill.mapper.spec().normalize(fill.base));
                     }
                 }
             }

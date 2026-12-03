@@ -9,10 +9,10 @@
 //! straight lines rather than steps.
 //!
 //! Background: D. Giannoulis, M. Massberg, and J. D. Reiss, "Digital Dynamic Range
-//! Compressor Design: A Tutorial and Analysis", JAES 60, 2012. The sliding
+//! Compressor Design: A Tutorial and Analysis", JAES 60(6), 2012. The sliding
 //! minimum is the monotonic-queue method: D. Lemire, "Streaming
 //! Maximum-Minimum Filter Using No More than Three Comparisons per Element",
-//! Nordic Journal of Computing, 2006.
+//! Nordic Journal of Computing 13(4), 2006.
 //!
 //! ```
 //! use loom_dsp::limiter::{Limiter, Mode, Settings};

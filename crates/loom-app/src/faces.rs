@@ -724,10 +724,9 @@ impl crate::App {
             .map(|level| level.last);
         let controller = &self.session.controller;
         let rings: Vec<(ModuleId, usize, loom_core::RingForm)> = self
-            .session
-            .visible_displays
-            .iter()
-            .filter_map(|&id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
+            .visible_owners()
+            .into_iter()
+            .filter_map(|id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
             .flat_map(|(id, node)| {
                 node.descriptor
                     .panel
@@ -759,7 +758,7 @@ impl crate::App {
     /// probe on the beat phase steps it while motion is reduced.
     pub(crate) fn a_driven_ring_is_shown(&self) -> bool {
         let controller = &self.session.controller;
-        self.session.visible_displays.iter().any(|&id| {
+        self.visible_owners().into_iter().any(|id| {
             controller.graph().node(ModuleId(id)).is_some_and(|node| {
                 node.descriptor
                     .panel

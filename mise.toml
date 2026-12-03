@@ -75,6 +75,15 @@ run = ["python scripts/test_run.py --all", "mise run doctest"]
 
 [tasks.coverage]
 description = "Run every test with line coverage, and fail under LOOM_COVERAGE_MIN"
+# Two steps, so CI can still write the report when a test fails (the Coverage
+# job in ci.yml): Codecov waits for it (`after_n_builds` in codecov.yml), and
+# without it posts no status. Here a failed test stops the task, as any failed
+# command does. An ordered `run`, not `depends`, because the report reads what
+# the tests left.
+run = ["mise run coverage-tests", "mise run coverage-report"]
+
+[tasks.coverage-tests]
+description = "Run every test with line coverage, and write no report (coverage-report does)"
 # Debug build like `test`, so the no-allocation test still runs. The tests
 # run with nextest; its `ci` profile (.config/nextest.toml) writes a JUnit
 # report for Codecov's test results. The first command removes every
@@ -87,20 +96,25 @@ description = "Run every test with line coverage, and fail under LOOM_COVERAGE_M
 # builds and profiles go. CI's target folder comes from rust-cache, which
 # saves dependency builds only and never a workspace crate, so it holds no
 # old test binaries, and a full clean would only throw away the dependency
-# builds it just restored (about 2 minutes to build again). The second
-# command runs the tests and writes the lcov file for Codecov. The others
-# write the Cobertura file for GitHub and report the same data per file
-# with the minimum. Tests that
-# need hardware live in `device_tests.rs` files and are ignored, so their
-# code is left out of the measurement. Doc tests are not measured; the
-# `doctest` task runs them.
+# builds it just restored (about 2 minutes to build again). Doc tests are not
+# measured; the `doctest` task runs them.
 run = [
   # A mise template, not a shell `if`, so the line runs in any shell,
   # including cmd on Windows.
   '''cargo llvm-cov clean{% if get_env(name="LOOM_COVERAGE_CLEAN", default="all") == "workspace" %} --workspace{% endif %}''',
   # The test run waits in the machine-wide test queue (docs/dev/test-runs.md),
   # build included, since llvm-cov builds and runs in one command. Off in CI.
-  '''python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path target/lcov.info''',
+  "python scripts/test_run.py queue -- cargo llvm-cov nextest --workspace --profile ci --no-report",
+]
+
+[tasks.coverage-report]
+description = "Report the line coverage of the last coverage-tests run, and fail under LOOM_COVERAGE_MIN"
+# The lcov file for Codecov, then the Cobertura file for GitHub, then the same
+# data per file with the minimum. Tests that need hardware live in
+# `device_tests.rs` files and are ignored, so their code is left out of the
+# measurement.
+run = [
+  '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --lcov --output-path target/lcov.info''',
   '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --cobertura --output-path target/cobertura.xml''',
   '''cargo llvm-cov report --ignore-filename-regex 'device_tests\.rs$' --fail-under-lines {{env.LOOM_COVERAGE_MIN}}''',
 ]
@@ -224,6 +238,12 @@ description = "Regenerate the module help pages in docs/modules from the descrip
 # out of date. Notes below each page's marker line are kept.
 run = "cargo run -p loom-cli -- modules --markdown docs/modules"
 
+[tasks.module-sheets]
+description = "Draw every module's states as one PNG file each, in target/module-sheets (needs a GPU)"
+# For people, never compared (docs/design/visual-system.md, One module at a
+# time). The app does not know its commit, so this gives it to the header.
+run = 'LOOM_SHEET_COMMIT="$(git describe --always --dirty --exclude=*)" cargo run --release -p loom-app -- --module all --module-sheet target/module-sheets'
+
 [tasks.check]
 description = "The local check: the quick checks through prek (fmt, clippy, typos, the file rules), and the tests the change can reach, with no coverage build"
 # The quick checks first, through prek (`quick-checks`), then the tests
@@ -285,8 +305,12 @@ raw = true
 description = "Copy new Claude Code transcripts and spool files into the devtel archive"
 run = "python3 scripts/devtel/devtel.py import"
 
+[tasks.reference-report]
+description = "List the reference renders that are not bit-identical to this machine's render (rewrites nothing)"
+run = "python scripts/reference_report.py"
+
 [tasks.test-run-test]
-description = "Test the test queue and test selection script (docs/dev/test-runs.md)"
+description = "Test the test queue, test selection, and reference report scripts (docs/dev/test-runs.md)"
 run = "python3 -m unittest discover -s scripts/tests -v"
 
 [tasks.devtel-test]

@@ -1,12 +1,13 @@
 //! Tests for `loom check`, run on the built binary.
 
+use loom_test::TempDir;
 use std::process::Command;
 
 /// A patch that saved a value for Button's transient `hold` loads, and
 /// `loom check` says the value was ignored (transient-params.md).
 #[test]
 fn check_reports_a_saved_transient_value() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-check-").tempdir().unwrap();
+    let temp = TempDir::new("cli-check");
     let dir = temp.path();
     let path = dir.join("held.ron");
     std::fs::write(
@@ -27,7 +28,7 @@ fn check_reports_a_saved_transient_value() {
 /// Check fails on a missing module, while render warns and produces audio.
 #[test]
 fn unknown_module_is_reported_by_check_and_render() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-unknown-").tempdir().unwrap();
+    let temp = TempDir::new("cli-unknown");
     let dir = temp.path();
     let path = dir.join("missing.ron");
     let wave = dir.join("render.wav");
@@ -61,7 +62,7 @@ fn unknown_module_is_reported_by_check_and_render() {
 /// writes audio (sub-patches.md, Flattening).
 #[test]
 fn nested_patches_check_and_render() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-nested-").tempdir().unwrap();
+    let temp = TempDir::new("cli-nested");
     let dir = temp.path();
     let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches/nested-subtractive.ron");
     let path = dir.join("nested.ron");
@@ -120,7 +121,7 @@ fn nested_patches_check_and_render() {
 /// did when `loom-patch` read files (#617).
 #[test]
 fn check_names_a_missing_file() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-missing-").tempdir().unwrap();
+    let temp = TempDir::new("cli-missing");
     let path = temp.path().join("no-such-patch.ron");
     let out = Command::new(env!("CARGO_BIN_EXE_loom"))
         .arg("check")
@@ -180,7 +181,7 @@ fn check_passes_on_the_polysynth_large_example() {
 /// or a missing file, it renders the stored copy.
 #[test]
 fn linked_parts_in_check_and_render_follow_the_selected_library() {
-    let temp = tempfile::Builder::new().prefix("loom-cli-library-").tempdir().unwrap();
+    let temp = TempDir::new("cli-library");
     let dir = temp.path();
     let library = dir.join("library");
     std::fs::create_dir_all(&library).unwrap();
@@ -217,12 +218,7 @@ fn linked_parts_in_check_and_render_follow_the_selected_library() {
         let run = cmd.output().unwrap();
         let notes = String::from_utf8(run.stderr).unwrap();
         assert!(run.status.success(), "{notes}");
-        let sample = hound::WavReader::open(&wave)
-            .unwrap()
-            .samples::<f32>()
-            .last()
-            .unwrap()
-            .unwrap();
+        let sample = *loom_analysis::read_wav(&wave).unwrap().channels[1].last().unwrap();
         (sample, notes)
     };
     assert_eq!(render(false).0, 0.25);

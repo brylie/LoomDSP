@@ -321,16 +321,28 @@ impl crate::App {
                 } else {
                     view.label.clone()
                 };
-                let spec =
-                    |part| crate::surface::control_target(graph, hierarchy, tile.id, index, part).map(|t| t.spec);
+                let of = |part| {
+                    let target = crate::surface::control_target(
+                        graph,
+                        hierarchy,
+                        tile.id,
+                        crate::surface::WidgetIndex(index),
+                        part,
+                    )?;
+                    let value = graph.node(target.module).map(|node| node.params[target.index]);
+                    Some((target.spec, value))
+                };
+                let main = of(loom_canvas::ControlPart::Main);
+                let second = of(loom_canvas::ControlPart::Second);
                 ids.set_detail(
                     tile.id,
                     index,
                     tree::Detail {
                         kind: view.kind.clone(),
                         name,
-                        main: spec(loom_canvas::ControlPart::Main),
-                        second: spec(loom_canvas::ControlPart::Second),
+                        values: [main, second].map(|part| part.and_then(|(_, value)| value)),
+                        main: main.map(|(spec, _)| spec),
+                        second: second.map(|(spec, _)| spec),
                         reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
                     },
                 );

@@ -4,8 +4,8 @@
 use super::*;
 use crate::Args;
 use crate::devices::fake::{self, Fake};
-use crate::recovery::tests::TempDir;
 use loom_host_desktop::Tape;
+use loom_test::TempDir;
 use std::path::PathBuf;
 use std::rc::Rc;
 

@@ -4,7 +4,7 @@
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
-use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ModulePath, OUTPUT_KIND, Tile};
+use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
 use std::collections::BTreeSet;
 
@@ -31,11 +31,13 @@ impl App {
         if self.session.level == *level {
             return;
         }
-        self.session.level = level.clone();
-        self.session.level_key += 1;
-        self.session.selection.clear();
-        self.session.outline.level_changed();
-        self.refresh();
+        self.keeping_row_focus(|app| {
+            app.session.level = level.clone();
+            app.session.level_key += 1;
+            app.session.selection.clear();
+            app.session.outline.level_changed();
+            app.refresh();
+        });
     }
 }
 
@@ -537,7 +539,7 @@ impl App {
             let spec = node.descriptor.params.get(index)?;
             return Some((level, lid, spec.name.to_string(), spec.label.to_string()));
         }
-        let exposed = session.hierarchy.definition_of(id)?.exposed.get(index)?;
+        let exposed = session.hierarchy.exposed_item(id, loom_patch::ItemIndex(index))?;
         Some((level, lid, exposed.name.clone(), exposed.name.clone()))
     }
 
@@ -545,20 +547,37 @@ impl App {
     /// enclosing sub-patch's surface, as one undo step (sub-patches.md,
     /// Exposing).
     pub(crate) fn expose(&mut self, tile: u32, index: usize) {
+        if let Some((level, member, param, label)) = self.exposure_target(tile, index) {
+            self.expose_item(&level, member, &ItemRef::param(&param), &label);
+        }
+    }
+
+    /// Expose on a row under **Displays**: puts the display `item` of the
+    /// tile `tile` on the enclosing sub-patch's surface, as one undo step.
+    pub(crate) fn expose_display(&mut self, tile: u32, item: &ItemRef) {
+        let hierarchy = &self.session.hierarchy;
+        let id = ModuleId(tile);
+        let (level, member) = (hierarchy.level_of(id), hierarchy.path_of(id).last());
+        let node = self.session.controller.graph().node(id);
+        let label = node.and_then(|node| crate::surface::item_text(node.descriptor, item));
+        let label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
+        self.expose_item(&level, member, item, &label);
+    }
+
+    /// Puts `item` of the tile `member` in `level` on the surface of the
+    /// sub-patch `level` is inside; `label` names the undo step.
+    fn expose_item(&mut self, level: &ModulePath, member: u32, item: &ItemRef, label: &str) {
         self.close_slider_gesture();
-        let Some((level, member, param, label)) = self.exposure_target(tile, index) else {
-            return;
-        };
         let surface = self
             .session
             .hierarchy
-            .definition_at(&level)
+            .definition_at(level)
             .map(|d| d.metadata.name.clone());
         self.session.step_name = Some(format!("expose {label}"));
         self.edit(|app| {
             let mut name = None;
             if app.change_hierarchy("expose", |h, graph| {
-                name = Some(h.expose(graph, &level, member, &param)?);
+                name = Some(h.expose(graph, level, member, item)?);
                 Ok(())
             }) && app.commit()
                 && let (Some(name), Some(surface)) = (name, surface)
@@ -575,22 +594,19 @@ impl App {
     pub(crate) fn unexpose(&mut self, tile: u32, index: usize) {
         self.close_slider_gesture();
         let hierarchy = &self.session.hierarchy;
-        let Some(exposed) = hierarchy
-            .definition_of(ModuleId(tile))
-            .and_then(|d| d.exposed.get(index).cloned())
-        else {
+        let item = loom_patch::ItemIndex(index);
+        let Some(exposed) = hierarchy.exposed_item(ModuleId(tile), item).cloned() else {
             return;
         };
         let inside = hierarchy.path_of(ModuleId(tile));
         // The flat parameter the surface item stood for, for the assignments.
-        let target = self
-            .control_target(tile, index, loom_canvas::ControlPart::Main)
-            .map(|t| (t.module, t.index));
+        let graph = self.session.controller.graph();
+        let target = crate::surface::item_target(graph, hierarchy, ModuleId(tile), item).map(|t| (t.module, t.index));
         let label = exposed.name.clone();
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
-                h.unexpose(&inside, exposed.module, &exposed.param);
+                h.unexpose(&inside, exposed.module, &exposed.item);
                 Ok(())
             }) {
                 return;
@@ -707,7 +723,7 @@ impl App {
         file: loom_patch::Patch,
         library: Option<String>,
         shown: &str,
-        mut notes: Vec<loom_patch::LoadWarning>,
+        mut notes: Vec<LoadWarning>,
         placement: BrowserPlacement,
     ) {
         let level = self.session.level.clone();
@@ -762,9 +778,9 @@ impl App {
                     app.session.sizes.insert(id.0, size);
                 }
             }
+            notes.extend(inserted.left_out.iter().map(|dropped| dropped.warning(&inserted.name)));
+            notes.extend(inserted.notes);
             if app.commit_added_tile(inserted.instance, placement) {
-                notes.extend(inserted.left_out.iter().map(|dropped| dropped.warning(&inserted.name)));
-                notes.extend(inserted.notes);
                 let done = format!("Inserted {}", inserted.name);
                 if notes.is_empty() {
                     app.alerts.say(done);
@@ -772,6 +788,8 @@ impl App {
                     app.alerts
                         .warn(format!("{done}. {}", crate::file_commands::join_notes(&notes)));
                 }
+            } else {
+                app.say_notes(&notes);
             }
         });
         self.session.step_name = None;
@@ -861,12 +879,12 @@ impl App {
     /// no menu on a control, so the tile's menu carries them.
     fn bound_slot_swaps(&self, instance: u32) -> Vec<(String, Message)> {
         let session = &self.session;
-        let Some(definition) = session.hierarchy.definition_of(ModuleId(instance)) else {
+        if session.hierarchy.definition_of(ModuleId(instance)).is_none() {
             return Vec::new();
-        };
+        }
         let mut slots: Vec<ModuleId> = Vec::new();
         let inside = session.hierarchy.path_of(ModuleId(instance));
-        for (index, exposed) in definition.exposed.iter().enumerate() {
+        for (index, exposed) in session.hierarchy.exposed_items(ModuleId(instance)) {
             // A surface item on a slot's role parameter names the slot
             // itself, so its swaps stay while the slot is empty.
             let on_slot = session

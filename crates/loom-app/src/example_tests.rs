@@ -4,8 +4,8 @@
 
 use super::*;
 use crate::files::fake::{self, Asked};
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::fs;
 

@@ -27,12 +27,12 @@ loom-rt.workspace = true
 clap.workspace = true
 ctrlc.workspace = true
 jiff.workspace = true
-hound.workspace = true
 loom-analysis.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+hound.workspace = true
+loom-test.workspace = true
 
 [[test]]
 name = "integration"

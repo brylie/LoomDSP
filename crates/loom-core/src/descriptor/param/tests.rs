@@ -126,6 +126,83 @@ fn results_are_always_valid() {
     assert_eq!(fixed.denormalize(0.5), 1.0);
 }
 
+/// A logarithmic mapping stays within 1e-6 of `min * (max / min)^t` in double
+/// precision, over the whole travel and over ranges from a whisker to 32
+/// octaves, and never leaves the range. Its ends are exactly the bounds.
+#[test]
+fn a_logarithmic_mapping_is_exact_to_a_millionth() {
+    for (min, max) in [
+        (20.0, 20_000.0),
+        (0.001, 0.0011),
+        (0.01, 10.0),
+        (0.001, 16_777.0),
+        (0.0001, 10.0),
+        (2f32.powi(-16), 2f32.powi(16)),
+    ] {
+        let spec = param("log", min, max, min, "").logarithmic();
+        let mapper = spec.mapper();
+        for step in 0..=100_000 {
+            let t = step as f32 / 100_000.0;
+            let exact = f64::from(min) * (f64::from(max) / f64::from(min)).powf(f64::from(t));
+            let value = mapper.denormalize(t);
+            let error = (f64::from(value) / exact - 1.0).abs();
+            assert!(
+                error <= 1e-6,
+                "{min} to {max} at {t}: {value} for {exact}, off by {error:e}"
+            );
+            assert!((min..=max).contains(&value), "{min} to {max} at {t}: {value}");
+        }
+        assert_eq!(mapper.denormalize(0.0), min);
+        assert_eq!(mapper.denormalize(1.0), max);
+    }
+}
+
+/// A mapper gives `denormalize`'s value to the last bit for every mapping, at
+/// the ends, beyond them, and for what is not a number.
+#[test]
+fn a_mapper_is_denormalize() {
+    let fixed = param("fixed", 1.0, 1.0, 1.0, "").logarithmic();
+    for spec in [CUTOFF, GAIN, SEED, LEVEL, fixed, WIDE.in_range(RANGES[0])] {
+        let mapper = spec.mapper();
+        for t in [
+            -1.0,
+            -0.0,
+            0.0,
+            1e-9,
+            0.1,
+            0.5,
+            0.999_999_9,
+            1.0,
+            2.0,
+            f32::NAN,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+        ] {
+            let (value, direct) = (mapper.denormalize(t), spec.denormalize(t));
+            assert_eq!(value.to_bits(), direct.to_bits(), "{} at {t}", spec.name);
+            assert_eq!(value, spec.clamp(value), "{} at {t}", spec.name);
+        }
+    }
+}
+
+/// The decibel mapping's prepared span changes no value: it is the formula of
+/// modulation.md to the last bit.
+#[test]
+fn a_decibel_mapper_follows_the_formula() {
+    let ParamMapping::Decibels { floor } = LEVEL.options.mapping else {
+        panic!("a level in decibels")
+    };
+    for step in 1..10_000 {
+        let t = step as f32 / 10_000.0;
+        let gain = db_to_gain(floor + t * (gain_to_db(LEVEL.max) - floor));
+        assert_eq!(
+            LEVEL.mapper().denormalize(t).to_bits(),
+            LEVEL.clamp(gain).to_bits(),
+            "{t}"
+        );
+    }
+}
+
 /// A typed value takes its unit and `k` in the forms players type, reads a
 /// comma as a decimal point, rounds whole numbers, and clamps. Anything else is
 /// refused by name (panel-widgets.md, Typing a value).

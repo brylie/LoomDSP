@@ -1,0 +1,194 @@
+//! The test signals that drive one module: a source of its own for every
+//! input, and a Scope on every output, so the engine runs the module
+//! (`docs/design/visual-system.md`, The test signals). `--drive` and the
+//! module sheet share them.
+
+use super::MODULE;
+use loom_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType};
+use loom_modules::{clock::CLOCK, display, lfo::LFO, math, midi, osc, rand::RANDOM, transport::TRANSPORT, ui};
+use loom_patch::{Patch, PatchCable, PatchModule};
+
+/// How far the Transport, the sources, and the Scopes stand from the module,
+/// in grid units, so the opening view does not show them.
+pub(crate) const FAR: f32 = 5_000.0;
+/// The room from one source or Scope to the next, in grid units.
+pub(crate) const APART: f32 = 600.0;
+/// The first source's number, after the module and the Transport.
+pub(crate) const FIRST: u32 = 3;
+/// The Clock rates the gate inputs take in turn: each rises many times in a
+/// short run, and no two have the same rises.
+const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];
+/// The Clock rate that triggers a pitch source.
+const PITCH_RATE: &str = "1/8";
+/// How far a pitch source goes to each side of middle C: one octave.
+const PITCH_REACH: f32 = 0.1;
+/// What the first slow source's rate adds to its input's number, in Hz. The
+/// rates then have no common period in a short run.
+const RATE_OFFSET: f32 = 0.3;
+/// The octave of the first wave a Scope shows.
+const FIRST_OCTAVE: f32 = -1.0;
+/// The value a driven Macro has.
+const MACRO_VALUE: f32 = 0.7;
+
+/// The channel every test MIDI message uses.
+const CHANNEL: u8 = 0;
+/// The note a driven MIDI Note hears: A3, as the Hold note button plays it.
+const NOTE: u8 = 57;
+/// How hard the note is played, and the value of the control change.
+const STRENGTH: u8 = 100;
+/// The controller a driven MIDI Controller hears: its own default.
+const CONTROLLER: u8 = 1;
+
+/// Cables the test signals into the module.
+pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
+    let mut bench = Bench {
+        patch,
+        next: FIRST,
+        left: 0,
+        right: 0,
+    };
+    for &(name, value) in values(descriptor) {
+        bench.patch.modules[0].params.insert(name.to_owned(), value);
+    }
+    let mut seen: Vec<SignalType> = Vec::new();
+    for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {
+        seen.push(input.signal);
+        let k = seen.iter().filter(|signal| **signal == input.signal).count();
+        let from = bench.source(descriptor, input.signal, k);
+        bench.join(from, (MODULE, input.name));
+    }
+    for output in descriptor.outputs {
+        let scope = bench.add(&display::SCOPE, Side::Right, &[]);
+        bench.join((MODULE, output.name), (scope, display::SCOPE.inputs[0].name));
+    }
+}
+
+/// The MIDI message a driven module hears, if it reads MIDI.
+pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Option<MidiEvent> {
+    if descriptor.id == midi::NOTE_IN.id {
+        Some(MidiEvent::note_on(0, CHANNEL, NOTE, STRENGTH))
+    } else if descriptor.id == midi::CONTROLLER_IN.id {
+        Some(MidiEvent::control_change(0, CHANNEL, CONTROLLER, STRENGTH))
+    } else {
+        None
+    }
+}
+
+/// The values a driven module gets because it has no input to drive.
+fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
+    if descriptor.id == ui::BUTTON.id {
+        &[("on", 1.0)]
+    } else if descriptor.id == ui::MACRO.id {
+        &[("value", MACRO_VALUE)]
+    } else {
+        &[]
+    }
+}
+
+/// Whether an input gets a source. A reset would restart its sequence each
+/// time, and a low gate on the Transport's run would stop it for good. The
+/// Transport's reset is driven, so that its position jumps.
+fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
+    if descriptor.id == TRANSPORT.id {
+        input.name != "run"
+    } else {
+        input.name != "reset"
+    }
+}
+
+/// Which side of the module a helper stands on.
+#[derive(Clone, Copy)]
+enum Side {
+    /// The sources, with the Transport in the first place.
+    Left,
+    /// The Scopes.
+    Right,
+}
+
+/// The patch while its sources are added.
+struct Bench<'a> {
+    /// The patch.
+    patch: &'a mut Patch,
+    /// The next free module number.
+    next: u32,
+    /// How many sources stand on the left.
+    left: u16,
+    /// How many Scopes stand on the right.
+    right: u16,
+}
+
+impl Bench<'_> {
+    /// Adds the source for input `k` of its type, and gives its output.
+    fn source(&mut self, descriptor: &ModuleDescriptor, signal: SignalType, k: usize) -> (u32, &'static str) {
+        let number = k as f32;
+        match signal {
+            // A driven view never plays a sound nobody asked for: noise at
+            // full scale here would go straight to the speakers.
+            _ if matches!(descriptor.role, ModuleRole::AudioOutput) => {
+                (self.add(&math::CONSTANT, Side::Left, &[("value", 0.0)]), "out")
+            }
+            SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
+                let octave = FIRST_OCTAVE + number - 1.0;
+                (self.add(&osc::SINE, Side::Left, &[("octave", octave)]), "out")
+            }
+            SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
+            // A Clock follows the Transport, so it cannot time its reset.
+            SignalType::Gate if descriptor.id == TRANSPORT.id => (self.slow(number), "out"),
+            SignalType::Modulation => (self.slow(number), "out"),
+            SignalType::Phase => (self.slow(number), "phase"),
+            SignalType::Gate => (self.clock(GATE_RATES[(k - 1) % GATE_RATES.len()]), "gate"),
+            SignalType::Pitch => {
+                let clock = self.clock(PITCH_RATE);
+                let random = self.add(
+                    &RANDOM,
+                    Side::Left,
+                    &[("low", -PITCH_REACH), ("high", PITCH_REACH), ("seed", number)],
+                );
+                self.join((clock, "gate"), (random, "trigger"));
+                (random, "out")
+            }
+        }
+    }
+
+    /// Adds an LFO: free, a sine, as it comes.
+    fn slow(&mut self, number: f32) -> u32 {
+        self.add(&LFO, Side::Left, &[("rate", number + RATE_OFFSET)])
+    }
+
+    /// Adds a Clock at a rate, high for half of each cycle, as it comes.
+    fn clock(&mut self, rate: &str) -> u32 {
+        let choices = CLOCK.params[CLOCK.param_index("rate").expect("a Clock has a rate")]
+            .options
+            .choices;
+        let index = choices.iter().position(|name| *name == rate).expect("a Clock rate");
+        self.add(&CLOCK, Side::Left, &[("rate", index as f32)])
+    }
+
+    /// Adds a module with these values, and gives its number.
+    fn add(&mut self, descriptor: &ModuleDescriptor, side: Side, values: &[(&str, f32)]) -> u32 {
+        let id = self.next;
+        self.next += 1;
+        let (x, row) = match side {
+            Side::Left => (-FAR, &mut self.left),
+            Side::Right => (FAR, &mut self.right),
+        };
+        // The Transport has the first place on the left.
+        *row += 1;
+        let mut module = PatchModule::new(id, descriptor.kind());
+        module.position = Some((x, APART * f32::from(*row)));
+        module.params = values.iter().map(|&(name, value)| (name.to_owned(), value)).collect();
+        self.patch.modules.push(module);
+        id
+    }
+
+    /// Cables an output to an input.
+    fn join(&mut self, from: (u32, &str), to: (u32, &str)) {
+        self.patch.cables.push(PatchCable {
+            from: (from.0, from.1.to_owned()),
+            to: (to.0, to.1.to_owned()),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests;

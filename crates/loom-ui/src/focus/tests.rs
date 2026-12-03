@@ -548,13 +548,13 @@ fn tab_passes_over_a_turned_off_element_and_its_node_stays() {
     assert!(!save.supports_action(accesskit::Action::Click));
 }
 
-/// Rule 2's exception: a turned-off menu item that asks to stay a stop
-/// (`Element::focusable_while_off`) is one, as the APG keeps a disabled
-/// menu item focusable. Its node says it is off and offers Focus alone,
-/// and Enter and Space click nothing. A turned-off button that does not
-/// ask is still passed over.
+/// Rule 2's exception: a turned-off menu item or button that asks to stay a
+/// stop (`Element::focusable_while_off`) is one, as the APG lets a disabled
+/// control be found. Its node says it is off and offers Focus alone, and
+/// Enter and Space click nothing. One of another role that asks, and a
+/// button that does not ask, are passed over.
 #[test]
-fn a_menu_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
+fn an_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
     let disabled = States {
         disabled: true,
         ..States::default()
@@ -568,19 +568,31 @@ fn a_menu_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
         .key("save")
         .focusable_while_off()
         .access(Access::new(Role::Button, "Save").action(Action::Click).states(disabled));
+    let plain = Element::text("plain", STYLE).key("plain").focusable().access(
+        Access::new(Role::Button, "Plain")
+            .action(Action::Click)
+            .states(disabled),
+    );
+    let link = Element::text("link", STYLE)
+        .key("link")
+        .focusable_while_off()
+        .access(Access::new(Role::Link, "Link").action(Action::Click).states(disabled));
     let on = Element::text("on", STYLE)
         .key("on")
         .focusable()
         .access(Access::new(Role::MenuItem, "Connect").action(Action::Click));
-    let mut harness = showing(vec![panel("menu", Element::row([item, button, on]))]);
+    let mut harness = showing(vec![panel("menu", Element::row([item, button, plain, link, on]))]);
     assert_eq!(
         harness.runtime().focus_stops(),
-        [id("menu", "none"), id("menu", "on")],
-        "the item is a stop; the button, of another role, is not"
+        [id("menu", "none"), id("menu", "save"), id("menu", "on")],
+        "the item and the button that ask are stops; the button that does not and the link are not"
     );
-    harness.send(Message::Focus(id("menu", "none")));
-    assert_eq!(harness.runtime().focused(), Some(&id("menu", "none")));
-    for key in [Key::Enter, Key::Space] {
+    for (stop, key) in ["none", "save"]
+        .into_iter()
+        .flat_map(|stop| [(stop, Key::Enter), (stop, Key::Space)])
+    {
+        harness.send(Message::Focus(id("menu", stop)));
+        assert_eq!(harness.runtime().focused(), Some(&id("menu", stop)));
         harness.step(DriverEvent::Input {
             event: Event::Key(KeyEvent::Pressed {
                 key,
@@ -624,22 +636,22 @@ fn a_menu_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
     assert!(node.is_disabled());
     assert!(node.supports_action(accesskit::Action::Focus));
     assert!(!node.supports_action(accesskit::Action::Click));
-    // A pointer's press and release on it picks nothing either.
-    let bounds = node.bounds().expect("its place");
-    let point = Point::new(
-        ((bounds.x0 + bounds.x1) / 2.0) as f32,
-        ((bounds.y0 + bounds.y1) / 2.0) as f32,
-    );
-    for pointer in [
-        loom_ui_core::PointerEvent::Pressed(loom_ui_core::PointerButton::Left),
-        loom_ui_core::PointerEvent::Released(loom_ui_core::PointerButton::Left),
-    ] {
-        harness.step(DriverEvent::Input {
-            event: Event::Pointer(pointer),
-            pointer: Some(point),
-        });
+    // A pointer's press and release on either picks nothing. On the one that
+    // is on, it does, so the test can tell.
+    for (name, clicks) in [("none", 1), ("save", 1), ("on", 2)] {
+        let bounds = harness.runtime().bounds(&id("menu", name)).expect("its place");
+        let point = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
+        for pointer in [
+            loom_ui_core::PointerEvent::Pressed(loom_ui_core::PointerButton::Left),
+            loom_ui_core::PointerEvent::Released(loom_ui_core::PointerButton::Left),
+        ] {
+            harness.step(DriverEvent::Input {
+                event: Event::Pointer(pointer),
+                pointer: Some(point),
+            });
+        }
+        assert_eq!(harness.app().clicks.len(), clicks, "the click on {name}");
     }
-    assert_eq!(harness.app().clicks, [id("menu", "on")], "the click picked nothing");
 }
 
 /// An element that is turned off while it has focus is no stop any more,

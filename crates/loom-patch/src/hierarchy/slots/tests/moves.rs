@@ -203,17 +203,20 @@ fn an_empty_slot_can_be_reexposed_and_resolves_when_filled() {
         .unwrap()
         .instance;
     hierarchy.sync(&mut controller).unwrap();
-    assert!(hierarchy.exposed_target(ModuleId(2), 0).is_none());
+    assert!(hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).is_none());
     let mut invalid = written(&hierarchy, &controller);
-    invalid.subpatches.get_mut("voice").unwrap().exposed[0].param = "made up".to_string();
+    invalid.subpatches.get_mut("voice").unwrap().exposed[0].item.name = "made up".to_string();
     assert!(invalid.flatten(controller.registry(), &mut FlatIds::new()).is_err());
     let part = hierarchy
         .swap_to_module(&mut controller, &|_| Layout::default(), slot, "loom.filter.onepole@1")
         .unwrap()
         .part;
     hierarchy.sync(&mut controller).unwrap();
-    assert_eq!(hierarchy.exposed_target(ModuleId(2), 0).unwrap().module, part);
-    assert_eq!(hierarchy.exposed_target(nested, 0).unwrap().module, part);
+    assert_eq!(
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().module,
+        part
+    );
+    assert_eq!(hierarchy.exposed_target(nested, ItemIndex(0)).unwrap().module, part);
 }
 
 /// Inner local id 3 also names Audio Out in the outer level. Only the
@@ -225,7 +228,7 @@ fn dissolving_a_slot_keeps_outer_ids_and_the_surface_overlap() {
     patch.exposed.push(Exposed {
         name: "Frequency".into(),
         module: 2,
-        param: "cutoff".into(),
+        item: ItemRef::param("cutoff"),
         range: Some((100.0, 400.0)),
     });
     let (mut controller, mut hierarchy) = load(&patch);

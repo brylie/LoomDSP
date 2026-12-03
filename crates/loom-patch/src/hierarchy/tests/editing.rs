@@ -85,7 +85,7 @@ fn an_outside_assignment_becomes_an_exposed_parameter() {
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].name, "Cutoff");
     assert_eq!(definition.exposed[0].module, 4);
-    assert_eq!(definition.exposed[0].param, "cutoff");
+    assert_eq!(definition.exposed[0].item.name, "cutoff");
     assert_eq!(definition.defaults[&(4, "cutoff".to_string())].value, Some(800.0));
     hierarchy.sync(&mut controller).unwrap();
     let saved = written(&hierarchy, &controller, &Metadata::default());
@@ -424,7 +424,7 @@ fn dissolving_inside_a_sub_patch_keeps_the_outer_exposure() {
         .expect("the filter is in the Voice now");
     assert_eq!(definition.exposed.len(), 1);
     assert_eq!(definition.exposed[0].module, svf.id);
-    assert_eq!(definition.exposed[0].param, "cutoff");
+    assert_eq!(definition.exposed[0].item.name, "cutoff");
     assert_eq!(
         definition.exposed[0].range,
         Some((20.0, 20000.0)),
@@ -457,12 +457,12 @@ fn collapsing_inside_a_sub_patch_keeps_the_outer_exposure() {
     let voice_def = &saved.subpatches["voice"];
     assert_eq!(voice_def.exposed.len(), 1);
     assert_eq!(voice_def.exposed[0].module, hierarchy.path_of(made.instance).last());
-    assert_eq!(voice_def.exposed[0].param, "cutoff");
+    assert_eq!(voice_def.exposed[0].item.name, "cutoff");
     let new_def = &saved.subpatches["sub-patch"];
     assert_eq!(new_def.exposed.len(), 1);
     assert_eq!(new_def.exposed[0].name, "cutoff");
     assert_eq!(
-        (new_def.exposed[0].module, new_def.exposed[0].param.as_str()),
+        (new_def.exposed[0].module, new_def.exposed[0].item.name.as_str()),
         (5, "cutoff")
     );
     assert_eq!(reloaded_cutoff(&saved), 300.0);
@@ -575,19 +575,29 @@ fn exposing_and_unexposing_a_parameter_round_trip_through_the_file() {
     let (mut controller, mut hierarchy) = load(&file);
     let voice = ModulePath::top(2);
     assert_eq!(
-        hierarchy.expose(controller.graph(), &ModulePath::root(), 2, "cutoff"),
+        hierarchy.expose(controller.graph(), &ModulePath::root(), 2, &ItemRef::param("cutoff")),
         Err(EXPOSE_INSIDE_ONLY.to_string())
     );
-    assert!(hierarchy.expose(controller.graph(), &voice, 6, "nothing").is_err());
     assert!(
-        hierarchy.expose(controller.graph(), &voice, 1, "out").is_err(),
+        hierarchy
+            .expose(controller.graph(), &voice, 6, &ItemRef::param("nothing"))
+            .is_err()
+    );
+    assert!(
+        hierarchy
+            .expose(controller.graph(), &voice, 1, &ItemRef::param("out"))
+            .is_err(),
         "a port"
     );
-    let name = hierarchy.expose(controller.graph(), &voice, 6, "attack").unwrap();
+    let name = hierarchy
+        .expose(controller.graph(), &voice, 6, &ItemRef::param("attack"))
+        .unwrap();
     assert_eq!(name, "Attack");
     // Exposing it again changes nothing.
     assert_eq!(
-        hierarchy.expose(controller.graph(), &voice, 6, "attack").unwrap(),
+        hierarchy
+            .expose(controller.graph(), &voice, 6, &ItemRef::param("attack"))
+            .unwrap(),
         "Attack"
     );
     let definition = hierarchy.definition_at(&voice).unwrap();
@@ -603,16 +613,16 @@ fn exposing_and_unexposing_a_parameter_round_trip_through_the_file() {
         saved.subpatches["voice"]
             .exposed
             .iter()
-            .any(|e| e.name == "Attack" && e.module == 6 && e.param == "attack")
+            .any(|e| e.name == "Attack" && e.module == 6 && e.param() == Some("attack"))
     );
     let (_, again) = load(&saved);
     assert_eq!(
-        again.exposed_target(ModuleId(2), 1).map(|t| t.param),
+        again.exposed_target(ModuleId(2), ItemIndex(1)).map(|t| t.param),
         Some("attack".to_string())
     );
 
-    assert!(hierarchy.unexpose(&voice, 6, "attack"));
-    assert!(!hierarchy.unexpose(&voice, 6, "attack"));
+    assert!(hierarchy.unexpose(&voice, 6, &ItemRef::param("attack")));
+    assert!(!hierarchy.unexpose(&voice, 6, &ItemRef::param("attack")));
     let definition = hierarchy.definition_at(&voice).unwrap();
     assert_eq!(definition.exposed.len(), 1);
     assert!(!definition.defaults.contains_key(&(6, "attack".to_string())));
@@ -633,10 +643,10 @@ fn unexposing_at_one_level_leaves_the_exposures_below() {
 
     let (mut controller, mut hierarchy) = load(&file);
     assert!(
-        !hierarchy.unexpose(&ModulePath::root(), 2, "cutoff"),
+        !hierarchy.unexpose(&ModulePath::root(), 2, &ItemRef::param("cutoff")),
         "the top has no surface"
     );
-    assert!(hierarchy.unexpose(&voice, 5, "cutoff"));
+    assert!(hierarchy.unexpose(&voice, 5, &ItemRef::param("cutoff")));
     assert!(hierarchy.definition_at(&voice).unwrap().exposed.is_empty());
     assert_eq!(hierarchy.definition_at(&filter).unwrap().exposed.len(), 1);
     hierarchy.sync(&mut controller).unwrap();
@@ -647,7 +657,7 @@ fn unexposing_at_one_level_leaves_the_exposures_below() {
     assert_eq!(reloaded_cutoff(&saved), 300.0);
 
     let (mut controller, mut hierarchy) = load(&file);
-    assert!(hierarchy.unexpose(&filter, 3, "cutoff"));
+    assert!(hierarchy.unexpose(&filter, 3, &ItemRef::param("cutoff")));
     assert!(hierarchy.definition_at(&voice).unwrap().exposed.is_empty());
     assert!(hierarchy.definition_at(&filter).unwrap().exposed.is_empty());
     hierarchy.sync(&mut controller).unwrap();
@@ -668,33 +678,39 @@ fn surface_lookups_resolve_through_levels() {
     let voice = ModulePath::top(2);
     let filter_tile = hierarchy.id_at(&voice, 5).unwrap();
     let svf = hierarchy.id_at(&voice.child(5), 3).unwrap();
-    let target = hierarchy.exposed_target(ModuleId(2), 0).unwrap();
+    let target = hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap();
     assert_eq!(
         (target.module, target.param.as_str(), target.range),
         (svf, "cutoff", Some((20.0, 20000.0)))
     );
-    assert!(hierarchy.exposed_target(ModuleId(2), 1).is_none());
-    assert!(hierarchy.exposed_target(svf, 0).is_none(), "a module has no surface");
+    assert!(hierarchy.exposed_target(ModuleId(2), ItemIndex(1)).is_none());
+    assert!(
+        hierarchy.exposed_target(svf, ItemIndex(0)).is_none(),
+        "a module has no surface"
+    );
     assert_eq!(
-        hierarchy.exposure_of(svf, "cutoff"),
+        hierarchy.exposure_of(svf, &ItemRef::param("cutoff")),
         Some((filter_tile, "cutoff".to_string()))
     );
     assert_eq!(
-        hierarchy.exposure_of(filter_tile, "cutoff"),
+        hierarchy.exposure_of(filter_tile, &ItemRef::param("cutoff")),
         Some((ModuleId(2), "cutoff".to_string()))
     );
-    assert_eq!(hierarchy.exposure_of(svf, "resonance"), None);
+    assert_eq!(hierarchy.exposure_of(svf, &ItemRef::param("resonance")), None);
     assert_eq!(
-        hierarchy.exposure_of(ModuleId(2), "cutoff"),
+        hierarchy.exposure_of(ModuleId(2), &ItemRef::param("cutoff")),
         None,
         "the top has no surface"
     );
     let cutoff = (svf, "cutoff".to_string());
     assert_eq!(
         hierarchy.surface_for(&ModulePath::root(), &cutoff),
-        Some((ModuleId(2), 0))
+        Some((ModuleId(2), ItemIndex(0)))
     );
-    assert_eq!(hierarchy.surface_for(&voice, &cutoff), Some((filter_tile, 0)));
+    assert_eq!(
+        hierarchy.surface_for(&voice, &cutoff),
+        Some((filter_tile, ItemIndex(0)))
+    );
     assert_eq!(hierarchy.surface_for(&voice.child(5), &cutoff), None, "its own level");
     assert_eq!(
         hierarchy.surface_for(&ModulePath::root(), &(svf, "resonance".to_string())),
@@ -725,7 +741,7 @@ fn exposed_ranges_overlap_outer_then_inner() {
         Some(500.0)
     );
     assert_eq!(
-        hierarchy.exposed_target(ModuleId(2), 0).unwrap().range,
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().range,
         Some((100.0, 500.0))
     );
     // The Filter's own entry is only its own range.
@@ -747,7 +763,55 @@ fn exposed_ranges_overlap_outer_then_inner() {
         "disjoint ranges: the inner clamp is applied last"
     );
     assert_eq!(
-        hierarchy.exposed_target(ModuleId(2), 0).unwrap().range,
+        hierarchy.exposed_target(ModuleId(2), ItemIndex(0)).unwrap().range,
         Some((20.0, 20000.0))
+    );
+}
+
+/// Two filters and an envelope in a Voice that exposes nothing.
+const TWINS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Twins"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.filter.svf@1"),
+                PatchModule(id: 2, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.env.envelope@1"),
+                PatchModule(id: 4, kind: "loom.filter.svf@1"),
+                PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
+            ],
+        ),
+        "part": SubPatch(
+            metadata: Metadata(name: "Part"),
+            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+)"#;
+
+/// An exposed name that is taken gets the tile's name in front: the type's
+/// name and its number where the level shows more than one, or a nested
+/// sub-patch's own name. The first item keeps its name. A number follows
+/// where that is taken too (sub-patches.md, Exposing).
+#[test]
+fn an_exposed_name_that_is_taken_gets_the_tiles_name_in_front() {
+    let (controller, mut hierarchy) = load(&Patch::from_ron(TWINS).unwrap());
+    let graph = controller.graph();
+    let voice = ModulePath::root().child(1);
+    let mut expose = |member, name: &str| hierarchy.expose(graph, &voice, member, &ItemRef::param(name)).unwrap();
+    assert_eq!(expose(1, "cutoff"), "Cutoff");
+    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff");
+    assert_eq!(expose(5, "Cutoff"), "Part Cutoff");
+    assert_eq!(expose(3, "attack"), "Attack", "a free name has no module name");
+    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff", "already there");
+    let definition = hierarchy.definitions.get_mut("voice").unwrap();
+    definition.exposed[1].name = "Other".to_string();
+    definition.exposed[2].name = "SVF 4 Cutoff".to_string();
+    assert_eq!(
+        hierarchy.expose(graph, &voice, 4, &ItemRef::param("cutoff")),
+        Ok("SVF 4 Cutoff 2".to_string())
     );
 }

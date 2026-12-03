@@ -19,17 +19,22 @@ use crate::modes::{
     MEMBER_KIND, MEMBER_PARAM, MOST_MEMBERS, Mode, SELECT_KIND, SPREAD_SOURCE_KIND, SPREAD_SUM_KIND, SUM_KIND,
 };
 use crate::{
-    INPUT_KIND, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchMidiMapping, PatchModulation,
-    PatchModule, ResolveOptions, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, SubPatch,
+    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchMidiMapping,
+    PatchModulation, PatchModule, ResolveOptions, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, SubPatch,
 };
 use loom_core::SignalType;
 use loom_core::{
-    Controller, FillsRole, Graph, LoomError, MidiControl, ModuleId, ModuleNames, ParamRange, Registry, RoleDescriptor,
-    THRU_IN, THRU_OUT,
+    Controller, FillsRole, Graph, LoomError, MidiControl, ModuleDescriptor, ModuleId, ModuleNames, ParamRange,
+    Registry, RoleDescriptor, THRU_IN, THRU_OUT,
 };
 use loom_dsp::blend;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+
+mod displays;
+
+pub(crate) use displays::descriptor_has;
+use displays::{check_display, exposed_twice};
 
 /// The most levels of sub-patch a patch may nest. Flattening recurses once
 /// per level, so a bound keeps a hand-made file from exhausting the stack.
@@ -398,6 +403,9 @@ struct Inner {
     /// Every declared exposed name and its ranges, outer first, even when
     /// it currently reaches no live parameter.
     chains: BTreeMap<String, Vec<(f32, f32)>>,
+    /// Each exposed display, as the level outside names it. It adds nothing
+    /// to the flat graph.
+    shown: BTreeSet<ItemRef>,
     /// Flat parameter to the range MIDI sweeps on it. See [`Flat::limits`].
     limits: BTreeMap<(ModuleId, String), (f32, f32)>,
     /// See [`Flat::followers`].
@@ -892,25 +900,34 @@ fn flatten_level(
                     reason: format!("its range ({min}, {max}) is not a finite span"),
                 });
             }
+            let Some(param) = exposed.param() else {
+                check_display(&members, exposed)?;
+                let taken = inner.shown.iter().any(|shown| shown.name == exposed.name);
+                if taken || inner.chains.contains_key(&exposed.name) {
+                    return Err(exposed_twice(exposed));
+                }
+                inner.shown.insert(exposed.outward());
+                continue;
+            };
             let target = match members.get(&exposed.module) {
                 Some(Member::Module(id, resolved)) => {
                     // A placeholder cannot say whether it has the parameter;
                     // the file says so (unknown-modules.md, rule 1).
-                    if resolved.unknown.is_none() && resolved.parameter_index(&exposed.param).is_none() {
+                    if resolved.unknown.is_none() && resolved.parameter_index(param).is_none() {
                         return Err(PatchError::BadExposed {
                             name: exposed.name.clone(),
-                            reason: format!("module {} has no parameter `{}`", exposed.module, exposed.param),
+                            reason: format!("module {} has no parameter `{}`", exposed.module, param),
                         });
                     }
-                    Some((*id, exposed.param.clone()))
+                    Some((*id, param.to_string()))
                 }
-                Some(Member::Instance(child)) => match child.exposed.get(&exposed.param) {
+                Some(Member::Instance(child)) => match child.exposed.get(param) {
                     Some(target) => Some(target.clone()),
-                    None if child.chains.contains_key(&exposed.param) => None,
+                    None if child.chains.contains_key(param) => None,
                     None => {
                         return Err(PatchError::BadExposed {
                             name: exposed.name.clone(),
-                            reason: format!("sub-patch {} exposes no `{}`", exposed.module, exposed.param),
+                            reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
                         });
                     }
                 },
@@ -918,13 +935,13 @@ fn flatten_level(
                 // it (an empty slot, or a part without the optional
                 // parameter) makes no entry.
                 Some(Member::Slot(slot)) => {
-                    if slot.role.param(&exposed.param).is_none() {
+                    if slot.role.param(param).is_none() {
                         return Err(PatchError::BadExposed {
                             name: exposed.name.clone(),
-                            reason: format!("slot {} has no role parameter `{}`", exposed.module, exposed.param),
+                            reason: format!("slot {} has no role parameter `{}`", exposed.module, param),
                         });
                     }
-                    slot_param(&members, slot, &exposed.param)
+                    slot_param(&members, slot, param)
                 }
                 Some(Member::Input(_) | Member::Output(_)) => {
                     return Err(PatchError::BadExposed {
@@ -942,7 +959,7 @@ fn flatten_level(
             // This level's range, then the ranges further in.
             let mut chain: Vec<(f32, f32)> = exposed.range.into_iter().collect();
             if let Some(Member::Instance(child)) = members.get(&exposed.module)
-                && let Some(further) = child.chains.get(&exposed.param)
+                && let Some(further) = child.chains.get(param)
             {
                 chain.extend(further);
             }
@@ -952,11 +969,9 @@ fn flatten_level(
                 }
                 inner.exposed.insert(exposed.name.clone(), target);
             }
-            if inner.chains.insert(exposed.name.clone(), chain).is_some() {
-                return Err(PatchError::BadExposed {
-                    name: exposed.name.clone(),
-                    reason: "it is exposed twice".to_string(),
-                });
+            let taken = inner.shown.iter().any(|shown| shown.name == exposed.name);
+            if inner.chains.insert(exposed.name.clone(), chain).is_some() || taken {
+                return Err(exposed_twice(exposed));
             }
         }
         // A placeholder takes the exposed parameters that reach it.
@@ -1197,7 +1212,8 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
             member = Some(value);
             continue;
         }
-        let Some(exposed) = definition.exposed.iter().find(|e| &e.name == name) else {
+        let found = definition.exposed.iter().find(|e| &e.name == name);
+        let Some((exposed, through)) = found.and_then(|e| Some((e, e.param()?))) else {
             return Err(PatchError::UnknownParam {
                 module: module.id,
                 param: name.clone(),
@@ -1216,7 +1232,7 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
         // (sub-patches.md, Slots). A part without the optional parameter
         // takes nothing.
         let (target, param) = match &inner.slot {
-            None => (exposed.module, exposed.param.clone()),
+            None => (exposed.module, through.to_string()),
             Some(slot) => {
                 let Some(part) = slot.part else { continue };
                 let Some(part_module) = modules.iter().find(|m| m.id == part) else {
@@ -1224,9 +1240,9 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
                 };
                 let role_id = crate::role_id(&slot.role);
                 let own = if part_module.subpatch.is_some() {
-                    Some(exposed.param.clone())
+                    Some(through.to_string())
                 } else {
-                    part_own_param(ctx.registry, &part_module.kind, role_id, &exposed.param)
+                    part_own_param(ctx.registry, &part_module.kind, role_id, through)
                 };
                 match own {
                     Some(own) => (part, own),

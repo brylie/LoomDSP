@@ -27,8 +27,9 @@ use crate::flatten::{FlatIds, ModulePath, port_name};
 use crate::library::{LeftOut, reachable_keys, rekey};
 use crate::modes::{MEMBER_PARAM, Mode, ModeSettings};
 use crate::{
-    Exposed, INPUT_KIND, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable, PatchError, PatchMidiMapping,
-    PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, Slot, SubPatch, unique_name,
+    DesignedPanel, Exposed, INPUT_KIND, ItemKind, ItemRef, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable,
+    PatchError, PatchMidiMapping, PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND,
+    SUBPATCH_KIND, Slot, SubPatch, unique_name,
 };
 use behind::{InputStep, Step};
 use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
@@ -39,11 +40,15 @@ pub use modes::{MEMBER_LID, PlayingMember};
 pub mod behind;
 mod collapse;
 mod exposed;
+pub use exposed::{ItemIndex, shown_item};
 mod library;
 mod links;
+mod panels;
+pub use panels::PANEL_FULL;
 mod query;
 mod read;
 mod slots;
+mod surfaces;
 mod sync;
 mod unflatten;
 pub use slots::{
@@ -51,6 +56,8 @@ pub use slots::{
     expose_role_only_text, fade_law, fade_law_value, made_slot_text, make_slot_label, no_part_text, removed_part_text,
     swapped_text, too_many_modules_text,
 };
+pub use surfaces::SurfaceMap;
+use surfaces::{Stamped, Surfaces};
 
 /// The name a new sub-patch gets when it is made, made unique with a
 /// number ("Sub-patch 2").
@@ -134,6 +141,9 @@ pub struct Definition {
     pub metadata: Metadata,
     /// The parameters it exposes, in exposure order.
     pub exposed: Vec<Exposed>,
+    /// The panel the player designed for it, or `None` for a surface that
+    /// lays itself out.
+    pub panel: Option<DesignedPanel>,
     /// The definition-side value and range of each exposed parameter, by
     /// the member's level id and the parameter (or exposed) name.
     pub defaults: BTreeMap<(u32, String), Stored>,
@@ -165,7 +175,7 @@ pub struct Inserted {
     /// The patch-wide modules the file had, which were left out (rule 8).
     pub left_out: Vec<LeftOut>,
     /// What loaded differently from the file inside, such as an unknown
-    /// module.
+    /// module or a panel that was put right.
     pub notes: Vec<LoadWarning>,
 }
 
@@ -271,12 +281,19 @@ impl PartialEq for SyncMark {
 /// surface to expose onto.
 pub const EXPOSE_INSIDE_ONLY: &str = "Expose works inside a sub-patch";
 
+/// Why a display of a slot or of its part cannot be exposed.
+pub const DISPLAY_IN_SLOT: &str = "Displays inside a slot can't be exposed yet";
+
 /// The hierarchy of the open patch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hierarchy {
-    ids: FlatIds,
-    definitions: BTreeMap<String, Definition>,
-    instances: BTreeMap<ModulePath, Instance>,
+    ids: Stamped<FlatIds>,
+    definitions: Stamped<BTreeMap<String, Definition>>,
+    instances: Stamped<BTreeMap<ModulePath, Instance>>,
+    /// What every surface shows, as last read from the three above.
+    surfaces: Surfaces,
+    /// What the last edit has to say of panels it outgrew.
+    panel_notes: panels::PanelNotes,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -298,6 +315,8 @@ pub struct Hierarchy {
     /// file opened on its own keeps its surface for the next insert. Nothing
     /// shows it; entries whose module is gone are dropped when it is written.
     top_exposed: Vec<Exposed>,
+    /// The front panel: the panel of the top level.
+    top_panel: Option<DesignedPanel>,
 }
 
 impl Default for Hierarchy {
@@ -325,9 +344,11 @@ impl Hierarchy {
     /// modules.
     pub fn with_ids(ids: FlatIds) -> Self {
         Self {
-            ids,
-            definitions: BTreeMap::new(),
-            instances: BTreeMap::new(),
+            ids: Stamped::new(ids),
+            definitions: Stamped::new(BTreeMap::new()),
+            instances: Stamped::new(BTreeMap::new()),
+            surfaces: Surfaces::default(),
+            panel_notes: panels::PanelNotes::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),
@@ -337,6 +358,7 @@ impl Hierarchy {
             added: BTreeMap::new(),
             synced_revision: SyncMark(None),
             top_exposed: Vec::new(),
+            top_panel: None,
         }
     }
 
@@ -647,28 +669,29 @@ struct Level {
 fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, String), Stored> {
     let mut defaults = BTreeMap::new();
     for exposed in &definition.exposed {
+        let Some(through) = exposed.param() else { continue };
         let Some(member) = definition.modules.iter().find(|m| m.id == exposed.module) else {
             continue;
         };
         let (member, param) = match &member.slot {
-            None => (member, exposed.param.clone()),
+            None => (member, through.to_string()),
             Some(slot) => {
                 let part = slot
                     .part
                     .and_then(|part| definition.modules.iter().find(|m| m.id == part));
                 let Some(part) = part else {
-                    defaults.insert((exposed.module, exposed.param.clone()), Stored::default());
+                    defaults.insert((exposed.module, through.to_string()), Stored::default());
                     continue;
                 };
                 let own = if part.subpatch.is_some() {
-                    Some(exposed.param.clone())
+                    Some(through.to_string())
                 } else {
-                    crate::flatten::part_own_param(registry, &part.kind, crate::role_id(&slot.role), &exposed.param)
+                    crate::flatten::part_own_param(registry, &part.kind, crate::role_id(&slot.role), through)
                 };
                 match own {
                     Some(own) => (part, own),
                     None => {
-                        defaults.insert((exposed.module, exposed.param.clone()), Stored::default());
+                        defaults.insert((exposed.module, through.to_string()), Stored::default());
                         continue;
                     }
                 }
@@ -678,7 +701,7 @@ fn defaults_of(definition: &SubPatch, registry: &Registry) -> BTreeMap<(u32, Str
             value: member.params.get(&param).copied(),
             range: member.ranges.get(&param).copied(),
         };
-        defaults.insert((exposed.module, exposed.param.clone()), stored);
+        defaults.insert((exposed.module, through.to_string()), stored);
     }
     defaults
 }

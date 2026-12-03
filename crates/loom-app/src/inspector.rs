@@ -5,7 +5,8 @@
 
 use crate::modulation::{self, PolarityChoice};
 use crate::{App, param};
-use loom_core::{AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleId, OutputRef, ParamSpec, WidgetKind};
+use loom_core::{AssignmentId, MidiEncoding, MidiMappingOptions, MidiMode, ModuleId, OutputRef, ParamSpec};
+use loom_patch::{ItemKind, ItemRef};
 use loom_ui_core::UiId;
 use serde::Serialize;
 
@@ -49,6 +50,9 @@ pub(crate) enum Message {
     /// sub-patch tile `module`, exposed one level further out
     /// (sub-patches.md, Exposing).
     Expose { module: u32, index: usize },
+    /// Expose on a row under **Displays**: puts the display `item` of the
+    /// tile `module` on the enclosing sub-patch's surface.
+    ExposeDisplay { module: u32, item: ItemRef },
     /// Takes the `index`th surface item off the sub-patch tile `module`,
     /// and off every surface above that re-exposed it.
     Unexpose { module: u32, index: usize },
@@ -125,6 +129,11 @@ pub struct SubPatchRows {
     /// The **Add modulation…** button and its chooser, for the surface's
     /// rows, when one takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// **Displays**: the displays on the surface, in exposure order.
+    pub displays: Vec<DisplayRow>,
+    /// True with a meter on an output on the surface, which shows a **Reset
+    /// clip** button.
+    pub resets_clip: bool,
 }
 
 /// A member of a layer or select, in the sub-patch inspector.
@@ -179,6 +188,34 @@ pub struct SlotRows {
     /// The **Add modulation…** button and its chooser, for the part's
     /// rows, when one takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// **Displays**: the part's displays, inside a sub-patch. They cannot be
+    /// exposed, and each row's button says why.
+    pub displays: Vec<DisplayRow>,
+    /// True when the part has a meter on an output, which shows a **Reset
+    /// clip** button.
+    pub resets_clip: bool,
+}
+
+/// One row under **Displays**: a light, a readout, a meter, or a scope on
+/// the tile, with its Expose buttons (panels.md, Exposing a display). A
+/// display takes no focus on the canvas, so a player without a pointer
+/// exposes it here.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DisplayRow {
+    /// The display's label, or the name it is exposed as on a sub-patch.
+    pub label: String,
+    /// What it shows.
+    pub description: String,
+    /// The Unexpose button for a sub-patch tile's own surface.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub own: Option<ExposureRow>,
+    /// The Expose or Unexpose button for the enclosing sub-patch, when there
+    /// is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub exposure: Option<ExposureRow>,
+    /// The row's UI ID (`ids.rs`).
+    #[serde(skip)]
+    pub ui: UiId,
 }
 
 /// A surface item's row on a sub-patch tile's inspector.
@@ -197,8 +234,8 @@ pub struct ExposedRow {
     pub member: bool,
 }
 
-/// The Expose or Unexpose button on a parameter's row (sub-patches.md,
-/// Exposing). The button names the surface it acts on: "Expose on Voice",
+/// The Expose or Unexpose button on a parameter's or a display's row
+/// (sub-patches.md, Exposing). The button names the surface it acts on: "Expose on Voice",
 /// or "as Cutoff" and "Unexpose on Voice".
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ExposureRow {
@@ -213,6 +250,15 @@ pub struct ExposureRow {
     pub name: Option<String>,
     /// The name of the sub-patch whose surface the button acts on.
     pub surface: String,
+    /// What Expose puts on the surface, on a display's row. `None` on a
+    /// parameter's row, whose `index` says it.
+    #[serde(skip)]
+    pub display: Option<ItemRef>,
+    /// Why the button is off, or `None` when it is on. An off button says
+    /// this in its hover text and its accessible name, and the keys still
+    /// reach it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub off: Option<&'static str>,
 }
 
 impl ExposureRow {
@@ -291,6 +337,9 @@ pub struct ModuleRows {
     /// The **Add modulation…** button and its chooser, when a parameter
     /// takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// **Displays**: the module's displays, inside a sub-patch. Empty shows
+    /// no **Displays** section.
+    pub displays: Vec<DisplayRow>,
 }
 
 /// One port shown in the inspector.
@@ -644,13 +693,10 @@ impl App {
                     .map_or_else(own, |parent| parent.with(ids::Kind::Param.key()).with(spec.name)),
             );
         }
-        let definition = hierarchy.definition_of(part)?;
-        let (_, exposed) = definition
-            .exposed
-            .iter()
-            .enumerate()
-            .filter(|(surface_index, _)| {
-                self.control_target(part.0, *surface_index, loom_canvas::ControlPart::Main)
+        let (_, exposed) = hierarchy
+            .exposed_items(part)
+            .filter(|(item, _)| {
+                crate::surface::item_target(graph, hierarchy, part, *item)
                     .is_some_and(|target| target.module == module && target.index == index)
             })
             .min_by_key(|(_, exposed)| slot.is_some_and(|slot| slot.role.param(&exposed.name).is_none()))?;
@@ -691,7 +737,8 @@ impl App {
                 self.session.gestures.hover_row(row, allowed);
             }
             Message::Expose { module, index } => self.expose(module, index),
-            Message::Unexpose { module, index } => self.unexpose(module, index),
+            Message::ExposeDisplay { module, item } => self.expose_display(module, &item),
+            Message::Unexpose { module, index } => self.keeping_row_focus(|app| app.unexpose(module, index)),
             Message::SubPatchNameDraft { module, value } => self.session.gestures.draft_label(module, value),
             Message::SubPatchNameApply { module } => {
                 if let Some(value) = self.session.gestures.take_label(module) {
@@ -709,7 +756,12 @@ impl App {
                     .graph()
                     .node(ModuleId(module))
                     .and_then(|n| n.spec(index))
-                    .map(|spec| spec.denormalize(position));
+                    .map(|spec| {
+                        // A known value's place gives that value (ui-layer.md,
+                        // section 7, rule 5).
+                        let known = self.known_values(ModuleId(module), index, &spec);
+                        param::value_at(&spec, position, &known)
+                    });
                 if let Some(value) = value {
                     self.turn_param(module, index, value);
                 }
@@ -931,7 +983,7 @@ impl App {
         // Every surface with a range, from the inside out.
         let mut at = (ModuleId(module), node.descriptor.params.get(index)?.name.to_string());
         let mut chain = Vec::new();
-        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &at.1) {
+        while let Some((instance, name)) = hierarchy.exposure_of(at.0, &loom_patch::ItemRef::param(&at.1)) {
             let range = hierarchy
                 .definition_of(instance)
                 .and_then(|d| d.exposed.iter().find(|e| e.name == name))
@@ -971,27 +1023,151 @@ impl App {
     /// button's message names. `None` at the top level, which has no
     /// surface to expose onto.
     fn exposure_row(&self, tile: u32, index: usize, param: &str) -> Option<ExposureRow> {
+        self.item_exposure(tile, index, &ItemRef::param(param))
+    }
+
+    /// [`App::exposure_row`] for any kind of item.
+    fn item_exposure(&self, tile: u32, index: usize, item: &ItemRef) -> Option<ExposureRow> {
         let hierarchy = &self.session.hierarchy;
         let level = hierarchy.level_of(ModuleId(tile));
         let surface = hierarchy.definition_at(&level)?.metadata.name.clone();
-        Some(match hierarchy.exposure_of(ModuleId(tile), param) {
+        let display = (item.as_param().is_none()).then(|| item.clone());
+        Some(match hierarchy.exposure_of(ModuleId(tile), item) {
             // Unexpose names the item on the enclosing tile's surface.
             Some((enclosing, name)) => ExposureRow {
                 module: enclosing.0,
-                index: hierarchy
-                    .definition_of(enclosing)
-                    .and_then(|d| d.exposed.iter().position(|e| e.name == name))
-                    .unwrap_or(index),
+                index: hierarchy.exposed_index(enclosing, &name).map_or(index, |item| item.0),
                 name: Some(name),
                 surface,
+                display,
+                off: None,
             },
             None => ExposureRow {
                 module: tile,
                 index,
                 name: None,
                 surface,
+                display,
+                off: None,
             },
         })
+    }
+
+    /// The rows under **Displays** for a module on the tile `id`, inside
+    /// `parent`: one for each display value or output a widget on its panel
+    /// shows. None at the top level, which has no surface.
+    fn module_displays(&self, id: u32, parent: &UiId) -> Vec<DisplayRow> {
+        let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
+            return Vec::new();
+        };
+        let d = node.descriptor;
+        let mut shown: Vec<ItemRef> = Vec::new();
+        for item in d.panel.widgets.iter().filter_map(|w| loom_patch::shown_item(d, w)) {
+            if !shown.contains(&item) {
+                shown.push(item);
+            }
+        }
+        shown
+            .into_iter()
+            .filter_map(|item| {
+                let exposure = self.item_exposure(id, 0, &item)?;
+                let (label, description) = crate::surface::item_text(d, &item)?;
+                let kind = match item.kind {
+                    ItemKind::Output => "output",
+                    _ => "display",
+                };
+                Some(DisplayRow {
+                    label: label.to_string(),
+                    description: description.to_string(),
+                    own: None,
+                    exposure: Some(exposure),
+                    ui: ids::display(parent, kind, &item.name),
+                })
+            })
+            .collect()
+    }
+
+    /// The rows of the shown sub-patch's surface that have an Unexpose button
+    /// of their own, in the order shown.
+    fn own_rows(&self) -> Vec<UiId> {
+        let Inspector::SubPatch(rows) = self.inspector_model() else {
+            return Vec::new();
+        };
+        let params = rows.params.iter().filter(|row| !row.member);
+        let displays = rows.displays.iter().filter(|row| row.own.is_some());
+        params
+            .map(|row| row.row.ui.clone())
+            .chain(displays.map(|row| row.ui.clone()))
+            .collect()
+    }
+
+    /// Runs `change`, and gives the focus a place when `change` takes the
+    /// inspector's part that had it away. For a surface row it is the
+    /// Unexpose button of the next row, else of the one before. With no row
+    /// beside, it is the canvas, where the shortcuts work, and never a text
+    /// field, which would take the next keys as text (sub-patches.md, Focus
+    /// after Unexpose).
+    pub(crate) fn keeping_row_focus(&mut self, change: impl FnOnce(&mut Self)) {
+        let has = |app: &Self, part: &UiId| {
+            let parts = access::items(&app.inspector_model());
+            crate::panel_actions::find(&parts, part).is_some()
+        };
+        let focused = self
+            .focus
+            .clone()
+            .filter(|focus| focus.is_under(&panel::inspector_id()) && has(self, focus));
+        let Some(focused) = focused else {
+            change(self);
+            return;
+        };
+        let before = self.own_rows();
+        change(self);
+        if has(self, &focused) {
+            return;
+        }
+        let place = before.iter().position(|row| focused.is_under(row));
+        let near = place.and_then(|place| {
+            let after = self.own_rows();
+            let (earlier, later) = before.split_at(place);
+            let mut beside = later.iter().chain(earlier.iter().rev());
+            beside.find(|row| after.contains(row)).cloned()
+        });
+        self.effect(match near {
+            Some(row) => loom_ui::Effects::focus(ids::expose(&row, true)),
+            None => loom_ui::Effects::unfocus(),
+        });
+    }
+
+    /// The rows under **Displays** for the sub-patch tile `id`, inside
+    /// `parent`: one for each display on its surface, in exposure order. Each
+    /// has Unexpose for that surface, and Expose or Unexpose for the one
+    /// outside.
+    fn surface_displays(&self, id: u32, parent: &UiId) -> Vec<DisplayRow> {
+        let graph = self.session.controller.graph();
+        let hierarchy = &self.session.hierarchy;
+        let instance = ModuleId(id);
+        hierarchy
+            .exposed_items(instance)
+            .filter(|(_, exposed)| exposed.item.as_param().is_none())
+            .map(|(item, exposed)| {
+                let mut exposure = self.item_exposure(id, item.0, &exposed.outward());
+                let surface = surface_names(hierarchy, instance, exposure.as_mut());
+                DisplayRow {
+                    label: exposed.name.clone(),
+                    description: crate::surface::display_description(graph, hierarchy, instance, item),
+                    own: Some(ExposureRow {
+                        module: id,
+                        index: item.0,
+                        name: Some(exposed.name.clone()),
+                        surface,
+                        display: Some(exposed.outward()),
+                        off: None,
+                    }),
+                    exposure,
+                    ui: ids::display(parent, ids::Kind::Exposed.key(), &exposed.name),
+                }
+            })
+            .collect()
     }
 
     /// The inspector's rows for the slot tile `id`: its part, the Part
@@ -1049,13 +1225,11 @@ impl App {
                 }
             } else if let Some(definition) = hierarchy.definition_of(part) {
                 part_name = Some(definition.metadata.name.clone());
-                for (index, exposed) in definition.exposed.iter().enumerate() {
-                    let Some(target) =
-                        crate::surface::control_target(graph, hierarchy, part.0, index, loom_canvas::ControlPart::Main)
-                    else {
+                for (item, exposed) in hierarchy.exposed_items(part) {
+                    let Some(target) = crate::surface::item_target(graph, hierarchy, part, item) else {
                         continue;
                     };
-                    let exposure = self.exposure_row(part.0, index, &exposed.name);
+                    let exposure = self.exposure_row(part.0, item.0, &exposed.name);
                     let Some(row) =
                         self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)
                     else {
@@ -1071,8 +1245,24 @@ impl App {
                 }
             }
         }
+        // A display inside a slot has no Expose that works: the slot's tile
+        // has no widget of its own, and a swap would change what it shows.
+        let mut displays = match (part, &under) {
+            (Some(part), Some(under)) if graph.node(part).is_some() => self.module_displays(part.0, under),
+            (Some(part), Some(under)) => self.surface_displays(part.0, under),
+            _ => Vec::new(),
+        };
+        displays.retain(|row| row.exposure.is_some());
+        for row in &mut displays {
+            row.own = None;
+            if let Some(exposure) = &mut row.exposure {
+                exposure.off = Some(loom_patch::hierarchy::DISPLAY_IN_SLOT);
+            }
+        }
         Inspector::Slot(SlotRows {
             id,
+            displays,
+            resets_clip: part.is_some_and(|part| self.resets_clip(part)),
             name: state.name(),
             role: state.role.name.to_string(),
             note: part
@@ -1092,6 +1282,13 @@ impl App {
             other_params,
             add: None,
         })
+    }
+
+    /// True when the panel of the tile that owns its widgets `owner` has a
+    /// meter on an output, whose clip light **Reset clip** clears.
+    fn resets_clip(&self, owner: ModuleId) -> bool {
+        let session = &self.session;
+        !crate::scene::meter_outputs(&session.controller, &session.hierarchy, &[owner.0]).is_empty()
     }
 
     /// The inspector's content for the current selection, with the tile's
@@ -1141,61 +1338,40 @@ impl App {
                 // works on it unchanged; the Expose button names the tile
                 // and the item, for exposing one level further out.
                 let params = hierarchy
-                    .definition_of(ModuleId(id))
-                    .map_or_else(Vec::new, |definition| {
-                        definition
-                            .exposed
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(index, exposed)| {
-                                let target = crate::surface::control_target(
-                                    graph,
-                                    hierarchy,
-                                    id,
-                                    index,
-                                    loom_canvas::ControlPart::Main,
-                                )?;
-                                let member = loom_patch::Hierarchy::is_member_entry(exposed);
-                                let mut surface = hierarchy.tile_name(ModuleId(id)).unwrap_or_default();
-                                let mut exposure = self.exposure_row(id, index, &exposed.name);
-                                if !member
-                                    && let Some(outer) = &mut exposure
-                                    && outer.surface == surface
-                                {
-                                    surface.push_str(" (this tile)");
-                                    outer.surface.push_str(" (outer)");
-                                }
-                                let mut row = self.param_row(
-                                    &names,
-                                    target.module.0,
-                                    target.index,
-                                    &target.spec,
-                                    exposure,
-                                    false,
-                                )?;
-                                // On this tile the row is the exposed item,
-                                // not the inner module's parameter.
-                                row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
-                                let label = if member {
-                                    member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
-                                } else {
-                                    exposed.name.clone()
-                                };
-                                Some(ExposedRow {
-                                    member,
-                                    module: target.module.0,
-                                    label,
-                                    own: ExposureRow {
-                                        module: id,
-                                        index,
-                                        name: Some(exposed.name.clone()),
-                                        surface,
-                                    },
-                                    row,
-                                })
-                            })
-                            .collect()
-                    });
+                    .exposed_items(ModuleId(id))
+                    .filter_map(|(item, exposed)| {
+                        let index = item.0;
+                        let target = crate::surface::item_target(graph, hierarchy, ModuleId(id), item)?;
+                        let member = loom_patch::Hierarchy::is_member_entry(exposed);
+                        let mut exposure = self.exposure_row(id, index, &exposed.name);
+                        let outer = exposure.as_mut().filter(|_| !member);
+                        let surface = surface_names(hierarchy, ModuleId(id), outer);
+                        let mut row =
+                            self.param_row(&names, target.module.0, target.index, &target.spec, exposure, false)?;
+                        // On this tile the row is the exposed item,
+                        // not the inner module's parameter.
+                        row.ui = ids::row(id, ids::Kind::Exposed, &exposed.name);
+                        let label = if member {
+                            member_label(hierarchy, ModuleId(id), row_value(graph, target.module, target.index))
+                        } else {
+                            exposed.name.clone()
+                        };
+                        Some(ExposedRow {
+                            member,
+                            module: target.module.0,
+                            label,
+                            own: ExposureRow {
+                                module: id,
+                                index,
+                                name: Some(exposed.name.clone()),
+                                surface,
+                                display: None,
+                                off: None,
+                            },
+                            row,
+                        })
+                    })
+                    .collect();
                 return Inspector::SubPatch(SubPatchRows {
                     id,
                     name: self
@@ -1222,6 +1398,8 @@ impl App {
                     stereo_spread: hierarchy.modes_of(ModuleId(id)).is_some_and(|m| m.stereo_spread),
                     spread: spread_rows(hierarchy, ModuleId(id)),
                     add: None,
+                    displays: self.surface_displays(id, &ids::panel(id)),
+                    resets_clip: self.resets_clip(ModuleId(id)),
                 });
             }
             Some(loom_patch::Tile::Slot(_)) => {
@@ -1306,11 +1484,8 @@ impl App {
             icon: d.family.icon(),
             kind: format!("{} #{id}", d.kind()),
             description: d.description,
-            resets_clip: d
-                .panel
-                .widgets
-                .iter()
-                .any(|w| w.kind == WidgetKind::Meter && d.meter_display(w).is_none()),
+            displays: self.module_displays(id, &ids::panel(id)),
+            resets_clip: self.resets_clip(ModuleId(id)),
             resets_counts: d.panel.widgets.iter().any(|w| {
                 matches!(
                     w.face_spec().map(|face| face.draws),
@@ -1521,10 +1696,24 @@ fn spread_rows(hierarchy: &loom_patch::Hierarchy, instance: ModuleId) -> Vec<Spr
     definition
         .exposed
         .iter()
-        .filter(|e| !loom_patch::Hierarchy::is_member_entry(e))
+        .filter(|e| e.param().is_some() && !loom_patch::Hierarchy::is_member_entry(e))
         .map(|e| SpreadRow {
             name: e.name.clone(),
             amount: modes.spread.get(&e.name).copied().unwrap_or(0.0),
         })
         .collect()
+}
+
+/// The name of the surface of the sub-patch tile `id`, as its row's own
+/// button says it. A tile inside a sub-patch of the same name says which is
+/// which, on the enclosing button `outer` too.
+fn surface_names(hierarchy: &loom_patch::Hierarchy, id: ModuleId, outer: Option<&mut ExposureRow>) -> String {
+    let mut surface = hierarchy.tile_name(id).unwrap_or_default();
+    if let Some(outer) = outer
+        && outer.surface == surface
+    {
+        surface.push_str(" (this tile)");
+        outer.surface.push_str(" (outer)");
+    }
+    surface
 }

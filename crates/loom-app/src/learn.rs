@@ -346,9 +346,9 @@ pub fn view(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, 
         if !matches!(tile, loom_patch::Tile::Instance(_)) {
             continue;
         }
-        let count = hierarchy.definition_of(id).map_or(0, |d| d.exposed.len());
-        for widget in 0..count {
-            let Some(target) = crate::surface::control_target(graph, hierarchy, id.0, widget, ControlPart::Main) else {
+        for (widget, item) in crate::surface::surface_widgets(hierarchy, id) {
+            let widget = widget.0;
+            let Some(target) = crate::surface::item_target(graph, hierarchy, id, item) else {
                 continue;
             };
             if armed.is_some_and(|a| a.param == (target.module.0, target.index)) {

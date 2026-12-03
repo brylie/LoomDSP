@@ -137,7 +137,7 @@ fn a_stale_message_leaves_the_new_watcher_alone() {
 #[test]
 fn every_watcher_starts_from_what_it_reads() {
     use crate::devices::fake::{self, Fake, Shared};
-    let dir = crate::recovery::tests::TempDir::new("watching-all");
+    let dir = loom_test::TempDir::new("watching-all");
     let script = dir.0.join("empty.jsonl");
     std::fs::write(&script, "").unwrap();
     let fake = std::rc::Rc::new(Fake {
@@ -396,7 +396,7 @@ fn lights_update_after_new_open_and_a_device_change() {
 
     // Open.
     take_waiting(&app, &queue);
-    let dir = crate::recovery::tests::TempDir::new("watching-open");
+    let dir = loom_test::TempDir::new("watching-open");
     let patch = dir.0.join("held.ron");
     std::fs::write(
         &patch,
@@ -462,7 +462,7 @@ fn a_scope_drawn_size_follows_the_zoom_the_scale_and_a_resize() {
     app.sync_watchers(&waker);
     let key = app.session.engine.watchers.monitor.as_ref().map(Watcher::key);
     assert!(key.is_some(), "the monitor runs");
-    let widget = crate::scene::scope_outputs(&app.session.controller, &[scope])[0]
+    let widget = crate::scene::scope_outputs(&app.session.controller, &app.session.hierarchy, &[scope])[0]
         .widget
         .1;
     let drawn = |app: &crate::App| {

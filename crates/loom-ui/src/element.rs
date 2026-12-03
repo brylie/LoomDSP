@@ -1227,10 +1227,10 @@ impl Element {
     }
 
     /// As [`Element::focusable`], and still a focus stop while its node is
-    /// turned off, for a menu item only (ui-layer.md, section 6, rule 2;
-    /// the APG's "Focusability of disabled controls"): its node says it is
-    /// off and offers Focus alone, and Enter, Space, and a click do
-    /// nothing. Any other role is skipped while off, as before.
+    /// turned off, for a menu item or a button (ui-layer.md, section 6,
+    /// rule 2; the APG's "Focusability of disabled controls"): its node says
+    /// it is off and offers Focus alone, and Enter, Space, and a click do
+    /// nothing. Any other role is skipped while off.
     pub fn focusable_while_off(mut self) -> Self {
         self.focusable = true;
         self.focusable_while_off = true;

@@ -25,7 +25,9 @@ fn scope_scene() -> Scene {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             }],
+            ..PanelView::default()
         },
     };
     Scene::new(vec![module], vec![])
@@ -171,7 +173,9 @@ fn history_scene() -> Scene {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let mut scene = scope_scene();
     let mut module = scene.modules()[0].clone();

@@ -6,7 +6,7 @@
 use super::run::{Region, crop, crop_region, save_screenshot, search};
 use super::transport::*;
 use super::*;
-use crate::recovery::tests::TempDir;
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::cell::RefCell;
 
@@ -2412,8 +2412,8 @@ fn a_scripted_save_answer_opens_no_picker() {
 
 /// An app with the control channel on and a file in a folder of its own, and
 /// that folder. Removing the folder makes the next write to the file fail.
-fn scripted_with_a_file(name: &str) -> (App, crate::recovery::tests::TempDir, PathBuf) {
-    let dir = crate::recovery::tests::TempDir::new(name);
+fn scripted_with_a_file(name: &str) -> (App, loom_test::TempDir, PathBuf) {
+    let dir = loom_test::TempDir::new(name);
     let folder = dir.0.join("folder");
     std::fs::create_dir_all(&folder).unwrap();
     let file = folder.join("mine.ron");
@@ -2940,7 +2940,7 @@ fn a_command_answers_after_its_messages_ran() {
 /// and waits for its answer before the next line, as the listener does.
 #[test]
 fn the_control_watcher_hands_each_call_to_the_app() {
-    let dir = crate::recovery::tests::TempDir::new("control-watch");
+    let dir = loom_test::TempDir::new("control-watch");
     let script = dir.0.join("one.jsonl");
     std::fs::write(&script, "{\"cmd\": \"snapshot\"}\n").unwrap();
     let listener = Listener::Script(script);
@@ -3545,7 +3545,7 @@ fn a_scripted_tab_after_a_click_stays_in_the_column() {
 /// Text still being typed).
 #[test]
 fn save_commits_a_draft_or_says_why_not() {
-    let dir = crate::recovery::tests::TempDir::new("control-save-draft");
+    let dir = loom_test::TempDir::new("control-save-draft");
     let mut app = crate::tests::app();
     let filter = app.session.controller.add_module("loom.filter.svf").unwrap();
     app.commit();

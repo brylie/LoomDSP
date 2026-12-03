@@ -121,8 +121,10 @@ impl Hierarchy {
     /// sub-patch tile at `level`: at level id `at` and under definition key
     /// `key` when they are free. The keys are made unique. At a layer or
     /// select level the new tile is a member, added last; a seventeenth is
-    /// refused (sub-patches.md, The editor for modes). The caller syncs and
-    /// commits, and removes the added modules on a later refusal.
+    /// refused (sub-patches.md, The editor for modes). Every panel it brings,
+    /// one a slot holds included, is settled first and noted (panels.md,
+    /// Saved format), so this is the one way in for Insert, Swap, and Paste.
+    /// The caller syncs and commits, and removes the added modules on a later refusal.
     #[allow(clippy::too_many_arguments)]
     pub fn insert_definition(
         &mut self,
@@ -182,6 +184,7 @@ impl Hierarchy {
             size: None,
             ranges: BTreeMap::new(),
         });
+        let mut notes = temp.settle_panels(controller.registry());
         let flat = temp.flatten(controller.registry(), &mut FlatIds::new())?;
         let mut real: BTreeMap<ModuleId, ModuleId> = BTreeMap::new();
         for module in &flat.modules {
@@ -203,10 +206,12 @@ impl Hierarchy {
             return Err(error);
         }
         let mut layouts = Vec::new();
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if !path.starts_with(&instance_path) {
                 continue;
             }
+            // The notes say what its panel had no room for.
+            self.panel_notes.arrived(&instance.key);
             let Some(definition) = temp.subpatches.get(&instance.key) else {
                 continue;
             };
@@ -234,7 +239,10 @@ impl Hierarchy {
             modules: added,
             layouts,
             left_out,
-            notes: flat.warnings,
+            notes: {
+                notes.extend(flat.warnings);
+                notes
+            },
         })
     }
 

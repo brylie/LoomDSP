@@ -253,6 +253,36 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
     }
 }
 
+/// Every built-in logarithmic parameter maps within 1e-6 of the formula in
+/// modulation.md, worked out in double precision (#387).
+#[test]
+fn logarithmic_parameters_map_to_a_millionth() {
+    use loom_core::ParamMapping;
+    let mut checked = 0;
+    for descriptor in super::ALL {
+        for param in descriptor.params {
+            if param.options.mapping != ParamMapping::Logarithmic {
+                continue;
+            }
+            checked += 1;
+            let mapper = param.mapper();
+            let (min, max) = (f64::from(param.min), f64::from(param.max));
+            for step in 0..=10_000 {
+                let t = step as f32 / 10_000.0;
+                let exact = min * (max / min).powf(f64::from(t));
+                let error = (f64::from(mapper.denormalize(t)) / exact - 1.0).abs();
+                assert!(
+                    error <= 1e-6,
+                    "{}.{} at {t}: off by {error:e}",
+                    descriptor.id,
+                    param.name
+                );
+            }
+        }
+    }
+    assert!(checked > 20, "{checked} logarithmic parameters");
+}
+
 /// Every built-in module follows the text rules (port-and-parameter-text.md,
 /// Module names and summaries; #458): Title Case names, summaries of at
 /// most two sentences, and no requirement IDs, method names, or sales

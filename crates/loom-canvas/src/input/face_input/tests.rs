@@ -19,6 +19,7 @@ fn widget(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -67,6 +68,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
                 widget(WidgetViewKind::Knob { steps: 0 }, 3, 6),
                 widget(WidgetViewKind::Knob { steps: 0 }, 6, 6),
             ],
+            ..PanelView::default()
         },
     }
 }
@@ -315,6 +317,27 @@ fn a_face_with_several_handles_has_an_inside() {
     press(&mut state, Key::Escape);
     assert_eq!(state.focus.face_handle(), None);
     assert_eq!(state.focus.control(), Some((1, 0)));
+}
+
+/// A still picture can have the keys on one handle of a face.
+#[test]
+fn a_still_has_the_keys_on_a_handle() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let still = |handle| super::super::Still {
+        focus: Some((1, 0)),
+        handle,
+        ..super::super::Still::default()
+    };
+    let canvas = CanvasModel::new(&scene, &selected)
+        .values(&values)
+        .still(still(Some(1)));
+    let state = CanvasInput::still(&canvas, still(Some(1)), Instant::now());
+    assert_eq!(state.focus.face_handle().map(|f| (f.handle, f.grab)), Some((1, false)));
+    let face = CanvasInput::still(&canvas, still(None), Instant::now());
+    assert_eq!(face.focus.face_handle(), None, "the face itself");
+    assert_eq!(face.focus.control(), Some((1, 0)));
 }
 
 /// A press on a handle takes it, ahead of the tile, and a drag moves its
@@ -987,6 +1010,7 @@ fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
                 width: 9,
                 height: 3,
                 widgets: vec![widget(WidgetViewKind::Knob { steps: 0 }, 0, 0)],
+                ..PanelView::default()
             },
             ..face_module(Vec::new())
         }],

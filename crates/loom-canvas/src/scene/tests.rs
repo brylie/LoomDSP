@@ -37,6 +37,7 @@ fn knob(x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -54,6 +55,7 @@ fn a_meter_does_not_grow_over_a_widget() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     let mut m = module(1, 0.0, 0.0);
     m.panel = PanelView {
@@ -70,6 +72,7 @@ fn a_meter_does_not_grow_over_a_widget() {
             ),
             widget(WidgetViewKind::Toggle, 0, 6),
         ],
+        ..PanelView::default()
     };
     let meter = m.widget_bounds(0).unwrap();
     let toggle = m.widget_bounds(1).unwrap();
@@ -138,9 +141,11 @@ fn a_growing_scope_moves_the_controls_below_it_down() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             },
             knob(0, 8),
         ],
+        ..PanelView::default()
     };
     let above = m.widget_bounds(0).unwrap();
     let below = m.widget_bounds(2).unwrap();
@@ -177,8 +182,10 @@ fn growable_tiles_use_saved_dimensions() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             },
         ],
+        ..PanelView::default()
     };
     let initial = m.bounds();
     let knob = m.widget_bounds(0).unwrap();
@@ -210,6 +217,7 @@ fn panels_widen_and_heighten_tiles() {
         width: 14,
         height: 8,
         widgets: vec![knob(0, 0), knob(3, 0)],
+        ..PanelView::default()
     };
     // The panel takes the tile's full width.
     assert_eq!(m.width(), 14.0 * GRID);
@@ -233,6 +241,7 @@ fn narrow_panels_are_centred() {
         width: 1,
         height: 1,
         widgets: Vec::new(),
+        ..PanelView::default()
     };
     // 11 units wide, 1 for the panel, 5 spare on each side.
     assert_eq!(m.panel_origin().x, 5.0 * GRID);
@@ -255,8 +264,10 @@ fn controls_take_the_press_and_lights_do_not() {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             },
         ],
+        ..PanelView::default()
     };
     let knob_centre = m.widget_bounds(0).unwrap().center();
     let light_centre = m.widget_bounds(1).unwrap().center();
@@ -524,7 +535,9 @@ fn tile_with(kind: WidgetViewKind, width: u8, height: u8) -> ModuleView {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     tile
 }
@@ -590,6 +603,7 @@ fn a_widget_below_any_trace_display_moves_down() {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         });
         tile.size = Some((40, 40));
         let display = tile.widget_bounds(0).unwrap();
@@ -612,6 +626,7 @@ fn stacked_displays_never_cover_each_other() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     });
     tile.size = Some((40, 60));
     let upper = tile.widget_bounds(0).unwrap();
@@ -633,13 +648,19 @@ fn placed(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
 /// A tile whose panel, `width` × `height` grid units, holds `widgets`.
 fn tile_of(width: u8, height: u8, widgets: Vec<WidgetView>) -> ModuleView {
     let mut tile = module(1, 0.0, 0.0);
-    tile.panel = PanelView { width, height, widgets };
+    tile.panel = PanelView {
+        width,
+        height,
+        widgets,
+        ..PanelView::default()
+    };
     tile
 }
 
@@ -832,6 +853,7 @@ fn a_growing_xy_scope_moves_what_is_below_it() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     });
     let before = tile.widget_bounds(1).unwrap().y;
     tile.size = Some((40, 40));
@@ -1010,4 +1032,66 @@ fn a_badges_own_target_is_its_listed_exception() {
     let inside = Scene::new(vec![left, badged(2, Point::new(edge + GRID, 0.0))], Vec::new());
     let (across, down) = badge_reach(&inside);
     assert!(across >= 21.0 && down >= 19.0, "inside: {across} × {down}");
+}
+
+/// A designed panel sets the tile's size: its display does not grow, and a
+/// display it made larger has that size. Frames and labels are placed from
+/// the panel's corner, on the grid.
+#[test]
+fn a_designed_panel_does_not_grow() {
+    let mut m = module(1, 0.0, 0.0);
+    m.panel = PanelView {
+        width: 14,
+        height: 10,
+        widgets: vec![WidgetView {
+            kind: WidgetViewKind::Scope,
+            x: 0,
+            y: 0,
+            label: String::new(),
+            hover: HoverText::default(),
+            hidden: false,
+            exposed: false,
+            inert: false,
+            given_size: Some((14, 7)),
+        }],
+        labels: vec![LabelView {
+            x: 2,
+            y: 8,
+            width: 3,
+            text: "Mix".into(),
+            before: 1,
+            frames_before: 1,
+            frame: None,
+        }],
+        frames: vec![FrameView {
+            x: 0,
+            y: 7,
+            width: 6,
+            height: 3,
+            title: String::new(),
+            widgets: 1..1,
+        }],
+        designed: true,
+    };
+    let initial = m.bounds();
+    m.size = Some((60, 60));
+    assert!(!m.is_growable());
+    assert_eq!(m.bounds(), initial, "a saved size changes nothing");
+    let scope = m.widget_bounds(0).unwrap();
+    assert_eq!(scope.size(), Size::new(14.0 * GRID, 7.0 * GRID));
+    assert_eq!(
+        m.label_bounds(0).unwrap(),
+        Rect::new(
+            Point::new(scope.x + 2.0 * GRID, scope.y + 8.0 * GRID),
+            Size::new(3.0 * GRID, GRID)
+        )
+    );
+    assert_eq!(
+        m.frame_bounds(0).unwrap(),
+        Rect::new(
+            Point::new(scope.x, scope.y + 7.0 * GRID),
+            Size::new(6.0 * GRID, 3.0 * GRID)
+        )
+    );
+    assert_eq!(m.frame_bounds(1), None);
 }

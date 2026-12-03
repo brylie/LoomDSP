@@ -11,7 +11,8 @@
 
 use crate::offscreen::Offscreen;
 use loom_canvas::{
-    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, PanelValues, PortRef, Scene, Still, StillDrag,
+    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, Opening, PanelValues, PortRef, Scene, Still,
+    StillDrag,
 };
 use loom_core::{AssignmentId, Controller, ModuleId, OutputRef};
 use loom_ui_core::{Point, Size};
@@ -24,7 +25,7 @@ use std::str::FromStr;
 pub const NO_GPU: &str = "no GPU adapter for offscreen drawing";
 
 /// The error when the GPU drew a frame but it could not be read back.
-const NO_READ_BACK: &str = "the GPU could not read the frame back";
+pub(crate) const NO_READ_BACK: &str = "the GPU could not read the frame back";
 
 /// An image's size in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,13 +41,13 @@ pub(crate) struct Physical {
 pub struct Options {
     /// Draw one frame of the canvas to this PNG file and exit, without a
     /// window, audio, or MIDI.
-    #[arg(long, value_name = "PNG", groups = ["image", "focusable_output", "camera"])]
+    #[arg(long, value_name = "PNG", groups = ["image", "scaled", "focusable_output", "camera"])]
     pub screenshot: Option<std::path::PathBuf>,
     /// Draw one frame of the whole window to this PNG file and exit,
     /// without a window, audio, or MIDI. With --select, the inspector shows
     /// the selected modules. The canvas options below apply to the canvas
     /// inside it.
-    #[arg(long, value_name = "PNG", groups = ["image", "inspect", "focusable_output", "camera"])]
+    #[arg(long, value_name = "PNG", groups = ["image", "scaled", "inspect", "focusable_output", "camera"])]
     pub screenshot_window: Option<std::path::PathBuf>,
     /// Image size in logical pixels, as WIDTHxHEIGHT. The default is
     /// 1280x800 for the canvas and the app's window size, 1440x900, for the
@@ -54,8 +55,15 @@ pub struct Options {
     #[arg(long, value_name = "WxH", requires = "image")]
     pub size: Option<ImageSize>,
     /// Physical pixels per logical pixel. 2 draws like a high-density
-    /// screen, with sharper text.
-    #[arg(long, value_name = "FACTOR", default_value_t = 1.0, value_parser = positive, requires = "image")]
+    /// screen, with sharper text. 1 without it, and 2 for --module-sheet.
+    #[arg(
+        long,
+        value_name = "FACTOR",
+        default_value_t = 1.0,
+        default_value_if("module_sheet", clap::builder::ArgPredicate::IsPresent, "2"),
+        value_parser = positive,
+        requires = "scaled"
+    )]
     pub scale: f32,
     /// Zoom, in screen pixels per world unit. Without it, the whole patch
     /// fits in the image. With --measure, the zoom the run opens at, the
@@ -125,7 +133,7 @@ impl Default for Options {
 }
 
 /// The canvas image size without --size.
-const CANVAS: Size = Size::new(1280.0, 800.0);
+pub(crate) const CANVAS: Size = Size::new(1280.0, 800.0);
 
 /// Largest image side in pixels, logical or physical. Larger images are
 /// slow to draw and may not fit in GPU memory.
@@ -250,7 +258,7 @@ struct Shown {
 /// logical pixels. A wire from a connected input disconnects its cable, so
 /// this returns the scene built after that.
 fn shown(
-    options: &Options,
+    args: &crate::Args,
     controller: &mut Controller,
     hierarchy: &loom_patch::Hierarchy,
     level: &loom_patch::ModulePath,
@@ -258,6 +266,7 @@ fn shown(
     sizes: &BTreeMap<u32, (u8, u8)>,
     size: loom_ui_core::Size,
 ) -> Result<(Scene, Shown), String> {
+    let options = &args.view;
     // A wire from a connected input picks up its cable, as in the app: the
     // cable leaves the patch and its loose end hangs from the source.
     let wire = match &options.wire {
@@ -299,8 +308,9 @@ fn shown(
         Some(scene.module(module)?.bounds().center())
     });
     let still = Still {
-        camera: camera(&scene, size, options.zoom, centre),
+        camera: camera(&scene, size, args.module_view.opening(&scene), options.zoom, centre),
         focus,
+        handle: None,
         pointer,
         pinned,
         drag: match (wire, depth) {
@@ -328,7 +338,7 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
     let options = &args.view;
     let logical = options.size.map_or(CANVAS, ImageSize::logical);
     let (scene, shown) = shown(
-        options,
+        args,
         &mut loaded.controller,
         &loaded.hierarchy,
         &loom_patch::ModulePath::root(),
@@ -383,7 +393,7 @@ pub fn run_window(args: &crate::Args, path: &Path) -> Result<(), String> {
     };
     let mut app = crate::snapshot::headless(args)?;
     let (scene, shown) = shown(
-        options,
+        args,
         &mut app.session.controller,
         &app.session.hierarchy,
         &app.session.level,
@@ -460,7 +470,7 @@ const MOST_TURNS: usize = 1000;
 
 /// The image size in physical pixels. The scale can push it to zero or past
 /// [`MAX_SIDE`] even when the logical size is fine, so it is checked again.
-fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
+pub(crate) fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
     let side = |v: f32| {
         let v = (v * scale).round();
         (1.0..=MAX_SIDE as f32)
@@ -474,11 +484,40 @@ fn physical_size(logical: Size, scale: f32) -> Result<Physical, String> {
     })
 }
 
+/// The camera of a `--screenshot` picture of `size`, with no GPU.
+#[cfg(test)]
+pub(crate) fn picture_camera(args: &crate::Args, size: loom_ui_core::Size) -> Camera {
+    let mut app = crate::snapshot::headless(args).expect("the patch opens");
+    let session = &mut app.session;
+    shown(
+        args,
+        &mut session.controller,
+        &session.hierarchy,
+        &session.level,
+        &session.positions,
+        &session.sizes,
+        size,
+    )
+    .expect("the picture's options hold")
+    .1
+    .still
+    .camera
+}
+
 /// The camera for an image of `size`: the whole scene framed, as when a
-/// patch opens, then the given zoom and centre in place of the framing's.
-fn camera(scene: &Scene, size: loom_ui_core::Size, zoom: Option<f32>, centre: Option<Point>) -> Camera {
+/// patch opens, or else the one tile `opening` asks for, then the given
+/// zoom and centre in place of the framing's.
+fn camera(
+    scene: &Scene,
+    size: loom_ui_core::Size,
+    opening: Option<Opening>,
+    zoom: Option<f32>,
+    centre: Option<Point>,
+) -> Camera {
     let mut framed = Camera::default();
-    if let Some(world) = scene.bounds() {
+    if let Some(Opening::Fit { tile, least, most }) = opening {
+        framed.fit_between(tile, size, least, most);
+    } else if let Some(world) = scene.bounds() {
         framed.frame_readable(world, size, loom_canvas::READABLE_ZOOM);
     }
     if zoom.is_none() && centre.is_none() {
@@ -633,7 +672,7 @@ fn depth_assignment(
         controller.graph(),
         hierarchy,
         module,
-        widget,
+        crate::surface::WidgetIndex(widget),
         loom_canvas::ControlPart::Main,
     )
     .ok_or("not a parameter control")?;

@@ -2030,7 +2030,6 @@ dependencies = [
  "clap",
  "criterion",
  "etcetera",
- "hound",
  "jiff",
  "known-folders",
  "libc",
@@ -2043,6 +2042,7 @@ dependencies = [
  "loom-modules",
  "loom-patch",
  "loom-style",
+ "loom-test",
  "loom-ui",
  "loom-ui-core",
  "png",
@@ -2053,7 +2053,6 @@ dependencies = [
  "rustfft",
  "serde",
  "serde_json",
- "tempfile",
  "wgpu",
  "windows-sys 0.61.2",
  "winit",
@@ -2085,8 +2084,8 @@ dependencies = [
  "loom-modules",
  "loom-patch",
  "loom-rt",
+ "loom-test",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -2114,16 +2113,16 @@ version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
  "cpal",
- "hound",
+ "loom-analysis",
  "loom-core",
  "loom-modules",
  "loom-patch",
  "loom-rt",
+ "loom-test",
  "midir",
  "objc2 0.6.5",
  "objc2-foundation 0.3.2",
  "rtrb",
- "tempfile",
  "thiserror 2.0.21",
 ]
 
@@ -2176,6 +2175,7 @@ name = "loom-test"
 version = "0.1.0"
 dependencies = [
  "hound",
+ "loom-analysis",
  "loom-core",
  "tempfile",
 ]

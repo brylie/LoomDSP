@@ -44,6 +44,17 @@ pub(crate) fn row(tile: u32, kind: Kind, name: &str) -> UiId {
     panel(tile).with(kind.key()).with(name)
 }
 
+/// The UI ID of a row under **Displays**, inside `parent`:
+/// `inspector/4/displays/display/level` for a module's display value,
+/// `inspector/4/displays/output/out` for an output a meter or a scope shows,
+/// and `inspector/7/displays/exposed/Level` for one on a sub-patch's surface.
+pub(crate) fn display(parent: &UiId, kind: &'static str, name: &str) -> UiId {
+    part(parent, DISPLAYS).with(kind).with(name)
+}
+
+/// The key of the **Displays** group.
+pub(crate) const DISPLAYS: &str = "displays";
+
 /// The UI ID of one part of a row, or of the panel, by a fixed name:
 /// `value` for the slider or the choices, `field` for the typed value,
 /// `range`, `midi/line/options`, and so on. An ID under another is

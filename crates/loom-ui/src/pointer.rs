@@ -222,13 +222,13 @@ impl<A: App> Panels<'_, A> {
             .is_some_and(|access| access.role() == crate::access::Role::MenuItem)
     }
 
-    /// True when the element with UI ID `id` is a turned-off menu item,
-    /// which a click picks nothing on, though it may be a focus stop
+    /// True when the element with UI ID `id` is a turned-off menu item or
+    /// button, which a click does nothing on, though it may be a focus stop
     /// ([`Element::focusable_while_off`](crate::Element::focusable_while_off)).
-    fn is_off_menu_item(&self, id: &UiId) -> bool {
+    fn is_turned_off(&self, id: &UiId) -> bool {
         self.window
             .access_of(id)
-            .is_some_and(|access| access.role() == crate::access::Role::MenuItem && access.is_disabled())
+            .is_some_and(|access| access.acts_on_a_click() && access.is_disabled())
     }
 
     /// True when the element with UI ID `id` is a button, a switch, a
@@ -586,9 +586,9 @@ impl<A: App> Panels<'_, A> {
                     if let Some(index) = crate::select::option_index(&pressed.1) {
                         self.highlight_option(index);
                         self.choose_highlighted();
-                    } else if self.is_off_menu_item(&pressed.1) {
-                        // A turned-off menu item picks nothing, by the
-                        // pointer as by a key (section 6, rule 2).
+                    } else if self.is_turned_off(&pressed.1) {
+                        // A turned-off menu item or button does nothing, by
+                        // the pointer as by a key (section 6, rule 2).
                     } else if let Some(message) = self.app.clicked(&pressed.1) {
                         self.waker.send(message);
                     }

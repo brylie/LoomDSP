@@ -99,21 +99,26 @@ pub fn removed_part_text(slot_name: &str, part_name: &str, removed: &[String]) -
 }
 
 /// The status bar text after Make slot, naming the cables on ports the
-/// role does not have, which were removed.
-pub fn made_slot_text(role: &RoleDescriptor, removed: &[String]) -> String {
-    let made = format!("{} slot made.", role.name);
-    match removed.len() {
-        0 => made,
-        1 => format!(
-            "{made} The cable from {} was removed: a slot has only the {} role's ports.",
-            removed[0], role.name
-        ),
-        _ => format!(
-            "{made} The cables on {} were removed: a slot has only the {} role's ports.",
-            removed.join(", "),
-            role.name
-        ),
+/// role does not have, which were removed, and the displays that went from
+/// the surface.
+pub fn made_slot_text(role: &RoleDescriptor, made: &MadeSlot) -> String {
+    let mut text = format!("{} slot made.", role.name);
+    let cables = match made.removed.as_slice() {
+        [] => None,
+        [one] => Some(format!("The cable from {one} was removed")),
+        more => Some(format!("The cables on {} were removed", more.join(", "))),
+    };
+    if let Some(cables) = cables {
+        text.push_str(&format!(" {cables}: a slot has only the {} role's ports.", role.name));
     }
+    if let Some((surface, displays)) = &made.taken_off {
+        let were = if displays.len() == 1 { "was" } else { "were" };
+        text.push_str(&format!(
+            " {} {were} taken off {surface}: displays inside a slot can't be exposed yet.",
+            displays.join(", ")
+        ));
+    }
+    text
 }
 
 /// The status bar text after a swap, with the assignments and mappings on
@@ -285,11 +290,15 @@ pub struct MadeSlot {
     /// The labels of the part's ports outside the role whose cables were
     /// removed.
     pub removed: Vec<String>,
+    /// The name of the sub-patch around the slot, and the displays of the
+    /// part that went from its surface, by the names they had there. `None`
+    /// when there were none.
+    pub taken_off: Option<(String, Vec<String>)>,
 }
 
 /// What a swap did. The caller syncs and commits; on a later refusal it
 /// removes `added`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Swapped {
     /// The new part's flat id.
     pub part: ModuleId,
@@ -301,6 +310,8 @@ pub struct Swapped {
     /// The labels of the leaving part's parameters outside the role whose
     /// assignments or mappings were removed.
     pub removed: Vec<String>,
+    /// What loaded differently from the part's file.
+    pub notes: Vec<LoadWarning>,
 }
 
 /// What Remove part did. The caller syncs and commits; it leaves `gone`

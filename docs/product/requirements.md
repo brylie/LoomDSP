@@ -119,7 +119,7 @@ LoomDSP is a grid for building living musical systems: patches that play, evolve
 |---|---|---|---|---|
 | FR-ENCAP-01 | Any selection of modules can be collapsed into a sub-patch. Connections crossing the boundary become ports. | Must | M2 | Main tool for managing complexity. |
 | FR-ENCAP-02 | Sub-patches can nest to any depth. | Must | M2 | Real instruments have several levels (voice, oscillator, filter). |
-| FR-ENCAP-03 | A sub-patch can expose internal parameters as its own parameters, with a new name and range. | Must | M2 | Lets a sub-patch behave like a built-in module. |
+| FR-ENCAP-03 | A sub-patch can expose items from its inside on its own surface: a parameter, with a new name and range, or a display. | Must | M2 to M3 | Lets a sub-patch behave like a built-in module. Built: parameters (M2) and displays (M3, #701). Renaming is M3 (#76). |
 | FR-ENCAP-04 | Users can open, inspect, and edit any sub-patch. | Must | M2 | Learning and debugging. |
 | FR-ENCAP-05 | A sub-patch can be saved to the user library and reused in other patches. | Must | M2 | Reuse is the point of encapsulation. |
 | FR-ENCAP-06 | Library sub-patches can be linked (updates propagate) or copied (independent). The user chooses. | Should | M2 | Both workflows are common. |
@@ -162,15 +162,15 @@ LoomDSP is a grid for building living musical systems: patches that play, evolve
 | ID | Requirement | Priority | Phase | Rationale |
 |---|---|---|---|---|
 | FR-PANEL-01 | Each patch and sub-patch can have a front panel, separate from the cable view, designed with the same editor. | Must | M3 | Hides complexity. Core of performance mode. |
-| FR-PANEL-02 | Panel widgets, grouped by the kind of value they edit (ADR-0024): knob, fader (horizontal or vertical), number, toggle, radio buttons, select list, button, XY pad, range, light, readout, meter, scope, XY scope, spectrum, curve, step grid, waveform, label. | Must | M2 to M3 | Covers common instrument controls. Built in M2: every listed widget except curve, step grid, waveform, and label, which are M3 (#281, #287, #288, #76). |
-| FR-PANEL-03 | Widgets bind to exposed parameters. One parameter can have several widgets. | Must | M2 to M3 | Flexible layout. Built in M2: several controls on tiles and sub-patch surfaces. Front panels are M3 (#76). |
+| FR-PANEL-02 | Panel widgets, grouped by the kind of value they edit (ADR-0024): knob, fader (horizontal or vertical), number, toggle, segmented control, radio buttons, select list, button, XY pad, range, light, readout, meter, scope, XY scope, spectrum, curve, step grid, waveform, label. | Must | M2 to M3 | Covers common instrument controls. Built in M2: every listed widget except curve, step grid, waveform, and label, which are M3 (#281, #287, #288, #76). |
+| FR-PANEL-03 | Widgets bind to exposed items: parameters and displays. One parameter can have several widgets. | Must | M2 to M3 | Flexible layout. Built: several controls on tiles and sub-patch surfaces (M2), and displays on surfaces (M3, #701). Front panels are M3 (#76). |
 | FR-PANEL-04 | Widgets support value mappings: linear, logarithmic frequency, decibels, stepped/enumerated. | Must | M2 | Controls must feel right. A linear cutoff knob is unusable. |
 | FR-PANEL-05 | Panel editor with grid snapping, alignment, grouping, and resizing. | Must | M3 | Panels must look tidy without pixel-pushing. |
 | FR-PANEL-06 | Global themes: colours, fonts, and contrast, the same for every panel. Light and dark defaults. No per-module or per-patch widget styles (ADR-0025). | Should | M2 to M3 | Stage visibility. Built in M2: one dark theme from the style tokens. In M2.5 every colour and size the app and the canvas draw moves into one style definition, so a theme becomes a change of data, not of code (NFR-OSS-09, [#942](https://github.com/brylie/LoomDSP/issues/942), [#948](https://github.com/brylie/LoomDSP/issues/948)). The light theme is M3. |
 | FR-PANEL-07 | Vector rendering that scales cleanly on high-DPI screens. No custom images as backgrounds or widget skins (ADR-0025). | Should | M2 | Professional look. |
 | FR-PANEL-08 | A sub-patch panel can be embedded in its parent panel. | Should | M3 | Panels compose the same way patches do. |
 | FR-PANEL-09 | One panel model: module tiles, sub-patch tiles, and patch front panels use the same widgets, the same layout format, and the same panel editor. | Must | M2 to M3 | Users learn one vocabulary. Abstraction feels the same at every level (ADR-0013). Built in M2: tiles and sub-patch tiles share widgets and layout. Front panels and the editor are M3 (#76). |
-| FR-PANEL-10 | A sub-patch's front panel is what its tile shows in the parent patch. | Must | M2 to M3 | A finished sub-patch looks and works like a built-in module. Built in M2: the derived surface. A designed panel is M3 (#76). |
+| FR-PANEL-10 | A sub-patch's front panel is what its tile shows in the parent patch. | Must | M2 to M3 | A finished sub-patch looks and works like a built-in module. Built: the derived surface (M2), and a tile that shows a designed panel from its file (M3). The editor is M3 (#76). |
 | FR-PANEL-11 | A widget can bind to a slot's role parameter, so it keeps working after the slot's contents change. Parameters only one part has appear in a sub-panel that follows the slot. | Must | M2 to M3 | A Cutoff knob on a front panel should not break when the user tries a different filter (ADR-0017). Built in M2: surface controls bound to role parameters. The front-panel sub-panel is M3 (#76). |
 
 ## 10. Live performance (`PERF`)
