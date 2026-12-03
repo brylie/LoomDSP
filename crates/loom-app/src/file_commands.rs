@@ -68,6 +68,7 @@ impl App {
     /// Writes `patch` to `path` with its audio beside it. Returns the audio
     /// files that could not be brought along; the patch names each as before.
     fn save_with_audio(&mut self, patch: Patch, path: &Path) -> Result<Vec<LeftBehind>, PatchFileError> {
+        crate::patch_file::check_size(&patch)?;
         let write = |patch: &Patch| crate::patch_file::save(patch, path);
         // Undo may bring back a module whose audio is only on disk.
         self.session.audio.store.keep(self.session.edits.history.audio_files());

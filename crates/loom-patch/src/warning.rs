@@ -68,6 +68,9 @@ pub enum LoadWarning {
         /// Whether saving the patch loses what was cut.
         lost: bool,
     },
+    /// The patch would make a file too large to open again, so it cannot be saved
+    /// as it is (`docs/design/files.md`).
+    TooLargeToSave,
     /// A saved range on a parameter that offers no ranges is ignored.
     RangeIgnored {
         /// The module's ID in the patch.
@@ -194,7 +197,9 @@ impl LoadWarning {
     /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {
-            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::Data { .. } => LoadLevel::Warning,
+            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::Data { .. } | Self::TooLargeToSave => {
+                LoadLevel::Warning
+            }
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -254,6 +259,9 @@ impl fmt::Display for LoadWarning {
                 }
                 Ok(())
             }
+            Self::TooLargeToSave => f.write_str(
+                "the patch is too large to save, because its file would be larger than 64 MB. Make it smaller to save your changes.",
+            ),
             Self::RangeIgnored { module, param } => write!(
                 f,
                 "module {module}: parameter `{param}` offers no ranges, so its saved range is ignored"

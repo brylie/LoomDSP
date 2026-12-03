@@ -7,6 +7,11 @@ fn patch(name: &str) -> Patch {
     Patch::new(name)
 }
 
+/// A failure that a later try may not meet.
+fn other() -> Failure {
+    Failure::Other("disk full".to_string())
+}
+
 /// Session folders under `root`.
 pub(crate) fn sessions(root: &Path) -> Vec<PathBuf> {
     let mut dirs: Vec<_> = fs::read_dir(root)
@@ -76,7 +81,7 @@ fn settled_only_when_nothing_is_due() {
     assert!(s.tick(t0 + QUIET, p.clone()).is_some());
     s.sent(1, p.clone());
     assert!(!s.settled(), "the job is under way");
-    s.done(1, true, t0 + QUIET);
+    s.done(1, Ok(()), t0 + QUIET);
     assert_eq!(s.tick(t0 + QUIET + TICK, p.clone()), None);
     assert!(s.settled());
     // A failed job leaves the folder unknown until a job succeeds.
@@ -84,7 +89,7 @@ fn settled_only_when_nothing_is_due() {
     assert!(s.tick(t0 + QUIET * 3, q.clone()).is_none());
     assert!(s.tick(t0 + QUIET * 5, q.clone()).is_some());
     s.sent(2, q.clone());
-    s.done(2, false, t0 + QUIET * 5);
+    s.done(2, Err(&other()), t0 + QUIET * 5);
     assert!(!s.settled(), "after a failure");
 }
 
@@ -119,7 +124,7 @@ fn a_long_gesture_writes_every_ten_seconds() {
         if let Some(Action::Write(p)) = s.tick(now, Some(patch(&format!("v{i}")))) {
             writes.push(now - t0);
             s.sent(i.into(), Some(*p));
-            s.done(i.into(), true, now);
+            s.done(i.into(), Ok(()), now);
         }
     }
     // Changes for 59.5 s: one write each 10 s, at 10 s to 50 s.
@@ -138,13 +143,13 @@ fn after_a_failure_the_folder_is_not_trusted() {
     s.tick(t0, Some(patch("a")));
     s.tick(t0 + QUIET, Some(patch("a")));
     s.sent(1, Some(patch("a")));
-    s.done(1, true, t0 + QUIET);
+    s.done(1, Ok(()), t0 + QUIET);
     // An edit to b fails, perhaps after patch.ron was replaced.
     let t1 = t0 + QUIET * 2;
     s.tick(t1, Some(patch("b")));
     s.tick(t1 + QUIET, Some(patch("b")));
     s.sent(2, Some(patch("b")));
-    s.done(2, false, t1 + QUIET);
+    s.done(2, Err(&other()), t1 + QUIET);
     // Undo back to a: the copy is written again, not taken as on disk.
     let after = t1 + QUIET + RETRY;
     s.tick(after, Some(patch("a")));
@@ -174,7 +179,7 @@ fn saved_work_deletes_the_copy_at_once() {
         panic!("written")
     };
     s.sent(1, Some(patch("a")));
-    s.done(1, true, t0 + QUIET);
+    s.done(1, Ok(()), t0 + QUIET);
     assert_eq!(s.tick(t0 + QUIET + TICK, None), Some(Action::Delete));
 }
 
@@ -193,13 +198,13 @@ fn a_job_in_flight_is_not_repeated() {
         panic!("b is due")
     };
     s.sent(2, Some(patch("b")));
-    s.done(1, true, t0 + QUIET * 3);
+    s.done(1, Ok(()), t0 + QUIET * 3);
     assert_eq!(
         s.tick(t0 + QUIET * 3 + TICK, Some(patch("b"))),
         None,
         "b still on its way"
     );
-    s.done(2, true, t0 + QUIET * 3 + TICK);
+    s.done(2, Ok(()), t0 + QUIET * 3 + TICK);
     assert_eq!(s.tick(t0 + QUIET * 4, Some(patch("b"))), None, "b on disk");
 }
 
@@ -211,13 +216,57 @@ fn a_failed_write_is_tried_again_after_ten_seconds() {
     s.tick(t0, Some(patch("a")));
     s.tick(t0 + QUIET, Some(patch("a")));
     s.sent(1, Some(patch("a")));
-    s.done(1, false, t0 + QUIET);
+    s.done(1, Err(&other()), t0 + QUIET);
     let mut now = t0 + QUIET;
     while now < t0 + QUIET + RETRY {
         assert_eq!(s.tick(now, Some(patch("a"))), None, "too early at {:?}", now - t0);
         now += TICK;
     }
     assert!(s.tick(t0 + QUIET + RETRY, Some(patch("a"))).is_some());
+}
+
+/// A patch that is too large is not tried again, whatever the time, until it
+/// changes. What was on disk before is not trusted.
+#[test]
+fn a_patch_that_is_too_large_is_tried_once() {
+    let mut s = Schedule::default();
+    let t0 = Instant::now();
+    s.tick(t0, Some(patch("a")));
+    s.tick(t0 + QUIET, Some(patch("a")));
+    s.sent(1, Some(patch("a")));
+    assert!(!s.settled(), "the job is under way");
+    s.done(1, Err(&Failure::TooLarge), t0 + QUIET);
+    assert!(s.settled(), "nothing is due until the patch changes");
+    s.write_now();
+    for i in 1..20 {
+        assert_eq!(s.tick(t0 + RETRY * i, Some(patch("a"))), None);
+        assert!(s.settled());
+    }
+    // A change is tried as any other: after it was quiet, without a wait for
+    // the failure.
+    let t1 = t0 + RETRY * 20;
+    assert_eq!(s.tick(t1, Some(patch("b"))), None);
+    assert!(!s.settled());
+    assert!(s.tick(t1 + QUIET, Some(patch("b"))).is_some());
+    s.sent(2, Some(patch("b")));
+    s.done(2, Ok(()), t1 + QUIET);
+    assert!(s.settled());
+    // So is the patch that was refused, when it comes back.
+    s.tick(t1 + RETRY, Some(patch("a")));
+    assert!(s.tick(t1 + RETRY + QUIET, Some(patch("a"))).is_some());
+}
+
+/// Once the player saves or undoes to what is saved, the copy goes, also after
+/// a patch that was too large.
+#[test]
+fn a_refused_copy_is_deleted_when_nothing_needs_it() {
+    let mut s = Schedule::default();
+    let t0 = Instant::now();
+    s.tick(t0, Some(patch("a")));
+    s.tick(t0 + QUIET, Some(patch("a")));
+    s.sent(1, Some(patch("a")));
+    s.done(1, Err(&Failure::TooLarge), t0 + QUIET);
+    assert_eq!(s.tick(t0 + QUIET, None), Some(Action::Delete));
 }
 
 /// After a restore, the copy is written at the next tick.
@@ -522,7 +571,7 @@ fn failures_are_reported_once() {
         Box::new(move |dir, job| {
             attempts += 1;
             if attempts <= 2 {
-                Err("disk full".to_string())
+                Err(Failure::Other("disk full".to_string()))
             } else {
                 perform(dir, job)
             }
@@ -562,6 +611,37 @@ fn failures_are_reported_once() {
     assert!(session.finish_within(Duration::from_secs(30)));
 }
 
+/// A patch that is too large is told as that: Save would refuse it too. A
+/// failure of another kind after it is told as well, as Save helps then.
+#[test]
+fn each_kind_of_failure_is_reported_once() {
+    let root = TempDir::new("kinds");
+    let mut attempts = 0;
+    let mut session = session_with(
+        &root.0,
+        Box::new(move |_, _| {
+            attempts += 1;
+            Err(if attempts <= 2 { Failure::TooLarge } else { other() })
+        }),
+    );
+    let info = |_: &mut Patch| Info::new(None, None, SystemTime::UNIX_EPOCH);
+    let mut now = Instant::now();
+    let mut said = |name: &str, session: &mut Session| {
+        session.tick(now, Some(patch(name)), info);
+        now += QUIET;
+        assert!(session.tick(now, Some(patch(name)), info).is_empty());
+        wait_for_write(session);
+        session.tick(now, Some(patch(name)), info)
+    };
+    let large = "Autosave failed: the patch is too large to save or autosave, because its file would be larger than 64 MB. Your changes are not protected against a crash.";
+    let failed = |line: &str| [Report::Failed(line.to_string())];
+    assert_eq!(said("a", &mut session), failed(large));
+    assert!(session.settled());
+    assert!(said("b", &mut session).is_empty(), "said already");
+    let full = "Autosave failed: disk full. Your changes are not protected against a crash. Save to keep them.";
+    assert_eq!(said("c", &mut session), failed(full));
+}
+
 /// The audio of an earlier patch is deleted at the next try when a first one
 /// failed: the job stays the same until it worked.
 #[test]
@@ -575,7 +655,7 @@ fn a_failed_clear_is_tried_again() {
             let mut seen = seen.lock().unwrap();
             seen.push(matches!(job, Job::Clear));
             if seen.len() == 2 {
-                return Err("busy".to_string());
+                return Err(Failure::Other("busy".to_string()));
             }
             Ok(Vec::new())
         }),

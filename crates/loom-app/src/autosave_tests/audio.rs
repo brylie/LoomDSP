@@ -523,3 +523,102 @@ fn autosave_keeps_no_audio_in_memory() {
     }
     assert_eq!(audio.strong_count(), 0);
 }
+
+/// Adds module 9, which this build does not have, with more text than a patch
+/// file can hold.
+fn grow_too_large(app: &mut App) {
+    let room = loom_host_desktop::patch_file::MAX_PATCH_BYTES as usize;
+    let long = loom_core::RawData {
+        text: format!("Later({})", " ".repeat(room)),
+        ..Default::default()
+    };
+    let unknown = loom_core::UnknownModule {
+        kind: "future.thing@1".into(),
+        params: std::collections::BTreeMap::new(),
+        ranges: std::collections::BTreeMap::new(),
+        data: [("x".to_string(), long)].into(),
+        inputs: Vec::new(),
+        outputs: Vec::new(),
+        parameters: Vec::new(),
+    };
+    app.edit(|app| {
+        let added = app.session.controller.add_unknown_with_id(ModuleId(9), unknown);
+        added.unwrap();
+        app.commit();
+    });
+}
+
+/// A patch that is too large is not saved: the player reads why, the patch is
+/// still unsaved, and the file and its audio are as they were.
+#[test]
+fn a_patch_that_is_too_large_is_not_saved() {
+    let tmp = TempDir::new("save-too-large");
+    let path = song(&tmp);
+    let before = (fs::read(&path).unwrap(), listing(&tmp.join("Song.audio")));
+    let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
+    app.audio_chosen(ModuleId(6), 0, kick(&tmp));
+    let _ = app.send(Message::Tick);
+    grow_too_large(&mut app);
+    assert!(!app.write_to(path.clone()));
+    assert_eq!(
+        app.alerts.status(),
+        "Could not save \"Song.ron\": its file would be larger than 64 MB. Your changes are not saved."
+    );
+    assert!(app.unsaved());
+    assert_eq!((fs::read(&path).unwrap(), listing(&tmp.join("Song.audio"))), before);
+    // The size is looked at before any audio is written: here, none could be.
+    fs::write(tmp.join("Other.audio"), "not a folder").unwrap();
+    assert!(!app.write_to(tmp.join("Other.ron")));
+    let status = app.alerts.status();
+    assert!(status.contains("larger than 64 MB"), "{status}");
+    app.run_files.finish();
+}
+
+/// Autosave of a patch that is too large writes no audio, says why once, does
+/// not say that Save helps, and waits until the patch changes.
+#[test]
+fn autosave_of_a_patch_that_is_too_large_is_tried_once() {
+    let tmp = TempDir::new("autosave-too-large");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    grow_too_large(&mut app);
+    let dir = keep(&mut app);
+    assert_eq!(
+        app.alerts.status(),
+        "Autosave failed: the patch is too large to save or autosave, because its file would be larger than 64 MB. Your changes are not protected against a crash."
+    );
+    assert!(!dir.join("patch.ron").exists());
+    assert!(!dir.join("patch.audio").exists());
+    let jobs = app.run_files.recovery().unwrap().jobs();
+    app.autosave(Instant::now() + recovery::RETRY * 3);
+    assert_eq!(app.run_files.recovery().unwrap().jobs(), jobs, "not tried again");
+    // Undo makes it small enough.
+    let _ = app.send(Message::Undo);
+    keep(&mut app);
+    assert!(dir.join("patch.ron").is_file());
+    assert_eq!(listing(&dir.join("patch.audio")), ["a-6-audio.1.wav"]);
+    assert!(
+        app.alerts.status().ends_with(recovery::AUTOSAVE_WORKS),
+        "{}",
+        app.alerts.status()
+    );
+    app.run_files.finish();
+}
+
+/// A patch that opens, but would be too large as it is saved, says so when it
+/// opens.
+#[test]
+fn a_patch_too_large_to_save_says_so_at_open() {
+    let tmp = TempDir::new("open-too-large");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    grow_too_large(&mut app);
+    let large = Box::new(app.current_patch());
+    assert!(app.replace(Source::Recovered(large)));
+    let note = app.session.document.load_notes().last().unwrap();
+    assert_eq!(note.level(), loom_patch::LoadLevel::Warning);
+    assert_eq!(
+        note.to_string(),
+        "the patch is too large to save, because its file would be larger than 64 MB. Make it smaller to save your changes."
+    );
+    app.run_files.finish();
+}

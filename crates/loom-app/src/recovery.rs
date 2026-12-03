@@ -14,6 +14,7 @@ use crate::files;
 use crate::undo::History;
 use loom_host_desktop::audio_file;
 use loom_host_desktop::audio_folder::{self, AudioStore, LeftBehind, Purpose, Saved};
+use loom_host_desktop::patch_file::PatchFileError;
 use loom_patch::Patch;
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File, OpenOptions};
@@ -503,7 +504,50 @@ pub enum Job {
 
 /// Does a job in a session folder, and returns what the player should know
 /// of a job that worked. Tests replace it to block or fail.
-pub type Perform = Box<dyn FnMut(&Path, &Job) -> Result<Vec<String>, String> + Send>;
+pub type Perform = Box<dyn FnMut(&Path, &Job) -> Result<Vec<String>, Failure> + Send>;
+
+/// Why a job failed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Failure {
+    /// The patch makes a file that is too large to open again. To try again
+    /// with the same patch does the same.
+    TooLarge,
+    /// Anything else, which a later try may not meet.
+    Other(String),
+}
+
+impl Failure {
+    /// What to say of it, once.
+    fn said(&self) -> String {
+        match self {
+            // Save refuses the patch too, so it is no way out.
+            Self::TooLarge => "Autosave failed: the patch is too large to save or autosave, because its file would be larger than 64 MB. Your changes are not protected against a crash.".to_string(),
+            Self::Other(error) => format!(
+                "Autosave failed: {error}. Your changes are not protected against a crash. Save to keep them."
+            ),
+        }
+    }
+
+    /// Whether `other` is said in the same way, whatever its error is.
+    fn is_like(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+    }
+}
+
+impl From<io::Error> for Failure {
+    fn from(error: io::Error) -> Self {
+        Self::Other(error.to_string())
+    }
+}
+
+impl From<PatchFileError> for Failure {
+    fn from(error: PatchFileError) -> Self {
+        match error {
+            PatchFileError::TooLargeToSave => Self::TooLarge,
+            error => Self::Other(error.to_string()),
+        }
+    }
+}
 
 /// What does a session's jobs. It knows which audio it has written, so audio
 /// is written once however often the patch is.
@@ -513,7 +557,7 @@ fn writer() -> Perform {
 }
 
 /// Does one job.
-fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>, String> {
+fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>, Failure> {
     match job {
         Job::Write(patch, info) => {
             // A copy for another file goes first, so a crash between the
@@ -523,24 +567,23 @@ fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>,
                 .ok()
                 .and_then(|text| ron::from_str::<Info>(&text).ok());
             if old.is_none_or(|old| old.file != info.file) {
-                remove_texts(dir).map_err(|e| e.to_string())?;
+                remove_texts(dir)?;
             }
+            crate::patch_file::check_size(patch)?;
             let target = dir.join(PATCH);
-            let saved = store
-                .save((**patch).clone(), &target, Purpose::Recovery, |patch| {
-                    crate::patch_file::save_recovery(patch, &target)
-                })
-                .map_err(|e| e.to_string())?;
+            let saved = store.save((**patch).clone(), &target, Purpose::Recovery, |patch| {
+                crate::patch_file::save_recovery(patch, &target)
+            })?;
             let complete = saved.unwritten.is_empty() && saved.left_behind.is_empty();
             let info = Info {
                 complete,
                 ..info.clone()
             };
-            write_info(dir, &info)?;
+            write_info(dir, &info).map_err(Failure::Other)?;
             Ok(missing_audio(&saved))
         }
-        Job::Delete => remove_texts(dir).map(|()| Vec::new()).map_err(|e| e.to_string()),
-        Job::Clear => remove_copy(dir).map(|()| Vec::new()).map_err(|e| e.to_string()),
+        Job::Delete => Ok(remove_texts(dir).map(|()| Vec::new())?),
+        Job::Clear => Ok(remove_copy(dir).map(|()| Vec::new())?),
     }
 }
 
@@ -574,7 +617,7 @@ struct WriterState {
     job: Option<(u64, Job)>,
     busy: bool,
     stop: bool,
-    done: Vec<(u64, Result<Vec<String>, String>)>,
+    done: Vec<(u64, Result<Vec<String>, Failure>)>,
     /// Set at clean exit: the session's lock, closed by the thread before
     /// it deletes the folder.
     finish: Option<File>,
@@ -657,7 +700,7 @@ impl Writer {
         self.next
     }
 
-    fn take_done(&self) -> Vec<(u64, Result<Vec<String>, String>)> {
+    fn take_done(&self) -> Vec<(u64, Result<Vec<String>, Failure>)> {
         std::mem::take(&mut self.shared.lock().done)
     }
 
@@ -714,6 +757,8 @@ pub struct Schedule {
     sending: Option<(u64, Option<Patch>)>,
     /// After a failure, no attempt before this time.
     retry_at: Option<Instant>,
+    /// The patch that was too large to write: not tried again as it is.
+    refused: Option<Patch>,
     /// Write at the next tick, without the quiet time.
     write_now: bool,
 }
@@ -726,7 +771,10 @@ impl Schedule {
             self.last_change = Some(now);
             self.seen = Some(target.clone().map(Patch::let_go_of_audio));
         }
-        if !self.unknown && target == self.on_disk {
+        if self.is_refused(target.as_ref()) {
+            self.write_now = false;
+        }
+        if (!self.unknown && target == self.on_disk) || self.is_refused(target.as_ref()) {
             self.first_unwritten = None;
             return None;
         }
@@ -764,8 +812,13 @@ impl Schedule {
         self.sending = Some((id, target.map(Patch::let_go_of_audio)));
     }
 
+    /// Whether `target` is the patch that was too large to write.
+    fn is_refused(&self, target: Option<&Patch>) -> bool {
+        self.refused.is_some() && self.refused.as_ref() == target
+    }
+
     /// Notes the writer's report on a job.
-    pub fn done(&mut self, id: u64, ok: bool, now: Instant) {
+    pub fn done(&mut self, id: u64, result: Result<(), &Failure>, now: Instant) {
         let Some((sent, target)) = self.sending.take() else {
             return;
         };
@@ -774,20 +827,35 @@ impl Schedule {
             self.sending = Some((sent, target));
             return;
         }
-        if ok {
-            self.on_disk = target;
-            self.unknown = false;
-            self.retry_at = None;
-        } else {
-            self.unknown = true;
-            self.retry_at = Some(now + RETRY);
+        match result {
+            Ok(()) => {
+                self.on_disk = target;
+                self.unknown = false;
+                self.retry_at = None;
+                self.refused = None;
+            }
+            Err(Failure::TooLarge) => {
+                self.unknown = true;
+                self.retry_at = None;
+                self.refused = target;
+            }
+            Err(Failure::Other(_)) => {
+                self.unknown = true;
+                self.retry_at = Some(now + RETRY);
+            }
         }
     }
 
-    /// True when the folder holds what the last tick asked for and no job
-    /// is under way: nothing is due until the target changes.
+    /// True when the folder holds what the last tick asked for, or cannot, and
+    /// no job is under way: nothing is due until the target changes.
     pub fn settled(&self) -> bool {
-        self.sending.is_none() && !self.write_now && !self.unknown && self.seen.as_ref() == Some(&self.on_disk)
+        let on_disk = !self.unknown && self.seen.as_ref() == Some(&self.on_disk);
+        self.sending.is_none() && !self.write_now && (on_disk || self.stopped())
+    }
+
+    /// True when the last tick asked for a patch that was too large to write.
+    fn stopped(&self) -> bool {
+        self.is_refused(self.seen.as_ref().and_then(Option::as_ref))
     }
 
     /// Writes at the next tick, without waiting for quiet.
@@ -804,8 +872,8 @@ pub struct Session {
     lock: Option<File>,
     writer: Writer,
     schedule: Schedule,
-    /// True from a failed write until one succeeds.
-    failing: bool,
+    /// What was said of a failed write, from then until one succeeds.
+    failing: Option<Failure>,
     /// The orphan a restore came from. Deleted once this session's own
     /// copy is on disk and the patch no longer needs a file in it.
     restored_from: Option<Orphan>,
@@ -836,7 +904,7 @@ impl Session {
             dir,
             lock: Some(lock),
             schedule: Schedule::default(),
-            failing: false,
+            failing: None,
             restored_from: None,
             copied: false,
             adopted_after: 0,
@@ -846,6 +914,12 @@ impl Session {
             keep_orphan: false,
             said: Vec::new(),
         })
+    }
+
+    /// How many jobs the writer was sent.
+    #[cfg(test)]
+    pub fn jobs(&self) -> u64 {
+        self.writer.next
     }
 
     /// The session folder.
@@ -903,7 +977,7 @@ impl Session {
     pub fn tick(&mut self, now: Instant, target: Option<Patch>, info: impl FnOnce(&mut Patch) -> Info) -> Vec<Report> {
         let mut reports = Vec::new();
         for (id, result) in self.writer.take_done() {
-            self.schedule.done(id, result.is_ok(), now);
+            self.schedule.done(id, result.as_ref().map(|_| ()), now);
             if self.clearing.is_some_and(|clearing| id >= clearing) {
                 self.clearing = None;
                 // A copy that lacks audio deleted none.
@@ -911,8 +985,7 @@ impl Session {
             }
             match result {
                 Ok(lines) => {
-                    if self.failing {
-                        self.failing = false;
+                    if self.failing.take().is_some() {
                         reports.push(Report::Works);
                     }
                     let new = lines.iter().filter(|line| !self.said.contains(line));
@@ -921,11 +994,9 @@ impl Session {
                     self.said = lines;
                 }
                 Err(e) => {
-                    if !self.failing {
-                        self.failing = true;
-                        reports.push(Report::Failed(format!(
-                            "Autosave failed: {e}. Your changes are not protected against a crash. Save to keep them."
-                        )));
+                    if !self.failing.as_ref().is_some_and(|said| said.is_like(&e)) {
+                        reports.push(Report::Failed(e.said()));
+                        self.failing = Some(e);
                     }
                 }
             }
@@ -968,7 +1039,7 @@ impl Session {
     pub fn settled(&self) -> bool {
         // Beside a copy that lacks audio, the earlier audio waits for the
         // next job: to try again at every tick would do the same.
-        self.schedule.settled() && (!self.clear || self.schedule.on_disk.is_some())
+        self.schedule.settled() && (!self.clear || self.schedule.on_disk.is_some() || self.schedule.stopped())
     }
 
     /// Clean exit: the writer finishes its job in progress and deletes the

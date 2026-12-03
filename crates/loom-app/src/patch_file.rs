@@ -1,7 +1,7 @@
 //! Writing patch files on disk. Reading is shared with the CLI.
 
 use loom_host_desktop::durable;
-use loom_host_desktop::patch_file::MAX_PATCH_BYTES;
+use loom_host_desktop::patch_file::is_too_large;
 pub use loom_host_desktop::patch_file::{FolderLibrary, PatchFileError, load};
 use loom_patch::Patch;
 use std::path::Path;
@@ -27,14 +27,25 @@ pub fn save_recovery(patch: &Patch, path: &Path) -> Result<(), PatchFileError> {
     write(patch, path, false)
 }
 
+/// Refuses a patch that is too large to save. Called before its audio is
+/// written, so that a save that cannot work writes and deletes nothing.
+///
+/// # Errors
+///
+/// When the patch is too large, or cannot be written as text.
+pub fn check_size(patch: &Patch) -> Result<(), PatchFileError> {
+    if is_too_large(&patch.to_ron()?) {
+        return Err(PatchFileError::TooLargeToSave);
+    }
+    Ok(())
+}
+
 /// Writes a patch file, and waits until it is on the disk when `durable`.
 fn write(patch: &Patch, path: &Path, durable: bool) -> Result<(), PatchFileError> {
     use std::io::Write;
     let text = patch.to_ron()?;
-    if text.len() as u64 > MAX_PATCH_BYTES {
-        return Err(PatchFileError::TooLarge {
-            path: path.display().to_string(),
-        });
+    if is_too_large(&text) {
+        return Err(PatchFileError::TooLargeToSave);
     }
     // Write through a symlink to its target, as a plain write would. A
     // rename over the link would replace the link itself.
