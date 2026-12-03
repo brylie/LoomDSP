@@ -294,6 +294,9 @@ pub struct LabelShown {
     pub bounds: Rect,
     /// The widget it is read before, by index.
     pub before: usize,
+    /// How many of the panel's frames are read before it.
+    #[serde(skip)]
+    pub frames_before: usize,
     /// The frame it is inside, by index.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frame: Option<usize>,
@@ -914,6 +917,7 @@ impl App {
                                 text: label.text.clone(),
                                 bounds: m.label_bounds(index)?.into(),
                                 before: label.before,
+                                frames_before: label.frames_before,
                                 frame: label.frame,
                             })
                         })

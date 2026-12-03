@@ -128,6 +128,7 @@ fn empty_surface() -> PanelView {
             width: LEAST.0,
             text: NOTHING_EXPOSED.to_string(),
             before: 0,
+            frames_before: 0,
             frame: None,
         }],
         ..PanelView::default()
@@ -159,13 +160,14 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
         .labels
         .iter()
         .zip(reading.labels)
-        .map(|(label, (before, frame))| LabelView {
+        .map(|(label, place)| LabelView {
             x: unit(label.at.0),
             y: unit(label.at.1),
             width: label.size().0,
             text: label.text.clone(),
-            before,
-            frame,
+            before: place.before,
+            frames_before: place.frames_before,
+            frame: place.frame,
         })
         .collect();
     let frames = panel

@@ -251,16 +251,17 @@ impl<'a> Designed<'a> {
         if *count == 1 { id } else { id.with(*count) }
     }
 
-    /// Adds what is read before widget `index`: the labels left over from
-    /// the part before, then each group that starts here with its labels.
+    /// Adds what is read before widget `index`, in reading order: each group
+    /// that starts here with its labels, and the labels between them.
     fn add_before(&mut self, index: usize, nodes: &mut CustomNodes, window: &dyn Fn(WorldRect) -> Rect) {
         let tile = self.tile;
         let starts = |frame: usize| tile.frames[frame].widgets.0 == index;
         let labels = || tile.labels.iter().filter(|label| label.before == index);
-        for label in labels().filter(|label| !label.frame.is_some_and(starts)) {
-            self.add_label(label, nodes, window);
-        }
+        let mut loose = labels().filter(|label| !label.frame.is_some_and(starts)).peekable();
         for (at, frame) in tile.frames.iter().enumerate().filter(|(at, _)| starts(*at)) {
+            while let Some(label) = loose.next_if(|label| label.frames_before <= at) {
+                self.add_label(label, nodes, window);
+            }
             if !frame.title.trim().is_empty() {
                 let id = self.id("frame", &frame.title);
                 let group = Access::new(Role::Group, frame.title.clone());
@@ -270,6 +271,9 @@ impl<'a> Designed<'a> {
             for label in labels().filter(|label| label.frame == Some(at)) {
                 self.add_label(label, nodes, window);
             }
+        }
+        for label in loose {
+            self.add_label(label, nodes, window);
         }
     }
 

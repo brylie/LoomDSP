@@ -431,6 +431,7 @@ fn a_designed_panels_labels_and_titles_have_their_room() {
         width,
         text: text.into(),
         before: 0,
+        frames_before: 0,
         frame: None,
     };
     let frame = |title: &str, y| crate::scene::FrameView {

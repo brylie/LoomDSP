@@ -884,3 +884,35 @@ fn focus_and_a_screen_reader_follow_the_panel() {
     let held: Vec<_> = group.children().iter().filter_map(|node| node.name()).collect();
     assert_eq!(held, ["Cutoff", "Res"]);
 }
+
+/// A screen reader meets an empty group and the labels around it in reading
+/// order, with no widget between them.
+#[test]
+fn a_label_below_an_empty_group_is_read_after_it() {
+    let text = designed()
+        .replace("at: (8, 4), text: \"Mix\"", "at: (8, 7), text: \"Below\"")
+        .replace("labels: [", "labels: [Label(at: (8, 3), text: \"Above\"), ")
+        .replace(
+            "frames: [",
+            "frames: [Frame(at: (8, 4), size: (6, 2), title: Some(\"Empty\")), ",
+        );
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&text));
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    let tile = tree.node_by_id(&crate::a11y::tree::tile_id(1));
+    let parts: Vec<String> = tile
+        .children()
+        .iter()
+        .filter_map(|node| Some(node.ui_id()?.to_string()))
+        .filter(|id| id.contains("/frame/") || id.contains("/label/"))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            "canvas/1/frame/Filter",
+            "canvas/1/label/Above",
+            "canvas/1/frame/Empty",
+            "canvas/1/label/Below"
+        ]
+    );
+}

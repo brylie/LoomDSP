@@ -96,6 +96,35 @@ fn a_label_is_read_where_it_stands() {
     let texts: Vec<&str> = panel.labels.iter().map(|l| l.text.as_str()).collect();
     assert_eq!(texts, ["Top", "In", "End"]);
     let reading = panel.reading(&items);
-    assert_eq!(reading.labels, [(0, None), (1, Some(0)), (2, None)]);
+    let places: Vec<_> = (reading.labels.iter())
+        .map(|label| (label.before, label.frames_before, label.frame))
+        .collect();
+    assert_eq!(places, [(0, 0, None), (1, 0, Some(0)), (2, 1, None)]);
     assert_eq!(reading.frames, vec![0..1; 1]);
+}
+
+/// A label above or below a frame with no widgets is read before it or after
+/// it, though no widget is between them.
+#[test]
+fn a_label_is_read_around_an_empty_frame() {
+    let (panel, items) = settled(
+        &["a"],
+        r#"Panel(size: (12, 20), widgets: [
+            Widget(kind: Knob, at: (0, 16), bind: "a"),
+        ], labels: [
+            Label(at: (0, 0), text: "Above"),
+            Label(at: (1, 6), text: "Inside"),
+            Label(at: (0, 10), text: "Between"),
+            Label(at: (0, 15), text: "Below"),
+        ], frames: [
+            Frame(at: (0, 2), size: (6, 6), title: Some("First")),
+            Frame(at: (0, 12), size: (6, 2), title: Some("Second")),
+        ])"#,
+    );
+    let reading = panel.reading(&items);
+    assert_eq!(reading.frames, [0..0, 0..0]);
+    let places: Vec<_> = (reading.labels.iter())
+        .map(|label| (label.before, label.frames_before))
+        .collect();
+    assert_eq!(places, [(0, 0), (0, 0), (0, 1), (0, 2)]);
 }

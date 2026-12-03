@@ -1060,6 +1060,7 @@ fn a_designed_panel_does_not_grow() {
             width: 3,
             text: "Mix".into(),
             before: 1,
+            frames_before: 1,
             frame: None,
         }],
         frames: vec![FrameView {

@@ -479,6 +479,8 @@ pub struct LabelView {
     pub text: String,
     /// The widget it is read before, by index, or past the last widget.
     pub before: usize,
+    /// How many of the panel's frames are read before it.
+    pub frames_before: usize,
     /// The frame it is inside, by index.
     pub frame: Option<usize>,
 }

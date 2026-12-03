@@ -21,9 +21,21 @@ pub struct Reading {
     pub widgets: Vec<Area>,
     /// The widgets each frame holds.
     pub frames: Vec<Range<usize>>,
-    /// For each label, the widget it is read before, and the frame it is
-    /// inside.
-    pub labels: Vec<(usize, Option<usize>)>,
+    /// Where each label is read.
+    pub labels: Vec<LabelPlace>,
+}
+
+/// Where a label is read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LabelPlace {
+    /// The widget it is read before.
+    pub before: usize,
+    /// How many frames are read before it, without the one it is inside: a
+    /// frame with no widgets is before it or after it, beside the same
+    /// widget.
+    pub frames_before: usize,
+    /// The frame it is inside.
+    pub frame: Option<usize>,
 }
 
 impl DesignedPanel {
@@ -85,7 +97,13 @@ impl DesignedPanel {
             .iter()
             .map(|label| {
                 let area = label.area();
-                (before(self.place(&area)), self.frame_of(&area))
+                let place = self.place(&area);
+                let frames: Vec<usize> = (0..self.frames.len()).collect();
+                LabelPlace {
+                    before: before(place),
+                    frames_before: frames.partition_point(|frame| self.frame_place(*frame) < place.0),
+                    frame: self.frame_of(&area),
+                }
             })
             .collect();
         Reading {
