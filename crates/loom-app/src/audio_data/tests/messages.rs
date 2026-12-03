@@ -126,3 +126,29 @@ fn a_copy_without_audio_is_a_warning() {
     assert_eq!(ui.app().alerts.status(), "Duplicated Test Data");
     assert_eq!(ui.app().alerts.severity(), Severity::Normal);
 }
+
+/// With several files picked, what is said of one stays while the next ones
+/// load, so a failure is not missed.
+#[test]
+fn a_failed_load_is_said_beside_the_next() {
+    let dir = TempDir::new("audio-in-a-row");
+    let (mut app, module) = app_with_module();
+    let bad = dir.join("bad.wav");
+    std::fs::write(&bad, "no audio").unwrap();
+    let mut jobs = start_load(&mut app, module, 0, &bad);
+    jobs.extend(start_load(&mut app, module, 0, &kick(&dir)));
+    let waits = start_load(&mut app, module, 1, &kick(&dir));
+    assert!(waits.is_empty(), "one at a time");
+    run(&mut app, jobs);
+    let failed = "Could not load bad.wav: it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float";
+    let status = app.alerts.status().to_string();
+    assert!(status.starts_with(&format!("{failed}. Loaded kick.wav")), "{status}");
+    assert_eq!(app.alerts.severity(), Severity::Warning);
+    // The next one on its own has the line to itself.
+    load(&mut app, module, 1, &kick(&dir));
+    assert!(
+        app.alerts.status().starts_with("Loaded kick.wav"),
+        "{}",
+        app.alerts.status()
+    );
+}

@@ -132,6 +132,9 @@ pub(crate) struct Audio {
     job: Option<Job>,
     /// Files the player picked, waiting for their turn.
     chosen: Vec<Chosen>,
+    /// Whether the result of one of them was said while others wait: what
+    /// comes next is said after it.
+    in_a_row: bool,
     /// A result that cannot be put in yet.
     arrived: Option<Box<Arrived>>,
     /// The engine's count of drained commands when its queue had no room for
@@ -254,7 +257,8 @@ impl Audio {
                 let name = file.file.rsplit('/').next().unwrap_or_default();
                 let text = match self.failure(file, limits) {
                     Some(failure) if failure.error.does_not_fit() => format!("Not loaded: {name}"),
-                    Some(_) => format!("Missing: {name}"),
+                    Some(failure) if failure.error.is_missing() => format!("Missing: {name}"),
+                    Some(_) => format!("Could not read: {name}"),
                     None => "Loading".to_string(),
                 };
                 (text, false)
@@ -379,7 +383,12 @@ impl App {
         match self.session.controller.graph().node(module) {
             Some(node) if index < node.descriptor.data.len() => {
                 let chosen = chosen(node.descriptor);
-                self.alerts.announce(format!("Loading {}", chosen.name()));
+                let text = format!("Loading {}", chosen.name());
+                if self.session.audio.in_a_row {
+                    self.alerts.announce_after(&text);
+                } else {
+                    self.alerts.announce(text);
+                }
                 self.session.audio.chosen.push(chosen);
             }
             _ => self.say_module_gone(&path),
@@ -388,8 +397,21 @@ impl App {
 
     /// Says that a file was not loaded, because its module is gone.
     fn say_module_gone(&mut self, path: &Path) {
-        self.alerts
-            .warn(format!("{} was not loaded: its module was deleted", shown_name(path)));
+        let text = format!("{} was not loaded: its module was deleted", shown_name(path));
+        self.say_chosen(&text, true);
+    }
+
+    /// Says what became of a file the player picked. What was said of the one
+    /// before stays in front, so a failure is not missed.
+    fn say_chosen(&mut self, text: &str, warning: bool) {
+        let audio = &mut self.session.audio;
+        let in_a_row = std::mem::replace(&mut audio.in_a_row, !audio.chosen.is_empty());
+        match (warning, in_a_row) {
+            (true, true) => self.alerts.warn_after(text),
+            (true, false) => self.alerts.warn(text),
+            (false, true) => self.alerts.announce_after(text),
+            (false, false) => self.alerts.announce(text),
+        }
     }
 
     /// True when the audio that waits for room in the command queue can try
@@ -673,7 +695,7 @@ impl App {
         let loaded = match result.as_ref().map_err(|error| *error).and_then(fits) {
             Ok(loaded) => loaded,
             Err(error) => {
-                self.alerts.warn(format!("Could not load {file}: {error}"));
+                self.say_chosen(&format!("Could not load {file}: {error}"), true);
                 return Ok(());
             }
         };
@@ -698,11 +720,7 @@ impl App {
         let is_changed = !changed.is_empty();
         parts.extend(changed);
         let text = format!("Loaded {file} into {module}: {}", parts.join(", "));
-        if is_changed {
-            self.alerts.warn(text);
-        } else {
-            self.alerts.announce(text);
-        }
+        self.say_chosen(&text, is_changed);
         Ok(())
     }
 

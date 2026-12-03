@@ -531,7 +531,8 @@ fn a_job_that_panics_does_not_stop_later_ones() {
     assert!(buffer(&app, module, 0).is_some());
 }
 
-/// A file that is there and cannot be read is copied as it is by Save As.
+/// A file that is there and cannot be read is copied as it is by Save As, and
+/// its row says that it could not be read.
 #[test]
 fn a_file_that_cannot_be_read_goes_along_as_it_is() {
     let dir = TempDir::new("audio-unreadable");
@@ -543,6 +544,9 @@ fn a_file_that_cannot_be_read_goes_along_as_it_is() {
     assert!(app.write_to(dir.join("Other.ron")));
     let copy = std::fs::read_to_string(dir.join("Other.audio/a-6-audio.1.wav")).unwrap();
     assert_eq!(copy, "from a later version");
+    // The file is there, so the row does not call it missing.
+    let row = ("Could not read: a-6-audio.1.wav".to_string(), false);
+    assert_eq!(rows(&mut app, ModuleId(6))[0], row);
 }
 
 /// A deleted module's audio goes from the folder at the next save, and an
