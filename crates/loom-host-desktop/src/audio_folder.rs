@@ -25,7 +25,7 @@ use encoded::Holder;
 pub(crate) use encoded::encode;
 pub use encoded::{Encoded, EncodedAudio};
 mod work;
-use work::{Copied, Cut, Folder, Made, Task, Temp, Unread};
+use work::{Copied, Cut, Folder, Made, Planned, Task, Temp, Unread};
 pub use work::{Ready, Work, WorkError};
 
 /// Largest file copied as it is, because it could not be read as audio.
@@ -183,7 +183,7 @@ struct Saving<'a> {
     ready: Ready,
     /// Set to find out what there is to make, and to write nothing: the files
     /// that are not made yet.
-    plan: Option<Vec<Task>>,
+    plan: Option<Planned>,
     report: Saved,
 }
 
@@ -418,7 +418,7 @@ impl AudioStore {
     /// besides what is `ready`. Reads and writes no audio.
     pub fn plan(&mut self, mut patch: Patch, target: &Path, ready: Ready) -> Plan {
         let mut saving = self.saving(target, Purpose::Save, ready);
-        saving.plan = Some(Vec::new());
+        saving.plan = Some(Planned::default());
         // Nothing is written, so nothing fails.
         let _ = saving.place_all(&mut patch);
         let Saving {
@@ -430,7 +430,9 @@ impl AudioStore {
             ..
         } = saving;
         match plan {
-            Some(tasks) if !tasks.is_empty() => Plan::Work(Work::new(folder, own, store.encoded.clone(), tasks, ready)),
+            Some(planned) if !planned.tasks.is_empty() => {
+                Plan::Work(Work::new(folder, own, store.encoded.clone(), planned, ready))
+            }
             _ => Plan::Ready(ready),
         }
     }
@@ -503,6 +505,7 @@ impl AudioStore {
                 if saving.report.left_behind.is_empty() && all_written && saving.store.unchecked.is_none() {
                     saving.clean_up(&folder_of(target), &mut patch);
                 }
+                saving.folder.settle(&mut saving.ready);
                 Ok(saving.report)
             }
             Err(error) => {
@@ -656,9 +659,23 @@ impl Saving<'_> {
         if self.ready.has_audio(&middle, source) {
             return;
         }
+        // Its load ended during the work: the copy of its file may do.
+        let holders = self.store.encoded.files(source);
+        let known = self.store.files.get(&Arc::as_ptr(source).addr());
+        let known = known.map(|(_, files)| files.as_slice()).unwrap_or_default();
+        let from = known
+            .iter()
+            .map(|file| &file.path)
+            .chain(holders.iter().map(|file| &file.path));
+        let from = from.collect();
+        let was_copied = self.ready.copy_as_audio(&middle, &from, source, &holders);
+        if self.ready.has_audio(&middle, source) {
+            return;
+        }
         let holders = self.holders_in_place(place, source);
-        if let Some(tasks) = &mut self.plan {
-            tasks.push(Task::Audio {
+        if let Some(planned) = &mut self.plan {
+            planned.counts |= !was_copied;
+            planned.tasks.push(Task::Audio {
                 place: middle,
                 source: Arc::clone(source),
                 holders,
@@ -829,9 +846,10 @@ impl Saving<'_> {
             path,
             nameable,
         };
-        if let Some(tasks) = &mut self.plan {
+        if let Some(planned) = &mut self.plan {
             if !self.ready.has_copy(&middle, &unread.path) {
-                tasks.push(Task::Copy { place: middle, unread });
+                planned.counts = true;
+                planned.tasks.push(Task::Copy { place: middle, unread });
             }
             return Ok(true);
         }
@@ -847,9 +865,9 @@ impl Saving<'_> {
                 self.leave_behind(path, file, reason);
                 Ok(false)
             }
-            Copied::New(temp, size) => match self.name_file(place, temp) {
+            Copied::New(temp, digest) => match self.name_file(place, temp) {
                 Ok((reference, written)) => {
-                    self.copied_bytes += size;
+                    self.copied_bytes += digest.size();
                     self.store.copies.entry(path).or_default().push(written);
                     entry.set_file(&reference);
                     Ok(true)
@@ -927,10 +945,6 @@ impl Saving<'_> {
         for path in &self.wrote {
             self.store.owned.remove(path);
             let _ = std::fs::remove_file(path);
-        }
-        if self.folder.was_made() {
-            // Goes only when it is empty.
-            let _ = std::fs::remove_dir(self.folder.path());
         }
     }
 

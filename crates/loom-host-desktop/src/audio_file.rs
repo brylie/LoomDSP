@@ -28,7 +28,7 @@ pub use check::{AudioCheck, WholeAudio};
 use decode::{Facts, Formats, Reader, Stoppable};
 pub use digest::Digest;
 use digest::Digesting;
-pub(crate) use digest::{CopyError, copy_same};
+pub(crate) use digest::{CopyError, Summing, copy_same};
 
 /// Most audio one patch holds, in seconds.
 pub const MAX_SECONDS: f64 = 30.0 * 60.0;

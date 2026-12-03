@@ -287,3 +287,115 @@ fn a_store_learns_files_and_owns_none() {
         ["a-6-audio.1.flac", "a-6-audio.2.flac"]
     );
 }
+
+/// Audio whose load ends during the work of a Save As is the copy that was made of
+/// its file, when that has the same bytes. Nothing is written again.
+#[test]
+fn a_copy_is_used_once_its_audio_is_loaded() {
+    let (dir, path) = home("Song.ron");
+    let copy = dir.path().join("Copy.ron");
+    let mut store = AudioStore::default();
+    let (_, _, bytes) = opened_song(&mut store, &path, &[256, -512, 1024]);
+    let ready = work(&mut store, &load(&path).unwrap(), &copy, Ready::default()).run(&never);
+    let loaded = open_in(&mut store, &path);
+    let Plan::Ready(ready) = store.plan(loaded.clone(), &copy, ready.unwrap()) else {
+        panic!("made twice")
+    };
+    store.save_ready(loaded, &copy, ready, write(&copy)).unwrap();
+    let folder = dir.path().join("Copy.audio");
+    assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
+    assert_eq!(fs::read(folder.join("a-6-audio.1.flac")).unwrap(), bytes);
+}
+
+/// When the copy has other bytes, the audio is made, and that round does not count.
+/// It is let off once for each file.
+#[test]
+fn a_round_for_a_named_file_does_not_count() {
+    let (dir, path) = home("Song.ron");
+    let copy = dir.path().join("Copy.ron");
+    let mut store = AudioStore::default();
+    let (_, file, _) = opened_song(&mut store, &path, &[256, -512, 1024]);
+    let first = work(&mut store, &load(&path).unwrap(), &copy, Ready::default());
+    assert!(first.counts());
+    let ready = first.run(&never).unwrap();
+    odd_file(&file, &[256, -512, 2048]);
+    let loaded = open_in(&mut store, &path);
+    let next = work(&mut store, &loaded, &copy, ready);
+    assert!(!next.counts());
+    assert!(names(&dir.path().join("Copy.audio")).is_empty(), "the copy went");
+    let ready = next.run(&never).unwrap();
+    // Another load of the same file is a change.
+    odd_file(&file, &[256, -512, 4096]);
+    let loaded = open_in(&mut store, &path);
+    let next = work(&mut store, &loaded, &copy, ready);
+    assert!(next.counts());
+}
+
+/// Work that panics in its first file leaves no folder.
+#[test]
+fn work_that_panics_leaves_no_folder() {
+    let (dir, path) = home("Song.ron");
+    let audio = audio(0.1);
+    let bytes = Arc::new(encode(audio.source(), &never).unwrap());
+    for (asks, made) in [(1, false), (3, true)] {
+        let mut store = AudioStore::default();
+        store.encoded.put(audio.source(), Arc::clone(&bytes));
+        let work = work(&mut store, &song(&audio), &path, Ready::default());
+        let asked = Cell::new(0);
+        let folder = dir.path().join("Song.audio");
+        let panics = || {
+            asked.set(asked.get() + 1);
+            if asked.get() == asks {
+                assert_eq!(folder.exists(), made);
+                panic!("a bug")
+            }
+            false
+        };
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.run(&panics)));
+        assert!(caught.is_err());
+        assert!(!folder.exists());
+    }
+}
+
+/// A folder that a stopped save made goes with the save that came after it, when that
+/// is stopped too. One that was written keeps it.
+#[test]
+fn a_folder_goes_with_the_last_save_that_stops() {
+    for written in [false, true] {
+        let (dir, path) = home("Song.ron");
+        let folder = dir.path().join("Song.audio");
+        let mut store = AudioStore::default();
+        let song = song(&audio(0.1));
+        let first = work(&mut store, &song, &path, Ready::default()).run(&never).unwrap();
+        let second = work(&mut store, &song, &path, Ready::default()).run(&never).unwrap();
+        drop(first);
+        assert!(folder.exists());
+        if written {
+            store.save_ready(song, &path, second, write(&path)).unwrap();
+        } else {
+            drop(second);
+        }
+        assert_eq!(folder.exists(), written);
+        if written {
+            // Of a save that was written: it is the player's now.
+            fs::remove_file(folder.join("a-6-audio.1.flac")).unwrap();
+            let next = self::song(&audio(0.2));
+            drop(work(&mut store, &next, &path, Ready::default()).run(&never));
+            assert!(folder.exists());
+        }
+    }
+}
+
+/// A folder that a stopped save deletes between the look at it and the first file is
+/// made again.
+#[test]
+fn a_folder_that_goes_is_made_again() {
+    let (dir, _) = home("Song.ron");
+    let path = dir.path().join("Song.audio");
+    let folder = Folder::new(path.clone(), false).vanishing();
+    let temp = folder.temp(|file| file.write_all(b"audio")).unwrap();
+    assert_eq!(fs::read(temp.path()).unwrap(), b"audio");
+    drop(temp);
+    drop(folder);
+    assert!(!path.exists());
+}

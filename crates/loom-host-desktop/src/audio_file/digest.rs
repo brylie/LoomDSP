@@ -28,17 +28,37 @@ pub struct Digest {
 impl Digest {
     /// Of `bytes`.
     pub(crate) fn of(bytes: &[u8]) -> Self {
-        let mut md5 = Md5::default();
-        md5.update(bytes);
-        Self {
-            md5: md5.finish(),
-            size: bytes.len() as u64,
-        }
+        let mut sum = Summing::default();
+        sum.update(bytes);
+        sum.finish()
     }
 
     /// How many bytes the file has.
     pub(crate) fn size(&self) -> u64 {
         self.size
+    }
+}
+
+/// A [`Digest`] while the bytes go by.
+#[derive(Debug, Default)]
+pub(crate) struct Summing {
+    md5: Md5,
+    size: u64,
+}
+
+impl Summing {
+    /// Takes the next bytes.
+    pub(crate) fn update(&mut self, bytes: &[u8]) {
+        self.md5.update(bytes);
+        self.size += bytes.len() as u64;
+    }
+
+    /// The digest of all of them.
+    pub(crate) fn finish(self) -> Digest {
+        Digest {
+            md5: self.md5.finish(),
+            size: self.size,
+        }
     }
 }
 
@@ -62,8 +82,7 @@ pub(crate) fn copy_same(
     digest: &Digest,
     stop: &dyn Fn() -> bool,
 ) -> Result<(), CopyError> {
-    let mut md5 = Md5::default();
-    let mut size = 0;
+    let mut sum = Summing::default();
     let mut from = from.take(digest.size.saturating_add(1));
     let mut chunk = vec![0; CHUNK];
     loop {
@@ -76,15 +95,10 @@ pub(crate) fn copy_same(
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
             Err(_) => return Err(CopyError::Changed),
         };
-        md5.update(&chunk[..count]);
-        size += count as u64;
+        sum.update(&chunk[..count]);
         to.write_all(&chunk[..count]).map_err(CopyError::Write)?;
     }
-    let found = Digest {
-        md5: md5.finish(),
-        size,
-    };
-    if found == *digest {
+    if sum.finish() == *digest {
         Ok(())
     } else {
         Err(CopyError::Changed)

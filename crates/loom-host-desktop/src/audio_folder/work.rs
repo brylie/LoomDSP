@@ -8,17 +8,17 @@
 
 use super::encoded::{EncodedAudio, Holder, encode};
 use super::{AudioProblem, LeftReason, create_new, open_held};
-use crate::audio_file::{CopyError, Digest, LoadError, Stamp, check_folder, copy_same, open_named};
+use crate::audio_file::{CopyError, Digest, LoadError, Stamp, Summing, check_folder, copy_same, open_named};
 use crate::durable;
 use crate::patch_file::PatchFileError;
 use loom_core::Samples;
-use std::cell::Cell;
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// Bytes written at once. A stop is asked for between two of these.
 const BLOCK: usize = 1 << 16;
@@ -56,17 +56,50 @@ impl Drop for Temp {
     }
 }
 
+/// The folders that saves made and that no save has finished with yet.
+static MADE: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// What is in [`MADE`]. A panic elsewhere leaves it whole.
+fn made_folders() -> MutexGuard<'static, BTreeSet<PathBuf>> {
+    MADE.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A folder that was made for a save, or for one that was stopped before it. It is
+/// deleted when this is dropped, unless something is in it.
+#[derive(Debug)]
+pub(super) struct MadeFolder(PathBuf);
+
+impl MadeFolder {
+    /// The folder at `path`, when a save made it and none has finished with it.
+    fn of(path: &Path) -> Option<Self> {
+        made_folders().contains(path).then(|| Self(path.to_path_buf()))
+    }
+}
+
+impl Drop for MadeFolder {
+    fn drop(&mut self) {
+        // One that has something in it stays, and another save that uses it, or
+        // the owner of what is in it, deletes it.
+        if std::fs::remove_dir(&self.0).is_ok() {
+            made_folders().remove(&self.0);
+        }
+    }
+}
+
 /// The audio folder of a patch, where temporary files go.
 #[derive(Debug)]
 pub(super) struct Folder {
     path: PathBuf,
     /// Whether a file has to be on the disk before it counts.
     durable: bool,
-    /// Whether the folder was made here.
-    made: Cell<bool>,
+    /// The folder, when it was made here.
+    made: RefCell<Option<MadeFolder>>,
     /// Makes every new file fail.
     #[cfg(test)]
     fault: Option<AudioProblem>,
+    /// The folder is deleted once, between the look at it and the first file.
+    #[cfg(test)]
+    vanishes: std::cell::Cell<bool>,
 }
 
 impl Folder {
@@ -75,9 +108,11 @@ impl Folder {
         Self {
             path,
             durable,
-            made: Cell::new(false),
+            made: RefCell::default(),
             #[cfg(test)]
             fault: None,
+            #[cfg(test)]
+            vanishes: std::cell::Cell::default(),
         }
     }
 
@@ -88,33 +123,67 @@ impl Folder {
         self
     }
 
+    /// As it is, deleted once at the worst moment.
+    #[cfg(test)]
+    pub(super) fn vanishing(self) -> Self {
+        self.vanishes.set(true);
+        self
+    }
+
     /// Where it is.
     pub(super) fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Whether it was made here.
-    pub(super) fn was_made(&self) -> bool {
-        self.made.get()
-    }
-
     /// Checks the folder, or makes it.
     fn ready(&self) -> Result<(), AudioProblem> {
         match check_folder(&self.path) {
-            Ok(()) => Ok(()),
+            Ok(()) => {}
             Err(error) if error.is_missing() => {
                 std::fs::create_dir(&self.path).map_err(|e| e.kind())?;
-                self.made.set(true);
+                made_folders().insert(self.path.clone());
                 if self.durable
                     && let Some(parent) = self.path.parent()
                 {
                     durable::sync_folder(parent);
                 }
-                Ok(())
             }
-            Err(LoadError::System(kind)) => Err(kind.into()),
-            Err(_) => Err(AudioProblem::NotAFolder),
+            Err(LoadError::System(kind)) => return Err(kind.into()),
+            Err(_) => return Err(AudioProblem::NotAFolder),
         }
+        let mut made = self.made.borrow_mut();
+        if made.is_none() {
+            *made = MadeFolder::of(&self.path);
+        }
+        Ok(())
+    }
+
+    /// A new file under a name that is in nobody's way. A save that was stopped may
+    /// delete the folder just before, and then it is made again.
+    fn create(&self) -> Result<(PathBuf, File), AudioProblem> {
+        let random = std::hash::RandomState::new().build_hasher().finish();
+        let path = self.path.join(format!(".{random:016x}.tmp"));
+        self.ready()?;
+        #[cfg(test)]
+        if self.vanishes.take() {
+            std::fs::remove_dir(&self.path).unwrap();
+        }
+        let file = match create_new(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.ready()?;
+                create_new(&path)
+            }
+            other => other,
+        };
+        Ok((path, file.map_err(|e| e.kind())?))
+    }
+
+    /// The save was written. Of a folder that was made for it, only what has nothing
+    /// in it goes, with what is left of `ready`.
+    pub(super) fn settle(&self, ready: &mut Ready) {
+        drop(std::mem::take(ready));
+        drop(self.made.take());
+        made_folders().remove(&self.path);
     }
 
     /// Writes what `fill` gives to a new file, under a name that is in nobody's
@@ -124,10 +193,7 @@ impl Folder {
         if let Some(fault) = self.fault {
             return Err(fault);
         }
-        self.ready()?;
-        let random = std::hash::RandomState::new().build_hasher().finish();
-        let path = self.path.join(format!(".{random:016x}.tmp"));
-        let mut file = create_new(&path).map_err(|e| e.kind())?;
+        let (path, mut file) = self.create()?;
         // Goes with every error from here on.
         let temp = Temp(path);
         let filled = fill(&mut file).and_then(|()| if self.durable { durable::sync(&file) } else { Ok(()) });
@@ -135,12 +201,6 @@ impl Folder {
         filled.map_err(|e| e.kind())?;
         Ok(temp)
     }
-}
-
-/// Deletes the folder at `path`, which was made for files that go. It stays when
-/// something else is in it.
-fn remove_made(path: &Path) {
-    let _ = std::fs::remove_dir(path);
 }
 
 /// The first file of `holders` that still has all its bytes, though it got another
@@ -236,8 +296,8 @@ pub(super) struct Unread {
 /// What became of an [`Unread`] file.
 #[derive(Debug)]
 pub(super) enum Copied {
-    /// A copy, of so many bytes.
-    New(Temp, u64),
+    /// A copy, and what its bytes are.
+    New(Temp, Digest),
     /// There is no such file.
     Missing,
     /// It stays behind.
@@ -260,6 +320,7 @@ pub(super) fn make_copy(folder: &Folder, unread: &Unread, copied: u64, stop: &dy
     if let Some(reason) = LeftReason::of_size(size, copied).or(unnamed) {
         return Some(Copied::Left(reason));
     }
+    let mut sum = Summing::default();
     let temp = folder.temp(|to| {
         let mut from = from.take(size);
         let mut block = vec![0; BLOCK];
@@ -267,14 +328,17 @@ pub(super) fn make_copy(folder: &Folder, unread: &Unread, copied: u64, stop: &dy
             go_on(stop)?;
             match from.read(&mut block) {
                 Ok(0) => return Ok(()),
-                Ok(count) => to.write_all(&block[..count])?,
+                Ok(count) => {
+                    sum.update(&block[..count]);
+                    to.write_all(&block[..count])?;
+                }
                 Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
                 Err(error) => return Err(error),
             }
         }
     });
     match temp {
-        Ok(temp) => Some(Copied::New(temp, size)),
+        Ok(temp) => Some(Copied::New(temp, sum.finish())),
         Err(_) if stop() => None,
         Err(problem) => Some(Copied::Left(LeftReason::Unwritten(problem))),
     }
@@ -294,6 +358,14 @@ pub(super) enum Task {
     Copy { place: String, unread: Unread },
 }
 
+/// What there is to make.
+#[derive(Debug, Default)]
+pub(super) struct Planned {
+    pub tasks: Vec<Task>,
+    /// See [`Work::counts`].
+    pub counts: bool,
+}
+
 /// What was made for audio at a place.
 #[derive(Debug)]
 pub(super) enum Made {
@@ -307,8 +379,6 @@ pub(super) enum Made {
 /// deleted when this is dropped, with the folder if it was made for them.
 #[derive(Debug, Default)]
 pub struct Ready {
-    /// The folder that was made.
-    made: Option<PathBuf>,
     /// By the place and the audio's identity. Holding the audio keeps the identity
     /// from being given to other audio.
     audio: HashMap<(String, usize), (Arc<Samples>, Made)>,
@@ -316,6 +386,8 @@ pub struct Ready {
     copies: HashMap<(String, PathBuf), Copied>,
     /// How many bytes were copied as they are.
     copied_bytes: u64,
+    /// The folder that was made. The last field, so that the files go first.
+    made: Option<MadeFolder>,
 }
 
 impl Ready {
@@ -352,15 +424,27 @@ impl Ready {
     pub(super) fn take_copy(&mut self, place: &str, path: &Path) -> Option<Copied> {
         self.copies.remove(&(place.to_string(), path.to_path_buf()))
     }
-}
 
-impl Drop for Ready {
-    fn drop(&mut self) {
-        self.audio.clear();
-        self.copies.clear();
-        if let Some(folder) = &self.made {
-            remove_made(folder);
+    /// Takes the copy of a file at `place` that `source` was loaded `from` meanwhile,
+    /// and uses it when its bytes are those of one of `holders`. Whether there was one.
+    pub(super) fn copy_as_audio(
+        &mut self,
+        place: &str,
+        from: &BTreeSet<&PathBuf>,
+        source: &Arc<Samples>,
+        holders: &[Holder],
+    ) -> bool {
+        let copy = from.iter().find(|path| self.has_copy(place, path));
+        let Some(copied) = copy.and_then(|path| self.take_copy(place, path)) else {
+            return false;
+        };
+        if let Copied::New(temp, digest) = copied {
+            self.copied_bytes -= digest.size();
+            if holders.iter().any(|holder| holder.digest == digest) {
+                self.put_audio(place, source, Made::New(temp, digest));
+            }
         }
+        true
     }
 }
 
@@ -373,6 +457,8 @@ pub struct Work {
     encoded: EncodedAudio,
     tasks: Vec<Task>,
     ready: Ready,
+    /// Whether it is for something that was not known before.
+    counts: bool,
 }
 
 /// Why the files of a save were not made. None of them is left.
@@ -386,14 +472,21 @@ pub enum WorkError {
 
 impl Work {
     /// Makes `tasks`, beside what is `ready`.
-    pub(super) fn new(folder: Folder, own: String, encoded: EncodedAudio, tasks: Vec<Task>, ready: Ready) -> Self {
+    pub(super) fn new(folder: Folder, own: String, encoded: EncodedAudio, planned: Planned, ready: Ready) -> Self {
         Self {
             folder,
             own,
             encoded,
-            tasks,
+            tasks: planned.tasks,
+            counts: planned.counts,
             ready,
         }
+    }
+
+    /// Whether the patch changed since the round before. False when all that is new
+    /// is audio from files that the patch named then: there are only so many.
+    pub fn counts(&self) -> bool {
+        self.counts
     }
 
     /// The name of the patch's audio folder.
@@ -414,6 +507,7 @@ impl Work {
             encoded,
             tasks,
             mut ready,
+            ..
         } = self;
         for task in tasks {
             let done = if stop() {
@@ -421,10 +515,6 @@ impl Work {
             } else {
                 ready.make(&folder, &encoded, task, stop)
             };
-            // As soon as there is one, so that it goes with `ready`.
-            if folder.was_made() {
-                ready.made = Some(folder.path.clone());
-            }
             done.map_err(|cut| match cut {
                 Cut::Stopped => WorkError::Stopped,
                 Cut::Problem(reason) => WorkError::Failed(PatchFileError::Audio {
@@ -433,6 +523,8 @@ impl Work {
                 }),
             })?;
         }
+        let made = folder.made.take();
+        ready.made = ready.made.take().or(made);
         Ok(ready)
     }
 }
@@ -460,8 +552,8 @@ impl Ready {
             }
             Task::Copy { place, unread } => {
                 let copied = make_copy(folder, &unread, self.copied_bytes, stop).ok_or(Cut::Stopped)?;
-                if let Copied::New(_, size) = &copied {
-                    self.copied_bytes += size;
+                if let Copied::New(_, digest) = &copied {
+                    self.copied_bytes += digest.size();
                 }
                 self.copies.insert((place, unread.path), copied);
             }
