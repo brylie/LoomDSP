@@ -249,11 +249,11 @@ impl ResolvedModule {
 }
 
 impl ResolvedModule {
-    /// The bytes that the data of this module that this build does not know
-    /// takes in a patch file. Audio it knows takes none here: it is a file name.
+    /// The bytes of this module's data that this build does not know.
     pub fn raw_data_len(&self) -> usize {
         let unknown = self.unknown.iter().flat_map(|unknown| unknown.data.values());
-        unknown.chain(self.raw_data.values()).map(|raw| raw.text.len()).sum()
+        let texts = unknown.chain(self.raw_data.values());
+        texts.map(|raw| PatchData::from_kept(raw).unknown_len()).sum()
     }
 
     /// Takes the module's audio out, as [`crate::drop_audio`] does. Returns

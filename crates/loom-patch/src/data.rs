@@ -1,16 +1,16 @@
 //! Module data in a patch file (ADR-0032, `docs/design/module-data.md`).
 //!
-//! Each [`PatchModule`] has a map from slot name to
-//! [`PatchData`]. Audio is in its own file, and the patch names it. In memory
-//! an entry also carries the audio itself, so levels, held parts, and stack
-//! copies hand it on without reading a file again. What this build does not
-//! know is kept as the patch's own text.
+//! Each [`PatchModule`] has a map from slot name to [`PatchData`]. Curves and
+//! patterns are in the patch itself ([`Inline`]). Audio is in its own file, and
+//! the patch names it. In memory an entry also carries the value itself, so
+//! levels, held parts, and stack copies hand it on without reading it again.
+//! What this build does not know is kept as the patch's own text.
 //!
 //! Nothing here opens a file. The host reads and writes audio
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
+use loom_core::{AudioFile, Buffer, Cut, DataKind, DataSlotSpec, RawData, Registry, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,13 +18,16 @@ use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Weak};
 
+pub mod inline;
 pub mod name;
+pub use inline::Inline;
 
 /// Longest text of one entry this build does not know, in bytes.
 pub const MAX_RAW_DATA: usize = 256 * 1024;
 
-/// Longest text of all the entries of a patch, in bytes. A patch file as a
-/// whole may be longer: `MAX_PATCH_BYTES` in `loom-host-desktop`.
+/// Longest text of all the entries of a patch that this build does not know,
+/// in bytes. A patch file as a whole may be longer: `MAX_PATCH_BYTES` in
+/// `loom-host-desktop`.
 pub const MAX_ALL_RAW_DATA: usize = 4 * 1024 * 1024;
 
 /// The data of one slot in a patch.
@@ -32,6 +35,8 @@ pub const MAX_ALL_RAW_DATA: usize = 4 * 1024 * 1024;
 pub enum PatchData {
     /// Audio in a file of its own.
     Buffer(PatchBuffer),
+    /// A curve or a pattern.
+    Inline(Inline),
     /// Data this build does not know, as the patch's own text.
     Raw(RawData),
     /// Data that is not kept. It is never written.
@@ -82,7 +87,8 @@ pub enum Refusal {
     FileName,
     /// It is longer than [`MAX_RAW_DATA`].
     TooLong,
-    /// The patch holds more than [`MAX_ALL_RAW_DATA`].
+    /// The patch holds more than [`MAX_ALL_RAW_DATA`] that this build does not
+    /// know.
     TooMuch,
     /// Its text cannot be copied into another file as it is.
     Text,
@@ -99,7 +105,7 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// An entry as RON writes it. A new kind is a new variant.
+/// Audio as RON writes it.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 enum Written {
@@ -132,21 +138,23 @@ impl PatchData {
         Self::from_raw(&RawData {
             text: text.to_string(),
             base: None,
+            known: None,
         })
     }
 
     /// The entry that `raw` is, in the folder it names.
     pub fn from_raw(raw: &RawData) -> Self {
+        if let Some(entry) = Self::known(raw) {
+            return entry;
+        }
         let Ok(text) = RawValue::from_ron(&raw.text) else {
-            return Self::known(raw).unwrap_or(Self::Refused(Refusal::Text));
+            return Self::Refused(Refusal::Text);
         };
         let raw = RawData {
             text: text.trim().get_ron().to_string(),
             base: raw.base.clone(),
+            known: None,
         };
-        if let Some(entry) = Self::known(&raw) {
-            return entry;
-        }
         if raw.text.len() > MAX_RAW_DATA {
             return Self::Refused(Refusal::TooLong);
         }
@@ -156,8 +164,29 @@ impl PatchData {
         }
     }
 
-    /// The entry that `raw` is, when this build knows its kind.
+    /// The entry that `raw` is, when this build knows its kind. For any other,
+    /// no more than the name of its kind is looked at.
     fn known(raw: &RawData) -> Option<Self> {
+        let entry = Self::buffer(raw).or_else(|| Inline::read(&raw.text).map(Self::Inline))?;
+        // A file does not repeat the line that allows other syntax.
+        let text = || {
+            let text = RawValue::from_ron(&raw.text).ok()?.trim().get_ron();
+            let plain = match &entry {
+                Self::Inline(_) => inline::is_plain(text),
+                _ => ron::from_str::<Written>(text).is_ok(),
+            };
+            (text.len() <= MAX_RAW_DATA && plain).then(|| Arc::from(text))
+        };
+        let kept = text();
+        Some(match entry {
+            Self::Buffer(buffer) => Self::Buffer(PatchBuffer { text: kept, ..buffer }),
+            Self::Inline(inline) => Self::Inline(Inline { text: kept, ..inline }),
+            other => other,
+        })
+    }
+
+    /// The audio that `raw` is, when it is some, without its text.
+    fn buffer(raw: &RawData) -> Option<Self> {
         let Written::Buffer {
             file,
             frame_length,
@@ -174,16 +203,27 @@ impl PatchData {
             let_go: None,
             base: raw.base.clone(),
             saved: true,
-            // A file does not repeat the line that allows other syntax.
-            text: (raw.text.len() <= MAX_RAW_DATA && ron::from_str::<Written>(&raw.text).is_ok())
-                .then(|| raw.text.as_str().into()),
+            text: None,
         }))
     }
 
     /// The entry that `raw` is, when it was an entry of a patch before. It was
     /// checked then, and is not again: this runs after every edit.
     pub(crate) fn from_kept(raw: &RawData) -> Self {
-        Self::known(raw).unwrap_or_else(|| Self::Raw(raw.clone()))
+        let text = Some(Arc::from(raw.text.as_str()));
+        if let Some(value) = &raw.known {
+            return Self::Inline(Inline {
+                value: value.clone(),
+                cut: Cut::default(),
+                saved: true,
+                text,
+            });
+        }
+        match Self::buffer(raw) {
+            Some(Self::Buffer(buffer)) => Self::Buffer(PatchBuffer { text, ..buffer }),
+            Some(other) => other,
+            None => Self::Raw(raw.clone()),
+        }
     }
 
     /// This entry as text to keep in a module that does not know it, or
@@ -196,6 +236,12 @@ impl PatchData {
                     None => ron::to_string(&buffer.written()).ok()?,
                 },
                 base: buffer.base.clone(),
+                known: None,
+            }),
+            Self::Inline(inline) => Some(RawData {
+                text: inline.written(),
+                base: None,
+                known: Some(inline.value.clone()),
             }),
             Self::Raw(raw) => Some(raw.clone()),
             Self::Buffer(_) | Self::Refused(_) => None,
@@ -204,12 +250,19 @@ impl PatchData {
 
     /// The value of one slot, as an entry. `None` for a slot at its default.
     pub(crate) fn from_slot(value: &SlotData, spec: &DataSlotSpec) -> Option<Self> {
-        let DataKind::Buffer(limits) = spec.kind;
         let buffer = match value {
             SlotData::Empty => return None,
+            SlotData::Curve(_) | SlotData::Pattern(_) => {
+                return Some(Self::Inline(Inline {
+                    value: value.clone(),
+                    cut: Cut::default(),
+                    saved: spec.saved,
+                    text: None,
+                }));
+            }
             SlotData::Buffer(audio) => PatchBuffer {
                 file: String::new(),
-                frame_length: limits.frame_length,
+                frame_length: spec.buffer()?.frame_length,
                 slices: audio.source_slices().to_vec(),
                 audio: Some(Arc::clone(audio)),
                 let_go: None,
@@ -231,11 +284,18 @@ impl PatchData {
         Some(Self::Buffer(buffer))
     }
 
-    /// The value a slot takes from this entry, or `None` when the slot has no
-    /// place for it: it is of another kind, or the entry names a file and the
-    /// slot is never saved. Such an entry is kept as text, so a later version
-    /// that does save the slot still finds its file.
+    /// The value a slot takes from this entry, cut to fit it, or `None` when
+    /// the slot has no place for it: it is of another kind, or it is from a file
+    /// and the slot is never saved. Such an entry is kept as text, so a later
+    /// version that does save the slot still finds it.
     pub(crate) fn slot_value(&self, spec: &DataSlotSpec) -> Option<SlotData> {
+        if let Self::Inline(inline) = self {
+            let takes = spec.saved || !inline.saved;
+            return takes
+                .then(|| inline.value.fitted(spec))
+                .flatten()
+                .map(|fitted| fitted.value);
+        }
         let (Self::Buffer(buffer), DataKind::Buffer(limits)) = (self, spec.kind) else {
             return None;
         };
@@ -261,7 +321,7 @@ impl PatchData {
                 let Named::Buffer { file } = parse(&raw.text)?;
                 name::check(&file).is_ok().then(|| (file, raw.base.clone()))
             }
-            Self::Buffer(_) | Self::Refused(_) => None,
+            Self::Buffer(_) | Self::Inline(_) | Self::Refused(_) => None,
         }
     }
 
@@ -271,15 +331,12 @@ impl PatchData {
         matches!(self, Self::Buffer(_)) || self.file().is_some()
     }
 
-    /// The bytes this entry takes in a patch file.
-    fn text_len(&self) -> usize {
+    /// The bytes this entry takes of [`MAX_ALL_RAW_DATA`]: data that this build
+    /// knows takes none.
+    pub(crate) fn unknown_len(&self) -> usize {
         match self {
-            Self::Buffer(buffer) => match &buffer.text {
-                Some(text) => text.len(),
-                None => ron::to_string(&buffer.written()).map_or(0, |text| text.len()),
-            },
             Self::Raw(raw) => raw.text.len(),
-            Self::Refused(_) => 0,
+            Self::Buffer(_) | Self::Inline(_) | Self::Refused(_) => 0,
         }
     }
 
@@ -319,7 +376,7 @@ impl PatchData {
                 raw.base = None;
                 true
             }
-            Self::Refused(_) => false,
+            Self::Inline(_) | Self::Refused(_) => false,
         }
     }
 
@@ -328,6 +385,7 @@ impl PatchData {
     fn is_written(&self) -> bool {
         match self {
             Self::Buffer(buffer) => buffer.saved && !buffer.file.is_empty(),
+            Self::Inline(inline) => inline.saved,
             Self::Raw(_) => true,
             Self::Refused(_) => false,
         }
@@ -365,6 +423,9 @@ impl Serialize for PatchData {
         use serde::ser::Error;
         match self {
             Self::Buffer(buffer) => buffer.written().serialize(serializer),
+            Self::Inline(inline) => RawValue::from_ron(&inline.written())
+                .map_err(S::Error::custom)?
+                .serialize(serializer),
             Self::Raw(raw) => RawValue::from_ron(&raw.text)
                 .map_err(S::Error::custom)?
                 .serialize(serializer),
@@ -381,6 +442,7 @@ impl<'de> Deserialize<'de> for PatchData {
         Ok(Self::Raw(RawData {
             text: raw.get_ron().trim().to_string(),
             base: None,
+            known: None,
         }))
     }
 }
@@ -427,14 +489,14 @@ pub(crate) fn each_in(
     }
 }
 
-/// The bytes that the data entries of `modules`, and of the parts their slots
-/// hold, take in a patch file.
+/// The bytes of data that this build does not know in `modules`, and in the
+/// parts their slots hold: what counts towards [`MAX_ALL_RAW_DATA`].
 pub fn data_len(modules: &[PatchModule]) -> usize {
     let entries = modules.iter().flat_map(|module| {
         let held = module.slot.iter().flat_map(|slot| slot.held.values());
         module.data.values().chain(held.flat_map(|held| held.data.values()))
     });
-    entries.map(PatchData::text_len).sum()
+    entries.map(PatchData::unknown_len).sum()
 }
 
 /// Takes the audio out of `modules` and of the parts their slots hold: the
@@ -513,16 +575,66 @@ impl Patch {
                 slot: place.slot.clone(),
                 reason: *reason,
             };
-            let definition = place.definition.as_ref().and_then(|key| self.subpatches.get(key));
-            warnings.push(match definition {
-                Some(definition) => LoadWarning::InSubPatch {
-                    name: definition.metadata.name.clone(),
-                    warning: Box::new(warning),
-                },
-                None => warning,
-            });
+            warnings.push(self.in_place(place, warning));
         });
         warnings
+    }
+
+    /// Cuts each entry to what its slot holds, and returns a warning for each
+    /// that lost something. What a slot has no place for, and what a module this
+    /// build does not have holds, stays as it is.
+    pub fn fit_data(&mut self, registry: &Registry) -> Vec<LoadWarning> {
+        if !self.has_data() {
+            return Vec::new();
+        }
+        let mut cuts = Vec::new();
+        self.each_data(|place, module, entry| {
+            let PatchData::Inline(inline) = entry else { return };
+            let kind = place.held.as_ref().unwrap_or(&module.kind);
+            let spec = registry.resolve(kind).ok().and_then(|descriptor| {
+                let index = descriptor.data_index(&place.slot)?;
+                Some(&descriptor.data[index]).filter(|spec| spec.saved)
+            });
+            // Text that is too long to keep is written as what was read of it.
+            let cut = match spec.and_then(|spec| inline.value.fitted(spec)) {
+                Some(fitted) => {
+                    let cut = inline.cut + fitted.cut;
+                    if fitted.value.is_empty() {
+                        // The default, which no file holds.
+                        inline.saved = false;
+                    } else {
+                        inline.value = fitted.value;
+                    }
+                    inline.text = None;
+                    cut
+                }
+                None if inline.text.is_none() => inline.cut,
+                None => return,
+            };
+            inline.cut = Cut::default();
+            if !cut.is_nothing() {
+                let warning = LoadWarning::DataCut {
+                    module: place.module,
+                    slot: place.slot.clone(),
+                    cut,
+                };
+                cuts.push((place.clone(), warning));
+            }
+        });
+        let in_place = |(place, warning): (DataPlace, LoadWarning)| self.in_place(&place, warning);
+        cuts.into_iter().map(in_place).collect()
+    }
+
+    /// `warning` with the name of the sub-patch that `place` is in.
+    fn in_place(&self, place: &DataPlace, warning: LoadWarning) -> LoadWarning {
+        let definition = place.definition.as_ref().and_then(|key| self.subpatches.get(key));
+        match definition {
+            Some(definition) => LoadWarning::InSubPatch {
+                name: definition.metadata.name.clone(),
+                warning: Box::new(warning),
+            },
+            None => warning,
+        }
     }
 
     /// Says that every audio file the patch names is in `folder`: for a patch
@@ -532,18 +644,25 @@ impl Patch {
         self.each_data(|_, _, entry| match entry {
             PatchData::Buffer(buffer) => buffer.base = Some(Arc::clone(&base)),
             PatchData::Raw(raw) => raw.base = Some(Arc::clone(&base)),
-            PatchData::Refused(_) => {}
+            PatchData::Inline(_) | PatchData::Refused(_) => {}
         });
     }
 
-    /// Reads each entry of a patch that was just parsed, with `read`. What is
-    /// past [`MAX_ALL_RAW_DATA`] is refused, and not looked at: reading an entry
-    /// goes over its text several times, and every save and every autosave
-    /// writes all of it. The shortest entries go first, so audio, which is a
-    /// file name, stays.
+    /// Reads each entry of a patch that was just parsed, with `read`. Data that
+    /// this build knows is read first, and all of it. Of the rest, what is past
+    /// [`MAX_ALL_RAW_DATA`] is refused, and not looked at: reading an entry goes
+    /// over its text several times, and every save and every autosave writes all
+    /// of it. The shortest entries go first.
     pub(crate) fn read_data(&mut self, read: impl Fn(&RawData) -> PatchData) {
         let mut lengths = Vec::new();
-        self.each_data(|_, _, entry| lengths.push(entry.text_len()));
+        self.each_data(|_, _, entry| {
+            if let PatchData::Raw(raw) = entry
+                && let Some(known) = PatchData::known(raw)
+            {
+                *entry = known;
+            }
+            lengths.push(entry.unknown_len());
+        });
         let mut order: Vec<usize> = (0..lengths.len()).collect();
         order.sort_by_key(|&i| lengths[i]);
         let mut left = MAX_ALL_RAW_DATA;
@@ -558,15 +677,17 @@ impl Patch {
         let mut fits = fits.into_iter();
         self.each_data(|_, _, entry| {
             let fits = fits.next().unwrap_or(false);
-            *entry = match entry {
-                PatchData::Raw(raw) if fits => read(raw),
-                _ => PatchData::Refused(Refusal::TooMuch),
+            let PatchData::Raw(raw) = entry else { return };
+            *entry = if fits {
+                read(raw)
+            } else {
+                PatchData::Refused(Refusal::TooMuch)
             };
         });
     }
 
-    /// The bytes that the data entries of this patch take in a patch file, for
-    /// what adds to a patch to stay within [`MAX_ALL_RAW_DATA`].
+    /// The bytes of data in this patch that this build does not know, for what
+    /// adds to a patch to stay within [`MAX_ALL_RAW_DATA`].
     pub fn data_len(&self) -> usize {
         let definitions = self.subpatches.values().map(|definition| &definition.modules);
         std::iter::once(&self.modules)
@@ -596,6 +717,7 @@ impl Patch {
         self.each_data(|_, _, entry| {
             let text = match entry {
                 PatchData::Buffer(buffer) => buffer.text.as_ref().map(|text| text.to_string()),
+                PatchData::Inline(inline) => Some(inline.written()),
                 PatchData::Raw(raw) => Some(std::mem::take(&mut raw.text)),
                 PatchData::Refused(_) => None,
             };
@@ -603,6 +725,7 @@ impl Patch {
                 *entry = PatchData::Raw(RawData {
                     text: format!("{WORD}{mark}-{}\"", taken.len()),
                     base: None,
+                    known: None,
                 });
                 taken.push(text);
             }

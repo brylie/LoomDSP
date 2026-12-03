@@ -1,6 +1,8 @@
 //! Data slots: what a module keeps beyond its parameters (ADR-0032,
 //! `docs/design/module-data.md`).
 
+use crate::data::{CurvePoint, Pattern, SlotData};
+
 /// Most data slots one module can declare.
 pub const MAX_DATA_SLOTS: usize = 8;
 
@@ -31,11 +33,54 @@ pub struct DataSlotSpec {
     pub default: DataDefault,
 }
 
+/// Most markers a curve slot can declare.
+pub const MAX_MARKERS: usize = 8;
+
 /// What a data slot holds, with its limits.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DataKind {
     /// Audio, loaded from a file.
     Buffer(BufferSpec),
+    /// A drawn curve.
+    Curve(CurveSpec),
+    /// Lanes of steps.
+    Pattern(PatternSpec),
+}
+
+/// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurveSpec {
+    /// Whether the curve repeats, so it ends where it starts.
+    pub wrap: bool,
+    /// Whether the left half is the right one turned upside down around the
+    /// centre.
+    pub odd: bool,
+    /// The names of the points the module reads, such as `"hold"`.
+    pub markers: &'static [&'static str],
+}
+
+/// The limits of a pattern slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PatternSpec {
+    /// What each lane holds.
+    pub lanes: &'static [LaneKind],
+    /// Steps in each lane. How many of them play is a parameter of the module.
+    pub steps: usize,
+    /// Whether steps have a chance, a repeat, and an accent.
+    pub attributes: bool,
+}
+
+/// What one lane of a pattern slot holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaneKind {
+    /// Steps that are on or off.
+    Gates,
+    /// Values from 0 to 1.
+    Values,
+    /// Both, apart from each other. The module says which of them play.
+    Both,
+    /// Chords.
+    Chords,
 }
 
 /// The limits of a buffer slot.
@@ -52,13 +97,26 @@ pub struct BufferSpec {
 }
 
 /// The value of a data slot in a new module.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DataDefault {
-    /// The kind's own empty value: silence for a buffer.
+    /// The kind's own empty value: silence, a straight curve, or a pattern with
+    /// nothing set.
     Empty,
+    /// A curve through these points.
+    Curve(&'static [CurvePoint]),
+    /// A pattern with these steps on in each lane.
+    Gates(&'static [&'static [usize]]),
 }
 
 impl DataSlotSpec {
+    /// The limits of the audio the slot holds, when it holds audio.
+    pub fn buffer(&self) -> Option<&BufferSpec> {
+        match &self.kind {
+            DataKind::Buffer(limits) => Some(limits),
+            DataKind::Curve(_) | DataKind::Pattern(_) => None,
+        }
+    }
+
     /// Why this slot cannot be registered, if it cannot.
     pub(crate) fn problem(&self) -> Option<&'static str> {
         if self.name.trim().is_empty() {
@@ -68,9 +126,12 @@ impl DataSlotSpec {
         if !self.name.bytes().all(plain) {
             return Some("a data slot's name holds only lowercase letters, digits, and _");
         }
-        match self.kind {
+        let problem = match self.kind {
             DataKind::Buffer(spec) => spec.problem(),
-        }
+            DataKind::Curve(spec) => spec.problem(),
+            DataKind::Pattern(spec) => spec.problem(),
+        };
+        problem.or_else(|| SlotData::default_problem(self))
     }
 }
 
@@ -93,6 +154,37 @@ impl BufferSpec {
         }
         if self.frame_length.is_some_and(|length| !(2..=65_536).contains(&length)) {
             return Some("a buffer slot's frame length must be 2 to 65536 samples");
+        }
+        None
+    }
+}
+
+impl CurveSpec {
+    /// Why the options make no sense, if they do not.
+    fn problem(&self) -> Option<&'static str> {
+        if self.markers.len() > MAX_MARKERS {
+            return Some("a curve slot has at most 8 markers");
+        }
+        let named_twice = |name: &&str| self.markers.iter().filter(|other| *other == name).count() > 1;
+        if self
+            .markers
+            .iter()
+            .any(|name| name.trim().is_empty() || named_twice(name))
+        {
+            return Some("each marker of a curve slot needs a name of its own");
+        }
+        None
+    }
+}
+
+impl PatternSpec {
+    /// Why the limits make no sense, if they do not.
+    fn problem(&self) -> Option<&'static str> {
+        if !(1..=Pattern::MAX_LANES).contains(&self.lanes.len()) {
+            return Some("a pattern slot has 1 to 8 lanes");
+        }
+        if !(1..=Pattern::MAX_STEPS).contains(&self.steps) {
+            return Some("a pattern slot has 1 to 64 steps");
         }
         None
     }

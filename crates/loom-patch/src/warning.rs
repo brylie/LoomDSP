@@ -60,6 +60,16 @@ pub enum LoadWarning {
         /// Why it is not kept.
         reason: crate::Refusal,
     },
+    /// Data that had more than its slot holds
+    /// (`docs/design/module-data.md`).
+    DataCut {
+        /// The module's ID in the patch.
+        module: u32,
+        /// The data slot's name.
+        slot: String,
+        /// What was left out or limited.
+        cut: loom_core::Cut,
+    },
     /// A saved range on a parameter that offers no ranges is ignored.
     RangeIgnored {
         /// The module's ID in the patch.
@@ -180,7 +190,7 @@ impl LoadWarning {
     /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {
-            Self::UnknownModules { .. } | Self::DataNotKept { .. } => LoadLevel::Warning,
+            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::DataCut { .. } => LoadLevel::Warning,
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -226,6 +236,10 @@ impl fmt::Display for LoadWarning {
                     f,
                     "module {module}: its data \"{slot}\" is not kept, because {reason}. Saving the patch loses it."
                 )
+            }
+            Self::DataCut { module, slot, cut } => {
+                let slot = crate::data::name::shown(slot);
+                write!(f, "\"{slot}\" of module {module}: {cut}")
             }
             Self::RangeIgnored { module, param } => write!(
                 f,

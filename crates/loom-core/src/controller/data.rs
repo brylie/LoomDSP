@@ -17,7 +17,8 @@ impl Controller {
     /// # Errors
     ///
     /// Nothing changes, in the graph or in the engine, when the module or the
-    /// slot does not exist, the value does not fit the slot, or the command
+    /// slot does not exist, the value does not fit the slot
+    /// ([`SlotData::fitted`] makes one that does), or the command
     /// queue is full.
     pub fn set_data(&mut self, module: ModuleId, index: usize, data: SlotData) -> Result<(), LoomError> {
         self.set_data_all(vec![(module, index, data)])
@@ -30,14 +31,18 @@ impl Controller {
     ///
     /// As [`Self::set_data`]. The queue needs room for one command, whatever
     /// the size of the batch.
-    pub fn set_data_all(&mut self, changes: Vec<(ModuleId, usize, SlotData)>) -> Result<(), LoomError> {
-        for (module, index, data) in &changes {
+    pub fn set_data_all(&mut self, mut changes: Vec<(ModuleId, usize, SlotData)>) -> Result<(), LoomError> {
+        for (module, index, data) in &mut changes {
             let node = self.node(*module)?;
             let spec = node.descriptor.data.get(*index).ok_or(LoomError::NoSuchData {
                 module: *module,
                 index: *index,
             })?;
             data.check(spec, *module)?;
+            // One value stands for the slot's default, however it was made.
+            if let Some(fitted) = data.fitted(spec) {
+                *data = fitted.value;
+            }
         }
         self.collect_garbage();
         // The instances the engine already has. One still held for the next
@@ -90,7 +95,9 @@ impl Controller {
             .flat_map(|(id, node)| {
                 let slots = node.data.iter().zip(node.descriptor.data).enumerate();
                 slots.filter_map(move |(index, (data, spec))| {
-                    let DataKind::Buffer(limits) = spec.kind;
+                    let DataKind::Buffer(limits) = spec.kind else {
+                        return None;
+                    };
                     let buffer = data.buffer()?;
                     (!buffer.plays_at(&limits, rate)).then_some((id, index, limits))
                 })

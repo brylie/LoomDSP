@@ -1,0 +1,112 @@
+//! Writing inline data. The text has one line for each lane of a pattern, so a
+//! changed lane is one changed line.
+
+use loom_core::{Chord, ChordRoot, Curve, Lane, Pattern, SlotData, Step};
+use std::fmt::Write;
+
+/// What a line inside an entry starts with.
+const INDENT: &str = "                ";
+
+/// What the last line of an entry starts with.
+const END: &str = "            ";
+
+/// `value` as a patch writes it. Empty for a value that is not written inline.
+pub(super) fn text_of(value: &SlotData) -> String {
+    match value {
+        SlotData::Curve(curve) => curve_text(curve),
+        SlotData::Pattern(pattern) => pattern_text(pattern),
+        SlotData::Empty | SlotData::Buffer(_) | SlotData::File(_) => String::new(),
+    }
+}
+
+/// Each of `items`, with a comma between.
+fn list(items: impl IntoIterator<Item = String>) -> String {
+    items.into_iter().collect::<Vec<_>>().join(", ")
+}
+
+/// `text` in quotes.
+fn quoted(text: &str) -> String {
+    ron::to_string(text).unwrap_or_default()
+}
+
+/// A curve.
+fn curve_text(curve: &Curve) -> String {
+    let points = curve.points().iter();
+    let points = list(points.map(|p| format!("({:?}, {:?}, {:?})", p.x, p.y, p.bend)));
+    let markers = curve.markers().iter();
+    let markers = list(markers.map(|(name, point)| format!("{}: {point}", quoted(name))));
+    let markers = match &markers[..] {
+        "" => String::new(),
+        markers => format!(", markers: {{{markers}}}"),
+    };
+    format!("Curve(points: [{points}]{markers})")
+}
+
+/// A pattern.
+fn pattern_text(pattern: &Pattern) -> String {
+    let mut text = String::from("Pattern(lanes: [\n");
+    for lane in pattern.lanes() {
+        let lane = match lane {
+            Lane::Steps(steps) => steps_text(steps),
+            Lane::Chords(chords) => chords_text(pattern, chords),
+        };
+        let _ = writeln!(text, "{INDENT}{lane},");
+    }
+    text + END + "])"
+}
+
+/// A lane of gates and values: each field that is not at its default.
+fn steps_text(steps: &[Step]) -> String {
+    let numbers = |set: fn(&Step) -> bool| {
+        let set = steps.iter().enumerate().filter(move |(_, step)| set(step));
+        list(set.map(|(index, _)| index.to_string()))
+    };
+    let pairs = |value: fn(&Step) -> Option<String>| {
+        let set = steps.iter().enumerate();
+        list(set.filter_map(|(index, step)| Some(format!("{index}: {}", value(step)?))))
+    };
+    let last = steps.iter().rposition(|step| step.value != Step::DEFAULT.value);
+    let values = &steps[..last.map_or(0, |last| last + 1)];
+    let values = list(values.iter().map(|step| format!("{:?}", step.value)));
+    let chance = pairs(|step| (step.chance != Step::DEFAULT.chance).then(|| format!("{:?}", step.chance)));
+    let repeat = pairs(|step| (step.repeat != Step::DEFAULT.repeat).then(|| step.repeat.to_string()));
+    let fields = [
+        ("on", '[', numbers(|step| step.on), ']'),
+        ("values", '[', values, ']'),
+        ("chance", '{', chance, '}'),
+        ("repeat", '{', repeat, '}'),
+        ("accent", '[', numbers(|step| step.accent), ']'),
+    ];
+    let set = fields.into_iter().filter(|(_, _, text, _)| !text.is_empty());
+    let fields = list(set.map(|(name, open, text, close)| format!("{name}: {open}{text}{close}")));
+    format!("Steps({fields})")
+}
+
+/// A lane of chords of `pattern`.
+fn chords_text(pattern: &Pattern, chords: &[Option<Chord>]) -> String {
+    let set = chords.iter().enumerate();
+    let set = set.filter_map(|(index, chord)| Some(format!("{index}: {}", chord_text(pattern, &(*chord)?))));
+    format!("Chords(chords: {{{}}})", list(set))
+}
+
+/// A chord of `pattern`.
+fn chord_text(pattern: &Pattern, chord: &Chord) -> String {
+    let root = match chord.root {
+        ChordRoot::Name(name) => format!("Name({})", quoted(&name.to_string())),
+        ChordRoot::Degree(degree) => format!("Degree({degree})"),
+        ChordRoot::Unknown(number) => format!("Name({})", quoted(pattern.name(number))),
+    };
+    let shape = match chord.shape {
+        loom_core::ChordShape::Unknown(number) => pattern.name(number),
+        known => known.name().unwrap_or_default(),
+    };
+    let voicing = [("inversion", chord.inversion), ("octave_spread", chord.octave_spread)];
+    let voicing = voicing
+        .into_iter()
+        .filter_map(|(name, value)| Some(format!(", {name}: {}", value?)));
+    format!(
+        "Chord(root: {root}, shape: {}{})",
+        quoted(shape),
+        voicing.collect::<String>()
+    )
+}

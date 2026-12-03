@@ -9,7 +9,7 @@
 //! names nothing new.
 
 use crate::{App, undo};
-use loom_core::{AudioFile, Buffer, BufferSpec, DataKind, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
+use loom_core::{AudioFile, Buffer, BufferSpec, LoomError, ModuleDescriptor, ModuleId, Samples, SlotData};
 use loom_host_desktop::audio_file::{self, Load, LoadError, Loaded, Places, Room};
 use loom_host_desktop::audio_folder::AudioStore;
 use loom_patch::data::name;
@@ -263,7 +263,7 @@ impl Audio {
                 };
                 (text, false)
             }
-            SlotData::Empty => ("No audio".to_string(), false),
+            SlotData::Empty | SlotData::Curve(_) | SlotData::Pattern(_) => ("No audio".to_string(), false),
         }
     }
 }
@@ -323,8 +323,8 @@ fn slots_where<'a>(
         let slots = node.descriptor.data.iter().enumerate();
         let matching: Vec<_> = slots
             .filter(|(index, spec)| {
-                let DataKind::Buffer(limits) = &spec.kind;
-                node.data(*index).is_some_and(|data| wanted(data, limits))
+                let data = node.data(*index).zip(spec.buffer());
+                data.is_some_and(|(data, limits)| wanted(data, limits))
             })
             .map(|(index, _)| (id, index))
             .collect();
@@ -711,7 +711,9 @@ impl App {
         let mut sent = Ok(());
         self.edit(|app| sent = app.session.controller.set_data_all(changes));
         sent?;
-        let DataKind::Buffer(limits) = &chosen.descriptor.data[chosen.index].kind;
+        let Some(limits) = chosen.descriptor.data[chosen.index].buffer() else {
+            return Ok(());
+        };
         let mut parts = Vec::new();
         if loaded.changes.kept.is_none() {
             parts.push(describe(&loaded.buffer, limits));
@@ -887,7 +889,9 @@ impl App {
             self.say_module_gone(&chosen.path);
             return;
         };
-        let DataKind::Buffer(limits) = chosen.descriptor.data[chosen.index].kind;
+        let Some(&limits) = chosen.descriptor.data[chosen.index].buffer() else {
+            return;
+        };
         // What the slot holds now goes, so its room does not count.
         let held = node.data(chosen.index).and_then(SlotData::buffer).map(Arc::clone);
         let mut usage = Usage::of(self.current_patch());

@@ -9,7 +9,10 @@ mod panel;
 mod param;
 mod port;
 
-pub use data::{BufferSpec, DataDefault, DataKind, DataSlotSpec, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_TABLE_FRAMES};
+pub use data::{
+    BufferSpec, CurveSpec, DataDefault, DataKind, DataSlotSpec, LaneKind, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS,
+    MAX_MARKERS, MAX_TABLE_FRAMES, PatternSpec,
+};
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
     FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit, StepPattern,

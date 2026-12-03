@@ -2,7 +2,8 @@
 //! module reads, when a change is heard, and which copies share it.
 
 use loom_core::{
-    Buffer, DataKind, EngineConfig, EngineParts, LoomError, ModuleId, OutputSafety, Registry, SlotData, create_engine,
+    Buffer, Chord, ChordRoot, ChordShape, Curve, CurvePoint, DataKind, EngineConfig, EngineParts, LoomError, ModuleId,
+    OutputSafety, Pattern, Registry, SlotData, Step, create_engine,
 };
 use loom_modules::{register_all, test_modules};
 use loom_test::{Harness, Signal};
@@ -288,4 +289,187 @@ fn audio_waits_for_its_conversion_after_a_rate_change() {
     assert!(c.audio_to_convert().is_empty());
     // Frame 0 of the converted audio, next to the silence before it.
     assert!(render(&mut parts, 512, 512).0[0] > 0.6);
+}
+
+/// An index of a data slot of `test.sequence`.
+fn sequence_slot(name: &str) -> usize {
+    test_modules::SEQUENCE.data_index(name).unwrap()
+}
+
+/// A curve through `points`, with its `hold` marker on point `hold`.
+fn curve(points: &[(f32, f32)], hold: Option<usize>) -> SlotData {
+    let points = points.iter().map(|&(x, y)| CurvePoint::new(x, y)).collect();
+    let (curve, cut) = Curve::new(points, hold.map(|point| ("hold".to_string(), point)));
+    assert!(cut.is_nothing());
+    SlotData::Curve(Arc::new(curve))
+}
+
+/// A pattern with a step in each lane of `test.sequence`.
+fn pattern() -> SlotData {
+    let chord = Chord {
+        root: ChordRoot::Degree(5),
+        shape: ChordShape::Scale7,
+        inversion: Some(0),
+        octave_spread: None,
+    };
+    let step = Step {
+        on: true,
+        value: 0.5,
+        chance: 0.5,
+        repeat: 2,
+        accent: true,
+    };
+    let gate = Step {
+        on: true,
+        ..Step::DEFAULT
+    };
+    let value = Step {
+        value: 0.25,
+        ..Step::DEFAULT
+    };
+    let pattern = Pattern::empty().with_step(0, 0, step).unwrap();
+    let pattern = pattern.with_step(1, 0, gate).unwrap();
+    let pattern = pattern.with_step(2, 0, value).unwrap();
+    SlotData::Pattern(Arc::new(pattern.with_chord(3, 0, Some(chord)).unwrap()))
+}
+
+/// `test.sequence` into the audio output from `port`, committed.
+fn sequence(parts: &mut EngineParts, port: &str) -> ModuleId {
+    let c = &mut parts.controller;
+    let sequence = c.add_module("test.sequence").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.connect_named(sequence, port, out, "in").unwrap();
+    c.commit().unwrap();
+    sequence
+}
+
+/// What the harness reads from `port` of `test.sequence` with `data`.
+fn read(port: &str, position: f32, data: &[(&str, SlotData)]) -> f32 {
+    let mut harness = Harness::new(&test_modules::SEQUENCE)
+        .frames(SETTLE)
+        .input("position", Signal::constant(position));
+    for (slot, value) in data {
+        harness = harness.data(slot, value.clone());
+    }
+    let render = harness.check_block_sizes();
+    let first = render.output(port)[0];
+    assert!(render.output(port).iter().all(|&x| x == first));
+    first
+}
+
+/// A module reads its curves and patterns, and a slot that was never set reads
+/// as its default, at any block size.
+#[test]
+fn a_module_reads_curves_and_patterns() {
+    // The straight curve, and the triangle that the other slot declares.
+    assert_eq!(read("out", 0.5, &[]), 1.0 + 1.0);
+    assert_eq!(read("out", 0.0, &[]), 0.0);
+    let drawn = curve(&[(0.0, 0.25), (0.5, 0.5), (1.0, 0.0)], Some(1));
+    assert_eq!(read("out", 0.0, &[("curve", drawn)]), 0.25 + 0.0 + 0.5);
+    // Nothing set, and the first three steps of the scale on.
+    assert_eq!(read("steps", 0.0, &[]), 0.125);
+    assert_eq!(read("steps", 0.5, &[]), 0.0);
+    assert_eq!(read("chord", 0.0, &[]), 0.0);
+    let set = pattern();
+    let first = 1.0 + 2.0 + 0.5 * 4.0 + 0.5 * 8.0 + 16.0;
+    let steps = read("steps", 0.0, &[("pattern", set.clone())]);
+    assert_eq!(steps, first + 100.0 + 0.25 * 4.0 * 10_000.0 + 0.125);
+    assert_eq!(read("chord", 0.0, &[("pattern", set)]), 500.0 + 4_000.0 + 10_000.0);
+}
+
+/// A changed curve is heard from the first frame of the next block, at any
+/// block size, and setting the default is the same as never setting one.
+#[test]
+fn a_drawn_curve_is_heard_at_the_next_block() {
+    for block in BLOCKS {
+        let mut parts = engine(EngineConfig::default());
+        let module = sequence(&mut parts, "out");
+        assert!(render(&mut parts, SETTLE, block).0.iter().all(|&x| x == 0.0));
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("curve"), curve(&[(0.0, 0.25), (1.0, 0.5)], None))
+            .unwrap();
+        assert_eq!(render(&mut parts, 512, block).0, [0.25; 512], "block {block}");
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("curve"), curve(&[(0.0, 0.0), (1.0, 1.0)], None))
+            .unwrap();
+        let node = c.graph().node(module).unwrap();
+        assert_eq!(node.data(sequence_slot("curve")), Some(&SlotData::Empty));
+        assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
+        // The other slot's default is not the kind's own.
+        let flat = curve(&[(0.0, 0.5), (1.0, 0.5)], None);
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("shape"), flat).unwrap();
+        assert_eq!(render(&mut parts, 512, block).0, [0.5; 512], "block {block}");
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot("shape"), SlotData::Empty).unwrap();
+        assert_eq!(render(&mut parts, 512, block).0, [0.0; 512], "block {block}");
+    }
+}
+
+/// Voice copies share one curve and one pattern, and all of them give the old
+/// ones back.
+#[test]
+fn voice_copies_share_curves_and_patterns() {
+    let mut parts = engine(EngineConfig::default());
+    let module = sequence(&mut parts, "out");
+    let c = &mut parts.controller;
+    let voices = c.add_module("test.voices").unwrap();
+    c.set_param_named(voices, "voices", 8.0).unwrap();
+    c.connect_named(voices, "out", module, "position").unwrap();
+    let values = [
+        ("curve", curve(&[(0.0, 0.25), (1.0, 0.25)], None)),
+        ("pattern", pattern()),
+    ];
+    for (slot, value) in &values {
+        c.set_data(module, sequence_slot(slot), value.clone()).unwrap();
+    }
+    c.commit().unwrap();
+    render(&mut parts, SETTLE, 512);
+    parts.controller.collect_garbage();
+    let held = |value: &SlotData| match value {
+        SlotData::Curve(curve) => Arc::strong_count(curve),
+        SlotData::Pattern(pattern) => Arc::strong_count(pattern),
+        _ => unreachable!(),
+    };
+    for (slot, value) in &values {
+        assert_eq!(held(value), 10, "{slot}: this test, the graph, and 8 copies");
+    }
+    for (slot, _) in &values {
+        let c = &mut parts.controller;
+        c.set_data(module, sequence_slot(slot), SlotData::Empty).unwrap();
+    }
+    render(&mut parts, 512, 512);
+    parts.controller.collect_garbage();
+    for (slot, value) in &values {
+        assert_eq!(held(value), 1, "{slot}: every copy gave it back");
+    }
+}
+
+/// A value of another kind than the slot's, or one that its slot has no room
+/// for, is refused, and nothing changes.
+#[test]
+fn a_value_of_another_kind_is_refused() {
+    let mut parts = engine(EngineConfig::default());
+    let module = sequence(&mut parts, "out");
+    let long = Pattern::empty().with_step(
+        0,
+        16,
+        Step {
+            on: true,
+            ..Step::DEFAULT
+        },
+    );
+    let long = SlotData::Pattern(Arc::new(long.unwrap()));
+    for (slot, value) in [
+        ("curve", pattern()),
+        ("pattern", curve(&[(0.0, 0.5), (1.0, 0.5)], None)),
+        ("curve", audio(&[&[0.5]])),
+        ("scale", pattern()),
+        ("pattern", long),
+    ] {
+        let error = parts.controller.set_data(module, sequence_slot(slot), value);
+        assert!(matches!(error, Err(LoomError::DataDoesNotFit { .. })), "{slot}");
+        let node = parts.controller.graph().node(module).unwrap();
+        assert_eq!(node.data(sequence_slot(slot)), Some(&SlotData::Empty));
+    }
 }

@@ -15,6 +15,7 @@
 //!   parameter, so a test can read it.
 //! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
 //!   engine lends a module.
+//! - [`SEQUENCE`] (`test.sequence`) reads its curves and patterns.
 
 use loom_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -23,8 +24,13 @@ use loom_core::{
 };
 use loom_rt::Smoothed;
 
+mod sequence;
+pub use sequence::SEQUENCE;
+
 /// Every test module.
-pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA];
+pub static ALL: &[&ModuleDescriptor] = &[
+    &PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA, &SEQUENCE,
+];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
 pub static VOICES: ModuleDescriptor = ModuleDescriptor {

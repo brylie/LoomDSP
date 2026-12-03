@@ -1251,6 +1251,106 @@ fn data_slots_need_sensible_limits() {
     assert_eq!(refused(MANY).as_deref(), Some("too many data slots"));
 }
 
+/// A slot of `kind` that starts as `default`.
+const fn slot_of(kind: crate::DataKind, default: crate::DataDefault) -> crate::DataSlotSpec {
+    crate::DataSlotSpec {
+        kind,
+        default,
+        ..buffer("a", 1, 1.0, None)
+    }
+}
+
+/// A curve slot's options are checked, and its default must fit them.
+#[test]
+fn curve_slots_need_sensible_limits() {
+    use crate::{CurvePoint, CurveSpec, DataDefault, DataKind};
+    const fn curve(wrap: bool, markers: &'static [&'static str]) -> DataKind {
+        DataKind::Curve(CurveSpec {
+            wrap,
+            odd: false,
+            markers,
+        })
+    }
+    static UP: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.0)];
+    static FLAT: &[CurvePoint] = &[CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
+    static OUTSIDE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.5)];
+    static ONE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0)];
+    static OK: &[crate::DataSlotSpec] = &[slot_of(curve(true, &["hold", "end"]), DataDefault::Curve(FLAT))];
+    assert_eq!(refused(OK), None);
+    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["m"; 9]), DataDefault::Empty)];
+    assert_eq!(refused(MARKERS).as_deref(), Some("a curve slot has at most 8 markers"));
+    static TWICE: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["a", "a"]), DataDefault::Empty)];
+    static BLANK: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[" "]), DataDefault::Empty)];
+    for bad in [TWICE, BLANK] {
+        let reason = refused(bad);
+        assert_eq!(
+            reason.as_deref(),
+            Some("each marker of a curve slot needs a name of its own")
+        );
+    }
+    static NOT_WRAPPED: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Curve(UP))];
+    static PAST: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(OUTSIDE))];
+    static SHORT: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(ONE))];
+    static GATES: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Gates(&[&[0]]))];
+    static AUDIO: &[crate::DataSlotSpec] = &[slot_of(buffer("a", 1, 1.0, None).kind, DataDefault::Curve(FLAT))];
+    for bad in [NOT_WRAPPED, PAST, SHORT, GATES, AUDIO] {
+        assert_eq!(
+            refused(bad).as_deref(),
+            Some("a data slot's default must fit the slot"),
+            "{bad:?}"
+        );
+    }
+}
+
+/// A pattern slot has 1 to 8 lanes of 1 to 64 steps, and its default has room
+/// in them.
+#[test]
+fn pattern_slots_need_sensible_limits() {
+    use crate::{DataDefault, DataKind, LaneKind, PatternSpec};
+    const fn pattern(lanes: &'static [LaneKind], steps: usize) -> DataKind {
+        DataKind::Pattern(PatternSpec {
+            lanes,
+            steps,
+            attributes: false,
+        })
+    }
+    static OK: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates, LaneKind::Both], 4),
+        DataDefault::Gates(&[&[0, 3], &[1]]),
+    )];
+    assert_eq!(refused(OK), None);
+    static NO_LANE: &[crate::DataSlotSpec] = &[slot_of(pattern(&[], 4), DataDefault::Empty)];
+    static LANES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates; 9], 4), DataDefault::Empty)];
+    static NO_STEP: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 0), DataDefault::Empty)];
+    static STEPS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 65), DataDefault::Empty)];
+    for (bad, reason) in [
+        (NO_LANE, "a pattern slot has 1 to 8 lanes"),
+        (LANES, "a pattern slot has 1 to 8 lanes"),
+        (NO_STEP, "a pattern slot has 1 to 64 steps"),
+        (STEPS, "a pattern slot has 1 to 64 steps"),
+    ] {
+        assert_eq!(refused(bad).as_deref(), Some(reason));
+    }
+    static PAST: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 4), DataDefault::Gates(&[&[4]]))];
+    static HUGE: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates], 4),
+        DataDefault::Gates(&[&[usize::MAX]]),
+    )];
+    static LANE: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates], 4),
+        DataDefault::Gates(&[&[], &[0]]),
+    )];
+    static VALUES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Values], 4), DataDefault::Gates(&[&[0]]))];
+    static CHORDS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Chords], 4), DataDefault::Gates(&[&[0]]))];
+    for bad in [PAST, HUGE, LANE, VALUES, CHORDS] {
+        assert_eq!(
+            refused(bad).as_deref(),
+            Some("a data slot's default must fit the slot"),
+            "{bad:?}"
+        );
+    }
+}
+
 /// Only a module with an instance can read data.
 #[test]
 fn only_dsp_modules_have_data_slots() {

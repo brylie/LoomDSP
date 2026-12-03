@@ -381,6 +381,28 @@ impl<'a> PortIo<'a> {
         self.data.get(index)?.buffer().map(|buffer| &**buffer)
     }
 
+    /// The curve in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default gives that default.
+    #[inline]
+    pub fn curve(&self, index: usize) -> &'a crate::Curve {
+        static STRAIGHT: crate::Curve = crate::Curve::straight();
+        match self.data.get(index) {
+            Some(crate::SlotData::Curve(curve)) => curve,
+            _ => &STRAIGHT,
+        }
+    }
+
+    /// The pattern in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default gives that default.
+    #[inline]
+    pub fn pattern(&self, index: usize) -> &'a crate::Pattern {
+        static EMPTY: crate::Pattern = crate::Pattern::empty();
+        match self.data.get(index) {
+            Some(crate::SlotData::Pattern(pattern)) => pattern,
+            _ => &EMPTY,
+        }
+    }
+
     /// Width of a bundle input. An unconnected input has one mono default voice.
     pub fn input_width(&self, port: usize) -> crate::Width {
         self.bundle_width(port, false)

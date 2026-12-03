@@ -839,8 +839,10 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
     rename_module_keys(&mut file.modules, &renamed);
     file.each_data(|_, _, entry| {
         entry.set_file("a.audio/a.wav");
-        if let PatchData::Buffer(buffer) = entry {
-            buffer.text = None;
+        match entry {
+            PatchData::Buffer(buffer) => buffer.text = None,
+            PatchData::Inline(inline) => inline.text = None,
+            PatchData::Raw(_) | PatchData::Refused(_) => {}
         }
     });
     file.to_ron().unwrap_or_default()

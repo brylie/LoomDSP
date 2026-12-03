@@ -1215,3 +1215,77 @@ fn module_data_never_allocates() {
     run(&mut parts);
     parts.controller.collect_garbage();
 }
+
+/// As [`module_data_never_allocates`], for curves and patterns, with a chord
+/// whose name this build does not know.
+#[test]
+fn curves_and_patterns_never_allocate() {
+    use loom_core::{Chord, ChordRoot, ChordShape, Curve, CurvePoint, Lane, Pattern, SlotData, Step};
+    use std::sync::Arc;
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(Arc::new(registry), EngineConfig::default());
+    let c = &mut parts.controller;
+    let sequence = c.add_module("test.sequence").unwrap();
+    let voices = c.add_module("test.voices").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(voices, "voices", 8.0).unwrap();
+    c.connect_named(voices, "out", sequence, "position").unwrap();
+    let mix = c.add_module("loom.mix.mixer").unwrap();
+    for (port, input) in [("out", "in1"), ("steps", "in2"), ("chord", "in3")] {
+        c.connect_named(sequence, port, mix, input).unwrap();
+    }
+    c.connect_named(mix, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    let mut run = |parts: &mut loom_core::EngineParts| {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    };
+    run(&mut parts);
+    let set = |parts: &mut loom_core::EngineParts, slot: &str, value: SlotData| {
+        let index = loom_modules::test_modules::SEQUENCE.data_index(slot).unwrap();
+        parts.controller.set_data(sequence, index, value).unwrap();
+    };
+    for round in 1..5 {
+        // The graph holds the only handle outside the engine, and drops it
+        // at the next change.
+        let value = round as f32 / 8.0;
+        let points = vec![CurvePoint::new(0.0, value), CurvePoint::new(1.0, value)];
+        let (curve, _) = Curve::new(points, [("hold".to_string(), 1)]);
+        set(&mut parts, "curve", SlotData::Curve(Arc::new(curve)));
+        let steps = vec![
+            Step {
+                on: true,
+                value,
+                ..Step::DEFAULT
+            };
+            16
+        ];
+        let chord = Chord {
+            root: ChordRoot::Unknown(0),
+            shape: ChordShape::Unknown(1),
+            inversion: None,
+            octave_spread: None,
+        };
+        let lanes = vec![
+            Lane::Steps(steps),
+            Lane::Steps(Vec::new()),
+            Lane::Steps(Vec::new()),
+            Lane::Chords(vec![Some(chord); 16]),
+        ];
+        let (pattern, _) = Pattern::new(lanes, vec!["H".into(), "power".into()]);
+        set(&mut parts, "pattern", SlotData::Pattern(Arc::new(pattern)));
+        run(&mut parts);
+    }
+    for slot in ["curve", "shape", "pattern", "scale"] {
+        set(&mut parts, slot, SlotData::Empty);
+    }
+    run(&mut parts);
+    parts.controller.remove_module(sequence).unwrap();
+    parts.controller.commit().unwrap();
+    run(&mut parts);
+    run(&mut parts);
+    parts.controller.collect_garbage();
+}

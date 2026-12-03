@@ -79,11 +79,13 @@ impl Patch {
     }
 
     /// Validates a candidate and installs it in its own engine without advancing audio.
-    fn install(self, registry: &Arc<Registry>, config: EngineConfig) -> Result<PreparedPatch, PatchError> {
+    fn install(mut self, registry: &Arc<Registry>, config: EngineConfig) -> Result<PreparedPatch, PatchError> {
+        let cuts = self.fit_data(registry);
         let mut ids = FlatIds::new();
         let flat = self.flatten(registry, &mut ids)?;
         let mut parts = create_engine(registry.clone(), config);
-        let notes = flat.stage(&mut parts.controller, &mut ids)?;
+        let mut notes = flat.stage(&mut parts.controller, &mut ids)?;
+        notes.extend(cuts);
         parts.commit_initial()?;
         let hierarchy = Hierarchy::from_flat(&self, parts.controller.graph(), ids, registry, &flat)?;
         Ok(PreparedPatch {

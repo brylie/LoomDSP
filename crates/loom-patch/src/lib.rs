@@ -37,7 +37,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub mod data;
-pub use data::{DataPlace, MAX_ALL_RAW_DATA, MAX_RAW_DATA, PatchBuffer, PatchData, Refusal, data_len, drop_audio};
+pub use data::{
+    DataPlace, Inline, MAX_ALL_RAW_DATA, MAX_RAW_DATA, PatchBuffer, PatchData, Refusal, data_len, drop_audio,
+};
 mod level;
 mod prepare;
 pub use prepare::PreparedPatch;

@@ -211,7 +211,11 @@ impl Harness {
             inputs: descriptor.inputs.iter().map(|_| None).collect(),
             bundle_inputs: std::collections::BTreeMap::new(),
             params: Vec::new(),
-            data: vec![loom_core::SlotData::Empty; descriptor.data.len()],
+            data: descriptor
+                .data
+                .iter()
+                .map(loom_core::SlotData::played_default)
+                .collect(),
             midi: Vec::new(),
             transport: TransportSettings {
                 running: false,

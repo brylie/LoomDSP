@@ -6,7 +6,7 @@
 //! sides, or 30 steps that hold it, count it once.
 
 use super::{History, ModuleState, Pair, Step};
-use loom_core::{AudioFile, Buffer, DataKind, Graph, ModuleDescriptor, ModuleId, SlotData};
+use loom_core::{AudioFile, Buffer, Graph, ModuleDescriptor, ModuleId, SlotData};
 use loom_patch::Hierarchy;
 use loom_patch::data::PatchData;
 use std::collections::{BTreeMap, BTreeSet};
@@ -175,7 +175,9 @@ impl Step {
                     if !is_it(Some(value)) {
                         return;
                     }
-                    let DataKind::Buffer(limits) = descriptor.data[index].kind;
+                    let Some(limits) = descriptor.data[index].buffer() else {
+                        return;
+                    };
                     *value = match file {
                         Some((base, file)) => SlotData::File(Arc::new(AudioFile {
                             file: file.clone(),

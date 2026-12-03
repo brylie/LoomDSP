@@ -28,6 +28,7 @@ use loom_core::{
     Registry, RoleDescriptor, THRU_IN, THRU_OUT,
 };
 use loom_dsp::blend;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -555,8 +556,16 @@ impl Patch {
         controller: &mut Controller,
         ids: &mut FlatIds,
     ) -> Result<Vec<LoadWarning>, PatchError> {
-        let flat = self.flatten(controller.registry(), ids)?;
-        flat.apply_to(controller, ids)
+        let mut fitted = Cow::Borrowed(self);
+        let cuts = if self.has_data() {
+            fitted.to_mut().fit_data(controller.registry())
+        } else {
+            Vec::new()
+        };
+        let flat = fitted.flatten(controller.registry(), ids)?;
+        let mut warnings = flat.apply_to(controller, ids)?;
+        warnings.extend(cuts);
+        Ok(warnings)
     }
 }
 

@@ -4,7 +4,7 @@ use loom_core::{EngineConfig, EngineParts, Registry, create_engine};
 use std::collections::BTreeMap;
 
 /// The test modules, and nothing else.
-fn registry() -> Arc<Registry> {
+pub(super) fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
     loom_modules::register_all(&mut registry).unwrap();
     loom_modules::test_modules::register(&mut registry).unwrap();
@@ -20,14 +20,14 @@ fn patch_with(entries: &str) -> Patch {
 }
 
 /// `patch` in an engine of its own.
-fn load(patch: &Patch) -> (EngineParts, Vec<LoadWarning>) {
+pub(super) fn load(patch: &Patch) -> (EngineParts, Vec<LoadWarning>) {
     let mut parts = create_engine(registry(), EngineConfig::default());
     let warnings = patch.load_into(&mut parts.controller).unwrap();
     (parts, warnings)
 }
 
 /// `patch` as it is after it was loaded and written back.
-fn through_the_graph(patch: &Patch) -> Patch {
+pub(super) fn through_the_graph(patch: &Patch) -> Patch {
     let (parts, _) = load(patch);
     Patch::from_graph("", parts.controller.graph())
 }
@@ -230,13 +230,13 @@ fn a_file_for_a_slot_that_is_never_saved_is_kept() {
     assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
 }
 
-/// The data of a patch has a limit: what is past it is refused, with a message.
-/// The shortest entries go first, so audio stays.
+/// The data of a patch that this build does not know has a limit: what is past
+/// it is refused, with a message. Audio takes none of it.
 #[test]
 fn all_unknown_text_together_has_a_limit() {
     let long = format!("Later(\"{}\")", "x".repeat(MAX_RAW_DATA - 16));
     let audio = "Buffer(file: \"S.audio/a.wav\")";
-    let fits = (MAX_ALL_RAW_DATA - audio.len()) / long.len();
+    let fits = MAX_ALL_RAW_DATA / long.len();
     let entries: Vec<String> = (0..fits + 2).map(|i| format!("\"{i:03}\": {long}")).collect();
     let patch = patch_with(&format!("{}, \"audio\": {audio}", entries.join(", ")));
     let data = &patch.modules[0].data;

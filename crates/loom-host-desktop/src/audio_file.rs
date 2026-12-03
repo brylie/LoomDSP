@@ -7,8 +7,7 @@
 //! for. Control or worker thread only.
 
 use loom_core::{
-    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, DataKind, Graph, LoomError, ModuleId, Samples,
-    SlotData,
+    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Samples, SlotData,
 };
 use loom_patch::data::name;
 use loom_patch::{Patch, PatchData};
@@ -475,7 +474,7 @@ pub fn pending(graph: &Graph) -> Vec<Pending> {
     let mut by_file: HashMap<Arc<AudioFile>, Vec<usize>> = HashMap::new();
     for (id, node) in graph.nodes() {
         for (index, spec) in node.descriptor.data.iter().enumerate() {
-            let DataKind::Buffer(limits) = spec.kind;
+            let Some(&limits) = spec.buffer() else { continue };
             let Some(file) = node.data(index).and_then(SlotData::file) else {
                 continue;
             };

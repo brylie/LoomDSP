@@ -207,7 +207,7 @@ impl Controller {
                         .enumerate()
                         .filter(|(_, d)| d.kind == crate::descriptor::DisplayKind::Trigger)
                         .fold(0, |mask, (i, _)| mask | (1 << i)),
-                    data: vec![crate::SlotData::Empty; descriptor.data.len()].into_boxed_slice(),
+                    data: descriptor.data.iter().map(crate::SlotData::played_default).collect(),
                 };
                 self.slots.hold(slot, fresh);
                 Some(slot)

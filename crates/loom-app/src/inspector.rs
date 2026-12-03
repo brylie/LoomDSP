@@ -1572,8 +1572,10 @@ impl App {
         slots
             .filter(|(_, spec)| spec.saved)
             .filter_map(|(index, spec)| {
-                let loom_core::DataKind::Buffer(limits) = &spec.kind;
-                let (text, loading) = self.session.audio.row(id, index, node.data(index)?, limits, rate);
+                let (text, loading) = self
+                    .session
+                    .audio
+                    .row(id, index, node.data(index)?, spec.buffer()?, rate);
                 Some(BufferRow {
                     index,
                     name: spec.name,
