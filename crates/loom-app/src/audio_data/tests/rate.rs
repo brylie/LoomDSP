@@ -234,3 +234,26 @@ fn a_lost_device_is_still_said_while_audio_is_converted() {
     assert_eq!(app.alerts.status(), format!("{lost} Converted audio for 44.1 kHz"));
     assert_eq!(played_rate(&app, module), 44_100.0);
 }
+
+/// Audio that was copied at one rate and pasted at another is converted from its
+/// original, as the audio in the patch is.
+#[test]
+fn a_paste_after_a_rate_change_is_converted() {
+    let dir = TempDir::new("audio-rate-paste");
+    let (mut app, module, _) = playing_app(&dir);
+    load(&mut app, module, 0, &kick(&dir));
+    let first = buffer(&app, module, 0).unwrap();
+    app.session.selection = [module.0].into();
+    let text = super::clipboard::taken(&mut app, App::copy);
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let pasted = super::clipboard::paste(&mut app, &text);
+    let _ = app.send(AppMessage::Tick);
+    let converted = buffer(&app, pasted, 0).unwrap();
+    assert_eq!((converted.sample_rate(), converted.frames()), (44_100.0, 52_920));
+    assert!(
+        Arc::ptr_eq(converted.source(), first.source()),
+        "the original is shared"
+    );
+    assert!(app.session.controller.audio_to_convert().is_empty());
+}

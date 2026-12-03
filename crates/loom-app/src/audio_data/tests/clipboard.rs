@@ -18,7 +18,7 @@ pub(super) fn taken(app: &mut App, copy: impl FnOnce(&mut App) -> Option<String>
 }
 
 /// Pastes `text`, and gives back the new module.
-fn paste(app: &mut App, text: &str) -> ModuleId {
+pub(super) fn paste(app: &mut App, text: &str) -> ModuleId {
     app.paste(Point::new(0.0, 0.0), ClipboardText::Text(text.to_string()));
     ModuleId(*app.session.selection.first().unwrap())
 }
