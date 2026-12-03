@@ -294,6 +294,10 @@ fn a_slot_exposes_no_displays() {
     let made = hierarchy
         .make_slot(controller.graph(), filter, &loom_core::roles::FILTER)
         .unwrap();
+    assert_eq!(
+        made_slot_text(&loom_core::roles::FILTER, &made),
+        "Filter slot made. Filter out was taken off Voice: displays inside a slot can't be exposed yet."
+    );
     hierarchy.sync(&mut controller).unwrap();
     let patch = saved(&hierarchy, &controller);
     let names: Vec<String> = items(&patch, "voice").into_iter().map(|(name, ..)| name).collect();

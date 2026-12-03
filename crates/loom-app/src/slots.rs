@@ -215,7 +215,7 @@ impl App {
                 app.session.sizes.remove(&module);
                 app.session.selection = std::collections::BTreeSet::from([made.slot.0]);
                 if app.commit() {
-                    app.alerts.say(hierarchy::made_slot_text(role, &made.removed));
+                    app.alerts.say(hierarchy::made_slot_text(role, &made));
                 }
             }
         });

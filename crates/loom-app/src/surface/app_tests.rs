@@ -516,6 +516,40 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     assert_eq!(ui.app().session.hierarchy.exposed_items(ModuleId(1)).count(), items);
 }
 
+/// Make slot says which displays it takes off the surface, and Undo brings
+/// them back. With none there, it says nothing of them.
+#[test]
+fn make_slot_names_the_displays_it_takes_off() {
+    let two = KIT.replace(
+        "exposed: [",
+        "exposed: [Exposed(name: \"Glow\", module: 2, display: \"level\"),",
+    );
+    let taken_off = "Level was taken off Kit: displays inside a slot can't be exposed yet.";
+    for (text, said) in [
+        (KIT.to_string(), format!("Envelope slot made. {taken_off}")),
+        (
+            two,
+            format!("Envelope slot made. {taken_off}").replace("Level was", "Glow, Level were"),
+        ),
+        (
+            KIT.replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", ""),
+            "Envelope slot made.".to_string(),
+        ),
+    ] {
+        let (mut ui, envelope) = inside(&text, 2);
+        let kit = ModuleId(at(ui.app(), &[1]));
+        let count = |ui: &Ui| ui.app().session.hierarchy.exposed_items(kit).count();
+        let before = count(&ui);
+        ui.send(Message::MakeSlot {
+            module: envelope,
+            role: "loom.role.envelope".to_string(),
+        });
+        assert_eq!(ui.app().alerts.status(), said);
+        ui.app_mut().undo();
+        assert_eq!(count(&ui), before);
+    }
+}
+
 /// The control channel names a surface's displays as it names a module's:
 /// plainly, with `display:`, and with the display's kind. A name it gives
 /// finds the same display again.

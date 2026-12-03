@@ -140,7 +140,7 @@ fn make_slot_moves_role_cables_and_drops_the_rest() {
         .expect("the SVF fills Filter");
     assert_eq!(made.removed, ["Highpass"]);
     assert_eq!(
-        made_slot_text(&roles::FILTER, &made.removed),
+        made_slot_text(&roles::FILTER, &made),
         "Filter slot made. The cable from Highpass was removed: a slot has only the Filter role's ports."
     );
     hierarchy.sync(&mut controller).expect("syncs");

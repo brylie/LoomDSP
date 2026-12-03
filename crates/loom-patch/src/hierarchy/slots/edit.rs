@@ -140,6 +140,7 @@ impl Hierarchy {
         // slot; another's goes, and so does a display's, which a slot cannot
         // expose.
         let mut dropped = Vec::new();
+        let mut taken_off = None;
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
             let definition = self.definitions.get_mut(&key).expect("the level's definition");
             let mut moved = Vec::new();
@@ -155,6 +156,15 @@ impl Hierarchy {
                     None => dropped.push(entry.item.clone()),
                 }
             }
+            let displays: Vec<String> = definition
+                .exposed
+                .iter()
+                .filter(|e| e.module == lid && e.param().is_none())
+                .map(|e| e.name.clone())
+                .collect();
+            if !displays.is_empty() {
+                taken_off = Some((definition.metadata.name.clone(), displays));
+            }
             definition.defaults.extend(moved);
             if !dropped.is_empty() {
                 self.drop_exposed(&level, lid, Some(&dropped));
@@ -169,7 +179,11 @@ impl Hierarchy {
             self.top_exposed.retain(|e| e.module != lid);
         }
         self.slots.insert(slot_path, state);
-        Ok(MadeSlot { slot: slot_id, removed })
+        Ok(MadeSlot {
+            slot: slot_id,
+            removed,
+            taken_off,
+        })
     }
 
     /// Makes the slot tile `slot`'s part a plain module again, in place,
