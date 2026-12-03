@@ -336,15 +336,17 @@ impl App {
             let result = app.swap_now(slot, &to, file.as_ref());
             match result {
                 Ok(swapped) => {
+                    notes.extend(swapped.notes);
                     if app.commit() {
                         let done = hierarchy::swapped_text(&name, &swapped.part_name, &swapped.removed);
-                        notes.extend(swapped.notes);
                         if notes.is_empty() {
                             app.alerts.say(done);
                         } else {
                             app.alerts
                                 .warn(format!("{done} {}", crate::file_commands::join_notes(&notes)));
                         }
+                    } else {
+                        app.say_notes(&notes);
                     }
                 }
                 Err(why) => app.alerts.warn(format!("Cannot swap {name}: {why}")),

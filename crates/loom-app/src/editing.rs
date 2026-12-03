@@ -246,6 +246,14 @@ impl App {
         });
     }
 
+    /// Says `notes`, if there are any, of an edit whose commit failed: what
+    /// it left is in the patch all the same.
+    pub(crate) fn say_notes(&mut self, notes: &[loom_patch::LoadWarning]) {
+        if !notes.is_empty() {
+            self.alerts.warn(crate::file_commands::join_notes(notes));
+        }
+    }
+
     /// Closes the open gesture and records it.
     pub(crate) fn end_gesture(&mut self) {
         self.session.patch_map.reorder(&self.session.scene);
@@ -278,6 +286,10 @@ impl App {
         let before = self.alerts.status().to_string();
         change(self);
         let mut said = self.session.hierarchy.take_panel_notes();
+        // Before the notes are said, because it can say something too.
+        if !self.session.edits.gesture_open() {
+            self.record();
+        }
         if !said.is_empty() {
             let status = self.alerts.status();
             if status != before && !status.is_empty() && status != self.loops_text() {
@@ -285,9 +297,6 @@ impl App {
                 said.insert(0, format!("{status}{stop}"));
             }
             self.alerts.warn(said.join(" "));
-        }
-        if !self.session.edits.gesture_open() {
-            self.record();
         }
     }
 
@@ -1033,6 +1042,8 @@ impl App {
                         } else {
                             app.alerts.warn(format!("{status}. {}", notes.join(" ")));
                         }
+                    } else {
+                        app.say_notes(&added.notes);
                     }
                 }
                 Err(why) => {

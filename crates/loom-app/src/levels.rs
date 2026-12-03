@@ -778,9 +778,9 @@ impl App {
                     app.session.sizes.insert(id.0, size);
                 }
             }
+            notes.extend(inserted.left_out.iter().map(|dropped| dropped.warning(&inserted.name)));
+            notes.extend(inserted.notes);
             if app.commit_added_tile(inserted.instance, placement) {
-                notes.extend(inserted.left_out.iter().map(|dropped| dropped.warning(&inserted.name)));
-                notes.extend(inserted.notes);
                 let done = format!("Inserted {}", inserted.name);
                 if notes.is_empty() {
                     app.alerts.say(done);
@@ -788,6 +788,8 @@ impl App {
                     app.alerts
                         .warn(format!("{done}. {}", crate::file_commands::join_notes(&notes)));
                 }
+            } else {
+                app.say_notes(&notes);
             }
         });
         self.session.step_name = None;

@@ -487,7 +487,7 @@ fn refresh_table(
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
-        fresh.settle_panel(&mut file.subpatches, registry);
+        let repaired = fresh.settle_panel(&mut file.subpatches, registry);
         let old = &patch.subpatches[&key];
         if fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches) {
             continue;
@@ -513,6 +513,7 @@ fn refresh_table(
         for dropped in &left_out {
             notes.push(dropped.warning(&fresh_name));
         }
+        notes.extend(repaired);
         refreshed.push(fresh_name);
     }
 }

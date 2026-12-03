@@ -23,6 +23,34 @@ fn a_full_queue_retries_staged_modules() {
     assert_eq!(app.session.controller.last_report().modules, 9);
 }
 
+/// A paste that waits for the audio says which panels it put right: the paste
+/// is in the patch, and the retry has nothing to say of it.
+#[test]
+fn a_staged_paste_says_which_panels_were_put_right() {
+    let mut app = app_with_engine(EngineConfig {
+        command_capacity: 4,
+        ..EngineConfig::default()
+    });
+    let modules: Vec<String> = (1..10)
+        .map(|id| format!("PatchModule(id: {id}, kind: \"loom.math.mul@1\")"))
+        .collect();
+    let text = format!(
+        r#"Patch(version: 1, subpatches: {{"amp": SubPatch(
+            metadata: Metadata(name: "Amp"),
+            modules: [{}],
+            exposed: [Exposed(name: "gain", module: 1, param: "gain")],
+            panel: Some(Panel()),
+        )}}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("amp"))])"#,
+        modules.join(", ")
+    );
+    app.paste(Point::ORIGIN, loom_ui::ClipboardText::Text(text));
+    assert!(app.session.retry_commit.is_some(), "the paste waits");
+    assert_eq!(app.alerts.status(), "Amp: its panel was put right: \"gain\" was added.");
+    assert_eq!(app.alerts.top_kept().unwrap().cause, alerts::Cause::Commit);
+    let _ = app.send(Message::WindowRescaled);
+    assert!(app.session.retry_commit.is_none());
+}
+
 /// A permanent commit error stays until a graph reaches the engine.
 #[test]
 fn a_commit_that_cannot_retry_is_kept_until_the_next_commit() {

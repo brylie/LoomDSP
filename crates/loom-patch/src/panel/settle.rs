@@ -469,21 +469,28 @@ impl Patch {
 
 impl SubPatch {
     /// [`Patch::settle_panels`] for a definition on its own, with the
-    /// definitions nested in it.
-    pub(crate) fn settle_panel(&mut self, table: &mut BTreeMap<String, SubPatch>, registry: &Registry) {
+    /// definitions nested in it. Returns a note for each panel that was
+    /// changed.
+    pub(crate) fn settle_panel(
+        &mut self,
+        table: &mut BTreeMap<String, SubPatch>,
+        registry: &Registry,
+    ) -> Vec<LoadWarning> {
         let mut patch = Patch::new("");
         for key in reachable_keys(self, table) {
             if let Some(nested) = table.remove(&key) {
                 patch.subpatches.insert(key, nested);
             }
         }
-        patch.settle_panels(registry);
+        let mut notes = patch.settle_panels(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &patch.subpatches);
-            panel.settle(&named_facts(&kinds, &&self.modules[..], &surface_items(self)));
+            let repairs = panel.settle(&named_facts(&kinds, &&self.modules[..], &surface_items(self)));
             self.panel = Some(panel);
+            notes.extend(note(Some(self.metadata.name.clone()), repairs));
         }
         table.append(&mut patch.subpatches);
+        notes
     }
 }
 

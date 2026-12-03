@@ -1307,3 +1307,31 @@ fn pasting_a_bad_panel_says_what_was_put_right() {
     app.duplicate();
     assert_eq!(app.alerts.status(), "Duplicated Amp");
 }
+
+/// An edit that unlinks a sub-patch and outgrows its panel says both.
+#[test]
+fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
+    let dir = TempDir::new("library-panel-unlinked");
+    let mut voice = Patch::from_ron(VOICE_FILE).unwrap();
+    voice.modules.push(
+        ron::from_str(r#"PatchModule(id: 9, kind: "loom.display.scope@1", position: Some((0.0, 300.0)))"#).unwrap(),
+    );
+    voice.exposed = vec![loom_patch::Exposed {
+        name: "Scope".to_string(),
+        module: 9,
+        item: loom_patch::ItemRef::output("out"),
+        range: None,
+    }];
+    voice.panel = Some(
+        ron::from_str(r#"Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Scope", size: Some((64, 64)))])"#)
+            .unwrap(),
+    );
+    write(&dir.0, "Voices/Voice.ron", &voice.to_ron().unwrap());
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", true);
+    ui.app_mut().set_mode(tile, loom_patch::Mode::Select);
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Voice is now a copy. It no longer follows the library. The Voice panel is now taller than 64 rows."
+    );
+}

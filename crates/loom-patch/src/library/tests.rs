@@ -887,8 +887,8 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
 }
 
 /// A library file whose own panel and nested panel need repair is settled
-/// before it is compared, so the patch is updated from it once and opens
-/// with no note the second time.
+/// before it is compared, so the patch is updated from it once, with a note
+/// for each panel that was put right, and opens with no note the second time.
 #[test]
 fn an_unsettled_library_panel_gives_no_second_note() {
     let file = r#"Patch(
@@ -918,7 +918,16 @@ fn an_unsettled_library_panel_gives_no_second_note() {
     let config = EngineConfig::default();
     let first = linked.prepare(registry(), config, Some(&library)).unwrap();
     let notes: Vec<String> = first.notes.iter().map(ToString::to_string).collect();
-    assert_eq!(notes, ["Updated from the library: Outer."]);
+    assert_eq!(
+        notes,
+        [
+            "Inner: its panel was put right: \"Cutoff\" was shown as a widget it cannot be, and was changed; \
+             \"Cutoff\" moved to a free place.",
+            "Outer: its panel was put right: \"Lost\" is not exposed, so its widget was removed; \
+             \"Tone\" was added.",
+            "Updated from the library: Outer.",
+        ]
+    );
     let panel = first.patch.subpatches["outer"].panel.as_ref().unwrap();
     assert_eq!(panel.widgets[0].bind, "Tone");
     let saved = patch(&first.patch.to_ron().unwrap());
