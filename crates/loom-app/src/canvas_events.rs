@@ -97,6 +97,7 @@ impl App {
             CanvasEvent::FocusChanged(control) => {
                 // One view lets go as the other takes the keys: what the
                 // first says after that changes nothing.
+                let held = self.a11y.focus_in(view).is_some();
                 if !self.a11y.set_focus(view, control) {
                     return;
                 }
@@ -119,7 +120,12 @@ impl App {
                 } else if self.alerts.canvas_hint == Some(CanvasHint::Control) {
                     self.alerts.canvas_hint = None;
                 }
-                self.hint_at_the_pane();
+                // A control that an edit took off the panel let go of the
+                // keys with the edit: the status line keeps saying what the
+                // edit did.
+                if held || control.is_some() {
+                    self.hint_at_the_pane();
+                }
             }
             CanvasEvent::GestureStart => {
                 // An arrow key still held in another view has a step of its

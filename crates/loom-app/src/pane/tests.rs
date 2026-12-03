@@ -534,6 +534,33 @@ fn the_status_line_says_that_arrows_scroll_the_panel() {
     }
 }
 
+/// An edit that takes the focused control off a panel larger than the pane
+/// leaves the keys on the pane, and the status line says what the edit did,
+/// not that arrows scroll.
+#[test]
+fn the_scroll_hint_never_covers_what_undo_did() {
+    let mut ui = window();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let row = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "cutoff");
+    let cutoff = crate::inspector::ids::expose(&row, false);
+    crate::surface::app_tests::press(&mut ui, &cutoff);
+    crate::surface::app_tests::press(&mut ui, &cutoff);
+    toggle(&mut ui);
+    ui.zoom_canvas(2.0);
+    ui.resize(style::WINDOW_MIN.width, 220.0);
+    ui.send(Message::EnterPane { back: true });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Cutoff");
+    ui.send(Message::Undo);
+    for _ in 0..3 {
+        let _ = ui.redraw();
+    }
+    assert_eq!(focused(&mut ui), "Controls");
+    let status = ui.app().alerts.status().to_string();
+    assert!(status.starts_with("Undo: "), "{status}");
+}
+
 /// On a panel larger than the pane, with no control focused, the arrow keys
 /// scroll it, farther with Shift, and bring a meter past the edge into view.
 /// On a focused control they turn it, and the panel stays.
