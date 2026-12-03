@@ -175,7 +175,7 @@ A front-panel widget moves a parameter of a module on the canvas. The value belo
 
 ### Focus order
 
-- Keyboard focus visits the panel in reading order: top to bottom, then left to right. A frame's widgets are visited together, in reading order inside it. *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date.
+- Keyboard focus visits the panel in reading order: top to bottom, then left to right. A frame's widgets are visited together, in reading order inside it. A widget or label beside a frame, in a row the frame covers, is visited with the frame's row: after the frame to its left. *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date. *Why beside a frame is special:* a frame's title puts its top above its knobs, so a frame would come before a knob to its left in the same row.
 
 ### Built-in module panels
 

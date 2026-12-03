@@ -10,9 +10,13 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 /// Where something comes in the reading order: the place of its frame, or
-/// its own where no frame holds it, and then its own place. A frame comes
-/// before what is in it.
-type Place = ((i64, i64, usize), (i64, i64));
+/// of the block it is in where no frame holds it, and then its own place. A
+/// frame comes before what is in it.
+type Place = (BlockPlace, (i64, i64));
+
+/// A block's row and column, and then the number of its frame. A block is a
+/// frame with its widgets, or widgets in no frame.
+type BlockPlace = (i64, i64, usize);
 
 /// How a settled panel reads.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -49,7 +53,25 @@ impl DesignedPanel {
         let own = (area.y, area.x);
         match self.frame_of(area) {
             Some(frame) => (self.frame_place(frame), own),
-            None => ((area.y, area.x, usize::MAX), own),
+            None => (self.beside_place(area), own),
+        }
+    }
+
+    /// The place of `area`, which no frame holds. Beside a frame, so in a
+    /// row it covers, it reads with that frame's row: after the frame to its
+    /// left, and before all of them where none is. So a row of knobs reads
+    /// along the row, though a frame's title puts its top above them.
+    fn beside_place(&self, area: &Area) -> BlockPlace {
+        let frames = self.frames.iter().map(|frame| frame.area());
+        let beside: Vec<Area> = frames
+            .filter(|frame| (frame.y..frame.y + frame.h).contains(&area.y))
+            .collect();
+        match beside.iter().map(|frame| frame.y).min() {
+            None => (area.y, area.x, usize::MAX),
+            Some(row) => {
+                let left = beside.iter().map(|frame| frame.x).filter(|x| *x <= area.x).max();
+                (row, left.unwrap_or(i64::MIN), usize::MAX)
+            }
         }
     }
 
