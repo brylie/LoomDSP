@@ -242,6 +242,64 @@ fn undo_waits_for_room_in_the_command_queue() {
     assert_eq!(buffer(&app, module, 0), None);
 }
 
+/// Undo in a stack also needs room for the copies. With too little it changes
+/// nothing in any copy, and the history stays.
+#[test]
+fn undo_in_a_stack_needs_room_for_the_copies() {
+    let dir = TempDir::new("undo-queue-stack");
+    let mut app = app_with_library(&sampler_host(false, 4), &dir.0);
+    let module = sampler(&app);
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    let name = undo_name(&app);
+    app.process(64);
+    while app.session.controller.free_commands() > 1 {
+        app.session.controller.set_running(false).unwrap();
+    }
+    app.undo();
+    let busy = "the audio engine is still busy with earlier edits. Try again";
+    assert!(app.alerts.status().ends_with(busy), "{}", app.alerts.status());
+    assert_eq!(undo_name(&app), name);
+    let copies = app.session.hierarchy.copies_of(module).to_vec();
+    for id in copies.iter().map(|(id, _)| *id).chain([module]) {
+        assert!(Arc::ptr_eq(&buffer(&app, id, 0).unwrap(), &audio));
+    }
+    app.process(64);
+    app.undo();
+    assert_eq!(buffer(&app, module, 0), None);
+}
+
+/// A value in a stack counts once for each copy.
+#[test]
+fn undo_of_a_value_in_a_stack_needs_room_for_the_copies() {
+    let dir = TempDir::new("undo-queue-value");
+    let output = "PatchModule(id: 2, kind: \"loom.struct.output@1\"";
+    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.svf@1\", position: Some((0.0, 9.0))), {output}");
+    let host = sampler_host(false, 4).replacen(output, &filter, 1);
+    let mut app = app_with_library(&host, &dir.0);
+    let inside = app.session.hierarchy.path_of(ModuleId(2));
+    let module = app.session.hierarchy.id_at(&inside, 3).unwrap();
+    assert_eq!(app.session.hierarchy.copies_of(module).len(), 3);
+    let node = app.session.controller.graph().node(module).unwrap();
+    let index = node.descriptor.param_index("cutoff").unwrap();
+    let cutoff = |app: &App| app.session.controller.graph().node(module).unwrap().params[index];
+    let before = cutoff(&app);
+    app.edit(|app| {
+        app.session.controller.set_param(module, index, 300.0).unwrap();
+        app.commit();
+    });
+    let name = undo_name(&app);
+    for (free, undone) in [(3, false), (4, true)] {
+        app.process(64);
+        while app.session.controller.free_commands() > free {
+            app.session.controller.set_running(false).unwrap();
+        }
+        app.undo();
+        assert_eq!(cutoff(&app) == before, undone, "{}", app.alerts.status());
+        assert_eq!(undo_name(&app) != name, undone);
+    }
+}
+
 /// The toolbar's hover text says what Undo will not bring back.
 #[test]
 fn the_toolbar_names_a_lost_step() {

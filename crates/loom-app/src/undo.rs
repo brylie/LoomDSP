@@ -649,8 +649,8 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
     }
     let swapped = swapped_ids(step, forward);
     let mut needed: usize = 0;
-    for (id, (old, new)) in &step.modules {
-        let (have, want) = if forward { (old, new) } else { (new, old) };
+    for (id, pair) in &step.modules {
+        let (have, want) = sides(pair, forward);
         if let (None, Some(state)) = (have, want) {
             if state.unknown.is_none() && controller.registry().resolve(&state.descriptor.kind()).is_err() {
                 return Err(format!("{} is no longer available", state.descriptor.name));
@@ -663,7 +663,7 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
     if needed > controller.free_module_slots() {
         return Err(no_room_text(step, forward, controller, hierarchy));
     }
-    if commands_needed(step, forward, &swapped) > controller.free_commands() {
+    if commands_needed(step, forward, &swapped, hierarchy) > controller.free_commands() {
         return Err("the audio engine is still busy with earlier edits. Try again".to_string());
     }
     Ok(needed)
@@ -671,13 +671,14 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
 
 /// The most commands one side of a step sends before it is committed: one for
 /// each value or range it changes in a module that stays, and one for all of
-/// its audio. Modules that come back take their values with them.
-fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>) -> usize {
+/// its audio. The stack copies of those modules follow in the sync that comes
+/// after: one more for each value in each copy, and one for all their audio.
+/// Modules that come back take their values with them.
+fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>, hierarchy: &Hierarchy) -> usize {
     let mut values = 0;
-    let mut data = 0;
-    for (id, (old, new)) in &step.modules {
-        let (have, want) = if forward { (old, new) } else { (new, old) };
-        let (Some(have), Some(want)) = (have, want) else {
+    let (mut data, mut copied_data) = (0, 0);
+    for (id, pair) in &step.modules {
+        let (Some(have), Some(want)) = sides(pair, forward) else {
             continue;
         };
         if swapped.contains(id) {
@@ -686,12 +687,14 @@ fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>) -> usize
         let changed = |index: &usize| {
             have.params.get(*index) != want.params.get(*index) || have.ranges.get(*index) != want.ranges.get(*index)
         };
-        values += (0..want.params.len()).filter(changed).count();
+        let copies = hierarchy.copies_of(ModuleId(*id)).len();
+        values += (0..want.params.len()).filter(changed).count() * (1 + copies);
         if (0..want.data.len()).any(|index| want.changes_data(have, index)) {
             data = 1;
+            copied_data |= usize::from(copies > 0);
         }
     }
-    values + data
+    values + data + copied_data
 }
 
 /// Why `step` is refused at the module limit: the limit's text, with the
