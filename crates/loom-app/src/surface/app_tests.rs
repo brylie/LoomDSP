@@ -1,0 +1,300 @@
+//! What the displays on a sub-patch's surface show while the app runs
+//! (panels.md, Exposed controls in a sub-patch).
+
+use crate::clip::PeakNews;
+use crate::monitor::Update;
+use crate::{App, CanvasEvent, Loaded, Message, Source};
+use loom_core::{EngineConfig, ModuleId};
+use loom_patch::ModulePath;
+
+/// A sub-patch that shows its inside: the light of an envelope a constant
+/// holds open, the meter of the same constant, a scope, the light of a clock,
+/// and one knob among them.
+const KIT: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Kit"),
+    subpatches: {
+        "kit": SubPatch(
+            metadata: Metadata(name: "Kit"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.env.envelope@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 3, kind: "loom.display.meter@1", position: Some((200.0, 300.0))),
+                PatchModule(id: 4, kind: "loom.osc.sine@1", position: Some((0.0, 600.0))),
+                PatchModule(id: 5, kind: "loom.display.scope@1", position: Some((200.0, 600.0))),
+                PatchModule(id: 6, kind: "loom.clock.clock@1", position: Some((0.0, 900.0))),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (2, "gate")),
+                PatchCable(from: (1, "out"), to: (3, "in")),
+                PatchCable(from: (4, "out"), to: (5, "in")),
+            ],
+            exposed: [
+                Exposed(name: "Level", module: 2, display: "level"),
+                Exposed(name: "Meter", module: 3, output: "out"),
+                Exposed(name: "Attack", module: 2, param: "attack"),
+                Exposed(name: "Wave", module: 5, output: "out"),
+                Exposed(name: "Fired", module: 6, display: "fired"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.clock.transport@1", position: Some((0.0, 400.0))),
+    ],
+)"#;
+
+/// The app with the patch `text` open.
+fn app_of(text: &str) -> App {
+    let patch = loom_patch::Patch::from_ron(text).unwrap();
+    let loaded = Loaded::read(
+        EngineConfig::default(),
+        true,
+        Source::Recovered(Box::new(patch)),
+        &loom_patch::NoLibrary,
+    )
+    .unwrap();
+    App::assemble(
+        Err("test".to_string()),
+        48_000.0,
+        loaded,
+        1,
+        &crate::tests::app_args(),
+        crate::settings::Rig::empty(),
+        false,
+    )
+}
+
+/// The flat id of the tile `lids` leads to, one level id after another.
+fn at(app: &App, lids: &[u32]) -> u32 {
+    let (last, level) = lids.split_last().expect("a tile");
+    let mut path = ModulePath::root();
+    for lid in level {
+        path = path.child(*lid);
+    }
+    app.session.hierarchy.id_at(&path, *last).expect("the tile").0
+}
+
+/// The surface widget that shows `name` on the sub-patch tile `tile`.
+fn widget(app: &App, tile: u32, name: &str) -> usize {
+    let hierarchy = &app.session.hierarchy;
+    let item = hierarchy.exposed_index(ModuleId(tile), name).expect("exposed");
+    super::widget_of(hierarchy, ModuleId(tile), item).expect("a widget").0
+}
+
+/// What the widget `name` on the sub-patch tile `tile` shows.
+fn shown(app: &App, tile: u32, name: &str) -> loom_canvas::WidgetValue {
+    let index = widget(app, tile, name);
+    app.session.values.get(tile, index).expect("a value").clone()
+}
+
+/// A light on a surface shows the inner display value, and the inner light
+/// shows the same. A trigger lights both: its value is read once for the two
+/// (panels.md, One reading, several widgets).
+#[test]
+fn a_surface_light_shows_the_inner_value() {
+    let mut app = app_of(KIT);
+    app.run_engine(48_000);
+    let kit = at(&app, &[1]);
+    let (env, clock) = (at(&app, &[1, 2]), at(&app, &[1, 6]));
+    let outside = shown(&app, kit, "Level");
+    assert!(outside.position > 0.5, "the gate is held: {}", outside.position);
+    let light = |module: u32| {
+        let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
+        let widgets = node.descriptor.panel.widgets;
+        let index = widgets.iter().position(|w| w.kind == loom_core::WidgetKind::Light);
+        app.session.values.get(module, index.unwrap()).unwrap().clone()
+    };
+    assert_eq!(outside.position, light(env).position);
+    assert_eq!(outside.text, light(env).text);
+    assert_eq!(shown(&app, kit, "Fired").position, 1.0, "the clock fired in the run");
+    assert_eq!(light(clock).position, 1.0, "both lights on one trigger flash");
+}
+
+/// A meter on a surface shows the level of the inner output, and a scope on
+/// a surface shows the inner trace.
+#[test]
+fn a_surface_meter_and_scope_show_the_inner_signal() {
+    let mut app = app_of(KIT);
+    app.run_engine(48_000);
+    let kit = at(&app, &[1]);
+    let (meter, scope) = (at(&app, &[1, 3]), at(&app, &[1, 5]));
+    let (outside, inside) = (
+        shown(&app, kit, "Meter"),
+        app.session.values.get(meter, 0).unwrap().clone(),
+    );
+    assert!(outside.position > 0.0, "the constant reads on the meter");
+    assert_eq!(outside.position, inside.position);
+    assert_eq!((outside.hold.as_str(), inside.hold.as_str()), ("-2.5 dB", "-2.5 dB"));
+    let trace = |tile: u32, index: usize| app.session.traces.get(tile, index).cloned();
+    let wave = trace(kit, widget(&app, kit, "Wave"));
+    assert!(wave.is_some(), "the scope on the surface has a trace");
+    assert_eq!(wave, trace(scope, 0));
+}
+
+/// A readout on a surface shows the inner number as text.
+#[test]
+fn a_surface_readout_shows_the_inner_number() {
+    let text = KIT
+        .replace("loom.display.meter@1", "test.readout@1")
+        .replace("PatchCable(from: (1, \"out\"), to: (3, \"in\")),", "")
+        .replace(
+            "output: \"out\"),\n                Exposed(name: \"Attack\"",
+            "display: \"pitch\"),\n                Exposed(name: \"Attack\"",
+        );
+    let mut app = app_of(&text);
+    app.run_engine(4_800);
+    let kit = at(&app, &[1]);
+    let inner = at(&app, &[1, 3]);
+    let inside = app.session.values.get(inner, 2).unwrap().clone();
+    assert_eq!(shown(&app, kit, "Meter").text, inside.text);
+    assert!(!inside.text.is_empty());
+}
+
+/// Displays through two levels, and in a stack, show the innermost module's
+/// value; a stack shows its copy 0.
+#[test]
+fn a_display_shows_through_levels_and_stacks() {
+    let text = KIT
+        .replace(
+            "    subpatches: {",
+            r#"    subpatches: {
+        "rack": SubPatch(
+            metadata: Metadata(name: "Rack"),
+            mode: Stack,
+            copies: 3,
+            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+            exposed: [
+                Exposed(name: "Deep", module: 7, display: "Level"),
+                Exposed(name: "Deep meter", module: 7, output: "Meter"),
+            ],
+        ),"#,
+        )
+        .replace(
+            r#"subpatch: Some("kit"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+            r#"subpatch: Some("rack"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+        );
+    let mut app = app_of(&text);
+    app.run_engine(48_000);
+    let rack = at(&app, &[1]);
+    assert!(shown(&app, rack, "Deep").position > 0.5);
+    let meter = shown(&app, rack, "Deep meter");
+    assert_eq!(meter.hold, "-2.5 dB", "one copy's level, not the sum of three");
+    assert_eq!(shown(&app, at(&app, &[1, 7]), "Meter").hold, meter.hold);
+}
+
+/// Only the tiles on screen are watched: a surface's light is, when the
+/// canvas reports its tile, and reads the inner module's value.
+#[test]
+fn a_surface_light_is_watched_while_its_tile_is_on_screen() {
+    let mut app = app_of(KIT);
+    let kit = at(&app, &[1]);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit])));
+    let watched: Vec<_> = app.watched_lights().unwrap().lights.iter().map(|e| e.light).collect();
+    assert_eq!(
+        watched,
+        [
+            (kit, widget(&app, kit, "Level"), 0),
+            (kit, widget(&app, kit, "Fired"), 0)
+        ]
+    );
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
+    assert!(app.watched_lights().is_none());
+}
+
+/// Sends a peak over 1 to the meter at `meter`, as the telemetry thread does.
+fn clip(app: &mut App, meter: (u32, usize)) {
+    let (probe, after) = app.peak_resets()[&meter];
+    let news = PeakNews {
+        peak: 2.0,
+        bad: false,
+        probe: Some(probe),
+        after,
+    };
+    let _ = app.send(Message::Telemetry(Update {
+        peaks: vec![(meter, news)],
+        ..Update::default()
+    }));
+}
+
+/// True when the clip light of the meter at `meter` is lit as drawn.
+fn lit(app: &App, (tile, index): (u32, usize)) -> bool {
+    app.session.values.get(tile, index).is_some_and(|value| value.clip)
+}
+
+/// A clip light belongs to its widget: a reset on the surface leaves the
+/// inner meter's light lit, and the reverse.
+#[test]
+fn a_reset_clears_one_meter_and_leaves_the_other() {
+    let mut app = app_of(KIT);
+    let (kit, inner) = (at(&app, &[1]), at(&app, &[1, 3]));
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit, inner])));
+    let (outside, inside) = ((kit, widget(&app, kit, "Meter")), (inner, 0));
+    for meter in [outside, inside] {
+        clip(&mut app, meter);
+    }
+    assert!(lit(&app, outside) && lit(&app, inside));
+    let _ = app.send(Message::Canvas(CanvasEvent::ClearClip {
+        module: outside.0,
+        widget: outside.1,
+    }));
+    assert!(!lit(&app, outside) && lit(&app, inside));
+    clip(&mut app, outside);
+    let _ = app.send(Message::ResetClip(inner));
+    assert!(lit(&app, outside) && !lit(&app, inside));
+    let _ = app.send(Message::ResetClip(kit));
+    assert!(!lit(&app, outside), "Reset clip resets a surface's meters too");
+}
+
+/// A lit clip light on a surface follows its meter when the widgets move:
+/// when an item before it goes, and when an undo brings it back. One whose
+/// meter is gone is forgotten.
+#[test]
+fn a_clip_light_follows_its_meter_on_the_surface() {
+    let mut app = app_of(KIT);
+    let kit = at(&app, &[1]);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit])));
+    let meter = (kit, widget(&app, kit, "Meter"));
+    clip(&mut app, meter);
+    let unexpose = |app: &mut App, name: &str| {
+        let item = app.session.hierarchy.exposed_index(ModuleId(kit), name).unwrap();
+        let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+            module: kit,
+            index: item.0,
+        }));
+    };
+    unexpose(&mut app, "Level");
+    let moved = (kit, widget(&app, kit, "Meter"));
+    assert_ne!(moved, meter, "the meter's widget moved");
+    assert!(lit(&app, moved));
+    assert!(!lit(&app, (kit, widget(&app, kit, "Attack"))));
+    let _ = app.send(Message::Undo);
+    assert!(lit(&app, (kit, widget(&app, kit, "Meter"))), "back where it was");
+    unexpose(&mut app, "Meter");
+    let _ = app.send(Message::Undo);
+    assert!(
+        !lit(&app, (kit, widget(&app, kit, "Meter"))),
+        "a new meter starts clear"
+    );
+}
+
+/// Collapsing tiles into a sub-patch, around a tile with a lit clip light,
+/// leaves that light lit.
+#[test]
+fn a_clip_light_survives_a_collapse_around_its_tile() {
+    let mut app = app_of(KIT);
+    let kit = at(&app, &[1]);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit])));
+    let meter = (kit, widget(&app, kit, "Meter"));
+    clip(&mut app, meter);
+    let _ = app.send(Message::MakeSubPatch(kit));
+    assert!(
+        !app.session.hierarchy.level_of(ModuleId(kit)).is_root(),
+        "the tile moved inside: {}",
+        app.alerts.status()
+    );
+    assert!(lit(&app, meter));
+    assert!(app.session.clip_holds.get(meter).lit);
+}

@@ -550,7 +550,7 @@ impl App {
     /// Runs the idle engine for `frames` frames, then takes the live values,
     /// lights, meter levels, and scope traces it left, through the same
     /// messages the window uses. With no window to say what is on screen,
-    /// every module counts as shown.
+    /// every module and sub-patch counts as shown.
     ///
     /// The run plays block by block and reads the telemetry queues after
     /// every block, so it never fills them, and `telemetry_dropped` counts
@@ -561,7 +561,7 @@ impl App {
     /// chunks away. The meters show the end of the run, and the scopes and
     /// XY scopes its last second.
     pub(crate) fn run_engine(&mut self, frames: usize) {
-        self.session.visible_displays = self.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
+        self.session.visible_displays = self.display_tiles();
         // Meters and scopes need their probes before the engine runs.
         self.sync_probes();
         let window = frames.min(SCOPE_WINDOW);

@@ -110,12 +110,26 @@ impl OnScreen {
     /// trigger light reads 1.0 if it fired since the last read, with no fade,
     /// so a trigger that fired during the run shows lit.
     pub fn read(&self) -> Sent {
+        let readings = read_all(&self.reader, &self.lights);
         self.lights
             .iter()
-            .map(|entry| (entry.light, self.reader.read(entry.source)))
+            .zip(readings)
+            .map(|(entry, value)| (entry.light, value))
             .collect::<Vec<_>>()
             .into()
     }
+}
+
+/// What every light in `lights` reads now, in their order. Each value is
+/// read once, however many lights show it: a trigger's read takes it, so a
+/// second read would find nothing (`docs/design/panels.md`, One reading,
+/// several widgets).
+fn read_all(reader: &DisplayReader, lights: &[Entry]) -> Vec<f32> {
+    let mut read: HashMap<DisplaySource, f32> = HashMap::new();
+    lights
+        .iter()
+        .map(|entry| *read.entry(entry.source).or_insert_with(|| reader.read(entry.source)))
+        .collect()
 }
 
 /// What the light thread needs for its whole life: the engine's reader, the
@@ -421,7 +435,7 @@ pub fn run(watch: &Watch, tx: Outlet<Sent>) {
         }
         let (lights, version) = watch.list.get();
         seen = Some(version);
-        let readings: Vec<f32> = lights.iter().map(|entry| watch.reader.read(entry.source)).collect();
+        let readings = read_all(&watch.reader, &lights);
         if let Some(change) = tracker.read(&lights, &readings, Instant::now()) {
             match tx.try_send(change.snapshot.clone()) {
                 Ok(()) => tracker.sent(&change),

@@ -462,7 +462,7 @@ fn a_scope_drawn_size_follows_the_zoom_the_scale_and_a_resize() {
     app.sync_watchers(&waker);
     let key = app.session.engine.watchers.monitor.as_ref().map(Watcher::key);
     assert!(key.is_some(), "the monitor runs");
-    let widget = crate::scene::scope_outputs(&app.session.controller, &[scope])[0]
+    let widget = crate::scene::scope_outputs(&app.session.controller, &app.session.hierarchy, &[scope])[0]
         .widget
         .1;
     let drawn = |app: &crate::App| {

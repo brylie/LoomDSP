@@ -17,7 +17,7 @@ fn with_scope() -> (Ui, (u32, usize), ProbeId) {
         .app_mut()
         .send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![scope])));
     let app = ui.app();
-    let shown = crate::scene::scope_outputs(&app.session.controller, &[scope]);
+    let shown = crate::scene::scope_outputs(&app.session.controller, &app.session.hierarchy, &[scope]);
     let widget = shown[0].widget;
     let probe = app
         .session

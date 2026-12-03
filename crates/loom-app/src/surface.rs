@@ -17,7 +17,9 @@ use crate::modulation::Reach;
 use loom_canvas::{
     ControlPart, FrameView, HoverText, LabelView, PanelValues, PanelView, WidgetValue, WidgetView, WidgetViewKind,
 };
-use loom_core::{Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, WidgetKind};
+use loom_core::{
+    Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, Widget, WidgetKind,
+};
 use loom_patch::{DesignedPanel, Exposed, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem};
 use std::collections::BTreeMap;
 
@@ -212,14 +214,15 @@ fn widget_item(hierarchy: &Hierarchy, instance: ModuleId, widget: usize) -> Opti
 pub const FACE: &str = "face";
 
 /// The word for the kind of the display widget at `widget` on `tile`
-/// (`targets::display_word`): `value` for one with no module's panel to
-/// read, which no sub-patch surface has today.
+/// (`targets::display_word`): `value` for one that is no more.
 pub fn display_word(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> &'static str {
     let tile = part_tile(hierarchy, tile);
-    graph
-        .node(ModuleId(tile))
-        .and_then(|node| node.descriptor.panel.widgets.get(widget))
-        .map_or("value", |widget| crate::targets::display_word(&widget.kind))
+    let kind = match graph.node(ModuleId(tile)) {
+        Some(node) => node.descriptor.panel.widgets.get(widget).map(|w| w.kind),
+        None => item_of(hierarchy, ModuleId(tile), WidgetIndex(widget))
+            .map(|item| surface_kind(graph, hierarchy, ModuleId(tile), item)),
+    };
+    kind.map_or("value", |kind| crate::targets::display_word(&kind))
 }
 
 /// A slot tile shows its part's panel, so a control on it is the part's:
@@ -356,6 +359,157 @@ fn surface_widget(
         inert: empty.is_some(),
         given_size: None,
     }
+}
+
+/// A display on a tile, with the module it reads.
+pub struct TileDisplay<'a> {
+    /// The tile that owns it (a slot's part, not the slot) and its widget
+    /// index.
+    pub key: (u32, usize),
+    /// The module it reads, and what that module is.
+    pub module: ModuleId,
+    /// The module's node.
+    pub node: &'a loom_core::Node,
+    /// What it is, bound to the module's own display value or output.
+    pub widget: Widget,
+}
+
+impl TileDisplay<'_> {
+    /// The display value it reads, by its index and its spec, for a light, a
+    /// readout, or a meter on one.
+    pub fn value(&self) -> Option<(usize, &'static loom_core::DisplaySpec)> {
+        let d = self.node.descriptor;
+        let index = d.display_index(self.widget.bind())?;
+        Some((index, &d.displays[index]))
+    }
+
+    /// The output it reads, for a meter or a scope on one.
+    pub fn output(&self) -> Option<loom_core::OutputRef> {
+        let name = self.widget.bind();
+        let port = self.node.descriptor.outputs.iter().position(|p| p.name == name)?;
+        Some(loom_core::OutputRef {
+            module: self.module,
+            port,
+        })
+    }
+}
+
+/// The displays on the panels of `tiles`: a module's own, and the ones on a
+/// sub-patch's surface, each with the module it reads however deep that is
+/// (panels.md, Exposed controls in a sub-patch, One reading, several
+/// widgets). In a stack that is copy 0.
+pub fn tile_displays<'a>(
+    graph: &'a Graph,
+    hierarchy: &'a Hierarchy,
+    tiles: &'a [u32],
+) -> impl Iterator<Item = TileDisplay<'a>> + 'a {
+    tiles
+        .iter()
+        .flat_map(move |&tile| -> Box<dyn Iterator<Item = TileDisplay<'a>> + 'a> {
+            let id = ModuleId(tile);
+            match graph.node(id) {
+                Some(node) => Box::new(
+                    node.descriptor
+                        .panel
+                        .widgets
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, w)| !w.is_control())
+                        .map(move |(index, &widget)| TileDisplay {
+                            key: (tile, index),
+                            module: id,
+                            node,
+                            widget,
+                        }),
+                ),
+                None => Box::new(
+                    surface_widgets(hierarchy, id)
+                        .filter_map(move |(index, item)| surface_display(graph, hierarchy, id, index, item)),
+                ),
+            }
+        })
+}
+
+/// The display at `widget` on `tile`, or `None` for a control and for a
+/// widget that is no more.
+pub fn tile_display<'a>(
+    graph: &'a Graph,
+    hierarchy: &'a Hierarchy,
+    tile: u32,
+    widget: usize,
+) -> Option<TileDisplay<'a>> {
+    let id = ModuleId(tile);
+    match graph.node(id) {
+        Some(node) => {
+            let shown = *node.descriptor.panel.widgets.get(widget)?;
+            (!shown.is_control()).then_some(TileDisplay {
+                key: (tile, widget),
+                module: id,
+                node,
+                widget: shown,
+            })
+        }
+        None => surface_display(
+            graph,
+            hierarchy,
+            id,
+            WidgetIndex(widget),
+            item_of(hierarchy, id, WidgetIndex(widget))?,
+        ),
+    }
+}
+
+/// What a meter on a sub-patch's surface shows, for the clip lights that
+/// follow it: the member it names inside its sub-patch, and the item.
+pub type SurfaceMeter = (u32, ItemRef);
+
+/// The meters on outputs on every sub-patch's surface, by sub-patch tile and
+/// widget.
+pub fn surface_meters(graph: &Graph, hierarchy: &Hierarchy) -> BTreeMap<(u32, usize), SurfaceMeter> {
+    let mut meters = BTreeMap::new();
+    for instance in instances(hierarchy) {
+        for (index, item) in surface_widgets(hierarchy, instance) {
+            let shown = surface_display(graph, hierarchy, instance, index, item);
+            if shown.is_some_and(|d| d.widget.kind == WidgetKind::Meter && d.output().is_some())
+                && let Some(exposed) = hierarchy.exposed_item(instance, item)
+            {
+                meters.insert((instance.0, index.0), (exposed.module, exposed.item.clone()));
+            }
+        }
+    }
+    meters
+}
+
+/// The display widget `index` of the sub-patch tile `instance` shows `item`
+/// with, or `None` for a control and for a module this build does not have.
+pub fn surface_display<'a>(
+    graph: &'a Graph,
+    hierarchy: &Hierarchy,
+    instance: ModuleId,
+    index: WidgetIndex,
+    item: ItemIndex,
+) -> Option<TileDisplay<'a>> {
+    let (module, shown) = hierarchy.exposed_display(instance, item)?;
+    let node = graph.node(module)?;
+    let d = node.descriptor;
+    let name = match shown.kind {
+        ItemKind::Display => d.displays.iter().map(|v| v.name).find(|name| *name == shown.name)?,
+        ItemKind::Output => d.outputs.iter().map(|p| p.name).find(|name| *name == shown.name)?,
+        ItemKind::Param => return None,
+    };
+    let widget = match surface_kind(graph, hierarchy, instance, item) {
+        WidgetKind::Light => Widget::light(0, 0, name),
+        WidgetKind::Readout { width } => Widget::readout(0, 0, width, name),
+        WidgetKind::Meter => Widget::meter(0, 0, name),
+        WidgetKind::Scope => Widget::scope(0, 0, name),
+        _ => return None,
+    };
+    Some(TileDisplay {
+        key: (instance.0, index.0),
+        module,
+        node,
+        widget,
+    })
 }
 
 /// The display value the item `item` of `instance` shows, or `None` for an
@@ -602,11 +756,20 @@ pub fn surface_values(
     hierarchy: &Hierarchy,
     reaches: &BTreeMap<(ModuleId, usize), Vec<Reach>>,
     dragged: Option<&((ModuleId, usize), Reach)>,
+    shown: &crate::scene::ShownValues,
+    holds: &crate::clip::ClipHolds,
 ) {
     let graph = controller.graph();
     for instance in instances(hierarchy) {
         for (WidgetIndex(index), item) in surface_widgets(hierarchy, instance) {
             let slot = hierarchy.slot_of_part(instance);
+            if let Some(display) = surface_display(graph, hierarchy, instance, WidgetIndex(index), item) {
+                let value = crate::scene::display_value(&display, shown, holds);
+                for tile in slot.into_iter().chain([instance]) {
+                    values.set_live(tile.0, index, value.clone());
+                }
+                continue;
+            }
             let Some(target) = item_target(graph, hierarchy, instance, item) else {
                 // Bound to an empty slot: drawn dimmed (sub-patches.md,
                 // Empty slots).
@@ -707,7 +870,7 @@ pub fn widgets_of<'a>(
 }
 
 /// Every sub-patch tile in the patch, in path order.
-fn instances(hierarchy: &Hierarchy) -> Vec<ModuleId> {
+pub(crate) fn instances(hierarchy: &Hierarchy) -> Vec<ModuleId> {
     hierarchy
         .ids()
         .paths()
@@ -716,5 +879,7 @@ fn instances(hierarchy: &Hierarchy) -> Vec<ModuleId> {
         .collect()
 }
 
+#[cfg(test)]
+mod app_tests;
 #[cfg(test)]
 mod tests;
