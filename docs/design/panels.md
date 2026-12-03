@@ -223,8 +223,8 @@ panel: Some(Panel(
 - [ ] Show as switches a knob to a fader and refuses a widget from another group (test).
 - [ ] Each arrange gesture is one undo step (`Ui` harness).
 - [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).
-- [x] An exposed entry has one key, `param`, `display`, or `output`: none, two, or an unknown name is refused by name (`a_bad_entry_is_refused_by_name`).
-- [x] Open, Insert, Swap, and Paste put a bad panel right and say what changed; on Open a screen reader hears it (`a_repaired_panel_is_announced`, `swapping_to_a_part_with_a_bad_panel_says_what_was_put_right`, `pasting_a_bad_panel_says_what_was_put_right`).
+- [x] An exposed entry has one key, `param`, `display`, or `output`: an entry with none or two, or a display with a range, is refused by name (`a_bad_entry_is_refused_by_name`).
+- [x] Open, Insert, Swap, and Paste put a bad panel right and say what changed; on Open a screen reader hears it (`a_repaired_panel_is_announced`, `inserting_a_file_with_a_bad_panel_says_what_was_put_right`, `swapping_to_a_part_with_a_bad_panel_says_what_was_put_right`, `pasting_a_bad_panel_says_what_was_put_right`).
 - [x] Named choices show as the widgets their number allows (`choices_show_as_the_widgets_their_number_allows`).
 - [ ] One meter's clip is reset by keys ([#76](https://github.com/brylie/LoomDSP/issues/76)).
 - [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
