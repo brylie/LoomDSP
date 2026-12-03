@@ -119,7 +119,9 @@ fn the_exposed_mark_is_over_its_widget() {
         WidgetViewKind::Knob { steps: 0 },
         WidgetViewKind::Light,
         WidgetViewKind::Readout { width: 3 },
-        WidgetViewKind::Scope,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut scene = scene_with(vec![(kind.clone(), 0)]);
         let plain = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);

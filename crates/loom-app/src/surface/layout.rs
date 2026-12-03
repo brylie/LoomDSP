@@ -77,7 +77,9 @@ fn surface_widget(
     let kind = match kind {
         WidgetKind::Light => WidgetViewKind::Light,
         WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
-        WidgetKind::Scope => WidgetViewKind::Scope,
+        WidgetKind::Scope => WidgetViewKind::Scope {
+            signal: shown_signal(graph, hierarchy, instance, item),
+        },
         WidgetKind::Meter => WidgetViewKind::Meter {
             zero: display.map_or(0.0, |display| display.range.zero()),
             clips: exposed.item.kind == ItemKind::Output,
@@ -91,7 +93,7 @@ fn surface_widget(
         // The peak hold readout of a meter on an output takes its caption's
         // row, and a scope's frame fills the widget, as on the inner tile.
         label: match kind {
-            WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope => String::new(),
+            WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. } => String::new(),
             _ => exposed.name.clone(),
         },
         kind,

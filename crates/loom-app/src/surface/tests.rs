@@ -838,7 +838,12 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         (WidgetKind::Light, WidgetViewKind::Light),
         (WidgetKind::Readout { width: 3 }, WidgetViewKind::Readout { width: 3 }),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
-        (WidgetKind::Scope, WidgetViewKind::Scope),
+        (
+            WidgetKind::Scope,
+            WidgetViewKind::Scope {
+                signal: loom_style::SignalRole::Audio,
+            },
+        ),
     ] {
         let view = WidgetView {
             kind: view,

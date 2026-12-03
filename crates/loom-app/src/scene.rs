@@ -207,11 +207,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
                 WidgetKind::Scope => WidgetViewKind::Scope {
-                    signal: d
-                        .outputs
-                        .iter()
-                        .find(|port| port.name == w.bind())
-                        .map_or(SignalRole::Audio, |port| signal_role(port.signal)),
+                    signal: declared_signal(d, w.bind()),
                 },
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
@@ -302,22 +298,35 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
     }
 }
 
-/// Gives the scopes on module `id` the signal they show: on a module that
-/// passes its one input on to its one output, as Scope does, the signal of
-/// the output cabled into it, so the line matches the cable. With nothing
-/// cabled in, and on any other module, a scope keeps the type its bound
-/// output declares (panels.md, Drawing the scope trace).
-fn show_cabled_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, panel: &mut PanelView) {
-    if d.inputs.len() != 1 || d.outputs.len() != 1 {
-        return;
+/// The signal a module's output declares, or audio for one it does not have.
+fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
+    d.outputs
+        .iter()
+        .find(|port| port.name == output)
+        .map_or(SignalRole::Audio, |port| signal_role(port.signal))
+}
+
+/// The signal a scope on the output `output` of module `id` shows, on its own
+/// tile and on a sub-patch's surface: on a module that passes its one input on
+/// to its one output, as Scope does, the signal of the output cabled into it,
+/// so the line matches the cable. With nothing cabled in, and on any other
+/// module, the type the output declares (panels.md, Drawing the scope trace).
+pub(crate) fn scope_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> SignalRole {
+    if d.inputs.len() == 1
+        && d.outputs.len() == 1
+        && let Some(from) = graph.source_of(InputRef { module: id, port: 0 })
+        && let Some(port) = (graph.node(from.module)).and_then(|node| node.descriptor.outputs.get(from.port))
+    {
+        return signal_role(port.signal);
     }
-    let source = graph.source_of(InputRef { module: id, port: 0 });
-    let Some(port) = source.and_then(|from| graph.node(from.module)?.descriptor.outputs.get(from.port)) else {
-        return;
-    };
-    for view in &mut panel.widgets {
+    declared_signal(d, output)
+}
+
+/// Gives the scopes on the panel of module `id` the signal they show.
+fn show_cabled_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, panel: &mut PanelView) {
+    for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
         if let WidgetViewKind::Scope { signal } = &mut view.kind {
-            *signal = signal_role(port.signal);
+            *signal = scope_signal(graph, id, d, w.bind());
         }
     }
 }

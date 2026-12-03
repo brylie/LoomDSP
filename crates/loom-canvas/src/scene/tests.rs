@@ -1105,7 +1105,9 @@ fn a_designed_panel_does_not_grow() {
         width: 14,
         height: 10,
         widgets: vec![WidgetView {
-            kind: WidgetViewKind::Scope,
+            kind: WidgetViewKind::Scope {
+                signal: loom_style::SignalRole::Audio,
+            },
             x: 0,
             y: 0,
             label: String::new(),

@@ -9,6 +9,7 @@ use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Loaded, Message, Source};
 use loom_core::{EngineConfig, ModuleId};
 use loom_patch::ModulePath;
+use loom_style::SignalRole;
 
 /// A sub-patch that shows its inside: the light of an envelope a constant
 /// holds open, the meter of the same constant, a scope, the light of a clock,
@@ -133,6 +134,111 @@ fn a_surface_meter_and_scope_show_the_inner_signal() {
     let wave = trace(kit, widget(&app, kit, "Wave"));
     assert!(wave.is_some(), "the scope on the surface has a trace");
     assert_eq!(wave, trace(scope, 0));
+}
+
+/// A sub-patch with a scope of each kind on its surface: one on an output
+/// that declares its signal, one in a nested sub-patch, one with a cable from
+/// beside it, one with a cable from outside the sub-patch, and one with no
+/// cable. The last is a Level Meter, shown as a scope.
+const SCOPES: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Scopes"),
+    subpatches: {
+        "inner": SubPatch(
+            metadata: Metadata(name: "Inner"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.env.envelope@1"),
+                PatchModule(id: 2, kind: "loom.display.scope@1"),
+            ],
+            cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
+            exposed: [Exposed(name: "Nested", module: 2, output: "out")],
+        ),
+        "outer": SubPatch(
+            metadata: Metadata(name: "Outer"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.input@1", label: Some("phase")),
+                PatchModule(id: 2, kind: "test.panel@1"),
+                PatchModule(id: 3, kind: "loom.struct.subpatch@1", subpatch: Some("inner")),
+                PatchModule(id: 4, kind: "loom.clock.clock@1"),
+                PatchModule(id: 5, kind: "loom.display.scope@1"),
+                PatchModule(id: 6, kind: "loom.display.scope@1"),
+                PatchModule(id: 7, kind: "loom.display.scope@1"),
+                PatchModule(id: 8, kind: "loom.display.meter@1"),
+            ],
+            cables: [
+                PatchCable(from: (4, "trigger"), to: (5, "in")),
+                PatchCable(from: (1, "out"), to: (6, "in")),
+                PatchCable(from: (4, "gate"), to: (8, "in")),
+            ],
+            exposed: [
+                Exposed(name: "Declared", module: 2, output: "bi"),
+                Exposed(name: "Deep", module: 3, output: "Nested"),
+                Exposed(name: "Cabled", module: 5, output: "out"),
+                Exposed(name: "From outside", module: 6, output: "out"),
+                Exposed(name: "No cable", module: 7, output: "out"),
+                Exposed(name: "Meter", module: 8, output: "out"),
+            ],
+            panel: Some(Panel(size: (9, 30), widgets: [
+                Widget(kind: Scope, at: (0, 0), bind: "Declared"),
+                Widget(kind: Scope, at: (0, 5), bind: "Deep"),
+                Widget(kind: Scope, at: (0, 10), bind: "Cabled"),
+                Widget(kind: Scope, at: (0, 15), bind: "From outside"),
+                Widget(kind: Scope, at: (0, 20), bind: "No cable"),
+                Widget(kind: Scope, at: (0, 25), bind: "Meter"),
+            ])),
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
+        PatchModule(id: 2, kind: "loom.clock.clock@1"),
+    ],
+    cables: [PatchCable(from: (2, "phase"), to: (1, "phase"))],
+)"#;
+
+/// The scene at the level `lids` leads to.
+fn scene_at(app: &App, lids: &[u32]) -> loom_canvas::Scene {
+    let path = lids.iter().fold(ModulePath::root(), |path, lid| path.child(*lid));
+    let session = &app.session;
+    let (none, unplaced) = (Default::default(), Default::default());
+    crate::scene::build(&session.controller, &session.hierarchy, &path, &unplaced, &none)
+}
+
+/// The signals of the scopes on the tile `tile` of `scene`.
+fn scope_signals(scene: &loom_canvas::Scene, tile: u32) -> Vec<SignalRole> {
+    let widgets = &scene.module(tile).expect("the tile").panel.widgets;
+    let signal = |widget: &loom_canvas::WidgetView| match widget.kind {
+        loom_canvas::WidgetViewKind::Scope { signal } => Some(signal),
+        _ => None,
+    };
+    widgets.iter().filter_map(signal).collect()
+}
+
+/// A scope on a surface shows the signal the scope inside shows, so both
+/// draw the same line: the one its output declares, or on a module that
+/// passes its input on, the one of the output cabled into it, at any depth
+/// (panels.md, One reading, several widgets).
+#[test]
+fn a_surface_scope_has_the_signal_of_the_scope_inside() {
+    use SignalRole::{Audio, Gate, Modulation, Phase};
+    let mut app = app_of(SCOPES);
+    let tile = at(&app, &[1]);
+    assert_eq!(
+        scope_signals(&scene_at(&app, &[]), tile),
+        [Modulation, Modulation, Gate, Phase, Audio, Gate]
+    );
+    let inside = scene_at(&app, &[1]);
+    for (lid, signal) in [(2, Modulation), (3, Modulation), (5, Gate), (6, Phase), (7, Audio)] {
+        assert_eq!(scope_signals(&inside, at(&app, &[1, lid])), [signal], "inside, {lid}");
+    }
+    let nested = scope_signals(&scene_at(&app, &[1, 3]), at(&app, &[1, 3, 2]));
+    assert_eq!(nested, [Modulation], "two levels down");
+
+    // Pulled out, the cable gives its signal to neither.
+    let scope = ModuleId(at(&app, &[1, 5]));
+    let input = app.session.controller.input_ref(scope, "in").unwrap();
+    app.session.controller.disconnect(input).unwrap();
+    assert_eq!(scope_signals(&scene_at(&app, &[]), tile)[2], Audio);
+    assert_eq!(scope_signals(&scene_at(&app, &[1]), scope.0), [Audio]);
 }
 
 /// A readout on a surface shows the inner number as text.
