@@ -51,6 +51,10 @@ pub(crate) struct Pane {
     gesture: bool,
     /// The control the pane last had the keys on, where Ctrl+Tab returns.
     last: Option<(u32, usize)>,
+    /// The name of the item each of the panel's widgets shows, in widget
+    /// order. A caption may be empty or on two widgets, and a name is
+    /// neither.
+    names: Vec<Option<String>>,
 }
 
 impl Default for Pane {
@@ -60,6 +64,7 @@ impl Default for Pane {
             selection: BTreeSet::new(),
             gesture: false,
             last: None,
+            names: Vec::new(),
         }
     }
 }
@@ -144,6 +149,7 @@ impl App {
         let Some(tile) = tile else {
             session.pane.scene = Scene::new(Vec::new(), Vec::new());
             session.pane.selection.clear();
+            session.pane.names.clear();
             return;
         };
         let title = session.hierarchy.tile_name(tile).unwrap_or_default();
@@ -152,13 +158,20 @@ impl App {
             crate::scene::panel_scene(&session.controller, &session.hierarchy, tile, title),
         );
         session.pane.selection = [tile.0].into();
-        self.pane_keys_follow(&before);
+        let widgets = session.pane.tile().map_or(0, |tile| tile.panel.widgets.len());
+        let graph = session.controller.graph();
+        let names = (0..widgets)
+            .map(|widget| crate::surface::widget_name(graph, &session.hierarchy, tile.0, widget))
+            .collect();
+        let names = std::mem::replace(&mut session.pane.names, names);
+        self.pane_keys_follow(&before, &names);
     }
 
     /// Moves the pane's keys with their control after its panel changed from
-    /// `before`: an item added or taken off moves the others along. When the
-    /// control itself is gone, the pane has the keys, with its ring.
-    fn pane_keys_follow(&mut self, before: &Scene) {
+    /// `before`, whose widgets showed the items `names`: an item added or
+    /// taken off moves the others along. When the control itself is gone, or
+    /// takes no keys now, the pane has the keys, with its ring.
+    fn pane_keys_follow(&mut self, before: &Scene, names: &[Option<String>]) {
         let pane = &self.session.pane;
         let (Some(old), Some(new)) = (before.modules().first(), pane.tile()) else {
             return;
@@ -166,13 +179,16 @@ impl App {
         if old.id != new.id {
             return;
         }
-        let (old, new) = (&old.panel.widgets, &new.panel.widgets);
         let follow = |(tile, index): (u32, usize)| {
-            let label = &old.get(index)?.label;
-            let named = new.iter().position(|widget| widget.label == *label);
+            let name = names.get(index)?;
+            let named = pane.names.iter().position(|now| now == name);
             // A control that only has a new name is where it was.
-            let there = named.or_else(|| (old.len() == new.len()).then_some(index))?;
-            Some((tile, there))
+            let renamed = || {
+                let fresh = pane.names.len() == names.len() && !names.contains(pane.names.get(index)?);
+                fresh.then_some(index)
+            };
+            let there = named.or_else(renamed)?;
+            new.panel.widgets.get(there)?.is_focus_stop().then_some((tile, there))
         };
         let last = pane.last.and_then(follow);
         let focus = self.a11y.focus_in(View::Pane);

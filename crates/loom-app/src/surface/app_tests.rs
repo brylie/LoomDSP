@@ -251,6 +251,38 @@ fn a_reset_clears_one_meter_and_leaves_the_other() {
     assert!(!lit(&app, outside), "Reset clip resets a surface's meters too");
 }
 
+/// A meter on the front panel has a clip light of its own, as a surface's
+/// has: Reset clip on its module leaves it lit, and a double-click on it
+/// clears it and leaves the module's lit.
+#[test]
+fn a_front_panel_meter_keeps_its_own_clip_light() {
+    let mut app = app_of(
+        r#"Patch(
+            version: 1,
+            metadata: Metadata(name: "Meters"),
+            modules: [PatchModule(id: 1, kind: "loom.display.meter@1", position: Some((0.0, 0.0)))],
+            exposed: [Exposed(name: "Meter", module: 1, output: "out")],
+        )"#,
+    );
+    let front = loom_patch::FRONT_PANEL.0;
+    let meters = [(1, 0), (front, widget(&app, front, "Meter"))];
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![1])));
+    let _ = app.send(Message::TogglePane);
+    let _ = app.send(Message::Pane(CanvasEvent::VisibleDisplays(vec![front])));
+    for meter in meters {
+        clip(&mut app, meter);
+    }
+    assert!(lit(&app, meters[0]) && lit(&app, meters[1]));
+    let _ = app.send(Message::ResetClip(1));
+    assert!(!lit(&app, meters[0]) && lit(&app, meters[1]));
+    clip(&mut app, meters[0]);
+    let _ = app.send(Message::Pane(CanvasEvent::ClearClip {
+        module: front,
+        widget: meters[1].1,
+    }));
+    assert!(lit(&app, meters[0]) && !lit(&app, meters[1]));
+}
+
 /// A lit clip light on a surface follows its meter when the widgets move:
 /// when an item before it goes, and when an undo brings it back. One whose
 /// meter is gone is forgotten.

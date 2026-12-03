@@ -422,6 +422,70 @@ fn the_keys_follow_their_control_as_the_panel_changes() {
     assert!(value(&ui, 2, "resonance") > before, "the keys turn it");
 }
 
+/// Two controls with one caption are two: the keys stay on theirs when the
+/// panel changes, and never move to the first of them.
+#[test]
+fn the_keys_tell_two_controls_with_one_caption_apart() {
+    let panel = r#"panel: Some(Panel(size: (12, 3), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "Cutoff", caption: Some("Tone")),
+            Widget(kind: Knob, at: (4, 0), bind: "Resonance", caption: Some("Tone")),
+            Widget(kind: Button, at: (8, 0), bind: "Gate"),
+        ])),
+    )"#;
+    let text = patch(false);
+    let text = format!("{}{panel}", text.strip_suffix(')').expect("the end"));
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    let second = ui.app().a11y.focus_in(View::Pane);
+    assert_eq!(second, Some((FRONT_PANEL.0, 1)));
+    ui.app_mut().unexpose(FRONT_PANEL.0, 2);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), second);
+    let before = value(&ui, 2, "resonance");
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert!(value(&ui, 2, "resonance") > before, "the keys turn the second");
+}
+
+/// A widget that takes no keys, such as a meter, never gets them, even where
+/// the focused control was.
+#[test]
+fn the_keys_never_move_to_a_meter() {
+    let with_meter = patch(false)
+        .replacen(
+            r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
+            PatchModule(id: 2, kind: "loom.filter.svf@1","#,
+            1,
+        )
+        .replace(
+            r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),"#,
+            r#"Exposed(name: "Meter", module: 6, output: "out"),"#,
+        );
+    let mut other = Ui::with_app(crate::surface::app_tests::app_of(&with_meter));
+    let _ = other.redraw();
+    toggle(&mut other);
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), Some((FRONT_PANEL.0, 0)));
+    let (app, now) = (ui.app_mut(), &mut other.app_mut().session.pane);
+    assert!(!now.tile().expect("a panel").panel.widgets[0].is_focus_stop());
+    std::mem::swap(&mut app.session.pane.scene, &mut now.scene);
+    std::mem::swap(&mut app.session.pane.names, &mut now.names);
+    assert_eq!(
+        app.session.pane.names.len(),
+        now.names.len(),
+        "one took the other's place"
+    );
+    app.pane_keys_follow(&now.scene, &now.names);
+    assert_eq!(app.a11y.focus_in(View::Pane), None);
+    assert_eq!(app.session.pane.last, None);
+}
+
 /// On a panel larger than the pane, with no control focused, the arrow keys
 /// scroll it, farther with Shift, and bring a meter past the edge into view.
 /// On a focused control they turn it, and the panel stays.
