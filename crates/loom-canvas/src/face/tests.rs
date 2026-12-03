@@ -525,6 +525,22 @@ fn half_a_stroke_is_the_lines_own() {
                 assert_eq!(!pieces.is_empty(), drawn, "{y} at {width}");
             }
         }
+        // EQ's high shelf at +24 dB, alone and lifted by its mid band, as
+        // loom-app's `a_shelf_at_the_top_of_the_axis_is_one_line` finds them.
+        let curve = FaceCurve {
+            points: FaceCurve::even(&[0.999_999_8, 1.000_036_4, 0.999_999_8]),
+            ..FaceCurve::default()
+        };
+        let pieces = curve_pieces(&layout, &curve, width, &DARK);
+        assert!(
+            pieces.windows(2).all(|pair| pair[0].1 == pair[1].0),
+            "one line: {pieces:?}"
+        );
+        let (from, to) = (pieces[0].0, pieces[pieces.len() - 1].1);
+        assert!(
+            (to.x - from.x - layout.plot.width).abs() < 0.01,
+            "the whole axis: {pieces:?}"
+        );
     }
 }
 

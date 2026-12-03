@@ -42,7 +42,7 @@ The ring holds four pairs of numbers and never grows, so keeping it allocates no
 
 ## Why snapshots say their age
 
-A still trace could mean the signal stopped. So each snapshot is labelled "1 s ago", and its hover text and its description say why it is still: "Reduced motion is on. Change it in Preferences." A snapshot is never more than a second behind, so the label does not count up, which would be one more thing that moves.
+A still trace could mean the signal stopped. So each snapshot is labelled "1 s ago", in a row under the picture (over it only where the picture is too small for a row), and its hover text and its description say why it is still: "Reduced motion is on. Change it in Preferences." A snapshot is never more than a second behind, so the label does not count up, which would be one more thing that moves.
 
 ## Why the meter keeps moving
 

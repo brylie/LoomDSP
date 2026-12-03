@@ -20,7 +20,7 @@ For a low-pass filter the curve is flat below the cutoff and falls above it. For
 
 **The level axis is in decibels.** A decibel scale is logarithmic too, so a filter's slope is a straight line. A one-pole low-pass falls 6 dB for each octave above its cutoff; SVF's two-pole outputs fall 12 dB per octave; Ladder at 24 dB slope falls 24 dB per octave. On the face, those are lines of three different steepnesses, which you can compare at a glance. On a linear axis they would all look like a cliff into zero.
 
-The filters draw from −48 to +24 dB. EQ draws ±24 dB, because its sections boost and cut by the same amounts. A curve below −48 dB is at the floor, and the face stops drawing it there rather than drawing a line along the bottom edge.
+The filters draw from −48 to +24 dB. EQ draws ±24 dB, because its sections boost and cut by the same amounts. Where a curve leaves the graph, at the bottom or at the top, its line ends at the edge. The face draws no line along the edge, which would show a level that is not there. A curve exactly at the edge, such as an EQ shelf at its highest gain, is still on the graph, so it is drawn.
 
 ## What resonance does to the curve
 

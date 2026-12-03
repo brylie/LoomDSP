@@ -1540,8 +1540,9 @@ fn a_toggle_and_a_light_beside_knobs_are_level_with_them() {
     assert!(light_centre(own, style).y < GRID);
 }
 
-/// A line is cut in the same place at every zoom (module-faces.md, Past the
-/// axis).
+/// A line is cut in the same place at every zoom, for its pieces are built
+/// in the tile's own units and the zoom reaches none of them
+/// (module-faces.md, Past the axis).
 #[test]
 fn a_cut_does_not_move_with_the_zoom() {
     let face = crate::face::FaceView {
