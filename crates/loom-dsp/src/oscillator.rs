@@ -13,9 +13,9 @@
 //!
 //! The corrections are polynomial. Background: V. Välimäki and A. Huovilainen,
 //! "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing
-//! Magazine 24(2), 2007, pages 116 to 125. The ramp, [`poly_blamp`], is the
-//! integral of that step, from first principles. See
-//! `docs/learn/phase-and-cycles.md`.
+//! Magazine 24(2), 2007, pages 116 to 125. The ramp, [`poly_blamp`], is half
+//! the integral of [`poly_blep`], with time counted in samples, from first
+//! principles. See `docs/learn/phase-and-cycles.md`.
 //!
 //! ```
 //! use loom_dsp::oscillator::{Saw, saw};
@@ -58,9 +58,10 @@ pub fn poly_blep(t: f32, dt: f32) -> f32 {
     }
 }
 
-/// Polynomial band-limited ramp: the integral of a two-sample polynomial step.
-/// Smooths a unit slope change at `t = 0`, rounding the sharp corners of a
-/// triangle wave without a leaky integrator.
+/// Polynomial band-limited ramp: half the integral of [`poly_blep`], with time
+/// counted in samples (`t / dt`). The half is there because [`poly_blep`]
+/// corrects a jump of 2, and this corrects a slope change of 1. It rounds the
+/// sharp corners of a triangle wave at `t = 0` without a leaky integrator.
 #[inline]
 pub fn poly_blamp(t: f32, dt: f32) -> f32 {
     if t < dt {

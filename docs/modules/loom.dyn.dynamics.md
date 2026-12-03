@@ -74,7 +74,7 @@ A cable on Side sets the level instead of the input. Duck with a kick on Side lo
 
 In Gate and Duck, Hold is how long it stays as it is after the signal falls. Turn it up if a gate closes between words, or if a duck pumps.
 
-Attack and release always describe the signal. Attack is how fast it reacts when the signal rises, and release is how fast it reacts when the signal falls, in every mode. Each time is one time constant: the gain covers about 63% of the way in that time. Some tools count from 10% to 90% instead, so 10 ms here is about 22 ms by that count. Set it by ear.
+Attack and release always describe the signal. Attack is how fast it reacts when the signal rises, and release is how fast it reacts when the signal falls, in every mode. Limit has no Attack knob, because it always reacts at once when the signal rises. Each time is one time constant: the gain covers about 63% of the way, in dB, in that time. Some tools count from 10% to 90% instead, so 10 ms here is about 22 ms by that count. Set it by ear.
 
 Turn on Match to hear the sound of a setting without its change in level. It is slow on purpose, and it is for comparing. Turn it off when you have chosen. It compares loudness with a simple version of the measure in ITU-R BS.1770, so it is not a LUFS reading, and it is not automatic make-up gain.
 

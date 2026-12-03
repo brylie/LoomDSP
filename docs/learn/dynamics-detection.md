@@ -39,9 +39,9 @@ A slow release takes small steps. In an `f32` number near -40, a step that small
 
 ## What an attack time measures
 
-The attack and release times are one **time constant** each. The gain covers 63% of the distance to its target in that time, then 63% of what is left in the same time again. In code, the share that stays from one sample to the next is `exp(-1 / (time × rate))`.
+The attack and release times are one **time constant** each. The gain covers 63% of the distance to a fixed target in that time, then 63% of what is left in the same time again. The distance is in dB, because the gain is smoothed in dB. In Limit there is no attack time: [its attack is 0](#a-limiter-with-no-lookahead). In code, the share that stays from one sample to the next is `exp(-1 / (time × rate))`.
 
-Other tools measure the time differently. A common way counts from 10% to 90% of the distance. The gain reaches 10% after 0.105 time constants and 90% after 2.303, so that span is ln 9, about 2.2 time constants. Our 10 ms is then about 22 ms. Neither way is wrong, but the same number can act faster or slower in another tool. So set the time by ear, and do not copy a number from one tool to another.
+Other tools measure the time differently. A common way counts from 10% to 90% of the distance. Counted on our gain in dB, the gain reaches 10% after 0.105 time constants and 90% after 2.303, so that span is ln 9, about 2.2 time constants. Our 10 ms is then about 22 ms. Neither way is wrong, but the same number can act faster or slower in another tool. So set the time by ear, and do not copy a number from one tool to another.
 
 ## Attack means the signal rose
 

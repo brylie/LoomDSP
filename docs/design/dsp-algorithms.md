@@ -100,7 +100,7 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `Ladder` | Zavalishin, as above | Read | Sections 3.6 to 3.9, 5.2, and 5.3: the stages, the loop with no unit delay (equation 5.8), and `k = 4`. The line that stands in for the `tanh` in the loop is from first principles |
 | `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap` | None | First principles | Not applicable |
 | `saw`, `pulse`, `triangle` (two-sample step) | V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing Magazine 24(2), 2007, pages 116 to 125 | Record | Publisher record, DOI 10.1109/msp.2007.323276. We found no open copy of the text. Tests check the aliasing |
-| `triangle` (ramp, `poly_blamp`) | None | First principles | The integral of the two-sample step |
+| `triangle` (ramp, `poly_blamp`) | None | First principles | Half the integral of `poly_blep`, with time counted in samples |
 | `SlowWave`, `sine` | None | First principles | Not applicable |
 | `Noise` (pink) | R. F. Voss and J. Clarke, "1/f noise in music and speech", Nature 258(5533), 1975, pages 317 to 318 | Record | Publisher record, DOI 10.1038/258317a0. We found no open copy of the text. Background only |
 | `Noise` (pink) | M. Gardner, "White and brown music, fractal curves and one-over-f fluctuations", Scientific American 238(4), 1978, pages 16 to 32 | Record | Publisher record, DOI 10.1038/scientificamerican0478-16, whose title is "Mathematical Games", the name of the column. We found no record that gives the article title, which comes from our earlier citation. We found no open copy of the text. Background only |
