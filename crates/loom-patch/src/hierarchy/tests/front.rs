@@ -70,6 +70,42 @@ fn the_front_panel_exposes_as_a_sub_patch_does() {
     assert_eq!(names(&hierarchy), ["SVF 2 Cutoff"]);
 }
 
+/// A file can put one parameter on the front panel under two names. Taking
+/// one name off keeps the other, with its widget, its range, and its place.
+#[test]
+fn unexposing_one_name_keeps_the_other_on_the_front_panel() {
+    let file = flat(
+        "",
+        r#"panel: Some(Panel(size: (12, 6), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "Cut A"),
+            Widget(kind: Knob, at: (4, 0), bind: "Cut B"),
+        ])),
+        exposed: [
+            Exposed(name: "Cut A", module: 1, param: "cutoff"),
+            Exposed(name: "Cut B", module: 1, param: "cutoff", range: Some((100.0, 1000.0))),
+        ]"#,
+    );
+    for (gone, kept) in [("Cut A", "Cut B"), ("Cut B", "Cut A")] {
+        let (mut controller, mut hierarchy) = load(&file);
+        let root = ModulePath::root();
+        assert!(hierarchy.unexpose_name(&root, gone));
+        assert!(!hierarchy.unexpose_name(&root, gone), "it is gone");
+        hierarchy.sync(&mut controller).unwrap();
+        let patch = written(&hierarchy, &controller, &file.metadata);
+        let before = file.exposed.iter().filter(|e| e.name == kept);
+        assert!(patch.exposed.iter().eq(before), "{kept} is as it was");
+        let widgets = &patch.panel.as_ref().expect("a panel").widgets;
+        let before = file.panel.as_ref().expect("a panel").widgets.iter();
+        assert!(
+            widgets.iter().eq(before.filter(|w| w.bind == kept)),
+            "{kept}'s widget too"
+        );
+        // The last name takes the item off.
+        assert!(hierarchy.unexpose_name(&root, kept));
+        assert!(names(&hierarchy).is_empty());
+    }
+}
+
 /// Deleting a module takes its items, and their widgets, off the front
 /// panel, also when a sub-patch between them goes or stops exposing.
 #[test]

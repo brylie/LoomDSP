@@ -206,6 +206,56 @@ fn a_sub_patch_control_says_the_front_panel_limits_it() {
     );
 }
 
+/// A screen reader's SetValue on a control with a narrower range, on a
+/// sub-patch's tile and in the Panel pane: the module inside gets a number
+/// within the range to the last bit, and one past it stops at its end.
+#[test]
+fn set_value_on_a_narrowed_control_is_exact_and_stays_in_range() {
+    let text = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Front"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1", params: {"cutoff": 500.0})],
+            exposed: [Exposed(name: "Bright", module: 1, param: "cutoff", range: Some((100.0, 5000.0)))],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 500.0}, position: Some((300.0, 0.0))),
+    ],
+    exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 5000.0)))],
+)"#;
+    let mut ui = Ui::with_app(app_of(text));
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    let on_tile = crate::a11y::tree::tile_id(1).with("exposed").with("Bright");
+    let tree = ui.a11y_tree();
+    let in_pane = tree.node_by_id(&crate::pane::controls_id()).node("Cutoff");
+    let in_pane = in_pane.ui_id().expect("an ID").clone();
+    for (control, tile, name) in [(on_tile, ModuleId(1), "Bright"), (in_pane, FRONT_PANEL, "Cutoff")] {
+        let (module, index) = {
+            let session = &ui.app().session;
+            let mut items = session.hierarchy.exposed_items(tile);
+            let item = items.find(|(_, e)| e.name == name).expect("an item").0;
+            let target = item_target(session.controller.graph(), &session.hierarchy, tile, item);
+            target.map(|target| (target.module, target.index)).expect("a target")
+        };
+        let stored = |ui: &Ui| ui.app().session.controller.graph().node(module).unwrap().params[index];
+        // Several do not come back from their place on a logarithmic knob to
+        // the last bit.
+        for hz in [440.0, 800.0, 1000.0, 2000.0, 123.456, 100.0, 5000.0] {
+            ui.a11y_set_value(&control, hz);
+            assert_eq!(stored(&ui).to_bits(), (hz as f32).to_bits(), "{name}: {hz}");
+        }
+        for (sent, kept) in [(20.0, 100.0), (20_000.0, 5000.0)] {
+            ui.a11y_set_value(&control, sent);
+            assert_eq!(stored(&ui), kept, "{name}: {sent}");
+        }
+    }
+}
+
 /// `loom render` and the app play the same file the same, with a value
 /// outside the front panel's range, and as it plays with no front panel.
 #[test]
