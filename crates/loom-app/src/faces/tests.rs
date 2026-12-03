@@ -96,6 +96,110 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the curve");
 }
 
+/// A response past the axis keeps its height, so its line is cut at its own
+/// slope, and every sample is finite and at most one graph past an edge. A
+/// handle stays on the graph (module-faces.md, Past the axis).
+#[test]
+fn a_response_past_the_axis_keeps_its_height() {
+    for id in ["loom.filter.svf", "loom.filter.ladder"] {
+        let (mut controller, filter) = one(id);
+        controller.set_param_named(filter, "resonance", 1.0).unwrap();
+        let node = controller.graph().node(filter).unwrap();
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        let points = &value.curves[0].points;
+        if id == "loom.filter.svf" {
+            assert!(points.iter().any(|y| *y > 1.0), "its peak is over the top");
+        }
+        assert!(points.iter().any(|y| *y < 0.0), "{id}: its slope goes under the floor");
+        assert!(points.iter().all(|y| (-1.0..=2.0).contains(y)), "{id}: {points:?}");
+        assert!(value.handles.iter().all(|h| (0.0..=1.0).contains(&h.y)), "{id}");
+    }
+    assert_eq!(height_at(&[-1.0, -1.0], 0.5), 0.0);
+    assert_eq!(height_at(&[0.5, 2.0], 1.0), 1.0);
+    assert_eq!(height_at(&[2.0], 0.0), 1.0);
+    // Every response of a filter at the end of the axis is finite too.
+    let (mut controller, svf) = one("loom.filter.svf");
+    controller.set_param_named(svf, "cutoff", 20_000.0).unwrap();
+    let node = controller.graph().node(svf).unwrap();
+    let all = value(node.descriptor, face_of(node), node, 48_000.0, &|_| true);
+    for curve in &all.curves {
+        assert!(curve.points.iter().all(|y| y.is_finite()), "{}", curve.name);
+    }
+}
+
+/// EQ with `params` set, and what its face shows.
+fn eq(params: &[(&str, f32)]) -> FaceValue {
+    let (mut controller, eq) = one("loom.eq.eq");
+    for &(param, to) in params {
+        controller.set_param_named(eq, param, to).unwrap();
+    }
+    let node = controller.graph().node(eq).unwrap();
+    value(node.descriptor, face_of(node), node, 48_000.0, &|_| false)
+}
+
+/// Half a curve's stroke as a height on EQ's face, or less: the graph is
+/// lower than the face's box.
+fn half_a_stroke() -> f32 {
+    let (controller, eq) = one("loom.eq.eq");
+    let node = controller.graph().node(eq).unwrap();
+    let widget = &node.descriptor.panel.widgets[node.descriptor.face().unwrap().0];
+    let WidgetKind::Face { height, .. } = widget.kind else {
+        panic!("a face")
+    };
+    loom_style::DARK.faces.curve.width * 0.5 / (f32::from(height) * loom_canvas::GRID)
+}
+
+/// A shelf at exactly the axis's maximum is drawn to the graph's end, and so
+/// is one that a neighbour lifts over it by less than half a stroke
+/// (module-faces.md, Past the axis).
+#[test]
+fn a_shelf_at_the_top_of_the_axis_is_one_line() {
+    let alone = eq(&[("high_gain", 24.0), ("high_freq", 1_000.0)]);
+    let lifted = eq(&[
+        ("mid_gain", 24.0),
+        ("mid_q", 10.0),
+        ("high_gain", 24.0),
+        ("high_freq", 1_000.0),
+    ]);
+    let top = |value: &FaceValue| value.curves[0].points.iter().copied().fold(f32::MIN, f32::max);
+    assert!(top(&alone) <= 1.0, "{}", top(&alone));
+    for (value, over) in [(alone, false), (lifted, true)] {
+        // The shelf's end, right of the mid band's peak.
+        let shelf = &value.curves[0].points[80..];
+        assert!(
+            shelf.iter().all(|y| *y > 0.97 && *y - 1.0 < half_a_stroke()),
+            "{shelf:?}"
+        );
+        assert_eq!(shelf.iter().any(|y| *y > 1.0), over, "{shelf:?}");
+    }
+}
+
+/// A handle whose line is cut under it stays on the graph, and its readout
+/// and the spoken line still give its value (module-faces.md, Past the
+/// axis).
+#[test]
+fn a_handle_whose_line_is_cut_still_gives_its_value() {
+    let value = eq(&[
+        ("mid_gain", 24.0),
+        ("mid_q", 0.1),
+        ("high_gain", 12.0),
+        ("high_freq", 1_000.0),
+    ]);
+    let mid = value.handles[2];
+    let under = mid.x * (CURVE_POINTS - 1) as f32;
+    for at in [under.floor(), under.ceil()] {
+        let y = value.curves[0].points[at as usize];
+        assert!(y > 1.0 + 2.0 * half_a_stroke(), "the line is cut under the handle: {y}");
+    }
+    assert!((0.0..=1.0).contains(&mid.y), "{mid:?}");
+    for (label, words) in [("Mid freq", "1.0 kHz"), ("Mid gain", "+24.0 dB")] {
+        let readout = value.readouts.iter().find(|(of, _)| of == label);
+        assert_eq!(readout.map(|(_, words)| words.as_str()), Some(words));
+        let spoken = format!("{} {words}", label.to_lowercase());
+        assert!(value.line.contains(&spoken), "{spoken}: {}", value.line);
+    }
+}
+
 /// Crossover draws every band its mode has, and with two bands no mid band
 /// and no High split handle (module-faces.md, Modes).
 #[test]

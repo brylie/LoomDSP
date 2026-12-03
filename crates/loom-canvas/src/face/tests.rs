@@ -410,6 +410,147 @@ fn each_output_has_its_own_line_style() {
     }
 }
 
+/// How far past an edge the tests' lines still touch it.
+const HALF_A_STROKE: f32 = 0.01;
+
+/// The drawn pieces of a solid curve through `points`, one layout unit wide
+/// for each, in heights from the floor (0) to the top (1).
+fn drawn_heights(points: &[f32]) -> Vec<[(f32, f32); 2]> {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let curve = FaceCurve {
+        points: points.to_vec(),
+        ..FaceCurve::default()
+    };
+    let last = (points.len() - 1) as f32;
+    let place = |p: Point| {
+        (
+            (p.x - layout.plot.x) / layout.plot.width * last,
+            1.0 - (p.y - layout.plot.y) / layout.plot.height,
+        )
+    };
+    curve_points(&layout, &curve, HALF_A_STROKE)
+        .filter(|(.., drawn)| *drawn)
+        .map(|(from, to, _)| [place(from), place(to)])
+        .collect()
+}
+
+/// Where a response leaves the axis, its line ends on the edge at its own
+/// slope, and nothing is drawn along the edge (module-faces.md, Past the
+/// axis).
+#[test]
+fn a_line_ends_on_the_edge_at_its_own_slope() {
+    // Each curve with its drawn pieces, by hand: x in samples, then height.
+    type Pieces = &'static [[(f32, f32); 2]];
+    let cases: &[(&str, &[f32], Pieces)] = &[
+        (
+            "the floor",
+            &[0.5, 0.25, -0.25, -1.0],
+            &[[(0.0, 0.5), (1.0, 0.25)], [(1.0, 0.25), (1.5, 0.0)]],
+        ),
+        ("the top", &[0.75, 1.25, 2.0], &[[(0.0, 0.75), (0.5, 1.0)]]),
+        (
+            "both in one piece",
+            &[-1.0, 2.0],
+            &[[(1.0 / 3.0, 0.0), (2.0 / 3.0, 1.0)]],
+        ),
+        ("wholly below", &[-0.5, -0.2, -1.0], &[]),
+        ("wholly above", &[1.5, 1.2, 2.0], &[]),
+        ("along the floor", &[0.0, 0.0], &[[(0.0, 0.0), (1.0, 0.0)]]),
+        ("along the top", &[1.0, 1.0], &[[(0.0, 1.0), (1.0, 1.0)]]),
+        ("from the top upwards", &[1.0, 1.5], &[]),
+        (
+            "out and back",
+            &[0.5, 1.5, 0.5],
+            &[[(0.0, 0.5), (0.5, 1.0)], [(1.5, 1.0), (2.0, 0.5)]],
+        ),
+    ];
+    for (name, points, expected) in cases {
+        let drawn = drawn_heights(points);
+        assert_eq!(drawn.len(), expected.len(), "{name}: {drawn:?}");
+        for (piece, expected) in drawn.iter().zip(*expected) {
+            for (&(x, y), &(to_x, to_y)) in piece.iter().zip(expected) {
+                assert!((x - to_x).abs() < 1e-4 && (y - to_y).abs() < 1e-4, "{name}: {drawn:?}");
+            }
+        }
+    }
+}
+
+/// A line whose stroke still touches an edge is drawn on it, at the top and
+/// at the bottom, and past that it is cut, at the edge and with no stub
+/// along it (module-faces.md, Past the axis).
+#[test]
+fn a_line_whose_stroke_touches_the_edge_is_drawn_on_it() {
+    let (under, over) = (HALF_A_STROKE * 0.99, HALF_A_STROKE * 1.01);
+    for (edge, inside, out) in [(1.0_f32, 0.5, 1.0_f32), (0.0, 0.5, -1.0)] {
+        let past = |by: f32| edge + out * by;
+        // Just under half a stroke past the edge, the line goes on along it.
+        let drawn = drawn_heights(&[inside, past(under), past(under), inside]);
+        assert!(
+            drawn.windows(2).all(|pair| (pair[0][1].0 - pair[1][0].0).abs() < 1e-4),
+            "one line: {drawn:?}"
+        );
+        assert!((drawn.last().unwrap()[1].0 - 3.0).abs() < 1e-4, "{drawn:?}");
+        for (_, y) in drawn.iter().flatten() {
+            assert!((-1e-5..=1.0 + 1e-5).contains(y), "on the graph: {drawn:?}");
+        }
+        // Just over it, the line ends where it meets the edge.
+        let drawn = drawn_heights(&[inside, past(over), past(over), inside]);
+        let meets = 0.5 / (0.5 + over);
+        assert_eq!(drawn.len(), 2, "{drawn:?}");
+        for (end, x) in [(drawn[0][1], meets), (drawn[1][0], 3.0 - meets)] {
+            assert!((end.0 - x).abs() < 1e-4 && (end.1 - edge).abs() < 1e-4, "{drawn:?}");
+        }
+        // A peak over a shelf that touches the edge cuts itself alone: the
+        // shelf on both sides of it stays.
+        let shelf = past(under * 0.5);
+        let drawn = drawn_heights(&[shelf, shelf, past(0.5), shelf, shelf]);
+        assert_eq!(drawn.len(), 2, "{drawn:?}");
+    }
+}
+
+/// How far past an edge a line is still drawn is half the line's own width
+/// in the tile's units, for the line and for the thicker one over it.
+#[test]
+fn half_a_stroke_is_the_lines_own() {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let half = DARK.faces.curve.width * 0.5 / layout.plot.height;
+    for width in [DARK.faces.curve.width, DARK.faces.curve.focus_width] {
+        for (by, drawn) in [(half * 0.99, true), (half * 1.01, false)] {
+            for y in [1.0 + by, -by] {
+                let curve = FaceCurve {
+                    points: vec![y, y],
+                    ..FaceCurve::default()
+                };
+                let pieces = curve_pieces(&layout, &curve, width, &DARK);
+                assert_eq!(!pieces.is_empty(), drawn, "{y} at {width}");
+            }
+        }
+    }
+}
+
+/// A part of a line outside the graph counts its width along a dash
+/// pattern, so the dashes go on where the line comes back as if it had
+/// followed the edge.
+#[test]
+fn a_dash_pattern_counts_the_width_of_a_part_outside() {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let curve = FaceCurve {
+        points: vec![0.5, 1.5, 0.5],
+        ..FaceCurve::default()
+    };
+    let pieces: Vec<_> = curve_points(&layout, &curve, HALF_A_STROKE).collect();
+    let outside: f32 = pieces
+        .iter()
+        .filter(|(.., drawn)| !drawn)
+        .map(|(from, to, _)| (*to - *from).x.hypot((*to - *from).y))
+        .sum();
+    assert!((outside - layout.plot.width * 0.5).abs() < 0.01, "{outside}");
+    for pair in pieces.windows(2) {
+        let gap = pair[1].0 - pair[0].1;
+        assert!(gap.x.hypot(gap.y) < 0.01, "the pieces join: {pieces:?}");
+    }
+}
+
 /// A pattern runs on through a piece that is not drawn, so a curve that
 /// dips below the axis keeps its pattern's place, and a turn in the line
 /// does not restart it. A pattern with no length is a solid line.

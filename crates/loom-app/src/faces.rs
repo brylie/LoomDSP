@@ -243,15 +243,18 @@ pub(crate) fn value(
         ..
     } = face.draws
     {
-        let height = |db: f32| ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(0.0, 1.0);
+        // A sample past the axis keeps its height, so the line is cut where
+        // it crosses the edge, at its own slope. One graph past each edge is
+        // enough, and keeps an infinite level finite.
+        let height = |db: f32| ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(-1.0, 2.0);
         for index in drawn(face, params, sample_rate, patched) {
             let last = (CURVE_POINTS - 1) as f32;
             let points: Vec<f32> = (0..CURVE_POINTS)
                 .map(|i| {
                     let db = magnitude(params, index, axis_hz(i as f32 / last), sample_rate);
                     // +inf is above the axis and -inf below it, as height
-                    // clamps them; only a NaN, no value, sits at the floor.
-                    if db.is_nan() { 0.0 } else { height(db) }
+                    // limits them. A NaN, no value, is below it, not drawn.
+                    if db.is_nan() { -1.0 } else { height(db) }
                 })
                 .collect();
             // A module with one output needs no name on its one curve.
@@ -316,15 +319,16 @@ pub(crate) fn value(
     }
 }
 
-/// A curve's height at `x` on the axis, between its samples.
+/// A curve's height at `x` on the axis, between its samples, and on the
+/// graph: past an edge, the edge.
 fn height_at(points: &[f32], x: f32) -> f32 {
     let Some(last) = points.len().checked_sub(1).filter(|&last| last > 0) else {
-        return points.first().copied().unwrap_or(0.5);
+        return points.first().copied().unwrap_or(0.5).clamp(0.0, 1.0);
     };
     let at = x.clamp(0.0, 1.0) * last as f32;
     let i = (at.floor() as usize).min(last - 1);
     let t = at - i as f32;
-    points[i] + (points[i + 1] - points[i]) * t
+    (points[i] + (points[i + 1] - points[i]) * t).clamp(0.0, 1.0)
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then

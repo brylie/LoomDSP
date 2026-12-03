@@ -194,7 +194,7 @@ pub struct FaceCurve {
     /// The output it is the response of, by index.
     pub output: usize,
     /// Its height at evenly spaced places across the axis, from 0 at the
-    /// bottom to 1 at the top, clamped.
+    /// bottom to 1 at the top, and past them where the response is.
     pub points: Vec<f32>,
 }
 
@@ -696,25 +696,59 @@ pub(crate) fn cut(pieces: &[(Point, Point, bool)], pattern: &[f32], width: f32) 
 
 /// A curve's line at `width`, cut to its output's line style.
 fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
+    // Half the line's own width, so the thicker line is cut where the line
+    // under it is.
+    let touches = style.faces.curve.width * 0.5 / layout.plot.height;
     cut(
-        &curve_points(layout, curve).collect::<Vec<_>>(),
+        &curve_points(layout, curve, touches).collect::<Vec<_>>(),
         line_style(curve.output, style),
         width,
     )
 }
 
-/// Each piece of a curve's line, as world points, and whether it is drawn:
-/// a piece lying along the floor is not, for the response is below the axis
-/// there, not a flat line on it.
-fn curve_points<'a>(layout: &'a FaceLayout, curve: &'a FaceCurve) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
+/// Each piece of a curve's line, as world points, and whether it is drawn.
+/// Where the response leaves the axis its piece is cut at the edge, so the
+/// line ends there at its own slope. Outside, a part that is at most
+/// `touches` from the edge, as a height, is drawn on the edge, for its stroke
+/// still touches it: a shelf at the edge is one line. Nothing else is drawn
+/// there: a line along the edge would say a level that is not there. A part
+/// not drawn still has its width, so a dash pattern keeps its place.
+fn curve_points<'a>(
+    layout: &'a FaceLayout,
+    curve: &'a FaceCurve,
+    touches: f32,
+) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
     let last = curve.points.len().saturating_sub(1).max(1) as f32;
-    curve.points.windows(2).enumerate().map(move |(i, pair)| {
-        (
-            layout.at(i as f32 / last, pair[0]),
-            layout.at((i + 1) as f32 / last, pair[1]),
-            pair[0] > 0.0 || pair[1] > 0.0,
-        )
+    curve.points.windows(2).enumerate().flat_map(move |(i, pair)| {
+        let (y0, y1) = (pair[0], pair[1]);
+        let height = move |t: f32| y0 + (y1 - y0) * t;
+        let at = move |t: f32| layout.at((i as f32 + t) / last, height(t));
+        let drawn = move |from: f32, to: f32| {
+            let near = |y: f32| (-touches..=1.0 + touches).contains(&y);
+            let middle = height((from + to) * 0.5);
+            (0.0..=1.0).contains(&middle) || (near(height(from)) && near(height(to)))
+        };
+        let [first, second] = crossings(y0, y1);
+        [(0.0, first), (first, second), (second, 1.0)]
+            .into_iter()
+            .filter(|(from, to)| from < to)
+            .map(move |(from, to)| (at(from), at(to), drawn(from, to)))
     })
+}
+
+/// Where a piece from height `y0` to height `y1` crosses the floor and the
+/// top, in order, from 0 at the piece's start to 1 at its end. An edge it
+/// does not cross is at one of its ends.
+fn crossings(y0: f32, y1: f32) -> [f32; 2] {
+    let at = |edge: f32| {
+        if y0 == y1 {
+            0.0
+        } else {
+            ((edge - y0) / (y1 - y0)).clamp(0.0, 1.0)
+        }
+    };
+    let (floor, top) = (at(0.0), at(1.0));
+    [floor.min(top), floor.max(top)]
 }
 
 /// The thicker line over a curve while its face has focus and it is the
