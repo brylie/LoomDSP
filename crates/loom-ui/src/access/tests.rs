@@ -91,6 +91,25 @@ fn a_status_needs_only_its_text() {
     );
 }
 
+/// A status's text is its node's label, which every platform announces, and
+/// its live setting is polite. One with a name is announced by that, and its
+/// text is its value. No other role is live (section 7, rule 33).
+#[test]
+fn a_status_is_a_polite_live_label() {
+    let node = Access::new(Role::Status, "")
+        .value(Value::Text("Saved".into()))
+        .node(false);
+    assert_eq!((node.label(), node.value()), (Some("Saved"), None));
+    assert_eq!(node.live(), Some(accesskit::Live::Polite));
+    let node = Access::new(Role::Status, "underruns")
+        .value(Value::Text("underruns 3".into()))
+        .node(false);
+    assert_eq!((node.label(), node.value()), (Some("underruns"), Some("underruns 3")));
+    assert_eq!(node.live(), Some(accesskit::Live::Polite));
+    assert_eq!(Access::label("Ready").live().node(false).live(), None);
+    assert_eq!(Access::new(Role::Meter, "Level").live().node(false).live(), None);
+}
+
 /// Something a user acts on must offer an action. A focus stop offers
 /// Focus, so that is enough; a group a user does not act on needs none.
 #[test]

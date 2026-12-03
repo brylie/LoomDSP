@@ -65,7 +65,10 @@ pub enum Role {
     TabList,
     /// One tab.
     Tab,
-    /// A message meant to be announced.
+    /// A message meant to be announced: a screen reader says it politely
+    /// when it appears or its words change, after what it is saying. With
+    /// no name, its words are its text. With a name, its words are the
+    /// name, and its text can move with nothing said (section 7, rule 33).
     Status,
     /// A drawing, named, with its state in words in the description.
     Image,
@@ -262,6 +265,8 @@ pub struct Access {
     level: Option<usize>,
     /// It shows a live value, as a meter or a light (section 3, rule 7).
     live: bool,
+    /// Its words may be ones another status has said.
+    relay: bool,
     /// Words a screen reader hears after a live text's value, and the
     /// screen does not show ([`Access::value_suffix`]).
     suffix: Option<String>,
@@ -328,6 +333,7 @@ impl Access {
             size: None,
             level: None,
             live: false,
+            relay: false,
             suffix: None,
         }
     }
@@ -442,6 +448,21 @@ impl Access {
     pub fn live(mut self) -> Self {
         self.live = true;
         self
+    }
+
+    /// Says that a status may show words that another status said first, as
+    /// a problem kept on screen does once the status line goes on to the
+    /// next message. A screen reader that heard them there does not hear
+    /// them again (section 7, rule 33).
+    #[must_use]
+    pub fn relay(mut self) -> Self {
+        self.relay = true;
+        self
+    }
+
+    /// True when it may show words another status said ([`Access::relay`]).
+    pub(crate) fn is_relay(&self) -> bool {
+        self.relay
     }
 
     /// Words a screen reader hears after the value of a live text, which
@@ -593,9 +614,18 @@ impl Access {
                     node.set_numeric_value_step(*step);
                 }
             }
+            // A status's text is its label: every platform's adapter
+            // announces a live node's label, and none its value (section 7,
+            // rule 33). One with a name of its own is announced by that.
+            Some(Value::Text(text)) if self.role == Role::Status && self.name.is_empty() => {
+                node.set_label(text.clone());
+            }
             Some(Value::Text(text)) => node.set_value(text.clone()),
             Some(Value::On(on)) => node.set_toggled(if *on { Toggled::True } else { Toggled::False }),
             None => {}
+        }
+        if self.role == Role::Status {
+            node.set_live(accesskit::Live::Polite);
         }
         if self.role == Role::Toolbar {
             node.set_orientation(accesskit::Orientation::Horizontal);

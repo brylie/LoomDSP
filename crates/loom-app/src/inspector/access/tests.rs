@@ -95,7 +95,8 @@ fn a_fields_error_is_heard() {
     let tree = ui.a11y_tree();
     let said = tree.node_by_id(&ids::part(&rows.params[0].ui, "field_error"));
     // The word first, so the warning reads without colour.
-    assert_eq!(said.value(), Some(format!("Warning: {error}").as_str()));
+    assert_eq!(said.name(), Some(format!("Warning: {error}").as_str()));
+    assert_eq!(said.live(), Some(accesskit::Live::Polite));
 }
 
 /// The Range choice shows "Full" while no listed range holds the value,

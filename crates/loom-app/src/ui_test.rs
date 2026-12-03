@@ -36,6 +36,8 @@
 //! events while the pointer is outside the window.
 
 mod a11y;
+#[cfg(test)]
+pub(crate) mod announced;
 mod driver;
 mod scale;
 

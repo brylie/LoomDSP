@@ -2033,6 +2033,7 @@ name = "loom-app"
 version = "0.1.0"
 dependencies = [
  "accesskit",
+ "accesskit_consumer",
  "clap",
  "criterion",
  "etcetera",

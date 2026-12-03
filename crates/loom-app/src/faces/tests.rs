@@ -243,7 +243,7 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
         nodes
             .iter()
             .filter(|n| n.role() == accesskit::Role::Status)
-            .filter_map(|n| Some((n.ui_id()?.to_string(), n.value()?.to_string())))
+            .filter_map(|n| Some((n.ui_id()?.to_string(), n.name()?.to_string())))
             .filter(|(id, _)| id.contains("/reading/"))
             .collect::<Vec<_>>()
     };

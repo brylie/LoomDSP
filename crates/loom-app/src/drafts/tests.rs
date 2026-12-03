@@ -444,7 +444,7 @@ fn a_refused_values_reason_is_said_in_one_place() {
         tree.parts_under(&UiId::panel("inspector"))
             .into_iter()
             .filter(|id| tree.node_by_id(id).role() == accesskit::Role::Status)
-            .filter_map(|id| tree.node_by_id(&id).value().map(str::to_string))
+            .filter_map(|id| tree.node_by_id(&id).name().map(str::to_string))
             .collect::<Vec<_>>()
     };
     assert_eq!(

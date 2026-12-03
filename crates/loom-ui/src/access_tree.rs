@@ -19,7 +19,7 @@
 use crate::custom::LIVE_INTERVAL;
 use crate::focus::AccessNodes;
 use crate::view::Layer;
-use accesskit::{Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
+use accesskit::{Live, Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
 use loom_ui_core::{IdTable, UiId};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -64,6 +64,11 @@ pub(crate) struct AccessTree {
     pub(crate) dirty: bool,
     /// What the screen reader was last sent.
     sent: Sent,
+    /// The words of each status on screen at the last send.
+    saying: BTreeMap<NodeId, String>,
+    /// The words a status must not say again: it was covered since it said
+    /// them, or another status said them first (section 7, rule 33).
+    said: BTreeMap<NodeId, String>,
     /// When a change of a live value was last sent.
     live_at: Option<Instant>,
     /// When the live changes held back by the cap are next sent.
@@ -90,6 +95,8 @@ impl AccessTree {
         self.active = true;
         self.dirty = true;
         self.sent = Sent::default();
+        self.saying.clear();
+        self.said.clear();
         self.live_at = None;
         self.live_due = None;
     }
@@ -99,6 +106,8 @@ impl AccessTree {
         self.active = false;
         self.dirty = false;
         self.sent = Sent::default();
+        self.saying.clear();
+        self.said.clear();
         self.live_at = None;
         self.live_due = None;
     }
@@ -132,7 +141,9 @@ impl AccessTree {
             .collect();
 
         let mut part_keys = std::mem::take(&mut parts.nodes.part_keys);
-        let (whole, mut held) = self.whole(parts);
+        let relayed = std::mem::take(&mut parts.nodes.relayed);
+        let (mut whole, mut held) = self.whole(parts);
+        self.quiet_said(&mut whole, &relayed);
         let moved: Vec<NodeId> = whole
             .nodes
             .iter()
@@ -161,6 +172,53 @@ impl AccessTree {
         self.sent.parts = part_keys.into_iter().map(|(owner, key, _)| (owner, key)).collect();
         self.sent.input = input;
         (whole, changes)
+    }
+
+    /// Turns the live setting off for a status whose words a screen reader
+    /// has already said, so no message is said twice (section 7, rule 33).
+    /// An adapter announces a live node that comes back from under an
+    /// overlay, and one new to the tree, as if its words were new. So two
+    /// kinds are quiet until their words change: a status covered since it
+    /// said them, and one in `relayed` with the words another status just
+    /// said.
+    fn quiet_said(&mut self, whole: &mut TreeUpdate, relayed: &BTreeSet<NodeId>) {
+        let words = |node: &Node| node.label().unwrap_or_default().to_string();
+        let mut saying = BTreeMap::new();
+        let mut said = BTreeMap::new();
+        for (id, node) in &mut whole.nodes {
+            if node.role() != Role::Status {
+                continue;
+            }
+            let last = self.saying.get(id);
+            let quiet = self.said.remove(id);
+            if node.is_hidden() {
+                // Covered: what it has said is what it was saying.
+                said.extend(last.cloned().or(quiet).map(|words| (*id, words)));
+                continue;
+            }
+            let now = words(node);
+            let moved = last != Some(&now)
+                && relayed.contains(id)
+                && self
+                    .saying
+                    .iter()
+                    .any(|(other, other_words)| other != id && *other_words == now);
+            if moved || quiet.as_ref() == Some(&now) {
+                node.set_live(Live::Off);
+                said.insert(*id, now.clone());
+            }
+            saying.insert(*id, now);
+        }
+        // A covered status whose new message is a label keeps the words it
+        // was saying: `Sent` holds them until it shows (rule 24).
+        for (id, node) in &whole.nodes {
+            if node.role() != Role::Status && node.is_hidden() {
+                let words = self.saying.get(id).cloned().or_else(|| self.said.remove(id));
+                said.extend(words.map(|words| (*id, words)));
+            }
+        }
+        self.saying = saying;
+        self.said = said;
     }
 
     /// The whole tree from `parts`, and the nodes whose changes are held,
@@ -296,6 +354,18 @@ fn build(parts: Parts, ids: &mut IdTable) -> (TreeUpdate, Held) {
     for id in &hidden {
         if let Some(node) = nodes.get_mut(id) {
             node.set_hidden();
+        }
+    }
+    // A part inside a status, such as a kept error's ×, would take its live
+    // setting and be announced beside it (section 7, rule 33).
+    let inside: Vec<NodeId> = nodes
+        .values()
+        .filter(|node| node.role() == Role::Status)
+        .flat_map(|node| node.children().to_vec())
+        .collect();
+    for id in inside {
+        if let Some(node) = nodes.get_mut(&id).filter(|node| node.role() != Role::Status) {
+            node.set_live(Live::Off);
         }
     }
     // A relation names only a node the tree holds in the end: one into an

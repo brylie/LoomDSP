@@ -352,7 +352,7 @@ fn spoken(ui: &mut Ui) -> Option<(String, u64)> {
     }
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
-    (node.role() == accesskit::Role::Status).then(|| (node.value().unwrap().to_string(), number.unwrap_or_default()))
+    (node.role() == accesskit::Role::Status).then(|| (node.name().unwrap().to_string(), number.unwrap_or_default()))
 }
 
 /// What a screen reader hears of the slot `slot`'s row.

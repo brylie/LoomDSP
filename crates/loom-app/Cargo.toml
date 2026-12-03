@@ -89,6 +89,10 @@ loom-patch = { workspace = true, features = ["test-follows"] }
 loom-app = { path = ".", features = ["test-ui"] }
 # `testing`: the recording painter, so a test reads what the runtime paints.
 loom-ui = { workspace = true, features = ["shell", "testing"] }
+# Compares two accessibility trees as every platform's adapter does, so a
+# test hears what they announce (`ui_test/announced.rs`). The version the
+# adapters bring in, so no new crate.
+accesskit_consumer = "0.39"
 # The browser and matrix benchmark (`benches/browser_matrix.rs`).
 criterion.workspace = true
 

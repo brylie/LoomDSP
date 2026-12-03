@@ -12,6 +12,7 @@ use accesskit::{Action, ActionData, Node, NodeId, Role, TreeId, TreeUpdate};
 use loom_canvas::{CanvasEvent, ControlPart};
 use loom_core::ModuleNames as _;
 
+mod announced;
 mod tab_walk;
 
 /// An app with one filter, its module ID, and the panel index of its Cutoff knob.

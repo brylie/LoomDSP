@@ -148,7 +148,15 @@ fn item(item: &Item) -> Element {
     let suffix = item.severity_word().map(|word| format!(", {word}"));
     let heard = format!("{}{}", item.text, suffix.as_deref().unwrap_or_default());
     let access = match item.kind {
-        Kind::Alert => Access::new(Role::Status, "").value(Value::Text(heard)),
+        // Where its text holds counts that move, the words it is announced
+        // by are its name, so a count says nothing as it moves.
+        Kind::Alert => {
+            let name = item
+                .announced
+                .map(|words| format!("{words}{}", suffix.as_deref().unwrap_or_default()));
+            let text = if name.is_some() { item.text.clone() } else { heard };
+            Access::new(Role::Status, name.unwrap_or_default()).value(Value::Text(text))
+        }
         Kind::Text => Access::label(heard),
         // The load and the dropouts move while audio plays: a screen reader
         // hears them at most every 250 ms (ui-layer.md, section 7, rule 7).
@@ -206,13 +214,16 @@ fn with_icon(icon: &str, colour: Color, text: Element) -> Element {
 /// The status or the kept error, keyed `key`: its text cut to its share of
 /// the width, aligned to the end, with all of it in hover text, and a × if
 /// the player may dismiss it. Ordinary status text is a label; a warning
-/// or an error is a status. Empty, it has no node and no hover text.
+/// or an error is a status. The kept error may show words the status line
+/// said before it, which are not said again. Empty, it has no node and no hover text.
 fn field(field: &Field, key: &str) -> Element {
     let plain = field.severity == alerts::Severity::Normal;
     let access = if plain {
         Access::label(field.shown.clone())
     } else {
-        Access::new(Role::Status, "").value(Value::Text(field.shown.clone()))
+        Access::new(Role::Status, "")
+            .value(Value::Text(field.shown.clone()))
+            .relay()
     };
     // A width of 0 at least, so a long message shrinks and is cut, rather
     // than pushing the fixed items out of the bar

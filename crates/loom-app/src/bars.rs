@@ -34,6 +34,9 @@ pub(crate) struct Item {
     pub tone: Option<alerts::Severity>,
     /// What it is.
     pub kind: Kind,
+    /// The words an alert is announced by, when its text holds counts that
+    /// move. `None` announces the text.
+    pub announced: Option<&'static str>,
 }
 
 /// One message at the end of the bar: the status, or a kept error.
@@ -154,6 +157,7 @@ impl App {
             hover: None,
             tone,
             kind,
+            announced: None,
         };
         let mut items = vec![item(
             "patch",
@@ -193,13 +197,16 @@ impl App {
                 Kind::Live,
             ));
             if let Some((underruns, overruns)) = stats.input_alert {
-                items.push(item(
-                    "input",
-                    "stats/input",
-                    format!("input underruns {underruns}, overruns {overruns}"),
-                    Some(Severity::Warning),
-                    Kind::Alert,
-                ));
+                items.push(Item {
+                    announced: Some("input underruns or overruns"),
+                    ..item(
+                        "input",
+                        "stats/input",
+                        format!("input underruns {underruns}, overruns {overruns}"),
+                        Some(Severity::Warning),
+                        Kind::Alert,
+                    )
+                });
             }
             let engine = self.session.controller.stats();
             let since_start = |count: &std::sync::atomic::AtomicU64| {

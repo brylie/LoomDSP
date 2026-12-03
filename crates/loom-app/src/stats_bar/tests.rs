@@ -84,7 +84,8 @@ fn the_bar_reports_its_items_and_the_status() {
     let tree = ui.a11y_tree();
     let status = tree.node_by_id(&stats_id().with("status"));
     assert_eq!(status.role(), KitRole::Status);
-    assert!(status.value().is_some_and(|text| text.contains("gone")));
+    assert!(status.name().is_some_and(|text| text.contains("gone")));
+    assert_eq!(status.live(), Some(accesskit::Live::Polite), "a role alone is silent");
 }
 
 /// The × is a button named by its hover text, a focus stop. A click, Enter,
@@ -535,7 +536,7 @@ fn a_warning_reaches_a_listening_screen_reader() {
     let reads_warning = |tree: &accesskit::TreeUpdate| {
         tree.nodes
             .iter()
-            .any(|(_, node)| node.value().is_some_and(|value| value.contains("Autosave failed")))
+            .any(|(_, node)| node.label().is_some_and(|words| words.contains("Autosave failed")))
     };
     let mut ui = Ui::open("subtractive.ron");
     ui.reader_starts();
@@ -813,12 +814,12 @@ fn the_output_warnings_say_their_severity() {
     assert_eq!((silenced.bold, silenced.word), (true, Some("alarm")));
     let tree = ui.a11y_tree();
     for (name, word) in [("clipped", "warning"), ("silenced", "alarm")] {
-        let value = tree
+        let words = tree
             .node_by_id(&stats_id().with(name))
-            .value()
+            .name()
             .unwrap_or_default()
             .to_string();
-        assert!(value.ends_with(&format!(", {word}")), "{name}: {value}");
+        assert!(words.ends_with(&format!(", {word}")), "{name}: {words}");
     }
 }
 
@@ -851,13 +852,12 @@ fn the_underruns_warn_and_new_dropouts_alarm() {
     assert_eq!((input.bold, input.word), (false, Some("warning")));
     assert_eq!((dropouts.bold, dropouts.word), (true, Some("alarm")));
     let tree = ui.a11y_tree();
+    // The input's is an alert, whose words are its name; the dropouts' are
+    // its value.
     for (name, word) in [("input", "warning"), ("dropouts", "alarm")] {
-        let value = tree
-            .node_by_id(&stats_id().with(name))
-            .value()
-            .unwrap_or_default()
-            .to_string();
-        assert!(value.ends_with(&format!(", {word}")), "{name}: {value}");
+        let node = tree.node_by_id(&stats_id().with(name));
+        let words = node.name().or(node.value()).unwrap_or_default().to_string();
+        assert!(words.ends_with(&format!(", {word}")), "{name}: {words}");
     }
 }
 
@@ -950,4 +950,30 @@ fn a_fixed_item_carries_its_severitys_triangle() {
         loom_ui::paint::testing::Painted::Icon(run)
             if run.icon.fill == crate::canvas::canvas_style().icons.error.1 && run.colour == style::ERROR_TEXT
     )));
+}
+
+/// The output's warnings are announced as they appear, once each, with the
+/// focus on the canvas. The input's are announced by words with no counts
+/// in them, so a count that goes up says nothing.
+#[test]
+fn an_audio_warning_is_announced_once_and_its_counts_never() {
+    const SILENCE: [&str; 0] = [];
+    let (_dir, mut ui) = playing("stats-announced");
+    let mut listener = crate::ui_test::announced::Listener::starts(&mut ui);
+    ui.app_mut().alerts.set_output_warnings(false, true);
+    assert_eq!(listener.hears(&mut ui), ["Output clipped, warning"]);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    ui.app_mut().alerts.set_output_warnings(true, true);
+    assert_eq!(listener.hears(&mut ui), ["Output: bad samples silenced, alarm"]);
+    ui.app_mut().alerts.set_output_warnings(false, false);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    ui.app_mut().alerts.set_input_drift(Some((1, 0)));
+    assert_eq!(listener.hears(&mut ui), ["input underruns or overruns, warning"]);
+    for counts in [(2, 0), (7, 3)] {
+        ui.app_mut().alerts.set_input_drift(Some(counts));
+        assert_eq!(listener.hears(&mut ui), SILENCE);
+    }
+    let tree = ui.a11y_tree();
+    let input = tree.node_by_id(&stats_id().with("input"));
+    assert_eq!(input.value(), Some("input underruns 7, overruns 3"), "there to be read");
 }
