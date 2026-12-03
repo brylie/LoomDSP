@@ -378,4 +378,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SEEN",
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
+    // #76: arranging a panel.
+    behaviour(
+        "crates/loom-canvas/src/input/panel_edit/marks.rs",
+        "MOST_DASHES",
+        "the most dashes on one side of an outline, a limit on work: a rendering detail",
+    ),
 ];

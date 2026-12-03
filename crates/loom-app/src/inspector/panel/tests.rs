@@ -815,6 +815,8 @@ fn every_inspector_node_is_named_placed_and_acts() {
         let kind = match ui.app().inspector_model() {
             Inspector::Patch(_) => "patch",
             Inspector::Several(_) => "several",
+            Inspector::PanelItem(_) => "panel-item",
+            Inspector::PanelItems(_) => "panel-items",
             Inspector::Port(_) => "port",
             Inspector::Module(_) => "module",
             Inspector::Unknown(_) => "unknown",

@@ -25,7 +25,7 @@ impl CanvasModel<'_> {
     /// Brings the camera to the panel's zoom and into its area. Returns
     /// whether it moved. It does nothing on a patch's canvas.
     pub(super) fn hold_panel(&self, state: &mut CanvasInput, size: Size) -> bool {
-        let Some(area) = self.scene.panel_area() else {
+        let Some(area) = self.panel_room(self.panel_zoom) else {
             return false;
         };
         let before = state.camera;

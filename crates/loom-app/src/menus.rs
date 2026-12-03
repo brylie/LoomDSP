@@ -21,7 +21,7 @@ pub(crate) enum MenuKind {
     Cable,
     /// The menu on an output or a cable.
     Probe,
-    /// The Panel pane's More, or the menu of one of its meters.
+    /// A menu of the Panel pane.
     Pane,
     /// The Recent list.
     Recent,
@@ -36,6 +36,10 @@ pub(crate) struct MenuItem {
     pub label: String,
     /// More about it: a Recent file's folder, or that it is missing.
     pub description: Option<String>,
+    /// The key that does the same, where it has one.
+    pub key: Option<String>,
+    /// For one of a group of which one is chosen: whether it is that one.
+    pub checked: Option<bool>,
     /// What picking it sends, or `None` for an item that is turned off:
     /// it keeps the focus, as the APG keeps a disabled menu item
     /// focusable, and picks nothing (ui-layer.md, section 6, rule 2).
@@ -162,6 +166,8 @@ impl App {
                     id: tile_item_id(&id, &message),
                     label,
                     description: None,
+                    key: None,
+                    checked: None,
                     message: Some(message),
                 })
                 .collect();
@@ -174,7 +180,7 @@ impl App {
             });
         }
         if let Some(menu) = self.overlays.pane_menu() {
-            return Some(self.pane_menu_model(menu, highlight));
+            return self.pane_menu_model(menu, highlight);
         }
         if self.overlays.probe_menu().is_some() {
             let id = probe_id();
@@ -187,6 +193,8 @@ impl App {
                 id: id.clone().with(key),
                 label: label.to_string(),
                 description: None,
+                key: None,
+                checked: None,
                 message: Some(Message::ProbeMenu(probe_menu::Message::Pick(probe))),
             })
             .collect();
@@ -211,6 +219,8 @@ impl App {
                 } else {
                     row.folder.clone()
                 }),
+                key: None,
+                checked: None,
                 message: Some(Message::Recent(recent::Message::Pick(at))),
             })
             .collect();

@@ -1,0 +1,225 @@
+//! In Edit no input of the pane changes a value.
+
+use super::*;
+use crate::ui_test::Input;
+use loom_ui_core::{PointerEvent, ScrollDelta};
+
+/// Every widget of the test modules on the front panel, in Edit.
+fn every_kind() -> Ui {
+    let path = crate::ui_test::example_path("../dev/test-widgets.ron");
+    let mut app = crate::App::new(crate::Args {
+        patch: Some(path),
+        test_modules: true,
+        ..crate::tests::app_args()
+    });
+    let modules: Vec<(u32, usize)> = (app.session.controller.graph().nodes())
+        .flat_map(|(id, node)| (0..node.descriptor.params.len()).map(move |index| (id.0, index)))
+        .collect();
+    for (module, index) in modules {
+        app.expose(module, index);
+    }
+    let mut ui = Ui::with_app(app);
+    ui.resize(1800.0, 1200.0);
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    turn_on(&mut ui);
+    ui
+}
+
+/// The values of every parameter in the patch.
+fn values(ui: &Ui) -> Vec<(u32, Vec<f32>)> {
+    let graph = ui.app().session.controller.graph();
+    graph.nodes().map(|(id, node)| (id.0, node.params.to_vec())).collect()
+}
+
+/// No pointer input on a control changes its value, for every kind: a click,
+/// a double-click, a drag, a held press, the wheel, and a right-click.
+#[test]
+fn the_pointer_changes_no_value() {
+    let mut ui = every_kind();
+    let before = values(&ui);
+    let names = said(&ui);
+    assert!(names.len() > 20, "{names:?}");
+    let kinds: std::collections::BTreeSet<_> = names.iter().filter_map(|name| name.rsplit_once(", ")).collect();
+    let kinds: std::collections::BTreeSet<_> = kinds.into_iter().map(|(_, kind)| kind).collect();
+    for kind in ["knob", "fader", "toggle", "button", "select list", "segmented control"] {
+        assert!(kinds.contains(kind), "{kind}: {kinds:?}");
+    }
+    for name in names {
+        let at = place(&mut ui, &name).center();
+        if !ui.pane().expect("the pane").bounds.contains(at) {
+            pick_scrolled(&mut ui, &name);
+            continue;
+        }
+        // The first click scrolls an item that shows in part into view.
+        click(&mut ui, at);
+        let at = place(&mut ui, &name).center();
+        for _ in 0..3 {
+            click(&mut ui, at);
+        }
+        ui.move_to(at);
+        ui.press();
+        ui.wait(std::time::Duration::from_secs(1));
+        let _ = ui.redraw();
+        assert_eq!(values(&ui), before, "{name} held down");
+        ui.release();
+        let _ = ui.step(&[
+            Input::pointer(PointerEvent::Pressed(loom_ui_core::PointerButton::Right)),
+            Input::pointer(PointerEvent::Released(loom_ui_core::PointerButton::Right)),
+        ]);
+        let _ = ui.redraw();
+        assert!(ui.app().overlays.pane_menu().is_some(), "{name}: its menu");
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        // The wheel, last: it scrolls the panel.
+        let down = ScrollDelta::Lines { x: 0.0, y: -1.0 };
+        let _ = ui.step(&[Input::pointer(PointerEvent::Scrolled(down))]);
+        let _ = ui.redraw();
+        assert_eq!(values(&ui), before, "{name}");
+    }
+    let name = said(&ui)[0].clone();
+    drag(&mut ui, &name, (3.0, 2.0));
+    assert_eq!(values(&ui), before, "a drag moves the item");
+}
+
+/// Focuses an item that does not show, so that the panel scrolls to it, and
+/// clicks it twice.
+fn pick_scrolled(ui: &mut Ui, name: &str) {
+    let id = id_of(ui, name);
+    ui.a11y_action(&id, Action::Focus);
+    let _ = ui.redraw();
+    let at = place(ui, name).center();
+    assert!(ui.pane().expect("the pane").bounds.contains(at), "{name} shows");
+    let before = values(ui);
+    click(ui, at);
+    click(ui, at);
+    assert_eq!(values(ui), before, "{name}");
+}
+
+/// No key on an item changes a value, and a screen reader is offered no
+/// action that would.
+#[test]
+fn keys_and_a_screen_reader_change_no_value() {
+    let mut ui = every_kind();
+    let before = values(&ui);
+    let ids: Vec<(String, UiId)> = items(&ui).into_iter().map(|item| (item.said, item.id)).collect();
+    for (name, id) in ids {
+        ui.a11y_action(&id, Action::Focus);
+        assert_eq!(focused(&mut ui), name);
+        for key in [
+            Key::Character('5'),
+            Key::Character('-'),
+            Key::Home,
+            Key::End,
+            Key::PageUp,
+            Key::PageDown,
+            Key::Space,
+            Key::Enter,
+            Key::Character('0'),
+        ] {
+            tap(&mut ui, key, Modifiers::NONE);
+        }
+        assert_eq!(values(&ui), before, "{name}");
+        assert!(ui.places().typed.is_none(), "{name}: no field opens");
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&id);
+        for action in [
+            Action::Increment,
+            Action::Decrement,
+            Action::SetValue,
+            Action::Expand,
+            Action::Collapse,
+        ] {
+            assert!(!node.offers(action), "{name} {action:?}");
+        }
+    }
+}
+
+/// A screen reader's request that a control took before Edit was turned on,
+/// and that comes after, does nothing.
+#[test]
+fn a_late_request_of_a_screen_reader_does_nothing() {
+    let mut ui = open(&with_panel(&patch(false), PANEL));
+    let tree = ui.a11y_tree();
+    let pane = tree.path(&["Panel: Untitled", "Controls", "Filter"]);
+    let knob = pane.node("Cutoff").ui_id().expect("a knob").clone();
+    turn_on(&mut ui);
+    let before = values(&ui);
+    let target_node = ui.node_of(&knob);
+    for (action, data) in [
+        (Action::Increment, None),
+        (Action::SetValue, Some(accesskit::ActionData::NumericValue(0.9))),
+        (Action::Click, None),
+    ] {
+        let request = accesskit::ActionRequest {
+            action,
+            target_tree: accesskit::TreeId::ROOT,
+            target_node,
+            data,
+        };
+        let _ = ui.accessibility(loom_ui::AccessEvent::Action(request));
+        let _ = ui.redraw();
+        assert_eq!(values(&ui), before, "{action:?}");
+    }
+}
+
+/// What would change a value says so once for each time Edit is turned on: a
+/// double-click, and a digit.
+#[test]
+fn what_would_change_a_value_says_so_once() {
+    for by_key in [false, true] {
+        let mut ui = arranged();
+        for round in 0..2 {
+            tab_to(&mut ui, "Cutoff, knob");
+            for (turn, says) in [(0, NO_VALUES), (1, "")] {
+                ui.app_mut().alerts.say("");
+                if by_key {
+                    tap(&mut ui, Key::Character('5'), Modifiers::NONE);
+                } else {
+                    let at = hold(&mut ui, "Cutoff, knob");
+                    click(&mut ui, at);
+                    click(&mut ui, at);
+                    ui.wait(std::time::Duration::from_secs(2));
+                }
+                assert_eq!(status(&ui), says, "{by_key} {round} {turn}");
+            }
+            for _ in 0..2 {
+                turn_off_and_on(&mut ui);
+            }
+        }
+    }
+}
+
+/// Turns Edit off when it is on, and on when it is off.
+fn turn_off_and_on(ui: &mut Ui) {
+    ui.send(Message::PanelEdit(super::super::Message::Toggle));
+    let _ = ui.redraw();
+}
+
+/// A click in MIDI learn selects the item and arms nothing, and the first one
+/// says so.
+#[test]
+fn a_click_in_midi_learn_arms_nothing() {
+    let mut ui = arranged();
+    ui.click_text("MIDI learn");
+    let _ = ui.redraw();
+    assert!(ui.app().session.learn.is_on());
+    for (turn, says) in [(0, super::super::NO_LEARN), (1, "")] {
+        ui.app_mut().alerts.say("");
+        // Two clicks that are no double-click.
+        ui.wait(std::time::Duration::from_secs(2));
+        pick(&mut ui, "Cutoff, knob");
+        assert_eq!(status(&ui), says, "{turn}");
+        assert_eq!(selected(&ui), ["Cutoff, knob"]);
+        assert!(ui.app().session.learn.armed().is_none());
+    }
+}
+
+/// What is not the pane's goes on as in Play: a knob on the canvas turns.
+#[test]
+fn the_canvas_plays_on() {
+    let mut ui = arranged();
+    let at = ui.control(2, "resonance");
+    let before = crate::pane::tests::value(&ui, 2, "resonance");
+    ui.drag(at, Point::new(at.x, at.y - 30.0), 4);
+    assert!(crate::pane::tests::value(&ui, 2, "resonance") > before);
+}

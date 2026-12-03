@@ -384,7 +384,7 @@ fn the_polysynth_has_a_front_panel_of_six_knobs() {
     let rows: Vec<f32> = KNOBS.iter().map(|(name, ..)| ui.pane_control(name).y).collect();
     assert!(rows.iter().all(|y| *y == rows[0]), "one row: {rows:?}");
     let mut visited = Vec::new();
-    ui.send(crate::Message::EnterPane { back: false });
+    crate::pane::tests::into_panel(&mut ui);
     for _ in KNOBS {
         let _ = ui.redraw();
         visited.push(ui.a11y_tree().focused().name().unwrap_or_default().to_string());

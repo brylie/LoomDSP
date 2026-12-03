@@ -1,5 +1,6 @@
 //! Tests for the Panel pane (panels.md, The Panel pane).
 
+use super::edit::edit_id;
 use super::{EMPTY_FRONT, EMPTY_INSIDE, button_id, controls_id, surface_id};
 use crate::canvas::{View, canvas_id};
 use crate::surface::{WidgetIndex, widget_named};
@@ -98,6 +99,15 @@ pub(crate) fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
     let _ = ui.redraw();
 }
 
+/// Goes into the pane by Tab, past the buttons of its header.
+pub(crate) fn into_panel(ui: &mut Ui) {
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    while ui.app().header_has_focus() {
+        tap(ui, Key::Tab, Modifiers::NONE);
+    }
+}
+
 /// What the status line says.
 pub(crate) fn status(ui: &Ui) -> String {
     ui.app().ui_snapshot().status
@@ -160,8 +170,7 @@ fn the_button_opens_and_closes_the_pane() {
 #[test]
 fn closing_from_inside_the_pane_focuses_the_button() {
     let mut ui = open();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Cutoff");
     ui.a11y_action(&button_id(), Action::Click);
     let _ = ui.redraw();
@@ -285,8 +294,8 @@ fn the_pane_never_changes_the_patch_itself() {
     );
 }
 
-/// Tab goes from the canvas's last tile into the pane, through its controls
-/// in reading order, and on to the right column's tabs. Shift+Tab goes the
+/// Tab goes from the canvas's last tile into the pane, on its Edit, through
+/// its controls in reading order, and on to the right column's tabs. Shift+Tab goes the
 /// same way back.
 #[test]
 fn tab_goes_through_the_pane() {
@@ -296,8 +305,10 @@ fn tab_goes_through_the_pane() {
     ui.app_mut().a11y.request_control(None);
     let _ = ui.redraw();
     let mut visited = Vec::new();
+    let mut edit = false;
     for _ in 0..20 {
         tap(&mut ui, Key::Tab, Modifiers::NONE);
+        edit |= ui.runtime().focused() == Some(&edit_id());
         if ui.app().view_has_focus(View::Pane) {
             visited.push(focused(&mut ui));
         } else if !visited.is_empty() {
@@ -305,6 +316,7 @@ fn tab_goes_through_the_pane() {
         }
     }
     assert_eq!(visited, ["Cutoff", "Resonance", "Gate"]);
+    assert!(edit, "Edit comes before them");
     let tabs = ui.runtime().focused().expect("the tabs").clone();
     assert!(tabs.is_under(&crate::tabs::tabs_id()), "{tabs}");
     assert_eq!(ui.app().a11y.focus_in(View::Pane), None, "its control let go");
@@ -313,6 +325,8 @@ fn tab_goes_through_the_pane() {
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert_eq!(focused(&mut ui), "Cutoff");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(ui.runtime().focused(), Some(&edit_id()));
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert!(ui.app().view_has_focus(View::Canvas), "and out to the canvas");
     assert_eq!(ui.app().session.selection, [last].into());
@@ -350,8 +364,7 @@ fn select_all_from_the_pane_leaves_the_selection() {
     let over = ui.canvas().bounds.center();
     ui.move_to(over);
     for keys in 0..2 {
-        ui.send(Message::EnterPane { back: false });
-        let _ = ui.redraw();
+        into_panel(&mut ui);
         if keys == 1 {
             tap(&mut ui, Key::Escape, Modifiers::NONE);
         }
@@ -413,8 +426,7 @@ fn the_keys_follow_their_control_as_the_panel_changes() {
     ui.app_mut().unexpose(FRONT_PANEL.0, 0);
     let _ = ui.redraw();
     assert_eq!(focused(&mut ui), "Gate");
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Resonance");
     ui.send(Message::Undo);
     let _ = ui.redraw();
@@ -439,8 +451,7 @@ fn the_keys_tell_two_controls_with_one_caption_apart() {
     let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
     let _ = ui.redraw();
     toggle(&mut ui);
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     tap(&mut ui, Key::Tab, Modifiers::NONE);
     let second = ui.app().a11y.focus_in(View::Pane);
     assert_eq!(second, Some((FRONT_PANEL.0, 1)));
@@ -471,8 +482,7 @@ fn the_keys_never_move_to_a_meter() {
     let _ = other.redraw();
     toggle(&mut other);
     let mut ui = open();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     assert_eq!(ui.app().a11y.focus_in(View::Pane), Some((FRONT_PANEL.0, 0)));
     let (app, now) = (ui.app_mut(), &mut other.app_mut().session.pane);
     assert!(!now.tile().expect("a panel").panel.widgets[0].is_focus_stop());
@@ -494,8 +504,7 @@ fn the_keys_never_move_to_a_meter() {
 #[test]
 fn a_closed_pane_forgets_its_last_control() {
     let mut ui = open();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     tap(&mut ui, Key::Tab, Modifiers::NONE);
     assert_eq!(focused(&mut ui), "Resonance");
     ui.send(Message::TogglePane);
@@ -525,8 +534,7 @@ fn the_status_line_says_that_arrows_scroll_the_panel() {
             ui.resize(style::WINDOW_MIN.width, 220.0);
         }
         ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
-        ui.send(Message::EnterPane { back: false });
-        let _ = ui.redraw();
+        into_panel(&mut ui);
         assert_ne!(ui.app().alerts.status(), HINT, "a control has the keys");
         tap(&mut ui, Key::Escape, Modifiers::NONE);
         assert_eq!(ui.runtime().focused(), Some(&controls_id()));
@@ -599,10 +607,7 @@ fn arrow_keys_scroll_the_bare_pane() {
         place > pane.x + pane.width,
         "the meter is past the edge: {place} {pane:?}"
     );
-    // Past More, which the meter's clip light gives the header.
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
-    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    into_panel(&mut ui);
     let origin = |ui: &mut Ui| ui.pane().expect("the pane").camera.origin;
     let start = origin(&mut ui);
     let before = value(&ui, 2, "cutoff");
@@ -631,14 +636,20 @@ fn arrow_keys_scroll_the_bare_pane() {
     assert_eq!(ui.app().session.selection, [].into(), "no tile moves or is selected");
 }
 
-/// Tab passes an empty pane by.
+/// Tab stops on an empty pane's Edit, and goes on past the pane.
 #[test]
-fn tab_passes_an_empty_pane() {
+fn tab_stops_on_the_edit_of_an_empty_pane() {
     let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(true)));
     let _ = ui.redraw();
     toggle(&mut ui);
-    assert!(ui.app().tab_to_pane(false).is_none());
-    assert!(!ui.app_mut().enter_pane(true));
+    for back in [false, true] {
+        ui.send(Message::EnterPane { back });
+        let _ = ui.redraw();
+        assert_eq!(ui.runtime().focused(), Some(&edit_id()));
+    }
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    let tabs = ui.runtime().focused().expect("the tabs").clone();
+    assert!(tabs.is_under(&crate::tabs::tabs_id()), "{tabs}");
 }
 
 /// Ctrl+Tab goes to the pane between the canvas and the right column, on the
@@ -686,8 +697,7 @@ fn escape_leaves_the_pane_step_by_step() {
     let mut ui = open();
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     let _ = ui.redraw();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     assert_eq!(focused(&mut ui), "Cutoff");
     tap(&mut ui, Key::Escape, Modifiers::NONE);
     assert_eq!(ui.runtime().focused(), Some(&controls_id()));
@@ -703,8 +713,7 @@ fn escape_leaves_the_pane_step_by_step() {
 #[test]
 fn keys_turn_and_type_in_the_pane() {
     let mut ui = open();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     let before = value(&ui, 2, "cutoff");
     tap(&mut ui, Key::Up, Modifiers::NONE);
     assert!(value(&ui, 2, "cutoff") > before);
@@ -883,7 +892,7 @@ fn escape_goes_back_to_the_canvas_control() {
     assert!(ui.app().view_has_focus(View::Canvas), "the tile has the keys");
     for by_key in [false, true] {
         if by_key {
-            ui.send(Message::EnterPane { back: false });
+            into_panel(&mut ui);
         } else {
             ui.move_to(at);
             ui.press();
@@ -907,8 +916,7 @@ fn escape_goes_back_to_the_canvas_control() {
 fn a_typed_field_ends_with_its_level_and_with_the_pane() {
     let mut ui = open();
     for end in [Message::OpenLevel(ModulePath::top(1)), Message::TogglePane] {
-        ui.send(Message::EnterPane { back: false });
-        let _ = ui.redraw();
+        into_panel(&mut ui);
         ui.typewrite("5");
         assert!(ui.places().typed.is_some(), "the field is open");
         ui.send(end);
@@ -994,8 +1002,7 @@ fn only_the_open_pane_watches_its_lights() {
 #[test]
 fn the_pane_stays_open_over_a_new_patch() {
     let mut ui = open();
-    ui.send(Message::EnterPane { back: false });
-    let _ = ui.redraw();
+    into_panel(&mut ui);
     assert!(ui.app_mut().replace(crate::Source::Empty));
     let _ = ui.redraw();
     assert!(ui.pane().is_some());
@@ -1191,8 +1198,7 @@ fn midi_learn_marks_the_panes_controls() {
 fn an_arrow_in_the_pane_and_a_drag_on_the_canvas_are_two_steps() {
     for up_during_the_drag in [false, true] {
         let mut ui = open();
-        ui.send(Message::EnterPane { back: false });
-        let _ = ui.redraw();
+        into_panel(&mut ui);
         let before = ui.app().session.edits.history.len();
         let _ = ui.key_down(Key::Up, false);
         let _ = ui.redraw();

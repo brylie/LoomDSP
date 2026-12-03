@@ -1,0 +1,442 @@
+//! Tests for a panel that is edited: what the pointer takes, what reaches
+//! no control, where the grips are, and how many marks are drawn.
+
+use super::*;
+use crate::input::panel_host::tests::Pane;
+use loom_ui_core::{Code, ScrollDelta};
+
+/// A view that shows the whole panel and the room round it.
+const VIEW: Rect = Rect {
+    x: 40.0,
+    y: 20.0,
+    width: 700.0,
+    height: 400.0,
+};
+
+/// The ID of the item called `name`.
+fn id(name: &str) -> UiId {
+    UiId::panel("items").with(name)
+}
+
+/// An item `bounds` of the grid, in units from the panel's corner.
+fn item(pane: &Pane, name: &str, kind: EditKind, bounds: (f32, f32, f32, f32)) -> EditItem {
+    let grid = pane.scene.panel_grid().expect("a panel");
+    let (x, y, w, h) = bounds;
+    EditItem {
+        id: id(name),
+        kind,
+        bounds: Rect::new(
+            Point::new(grid.x + x * GRID, grid.y + y * GRID),
+            Size::new(w * GRID, h * GRID),
+        ),
+        selected: false,
+        focused: false,
+        grows: false,
+    }
+}
+
+/// A pane that edits a knob, a label on it, a widget one unit large, and a
+/// frame.
+fn pane() -> Pane {
+    let mut pane = Pane::new(VIEW, 1.0);
+    let items = vec![
+        item(&pane, "knob", EditKind::Widget, (0.0, 0.0, 4.0, 4.0)),
+        item(&pane, "label", EditKind::Label, (1.0, 1.0, 2.0, 1.0)),
+        item(&pane, "small", EditKind::Widget, (8.0, 2.0, 1.0, 1.0)),
+        item(&pane, "frame", EditKind::Frame, (12.0, 0.0, 10.0, 8.0)),
+    ];
+    pane.edit = Some(PanelEdit {
+        editing: true,
+        items,
+        ..PanelEdit::default()
+    });
+    pane.send(&Event::Redraw, None);
+    pane
+}
+
+/// Where the point (`x`, `y`) of the grid, in units, is in the window.
+fn at(pane: &Pane, x: f32, y: f32) -> Point {
+    let grid = pane.scene.panel_grid().expect("a panel");
+    let screen = (pane.state.camera).to_screen(Point::new(grid.x + x * GRID, grid.y + y * GRID));
+    Point::new(pane.view.x + screen.x, pane.view.y + screen.y)
+}
+
+/// The edit events of `reaction`. Any other event but the press itself
+/// fails the test: nothing may reach a control.
+fn edits(reaction: Reaction) -> Vec<EditEvent> {
+    let mut found = Vec::new();
+    for event in reaction.events {
+        match event {
+            CanvasEvent::Edit(event) => found.push(event),
+            CanvasEvent::PointerDown | CanvasEvent::Camera(_) => {}
+            other => panic!("{other:?} reached the host from a panel that is edited"),
+        }
+    }
+    found
+}
+
+/// The edit events of a press, a move by way of each point, and a release.
+fn drag(pane: &mut Pane, points: &[Point]) -> Vec<EditEvent> {
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    let mut found = edits(pane.send(&press, Some(points[0])));
+    for point in &points[1..] {
+        found.extend(edits(pane.send(&Event::Pointer(PointerEvent::Moved), Some(*point))));
+    }
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    found.extend(edits(pane.send(&release, points.last().copied())));
+    found
+}
+
+/// The edit events of a click.
+fn click(pane: &mut Pane, at: Point) -> Vec<EditEvent> {
+    pane.now += Duration::from_secs(1);
+    drag(pane, &[at])
+}
+
+/// A click on `name`, with no Shift.
+fn clicked(name: &str) -> Vec<EditEvent> {
+    vec![EditEvent::Click {
+        item: Some(id(name)),
+        add: false,
+    }]
+}
+
+/// A click on nothing.
+fn nothing() -> Vec<EditEvent> {
+    vec![EditEvent::Click { item: None, add: false }]
+}
+
+/// A key press.
+fn key(key: Key) -> Event {
+    Event::Key(KeyEvent::Pressed {
+        key,
+        code: Code::Other,
+        modifiers: Modifiers::NONE,
+        repeat: false,
+        text: None,
+    })
+}
+
+#[test]
+/// What is drawn on top gets the click, a frame only by its border and its
+/// title, and a small item by a target of 24 pixels.
+fn a_click_takes_what_is_on_top() {
+    let mut pane = pane();
+    let spot = |x, y| at(&pane, x, y);
+    let cases = [
+        (spot(0.5, 3.0), clicked("knob")),
+        (spot(1.5, 1.5), clicked("label")),
+        // Half a unit (8 px) beside the small widget, in its 24 pixels.
+        (spot(7.8, 2.5), clicked("small")),
+        (spot(16.0, 0.9), clicked("frame")),
+        (spot(12.5, 5.0), clicked("frame")),
+        (spot(11.4, 5.0), clicked("frame")),
+        (spot(17.0, 4.0), nothing()),
+        (spot(6.0, 7.0), nothing()),
+    ];
+    for (at, wanted) in cases {
+        assert_eq!(click(&mut pane, at), wanted, "at {at:?}");
+    }
+}
+
+#[test]
+/// Of two frames the nearer border wins, then the first in reading order.
+fn the_nearer_border_wins() {
+    let mut pane = pane();
+    let frames = vec![
+        item(&pane, "first", EditKind::Frame, (0.0, 0.0, 6.0, 6.0)),
+        item(&pane, "second", EditKind::Frame, (7.0, 0.0, 6.0, 6.0)),
+    ];
+    pane.edit.as_mut().expect("edited").items = frames;
+    for (x, name) in [(6.4, "first"), (6.6, "second"), (6.5, "first")] {
+        let spot = at(&pane, x, 4.0);
+        assert_eq!(click(&mut pane, spot), clicked(name), "at {x}");
+    }
+}
+
+#[test]
+/// Shift-click says that it adds.
+fn shift_click_adds() {
+    let mut pane = pane();
+    let spot = at(&pane, 0.5, 3.0);
+    let held = Modifiers {
+        shift: true,
+        ..Modifiers::NONE
+    };
+    pane.send(&Event::Key(KeyEvent::ModifiersChanged(held)), None);
+    let found = click(&mut pane, spot);
+    let wanted = EditEvent::Click {
+        item: Some(id("knob")),
+        add: true,
+    };
+    assert_eq!(found, [wanted]);
+}
+
+#[test]
+/// A drag is told in whole units from its start, once for each, and a press
+/// that hardly moves is a click.
+fn a_drag_is_told_in_whole_units() {
+    let mut pane = pane();
+    let from = at(&pane, 0.5, 3.0);
+    let by = |x: f32, y: f32| Point::new(from.x + x * GRID, from.y + y * GRID);
+    let found = drag(
+        &mut pane,
+        &[from, by(0.4, 0.0), by(1.0, 0.0), by(1.2, 0.1), by(3.0, 2.0)],
+    );
+    assert_eq!(
+        found,
+        [
+            EditEvent::DragStart(EditGrab::Item(id("knob"))),
+            EditEvent::DragTo(1, 0),
+            EditEvent::DragTo(3, 2),
+            EditEvent::DragEnd,
+        ]
+    );
+    pane.now += Duration::from_secs(1);
+    let near = Point::new(from.x + 2.0, from.y);
+    assert_eq!(drag(&mut pane, &[from, near]), clicked("knob"));
+}
+
+#[test]
+/// Escape takes a drag back, and the rest of it says nothing.
+fn escape_takes_a_drag_back() {
+    let mut pane = pane();
+    let from = at(&pane, 0.5, 3.0);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+    pane.send(&press, Some(from));
+    let to = Point::new(from.x + 3.0 * GRID, from.y);
+    pane.send(&Event::Pointer(PointerEvent::Moved), Some(to));
+    let out = pane.send(&key(Key::Escape), Some(to));
+    assert!(out.taken, "Escape is the drag's");
+    assert_eq!(edits(out), [EditEvent::DragCancel]);
+    let release = Event::Pointer(PointerEvent::Released(PointerButton::Left));
+    assert_eq!(edits(pane.send(&release, Some(to))), []);
+    assert!(
+        !pane.send(&key(Key::Escape), Some(to)).taken,
+        "no drag, so it is the host's"
+    );
+}
+
+#[test]
+/// A drag ends where it is when the pointer is lost, the window loses the
+/// keys, or Edit is turned off.
+fn a_drag_ends_where_it_is() {
+    let ends: [fn(&mut Pane) -> Reaction; 3] = [
+        |pane| pane.send(&Event::Pointer(PointerEvent::Lost), None),
+        |pane| pane.send(&Event::WindowUnfocused, None),
+        |pane| {
+            pane.edit = None;
+            pane.send(&Event::Redraw, None)
+        },
+    ];
+    for end in ends {
+        let mut pane = pane();
+        let from = at(&pane, 0.5, 3.0);
+        pane.send(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), Some(from));
+        let to = Point::new(from.x + 3.0 * GRID, from.y);
+        pane.send(&Event::Pointer(PointerEvent::Moved), Some(to));
+        let found = end(&mut pane).events;
+        assert!(found.contains(&CanvasEvent::Edit(EditEvent::DragEnd)), "{found:?}");
+    }
+}
+
+#[test]
+/// A rectangle takes what is wholly inside it, and a press inside a frame
+/// begins one.
+fn a_rectangle_takes_what_is_wholly_inside() {
+    let mut pane = pane();
+    let (from, to) = (at(&pane, 9.5, 7.0), at(&pane, 0.5, 0.5));
+    let found = drag(&mut pane, &[from, to]);
+    assert_eq!(found, [EditEvent::Around(vec![id("label"), id("small")])]);
+    let (from, to) = (at(&pane, 17.0, 4.0), at(&pane, 19.0, 6.0));
+    assert_eq!(drag(&mut pane, &[from, to]), [EditEvent::Around(Vec::new())]);
+}
+
+#[test]
+/// A right press asks for the menu of what is there.
+fn a_right_press_asks_for_a_menu() {
+    let mut pane = pane();
+    let spot = at(&pane, 0.5, 3.0);
+    let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Right));
+    let wanted = EditEvent::Menu {
+        item: Some(id("knob")),
+        at: spot,
+    };
+    assert_eq!(edits(pane.send(&press, Some(spot))), [wanted]);
+}
+
+#[test]
+/// A double-click on a widget says that it would change the value, and on
+/// nothing else.
+fn a_double_click_would_change_a_value() {
+    let mut pane = pane();
+    let spot = at(&pane, 0.5, 3.0);
+    drag(&mut pane, &[spot]);
+    let found = drag(&mut pane, &[spot]);
+    assert!(found.contains(&EditEvent::WouldChange), "{found:?}");
+    let border = at(&pane, 12.0, 5.0);
+    drag(&mut pane, &[border]);
+    assert_eq!(drag(&mut pane, &[border]), clicked("frame"));
+}
+
+#[test]
+/// No key and no turn of the wheel reaches a control, for every widget of
+/// the panel.
+fn no_input_reaches_a_control() {
+    let mut pane = pane();
+    for widget in 0..pane.scene.modules()[0].panel.widgets.len() {
+        let spot = pane.at(widget);
+        drag(&mut pane, &[spot, Point::new(spot.x, spot.y - 30.0)]);
+        let wheel = PointerEvent::Scrolled(ScrollDelta::Lines { x: 0.0, y: 1.0 });
+        edits(pane.send(&Event::Pointer(wheel), Some(spot)));
+        for pressed in [Key::Space, Key::Enter, Key::Up, Key::Tab, Key::Character('5')] {
+            edits(pane.send(&key(pressed), Some(spot)));
+        }
+    }
+    assert_eq!(pane.state.focused_control(), None);
+}
+
+#[test]
+/// The grip of a selected item that grows is inside its corner when a part
+/// 24 pixels wide stays clear, and outside it when none does. Only an item
+/// selected alone has one.
+fn a_grip_leaves_room_to_drag_the_item() {
+    let mut pane = pane();
+    let mut large = item(&pane, "large", EditKind::Widget, (0.0, 0.0, 10.0, 2.0));
+    (large.selected, large.grows) = (true, true);
+    let mut small = item(&pane, "small", EditKind::Widget, (0.0, 4.0, 2.0, 2.0));
+    (small.selected, small.grows) = (true, true);
+    pane.edit.as_mut().expect("edited").items = vec![large.clone()];
+    let grip = vec![
+        EditEvent::DragStart(EditGrab::Grip(id("large"))),
+        EditEvent::DragTo(2, 0),
+        EditEvent::DragEnd,
+    ];
+    let (from, to) = (at(&pane, 9.5, 1.5), at(&pane, 11.5, 1.5));
+    assert_eq!(drag(&mut pane, &[from, to]), grip);
+    pane.edit.as_mut().expect("edited").items = vec![small.clone()];
+    let inside = at(&pane, 1.9, 5.9);
+    assert_eq!(click(&mut pane, inside), clicked("small"));
+    let (from, to) = (at(&pane, 2.5, 5.5), at(&pane, 4.5, 5.5));
+    assert_eq!(
+        drag(&mut pane, &[from, to])[0],
+        EditEvent::DragStart(EditGrab::Grip(id("small")))
+    );
+    pane.edit.as_mut().expect("edited").items = vec![large, small];
+    let (from, to) = (at(&pane, 9.5, 1.5), at(&pane, 11.5, 1.5));
+    assert_eq!(
+        drag(&mut pane, &[from, to])[0],
+        EditEvent::DragStart(EditGrab::Item(id("large")))
+    );
+}
+
+#[test]
+/// The panel's grip is outside its corner, shows whole when the view is
+/// scrolled to its end, and a click on it asks for its menu.
+fn the_panels_grip_is_outside_its_corner() {
+    for zoom in [1.0, 2.0] {
+        let mut pane = pane();
+        pane.zoom = zoom;
+        pane.send(&Event::Redraw, None);
+        let room = {
+            let model = CanvasModel::new(&pane.scene, &pane.selection)
+                .panel_zoom(zoom)
+                .panel_edit(pane.edit.as_ref());
+            let grip = model.panel_grip(zoom).expect("a grip");
+            assert_eq!((grip.width * zoom, grip.height * zoom), (TARGET, TARGET));
+            let room = model.panel_room(zoom).expect("a panel");
+            assert!(room.contains(grip.center()) && room.x + room.width > grip.x + grip.width);
+            grip
+        };
+        let end = PointerEvent::Scrolled(ScrollDelta::Pixels { x: -900.0, y: -900.0 });
+        pane.send(&Event::Pointer(end), Some(Point::new(60.0, 40.0)));
+        let screen = pane.state.camera.to_screen(room.center());
+        let spot = Point::new(VIEW.x + screen.x, VIEW.y + screen.y);
+        assert!(VIEW.contains(spot), "the grip is in view at {zoom}");
+        assert_eq!(click(&mut pane, spot), [EditEvent::PanelGrip(spot)]);
+    }
+}
+
+#[test]
+/// Outside Edit the marks show and the pointer works as in Play: the meter
+/// that a highlighted menu item names.
+fn marks_alone_take_no_input() {
+    let mut pane = pane();
+    let edit = pane.edit.as_mut().expect("edited");
+    edit.editing = false;
+    edit.items[0].selected = true;
+    pane.send(&Event::Redraw, None);
+    let spot = pane.at(0);
+    let out = pane.send(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), Some(spot));
+    assert!(out.events.contains(&CanvasEvent::GestureStart), "{:?}", out.events);
+    assert!(!out.events.iter().any(|event| matches!(event, CanvasEvent::Edit(_))));
+}
+
+#[test]
+/// A panel of 256 frames keeps to its limit: 48 dashes for each frame and
+/// the few marks of the one that is selected and focused. What is off the
+/// screen draws nothing.
+fn the_marks_stay_under_their_limit() {
+    let mut pane = pane();
+    let mut items: Vec<EditItem> = (0..256)
+        .map(|n| item(&pane, &format!("frame {n}"), EditKind::Frame, (0.0, 0.0, 40.0, 40.0)))
+        .collect();
+    items[0].selected = true;
+    items[0].focused = true;
+    pane.edit.as_mut().expect("edited").items = items;
+    let model = CanvasModel::new(&pane.scene, &pane.selection).panel_edit(pane.edit.as_ref());
+    let drawn = |visible: Rect| {
+        let mut overlay = Overlay::default();
+        model.panel_edit_marks(&pane.state, visible, &mut overlay);
+        overlay.shapes.len()
+    };
+    let all = drawn(Rect::new(Point::ORIGIN, Size::new(9000.0, 9000.0)));
+    assert!(all <= 256 * 48 + 16 && all > 255 * 48, "{all} shapes");
+    let away = drawn(Rect::new(Point::new(5000.0, 5000.0), Size::new(10.0, 10.0)));
+    assert!(away < 8, "{away} shapes off the screen");
+}
+
+#[test]
+/// The three marks differ in shape: dashes, an edge with a square on each
+/// corner, and a ring outside the squares.
+fn the_three_marks_differ_in_shape() {
+    let mut pane = pane();
+    let plain = item(&pane, "plain", EditKind::Widget, (0.0, 0.0, 4.0, 4.0));
+    let mut selected = plain.clone();
+    selected.selected = true;
+    let mut both = selected.clone();
+    both.focused = true;
+    let mut draw = |item: EditItem| {
+        pane.edit.as_mut().expect("edited").items = vec![item];
+        let model = CanvasModel::new(&pane.scene, &pane.selection).panel_edit(pane.edit.as_ref());
+        let mut overlay = Overlay::default();
+        let all = Rect::new(Point::ORIGIN, Size::new(9000.0, 9000.0));
+        model.panel_edit_marks(&pane.state, all, &mut overlay);
+        // The panel's grip is drawn each time.
+        overlay.shapes.len() - 2
+    };
+    assert!(draw(plain) > 16, "a dashed outline");
+    assert_eq!(draw(selected), 5, "an edge and four squares");
+    assert_eq!(draw(both), 6, "and a ring");
+}
+
+#[test]
+/// A new place to show scrolls to it once, with the room for its ring.
+fn the_focused_item_scrolls_into_view() {
+    let mut pane = pane();
+    pane.view = Rect::new(VIEW.position(), Size::new(160.0, 120.0));
+    pane.send(&Event::Redraw, None);
+    let frame = pane.edit.as_ref().expect("edited").items[2].bounds;
+    pane.edit.as_mut().expect("edited").reveal = (1, Some(frame));
+    pane.send(&Event::Redraw, None);
+    let seen = pane.seen();
+    assert!(
+        seen.x <= frame.x && seen.x + seen.width >= frame.x + frame.width,
+        "{seen:?} shows {frame:?}"
+    );
+    let home = PointerEvent::Scrolled(ScrollDelta::Pixels { x: 900.0, y: 900.0 });
+    pane.send(&Event::Pointer(home), Some(Point::new(60.0, 40.0)));
+    let before = pane.state.camera;
+    pane.send(&Event::Redraw, None);
+    assert_eq!(pane.state.camera, before, "once for each number");
+}

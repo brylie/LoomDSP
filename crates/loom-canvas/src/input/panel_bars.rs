@@ -97,7 +97,7 @@ impl CanvasModel<'_> {
     /// The scrollbar of `axis` on a panel at `bounds`, while the panel is
     /// larger than its view that way.
     fn bar(&self, camera: Camera, bounds: Rect, axis: Axis) -> Option<Bar> {
-        let area = self.scene.panel_area()?;
+        let area = self.panel_room(camera.zoom)?;
         let (start, length) = axis.span(area);
         let (_, page) = axis.span(self.panel_view(bounds));
         let length = length * camera.zoom;
@@ -274,7 +274,7 @@ impl CanvasModel<'_> {
             Key::Down => (Axis::Down, step),
             _ => return false,
         };
-        let Some(area) = self.scene.panel_area() else {
+        let Some(area) = self.panel_room(state.camera.zoom) else {
             return false;
         };
         let (_, length) = axis.span(area);

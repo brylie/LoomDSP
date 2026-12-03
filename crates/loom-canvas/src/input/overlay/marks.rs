@@ -9,13 +9,13 @@ use loom_ui_core::{Color, Point, Rect, Size};
 
 /// A box with no fill and a `width` border in `colour`, drawn inside
 /// `rect`: a ring whose outer edge is `rect`.
-pub(super) fn ring(rect: Rect, radius: f32, width: f32, colour: Color) -> Shape {
+pub(in crate::input) fn ring(rect: Rect, radius: f32, width: f32, colour: Color) -> Shape {
     Shape::new(rect, radius, Color::TRANSPARENT, colour, width)
 }
 
 /// A straight stroke `width` wide from `from` to `to`: a box turned to the
 /// line's angle about its centre.
-pub(super) fn stroke(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+pub(in crate::input) fn stroke(from: Point, to: Point, width: f32, colour: Color) -> Shape {
     let delta = to - from;
     let length = delta.x.hypot(delta.y);
     let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);

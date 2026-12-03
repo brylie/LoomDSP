@@ -64,7 +64,8 @@ impl App {
     /// Does what `event` of `view` says.
     pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
-            CanvasEvent::PointerDown => {}
+            // The pane's own (`pane.rs`).
+            CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
@@ -160,6 +161,9 @@ impl App {
             CanvasEvent::Select(ids) => {
                 self.session.outline.focus_port = None;
                 self.alerts.canvas_hint = None;
+                if !ids.is_empty() {
+                    self.canvas_selected();
+                }
                 self.session.selection = ids.into_iter().collect();
             }
             CanvasEvent::TabOut { back } => match view {
@@ -168,6 +172,7 @@ impl App {
             },
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
+                self.canvas_selected();
                 self.session.selection = [id].into();
                 self.focus_by_key = true;
                 let has_controls = self

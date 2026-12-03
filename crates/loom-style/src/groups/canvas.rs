@@ -103,6 +103,9 @@ crate::group! {
         text: (CanvasText),
         /// The hover outline round a port's row.
         row_hover: (RowHover),
+        /// The marks on a panel that is arranged (visual-system.md, Selection
+        /// and focus).
+        panel_edit: (PanelEdit),
         /// The corner radius of the focus ring round a port's row.
         row_focus_radius: Radius,
         /// The room between the inner edge of a port row's focus ring and
@@ -526,6 +529,26 @@ crate::group! {
         width: Stroke,
         /// Its corner radius.
         radius: Radius,
+    }
+}
+
+crate::group! {
+    /// The marks on the items of a panel in Edit, each in screen pixels at
+    /// every zoom (visual-system.md, Selection and focus).
+    pub struct PanelEdit {
+        /// The dashed outline of every item: its width.
+        outline: Stroke,
+        /// Its dash and its gap, on a short side. A dash is longer on a side
+        /// that would have too many.
+        dash: [Size; 2],
+        /// How far outside its border a frame's outline is.
+        frame_gap: Spacing,
+        /// The edge of a selected item: its width.
+        selected: Stroke,
+        /// The side of the filled square on each corner of a selected item.
+        corner: Size,
+        /// The room round the panel, for the marks of an item at its edge.
+        margin: Spacing,
     }
 }
 

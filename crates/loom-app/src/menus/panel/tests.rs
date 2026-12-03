@@ -11,6 +11,8 @@ fn item(path: &str) -> Item {
         position: 0,
         label: path.to_string(),
         second: None,
+        key: None,
+        checked: None,
         dim: false,
         off: false,
         highlighted: false,

@@ -48,6 +48,7 @@ mod map;
 mod overlay;
 mod paint;
 mod panel_bars;
+mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod select_popup;
@@ -56,6 +57,7 @@ pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart};
 pub use frame::FrameCache;
+pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, panel_grip, panel_room};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
@@ -177,6 +179,9 @@ pub struct CanvasModel<'a> {
     /// The zoom a panel scene is shown at, which only the host sets
     /// (panels.md, The Panel pane).
     panel_zoom: f32,
+    /// What a panel shows of its items, and whether it is edited
+    /// (panels.md, Edit).
+    panel_edit: Option<&'a PanelEdit>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -222,6 +227,7 @@ pub struct DrawKey {
     display_scale: f32,
     reduced_motion: bool,
     panel_zoom: f32,
+    panel_edit: Option<PanelEdit>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -509,6 +515,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: 1.0,
             reduced_motion: false,
             panel_zoom: 1.0,
+            panel_edit: None,
         }
     }
 
@@ -555,6 +562,7 @@ impl<'a> CanvasModel<'a> {
             display_scale,
             reduced_motion,
             panel_zoom,
+            panel_edit,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -586,6 +594,7 @@ impl<'a> CanvasModel<'a> {
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
             panel_zoom: *panel_zoom,
+            panel_edit: panel_edit.cloned(),
         }
     }
 
@@ -1378,6 +1387,8 @@ pub struct CanvasInput {
     /// What had the keys when the canvas last looked: the focused control,
     /// or else the one selected tile, so a change is noticed once.
     revealed: Option<(u32, Option<usize>)>,
+    /// What is held on a panel that is edited, and what it last showed.
+    panel_edit: panel_edit::EditState,
     /// The moving faces' pictures under the frame budget (`budget.rs`).
     pub(crate) faces: crate::budget::MovingFaces,
     /// The time of the last event, for a tick due at once.
@@ -1472,6 +1483,9 @@ impl CanvasInput {
             bounds: model.panel_view(moment.bounds),
             ..moment
         };
+        if model.edit_event(self, event, moment, &mut out) {
+            return out;
+        }
         // A framing is the canvas's own only until the person acts on the
         // view: a press, a wheel step, or a key press. A pointer move, or a
         // change in the held modifiers, which the host sends with any event,
@@ -1649,6 +1663,7 @@ impl CanvasInput {
         let on_panel = model.is_panel() && matches!(self.interaction, Interaction::Moving { .. });
         match self.interaction.cursor().filter(|_| !on_panel) {
             Some(gesture) => gesture,
+            None if model.edits_panel() && (pointer_over || self.holds_edit()) => model.edit_cursor(self),
             None if pointer_over => model.hover_interaction(self),
             None => Cursor::default(),
         }

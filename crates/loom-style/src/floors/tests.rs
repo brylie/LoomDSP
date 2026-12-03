@@ -434,3 +434,19 @@ fn every_floor_fails_a_copy_that_breaks_it() {
         assert!(!check(&copy).is_empty(), "{name}: a copy that breaks it fails");
     }
 }
+
+#[test]
+/// The three outlines of a panel's items in Edit read on the panel, and a
+/// frame has the panel's own fill (visual-system.md, Selection and focus).
+fn the_marks_of_a_panels_items_read_on_it() {
+    let style = crate::DARK;
+    for (name, colour) in [
+        ("the dashed outline", style.surfaces.control_edge),
+        ("the selected edge", style.roles.selection),
+        ("the focus ring", style.roles.focus),
+        ("a grip", style.canvas.grip),
+    ] {
+        let ratio = contrast_ratio(colour, style.surfaces.tile);
+        assert!(ratio >= MARK_CONTRAST, "{name}: {ratio:.2}:1");
+    }
+}

@@ -78,6 +78,8 @@ pub(crate) struct Pane {
     /// The level shown, and the patch, as the host numbers them.
     pub(crate) level: u64,
     pub(crate) frame: u64,
+    /// What the panel shows of its items.
+    pub(crate) edit: Option<PanelEdit>,
 }
 
 impl Pane {
@@ -92,6 +94,7 @@ impl Pane {
             view,
             level: 0,
             frame: 0,
+            edit: None,
         };
         pane.send(&Event::Redraw, None);
         pane
@@ -102,7 +105,8 @@ impl Pane {
         let model = CanvasModel::new(&self.scene, &self.selection)
             .panel_zoom(self.zoom)
             .level(self.level, None)
-            .frame_key(self.frame);
+            .frame_key(self.frame)
+            .panel_edit(self.edit.as_ref());
         let moment = Moment {
             pointer: at,
             bounds: self.view,

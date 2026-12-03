@@ -5,6 +5,7 @@
 use super::super::tests::{CONTROL_SHIFT, focused, status, tap, toggle};
 use super::{Meter, menu_id, more_id, tell_apart};
 use crate::canvas::View;
+use crate::pane::edit;
 use crate::pane::{controls_id, surface_id};
 use crate::surface::app_tests::{app_of, clip, lit};
 use crate::surface::{WidgetIndex, widget_named};
@@ -216,7 +217,7 @@ fn more_is_a_menu_button() {
     tap(&mut ui, Key::Enter, Modifiers::NONE);
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert!(ui.app().overlays.pane_menu().is_none());
-    assert!(ui.app().view_has_focus(View::Canvas), "and back from More");
+    assert_eq!(ui.runtime().focused(), Some(&edit::edit_id()), "and back from More");
 }
 
 /// A screen reader meets More as a button that opens a menu, inside the
@@ -240,6 +241,42 @@ fn a_screen_reader_meets_more() {
     ui.a11y_action(&reset_id("Echo level"), Action::Click);
     let _ = ui.redraw();
     assert_eq!(lights(&ui), [true, false, true, true]);
+}
+
+/// The meter that More's highlighted item names is outlined, and the pane
+/// scrolls so that it shows. The outline goes with the highlight and with the
+/// menu.
+#[test]
+fn the_highlighted_meter_is_outlined_and_in_view() {
+    let mut ui = open(true);
+    let min = crate::style::WINDOW_MIN;
+    ui.resize(min.width, min.height);
+    ui.zoom_canvas(2.0);
+    let _ = ui.redraw();
+    let marked = |ui: &Ui| {
+        let marks = ui.app().session.pane.edit.marks();
+        marks.map(|marks| {
+            assert!(!marks.editing && marks.items.iter().all(|item| item.selected));
+            marks.items.iter().map(|item| item.bounds).collect::<Vec<_>>()
+        })
+    };
+    assert!(marked(&ui).unwrap_or_default().is_empty());
+    tab_to_more(&mut ui);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let mut seen = Vec::new();
+    for item in ["Level", "Echo level"] {
+        assert_eq!(focused(&mut ui), format!("Reset clip: {item}"));
+        let bounds = marked(&ui).expect("a mark");
+        assert_eq!(bounds.len(), 1, "{item} alone");
+        let view = ui.pane().expect("the pane");
+        let at = view.rect_to_window(bounds[0]).center();
+        assert!(view.bounds.contains(at), "{item}: {at:?} in {:?}", view.bounds);
+        seen.extend(bounds);
+        tap(&mut ui, Key::Down, Modifiers::NONE);
+    }
+    assert_ne!(seen[0], seen[1]);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(marked(&ui).unwrap_or_default().is_empty(), "it goes with the menu");
 }
 
 /// A right-click on a meter of the pane opens its menu, whose one item
@@ -298,7 +335,7 @@ fn a_screen_reader_resets_a_meter_by_its_node() {
     assert_only_level_is_reset(&ui);
 }
 
-/// Tab meets More before the controls and Shift+Tab after them, Ctrl+Tab
+/// Tab meets Edit and then More before the controls, and Shift+Tab them after, Ctrl+Tab
 /// knows it is in the pane, and Escape goes from it to the pane itself.
 #[test]
 fn the_keys_go_through_more() {
@@ -309,6 +346,8 @@ fn the_keys_go_through_more() {
     assert_eq!(focused(&mut ui), "Cutoff");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert_eq!(ui.runtime().focused(), Some(&more_id()));
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(ui.runtime().focused(), Some(&edit::edit_id()), "then to Edit");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert!(ui.app().view_has_focus(View::Canvas), "and out to the canvas");
     for (back, lands) in [(false, "column"), (true, "canvas")] {
@@ -348,6 +387,8 @@ fn escape_after_more_goes_back_to_the_canvas_control() {
     assert!(control.is_some_and(|(module, _)| module == 3), "{control:?}");
     ui.send(Message::EnterPane { back: false });
     let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&edit::edit_id()));
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
     assert_eq!(ui.runtime().focused(), Some(&more_id()));
     for _ in 0..2 {
         tap(&mut ui, Key::Escape, Modifiers::NONE);
@@ -522,7 +563,8 @@ fn more_is_large_enough_and_whole_beside_a_long_title() {
     let more = |ui: &Ui| ui.runtime().bounds(&more_id()).expect("More");
     let at_rest = more(&ui);
     assert!(at_rest.width >= 24.0 && at_rest.height >= 24.0, "{at_rest:?}");
-    let short = ui.text("Panel: Untitled").expect("the header").height;
+    let heading = crate::style::HEADING_TEXT;
+    let one_line = heading.size * heading.line_height;
     let inside = ui.app().session.hierarchy.path_of(loom_core::ModuleId(2));
     ui.send(Message::OpenLevel(inside));
     let _ = ui.redraw();
@@ -533,7 +575,7 @@ fn more_is_large_enough_and_whole_beside_a_long_title() {
         ui.zoom_canvas(zoom);
         let (now, pane) = (more(&ui), ui.pane().expect("the pane").bounds);
         let title = ui.text(&format!("Panel: {long}")).expect("the title");
-        assert!(title.height > short, "it wraps: {title:?}");
+        assert!(title.height > 1.5 * one_line, "it wraps: {title:?}");
         // Each edge rounds to a whole pixel, so where it stands can change
         // its size by one.
         let same = |a: f32, b: f32| (a - b).abs() <= 1.0;

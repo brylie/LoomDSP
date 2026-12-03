@@ -2528,6 +2528,84 @@
         }
       }
     },
+    "panel_edit": {
+      "$description": "The marks on a panel that is arranged (visual-system.md, Selection and focus).",
+      "outline": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The dashed outline of every item: its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dash": {
+        "$description": "Its dash and its gap, on a short side. A dash is longer on a side that would have too many.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "Its dash and its gap, on a short side. A dash is longer on a side that would have too many.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "Its dash and its gap, on a short side. A dash is longer on a side that would have too many.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "frame_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far outside its border a frame's outline is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "selected": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The edge of a selected item: its width.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "corner": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The side of the filled square on each corner of a selected item.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room round the panel, for the marks of an item at its edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
     "row_focus_radius": {
       "$type": "dimension",
       "$value": { "value": 3, "unit": "px" },

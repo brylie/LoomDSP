@@ -211,6 +211,9 @@ impl App {
     pub(crate) fn inspector_field(&self, id: &UiId, event: &FieldEvent) -> Option<crate::Message> {
         use super::super::Message as Inspect;
         use crate::Message;
+        if let Some(message) = self.item_field(id, event) {
+            return Some(message);
+        }
         let model = self.inspector_model();
         if let Inspector::SubPatch(sub) = &model {
             if *id == ids::part(&ids::panel(sub.id), "name") {

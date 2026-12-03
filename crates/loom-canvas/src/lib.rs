@@ -66,9 +66,10 @@ pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
     BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped,
-    CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditGroupView, FrameCache, LearnView, ListRequest,
-    MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag,
-    TypedEdit, TypedRequest, ZOOM_STEP, detail,
+    CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
+    FrameCache, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PanelEdit,
+    PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP, detail, panel_grip,
+    panel_room,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

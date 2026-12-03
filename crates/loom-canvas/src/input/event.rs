@@ -308,6 +308,8 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// The pointer did this on a panel that is edited (panels.md, Edit).
+    Edit(super::EditEvent),
     /// Space was pressed without a control that uses it (including a focused
     /// knob). The app toggles transport Run. Enter does not send this.
     ToggleRun,

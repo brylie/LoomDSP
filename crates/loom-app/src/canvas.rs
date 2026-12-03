@@ -157,6 +157,8 @@ struct FocusKey {
     /// The handle picked inside a focused face: its slider is the part.
     handle: Option<usize>,
     port: Option<loom_canvas::PortRef>,
+    /// The part of a panel in Edit.
+    edited: Option<UiId>,
     typed: Option<(u32, usize)>,
     covered: bool,
 }
@@ -199,9 +201,29 @@ impl CanvasElement {
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
             port: app.session.outline.focus_port,
+            edited: self.edited_part(app),
             typed,
             covered: !app.pointer_reaches_window(),
         }
+    }
+
+    /// The item or the grip that the keys are on, in the pane while its
+    /// panel is in Edit.
+    fn edited_part(&self, app: &App) -> Option<UiId> {
+        (self.view == View::Pane && app.panel_edited())
+            .then(|| app.session.pane.edit_focus_id())
+            .flatten()
+    }
+
+    /// True while the keys of the view are Edit's: the pane has them, and no
+    /// press of the pointer is held, which Escape ends.
+    fn edits(&self, app: &App, key: &loom_ui_core::KeyEvent) -> bool {
+        use loom_ui_core::{Key, KeyEvent};
+        let escape = matches!(key, KeyEvent::Pressed { key: Key::Escape, .. });
+        self.view == View::Pane
+            && app.panel_edited()
+            && app.view_has_focus(self.view)
+            && !(escape && self.input.holds_edit())
     }
 
     /// The focused part's UI ID: the open value field, the control with the
@@ -214,6 +236,9 @@ impl CanvasElement {
         let ids = app.a11y_widget_ids(&snapshot);
         if ids.is_covered() {
             return None;
+        }
+        if self.view == View::Pane && app.panel_edited() {
+            return self.edited_part(app);
         }
         let typed = view::typed_in(app, self, Rect::default());
         let part = crate::a11y::tree::canvas_focus(&snapshot, &ids, typed.as_ref())
@@ -373,6 +398,22 @@ impl Custom<App> for CanvasElement {
             let changed = Event::Key(loom_ui_core::KeyEvent::ModifiersChanged(moment.modifiers));
             reaction = self.input.handle(&model, &changed, at);
         }
+        // Edit's keys are the app's: what one does depends on what is
+        // selected and focused (panels.md, Keys in Edit).
+        if let CustomEvent::Key(key) = event
+            && self.edits(app, key)
+            && let Some(message) = app.edit_key_message(key)
+        {
+            for event in reaction.events {
+                out.send(self.view.message(event));
+            }
+            let pressed = matches!(key, loom_ui_core::KeyEvent::Pressed { modifiers, .. } if !modifiers.shortcut());
+            out.send(Message::PanelEdit(message));
+            if pressed {
+                out.send(Message::InputKind { key: true });
+            }
+            return Used::Yes;
+        }
         let mut press = false;
         let heard = match event {
             CustomEvent::Pointer(pointer) => {
@@ -482,7 +523,7 @@ impl Custom<App> for CanvasElement {
     fn draws_own_focus(&self, app: &App) -> bool {
         match self.view {
             View::Canvas => app.canvas_has_a_part(),
-            View::Pane => app.view_focus(self.view).is_some(),
+            View::Pane => app.view_focus(self.view).is_some() || self.edited_part(app).is_some(),
         }
     }
 
@@ -510,6 +551,12 @@ impl Custom<App> for CanvasElement {
         let view = self.input.view(bounds);
         let typed = view::typed_in(app, self, bounds);
         let list = view::list_in(app, self, bounds);
+        if self.view == View::Pane && app.panel_edited() {
+            if app.pointer_reaches_window() {
+                crate::pane::edit::access::edit_nodes(app, &view, nodes);
+            }
+            return;
+        }
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
         access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), list.as_ref(), &ids, nodes);
@@ -534,6 +581,7 @@ impl Custom<App> for CanvasElement {
             app.session.patch_map.generation.hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
+            app.session.pane.edit.version().hash(&mut hash);
             let camera = self.input.view(Rect::default()).camera;
             (
                 camera.origin.x.to_bits(),
@@ -837,6 +885,13 @@ impl App {
         if (view == View::Pane) != self.view_has_focus(View::Pane) {
             return EditGroupView::Closed;
         }
+        // Quick presses of an arrow on a panel that is arranged wait as
+        // those on the canvas do.
+        if view == View::Pane
+            && let Some(due) = self.arrow_presses_due()
+        {
+            return EditGroupView::Open { due };
+        }
         match self.session.edits.arrow_group() {
             // A screen reader's group waits as a released arrow group
             // does, so the canvas is shown both as an open group: it
@@ -857,6 +912,7 @@ impl App {
         self.base_model(View::Pane, &self.session.pane.scene, self.pane_focus_policy())
             .level(self.session.level_key, None)
             .panel_zoom(self.pane_zoom())
+            .panel_edit(self.session.pane.edit.marks())
     }
 
     /// The canvas's model: what it shows now, built from the app's state.

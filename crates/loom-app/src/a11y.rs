@@ -619,7 +619,7 @@ impl crate::App {
             return self.bar_click(id);
         }
         if id.is_under(&crate::pane::surface_id()) {
-            return self.more_click(id);
+            return self.header_click(id);
         }
         self.tabs_click(id)
     }
@@ -708,6 +708,15 @@ impl crate::App {
         if !self.pointer_reaches_window() {
             return Vec::new();
         }
+        // In Edit, the items of the pane's panel and its grip are what can
+        // have the focus, and no control (section 7, rule 33).
+        if self.is_edited_part(target) {
+            if request.action == accesskit::Action::Focus {
+                self.reader_event(ReaderEvent::Close);
+                self.edit_access_focus(target);
+            }
+            return Vec::new();
+        }
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_widget_ids(&snapshot);
         if let Some(id) = Some(target.clone()) {
@@ -764,7 +773,11 @@ impl crate::App {
         if request.action == accesskit::Action::Focus && *target == View::Pane.id() {
             self.reader_event(crate::edits::ReaderEvent::Close);
             self.pane_event(loom_canvas::CanvasEvent::PointerDown);
-            self.a11y.request_in(View::Pane, None);
+            if self.panel_edited() {
+                self.focus_edit(None);
+            } else {
+                self.a11y.request_in(View::Pane, None);
+            }
             return Vec::new();
         }
         // Focus on the canvas itself enters it as Tab from nothing does:
@@ -872,6 +885,10 @@ impl crate::App {
         }
         if !self.pointer_reaches_window() {
             return Vec::new();
+        }
+        if self.is_edited_part(id) {
+            self.reader_event(ReaderEvent::Close);
+            return self.edit_access_message(id, request).into_iter().collect();
         }
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_widget_ids(&snapshot);
@@ -1061,6 +1078,9 @@ impl crate::App {
     pub(crate) fn canvas_part_takes_focus(&self, id: &loom_ui_core::UiId) -> bool {
         if !self.pointer_reaches_window() {
             return false;
+        }
+        if self.is_edited_part(id) {
+            return self.session.pane.edit_stop_of(id).is_some();
         }
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_widget_ids(&snapshot);

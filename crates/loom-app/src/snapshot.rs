@@ -125,6 +125,34 @@ pub struct PaneShown {
     /// Its panel, as a tile of its own. Its bounds are in its own world
     /// units, which are not the canvas's.
     pub tile: Tile,
+    /// What Edit shows, while it is on.
+    pub edit: Option<EditShown>,
+}
+
+/// What Edit shows of the panel (panels.md, Edit).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EditShown {
+    /// The panel's size, in grid units.
+    pub size: (u8, u8),
+    /// Its items, in reading order.
+    pub items: Vec<EditItemShown>,
+    /// What a screen reader hears of the item, or of the grip, that has the
+    /// focus in the panel.
+    pub focus: Option<String>,
+}
+
+/// One item of a panel in Edit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct EditItemShown {
+    /// Its UI ID, which names a label and a frame by a key the app gave it.
+    #[serde(skip)]
+    pub id: loom_ui_core::UiId,
+    /// What a screen reader hears: "Cutoff, knob".
+    pub said: String,
+    /// Its place on the grid: the column, the row, the width, and the height.
+    pub area: (i64, i64, i64, i64),
+    /// It is selected.
+    pub selected: bool,
 }
 
 impl UiSnapshot {

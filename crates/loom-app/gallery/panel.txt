@@ -46,7 +46,9 @@ Panels End
 Panels End
 Panels Begin(Rect { x: 939.0, y: 40.0, width: 220.0, height: 835.0 })
 Panels text "Panel: gallery-panel.ron" style=TextStyle { size: 15.0, line_height: 1.3, weight: Regular, tabular: false } colour=#e6e8eeff align=Left vertical=Top wrap=true
-Panels Begin(Rect { x: 939.0, y: 72.0, width: 220.0, height: 803.0 })
+Panels Quad(Quad { rect: Rect { x: 1105.0, y: 52.0, width: 46.0, height: 27.0 }, fill: #7f828dff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0 })
+Panels text "Edit" style=TextStyle { size: 13.0, line_height: 1.3, weight: Regular, tabular: false } colour=#0e0e10ff align=Left vertical=Top wrap=false
+Panels Begin(Rect { x: 939.0, y: 91.0, width: 220.0, height: 784.0 })
 Panels End
 Panels End
 Panels Begin(Rect { x: 1160.0, y: 40.0, width: 280.0, height: 37.0 })
@@ -382,8 +384,8 @@ Pane.text text "Filter" style=TextStyle { size: 11.0, line_height: 1.2, weight: 
 Pane.text text "5.0 kHz" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
 Pane.text text "Resonance" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Pane.text text "Tempo" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Pane.text Begin(Rect { x: 939.0, y: 72.0, width: 220.0, height: 803.0 })
-Pane.text Quad(Quad { rect: Rect { x: 1149.0, y: 72.0, width: 10.0, height: 803.0 }, fill: #2b2e35ff, border: #2b2e35ff, border_width: 0.0, radius: 0.0, angle: 0.0 })
+Pane.text Begin(Rect { x: 939.0, y: 91.0, width: 220.0, height: 784.0 })
+Pane.text Quad(Quad { rect: Rect { x: 1149.0, y: 91.0, width: 10.0, height: 784.0 }, fill: #2b2e35ff, border: #2b2e35ff, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Pane.text Quad(Quad { rect: Rect { x: 939.0, y: 865.0, width: 210.0, height: 10.0 }, fill: #2b2e35ff, border: #2b2e35ff, border_width: 0.0, radius: 0.0, angle: 0.0 })
 Pane.text End
 pane.camera 0 36 1

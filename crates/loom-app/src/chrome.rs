@@ -130,8 +130,8 @@ impl App {
         if self.view_has_focus(crate::canvas::View::Pane) {
             return self.tab_in_pane(back);
         }
-        let more = crate::pane::menu::more_id();
-        let from = (self.focus.clone()).filter(|id| *id == more || self.toolbar_stops().contains(id));
+        let header = self.header_stops();
+        let from = (self.focus.clone()).filter(|id| header.contains(id) || self.toolbar_stops().contains(id));
         let Some(from) = from else {
             return self.effect(Effects::focus_step(back));
         };
@@ -160,7 +160,7 @@ impl App {
         stops.extend(self.menu_stops());
         stops.extend(self.toolbar_stops());
         stops.extend(self.breadcrumb_stops());
-        stops.extend(self.more_stops());
+        stops.extend(self.header_stops());
         stops.extend(self.tabs_stops());
         stops.extend(self.inspector_stops());
         stops.extend(self.inspector_tags());
@@ -228,8 +228,8 @@ impl App {
         if self.menu_stops().contains(from) {
             return TabStep::Send(Message::MenuTab { back });
         }
-        if *from == crate::pane::menu::more_id() {
-            return self.tab_from_more(back);
+        if let Some(step) = self.tab_from_header(from, back) {
+            return step;
         }
         let (top, bar) = (self.top_stops(), self.bar_stops());
         let to = |stop: Option<&UiId>| stop.map_or(TabStep::Leave, |stop| TabStep::To(stop.clone()));

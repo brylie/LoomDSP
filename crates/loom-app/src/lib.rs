@@ -378,6 +378,8 @@ enum Message {
     LeavePane,
     /// The Panel pane's More, and the menus of its meters.
     PaneMenu(pane::menu::Message),
+    /// The Panel pane's Edit mode.
+    PanelEdit(pane::edit::Message),
     /// The runtime has updated the window's scale.
     WindowRescaled,
     /// The system's motion setting changed, as the window's driver read it.
@@ -1006,6 +1008,7 @@ impl Message {
             | Self::EnterPane { .. }
             | Self::LeavePane
             | Self::PaneMenu(_)
+            | Self::PanelEdit(_)
             | Self::CanvasKey(_)
             | Self::EnterFields { .. }
             | Self::ToolbarFocus(_)
@@ -2125,6 +2128,7 @@ impl App {
         };
         self.apply_at(message, now);
         self.follow_selection();
+        self.mark_the_panel();
         if let Some(row) = drag_row {
             let allowed = !self.session.learn.is_on();
             self.session.gestures.hover_row(row, allowed);
@@ -2324,7 +2328,11 @@ impl App {
                 self.alerts.warn(crate::clipboard_write::COULD_NOT_WRITE.to_string());
             }
             Message::ClipboardWritten { request, written } => self.clipboard_written(request, written),
-            Message::WindowUnfocused => self.unfocused += 1,
+            Message::WindowUnfocused => {
+                self.unfocused += 1;
+                // Its key comes up elsewhere.
+                self.end_held_arrow();
+            }
             Message::PressedOutside { canvas, pane } => {
                 self.pressed_outside.canvas += u64::from(canvas);
                 self.pressed_outside.pane += u64::from(pane);
@@ -2356,8 +2364,17 @@ impl App {
                     let control = self.a11y.focus_in(canvas::View::Canvas);
                     self.session.outline.leave_canvas(control);
                 }
+                // The line says what the command of a menu did, as the menu
+                // gives the keys back.
+                let menu = pane::menu::menu_id();
+                let from_a_menu = self.focus.as_ref().is_some_and(|old| old.is_under(&menu));
                 self.focus_moved(focus);
-                self.hint_at_the_pane();
+                if !self.view_has_focus(pane) {
+                    self.end_held_arrow();
+                }
+                if !from_a_menu {
+                    self.hint_at_the_pane();
+                }
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps
                 // the patch as far as `keeps_patch` knows: autosave looks
@@ -2831,6 +2848,7 @@ impl App {
             }
             Message::LeavePane => self.leave_pane(),
             Message::PaneMenu(message) => self.pane_menu_message(message),
+            Message::PanelEdit(message) => self.edit_message(message),
             Message::SliderReleased => self.close_slider_gesture(),
             Message::Undo => self.undo(),
             Message::Redo => self.redo(),

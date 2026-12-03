@@ -201,7 +201,7 @@ impl App {
     /// recorded, so the unlink is part of the same step. An exposed value
     /// belongs to the instance, not the definition, so changing one keeps
     /// the link.
-    fn unlink_edited(&mut self) {
+    pub(crate) fn unlink_edited(&mut self) {
         if let Some(before) = self.session.linked_before.take() {
             self.unlink_changed(&before);
         }
@@ -317,6 +317,7 @@ impl App {
 
     /// Closes groups that another action can finish before it runs.
     pub(crate) fn close_slider_gesture(&mut self) {
+        self.end_panel_change();
         self.close_part_authors_edit();
         if self.session.edits.slider_gesture_open() {
             self.end_gesture();
@@ -403,6 +404,8 @@ impl App {
         let edits = &self.session.edits;
         if self.session.patch_info.part_authors_dirty() {
             Some(crate::patch_info::EDIT_PART_AUTHORS)
+        } else if self.panel_change_open() {
+            Some("the panel edit")
         } else if edits.slider_gesture_open() {
             Some("the slider edit")
         } else if matches!(edits.arrow_group(), crate::edits::ArrowGroup::Released { .. }) {
@@ -426,14 +429,14 @@ impl App {
     pub(crate) fn undo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.keeping_row_focus(|app| app.step(false));
+            self.keeping_edit_focus(true, |app| app.keeping_row_focus(|app| app.step(false)));
         }
     }
 
     pub(crate) fn redo(&mut self) {
         self.close_slider_gesture();
         if !self.session.edits.gesture_open() {
-            self.keeping_row_focus(|app| app.step(true));
+            self.keeping_edit_focus(true, |app| app.keeping_row_focus(|app| app.step(true)));
         }
     }
 

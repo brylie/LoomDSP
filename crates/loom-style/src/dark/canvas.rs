@@ -3,7 +3,7 @@
 use super::{hex, hexa};
 use crate::{
     Badge, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map, ModulationLines,
-    Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
+    PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
 };
 use loom_ui_core::{Color, Weight};
 
@@ -199,6 +199,14 @@ pub(crate) const CANVAS: Canvas = Canvas {
     row_hover: RowHover {
         width: 1.5,
         radius: 2.0,
+    },
+    panel_edit: PanelEdit {
+        outline: 1.5,
+        dash: [4.0, 3.0],
+        frame_gap: 2.0,
+        selected: 2.0,
+        corner: 6.0,
+        margin: 8.0,
     },
     row_focus_radius: 3.0,
     label_inset: 2.0,

@@ -1,0 +1,36 @@
+// The gallery's views of a panel that is arranged, and of the meter that More
+// names (visual-system.md, Token export and gallery): a front panel with two
+// framed knobs, a fader, a label, and a meter.
+Patch(
+    version: 1,
+    metadata: Metadata(name: "Gallery edit"),
+    modules: [
+        PatchModule(id: 1, kind: "loom.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", position: Some((240.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.io.audio-out@1", position: Some((540.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((540.0, 240.0))),
+        PatchModule(id: 5, kind: "loom.display.meter@1", position: Some((0.0, 300.0))),
+    ],
+    cables: [
+        PatchCable(from: (1, "out"), to: (2, "in")),
+        PatchCable(from: (2, "lowpass"), to: (3, "in")),
+        PatchCable(from: (2, "lowpass"), to: (5, "in")),
+    ],
+    exposed: [
+        Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Resonance", module: 2, param: "resonance"),
+        Exposed(name: "Tempo", module: 4, param: "tempo"),
+        Exposed(name: "Level", module: 5, output: "out"),
+    ],
+    panel: Some(Panel(
+        size: (20, 12),
+        widgets: [
+            Widget(kind: Knob, at: (1, 2), bind: "Cutoff"),
+            Widget(kind: Knob, at: (5, 2), bind: "Resonance"),
+            Widget(kind: Fader, at: (11, 1), bind: "Tempo"),
+            Widget(kind: Meter, at: (15, 1), bind: "Level"),
+        ],
+        frames: [Frame(at: (0, 0), size: (9, 6), title: Some("Filter"))],
+        labels: [Label(at: (1, 8), text: "Voice one")],
+    )),
+)

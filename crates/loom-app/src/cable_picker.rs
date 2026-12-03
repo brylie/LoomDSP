@@ -65,6 +65,8 @@ impl App {
                     .with(port.index as u32),
                 label: "Disconnect cable".to_string(),
                 description: None,
+                key: None,
+                checked: None,
                 message: Some(Message::CablePort { start, port: None }),
             });
         }
@@ -88,6 +90,8 @@ impl App {
                         id: list.clone().with(tile.id).with(direction).with(index as u32),
                         label: format!("{} ({direction})", structure.named_port(port)),
                         description: Some(direction.to_string()),
+                        key: None,
+                        checked: None,
                         message: Some(Message::CablePort {
                             start,
                             port: Some(port),
@@ -105,6 +109,8 @@ impl App {
                 id: list.clone().with("none"),
                 label: "No ports to connect".to_string(),
                 description: None,
+                key: None,
+                checked: None,
                 message: None,
             });
         }

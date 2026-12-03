@@ -1153,6 +1153,13 @@ impl Scene {
         ))
     }
 
+    /// Where a panel scene's grid is, in world units: what its size counts.
+    /// `None` for any other scene.
+    pub fn panel_grid(&self) -> Option<Rect> {
+        let tile = self.modules.first().filter(|_| self.panel)?;
+        Some(tile.panel_rect(0, 0, tile.panel.width, tile.panel.height))
+    }
+
     /// True when a tile holds a face.
     pub fn has_faces(&self) -> bool {
         self.faces

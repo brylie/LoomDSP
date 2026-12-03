@@ -177,6 +177,13 @@ impl App {
         if let Some(message) = self.chooser_key(id, key) {
             return Some(message);
         }
+        // Escape in the field of a panel's item drops the text, and gives
+        // the keys back to the item.
+        if *key == Key::Escape
+            && let Some(message) = self.item_field_escape(id)
+        {
+            return Some(message);
+        }
         // Escape on any of the column's stops gives the keys back to the
         // canvas, as from the toolbar.
         if *key == Key::Escape && id.is_under(&inspector_id()) {
@@ -294,6 +301,14 @@ fn build(panel: &Panel) -> Element {
             let line = Element::text(words.clone(), style::CONTROL_TEXT).colour(looks.text);
             ("several", words, line)
         }
+        Inspector::PanelItems(words) => {
+            let line = Element::text(words.clone(), style::CONTROL_TEXT).colour(looks.text);
+            ("panel-items", words.clone(), line)
+        }
+        Inspector::PanelItem(rows) => {
+            let key = Some(rows.key.as_str().into());
+            return scroll(panel_item(rows, looks), key, &rows.heading);
+        }
         Inspector::Port(port) => {
             let column = Element::column([
                 Element::text(port.name.clone(), style::HEADING_TEXT).colour(looks.text),
@@ -337,6 +352,33 @@ fn build(panel: &Panel) -> Element {
         _ => return Element::column([]).width(Length::FILL).height(Length::FILL),
     };
     scroll(content, Some(key.into()), &label)
+}
+
+/// An item of the panel in Edit: its heading, and the field of a label's
+/// text or of a frame's title (panels.md, The inspector in Edit).
+fn panel_item(rows: &crate::pane::edit::inspect::ItemRows, looks: Looks) -> Element {
+    let heading = Element::text(rows.heading.clone(), style::HEADING_TEXT)
+        .colour(looks.text)
+        .wrap()
+        .width(Length::FILL)
+        .key("heading")
+        .access(Access::label(rows.heading.clone()));
+    let mut parts = vec![heading];
+    if let Some(row) = &rows.field {
+        parts.push(Element::text(row.label, style::BODY_TEXT).colour(looks.quiet));
+        parts.push(
+            Element::field(row.text.clone(), style::CONTROL_TEXT, style::CARET_MARGIN)
+                .padding(style::FIELD_PADDING)
+                .background(looks.field.fill)
+                .border(style::FIELD_BORDER, looks.field.border)
+                .radius(looks.field.radius)
+                .width(Length::FILL)
+                .key("text")
+                .takes_first(ESCAPE)
+                .access(Access::new(Role::TextInput, row.label)),
+        );
+    }
+    Element::column(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// The room around the column's content, in logical pixels: on the right,

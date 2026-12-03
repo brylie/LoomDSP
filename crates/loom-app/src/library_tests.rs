@@ -1338,6 +1338,56 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
     );
 }
 
+/// Arranging the panel of a linked tile unlinks it in the same step, and says
+/// so. A drag that Escape ends leaves it linked, and so do a selection and the
+/// focus.
+#[test]
+fn arranging_a_linked_tiles_panel_unlinks_it() {
+    use loom_ui_core::{Key, Modifiers, Point};
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let tile = insert(&mut ui, "Voice", true);
+    let level = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    ui.send(Message::TogglePane);
+    ui.send(Message::OpenLevel(level));
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Toggle));
+    ui.redraw();
+    let linked = |ui: &Ui| {
+        let app = ui.app();
+        app.session.hierarchy.library_of(ModuleId(tile)).is_some()
+    };
+    let steps = |ui: &Ui| ui.app().session.edits.history.len();
+    let before = steps(&ui);
+    let from = ui.pane_control("gain");
+    ui.move_to(from);
+    ui.press();
+    ui.release();
+    assert!(linked(&ui), "selected");
+    ui.wait(std::time::Duration::from_secs(1));
+    ui.press();
+    ui.move_to(Point::new(from.x + 80.0, from.y));
+    ui.tap(Key::Escape, Modifiers::NONE);
+    ui.release();
+    ui.redraw();
+    assert!(linked(&ui), "Escape gives the drag back");
+    assert_eq!(steps(&ui), before);
+    ui.tap(Key::Right, Modifiers::NONE);
+    ui.redraw();
+    assert!(!linked(&ui), "as the key comes up");
+    let said = ui.app().ui_snapshot().status;
+    for words in [
+        "gain, column 2, row 1, 1 of 1",
+        "Panel is now arranged by hand.",
+        "Voice is now a copy. It no longer follows the library.",
+    ] {
+        assert!(said.contains(words), "{said}");
+    }
+    ui.send(Message::Undo);
+    assert_eq!(steps(&ui), before + 1);
+    assert!(linked(&ui), "in one step");
+}
+
 /// A library part with more unknown data than the patch has room for is not
 /// swapped in (module-data.md, In the patch file).
 #[test]
@@ -1357,4 +1407,41 @@ fn a_library_part_past_the_data_limit_is_refused() {
     assert_eq!(app.alerts.status(), format!("Cannot swap Filter: {why}"));
     assert_eq!(app.current_patch(), before);
     assert_eq!(app.ui_snapshot().undo, None);
+}
+
+/// A library file that is read while a drag arranges the panel ends the drag
+/// first, as its own step (panels.md, Moving and resizing).
+#[test]
+fn reading_a_library_file_ends_a_drag_first() {
+    use loom_ui_core::Point;
+    let dir = library();
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    ui.resize(1800.0, 900.0);
+    let tempo = ui.app().session.controller.graph().node(ModuleId(3)).map(|node| {
+        let found = node.descriptor.params.iter().position(|param| param.name == "tempo");
+        found.expect("the tempo")
+    });
+    ui.app_mut().expose(3, tempo.expect("the transport"));
+    ui.send(Message::TogglePane);
+    ui.send(Message::PanelEdit(crate::pane::edit::Message::Toggle));
+    ui.redraw();
+    let steps = |ui: &Ui| ui.app().session.edits.history.len();
+    let before = steps(&ui);
+    let from = ui.pane_control("Tempo");
+    ui.move_to(from);
+    ui.press();
+    ui.move_to(Point::new(from.x, from.y + 90.0));
+    ui.redraw();
+    let place = |ui: &Ui| {
+        let panel = ui.app().session.hierarchy.panel_at(&ModulePath::default());
+        panel.map(|panel| panel.widgets[0].at)
+    };
+    let dragged = place(&ui);
+    assert!(dragged.is_some_and(|(_, row)| row > 0), "{dragged:?}");
+    let _ = insert(&mut ui, "Voice", true);
+    assert_eq!(steps(&ui), before + 2, "the drag, and the insert");
+    ui.move_to(Point::new(from.x, from.y + 180.0));
+    ui.release();
+    ui.redraw();
+    assert_eq!(place(&ui), dragged, "the drag has ended");
 }

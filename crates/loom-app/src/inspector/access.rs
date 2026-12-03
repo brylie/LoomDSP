@@ -19,7 +19,11 @@ use loom_ui_core::UiId;
 pub(crate) fn items(model: &Inspector) -> Vec<Item> {
     match model {
         Inspector::Patch(rows) => vec![patch(rows)],
-        Inspector::Several(_) => Vec::new(),
+        Inspector::Several(_) | Inspector::PanelItems(_) => Vec::new(),
+        Inspector::PanelItem(rows) => match &rows.field {
+            Some(_) => vec![field(rows.field_id(), SetText::PanelText)],
+            None => Vec::new(),
+        },
         Inspector::Empty => Vec::new(),
         Inspector::Unknown(m) => {
             let panel = ids::panel(m.id);

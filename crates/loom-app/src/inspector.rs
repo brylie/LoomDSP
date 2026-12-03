@@ -84,6 +84,11 @@ pub enum Inspector {
     Patch(crate::patch_info::PatchRows),
     /// Several modules selected: how many.
     Several(usize),
+    /// One item of the panel in Edit selected.
+    PanelItem(crate::pane::edit::inspect::ItemRows),
+    /// Several items of the panel in Edit selected: the line that counts
+    /// them.
+    PanelItems(String),
     /// One module selected.
     Module(ModuleRows),
     /// A missing module and its preserved, read-only data.
@@ -1353,6 +1358,9 @@ impl App {
 
     /// The inspector's rows for the current selection, before its chooser.
     fn inspector_rows(&self) -> Inspector {
+        if let Some(shown) = self.pane_inspector() {
+            return shown;
+        }
         let graph = self.session.controller.graph();
         let mut selected = self.session.selection.iter();
         let id = match (selected.next(), selected.next()) {

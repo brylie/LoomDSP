@@ -17,6 +17,7 @@ use loom_ui::{Align, Effects, Element, Layer, Length, TabStep};
 use loom_ui_core::UiId;
 use std::collections::BTreeSet;
 
+pub(crate) mod edit;
 pub(crate) mod menu;
 
 /// What an empty panel says inside a sub-patch.
@@ -58,6 +59,8 @@ pub(crate) struct Pane {
     /// order. A caption may be empty or on two widgets, and a name is
     /// neither.
     names: Vec<Option<String>>,
+    /// Its Edit mode.
+    pub(crate) edit: edit::Edit,
 }
 
 impl Default for Pane {
@@ -68,6 +71,7 @@ impl Default for Pane {
             gesture: false,
             last: None,
             names: Vec::new(),
+            edit: edit::Edit::default(),
         }
     }
 }
@@ -101,12 +105,20 @@ pub(crate) fn window_message(app: &App, event: &loom_ui::WindowEvent) -> Option<
     (app.pane_open && matches!(event, loom_ui::WindowEvent::Resized(_))).then_some(Message::WindowRescaled)
 }
 
+/// What can have the focus inside the pane's panel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Stop {
+    /// A control, in Play.
+    Control((u32, usize)),
+    /// An item or the panel's grip, in Edit.
+    Edit(edit::Stop),
+}
+
 /// What the pane's panel is drawn from.
 #[derive(Debug, Clone, PartialEq)]
 struct Model {
     title: String,
-    /// The header has More, and whether its menu is open.
-    more: Option<bool>,
+    header: menu::Header,
     empty: Option<&'static str>,
 }
 
@@ -119,7 +131,7 @@ impl App {
             .path_names(&session.level)
             .pop()
             .unwrap_or_else(|| self.patch_name());
-        format!("Panel: {level}")
+        format!("Panel: {level}{}", self.edit_title())
     }
 
     /// What the pane says in place of controls, while its panel is empty.
@@ -140,6 +152,7 @@ impl App {
             title: self.pane_title(),
             empty: self.pane_empty(),
             tile: self.tile_shown(self.session.pane.tile()?),
+            edit: self.session.pane.edit.shown(),
         })
     }
 
@@ -171,6 +184,7 @@ impl App {
             .collect();
         let names = std::mem::replace(&mut session.pane.names, names);
         self.pane_keys_follow(&before, &names);
+        self.refresh_edit();
         self.pane_menus_follow();
     }
 
@@ -231,6 +245,7 @@ impl App {
     /// Closes the pane. What is held in it ends first, as its element goes
     /// with no word of its own, and what only it showed stops.
     fn close_pane(&mut self) {
+        self.leave_edit();
         self.release_view(View::Pane);
         if std::mem::take(&mut self.session.pane.gesture) {
             self.view_event(View::Pane, CanvasEvent::GestureEnd);
@@ -254,8 +269,13 @@ impl App {
     /// cable, or the view of the patch does nothing here: the pane has none
     /// (panels.md, The Panel pane, What the pane does not have).
     pub(crate) fn pane_event(&mut self, event: CanvasEvent) {
-        if !self.pane_open {
+        if !self.pane_open || (self.panel_edited() && !edit::takes(&event)) {
             return;
+        }
+        match event {
+            CanvasEvent::EditGroupEnd => self.end_arrow_presses(None),
+            CanvasEvent::EditGroupDue { at } => self.end_arrow_presses(Some(at)),
+            _ => {}
         }
         match event {
             CanvasEvent::PointerDown => {
@@ -280,6 +300,7 @@ impl App {
                 self.session.pane.last = control.or(self.session.pane.last);
                 self.view_event(View::Pane, event);
             }
+            CanvasEvent::Edit(event) => self.edit_event(event),
             CanvasEvent::MeterMenu { widget, at, .. } => self.open_meter_menu(widget, at),
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
@@ -340,8 +361,17 @@ impl App {
     /// leaving the canvas its least room, and at least its own least
     /// (panels.md, The Panel pane, Width).
     pub(crate) fn pane_width(&self) -> f32 {
-        let panel = self.session.pane.scene.panel_area();
-        let panel = panel.map_or(0.0, |area| {
+        if let Some(width) = self.session.pane.edit.held_width() {
+            return width;
+        }
+        let pane = &self.session.pane;
+        let room = loom_canvas::panel_room(
+            &pane.scene,
+            crate::canvas::canvas_style(),
+            self.panel_edited(),
+            self.pane_zoom(),
+        );
+        let panel = room.map_or(0.0, |area| {
             (area.width * self.pane_zoom()).ceil() + style::scroll_gutter()
         });
         let window = self.window_now.size.width.max(style::WINDOW_MIN.width);
@@ -354,12 +384,26 @@ impl App {
     /// takes that back when they leave (panels.md, The Panel pane,
     /// Scrolling).
     pub(crate) fn hint_at_the_pane(&mut self) {
-        let bare = self.pane_open && self.view_has_focus(View::Pane) && self.a11y.focus_in(View::Pane).is_none();
-        if bare && self.pane_scrolls() {
+        if self.arrows_scroll_the_pane() && self.pane_scrolls() {
             self.alerts.canvas_hint = Some(CanvasHint::Panel);
         } else if self.alerts.canvas_hint == Some(CanvasHint::Panel) {
             self.alerts.canvas_hint = None;
         }
+    }
+
+    /// Takes the line back once the arrow keys do something else.
+    pub(super) fn end_the_panes_hint(&mut self) {
+        if self.alerts.canvas_hint == Some(CanvasHint::Panel) && !self.arrows_scroll_the_pane() {
+            self.alerts.canvas_hint = None;
+        }
+    }
+
+    /// True while the pane itself has the keys: no control, and in Edit no
+    /// item, has them, and none is selected that the arrows would move.
+    fn arrows_scroll_the_pane(&self) -> bool {
+        let edit = &self.session.pane.edit;
+        let bare = self.a11y.focus_in(View::Pane).is_none() && edit.arrows_scroll();
+        bare && self.pane_open && self.view_has_focus(View::Pane)
     }
 
     /// True while the panel is larger than the part of the pane it shows in.
@@ -379,43 +423,55 @@ impl App {
         }
         let model = Model {
             title: self.pane_title(),
-            more: self
-                .more_shown()
-                .then(|| matches!(self.overlays.pane_menu(), Some(menu::PaneMenu::More { .. }))),
+            header: self.header_model(),
             empty: self.pane_empty(),
         };
         view.panel_with(surface_id(), Layer::Panels, model, build);
     }
 
-    /// True while the pane is open and Tab finds a stop in it.
-    fn pane_takes_tab(&self) -> bool {
-        self.pane_open && (self.more_shown() || !self.session.pane.controls().is_empty())
-    }
-
     /// Tab into the pane from a part outside it: on its first stop, or its
-    /// last when `back`. `None` when Tab passes it by.
+    /// last when `back`. `None` while the pane is closed.
     pub(crate) fn tab_to_pane(&self, back: bool) -> Option<TabStep<Message>> {
-        self.pane_takes_tab()
-            .then_some(TabStep::Send(Message::EnterPane { back }))
+        self.pane_open.then_some(TabStep::Send(Message::EnterPane { back }))
     }
 
-    /// Carries out [`Message::EnterPane`]: the pane's first stop takes the
-    /// keys, or its last when `back`. More, while the header has it, comes
-    /// before the controls.
+    /// Carries out [`Message::EnterPane`]: the pane's first stop, its Edit
+    /// toggle, takes the keys, or its last when `back`.
     pub(crate) fn enter_pane(&mut self, back: bool) -> bool {
-        if !self.pane_takes_tab() {
+        if !self.pane_open {
             return false;
         }
-        let controls = self.session.pane.controls();
-        match controls.last().filter(|_| back) {
-            Some(&last) => self.focus_pane(Some(last)),
-            None if self.more_shown() => {
+        match self.pane_stops().last().filter(|_| back) {
+            Some(last) => self.focus_pane(Some(last.clone())),
+            None => {
+                let header = self.header_stops();
+                let stop = if back { header.last() } else { header.first() };
                 self.note_the_canvas_left();
-                self.effect(Effects::focus(menu::more_id()));
+                self.effect(Effects::focus(stop.cloned().unwrap_or_else(edit::edit_id)));
             }
-            None => self.focus_pane(controls.first().copied()),
         }
         true
+    }
+
+    /// What Tab goes through inside the pane's panel: its controls, or in
+    /// Edit its items and its grip.
+    fn pane_stops(&self) -> Vec<Stop> {
+        let pane = &self.session.pane;
+        if self.panel_edited() {
+            pane.edit.stops().into_iter().map(Stop::Edit).collect()
+        } else {
+            pane.controls().into_iter().map(Stop::Control).collect()
+        }
+    }
+
+    /// What has the focus inside the pane's panel. `None` for the pane
+    /// itself.
+    fn pane_stop(&self) -> Option<Stop> {
+        if self.panel_edited() {
+            self.session.pane.edit.focus().cloned().map(Stop::Edit)
+        } else {
+            self.a11y.focus_in(View::Pane).map(Stop::Control)
+        }
     }
 
     /// The stop before the pane in Tab's order: the canvas's last tile, or
@@ -436,11 +492,17 @@ impl App {
         stop.map_or(TabStep::Leave, TabStep::To)
     }
 
-    /// Gives the pane the keys: `control`, or with none the pane itself.
-    /// The canvas is left as it was, for Escape to go back to.
-    fn focus_pane(&mut self, control: Option<(u32, usize)>) {
+    /// Gives the pane the keys: `stop`, or with none the pane itself. The
+    /// canvas is left as it was, for Escape to go back to.
+    fn focus_pane(&mut self, stop: Option<Stop>) {
         self.note_the_canvas_left();
         self.session.outline.focus_port = None;
+        let control = match stop {
+            Some(Stop::Edit(stop)) => return self.focus_edit(Some(stop)),
+            None if self.panel_edited() => return self.focus_edit(None),
+            Some(Stop::Control(control)) => Some(control),
+            None => None,
+        };
         self.a11y.request_in(View::Pane, control);
         self.effect(Effects::focus(controls_id()));
     }
@@ -454,53 +516,49 @@ impl App {
         }
     }
 
-    /// Ctrl+Tab into the pane: on the control it last had, on its first
-    /// control, or on the pane itself while it has none.
+    /// Ctrl+Tab into the pane: on what it last had the keys on, on its first
+    /// control or item, or on the pane itself while it has none.
     pub(crate) fn focus_pane_region(&mut self) {
-        let controls = self.session.pane.controls();
-        let last = self.session.pane.last.filter(|last| controls.contains(last));
-        self.focus_pane(last.or_else(|| controls.first().copied()));
+        let stops = self.pane_stops();
+        let last = if self.panel_edited() {
+            self.pane_stop()
+        } else {
+            self.session.pane.last.map(Stop::Control)
+        };
+        let last = last.filter(|last| stops.contains(last));
+        self.focus_pane(last.or_else(|| stops.first().cloned()));
     }
 
     /// Tab from what the pane's keys are on, as its own Tab goes: to the next
-    /// control, and past either end out of the pane.
+    /// control or item, and past either end out of the panel.
     pub(crate) fn tab_in_pane(&mut self, back: bool) {
-        let controls = self.session.pane.controls();
-        let focused = self.a11y.focus_in(View::Pane);
-        let at = controls.iter().position(|control| Some(*control) == focused);
+        let stops = self.pane_stops();
+        let focused = self.pane_stop();
+        let at = stops.iter().position(|stop| Some(stop) == focused.as_ref());
         let next = match (at, back) {
-            (None, false) => controls.first(),
+            (None, false) => stops.first(),
             (None, true) => None,
-            (Some(at), false) => controls.get(at + 1),
-            (Some(at), true) => at.checked_sub(1).and_then(|at| controls.get(at)),
+            (Some(at), false) => stops.get(at + 1),
+            (Some(at), true) => at.checked_sub(1).and_then(|at| stops.get(at)),
         };
         match next {
-            Some(&control) => self.focus_pane(Some(control)),
+            Some(stop) => self.focus_pane(Some(stop.clone())),
             None => self.tab_out_of_pane(back),
         }
     }
 
-    /// Tab past the pane's last control, to the right column's tab list, or
-    /// Shift+Tab (`back`) past its first, to More. With no More, to the
-    /// canvas's last tile, and with no tile, to the top run's last stop.
+    /// Tab past the pane's last stop, to the right column's tab list, or
+    /// Shift+Tab (`back`) past its panel's first, to the header's last
+    /// button.
     pub(crate) fn tab_out_of_pane(&mut self, back: bool) {
-        if back && self.more_shown() {
-            self.effect(Effects::focus(menu::more_id()));
+        if back && let Some(button) = self.header_stops().last() {
+            self.effect(Effects::focus(button.clone()));
             return;
         }
-        if back && let Some(tile) = self.session.scene.reading_order().last().map(|tile| tile.id) {
-            self.canvas_event(CanvasEvent::SelectByKey(tile));
-            self.effect(Effects::focus(crate::canvas::canvas_id()));
-            return;
-        }
-        let (top, bar) = (self.top_stops(), self.bar_stops());
-        let stop = if back {
-            top.last().or(bar.last()).cloned()
-        } else {
-            self.tabs_stops().first().or(bar.first()).or(top.first()).cloned()
-        };
-        if let Some(stop) = stop {
-            self.effect(Effects::focus(stop));
+        match self.tab_after_pane() {
+            TabStep::To(stop) => self.effect(Effects::focus(stop)),
+            TabStep::Leave => self.effect(Effects::unfocus()),
+            TabStep::Send(message) => self.post(message),
         }
     }
 
@@ -529,11 +587,22 @@ fn build(model: &Model) -> Element {
     let title = Element::text(model.title.clone(), style::HEADING_TEXT)
         .wrap()
         .width(Length::FILL);
-    let mut header = vec![title];
-    header.extend(model.more.map(menu::button));
-    let header = Element::row(header)
+    let mut first = vec![title];
+    first.extend(menu::first_row(&model.header));
+    let first = Element::row(first)
         .spacing(style::SPACE_GAP)
         .align_y(Align::Center)
+        .width(Length::FILL);
+    let mut rows = vec![first];
+    if model.header.editing {
+        let second = Element::row(menu::second_row(&model.header))
+            .spacing(style::SPACE_GAP)
+            .wrap()
+            .width(Length::FILL);
+        rows.push(second);
+    }
+    let header = Element::column(rows)
+        .spacing(style::SPACE_GAP)
         .padding(style::PANE_PADDING)
         .width(Length::FILL);
     let mut parts = vec![header];

@@ -9,11 +9,12 @@
 //! the others do.
 
 use super::{MenuKind, MenuModel};
+use crate::pane::edit::menu::SHOW_AS;
 use crate::pane::menu::PaneMenu;
 use crate::style;
 use crate::{App, Message};
-use loom_ui::access::{Access, Action, Role};
-use loom_ui::{Element, Layer, Length, Placement, View};
+use loom_ui::access::{Access, Action, Role, Value};
+use loom_ui::{Align, Element, Layer, Length, Placement, View};
 use loom_ui_core::{Color, IdKey, Key, KeyEvent, UiId};
 
 /// The width of the tile menu, in logical pixels: its items' 200 and the
@@ -49,6 +50,10 @@ struct Item {
     label: String,
     /// A second, quiet line under it: a Recent file's folder.
     second: Option<String>,
+    /// The key that does the same, at the right of the row.
+    key: Option<String>,
+    /// For one of a group of which one is chosen: whether it is that one.
+    checked: Option<bool>,
     /// Shown dimmed: a Recent file that was not there.
     dim: bool,
     /// Turned off: it picks nothing, and keeps the focus (rule 2).
@@ -76,6 +81,9 @@ pub(crate) struct Panel {
     /// list long enough to be cut to the window then scrolls (ui-layer.md,
     /// section 5, rule 13).
     scrolls: bool,
+    /// The items' second lines wrap: they are sentences, as in the Panel
+    /// pane's menus. Recent's are paths, one line each.
+    wraps: bool,
     /// How wide it is.
     width: f32,
     /// Its fill.
@@ -92,6 +100,7 @@ impl App {
         let Some(menu) = self.runtime_menu() else {
             return;
         };
+        let mut arranges = false;
         let (placement, width) = match menu.kind {
             MenuKind::Probe => match self.overlays.probe_menu() {
                 Some(probe) => (Some(Placement::At(probe.at())), crate::probe_menu::WIDTH),
@@ -110,7 +119,16 @@ impl App {
                     Some(Placement::Under(crate::pane::menu::more_id())),
                     crate::recent::LIST_WIDTH,
                 ),
-                Some(PaneMenu::Meter { at, .. }) => (Some(Placement::At(*at)), TILE_MENU_WIDTH),
+                Some(PaneMenu::Meter { at, .. } | PaneMenu::Item { at, .. } | PaneMenu::Size { at, .. }) => {
+                    (Some(Placement::At(*at)), TILE_MENU_WIDTH)
+                }
+                Some(PaneMenu::Arrange { .. }) => {
+                    arranges = true;
+                    (
+                        Some(Placement::Under(crate::pane::edit::arrange_id())),
+                        crate::recent::LIST_WIDTH,
+                    )
+                }
                 None => return,
             },
             // Centred, not anchored: it opens from a tile by a key and
@@ -122,12 +140,13 @@ impl App {
         let base = match menu.kind {
             MenuKind::Cable => crate::cable_picker::list_id(),
             MenuKind::Recent => super::recent_list_id(),
+            MenuKind::Pane if arranges => crate::pane::edit::menu::arrange_list_id(),
             _ => menu.id.clone(),
         };
         // With rows, which are all menu items and focus stops, the list is
         // never a stop itself, so the menu still holds only its items (the
         // WAI-ARIA menu pattern); with none there is nothing to scroll.
-        let scrolls = menu.kind == MenuKind::Recent && !menu.items.is_empty();
+        let scrolls = arranges || (menu.kind == MenuKind::Recent && !menu.items.is_empty());
         let missing: Vec<bool> = match menu.kind {
             MenuKind::Recent => self
                 .overlays
@@ -146,6 +165,8 @@ impl App {
                     position: at,
                     label: item.label.clone(),
                     second: item.description.clone(),
+                    key: item.key.clone(),
+                    checked: item.checked,
                     dim: missing.get(at).copied().unwrap_or(false),
                     off: item.message.is_none(),
                     highlighted: menu.highlight == Some(at),
@@ -154,6 +175,7 @@ impl App {
             heading: placement.is_none().then(|| menu.label.clone()),
             label: menu.label.clone(),
             scrolls,
+            wraps: menu.kind == MenuKind::Pane,
             placement,
             width,
             fill: crate::style::PANEL_FILL,
@@ -210,7 +232,7 @@ impl App {
     }
 
     /// The message for Up, Down, Home, or End inside the cable picker's
-    /// list or Recent's, or Page Up or Page Down inside the cable picker's,
+    /// list, Recent's, or Arrange's, or Page Up or Page Down inside the cable picker's,
     /// which take them before their scroll would: the focus moves to the next item, the one before, the
     /// first, or the last, as on any menu, or a page on, stopping at the
     /// ends, as the module browser's list does (section 6, rule 8). `None`
@@ -220,6 +242,7 @@ impl App {
         let list = match menu.kind {
             MenuKind::Cable => crate::cable_picker::list_id(),
             MenuKind::Recent => super::recent_list_id(),
+            MenuKind::Pane => crate::pane::edit::menu::arrange_list_id(),
             _ => return None,
         };
         let KeyEvent::Pressed { key, .. } = key else {
@@ -231,6 +254,7 @@ impl App {
         let last = menu.items.len().checked_sub(1)?;
         let at = menu.highlight.unwrap_or(0);
         match key {
+            Key::PageUp | Key::PageDown if menu.kind != MenuKind::Cable => return None,
             Key::PageUp => {
                 return Some(Message::MenuMove {
                     to: at.saturating_sub(CABLE_PAGE_ROWS),
@@ -396,17 +420,50 @@ fn rows(panel: &Panel, items: &[&Item], depth: usize) -> Vec<Element> {
             .iter()
             .take_while(|other| other.path.len() > depth + 1 && other.path[depth] == *key)
             .count();
-        out.push(
-            Element::column(rows(panel, &items[at..at + group], depth + 1))
-                .width(Length::FILL)
-                .key(key.clone()),
-        );
+        let mut held = rows(panel, &items[at..at + group], depth + 1);
+        let shows_as = depth == 0 && *key == IdKey::from(SHOW_AS);
+        if shows_as {
+            held.insert(0, heading("Show as"));
+        }
+        let column = Element::column(held).width(Length::FILL).key(key.clone());
+        out.push(if shows_as {
+            column.access(Access::new(Role::Group, "Show as"))
+        } else {
+            column
+        });
         at += group;
     }
     out
 }
 
-/// One item: its label, and a quiet second line where it has one.
+/// The quiet line over a group of a menu's items. The group's node says it.
+fn heading(words: &'static str) -> Element {
+    Element::text(words, style::SMALL_TEXT)
+        .colour(crate::style::QUIET)
+        .padding(style::BUTTON_PADDING)
+}
+
+/// The first line of an item: its label, after its radio's mark where it
+/// has one, and before its key at the right.
+fn first_line(item: &Item, label: Element) -> Element {
+    if item.key.is_none() && item.checked.is_none() {
+        return label;
+    }
+    let mark = (item.checked).map(|checked| Element::radio_mark(checked, style::RADIO_MARK.size));
+    let key = item.key.as_ref().map(|key| {
+        let key = Element::text(key.clone(), style::BODY_TEXT);
+        // A turned-off item's key takes its off look, as its label does.
+        if item.off { key } else { key.colour(crate::style::QUIET) }
+    });
+    let parts = [mark, Some(label.width(Length::FILL)), key];
+    Element::row(parts.into_iter().flatten())
+        .spacing(style::RADIO_MARK.gap)
+        .align_y(Align::Center)
+        .width(Length::FILL)
+}
+
+/// One item: its label, with its key and its mark where it has them, and a
+/// quiet second line where it has one.
 fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
     let label = Element::text(item.label.clone(), style::CONTROL_TEXT);
     // A turned-off item takes its text colour from its off look, the plain
@@ -416,10 +473,18 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         (false, true) => label.colour(crate::style::QUIET),
         (false, false) => label.colour(panel.text),
     };
-    let mut lines = vec![label];
-    let mut access = Access::new(Role::MenuItem, item.label.clone())
+    let mut lines = vec![first_line(item, label)];
+    let role = if item.checked.is_some() {
+        Role::MenuItemRadio
+    } else {
+        Role::MenuItem
+    };
+    let mut access = Access::new(role, item.label.clone())
         .action(Action::Click)
         .position_in_set(item.position);
+    if let Some(checked) = item.checked {
+        access = access.value(Value::On(checked));
+    }
     if item.off {
         access = access.states(loom_ui::access::States {
             disabled: true,
@@ -427,7 +492,8 @@ fn row(panel: &Panel, item: &Item, key: IdKey) -> Element {
         });
     }
     if let Some(second) = &item.second {
-        lines.push(Element::text(second.clone(), style::BODY_TEXT).colour(crate::style::QUIET));
+        let words = Element::text(second.clone(), style::BODY_TEXT).colour(crate::style::QUIET);
+        lines.push(if panel.wraps { words.wrap() } else { words });
         access = access.description(second.clone());
     }
     let hovered = loom_ui::StateLook {

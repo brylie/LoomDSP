@@ -2,7 +2,7 @@
 
 use super::*;
 
-mod marks;
+pub(super) mod marks;
 
 /// The resize grip's mark, the box its two strokes fill, in the corner of
 /// a tile with `bounds`.
@@ -191,6 +191,7 @@ impl CanvasModel<'_> {
                 }
             }
         }
+        self.panel_edit_marks(state, visible, &mut overlay);
         overlay
     }
 

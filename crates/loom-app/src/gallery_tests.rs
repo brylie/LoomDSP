@@ -136,6 +136,29 @@ fn open_with(patch: Option<&str>, test_modules: bool, reduced: bool, monospace: 
     Gallery { ui, _prefs: dir }
 }
 
+/// Opens the Panel pane and turns Edit on, by its button with the keys.
+fn edit_panel(g: &mut Gallery) {
+    g.ui.send(crate::Message::TogglePane);
+    let _ = g.ui.redraw();
+    let toggle = crate::pane::edit::edit_id();
+    g.ui.a11y_action(&toggle, accesskit::Action::Focus);
+    let _ = g.ui.tap(Key::Space, Modifiers::NONE);
+    let _ = g.ui.redraw();
+    assert!(g.ui.app().panel_edited(), "Edit is on");
+}
+
+/// Goes by Tab to the panel's item `said`, which shows the ring.
+fn tab_to_item(g: &mut Gallery, said: &str) {
+    for _ in 0..20 {
+        let _ = g.ui.tap(Key::Tab, Modifiers::NONE);
+        let _ = g.ui.redraw();
+        if g.ui.a11y_tree().focused().name() == Some(said) {
+            return;
+        }
+    }
+    panic!("Tab never reached {said}");
+}
+
 /// Points the canvas at `origin` in world units with `zoom`, as a level's
 /// kept camera does.
 fn look(g: &mut Gallery, origin: Point, zoom: f32) {
@@ -822,6 +845,94 @@ fn views() -> Vec<View> {
                 record(g)
             },
         },
+        View {
+            name: "panel-edit",
+            shows: &["a panel that is arranged, with nothing selected"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                record(g)
+            },
+        },
+        View {
+            name: "panel-edit-focus",
+            shows: &["an item that is selected and focused at once"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                tab_to_item(g, "Filter, frame");
+                let _ = g.ui.tap(Key::Space, Modifiers::NONE);
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "panel-edit-several",
+            shows: &["several items selected"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                for item in ["Cutoff, knob", "Level, meter", "Voice one, label"] {
+                    tab_to_item(g, item);
+                    let _ = g.ui.tap(Key::Space, Modifiers::NONE);
+                }
+                let _ = g.ui.redraw();
+                record(g)
+            },
+        },
+        View {
+            name: "panel-edit-arrange",
+            shows: &["a menu with items that are off"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                let arrange = crate::pane::edit::arrange_id();
+                g.ui.a11y_action(&arrange, accesskit::Action::Focus);
+                let _ = g.ui.tap(Key::Enter, Modifiers::NONE);
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().overlays.pane_menu().is_some(), "the menu is open");
+                record(g)
+            },
+        },
+        View {
+            name: "panel-edit-label",
+            shows: &["the inspector of an item of a panel"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                edit_panel(g);
+                tab_to_item(g, "Voice one, label");
+                let _ = g.ui.tap(Key::Enter, Modifiers::NONE);
+                let _ = g.ui.redraw();
+                assert!(g.ui.text_field_focused(), "its text has the keys");
+                record(g)
+            },
+        },
+        View {
+            name: "panel-meter",
+            shows: &["the meter that a highlighted menu item names"],
+            patch: Some("gallery-edit.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                g.ui.send(crate::Message::TogglePane);
+                let _ = g.ui.redraw();
+                g.ui.a11y_action(&crate::pane::menu::more_id(), accesskit::Action::Focus);
+                let _ = g.ui.tap(Key::Enter, Modifiers::NONE);
+                let _ = g.ui.redraw();
+                assert!(g.ui.app().session.pane.edit.marks().is_some(), "the meter is marked");
+                record(g)
+            },
+        },
     ];
     for (role, name) in ROLES {
         let _ = role;
@@ -1179,6 +1290,12 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "an inspector field focused",
         "the Panel pane",
         "a value past the range, on a focused knob",
+        "a panel that is arranged, with nothing selected",
+        "an item that is selected and focused at once",
+        "several items selected",
+        "a menu with items that are off",
+        "the inspector of an item of a panel",
+        "the meter that a highlighted menu item names",
     ];
     let views = views();
     for need in required {

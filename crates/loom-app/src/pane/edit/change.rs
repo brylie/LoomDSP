@@ -1,0 +1,531 @@
+//! What Edit does to the panel, each as one step of Undo, and what is said of
+//! it (panels.md, Moving and resizing; What is said).
+//!
+//! A command is one change. A drag and a held arrow are many changes and one
+//! step, so they are open until they end ([`Open`]). Any other change of the
+//! patch ends them first (`App::close_slider_gesture`). Quick presses of an
+//! arrow are one step too, as on the canvas (`docs/design/undo.md`): the step
+//! stays open for a while after the key comes up.
+
+use super::Stop;
+use crate::App;
+use crate::alerts::Severity;
+use crate::edits::ARROW_GROUP;
+use crate::outline::count;
+use loom_canvas::EditGrab;
+use loom_patch::DesignedPanel;
+use loom_patch::arrange::{Arranged, Arranging, Change, ChangeNote, PanelPart, Way};
+use std::time::Instant;
+
+/// A change that is open: a drag, or an arrow key that is down.
+#[derive(Debug)]
+pub(super) struct Open {
+    /// What holds it.
+    hold: Hold,
+    /// The items it acts on.
+    parts: Vec<PanelPart>,
+    /// What was done so far, for what is said at the end.
+    done: Option<Done>,
+    /// Why the last part of it was refused.
+    refused: Option<String>,
+}
+
+/// What holds a change open.
+#[derive(Debug)]
+enum Hold {
+    /// The pointer.
+    Drag {
+        /// What it moves.
+        what: What,
+        /// The panel at the start, which every part of the drag starts from.
+        start: Box<Arranging>,
+        /// What the patch held then.
+        before: Option<DesignedPanel>,
+        /// How wide the pane was.
+        width: f32,
+    },
+    /// An arrow key.
+    Key {
+        /// The last one pressed.
+        arrow: Arrow,
+        /// When the step ends by itself, once the key is up.
+        due: Option<Instant>,
+    },
+}
+
+/// An arrow key, and what it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Arrow {
+    /// Its way.
+    pub(super) way: Way,
+    /// What it changes.
+    pub(super) what: What,
+    /// By how many units.
+    pub(super) by: i64,
+}
+
+/// What a change changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum What {
+    /// Where the selection is.
+    Place,
+    /// How large the selected item is.
+    Size,
+    /// How large the panel is.
+    Panel,
+}
+
+/// What a change did, as it is said after what it changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Done {
+    /// A derived panel is a designed one now.
+    by_hand: bool,
+    /// How many controls moved to fit.
+    moved: usize,
+    /// How many controls have no room.
+    no_room: usize,
+    /// What a frame took in, or what moved down for its title.
+    note: Option<String>,
+}
+
+impl Done {
+    /// What `arranged` did to the panel of `arranging`.
+    fn of(arranging: &Arranging, arranged: &Arranged) -> Option<Self> {
+        if arranged.panel() == arranging.panel() {
+            return None;
+        }
+        let note = arranged.note.as_ref().map(|note| match note {
+            ChangeNote::TookIn(key, more) => {
+                let frame = arranged.panel().frames.iter().find(|frame| frame.key == *key);
+                let title = frame.and_then(|frame| frame.title.as_deref()).unwrap_or("Frame");
+                let word = if *more == 1 { "control" } else { "controls" };
+                format!("{title}: {more} more {word}")
+            }
+            ChangeNote::MovedDown(moved) => format!("Moved {} down for the title", count(*moved, "control")),
+        });
+        Some(Self {
+            by_hand: arranging.was_derived(),
+            moved: arranged.moved.len(),
+            no_room: arranged.no_room.len(),
+            note,
+        })
+    }
+
+    /// This, and then `more`.
+    fn and(self, more: Self) -> Self {
+        Self {
+            by_hand: self.by_hand || more.by_hand,
+            moved: self.moved + more.moved,
+            no_room: self.no_room + more.no_room,
+            note: more.note.or(self.note),
+        }
+    }
+
+    /// `text`, and what else there is to say.
+    fn said(&self, text: &str) -> String {
+        let fit = (self.moved > 0).then(|| format!("{} moved to fit.", count(self.moved, "control")));
+        let room = (self.no_room > 0).then(|| format!("No room for {}.", count(self.no_room, "control")));
+        let by_hand = self.by_hand.then(|| "Panel is now arranged by hand.".to_string());
+        let parts = [self.note.clone(), by_hand, fit, room];
+        parts
+            .into_iter()
+            .flatten()
+            .fold(text.to_string(), |said, part| joined(&said, &part))
+    }
+}
+
+/// `more` after `said`, as sentences.
+fn joined(said: &str, more: &str) -> String {
+    let dot = if said.is_empty() || said.ends_with('.') {
+        ""
+    } else {
+        "."
+    };
+    let space = if said.is_empty() { "" } else { " " };
+    format!("{said}{dot}{space}{more}")
+}
+
+impl Open {
+    /// What it changes.
+    fn what(&self) -> What {
+        match &self.hold {
+            Hold::Drag { what, .. } => *what,
+            Hold::Key { arrow, .. } => arrow.what,
+        }
+    }
+
+    /// The width the pane keeps while it is open.
+    pub(super) fn pane_width(&self) -> Option<f32> {
+        match self.hold {
+            Hold::Drag { width, .. } => Some(width),
+            Hold::Key { .. } => None,
+        }
+    }
+
+    /// When the step ends by itself: after its arrow key came up.
+    pub(super) fn due(&self) -> Option<Instant> {
+        match self.hold {
+            Hold::Key { due, .. } => due,
+            Hold::Drag { .. } => None,
+        }
+    }
+
+    /// True when a press of `arrow` for `parts` belongs to the step.
+    fn takes(&self, arrow: Arrow, parts: &[PanelPart], now: Instant) -> bool {
+        match &self.hold {
+            Hold::Key { arrow: last, due } => {
+                last.what == arrow.what && self.parts == parts && due.is_none_or(|due| now < due)
+            }
+            Hold::Drag { .. } => false,
+        }
+    }
+}
+
+impl App {
+    /// The panel shown, to be changed.
+    pub(super) fn arranging(&self) -> Option<Arranging> {
+        let session = &self.session;
+        (session.hierarchy).arranging(session.controller.graph(), &session.level)
+    }
+
+    /// Gives the level shown `panel`.
+    fn put_panel(&mut self, panel: Option<DesignedPanel>) {
+        let level = self.session.level.clone();
+        if self.session.hierarchy.set_panel(&level, panel) {
+            self.refresh();
+        }
+    }
+
+    /// Runs `change`, which other words of the app can follow in the status
+    /// line, and gives those words back.
+    pub(super) fn words_of(&mut self, change: impl FnOnce(&mut Self)) -> Option<(String, Severity)> {
+        let before = self.alerts.status().to_string();
+        change(self);
+        let after = self.alerts.status();
+        (after != before && !after.is_empty() && after != self.loops_text())
+            .then(|| (after.to_string(), self.alerts.severity()))
+    }
+
+    /// Says `text`, and then the `words` that came of the same change, as one
+    /// message.
+    pub(super) fn say_with(&mut self, text: &str, words: Option<(String, Severity)>) {
+        match words {
+            Some((words, severity)) if severity >= Severity::Warning => self.alerts.warn(joined(text, &words)),
+            Some((words, _)) => self.alerts.announce(joined(text, &words)),
+            None => self.alerts.announce(text),
+        }
+    }
+
+    /// Changes the panel as one step of Undo named `name`, and then says
+    /// `text` of it. `None`, with a warning, when it is refused.
+    pub(super) fn change_panel(
+        &mut self,
+        name: String,
+        parts: &[PanelPart],
+        change: &Change,
+        text: impl FnOnce(&Self, &Arranged) -> String,
+    ) -> Option<Arranged> {
+        self.close_slider_gesture();
+        let arranging = self.arranging()?;
+        let arranged = match arranging.change(parts, change) {
+            Ok(arranged) => arranged,
+            Err(refusal) => {
+                self.alerts.warn(refusal.to_string());
+                return None;
+            }
+        };
+        let done = Done::of(&arranging, &arranged);
+        let panel = arranging.to_save(&arranged);
+        self.session.step_name = Some(name);
+        let words = self.words_of(|app| app.edit(|app| app.put_panel(panel)));
+        // Nothing is left for another step.
+        self.session.step_name = None;
+        let text = text(self, &arranged);
+        if !text.is_empty() {
+            let text = done.map_or_else(|| text.clone(), |done| done.said(&text));
+            self.say_with(&text, words);
+        }
+        Some(arranged)
+    }
+
+    /// Takes the panel's design away, so that it is derived again.
+    pub(super) fn reset_panel(&mut self) {
+        self.close_slider_gesture();
+        self.session.step_name = Some("reset panel layout".to_string());
+        let words = self.words_of(|app| app.edit(|app| app.put_panel(None)));
+        self.session.step_name = None;
+        self.say_with("The panel is automatic.", words);
+    }
+
+    /// Opens a step of Undo that ends with [`App::end_panel_change`].
+    fn open_change(&mut self, open: Open) {
+        self.close_slider_gesture();
+        self.session.edits.start_gesture();
+        self.begin_edit();
+        self.session.pane.edit.open = Some(open);
+    }
+
+    /// One press of `arrow`, or a repeat of it while it is held. One key
+    /// that is held is one step of Undo, and so are quick presses.
+    pub(super) fn arrow_change(&mut self, arrow: Arrow) {
+        let now = self.clock.now();
+        let parts = self.selected_parts();
+        let hold = Hold::Key { arrow, due: None };
+        let open = self.session.pane.edit.open.as_mut();
+        if let Some(open) = open.filter(|open| open.takes(arrow, &parts, now)) {
+            open.hold = hold;
+        } else {
+            self.open_change(Open {
+                hold,
+                parts,
+                done: None,
+                refused: None,
+            });
+        }
+        let change = match arrow.what {
+            What::Place => Change::Step(arrow.way, arrow.by),
+            What::Size => Change::Grow(arrow.way),
+            What::Panel => Change::GrowPanel(arrow.way),
+        };
+        let Some(arranging) = self.arranging() else { return };
+        let Some(open) = &mut self.session.pane.edit.open else {
+            return;
+        };
+        match arranging.change(&open.parts, &change) {
+            Ok(arranged) => {
+                open.refused = None;
+                if let Some(more) = Done::of(&arranging, &arranged) {
+                    open.done = Some(open.done.take().unwrap_or_default().and(more));
+                    self.put_panel(arranging.to_save(&arranged));
+                }
+            }
+            Err(refusal) => {
+                let refusal = refusal.to_string();
+                open.refused = Some(refusal.clone());
+                self.alerts.warn(refusal);
+            }
+        }
+    }
+
+    /// Starts a drag of `grab`. An item that is not selected is, alone.
+    pub(super) fn start_drag(&mut self, grab: &EditGrab) {
+        let (what, id) = match grab {
+            EditGrab::Item(id) => (What::Place, Some(id)),
+            EditGrab::Grip(id) => (What::Size, Some(id)),
+            EditGrab::Panel => (What::Panel, None),
+        };
+        if let Some(id) = id {
+            let Some(Stop::Item(part)) = self.session.pane.edit_stop_of(id) else {
+                return;
+            };
+            if self.session.pane.edit.selected.contains(&part) {
+                self.session.pane.edit.focus = Some(Stop::Item(part));
+            } else {
+                self.select_alone(part);
+            }
+        } else {
+            self.session.pane.edit.focus = Some(Stop::Size);
+        }
+        let Some(start) = self.arranging() else { return };
+        let parts = self.selected_parts();
+        let before = self.session.hierarchy.panel_at(&self.session.level).cloned();
+        let width = self.pane_width();
+        self.open_change(Open {
+            hold: Hold::Drag {
+                what,
+                start: Box::new(start),
+                before,
+                width,
+            },
+            parts,
+            done: None,
+            refused: None,
+        });
+    }
+
+    /// The drag is at `to`, in grid units from its start. The panel is worked
+    /// out from the start again, so the path of the pointer does not matter.
+    pub(super) fn drag_to(&mut self, to: (i64, i64)) {
+        let Some(open) = &mut self.session.pane.edit.open else {
+            return;
+        };
+        let Hold::Drag {
+            what, start, before, ..
+        } = &open.hold
+        else {
+            return;
+        };
+        let change = match what {
+            What::Place => Change::Drag(to),
+            What::Size => Change::Resize(to),
+            What::Panel => Change::ResizePanel(to),
+        };
+        let panel = match start.change(&open.parts, &change) {
+            Ok(arranged) => {
+                open.refused = None;
+                open.done = Done::of(start, &arranged);
+                start.to_save(&arranged)
+            }
+            Err(refusal) => {
+                open.refused = Some(refusal.to_string());
+                open.done = None;
+                before.clone()
+            }
+        };
+        self.put_panel(panel);
+    }
+
+    /// Takes the drag back: Escape.
+    pub(super) fn cancel_drag(&mut self) {
+        let is_drag = |open: &Open| matches!(open.hold, Hold::Drag { .. });
+        let Some(open) = self.session.pane.edit.open.take_if(|open| is_drag(open)) else {
+            return;
+        };
+        if let Hold::Drag { before, .. } = open.hold {
+            self.put_panel(before);
+        }
+        self.end_gesture();
+    }
+
+    /// Ends the drag or the held arrow, as its one step of Undo, and says
+    /// where that left the items.
+    pub(crate) fn end_panel_change(&mut self) {
+        let Some(open) = self.session.pane.edit.open.take() else {
+            return;
+        };
+        let what = open.what();
+        let verb = match what {
+            What::Place => "move",
+            What::Size | What::Panel => "resize",
+        };
+        let called = match what {
+            What::Panel => "panel".to_string(),
+            _ => self.parts_called(&open.parts),
+        };
+        self.session.step_name = Some(format!("{verb} {called}"));
+        let words = self.words_of(Self::end_gesture);
+        self.session.step_name = None;
+        self.say_change(open, words);
+    }
+
+    /// Says what `open` did so far, with the `words` that came of it.
+    fn say_change(&mut self, open: Open, words: Option<(String, Severity)>) {
+        let (what, dragged) = (open.what(), matches!(open.hold, Hold::Drag { .. }));
+        let text = open.done.map(|done| {
+            let text = match what {
+                What::Place => self.place_text(&open.parts),
+                What::Size => self.size_text(&open.parts),
+                What::Panel => self.panel_size_text(),
+            };
+            done.said(&text)
+        });
+        match (text, open.refused) {
+            (Some(text), None) => self.say_with(&text, words),
+            (Some(text), Some(refusal)) => self.alerts.warn(joined(&refusal, &text)),
+            // A key says it at once.
+            (None, Some(refusal)) if dragged => self.alerts.warn(refusal),
+            _ => {}
+        }
+    }
+
+    /// True while a drag or a held arrow changes the panel.
+    pub(crate) fn panel_change_open(&self) -> bool {
+        self.session.pane.edit.open.is_some()
+    }
+
+    /// Ends a held arrow, as its key came up or the keys went elsewhere.
+    pub(crate) fn end_held_arrow(&mut self) {
+        let open = self.session.pane.edit.open.as_ref();
+        if open.is_some_and(|open| matches!(open.hold, Hold::Key { .. })) {
+            self.end_panel_change();
+        }
+    }
+
+    /// Ends quick presses of an arrow, at `now` or, with `None`, at once. An
+    /// arrow that is down goes on.
+    pub(crate) fn end_arrow_presses(&mut self, now: Option<Instant>) {
+        let open = self.session.pane.edit.open.as_ref();
+        let due = open.and_then(Open::due);
+        if due.is_some_and(|due| now.is_none_or(|now| now >= due)) {
+            self.end_panel_change();
+        }
+    }
+
+    /// When quick presses of an arrow end by themselves.
+    pub(crate) fn arrow_presses_due(&self) -> Option<Instant> {
+        self.session.pane.edit.open.as_ref().and_then(Open::due)
+    }
+
+    /// The arrow key of `way` came up: what it did is said, and its step
+    /// waits for another quick press.
+    pub(super) fn edit_arrow_up(&mut self, way: Way) {
+        let now = self.clock.now();
+        let Some(open) = &mut self.session.pane.edit.open else {
+            return;
+        };
+        match &mut open.hold {
+            Hold::Key { arrow, due } if arrow.way == way && due.is_none() => *due = Some(now + ARROW_GROUP),
+            _ => return,
+        }
+        let said = Open {
+            hold: Hold::Key {
+                arrow: Arrow {
+                    way,
+                    what: open.what(),
+                    by: 1,
+                },
+                due: None,
+            },
+            parts: open.parts.clone(),
+            done: open.done.take(),
+            refused: open.refused.take(),
+        };
+        // The unlinking of a linked tile is said with it.
+        let words = self.words_of(Self::unlink_edited);
+        self.say_change(said, words);
+    }
+
+    /// What `parts` are called in a step of Undo: "Cutoff", "3 items".
+    pub(super) fn parts_called(&self, parts: &[PanelPart]) -> String {
+        match parts {
+            [one] => {
+                let item = self.session.pane.edit.item(one);
+                item.map_or_else(|| "item".to_string(), |item| item.called().to_string())
+            }
+            several => count(several.len(), "item"),
+        }
+    }
+
+    /// Where `parts` are: "Cutoff, column 3, row 2, 4 of 7".
+    pub(super) fn place_text(&self, parts: &[PanelPart]) -> String {
+        let items = &self.session.pane.edit.items;
+        let mut found = (items.iter().enumerate()).filter(|(_, item)| parts.contains(&item.part));
+        let Some((at, first)) = found.next() else {
+            return String::new();
+        };
+        let rest: Vec<_> = found.map(|(_, item)| item).collect();
+        let (x, y) = rest.iter().fold((first.area.x, first.area.y), |(x, y), item| {
+            (x.min(item.area.x), y.min(item.area.y))
+        });
+        let place = format!("column {}, row {}", x + 1, y + 1);
+        if rest.is_empty() {
+            format!("{}, {place}, {} of {}", first.called(), at + 1, items.len())
+        } else {
+            format!("{}, {place}", count(rest.len() + 1, "item"))
+        }
+    }
+
+    /// How large the one item of `parts` is: "Scope, 12 by 6".
+    pub(super) fn size_text(&self, parts: &[PanelPart]) -> String {
+        let item = parts.first().and_then(|part| self.session.pane.edit.item(part));
+        item.map_or_else(String::new, |item| {
+            format!("{}, {} by {}", item.called(), item.area.w, item.area.h)
+        })
+    }
+
+    /// How large the panel is: "Panel size 12 by 8".
+    pub(super) fn panel_size_text(&self) -> String {
+        let (width, height) = self.session.pane.edit.size;
+        format!("Panel size {width} by {height}")
+    }
+}

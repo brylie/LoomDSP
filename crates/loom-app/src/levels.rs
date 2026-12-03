@@ -34,6 +34,7 @@ impl App {
         if self.session.level == *level {
             return;
         }
+        self.leave_edit();
         self.keeping_row_focus(|app| {
             app.session.level = level.clone();
             app.session.level_key += 1;
@@ -628,30 +629,7 @@ impl App {
             // The assignments onto the parameter that no surface of their
             // source's level reaches any more go with the exposure; one
             // through a surface below stays (rule 4).
-            if let Some((module, param)) = target {
-                let graph = app.session.controller.graph();
-                let hierarchy = &app.session.hierarchy;
-                let name = graph
-                    .node(module)
-                    .and_then(|n| n.descriptor.params.get(param))
-                    .map(|spec| spec.name.to_string());
-                let own_level = hierarchy.level_of(module);
-                let stranded: Vec<loom_core::AssignmentId> = graph
-                    .assignments()
-                    .filter(|(_, a)| a.target == module && a.param == param)
-                    .filter(|(_, a)| {
-                        let source_level = hierarchy.level_of(a.source.module);
-                        source_level != own_level
-                            && name.as_ref().is_none_or(|name| {
-                                hierarchy.surface_for(&source_level, &(module, name.clone())).is_none()
-                            })
-                    })
-                    .map(|(id, _)| id)
-                    .collect();
-                for id in stranded {
-                    let _ = app.session.controller.remove_assignment(id);
-                }
-            }
+            app.drop_stranded(target.as_slice());
             if app.commit() {
                 app.alerts.say(if inside.is_root() {
                     format!("{label} removed from the panel")
@@ -660,6 +638,35 @@ impl App {
                 });
             }
         });
+    }
+
+    /// Removes the assignments onto `targets` that no surface of their
+    /// source's level reaches any more.
+    pub(crate) fn drop_stranded(&mut self, targets: &[(ModuleId, usize)]) {
+        for &(module, param) in targets {
+            let graph = self.session.controller.graph();
+            let hierarchy = &self.session.hierarchy;
+            let name = graph
+                .node(module)
+                .and_then(|n| n.descriptor.params.get(param))
+                .map(|spec| spec.name.to_string());
+            let own_level = hierarchy.level_of(module);
+            let stranded: Vec<loom_core::AssignmentId> = graph
+                .assignments()
+                .filter(|(_, a)| a.target == module && a.param == param)
+                .filter(|(_, a)| {
+                    let source_level = hierarchy.level_of(a.source.module);
+                    source_level != own_level
+                        && name
+                            .as_ref()
+                            .is_none_or(|name| hierarchy.surface_for(&source_level, &(module, name.clone())).is_none())
+                })
+                .map(|(id, _)| id)
+                .collect();
+            for id in stranded {
+                let _ = self.session.controller.remove_assignment(id);
+            }
+        }
     }
 
     /// Renames the sub-patch of tile `tile`, from its inspector, as one undo

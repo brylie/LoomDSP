@@ -4151,6 +4151,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
         if ui.app().inspector_ours() {
             let shown = match ui.app().inspector_model() {
                 Inspector::Several(_) => Some(loom_ui_core::UiId::panel("inspector").with("several")),
+                Inspector::PanelItem(rows) => Some(loom_ui_core::UiId::panel("inspector").with(rows.key.as_str())),
                 Inspector::Port(port) => Some(crate::inspector::ids::panel(port.id)),
                 Inspector::Patch(_) => Some(crate::inspector::ids::patch()),
                 Inspector::Module(m) => Some(crate::inspector::ids::panel(m.id)),

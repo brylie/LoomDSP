@@ -1,0 +1,331 @@
+//! The Arrange menu and the menus of items.
+
+use super::*;
+use crate::pane::{edit::arrange_id, menu::menu_id};
+
+/// What an open menu shows of its items: the name, whether it is on, and its
+/// second line.
+fn shown(ui: &mut Ui) -> Vec<(String, bool, Option<String>)> {
+    let tree = ui.a11y_tree();
+    let menu = tree.node_by_id(&menu_id());
+    let groups = menu.children().into_iter().flat_map(|node| {
+        let inside = node.children();
+        std::iter::once(node).chain(inside)
+    });
+    groups
+        .filter(|node| matches!(node.role(), Role::MenuItem | Role::MenuItemRadio))
+        .map(|node| {
+            let name = node.name().expect("a name").to_string();
+            (name, !node.is_disabled(), node.description().map(str::to_string))
+        })
+        .collect()
+}
+
+/// The names of an open menu's items.
+fn names(ui: &mut Ui) -> Vec<String> {
+    shown(ui).into_iter().map(|(name, ..)| name).collect()
+}
+
+/// Opens the Arrange menu by its button.
+fn arrange(ui: &mut Ui) {
+    click_on(ui, &arrange_id());
+    assert!(ui.app().overlays.pane_menu().is_some());
+}
+
+/// Opens the menu of the item `said` by a right-click.
+fn menu_of(ui: &mut Ui, said: &str) {
+    let at = hold(ui, said);
+    ui.move_to(at);
+    let button = loom_ui_core::PointerButton::Right;
+    for event in [
+        loom_ui_core::PointerEvent::Pressed(button),
+        loom_ui_core::PointerEvent::Released(button),
+    ] {
+        ui.step(&[crate::ui_test::Input::pointer(event)]);
+    }
+    let _ = ui.redraw();
+}
+
+/// Every item of Arrange that does not apply is off, still a stop, and says
+/// why; with a selection that it applies to, it is on.
+#[test]
+fn arrange_says_why_an_item_is_off() {
+    let mut ui = derived();
+    arrange(&mut ui);
+    let items = shown(&mut ui);
+    let of = |items: &[(String, bool, Option<String>)], name: &str| {
+        let item = items.iter().find(|(item, ..)| item == name);
+        let (_, on, why) = item.unwrap_or_else(|| panic!("no {name}")).clone();
+        (on, why.unwrap_or_default())
+    };
+    for (name, why) in [
+        ("Align left", "Select two or more items"),
+        ("Align middle", "Select two or more items"),
+        ("Distribute horizontally", "Select three or more items"),
+        ("Move up", "Select an item"),
+        ("Group", "Select a control"),
+        ("Ungroup", "Select a frame"),
+        ("Reset to automatic layout", "The panel is already automatic."),
+        ("Clear selection", "Nothing is selected"),
+    ] {
+        assert_eq!(of(&items, name), (false, why.to_string()), "{name}");
+    }
+    for (name, says) in [
+        ("Wider", "Makes the panel wider"),
+        ("Narrower", "Makes the panel narrower"),
+        ("Taller", "Makes the panel taller"),
+        ("Shorter", "Makes the panel shorter"),
+        ("Select all", ""),
+    ] {
+        assert_eq!(of(&items, name), (true, says.to_string()), "{name}");
+    }
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    let count = items.len();
+    ui.a11y_action(&arrange_id(), Action::Focus);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    let mut visited = std::collections::BTreeSet::new();
+    for _ in 0..count {
+        visited.insert(focused(&mut ui));
+        tap(&mut ui, Key::Down, Modifiers::NONE);
+    }
+    assert_eq!(visited.len(), count, "each is a stop");
+    // Enter on one that is off does nothing.
+    let before = steps(&ui);
+    tap(&mut ui, Key::Home, Modifiers::NONE);
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(steps(&ui), before);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    let mut ui = arranged();
+    pick(&mut ui, "Filter, frame");
+    arrange(&mut ui);
+    let items = shown(&mut ui);
+    assert_eq!(of(&items, "Group"), (false, "A frame cannot hold a frame".to_string()));
+    assert_eq!(of(&items, "Ungroup"), (true, String::new()));
+    assert!(of(&items, "Wider").0);
+    let (on, says) = of(&items, "Reset to automatic layout");
+    assert!(on);
+    assert_eq!(
+        says,
+        "Removes frames, labels, captions, chosen widgets, and controller slots"
+    );
+}
+
+/// Each item of the menus shows its key, where it has one.
+#[test]
+fn items_show_their_keys() {
+    let mut ui = arranged();
+    pick(&mut ui, "Gate, button");
+    arrange(&mut ui);
+    let all = if cfg!(target_os = "macos") { "Cmd+A" } else { "Ctrl+A" };
+    let wider = if cfg!(target_os = "macos") {
+        "Option+Right"
+    } else {
+        "Alt+Right"
+    };
+    let items = ui.app().menu_model().expect("a menu").items;
+    let key = |label: &str| {
+        let item = items.iter().find(|item| item.label == label);
+        item.unwrap_or_else(|| panic!("no {label}")).key.clone()
+    };
+    assert_eq!(key("Move left").as_deref(), Some("Left"));
+    assert_eq!(key("Wider").as_deref(), Some(wider));
+    assert_eq!(key("Select all").as_deref(), Some(all));
+    assert_eq!(key("Clear selection").as_deref(), Some("Escape"));
+    assert_eq!(key("Group"), None);
+    let shown = ui.shown_texts(loom_ui::Layer::Overlays);
+    assert!(shown.iter().any(|(text, _)| text == wider), "{shown:?}");
+}
+
+/// The commands of Arrange are one step each, and say what they did.
+#[test]
+fn the_commands_of_arrange() {
+    let mut ui = arranged();
+    pick(&mut ui, "Gate, button");
+    add(&mut ui, "Voice one, label");
+    let before = steps(&ui);
+    arrange(&mut ui);
+    ui.click_text("Align top");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "2 items, column 13, row 1");
+    assert_eq!((steps(&ui), step_name(&ui)), (before + 1, "align".to_string()));
+    assert_eq!(area(&ui, "Voice one, label").1, 0);
+    arrange(&mut ui);
+    ui.click_text("Move down");
+    let _ = ui.redraw();
+    assert_eq!(area(&ui, "Gate, button").1, 1);
+    assert_eq!(step_name(&ui), "move 2 items");
+    arrange(&mut ui);
+    ui.click_text("Select all");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "6 items selected");
+    arrange(&mut ui);
+    ui.click_text("Clear selection");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Nothing selected");
+    let now = steps(&ui);
+    arrange(&mut ui);
+    ui.click_text("Reset to automatic layout");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "The panel is automatic.");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (now + 1, "reset panel layout".to_string())
+    );
+    assert_eq!(said(&ui).len(), 4, "the frame and the label are gone");
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(said(&ui).len(), 6, "in one step");
+}
+
+/// Distribute needs three items, and one command is one step.
+#[test]
+fn distribute_is_one_step() {
+    let mut ui = arranged();
+    for name in ["Gate, button", "Wave, scope", "Voice one, label"] {
+        add(&mut ui, name);
+    }
+    let before = steps(&ui);
+    arrange(&mut ui);
+    ui.click_text("Distribute vertically");
+    let _ = ui.redraw();
+    assert!(steps(&ui) <= before + 1);
+    assert!(!status(&ui).is_empty());
+}
+
+/// The menu of an item by a right-click, by its keys, and by a screen
+/// reader's ShowContextMenu leaves the selection as it is, and has what the
+/// item can do.
+#[test]
+fn the_menu_of_each_kind_of_item() {
+    let mut ui = arranged();
+    pick(&mut ui, "Cutoff, knob");
+    for (name, has) in [
+        ("Gate, button", vec!["Add to selection", "Button", "Toggle", "Unexpose"]),
+        ("Voice one, label", vec!["Add to selection", "Edit text…", "Delete"]),
+        ("Filter, frame", vec!["Add to selection", "Rename…", "Ungroup"]),
+    ] {
+        menu_of(&mut ui, name);
+        let got = names(&mut ui);
+        if name.ends_with("button") {
+            assert_eq!(got.first().map(String::as_str), Some("Add to selection"));
+            assert_eq!(got.last().map(String::as_str), Some("Unexpose"));
+        } else {
+            assert_eq!(got, has, "{name}");
+        }
+        assert_eq!(selected(&ui), ["Cutoff, knob"], "{name}: the selection stays");
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        let id = id_of(&ui, name);
+        ui.a11y_action(&id, Action::ShowContextMenu);
+        assert_eq!(names(&mut ui), got, "{name}: by a screen reader");
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        ui.a11y_action(&id, Action::Focus);
+        tap(&mut ui, Key::F10, Modifiers::SHIFT);
+        assert_eq!(names(&mut ui), got, "{name}: by its keys");
+        assert_eq!(focused(&mut ui), "Add to selection");
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        assert_eq!(focused(&mut ui), name);
+    }
+}
+
+/// A command of an item's menu selects the item alone first, unless it is in
+/// a selection of several. Add to selection adds it.
+#[test]
+fn an_items_menu_acts_on_its_item() {
+    let mut ui = arranged();
+    pick(&mut ui, "Cutoff, knob");
+    menu_of(&mut ui, "Gate, button");
+    ui.click_text("Add to selection");
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), ["Cutoff, knob", "Gate, button"]);
+    assert_eq!(status(&ui), "2 items selected");
+    // In a selection of several, the menu is for all of them.
+    menu_of(&mut ui, "Gate, button");
+    assert_eq!(names(&mut ui), ["Remove from selection", "Group", "Delete"]);
+    ui.click_text("Delete");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "2 controls removed from the panel");
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    pick(&mut ui, "Cutoff, knob");
+    add(&mut ui, "Filter, frame");
+    menu_of(&mut ui, "Filter, frame");
+    let group = shown(&mut ui).into_iter().find(|(name, ..)| name == "Group");
+    assert_eq!(
+        group,
+        Some((
+            "Group".to_string(),
+            false,
+            Some("A frame cannot hold a frame".to_string())
+        ))
+    );
+    ui.click_text("Remove from selection");
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), ["Cutoff, knob"]);
+    // One that is not selected, alone.
+    menu_of(&mut ui, "Gate, button");
+    ui.click_text("Unexpose");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "1 control removed from the panel");
+    assert!(said(&ui).contains(&"Cutoff, knob".to_string()));
+    assert!(!said(&ui).contains(&"Gate, button".to_string()));
+}
+
+/// Show as is a group of radio items with the chosen one marked. Another
+/// kind is one step, says so, and the widget keeps its corner.
+#[test]
+fn show_as_is_a_group_of_radios() {
+    let mut ui = arranged();
+    menu_of(&mut ui, "Cutoff, knob");
+    let tree = ui.a11y_tree();
+    let group = tree.node_by_id(&menu_id().with("show-as"));
+    assert_eq!((group.role(), group.name()), (Role::Group, Some("Show as")));
+    let radios: Vec<_> = group
+        .children()
+        .into_iter()
+        .filter(|node| node.role() == Role::MenuItemRadio)
+        .map(|node| (node.name().expect("a name").to_string(), node.toggled()))
+        .collect();
+    let (on, off) = (Some(Toggled::True), Some(Toggled::False));
+    assert_eq!(
+        radios,
+        [
+            ("Knob".to_string(), on),
+            ("Fader".to_string(), off),
+            ("Horizontal fader".to_string(), off),
+            ("Number".to_string(), off),
+        ]
+    );
+    let before = steps(&ui);
+    ui.click_text("Number");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Cutoff, number");
+    assert_eq!(
+        (steps(&ui), step_name(&ui)),
+        (before + 1, "show Cutoff as number".to_string())
+    );
+    let now = area(&ui, "Cutoff, number");
+    assert_eq!((now.0, now.1), (0, 2), "Resonance leaves no room at its corner");
+    menu_of(&mut ui, "Resonance, knob");
+    ui.click_text("Fader");
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Resonance, fader");
+    let now = area(&ui, "Resonance, fader");
+    assert_eq!((now.0, now.1), (5, 2), "at its corner");
+    // A momentary button can be nothing else: it has no group.
+    menu_of(&mut ui, "Gate, button");
+    assert_eq!(names(&mut ui), ["Add to selection", "Unexpose"]);
+}
+
+/// A menu whose item goes closes, and so does one whose panel does.
+#[test]
+fn a_menu_closes_with_its_item() {
+    let mut ui = arranged();
+    menu_of(&mut ui, "Gate, button");
+    ui.app_mut().unexpose(loom_patch::FRONT_PANEL.0, 2);
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.pane_menu().is_none());
+    arrange(&mut ui);
+    ui.send(Message::PanelEdit(super::super::Message::Toggle));
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.pane_menu().is_none());
+}
