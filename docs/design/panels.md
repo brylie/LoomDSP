@@ -944,7 +944,7 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 - [x] A display on a surface has a node with its name and value, and Tab passes it (`a_screen_reader_reads_a_surfaces_displays`, `tab_passes_a_surfaces_displays`).
 - [x] A module's inspector lists its displays, and the keyboard exposes one from its row and takes it off again (`a_display_is_exposed_from_its_row`).
 - [x] A stack shows copy 0 of a display, and a display shows through two levels (`a_display_shows_through_levels_and_stacks`).
-- [x] A light, meter, and trace on a slot's tile stay live after a swap and its Undo (`crates/loom-app/src/slots/tests/displays.rs`, `in_a_window_the_slots_light_follows_a_swap`).
+- [x] A light, meter, and trace on a slot's tile stay live after a swap and its Undo (`crates/loom-app/src/slots/tests/displays.rs`, `a_swap_keeps_the_slots_displays_live`, `in_a_window_the_slots_light_follows_a_swap`).
 - [x] A surface with many widgets keeps them inside the tile (`a_surface_of_many_widgets_wraps_wider`).
 - [ ] A curve exposed from inside a sub-patch shows on its surface. A point dragged on the surface curve moves on the inner curve, and one undo step reverts it (`Ui` harness, [#281](https://github.com/brylie/LoomDSP/issues/281)).
 

@@ -626,6 +626,11 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     let id = ids::expose(&row.ui, false);
     assert!(ui.runtime().focus_stops().contains(&id), "the keys reach it");
     let reason = loom_patch::hierarchy::DISPLAY_IN_SLOT;
+    assert_eq!(
+        row.exposure.as_ref().and_then(|exposure| exposure.off),
+        Some(reason),
+        "the words its hover text shows"
+    );
     let name = format!("Expose on Kit. {reason}");
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);

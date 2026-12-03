@@ -636,8 +636,9 @@ fn an_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
     assert!(node.is_disabled());
     assert!(node.supports_action(accesskit::Action::Focus));
     assert!(!node.supports_action(accesskit::Action::Click));
-    // A pointer's press and release on either picks nothing.
-    for name in ["none", "save"] {
+    // A pointer's press and release on either picks nothing. On the one that
+    // is on, it does, so the test can tell.
+    for (name, clicks) in [("none", 1), ("save", 1), ("on", 2)] {
         let bounds = harness.runtime().bounds(&id("menu", name)).expect("its place");
         let point = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
         for pointer in [
@@ -649,11 +650,7 @@ fn an_item_focusable_while_off_is_a_stop_that_clicks_nothing() {
                 pointer: Some(point),
             });
         }
-        assert_eq!(
-            harness.app().clicks,
-            [id("menu", "on")],
-            "the click on {name} picked nothing"
-        );
+        assert_eq!(harness.app().clicks.len(), clicks, "the click on {name}");
     }
 }
 
