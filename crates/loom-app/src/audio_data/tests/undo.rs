@@ -437,7 +437,7 @@ fn undo_brings_a_module_back_when_a_file_took_the_room() {
     let _ = app.send(AppMessage::Tick);
     assert_eq!(
         app.alerts.status(),
-        "Undo: delete Test Data. Audio not loaded for \"Test Data 6\": Song.audio/a-6-audio.1.wav \
+        "Undo: delete Test Data. Audio not loaded for \"Test Data 6\": Song.audio/a-6-audio.1.flac \
          (the patch would hold more than 30 minutes of audio)"
     );
     assert_eq!(buffer(&app, other, 0), Some(Arc::clone(&held)));

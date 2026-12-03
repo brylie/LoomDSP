@@ -155,7 +155,7 @@ A step that loads audio, or deletes, adds, or swaps a module with audio, holds t
 A step can leave more audio than a [patch may hold](module-data.md#limits), and more than it holds now, when other audio took the room since. Then Undo and Redo bring back everything but the audio that does not fit.
 
 - **What comes back.** The audio that the step brings back is taken in order, the modules that are there first and then the ones that return, each by their number. Audio that does not fit is left out, and later audio that fits still comes back.
-- **Audio that a file holds is not lost.** The module keeps the file's name, and the audio loads when there is room. The status bar says `Undo: delete Wavetable. Audio not loaded for "Wavetable": Song.audio/a-6-table.1.wav (the patch would hold more than 30 minutes of audio)`.
+- **Audio that a file holds is not lost.** The module keeps the file's name, and the audio loads when there is room. The status bar says `Undo: delete Wavetable. Audio not loaded for "Wavetable": Song.audio/a-6-table.1.flac (the patch would hold more than 30 minutes of audio)`.
 - **Audio that no file holds is left out, and the app says so:** `Undo: delete Wavetable, without its audio (the patch would hold more than 30 minutes of audio)`, or `without some of its audio` when the rest comes back. A module that returns has no audio, and a module that is there keeps what it has. The patch then counts as changed, whatever its place in the history. A save does not write the audio, and it is lost when the app quits.
 - **The step keeps the audio,** within the [memory limit](#memory). *Why:* the player can undo or redo again after making room, and gets it back.
 

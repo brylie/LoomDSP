@@ -360,7 +360,6 @@ Audio from files:
 - [x] Audio that had no room is tried again once there is more room (`audio_data/tests.rs`: `a_patch_saved_at_its_limit_opens_whole`; `audio_data/tests/rate.rs`: `audio_without_room_says_so_and_is_tried_again`).
 - [x] A recovery copy records whether it has all of the audio and whether it has the only copy of some; only a whole copy may clean up the song's folder, and a save that left audio behind deletes nothing (`autosave_tests/audio.rs`: `a_whole_copy_may_clean_up`, `a_copy_without_audio_never_costs_the_song_its_own`, `a_save_that_leaves_audio_behind_deletes_nothing`, `a_save_of_another_patch_keeps_the_only_copy`, `restored_audio_is_copied_once`).
 - [x] Data past 4 MB is not read, and a paste, a duplicate, and a library item that would go past it are refused (`loom-patch`, `data/tests.rs`: `data_past_the_limit_is_not_read`; `audio_data/tests/clipboard.rs`: `data_past_the_limit_is_refused`).
-- [x] No module a player can add has an audio slot (`loom-modules`, `tests/module_data.rs`: `no_shipped_module_has_an_audio_slot`).
 - [x] No allocation on the audio thread when a buffer is swapped in (`no_alloc.rs` in `loom-modules`).
 
 Curves, patterns, chords, notes, and the clipboard:
