@@ -104,7 +104,8 @@ fn the_nested_example_round_trips_through_unflatten() {
 }
 
 /// A flat patch saves exactly as `Patch::from_graph_with` saved it: the
-/// hierarchy changes nothing for a patch with no sub-patch.
+/// hierarchy changes nothing for a patch with no sub-patch. The front panel
+/// is the hierarchy's own, and saves as it was read.
 #[test]
 fn every_flat_example_unflattens_as_from_graph_with_does() {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/patches");
@@ -133,6 +134,8 @@ fn every_flat_example_unflattens_as_from_graph_with_does() {
             layout(id.0)
         });
         expected.metadata = file.metadata.clone();
+        expected.exposed = file.exposed.clone();
+        expected.panel = file.panel.clone();
         let mut saved = hierarchy.unflatten(controller.graph(), layout);
         saved.metadata = file.metadata.clone();
         assert_eq!(text(&saved), text(&expected), "{}", path.display());

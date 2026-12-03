@@ -1231,6 +1231,24 @@ impl Ui {
         self.view(View::Pane)
     }
 
+    /// The text the Panel pane's controls draw, in the order painted.
+    #[cfg(test)]
+    pub(crate) fn pane_text(&mut self) -> Vec<String> {
+        use loom_ui::paint::testing::{Painted, Recorder};
+        let bounds = self.pane().expect("the Panel pane is open").bounds;
+        let element = self.runtime().custom::<CanvasElement>(&View::Pane.id());
+        let element = element.expect("the pane has its state");
+        let mut recorder = Recorder::default();
+        element
+            .input()
+            .paint(&self.app().view_model(View::Pane), bounds, &mut recorder);
+        let texts = recorder.painted.into_iter().filter_map(|painted| match painted {
+            Painted::Text { text, .. } | Painted::Spans { text, .. } => Some(text),
+            _ => None,
+        });
+        texts.collect()
+    }
+
     /// Where a view of the patch is, and its camera.
     fn view(&mut self, view: View) -> Option<CanvasView> {
         self.lay_out_panels();

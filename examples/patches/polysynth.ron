@@ -18,13 +18,19 @@
 // `loom render --note 60 --note 64` plays its notes one after another, not
 // together.
 //
+// The front panel has the 6 knobs a player reaches for: Detune, Cutoff,
+// Resonance, LFO rate, LFO depth, and Release. Press Panel in the toolbar at
+// the top level to show it.
+//
 // What to turn:
 // - Voice Spread detunes each voice by its own small amount: Random mode,
 //   default seed, amount 0.0003 in pitch units (0.1 per octave), so about
-//   +/-3.6 cents. Its knob is on the -0.01 to 0.01 range.
+//   +/-3.6 cents. Its knob is on the -0.01 to 0.01 range. The panel's Detune
+//   is on 0 to 0.003 and reads as a percent of that: 10%.
 // - The LFO sweeps the filter at 0.25 Hz, one slow wave every 4 seconds.
 //   Multiply sets the depth: gain 0.05 turns the LFO's -1 to 1 into
-//   +/-0.5 octave on the SVF's cutoff input.
+//   +/-0.5 octave on the SVF's cutoff input. The panel's LFO depth is on
+//   0 to 0.1, so it reads 50%.
 // - The SVF's cutoff is 1,200 Hz, so the sweep runs from about 850 to
 //   1,700 Hz. Resonance is 0.4.
 // - The Envelope is slow, for a pad: attack 0.25 s, decay 0.6 s, sustain
@@ -98,4 +104,28 @@ Patch(
         PatchCable(from: (9, "out"), to: (10, "in")),
         PatchCable(from: (10, "out"), to: (11, "in")),
     ],
+    // The front panel: 6 knobs in one row.
+    exposed: [
+        Exposed(name: "Detune", module: 2, param: "amount", range: Some((0.0, 0.003))),
+        Exposed(name: "Cutoff", module: 7, param: "cutoff"),
+        Exposed(name: "Resonance", module: 7, param: "resonance"),
+        Exposed(name: "LFO rate", module: 5, param: "rate"),
+        Exposed(name: "LFO depth", module: 6, param: "gain", range: Some((0.0, 0.1))),
+        Exposed(name: "Release", module: 8, param: "release"),
+    ],
+    panel: Some(Panel(
+        size: (29, 6),
+        widgets: [
+            Widget(kind: Knob, at: (1, 2), bind: "Detune"),
+            Widget(kind: Knob, at: (6, 2), bind: "Cutoff"),
+            Widget(kind: Knob, at: (10, 2), bind: "Resonance"),
+            Widget(kind: Knob, at: (16, 2), bind: "LFO rate"),
+            Widget(kind: Knob, at: (20, 2), bind: "LFO depth"),
+            Widget(kind: Knob, at: (25, 2), bind: "Release"),
+        ],
+        frames: [
+            Frame(at: (5, 0), size: (9, 6), title: Some("Filter")),
+            Frame(at: (15, 0), size: (9, 6), title: Some("Sweep")),
+        ],
+    )),
 )

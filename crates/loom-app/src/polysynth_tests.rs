@@ -8,7 +8,9 @@ use crate::a11y::tree::tile_id;
 use crate::inspector::ids::{Kind, row};
 use crate::ui_test::{A11yNode, A11yTree, Ui};
 use accesskit::{Action, Role};
-use loom_core::ModuleId;
+use loom_core::{ModuleId, ModuleNames};
+use loom_patch::FRONT_PANEL;
+use loom_ui_core::{Key, Modifiers};
 
 /// Voice Spread's module ID in `polysynth.ron`.
 const SPREAD: u32 = 2;
@@ -323,4 +325,128 @@ fn midi_notes_mode_reads_its_checked_choice() {
     ui.redraw();
     let tree = ui.a11y_tree();
     assert_eq!(checked(tile_control(&tree, note.0, "Mode")), "Legato");
+}
+
+/// The front panel's knobs, in order: the name, the module and parameter it
+/// turns, and what it reads as the patch opens.
+const KNOBS: [(&str, u32, &str, &str); 6] = [
+    ("Detune", SPREAD, "amount", "10%"),
+    ("Cutoff", 7, "cutoff", "1.2 kHz"),
+    ("Resonance", 7, "resonance", "0.400"),
+    ("LFO rate", 5, "rate", "0.25 Hz"),
+    ("LFO depth", 6, "gain", "50%"),
+    ("Release", 8, "release", "1.20 s"),
+];
+
+/// The value of `param` of module `id`.
+fn value(ui: &Ui, id: u32, param: &str) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(id))
+        .expect("the module");
+    node.params[node.parameter_index(param).expect("the parameter")]
+}
+
+/// `polysynth.ron` in a window, with the Panel pane open.
+fn panel() -> Ui {
+    let mut ui = Ui::open("polysynth.ron");
+    let _ = ui.redraw();
+    ui.send(crate::Message::TogglePane);
+    let _ = ui.redraw();
+    ui
+}
+
+/// The polysynth opens with nothing to put right, and its front panel shows
+/// the 6 knobs in one row, each with its value, in the order Tab visits them
+/// (#795).
+#[test]
+fn the_polysynth_has_a_front_panel_of_six_knobs() {
+    let mut ui = panel();
+    assert!(ui.app().alerts.kept().is_empty(), "no repair");
+    assert_eq!(ui.app().ui_snapshot().status, "Panel, 6 items");
+    let shown = ui.app().ui_snapshot().pane.expect("the pane");
+    let knobs: Vec<_> = shown
+        .tile
+        .widgets
+        .iter()
+        .map(|w| (w.label.as_str(), w.text.as_str()))
+        .collect();
+    assert_eq!(knobs, KNOBS.map(|(name, _, _, text)| (name, text)));
+    let rows: Vec<f32> = KNOBS.iter().map(|(name, ..)| ui.pane_control(name).y).collect();
+    assert!(rows.iter().all(|y| *y == rows[0]), "one row: {rows:?}");
+    let mut visited = Vec::new();
+    ui.send(crate::Message::EnterPane { back: false });
+    for _ in KNOBS {
+        let _ = ui.redraw();
+        visited.push(ui.a11y_tree().focused().name().unwrap_or_default().to_string());
+        let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    }
+    assert_eq!(visited, KNOBS.map(|(name, ..)| name));
+}
+
+/// Each knob on the front panel turns its module's parameter, by a drag and
+/// by a screen reader's step.
+#[test]
+fn each_front_panel_knob_turns_its_parameter() {
+    let mut ui = panel();
+    for (name, module, param, _) in KNOBS {
+        let before = value(&ui, module, param);
+        let at = ui.pane_control(name);
+        ui.drag(at, loom_ui_core::Point::new(at.x, at.y - 10.0), 4);
+        let turned = value(&ui, module, param);
+        assert!(turned > before, "{name}: a drag up raises it");
+        let snapshot = ui.app().ui_snapshot();
+        let widget = KNOBS.iter().position(|knob| knob.0 == name).expect("listed");
+        let id = ui
+            .app()
+            .a11y_widget_ids(&snapshot)
+            .get(FRONT_PANEL.0, widget)
+            .expect("a UI ID")
+            .clone();
+        ui.a11y_action(&id, Action::Decrement);
+        assert!(value(&ui, module, param) < turned, "{name}: a step down lowers it");
+    }
+}
+
+/// The labels on the front panel are drawn whole, frame titles too, and a
+/// screen reader meets the frames as groups around their knobs.
+#[test]
+fn the_front_panels_labels_read_well() {
+    let mut ui = panel();
+    let texts = ui.pane_text();
+    for label in KNOBS.map(|(name, ..)| name).into_iter().chain(["Filter", "Sweep"]) {
+        assert!(texts.iter().any(|text| text == label), "`{label}` is whole: {texts:?}");
+    }
+    let tree = ui.a11y_tree();
+    let panel = tree.node_by_id(&crate::pane::controls_id());
+    for (frame, knobs) in [
+        ("Filter", ["Cutoff", "Resonance"]),
+        ("Sweep", ["LFO rate", "LFO depth"]),
+    ] {
+        let group = panel.node(frame);
+        assert_eq!(group.role(), Role::Group);
+        let inside: Vec<_> = group
+            .children()
+            .iter()
+            .filter_map(|node| node.name().map(str::to_string))
+            .collect();
+        assert_eq!(inside, knobs, "{frame}");
+    }
+    let detune = panel.node("Detune");
+    assert_eq!((detune.role(), detune.description()), (Role::Slider, Some("10%")));
+}
+
+/// The front panel's text in the file is what the app saves: opening and
+/// saving changes nothing in it.
+#[test]
+fn the_front_panel_is_saved_as_it_was_read() {
+    let ui = Ui::open("polysynth.ron");
+    let file = std::fs::read_to_string(crate::ui_test::example_path("polysynth.ron")).expect("the example");
+    let read = loom_patch::Patch::from_ron(&file).expect("the example reads");
+    let saved = ui.app().current_patch();
+    assert_eq!(saved.exposed, read.exposed);
+    assert_eq!(saved.panel, read.panel);
 }
