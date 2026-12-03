@@ -39,7 +39,7 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-CLOCK-01 | Transport | The patch's one transport: run, reset, and tempo on its panel; bar phase, beat phase, play gate, and bar and beat triggers as outputs. | | M1 | FR-LIB-27 | Built (`loom.clock.transport`) |
-| MT-CLOCK-02 | Clock | A phase, trigger, and gate at musical rates. Later: several outputs, each with its own division, multiplication, and swing. | Timebase | M1 | FR-LIB-27 | Built in part (`loom.clock.clock`; several outputs, each with its own division, multiplication, and swing, to come) |
+| MT-CLOCK-02 | Clock | A phase, trigger, and gate at musical rates. Later: several outputs, each with its own division, multiplication, and swing. | Timebase | M1 to M3 | FR-LIB-27 | Built in part (`loom.clock.clock`; several outputs, each with its own division, multiplication, and swing, to come) |
 | MT-CLOCK-03 | Clock divide | Fires on every Nth incoming trigger, with an offset. | | M1 | FR-LIB-27 | Built (`loom.logic.divide`) |
 | MT-CLOCK-04 | Quantise to clock | Holds a trigger until the next clock pulse or bar line, so launches land on time. | | M3 | New | Planned |
 | MT-CLOCK-05 | Start and reset hub | Sends one start, stop, and reset to many modules, with an optional delay after a patch loads. | | M3 | New | Planned |
@@ -59,7 +59,7 @@ Timing is phase-driven: a ramp from 0 to 1 sets where in a cycle a module is ([P
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-SRC-01 | Oscillator | A band-limited periodic wave with pitch, phase, and frequency modulation inputs, hard sync, and a sub output. The shape comes from the shape source trait. Can be read by an external phase, so it also works as a lookup table. | Shape source, Timebase, Retrigger, Quality | M1 | FR-LIB-02 | Built in part (`loom.osc.sine`, `loom.osc.saw`, `loom.osc.pulse`, `loom.osc.triangle`: pitch and phase inputs, tune and octave, [oscillators](../design/oscillators.md); frequency modulation, hard sync, the sub output, and wavetable and drawn-curve shapes to come) |
+| MT-SRC-01 | Oscillator | A band-limited periodic wave with pitch, phase, and frequency modulation inputs, hard sync, and a sub output. The shape comes from the shape source trait. Can be read by an external phase, so it also works as a lookup table. | Shape source, Timebase, Retrigger, Quality | M1 to M3 | FR-LIB-02 | Built in part (`loom.osc.sine`, `loom.osc.saw`, `loom.osc.pulse`, `loom.osc.triangle`: pitch and phase inputs, tune and octave, [oscillators](../design/oscillators.md); frequency modulation, hard sync, the sub output, and wavetable and drawn-curve shapes to come) |
 | MT-SRC-02 | Noise | White, pink, and other noise colours. Proposed: random impulses at a set density, alone or in clusters, or from a crowd of units that each fire once, so the impulses thin out. | Seed | M1 | FR-LIB-02 | Built (`loom.osc.noise`: white, pink, and brown); impulses are proposed, not built |
 | MT-SRC-03 | Additive oscillator | Builds a tone from many sine partials, with level control per partial and per group. | Quality | M3 | New | Planned |
 | MT-SRC-04 | Chaotic source | Signals from chaotic systems, such as iterated maps, attractors, and stochastic waveforms, at audio rate as sound sources. The slow modulators MT-MOD-06 (Attractor) and MT-MOD-11 (Iterated map) may share their algorithms. | Seed | M3 | New | Planned |
@@ -94,7 +94,7 @@ Sampling is built from small parts, so one set of primitives covers one-shot pla
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-FILTER-01 | State variable filter | A resonant filter with low-pass, high-pass, band-pass, and notch outputs at once. | Character | M1 | FR-LIB-03 | Built (`loom.filter.svf`: low-pass, band-pass, high-pass, and notch outputs) |
-| MT-FILTER-02 | Ladder low-pass | A resonant low-pass built from up to four stages, with a selectable slope and saturation in its feedback path. | Character, Quality | M1 | FR-LIB-03 | Built in part (`loom.filter.ladder`, [M1 modules](../design/p1-modules.md#ladder-low-pass-loomfilterladder); Quality selector waits for TR-06) |
+| MT-FILTER-02 | Ladder low-pass | A resonant low-pass built from up to four stages, with a selectable slope and saturation in its feedback path. | Character, Quality | M1 to M3 | FR-LIB-03 | Built in part (`loom.filter.ladder`, [M1 modules](../design/p1-modules.md#ladder-low-pass-loomfilterladder); Quality selector waits for TR-06) |
 | MT-FILTER-03 | One-pole filter | First-order low-pass and high-pass, for smoothing and gentle tone control. | | M1 | FR-LIB-03 | Built (`loom.filter.onepole`) |
 | MT-FILTER-04 | Slope filter | Low-pass, high-pass, or all-pass with a selectable steepness. Proposed: blending its stages to give further response shapes. | | M3 | FR-LIB-03 | Planned |
 | MT-FILTER-05 | Comb filter | A tuned delay with feedback that boosts or cuts a harmonic series. | | M3 | FR-LIB-15 | Planned |
@@ -123,10 +123,10 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 |---|---|---|---|---|---|---|
 | MT-LEVEL-01 | Constant | Outputs a fixed value in a chosen unit: a plain number, decibels (as a level), or pitch. Built as one module per unit. Proposed: the sample rate as a value, for patches that work out their own coefficients. | Smoothing | M1 | FR-LIB-05 | Built (`loom.math.constant`: a plain number; `loom.level.constant`: decibels; `loom.pitch.constant`: semitones; see [M1 modules](../design/p1-modules.md#constant-family-mt-level-01)). Ratio is withdrawn from this entry; the sample rate value is proposed, not built |
 | MT-LEVEL-02 | Amplifier | Scales a signal by a control signal, with linear or exponential response. | | M1 | FR-LIB-05 | Built (`loom.level.amp`) |
-| MT-LEVEL-03 | Scale | Multiplies by a factor from -1 to +1 (so it can invert) and adds an offset, or maps one range onto another, including bipolar to unipolar and back. | | M1 | FR-LIB-05 | Built in part (`loom.level.scale`; mapping one range onto another to come) |
+| MT-LEVEL-03 | Scale | Multiplies by a factor from -1 to +1 (so it can invert) and adds an offset, or maps one range onto another, including bipolar to unipolar and back. | | M1 to M3 | FR-LIB-05 | Built in part (`loom.level.scale`; mapping one range onto another to come) |
 | MT-LEVEL-04 | Slew | Limits how fast a signal can rise or fall, with separate times for each direction. | | M1 | FR-LIB-04 | Built (`loom.level.slew`) |
 | MT-LEVEL-05 | Clamp | Keeps a signal between a lower and an upper limit. | | M1 | FR-LIB-05 | Built (`loom.level.clamp`) |
-| MT-MIX-01 | Mixer | Sums several inputs, with level, pan, and mute per channel. At unity gain it is a quick merge. M1 builds level and mute. Pan comes later, with stereo signals. | | M1 | FR-LIB-05 | Built in part (`loom.mix.mixer`; pan per channel to come) |
+| MT-MIX-01 | Mixer | Sums several inputs, with level, pan, and mute per channel. At unity gain it is a quick merge. M1 builds level and mute. Pan comes later, with stereo signals. | | M1 to M3 | FR-LIB-05 | Built in part (`loom.mix.mixer`; pan per channel to come) |
 | MT-MIX-02 | Crossfade | Blends two signals by a control, with an equal-power or linear law. | | M1 | FR-LIB-05 | Built (`loom.mix.crossfade`) |
 | MT-MIX-03 | Stereo tool | Pans, sets width, converts between left/right and mid/side, and splits or joins channels. M1 builds join and split. Pan, width, and mid/side come later. | | M1 to M3 | FR-SIG-07 | Built in part (`loom.mix.join`, `loom.mix.split`, [stereo](../design/stereo.md); pan, width, and mid/side to come) |
 | MT-MIX-04 | Channel mixer (abstraction) | A mixer whose channels each have tone controls, a pan, and sends to shared effects, with a master section. | | M3 | New | Idea |
@@ -149,12 +149,12 @@ Modulation assignments already scale and offset any parameter (ADR-0014), so the
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
-| MT-ENV-01 | Envelope | Shapes a level from a gate or trigger: AD, AR, ADSR, and ADSR with delay and hold, with curve control and an optional loop. The character trait gives plucked and slow, lagging responses. | Timebase, Character | M1 | FR-LIB-04 | Built in part (`loom.env.envelope`: ADSR and AD modes with curve, [M1 modules](../design/p1-modules.md#envelope-ad-mode-mt-env-01); AR, ADSR with delay and hold, loop, and the character trait to come) |
+| MT-ENV-01 | Envelope | Shapes a level from a gate or trigger: AD, AR, AHD, ADSR, and ADSR with delay and hold, with curve control and an optional loop. The character trait gives plucked and slow, lagging responses. | Timebase, Character | M1 to M3 | FR-LIB-04 | Built in part (`loom.env.envelope`: ADSR and AD modes with curve, [M1 modules](../design/p1-modules.md#envelope-ad-mode-mt-env-01); AR, AHD, ADSR with delay and hold, loop, and the character trait to come) |
 | MT-ENV-02 | Segment envelope | An envelope drawn as any number of points, with a hold point or a loop between two points. Uses the shared curve data. | Timebase, Retrigger | M3 | FR-LIB-12 | Planned |
 | MT-ENV-03 | Function generator | A rise and a fall that can be triggered once, looped, or used to slew an input. | Timebase | M3 | New | Planned |
 | MT-ENV-04 | Envelope follower | Outputs the loudness of an audio signal as a control signal. | Sidechain | M3 | FR-LIB-12 | Planned |
 | MT-ENV-05 | Slope detector | Outputs whether a signal is rising, falling, or still. Proposed: also output the size of the change as a value, because patches made of small building blocks need it. | | M3 | New | Planned |
-| MT-MOD-01 | LFO | A slow periodic signal, free or synced, with extra outputs at fixed phase offsets. The shape comes from the shape source trait. Proposed: a fade-in, a one-shot mode, and a random shape. | Shape source, Timebase, Retrigger, Spread | M1 | FR-LIB-04 | Built in part (`loom.mod.lfo`; wavetable and drawn-curve shapes, retrigger, spread, and more outputs at fixed phase offsets to come); the proposed parts are not built |
+| MT-MOD-01 | LFO | A slow periodic signal, free or synced, with extra outputs at fixed phase offsets. The shape comes from the shape source trait. Proposed: a fade-in, a one-shot mode, and a random shape. | Shape source, Timebase, Retrigger, Spread | M1 to M3 | FR-LIB-04 | Built in part (`loom.mod.lfo`; wavetable and drawn-curve shapes, retrigger, spread, and more outputs at fixed phase offsets to come); the proposed parts are not built |
 | MT-MOD-02 | Curve reader | Reads the shared curve data in one of three ways: by phase (it repeats), by time over seconds or bars (it runs once), or by value (it maps an input to an output). This one type covers drawn LFOs, section curves, velocity curves, and keytracking curves. Several lanes, each its own output; read by phase, it follows the bar when its phase input is unpatched, so a span phase gives curves many bars long. Edited in a docked editor below the canvas ([module faces](../design/module-faces.md#the-curve-modules-docked-editor)). Working name: Curve. Proposed: a seeded variation that changes the curve a little on each pass, and one-knob bend and S-curve presets for shaping a value such as velocity. | Timebase, Retrigger | M3 | FR-LIB-12, FR-LIB-16 | Planned |
 | MT-MOD-03 | Note values | Turns note information into control signals: keytracking, note count, and one gate per pitch class. | | M3 | FR-LIB-12 | Planned |
 | MT-MOD-04 | Vibrato (abstraction) | An LFO with a delay and a fade-in, scaled by mod wheel or pressure. | | M3 | FR-LIB-12 | Planned |
@@ -188,9 +188,9 @@ All random modules take a seed, so a patch sounds the same each time it loads (N
 | MT-MATH-02 | Function | Applies one chosen function: power, root, exponential, logarithm, rounding, absolute value and sign, minimum, maximum, mean, or trigonometry. The tile shows the symbol. | | M3 | New | Planned |
 | MT-MATH-03 | Convert | Converts between units: linear and decibels, frequency and pitch. Proposed: between a pair of X and Y values and an angle with a distance, with the angle as a phase. | | M1 | FR-SIG-05 | Built (`loom.math.convert`: dB, level, pitch, Hz; limits are -120 to 120 dB, 0.001 Hz, and pitch 1.0); the X and Y conversion is proposed, not built |
 | MT-MATH-04 | Expression | Evaluates a short typed formula on its inputs. The formula is data, parsed and checked when the patch loads, never run as code (vision, principle 7). | | M3 | New | Planned |
-| MT-LOGIC-01 | Compare | Outputs a gate when one signal is above, below, or equal to another, inside a window, or on a rising or falling edge. M1 builds above and below. The other modes come later. Proposed: a soft threshold that a signal below it sometimes passes, less often the further below it is. | | M1 | FR-LIB-05 | Built in part (`loom.logic.compare`; equal, window, and edge modes to come) |
+| MT-LOGIC-01 | Compare | Outputs a gate when one signal is above, below, or equal to another, inside a window, or on a rising or falling edge. M1 builds above and below. The other modes come later. Proposed: a soft threshold that a signal below it sometimes passes, less often the further below it is. | | M1 to M3 | FR-LIB-05 | Built in part (`loom.logic.compare`; equal, window, and edge modes to come) |
 | MT-LOGIC-02 | Logic | AND, OR, NOT, XOR, and their inverses, on two or more gates. | | M1 | FR-LIB-05 | Built (`loom.logic.logic`) |
-| MT-LOGIC-03 | Memory | Stores a gate state: set and reset, toggle, data on a clock, and a latch that cycles through N states. | | M1 | FR-LIB-05 | Built in part (`loom.logic.memory`; the latch that cycles through N states to come) |
+| MT-LOGIC-03 | Memory | Stores a gate state: set and reset, toggle, data on a clock, and a latch that cycles through N states. | | M1 to M3 | FR-LIB-05 | Built in part (`loom.logic.memory`; the latch that cycles through N states to come) |
 | MT-LOGIC-04 | Counter | Counts triggers from 0 to N-1, outputs the count as a phase, and fires when it wraps. Covers countdowns and "after N times". | | M3 | FR-LIB-22 | Built (`loom.logic.counter`, [spec](../design/arrangement.md#counter-details)) |
 | MT-LOGIC-05 | Step select | N gate outputs, one high at a time, chosen by a phase. | | M3 | FR-LIB-22 | Built (`loom.logic.step-select`, [spec](../design/arrangement.md#step-select-details)) |
 | MT-LOGIC-06 | Shift register | Passes values or gates down a chain of stages on each clock. In a loop, the last stage feeds the first, and each bit may flip as it comes round, with a set chance: none gives a fixed loop, a little gives a loop that slowly changes. The first eight stages also give a stepped value. | Seed | M3 | New | Planned |
@@ -257,13 +257,13 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
 | MT-DELAY-01 | One-sample delay | Delays by exactly one sample, to close feedback loops. | | M0 | FR-LIB-06 | Built (`loom.time.delay1`) |
-| MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 | FR-LIB-06 | Built in part (`loom.time.delay`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
-| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
-| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Its modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes (pitch glide, crossfade, or jump). | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Its modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
-| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Its modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-DELAY-02 | Delay line | An interpolated delay with a modulated time, for building effects and models. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.delay`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
+| MT-DELAY-03 | All-pass | A delay line with feedback and feed-forward that passes every frequency at equal level, for building reverbs and diffusers. | Quality | M1 to M3 | FR-LIB-06 | Built in part (`loom.time.allpass`: fixed Catmull-Rom cubic interpolation; Quality selector waits for TR-06; [delay](../design/delay.md)) |
+| MT-DELAY-04 | Delay | A finished delay with several taps, feedback, filtering, ping-pong, and time in seconds or notes. Planned modes are Clean, Tape, Analog, Diffuse, Reverse, and Shimmer. Where the mode does not decide it, there is a choice of how the delay reacts when its time changes (pitch glide, crossfade, or jump). | Timebase, Character, Mix and output | M3 | FR-LIB-15 | Planned |
+| MT-DELAY-05 | Modulated delay | Short delays moved by an LFO. Planned modes are Chorus, Ensemble, Flanger, Through-zero flanger, Vibrato, and Doubler. | Spread, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-FX-01 | Reverb | A reverb from a network of delays and diffusers. Planned modes are Room, Hall, Plate, Spring, Shimmer, and Cloud. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-02 | Phaser | Swept all-pass stages that move notches through the sound. | Mix and output | M3 | FR-LIB-15 | Planned |
-| MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Its modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
+| MT-FX-03 | Tremolo and auto-pan (abstraction) | An LFO moving level or stereo position. Planned modes are Tremolo, Harmonic tremolo, and Auto-pan. | | M3 | FR-LIB-15 | Planned |
 | MT-FX-04 | Buffer repeat | Captures a short slice of the input and repeats it, with reverse and a tape-stop slowdown. A live performance tool. | Timebase, Mix and output | M3 | New | Planned |
 | MT-FX-05 | Frequency shifter | Moves every partial up or down by a fixed number of hertz. | Mix and output | M3 | FR-LIB-15 | Planned |
 | MT-FX-06 | Pitch shifter | Changes pitch without changing length. | Quality, Mix and output | M3 | FR-LIB-15 | Planned |
@@ -274,7 +274,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-FX-11 | Rotary speaker (abstraction) | The pitch wobble, level change, and filtering of a spinning speaker. | | M3 | New | Planned |
 | MT-FX-12 | Amp and cabinet (abstraction) | Amplifier-style drive followed by speaker colouring. | | M3 | New | Planned |
 | MT-FX-13 | Exciter (abstraction) | Adds brightness by shaping the high part of a signal and mixing it back in. | Mix and output | M3 | New | Idea |
-| MT-FX-14 | Drive | A finished effect for overdrive, distortion, fuzz, tube, tape, and warm saturation, in one Mode list, with filters before and after and automatic level match. | Character, Mix and output | M3 | FR-LIB-09 | Planned |
+| MT-FX-14 | Drive | A finished effect for overdrive, distortion, fuzz, tube, tape, and warm saturation, in one Mode list, with filters before and after and automatic level match. | Character, Quality, Mix and output | M3 | FR-LIB-09 | Planned |
 | MT-FX-15 | Envelope filter (abstraction) | A filter that opens with how loud you play (auto-wah), or by a pedal (wah). | | M3 | New | Planned |
 | MT-FX-16 | Harmoniser (abstraction) | Adds pitch-shifted voices that follow the patch scale. | Scale awareness | M3 | New | Planned |
 | MT-FX-17 | Pitch correction | Moves a sung or played pitch to the nearest note of the scale, softly or hard. Needs the pitch tracker (MT-PITCH-04). | Scale awareness | M3 | New | Planned |
@@ -288,7 +288,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-DYN-03 | Multiband dynamics (abstraction) | A crossover with a dynamics slot on each band. | | M3 | FR-LIB-15 | Planned |
 | MT-DYN-04 | De-esser (abstraction) | Turns down sharp "s" sounds only. Dynamics with a filter on its detector. | | M3 | New | Planned |
 | MT-DYN-05 | Level split | Splits a sound into quiet and loud parts that add back to the input. | | M3 | New | Planned |
-| MT-EQ-01 | EQ | A bell, two shelves, and two cuts. Presets give a one-knob tilt and a three-band cut. | | M2 | FR-LIB-15 | Built in part (`loom.eq.eq`: no presets yet) |
+| MT-EQ-01 | EQ | A bell, two shelves, and two cuts. Presets give a one-knob tilt and a three-band cut. | | M2 to M3 | FR-LIB-15 | Built in part (`loom.eq.eq`: no presets yet) |
 | MT-SPEC-01 | Spectral filter | Filters and reshapes sound in the frequency domain. | Quality, Mix and output | M3 | FR-LIB-10 | Planned |
 | MT-SPEC-02 | Spectral freeze and blur | Holds or smears spectral frames over time. | Mix and output | M3 | FR-LIB-10 | Planned |
 | MT-SPEC-03 | Spectral split | Separates tonal from noisy parts, or attacks from sustain. | | M3 | FR-LIB-15 | Planned |
@@ -306,7 +306,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-VIEW-06 | Response analyser | Sends a swept sine through any chain and shows the level that comes back at each frequency, so the real response of a patch can be seen. | | M3 | New | Idea |
 | MT-UI-01 | Button | A large button that outputs a toggle or momentary gate. | | M1 | FR-LIB-27 | Built (`loom.ui.button`) |
 | MT-UI-02 | Macro | A knob or slider whose value is a signal. One macro can drive many parameters through modulation assignments. | Smoothing | M2 | FR-LIB-12 | Built (`loom.ui.macro`) |
-| MT-UI-03 | XY and vector pad | A two-axis control, or one point that blends between several sources. Its outputs are X, Y, and four corner levels that always blend to a steady loudness. A one-axis view is a crossfader with A and B outputs. Proposed: several outputs, each rising as the point nears its own place on the surface. | Smoothing | M3 | FR-LIB-12 | Planned |
+| MT-UI-03 | XY and vector pad | A two-axis control, or one point that blends between several sources. Planned outputs are X, Y, and four corner levels that always blend to a steady loudness. A one-axis view is a crossfader with A and B outputs. Proposed: several outputs, each rising as the point nears its own place on the surface. | Smoothing | M3 | FR-LIB-12 | Planned |
 | MT-UI-04 | Keyboard | Plays notes from the canvas or a front panel. | | M3 | New | Planned |
 | MT-UI-05 | Pad bank | A bank of pads. Each pad sends its own stored value, and a gate while it is pressed. | Smoothing | M3 | New | Idea |
 
@@ -328,7 +328,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
 | MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |
 | MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-PERF-03 | Planned |
-| MT-MULTI-01 | Multiband processor (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3 | FR-ENCAP-08 | Planned |
+| MT-MULTI-01 | Split processors (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3 | FR-ENCAP-08 | Planned |
 
 ## Physical systems
 
