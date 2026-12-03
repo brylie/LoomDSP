@@ -96,3 +96,45 @@ fn a_changed_copy_reads_its_own() {
     assert_eq!(copy.surface_map(ModuleId(1)).len(), 6);
     assert_eq!(hierarchy.surface_map(ModuleId(1)).len(), 5);
 }
+
+/// Reading the surfaces of 5,000 displays exposed again on the surface around
+/// them looks at each entry a few times, not at every one for each.
+#[test]
+fn nested_displays_are_found_by_an_index() {
+    const COUNT: usize = 5_000;
+    let mut patch = Patch::new("Many");
+    let exposed = |module: u32, item: &dyn Fn(usize) -> String| -> Vec<Exposed> {
+        (0..COUNT)
+            .map(|index| Exposed {
+                name: format!("Light {index}"),
+                module,
+                item: ItemRef::display(item(index)),
+                range: None,
+            })
+            .collect()
+    };
+    let mut inner = crate::SubPatch::new("Inner");
+    inner.modules.push(crate::PatchModule::new(1, "loom.env.envelope@1"));
+    inner.exposed = exposed(1, &|_| "level".to_string());
+    let mut outer = crate::SubPatch::new("Outer");
+    let tile = |id: u32, key: &str| crate::PatchModule {
+        subpatch: Some(key.to_string()),
+        ..crate::PatchModule::new(id, crate::SUBPATCH_KIND)
+    };
+    outer.modules.push(tile(1, "inner"));
+    outer.exposed = exposed(1, &|index| format!("Light {index}"));
+    patch.subpatches.insert("inner".into(), inner);
+    patch.subpatches.insert("outer".into(), outer);
+    patch.modules.push(tile(1, "outer"));
+    let (controller, mut hierarchy) = load(&patch);
+    hierarchy.surfaces = Surfaces::default();
+    let looked = &crate::panel::kinds::LOOKED;
+    looked.set(0);
+    hierarchy.refresh_surfaces(controller.graph());
+    let looked = looked.get();
+    assert!(looked > COUNT && looked < 5 * COUNT, "{looked}");
+    let outer = hierarchy.ids().get(&ModulePath::top(1)).unwrap();
+    let envelope = hierarchy.ids().get(&ModulePath::top(1).child(1).child(1));
+    let found = hierarchy.exposed_display(outer, ItemIndex(COUNT - 1)).unwrap();
+    assert_eq!((Some(found.0), found.1), (envelope, ItemRef::display("level")));
+}

@@ -12,7 +12,7 @@
 
 use super::panels::LiveKinds;
 use super::*;
-use crate::panel::kinds::named_facts;
+use crate::panel::kinds::{look, named_facts};
 use loom_core::WidgetKind;
 use std::collections::HashMap;
 use std::ops::{Deref, DerefMut};
@@ -163,7 +163,7 @@ impl Hierarchy {
     }
 
     /// True when every surface is as last read.
-    pub(super) fn surfaces_are_read(&self) -> bool {
+    pub fn surfaces_are_read(&self) -> bool {
         self.surfaces
             .0
             .as_ref()
@@ -199,8 +199,10 @@ impl Hierarchy {
                     .zip(shown)
                     .map(|((_, facts), widget)| widget.map_or(facts.own, |w| w.shown(facts)))
                     .collect(),
-                displays: (0..definition.exposed.len())
-                    .map(|item| self.find_display(id, ItemIndex(item)))
+                displays: definition
+                    .exposed
+                    .iter()
+                    .map(|exposed| self.display_behind(path, exposed, |key, item| kinds.entry(key, item)))
                     .collect(),
             };
             surfaces.insert(id, surface);
@@ -263,17 +265,36 @@ impl Hierarchy {
 
     /// [`Hierarchy::exposed_display`], from the definitions.
     pub(super) fn find_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
-        let mut path = self.ids.path_of(instance)?.clone();
-        let mut exposed = self.definition_at(&path)?.exposed.get(index.0)?;
+        let path = self.ids.path_of(instance)?;
+        let exposed = self.definition_at(path)?.exposed.get(index.0)?;
+        self.display_behind(path, exposed, |key, item| {
+            let mut entries = self.definitions.get(key)?.exposed.iter();
+            entries.find(|entry| {
+                look(1);
+                entry.is_outward(item)
+            })
+        })
+    }
+
+    /// The module and the display or output behind `exposed`, an item on the
+    /// surface of `level`. `entry` finds, on the surface of the definition it
+    /// is given, the entry an item names from outside.
+    fn display_behind<'a>(
+        &'a self,
+        level: &ModulePath,
+        mut exposed: &'a Exposed,
+        entry: impl Fn(&str, &ItemRef) -> Option<&'a Exposed>,
+    ) -> Option<(ModuleId, ItemRef)> {
         if exposed.param().is_some() {
             return None;
         }
+        let mut path = level.clone();
         loop {
             path = path.child(exposed.module);
-            let Some(definition) = self.definition_at(&path) else {
+            let Some(instance) = self.instances.get(&path) else {
                 return Some((self.ids.get(&path)?, exposed.item.clone()));
             };
-            exposed = definition.exposed.iter().find(|e| e.is_outward(&exposed.item))?;
+            exposed = entry(&instance.key, &exposed.item)?;
         }
     }
 }

@@ -31,11 +31,13 @@ impl App {
         if self.session.level == *level {
             return;
         }
-        self.session.level = level.clone();
-        self.session.level_key += 1;
-        self.session.selection.clear();
-        self.session.outline.level_changed();
-        self.refresh();
+        self.keeping_row_focus(|app| {
+            app.session.level = level.clone();
+            app.session.level_key += 1;
+            app.session.selection.clear();
+            app.session.outline.level_changed();
+            app.refresh();
+        });
     }
 }
 

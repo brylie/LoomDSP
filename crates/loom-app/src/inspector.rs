@@ -1096,30 +1096,41 @@ impl App {
             .collect()
     }
 
-    /// Runs `change`. When it takes the surface row with the focus away, the
-    /// focus goes to the Unexpose button of the next row, else of the one
-    /// before. With no row left, it falls back to the panel's first stop
-    /// (sub-patches.md, Focus after Unexpose).
+    /// Runs `change`, and gives the focus a place when `change` takes the
+    /// inspector's part that had it away. For a surface row it is the
+    /// Unexpose button of the next row, else of the one before. With no row
+    /// beside, it is the canvas, where the shortcuts work, and never a text
+    /// field, which would take the next keys as text (sub-patches.md, Focus
+    /// after Unexpose).
     pub(crate) fn keeping_row_focus(&mut self, change: impl FnOnce(&mut Self)) {
+        let has = |app: &Self, part: &UiId| {
+            let parts = access::items(&app.inspector_model());
+            crate::panel_actions::find(&parts, part).is_some()
+        };
         let focused = self
             .focus
             .clone()
-            .filter(|focus| focus.is_under(&UiId::panel("inspector")));
-        let before = focused.as_ref().map_or_else(Vec::new, |_| self.own_rows());
-        change(self);
-        let held = |row: &UiId| focused.as_ref().is_some_and(|focus| focus.is_under(row));
-        let Some(place) = before.iter().position(held) else {
+            .filter(|focus| focus.is_under(&panel::inspector_id()) && has(self, focus));
+        let Some(focused) = focused else {
+            change(self);
             return;
         };
-        let after = self.own_rows();
-        if after.contains(&before[place]) {
+        let before = self.own_rows();
+        change(self);
+        if has(self, &focused) {
             return;
         }
-        let (earlier, later) = before.split_at(place);
-        let near = later.iter().chain(earlier.iter().rev()).find(|row| after.contains(row));
-        if let Some(row) = near {
-            self.effect(loom_ui::Effects::focus(ids::expose(row, true)));
-        }
+        let place = before.iter().position(|row| focused.is_under(row));
+        let near = place.and_then(|place| {
+            let after = self.own_rows();
+            let (earlier, later) = before.split_at(place);
+            let mut beside = later.iter().chain(earlier.iter().rev());
+            beside.find(|row| after.contains(row)).cloned()
+        });
+        self.effect(match near {
+            Some(row) => loom_ui::Effects::focus(ids::expose(&row, true)),
+            None => loom_ui::Effects::unfocus(),
+        });
     }
 
     /// The rows under **Displays** for the sub-patch tile `id`, inside

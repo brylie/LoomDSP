@@ -18,8 +18,8 @@ pub fn surface_values(
 ) {
     let graph = controller.graph();
     for instance in instances(hierarchy) {
+        let slot = hierarchy.slot_of_part(instance);
         for (WidgetIndex(index), item) in surface_widgets(hierarchy, instance) {
-            let slot = hierarchy.slot_of_part(instance);
             if let Some(display) = surface_display(graph, hierarchy, instance, WidgetIndex(index), item) {
                 let value = crate::scene::display_value(&display, shown, holds);
                 for tile in slot.into_iter().chain([instance]) {

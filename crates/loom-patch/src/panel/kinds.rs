@@ -241,6 +241,21 @@ pub(crate) fn surface_items(definition: &SubPatch) -> Vec<Exposed> {
     member.into_iter().chain(definition.exposed.iter().cloned()).collect()
 }
 
+/// Counts surface entries that a search looked at, for the tests that bound
+/// how many an edit looks at.
+pub(crate) fn look(entries: usize) {
+    #[cfg(test)]
+    LOOKED.with(|looked| looked.set(looked.get() + entries));
+    #[cfg(not(test))]
+    let _ = entries;
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The entries [`look`] counted on this thread.
+    pub(crate) static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A surface's entries and widgets, to find one by what it stands for or by
 /// its name.
 pub(crate) struct SurfaceIndex<'a> {
@@ -255,6 +270,7 @@ impl<'a> SurfaceIndex<'a> {
             entries: HashMap::new(),
             shown: HashMap::new(),
         };
+        look(exposed.len());
         for entry in exposed {
             index.entries.entry((entry.item.kind, &entry.name)).or_insert(entry);
         }
@@ -266,6 +282,7 @@ impl<'a> SurfaceIndex<'a> {
 
     /// The entry that `item` names from outside.
     pub fn entry(&self, item: &ItemRef) -> Option<&'a Exposed> {
+        look(1);
         self.entries.get(&(item.kind, item.name.as_str())).copied()
     }
 

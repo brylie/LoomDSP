@@ -398,6 +398,15 @@ fn too_many_labels_and_frames_are_cut() {
         repairs[0].to_string(),
         "9744 labels past the 256 it can have were removed"
     );
+    let said = |repair: PanelRepair| repair.to_string();
+    assert_eq!(
+        said(PanelRepair::LabelsCut(1)),
+        "1 label past the 256 it can have was removed"
+    );
+    assert_eq!(
+        said(PanelRepair::FramesCut(1)),
+        "1 frame past the 256 it can have was removed"
+    );
     assert!(panel.settle(&[]).is_empty());
 }
 

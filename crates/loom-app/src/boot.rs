@@ -155,7 +155,10 @@ impl App {
         let notes = self.session.document.load_notes();
         if !notes.is_empty() {
             let details = format!(" {}", crate::file_commands::join_notes(notes));
-            if notes.iter().any(|note| note.level() == loom_patch::LoadLevel::Warning) {
+            if notes
+                .iter()
+                .any(|note| note.level() == loom_patch::LoadLevel::Warning || crate::clipboard::is_panel_note(note))
+            {
                 self.alerts.append_warning(&details);
             } else {
                 self.alerts.append(&details);

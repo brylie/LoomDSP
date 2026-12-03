@@ -20,7 +20,8 @@ pub enum LoadLevel {
 }
 
 /// How many of a panel's repairs a note lists before it counts the rest.
-const LISTED_REPAIRS: usize = 3;
+/// What the status line says of panels an edit outgrew has the same limit.
+pub(crate) const LISTED_REPAIRS: usize = 3;
 
 /// Why a saved control range was not kept (control-ranges.md, rule 7).
 #[derive(Debug, Clone, PartialEq)]

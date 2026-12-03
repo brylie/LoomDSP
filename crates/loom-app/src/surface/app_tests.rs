@@ -488,8 +488,8 @@ fn own_button(tile: u32, name: &str) -> loom_ui_core::UiId {
 }
 
 /// The focus goes to the next row's button when Unexpose takes the focused
-/// one away, else to the one before, else to the inspector's first stop. One
-/// press of Unexpose never leaves the keys with nowhere to go.
+/// one away, else to the one before, else to the canvas: never to a text
+/// field, which would take the next keys as text.
 #[test]
 fn unexpose_moves_the_focus_to_the_row_beside() {
     let (mut ui, kit) = inside(&racked(), 7);
@@ -507,13 +507,14 @@ fn unexpose_moves_the_focus_to_the_row_beside() {
         assert_eq!(ui.runtime().focused(), Some(&next), "after {gone}");
     }
     press(&mut ui, &attack);
-    let first = ui
-        .runtime()
-        .focus_stops()
-        .iter()
-        .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
-    assert!(first.is_some());
-    assert_eq!(ui.runtime().focused(), first, "no row is left");
+    assert!(on_canvas(&ui), "no row is left");
+}
+
+/// True when the canvas has the keys: it holds the focus, or nothing does.
+fn on_canvas(ui: &Ui) -> bool {
+    ui.runtime()
+        .focused()
+        .is_none_or(|focus| *focus == crate::canvas::canvas_id())
 }
 
 /// The enclosing sub-patch's button stays where it is, so it keeps the focus
@@ -549,9 +550,10 @@ fn redo_moves_the_focus_to_the_row_beside() {
 }
 
 /// An Undo of an Expose shows the level it was made on, where the tile's own
-/// rows are not shown: the focus on one goes to the inspector's first stop.
+/// rows are not shown: the focus on one goes to the canvas, so the Undo and
+/// Redo keys still work.
 #[test]
-fn undo_of_an_expose_shows_its_level_and_keeps_the_focus_in_the_inspector() {
+fn undo_of_an_expose_shows_its_level_and_gives_the_canvas_the_focus() {
     let text = KIT.replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "");
     let (mut ui, env) = inside(&text, 2);
     let kit = at(ui.app(), &[1]);
@@ -565,17 +567,23 @@ fn undo_of_an_expose_shows_its_level_and_keeps_the_focus_in_the_inspector() {
     ui.send(Message::Undo);
     let _ = ui.redraw();
     assert_eq!(ui.app().session.level, ModulePath::top(1), "inside the Kit");
-    let stops = ui.runtime().focus_stops();
-    let first = stops
-        .iter()
-        .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
-    assert!(first.is_some());
-    assert_eq!(ui.runtime().focused(), first);
+    assert!(on_canvas(&ui), "{:?}", ui.runtime().focused());
+    let items = |ui: &Ui| ui.app().session.hierarchy.exposed_items(ModuleId(kit)).count();
+    assert_eq!(items(&ui), 4);
+    let authors = ui.app().session.document.info().authors.clone();
+    let redo = loom_ui_core::Modifiers::platform_shortcut() | loom_ui_core::Modifiers::SHIFT;
+    let _ = ui.tap(loom_ui_core::Key::Character('z'), redo);
+    assert_eq!(items(&ui), 5, "the Redo keys expose Level again");
+    assert_eq!(ui.app().session.document.info().authors, authors);
+    let _ = ui.tap(
+        loom_ui_core::Key::Character('z'),
+        loom_ui_core::Modifiers::platform_shortcut(),
+    );
+    assert_eq!(items(&ui), 4, "and the Undo keys take it off");
 }
 
 /// Deleting the selected tile takes its inspector rows with it, and so does
-/// going up a level: the focus is never left on a row that is gone
-/// (ui-layer.md, section 6, rule 4).
+/// going up a level: the focus on one goes to the canvas.
 #[test]
 fn a_row_that_goes_with_its_tile_loses_the_focus() {
     for deletes in [true, false] {
@@ -589,12 +597,7 @@ fn a_row_that_goes_with_its_tile_loses_the_focus() {
             Message::OpenLevel(ModulePath::root())
         });
         let _ = ui.redraw();
-        let stops = ui.runtime().focus_stops();
-        let first = stops
-            .iter()
-            .find(|stop| stop.is_under(&loom_ui_core::UiId::panel("inspector")));
-        assert_eq!(ui.runtime().focused(), first, "deletes: {deletes}");
-        assert_ne!(first, Some(&id));
+        assert!(on_canvas(&ui), "deletes: {deletes}: {:?}", ui.runtime().focused());
     }
 }
 
@@ -683,10 +686,7 @@ fn a_full_panel_grows_for_an_edit_and_refuses_expose() {
         tile: kit,
         mode: loom_patch::Mode::Select,
     }));
-    assert_eq!(
-        ui.app().alerts.status(),
-        "no feedback loops. The Kit panel is now taller than 64 rows.",
-    );
+    assert_eq!(ui.app().alerts.status(), "The Kit panel is now taller than 64 rows.",);
     assert!(height(&ui) > before);
     ui.app_mut().undo();
     assert_eq!(height(&ui), before);

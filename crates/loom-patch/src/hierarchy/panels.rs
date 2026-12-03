@@ -4,6 +4,7 @@
 use super::*;
 use crate::panel::MAX_SIDE;
 use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts};
+use crate::warning::LISTED_REPAIRS;
 use crate::{ItemFacts, PanelItem, PanelRepair};
 
 /// Why an item cannot be exposed on a designed panel with no room left.
@@ -13,11 +14,48 @@ pub const PANEL_FULL: &str = "The panel is full";
 /// hierarchies are equal whatever they have to say.
 #[derive(Debug, Clone, Default)]
 pub(super) struct PanelNotes {
-    /// What the edits since the last [`Hierarchy::take_panel_notes`] say.
+    /// The first lines of what the edits since the last
+    /// [`Hierarchy::take_panel_notes`] say.
     said: Vec<String>,
-    /// What there is to say of the items that have no widget: one line for
-    /// each, whatever level its panel is at.
-    no_room: BTreeSet<String>,
+    /// How many more lines there are.
+    more: usize,
+    /// What each designed panel had no room for at the last sync, by its
+    /// definition's key, or `None` for the front panel.
+    no_room: BTreeMap<Option<String>, NoRoom>,
+}
+
+impl PanelNotes {
+    /// Says `line`, or counts it when enough is said already: a patch can
+    /// have thousands of items with no room.
+    fn say(&mut self, line: impl FnOnce() -> String) {
+        if self.said.len() < LISTED_REPAIRS {
+            self.said.push(line());
+        } else {
+            self.more += 1;
+        }
+    }
+
+    /// Takes the panel of the definition `key` as one that has just come:
+    /// what brought it says what it has no room for.
+    pub(super) fn arrived(&mut self, key: &str) {
+        self.no_room.remove(&Some(key.to_string()));
+    }
+}
+
+/// The items that have no widget on one panel. An item is known by what it
+/// stands for, which a rename keeps, and by its name, which moving its
+/// module into a sub-patch keeps.
+#[derive(Debug, Clone, Default)]
+struct NoRoom {
+    items: BTreeSet<(u32, ItemRef)>,
+    names: BTreeSet<String>,
+}
+
+impl NoRoom {
+    /// True when `item` had no room already.
+    fn knows(&self, item: &Exposed) -> bool {
+        self.names.contains(&item.name) || self.items.contains(&(item.module, item.item.clone()))
+    }
 }
 
 impl PartialEq for PanelNotes {
@@ -41,6 +79,17 @@ impl<'a> LiveKinds<'a> {
             graph,
             indexes: Indexes::default(),
         }
+    }
+}
+
+impl<'a> LiveKinds<'a> {
+    /// The entry on the surface of the definition `key` that `item` names
+    /// from outside, found by an index.
+    pub(super) fn entry(&self, key: &str, item: &ItemRef) -> Option<&'a Exposed> {
+        let (key, definition) = self.hierarchy.definitions.get_key_value(key)?;
+        self.indexes
+            .of(key, &definition.exposed, definition.panel.as_ref())
+            .entry(item)
     }
 }
 
@@ -138,39 +187,48 @@ impl Hierarchy {
                 continue;
             };
             if panel.settle(&items).contains(&PanelRepair::Tall) {
-                let note = format!("{} is now taller than {MAX_SIDE} rows.", self.panel_name(&level));
-                self.panel_notes.said.push(note);
+                let name = self.panel_name(&level);
+                self.panel_notes
+                    .say(|| format!("{name} is now taller than {MAX_SIDE} rows."));
             }
         }
-        let no_room = self.without_a_widget();
-        let new = no_room.difference(&self.panel_notes.no_room).cloned();
-        self.panel_notes.said.extend(new);
-        self.panel_notes.no_room = no_room;
+        self.note_no_room(true);
     }
 
     /// Takes the items that have no widget as they are, so that only a
     /// later one is said: what opened the patch says the ones it found.
     pub(super) fn note_panels(&mut self) {
-        self.panel_notes.no_room = self.without_a_widget();
+        self.note_no_room(false);
     }
 
-    /// What there is to say of the items of every designed panel that have
-    /// no widget on it.
-    fn without_a_widget(&self) -> BTreeSet<String> {
-        let mut missing = BTreeSet::new();
+    /// Notes the items that have no widget on their panel. With `say`, each
+    /// that had one, or was not there, at the last sync is said. One on a
+    /// panel that was not there is not: what brought the panel says it.
+    fn note_no_room(&mut self, say: bool) {
+        let mut notes = std::mem::take(&mut self.panel_notes);
+        let mut no_room = BTreeMap::new();
         for level in std::iter::once(ModulePath::root()).chain(self.instances.keys().cloned()) {
             let Some(panel) = self.panel_at(&level) else {
                 continue;
             };
+            let key = self.instances.get(&level).map(|instance| instance.key.clone());
+            let before = notes.no_room.remove(&key);
             let shown: BTreeSet<&str> = panel.widgets.iter().map(|w| w.bind.as_str()).collect();
-            let items = self.surface_items(&level).iter().map(|item| &item.name);
-            missing.extend(
-                items
-                    .filter(|name| !shown.contains(name.as_str()))
-                    .map(|name| format!("{} has no room for \"{name}\".", self.panel_name(&level))),
-            );
+            let mut now = NoRoom::default();
+            for item in self.surface_items(&level) {
+                if shown.contains(item.name.as_str()) {
+                    continue;
+                }
+                if say && before.as_ref().is_some_and(|before| !before.knows(item)) {
+                    notes.say(|| format!("{} has no room for \"{}\".", self.panel_name(&level), item.name));
+                }
+                now.items.insert((item.module, item.item.clone()));
+                now.names.insert(item.name.clone());
+            }
+            no_room.insert(key, now);
         }
-        missing
+        notes.no_room = no_room;
+        self.panel_notes = notes;
     }
 
     /// The panel of `level`, as a sentence starts with it.
@@ -182,9 +240,15 @@ impl Hierarchy {
     }
 
     /// What the edits since the last call have to say of panels they
-    /// outgrew (panels.md, Saved format).
+    /// outgrew, the first three lines and then a count (panels.md, Saved
+    /// format).
     pub fn take_panel_notes(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.panel_notes.said)
+        let mut said = std::mem::take(&mut self.panel_notes.said);
+        match std::mem::take(&mut self.panel_notes.more) {
+            0 => {}
+            more => said.push(format!("And {more} more.")),
+        }
+        said
     }
 
     /// True when the panel of `level` has room for `item` of `member`, or

@@ -182,7 +182,7 @@ pub struct Added {
 /// True for a note that a panel was put right. A paste says no other: what
 /// else the text holds that this build does not have is in view as it was
 /// where it was copied.
-fn is_panel_note(note: &LoadWarning) -> bool {
+pub(crate) fn is_panel_note(note: &LoadWarning) -> bool {
     matches!(note, LoadWarning::PanelRepaired { .. })
 }
 

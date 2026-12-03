@@ -226,6 +226,7 @@ impl App {
                 self.alerts.say(crate::levels::now_a_copy(&name));
             }
         }
+        self.session.hierarchy.refresh_surfaces(self.session.controller.graph());
     }
 
     /// Ends the recording and adds a step if the patch changed.
@@ -279,7 +280,7 @@ impl App {
         let mut said = self.session.hierarchy.take_panel_notes();
         if !said.is_empty() {
             let status = self.alerts.status();
-            if status != before && !status.is_empty() {
+            if status != before && !status.is_empty() && status != self.loops_text() {
                 let stop = if status.ends_with('.') { "" } else { "." };
                 said.insert(0, format!("{status}{stop}"));
             }
@@ -826,7 +827,9 @@ impl App {
     pub(crate) fn delete_modules(&mut self, ids: &[u32]) -> bool {
         // Through the hierarchy: a sub-patch tile takes its inside with it,
         // and a port its cables.
-        self.delete_tiles(ids)
+        let mut done = false;
+        self.keeping_row_focus(|app| done = app.delete_tiles(ids));
+        done
     }
 
     /// The clipboard command a message asks for: `'c'`, `'x'`, or `'d'`

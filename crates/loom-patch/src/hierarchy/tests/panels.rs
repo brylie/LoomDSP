@@ -217,31 +217,7 @@ fn a_select_grows_a_full_panel_and_says_so() {
 /// saved in is opened.
 #[test]
 fn an_item_with_no_room_is_said_once() {
-    let mut patch = Patch::from_ron(DESIGNED).unwrap();
-    let voice = patch.subpatches.get_mut("voice").unwrap();
-    voice.exposed.retain(|e| e.name == "Cutoff");
-    let mut panel = DesignedPanel {
-        size: (64, 255),
-        ..DesignedPanel::default()
-    };
-    for (index, height) in [64, 64, 64, 63].into_iter().enumerate() {
-        let name = format!("Scope {index}");
-        let widget = r#"Widget(kind: Scope, bind: "Scope")"#;
-        panel.widgets.push(crate::PanelWidget {
-            at: (0, 64 * index as i64),
-            size: Some((64, height)),
-            bind: name.clone(),
-            ..ron::from_str(widget).unwrap()
-        });
-        voice.exposed.push(Exposed {
-            name,
-            module: 2,
-            item: ItemRef::output("out"),
-            range: None,
-        });
-    }
-    voice.panel = Some(panel);
-    let (mut controller, mut hierarchy) = load(&patch);
+    let (mut controller, mut hierarchy) = load(&crowded());
     for _ in 0..2 {
         hierarchy.sync(&mut controller).unwrap();
         assert_eq!(hierarchy.take_panel_notes(), [""; 0], "Cutoff had none already");
@@ -254,6 +230,139 @@ fn an_item_with_no_room_is_said_once() {
         hierarchy.take_panel_notes(),
         ["The Voice panel has no room for \"member\"."]
     );
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(hierarchy.take_panel_notes(), [""; 0], "said once");
+}
+
+/// [`DESIGNED`] with a Voice panel that scopes fill to row 255, so Cutoff has
+/// no room.
+fn crowded() -> Patch {
+    let mut patch = Patch::from_ron(DESIGNED).unwrap();
+    let voice = patch.subpatches.get_mut("voice").unwrap();
+    voice.exposed.retain(|e| e.name == "Cutoff");
+    let mut panel = DesignedPanel {
+        size: (64, 255),
+        ..DesignedPanel::default()
+    };
+    for (index, height) in [64, 64, 64, 63].into_iter().enumerate() {
+        let name = format!("Scope {index}");
+        panel.widgets.push(crate::PanelWidget {
+            at: (0, 64 * index as i64),
+            size: Some((64, height)),
+            bind: name.clone(),
+            ..ron::from_str(r#"Widget(kind: Scope, bind: "Scope")"#).unwrap()
+        });
+        voice.exposed.push(Exposed {
+            name,
+            module: 2,
+            item: ItemRef::output("out"),
+            range: None,
+        });
+    }
+    voice.panel = Some(panel);
+    patch
+}
+
+/// Renaming the sub-patch, or an item its panel has no room for, says
+/// nothing: nothing outgrew the panel. Nor does collapsing the module behind
+/// it, which keeps the item's name.
+#[test]
+fn a_rename_or_a_collapse_says_nothing_of_a_full_panel() {
+    let (mut controller, mut hierarchy) = load(&crowded());
+    let said = |hierarchy: &mut Hierarchy, controller: &mut Controller| {
+        hierarchy.sync(controller).unwrap();
+        hierarchy.take_panel_notes()
+    };
+    assert_eq!(said(&mut hierarchy, &mut controller), [""; 0]);
+    let key = hierarchy.instances[&voice()].key.clone();
+    hierarchy.definitions.get_mut(&key).unwrap().metadata.name = "Lead".into();
+    assert_eq!(said(&mut hierarchy, &mut controller), [""; 0], "the sub-patch");
+    hierarchy.rename_item(&voice(), "Cutoff", "Tone");
+    assert_eq!(said(&mut hierarchy, &mut controller), [""; 0], "the item");
+    let filter = hierarchy.id_at(&voice(), 3).unwrap().0;
+    hierarchy.collapse(controller.graph(), &voice(), &[filter]).unwrap();
+    assert_eq!(said(&mut hierarchy, &mut controller), [""; 0], "the module behind it");
+}
+
+/// Inserting a file whose panel has no room for an item says it in the
+/// repair note, and the next sync does not say it again.
+#[test]
+fn an_inserted_panel_with_no_room_is_said_once() {
+    let (mut controller, mut hierarchy) = load_text(DESIGNED);
+    let crowded = crowded();
+    for _ in 0..2 {
+        let inserted = hierarchy
+            .insert_definition(
+                &mut controller,
+                &ModulePath::root(),
+                crowded.subpatches["voice"].clone(),
+                crowded.subpatches.clone(),
+                None,
+                None,
+                Vec::new(),
+            )
+            .unwrap();
+        let notes: Vec<String> = inserted.notes.iter().map(ToString::to_string).collect();
+        assert!(
+            notes.join(" ").contains("there was no room for \"Cutoff\""),
+            "{notes:?}"
+        );
+        hierarchy.sync(&mut controller).unwrap();
+        assert_eq!(hierarchy.take_panel_notes(), [""; 0]);
+    }
+}
+
+/// Inserting a file with thousands of items that have no room says a few.
+#[test]
+fn an_inserted_panel_with_thousands_too_many_says_a_few() {
+    let (mut controller, mut hierarchy) = load_text(DESIGNED);
+    let mut file = crowded();
+    let voice = file.subpatches.get_mut("voice").unwrap();
+    voice.exposed.extend((0..5_000).map(|index| Exposed {
+        name: format!("Light {index}"),
+        module: 1,
+        item: ItemRef::display("level"),
+        range: None,
+    }));
+    let inserted = hierarchy
+        .insert_definition(
+            &mut controller,
+            &ModulePath::root(),
+            file.subpatches["voice"].clone(),
+            file.subpatches.clone(),
+            None,
+            None,
+            Vec::new(),
+        )
+        .unwrap();
+    let notes: Vec<String> = inserted.notes.iter().map(ToString::to_string).collect();
+    assert!(notes.join(" ").len() < 600, "{notes:?}");
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(hierarchy.take_panel_notes(), [""; 0]);
+}
+
+/// Thousands of items that find no room in one edit make three lines and a
+/// count.
+#[test]
+fn thousands_with_no_room_are_counted() {
+    let (mut controller, mut hierarchy) = load(&crowded());
+    hierarchy.sync(&mut controller).unwrap();
+    let _ = hierarchy.take_panel_notes();
+    let key = hierarchy.instances[&voice()].key.clone();
+    let exposed = &mut hierarchy.definitions.get_mut(&key).unwrap().exposed;
+    for index in 0..5_000 {
+        exposed.push(Exposed {
+            name: format!("Light {index}"),
+            module: 1,
+            item: ItemRef::display("level"),
+            range: None,
+        });
+    }
+    hierarchy.sync(&mut controller).unwrap();
+    let notes = hierarchy.take_panel_notes();
+    assert_eq!(notes.len(), 4);
+    assert_eq!(notes[0], "The Voice panel has no room for \"Light 0\".");
+    assert_eq!(notes[3], "And 4997 more.");
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(hierarchy.take_panel_notes(), [""; 0], "said once");
 }

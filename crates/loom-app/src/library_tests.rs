@@ -453,6 +453,7 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
         app.ui_snapshot().status,
         "Voice is now a copy. It no longer follows the library."
     );
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     assert_eq!(
         app.session.hierarchy.library_of(ModuleId(second)),
@@ -477,6 +478,7 @@ fn editing_inside_a_linked_instance_unlinks_it_and_leaves_the_other() {
         "Voice is now a copy. It no longer follows the library."
     );
     assert_eq!(app.ui_snapshot().undo.as_deref(), Some("unlink Voice"));
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(second)), None);
     app.undo();
     assert_eq!(
@@ -1136,6 +1138,7 @@ fn a_midi_control_moving_an_unexposed_inner_value_unlinks_the_tile() {
         app.ui_snapshot().status,
         "Voice is now a copy. It no longer follows the library."
     );
+    assert!(app.session.hierarchy.surfaces_are_read(), "kept through the unlink");
     assert_eq!(app.session.hierarchy.library_of(ModuleId(first)), None);
     assert_eq!(
         app.session.hierarchy.library_of(ModuleId(second)),

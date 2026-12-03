@@ -1275,6 +1275,7 @@ impl App {
         // A module added straight to the controller is a top-level module
         // the hierarchy must know (ADR-0039, invariant 1).
         self.session.hierarchy.adopt(self.session.controller.graph());
+        self.session.hierarchy.refresh_surfaces(self.session.controller.graph());
         layout::auto_layout_levels(
             &self.session.controller,
             &self.session.hierarchy,
@@ -1838,17 +1839,24 @@ impl App {
         self.commit_maintenance();
     }
 
-    fn report(&mut self) {
+    /// What every commit says of the patch's feedback loops.
+    pub(crate) fn loops_text(&self) -> String {
         let report = self.session.controller.last_report();
         let inserted = report.inserted_delays().count();
-        self.alerts.say(match report.loops.len() {
+        match report.loops.len() {
             0 => "no feedback loops".to_string(),
             n => format!(
                 "{n} feedback {}, {inserted} automatic 1-sample {} (dashed)",
                 if n == 1 { "loop" } else { "loops" },
                 if inserted == 1 { "delay" } else { "delays" },
             ),
-        });
+        }
+    }
+
+    fn report(&mut self) {
+        let loops = self.loops_text();
+        self.alerts.say(loops);
+        let report = self.session.controller.last_report();
         // Warn only on entry into the overflow state, including after a
         // patch has returned below the table limit.
         if self.alerts.live_values_full(report.without_live_value > 0) {

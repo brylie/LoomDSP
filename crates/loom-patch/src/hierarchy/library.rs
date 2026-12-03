@@ -210,6 +210,8 @@ impl Hierarchy {
             if !path.starts_with(&instance_path) {
                 continue;
             }
+            // The notes say what its panel had no room for.
+            self.panel_notes.arrived(&instance.key);
             let Some(definition) = temp.subpatches.get(&instance.key) else {
                 continue;
             };
