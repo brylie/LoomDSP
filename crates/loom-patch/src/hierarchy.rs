@@ -33,7 +33,7 @@ use crate::{
 };
 use behind::{InputStep, Step};
 use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 mod modes;
 pub use modes::{MEMBER_LID, PlayingMember};
@@ -277,9 +277,27 @@ impl PartialEq for SyncMark {
     }
 }
 
-/// The status bar text when Expose is asked at the top level, which has no
-/// surface to expose onto.
+/// The status bar text when Expose is asked on a level that is gone.
 pub const EXPOSE_NO_LEVEL: &str = "That sub-patch is gone";
+
+/// What a sentence calls the front panel, where it names another surface.
+pub(crate) const FRONT_PANEL_TEXT: &str = "the front panel";
+
+/// What an edit took off a surface that cannot have it any more: the name of
+/// the surface, and the names the items had on it.
+pub type TakenOff = (String, Vec<String>);
+
+/// The start of a sentence that says what was taken off a surface.
+fn taken_off_text((surface, names): &TakenOff) -> String {
+    let were = if names.len() == 1 { "was" } else { "were" };
+    format!("{} {were} taken off {surface}", names.join(", "))
+}
+
+/// The status bar text after a select became something else, with the
+/// Member control it had on the surface around it.
+pub fn member_taken_off_text(taken_off: &TakenOff) -> String {
+    format!("{}: only a select has a Member control.", taken_off_text(taken_off))
+}
 
 /// Why a display of a slot or of its part cannot be exposed.
 pub const DISPLAY_IN_SLOT: &str = "Displays inside a slot can't be exposed yet";

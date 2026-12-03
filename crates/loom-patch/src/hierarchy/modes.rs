@@ -265,14 +265,17 @@ impl Hierarchy {
     /// The editor for modes). Never changes the sound by itself: single to
     /// layer or select makes the inside member 1, keeping its flat ids and
     /// exposed names; back takes the one member's inside up again; a stack
-    /// starts at one copy, and leaving one clears Copies and spread.
+    /// starts at one copy, and leaving one clears Copies and spread. Only a
+    /// select has a Member control, so one exposed on the surface around it
+    /// goes: the name of that surface and of the items taken off it are
+    /// returned.
     pub fn set_mode(
         &mut self,
         graph: &Graph,
         instance: ModuleId,
         mode: Mode,
         role_name: &dyn Fn(&str) -> String,
-    ) -> Result<(), String> {
+    ) -> Result<Option<TakenOff>, String> {
         if let Some(refusal) = self.mode_refusal(instance, mode, role_name) {
             return Err(refusal);
         }
@@ -284,8 +287,9 @@ impl Hierarchy {
         };
         let from = self.modes_at(&path).map(|m| m.mode).unwrap_or_default();
         if from == mode {
-            return Ok(());
+            return Ok(None);
         }
+        let taken_off = (from == Mode::Select).then(|| self.take_member_off(&path)).flatten();
         if from.has_members() && !mode.has_members() {
             self.lift_member(graph, &path).map_err(|e| e.to_string())?;
         }
@@ -308,7 +312,29 @@ impl Hierarchy {
             settings.spread.clear();
             settings.stereo_spread = false;
         }
-        Ok(())
+        Ok(taken_off)
+    }
+
+    /// Takes the Member control of the select at `path` off the surface
+    /// around it, and off each surface above.
+    fn take_member_off(&mut self, path: &ModulePath) -> Option<TakenOff> {
+        let level = path.parent().unwrap_or_else(ModulePath::root);
+        let member = ItemRef::param(MEMBER_PARAM);
+        let names: Vec<String> = self
+            .surface_items(&level)
+            .iter()
+            .filter(|e| e.module == path.last() && e.item == member)
+            .map(|e| e.name.clone())
+            .collect();
+        if names.is_empty() {
+            return None;
+        }
+        let surface = match self.definition_at(&level) {
+            Some(definition) => definition.metadata.name.clone(),
+            None => super::FRONT_PANEL_TEXT.to_string(),
+        };
+        self.drop_exposed(&level, path.last(), Some(&[member]));
+        Some((surface, names))
     }
 
     /// Renames an exposed item called `member` on the surface of the instance

@@ -158,14 +158,14 @@ fn a_front_panel_entry_for_nothing_is_left_out() {
     let file = flat("", exposed);
     let mut ids = FlatIds::new();
     let notes = file.flatten(&loom_modules::registry(), &mut ids).unwrap().warnings;
-    let dropped: Vec<&str> = notes
-        .iter()
-        .filter_map(|note| match note {
-            LoadWarning::FrontItemDropped { name } => Some(name.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(dropped, ["Gone", "Wrong", "Dark"]);
+    let nothing = |name: &str| crate::PanelRepair::Nothing(name.to_string());
+    assert_eq!(
+        notes,
+        [LoadWarning::PanelRepaired {
+            name: None,
+            repairs: vec![nothing("Gone"), nothing("Wrong"), nothing("Dark")],
+        }]
+    );
     let (_, hierarchy) = load(&file);
     assert_eq!(names(&hierarchy), ["Cutoff"]);
     let panel = hierarchy.panel_of(FRONT_PANEL).unwrap();
@@ -173,16 +173,209 @@ fn a_front_panel_entry_for_nothing_is_left_out() {
     assert_eq!(hierarchy.surface_map(FRONT_PANEL).item(0), Some(ItemIndex(0)));
 }
 
-/// No module can have the front panel's id: a file with one is refused.
+/// Values that moved are said three at a time, and the rest are counted.
+#[test]
+fn many_values_that_moved_are_counted() {
+    let modules: String = (1..=5)
+        .map(|id| format!(r#"PatchModule(id: {id}, kind: "loom.filter.svf@1", params: {{"cutoff": 90000.0}}),"#))
+        .collect();
+    let exposed: String = (1..=5)
+        .map(|id| format!(r#"Exposed(name: "C{id}", module: {id}, param: "cutoff"),"#))
+        .collect();
+    let file = format!(r#"Patch(version: 1, modules: [{modules}], exposed: [{exposed}])"#);
+    let file = Patch::from_ron(&file).unwrap();
+    let notes = file
+        .flatten(&loom_modules::registry(), &mut FlatIds::new())
+        .unwrap()
+        .warnings;
+    assert_eq!(notes.len(), 1);
+    assert_eq!(
+        notes[0].to_string(),
+        "C1 was 90000 Hz, above its range, set to 20000 Hz. C2 was 90000 Hz, above its range, set to 20000 Hz. \
+         C3 was 90000 Hz, above its range, set to 20000 Hz. \
+         2 more values were outside their ranges and were set to an end of them."
+    );
+}
+
+/// No tile can have the front panel's id, whatever it is: a module, a slot
+/// with a part, or a sub-patch with nothing in it. A file with one is
+/// refused with the id, and so is one whose front panel would show itself
+/// without end.
 #[test]
 fn a_file_cannot_use_the_front_panels_id() {
-    let text = format!(
-        r#"Patch(version: 1, metadata: Metadata(name: "Bad"), modules: [
-            PatchModule(id: {}, kind: "loom.filter.svf@1"),
-        ])"#,
-        FRONT_PANEL.0
+    let id = FRONT_PANEL.0;
+    let part = r#"PatchModule(id: 1, kind: "loom.filter.svf@1"),"#;
+    let slot = format!(
+        r#"{part} PatchModule(id: {id}, kind: "loom.struct.slot@1", slot: Some(Slot(role: "loom.role.filter", part: Some(1)))),"#
     );
-    let file = Patch::from_ron(&text).unwrap();
-    let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
-    assert!(file.load_into(&mut controller).is_err());
+    let itself = format!(r#"exposed: [Exposed(name: "cutoff", module: {id}, param: "cutoff")],"#);
+    let files = [
+        (format!(r#"PatchModule(id: {id}, kind: "loom.filter.svf@1"),"#), ""),
+        (slot.clone(), ""),
+        (slot, itself.as_str()),
+        (
+            format!(r#"PatchModule(id: {id}, kind: "loom.struct.subpatch@1", subpatch: Some("empty")),"#),
+            r#"subpatches: {"empty": SubPatch(metadata: Metadata(name: "Empty"))},"#,
+        ),
+    ];
+    for (modules, extra) in files {
+        let text = format!(
+            r#"Patch(version: 1, modules: [
+                PatchModule(id: 2, kind: "loom.clock.transport@1"), {modules}
+            ], {extra})"#
+        );
+        let file = Patch::from_ron(&text).unwrap();
+        let refused = |error: crate::PatchError| {
+            assert!(
+                matches!(
+                    error,
+                    crate::PatchError::Engine(loom_core::LoomError::ModuleIdOutOfRange(FRONT_PANEL))
+                ),
+                "{error:?}"
+            );
+        };
+        let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
+        refused(file.load_into(&mut controller).unwrap_err());
+        let prepared = file.prepare(loom_modules::registry(), EngineConfig::default(), None);
+        refused(prepared.err().expect("refused"));
+    }
+}
+
+/// An item of a module this build does not know is the file's to say: it
+/// stays with its widget through opening, saving, collapsing, and dissolving,
+/// also when its value is its default and so is not in the file.
+#[test]
+fn an_unknown_modules_items_are_kept() {
+    let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
+            PatchModule(id: 3, kind: "future.shimmer@1"),
+            PatchModule(id: 4, kind: "loom.filter.svf@1"),
+        ],
+        exposed: [
+            Exposed(name: "Drive", module: 3, param: "drive"),
+            Exposed(name: "Glow", module: 3, display: "glow"),
+        ],
+        panel: Some(Panel(size: (6, 3), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "Drive"),
+            Widget(kind: Light, at: (3, 0), bind: "Glow"),
+        ])),
+    )"#;
+    let file = Patch::from_ron(text).unwrap();
+    let prepared = file
+        .clone()
+        .prepare(loom_modules::registry(), EngineConfig::default(), None)
+        .unwrap();
+    assert!(
+        !prepared.notes.iter().any(LoadWarning::is_repair),
+        "{:?}",
+        prepared.notes
+    );
+    let (mut controller, mut hierarchy) = (prepared.parts.controller, prepared.hierarchy);
+    let saved = written(&hierarchy, &controller, &file.metadata);
+    assert_eq!((&saved.exposed, &saved.panel), (&file.exposed, &file.panel));
+    let target = hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0)).unwrap();
+    assert_eq!((target.module, target.param.as_str()), (ModuleId(3), "drive"));
+
+    let made = hierarchy
+        .collapse(controller.graph(), &ModulePath::root(), &[3, 4])
+        .unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(names(&hierarchy), ["Drive", "Glow"]);
+    let collapsed = written(&hierarchy, &controller, &file.metadata);
+    assert_eq!(collapsed.panel, file.panel);
+    let inside = &collapsed.subpatches.values().next().unwrap().exposed;
+    assert_eq!(inside.len(), 2, "{inside:?}");
+    // The collapsed file opens as it is.
+    let (_, again) = load(&collapsed);
+    assert_eq!(names(&again), ["Drive", "Glow"]);
+
+    hierarchy.dissolve(controller.graph(), made.instance).unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    let dissolved = written(&hierarchy, &controller, &file.metadata);
+    assert_eq!((&dissolved.exposed, &dissolved.panel), (&file.exposed, &file.panel));
+}
+
+/// Make slot at the top takes the module's displays off the front panel and
+/// names them, and what only the part had goes with its widget.
+#[test]
+fn make_slot_at_the_top_names_the_displays_it_takes_off() {
+    let text = r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
+            PatchModule(id: 1, kind: "loom.env.envelope@1"),
+        ],
+        exposed: [
+            Exposed(name: "Level", module: 1, display: "level"),
+            Exposed(name: "Attack", module: 1, param: "attack"),
+        ],
+        panel: Some(Panel(size: (6, 3), widgets: [
+            Widget(kind: Light, at: (0, 0), bind: "Level"),
+            Widget(kind: Knob, at: (3, 0), bind: "Attack"),
+        ])),
+    )"#;
+    let (mut controller, mut hierarchy) = load_text(text);
+    let registry = loom_modules::registry();
+    let role = registry.resolve_role("loom.role.envelope").unwrap();
+    let made = hierarchy.make_slot(controller.graph(), ModuleId(1), role).unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(
+        made_slot_text(role, &made),
+        "Envelope slot made. Level was taken off the front panel: displays inside a slot can't be exposed yet."
+    );
+    assert_eq!(names(&hierarchy), ["Attack"]);
+    let panel = hierarchy.panel_of(FRONT_PANEL).unwrap();
+    assert_eq!(panel.widgets.len(), 1);
+}
+
+/// Only a select has a Member control: one on the front panel, or on the
+/// surface around a nested select, goes when the select becomes something
+/// else, and is named. The patch it leaves opens with nothing to put right.
+#[test]
+fn a_member_control_goes_with_its_select() {
+    for nested in [false, true] {
+        let top = if nested {
+            r#"PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("box"))"#
+        } else {
+            r#"PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))"#
+        };
+        let item = if nested { "Choice" } else { "member" };
+        let text = format!(
+            r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {{
+                "one": SubPatch(metadata: Metadata(name: "One"),
+                    modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")]),
+                "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
+                    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
+                "box": SubPatch(metadata: Metadata(name: "Box"),
+                    modules: [PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+                    exposed: [Exposed(name: "Choice", module: 2, param: "member")]),
+            }}, modules: [{top}], exposed: [Exposed(name: "Pick", module: 7, param: "{item}")])"#
+        );
+        let (mut controller, mut hierarchy) = load_text(&text);
+        let path = if nested {
+            ModulePath(vec![7, 2])
+        } else {
+            ModulePath(vec![7])
+        };
+        let select = hierarchy.ids().get(&path).unwrap();
+        let taken_off = hierarchy
+            .set_mode(controller.graph(), select, crate::Mode::Layer, &|_| String::new())
+            .unwrap()
+            .expect("the control was exposed");
+        hierarchy.sync(&mut controller).unwrap();
+        assert_eq!(
+            member_taken_off_text(&taken_off),
+            if nested {
+                "Choice was taken off Box: only a select has a Member control."
+            } else {
+                "Pick was taken off the front panel: only a select has a Member control."
+            }
+        );
+        assert!(names(&hierarchy).is_empty());
+        let saved = written(&hierarchy, &controller, &Metadata::default());
+        let prepared = saved
+            .prepare(loom_modules::registry(), EngineConfig::default(), None)
+            .unwrap();
+        assert!(
+            !prepared.notes.iter().any(LoadWarning::is_repair),
+            "{:?}",
+            prepared.notes
+        );
+    }
 }

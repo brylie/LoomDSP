@@ -183,9 +183,10 @@ impl Hierarchy {
                 }
             }
             if !displays.is_empty() {
-                taken_off = Some(("the front panel".to_string(), displays));
+                taken_off = Some((FRONT_PANEL_TEXT.to_string(), displays));
             }
-            self.top.exposed.retain(|e| e.module != lid);
+            // The rest goes, with its widgets.
+            self.drop_exposed(&level, lid, None);
         }
         self.slots.insert(slot_path, state);
         Ok(MadeSlot {
@@ -260,9 +261,6 @@ impl Hierarchy {
             .collect();
         if !gone.is_empty() {
             self.drop_exposed(&level, slot_lid, Some(&gone));
-            self.top
-                .exposed
-                .retain(|e| !(level.is_root() && e.module == slot_lid && gone.contains(&e.item)));
         }
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
             let definition = self.definitions.get_mut(&key).expect("the level's definition");

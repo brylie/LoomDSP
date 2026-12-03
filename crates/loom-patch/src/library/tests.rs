@@ -1006,3 +1006,93 @@ fn a_panel_travels_between_a_file_and_a_definition() {
         "a changed panel is a changed file"
     );
 }
+
+/// What a file's front panel shows of a module that stays behind, such as
+/// Tempo of its Transport, stays behind too: the file inserts and a linked
+/// copy refreshes.
+#[test]
+fn from_patch_leaves_out_the_items_of_what_stays_behind() {
+    let file = patch(
+        r#"Patch(version: 1, metadata: Metadata(name: "Timed"), modules: [
+            PatchModule(id: 1, kind: "loom.clock.transport@1"),
+            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+        ],
+        exposed: [
+            Exposed(name: "Tempo", module: 1, param: "tempo"),
+            Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        ],
+        panel: Some(Panel(size: (6, 3), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "Tempo"),
+            Widget(kind: Knob, at: (3, 0), bind: "Cutoff"),
+        ])))"#,
+    );
+    let (definition, _) = SubPatch::from_patch(&file, &registry(), None);
+    let names: Vec<&str> = definition.exposed.iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["Cutoff"]);
+    let mut host = patch(r#"Patch(version: 1)"#);
+    host.subpatches.insert("timed".to_string(), definition);
+    let mut tile = PatchModule::new(5, SUBPATCH_KIND);
+    tile.subpatch = Some("timed".to_string());
+    host.modules.push(tile);
+    host.settle_panels(&registry());
+    let panel = host.subpatches["timed"].panel.as_ref().unwrap();
+    assert_eq!(panel.widgets.len(), 1, "its widget goes with it");
+    let (_, hierarchy) = loads(&host);
+    assert_eq!(hierarchy.exposed_items(loom_core::ModuleId(5)).count(), 1);
+}
+
+/// A linked file that shows Tempo of its own Transport refreshes, and what
+/// the front panel showed of an item the file no longer has is left out and
+/// said, however the file was saved.
+#[test]
+fn a_refresh_settles_the_front_panel() {
+    let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"), modules: [
+            PatchModule(id: 1, kind: "loom.clock.transport@1"),
+            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+        ],
+        exposed: [
+            Exposed(name: "Tempo", module: 1, param: "tempo"),
+            Exposed(name: "Peak", module: 2, param: "resonance"),
+        ])"#;
+    let linked = patch(
+        r#"Patch(
+            version: 1,
+            subpatches: {
+                "in": SubPatch(
+                    metadata: Metadata(name: "Inner"),
+                    modules: [PatchModule(id: 2, kind: "loom.filter.svf@1")],
+                    exposed: [Exposed(name: "Cutoff", module: 2, param: "cutoff")],
+                    library: Some("Inner.ron"),
+                ),
+            },
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in")),
+                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+            ],
+            exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
+            panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Tone")])),
+        )"#,
+    );
+    let library = library(&[("Inner.ron", file)]);
+    let prepared = linked
+        .prepare(registry(), EngineConfig::default(), Some(&library))
+        .unwrap();
+    let notes: Vec<String> = prepared.notes.iter().map(ToString::to_string).collect();
+    let said = "Inner: the library file no longer has \"Cutoff\"; its exposed parameter was removed.";
+    assert!(notes.iter().any(|note| note == said), "{notes:?}");
+    assert!(
+        prepared
+            .notes
+            .iter()
+            .any(|n| matches!(n, LoadWarning::LibraryRefreshed { .. })),
+        "{notes:?}"
+    );
+    assert!(prepared.patch.exposed.is_empty());
+    assert!(prepared.patch.panel.as_ref().unwrap().widgets.is_empty());
+    let names: Vec<&str> = prepared.patch.subpatches["in"]
+        .exposed
+        .iter()
+        .map(|e| e.name.as_str())
+        .collect();
+    assert_eq!(names, ["Peak"]);
+}

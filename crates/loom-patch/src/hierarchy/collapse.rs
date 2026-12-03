@@ -238,8 +238,9 @@ impl Hierarchy {
             }
         } else if level.is_root() {
             // The top level's own surface (a library file opened on its
-            // own) goes through the new sub-patch the same way. An entry
-            // the member cannot carry is dropped.
+            // own) goes through the new sub-patch the same way. What Expose
+            // refuses, such as an item of a module this build does not know,
+            // goes through as it is: nothing is lost.
             let entries: Vec<Exposed> = self
                 .top
                 .exposed
@@ -248,22 +249,24 @@ impl Hierarchy {
                 .cloned()
                 .collect();
             for entry in entries {
-                let carried = self.expose(graph, &instance_path, entry.module, &entry.item).ok();
+                let name = self
+                    .expose(graph, &instance_path, entry.module, &entry.item)
+                    .unwrap_or_else(|_| {
+                        let tile = self.member_text(graph, &instance_path, entry.module);
+                        let wanted = Exposed {
+                            range: None,
+                            ..entry.clone()
+                        };
+                        self.expose_on(&key, wanted, tile, Stored::default())
+                    });
                 let index = self
                     .top
                     .exposed
                     .iter()
                     .position(|e| e.module == entry.module && e.item == entry.item)
                     .expect("the entry is still there");
-                match carried {
-                    Some(name) => {
-                        self.top.exposed[index].module = ilid;
-                        self.top.exposed[index].item.name = name;
-                    }
-                    None => {
-                        self.top.exposed.remove(index);
-                    }
-                }
+                self.top.exposed[index].module = ilid;
+                self.top.exposed[index].item.name = name;
             }
         }
 

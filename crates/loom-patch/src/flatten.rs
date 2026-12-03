@@ -210,8 +210,12 @@ impl FlatIds {
     }
 
     /// Gives `path` the id `id`: a top-level module keeps the id in its
-    /// file. Refused when another path owns that id.
+    /// file. Refused when another path owns that id, and when it is the
+    /// front panel's, whatever kind of tile has it (ADR-0058).
     pub fn reserve(&mut self, path: ModulePath, id: ModuleId) -> Result<(), PatchError> {
+        if id > ModuleId::MAX {
+            return Err(LoomError::ModuleIdOutOfRange(id).into());
+        }
         match self.by_id.get(&id) {
             Some(owner) if *owner != path => return Err(LoomError::DuplicateModuleId(id).into()),
             _ => {}
@@ -542,7 +546,8 @@ impl Patch {
     /// thing that loaded differently from the file: an unknown module, an
     /// added Transport, or a saved control range that the parameter does
     /// not offer, or that does not hold the saved value. Values never
-    /// change (control-ranges.md, rule 7).
+    /// change (control-ranges.md, rule 7), except that one outside the
+    /// parameter's own range plays as the nearest end of it.
     ///
     /// Every patch has exactly one Transport (`docs/design/clock.md`). Two
     /// fail with an error that names both. A patch without one gets one,
@@ -950,6 +955,7 @@ fn flatten_level(
         let read = front::read(&members, ctx.front);
         surface_limits.extend(read.limits);
         ctx.warnings.extend(read.warnings);
+        front::name_unknown(&mut members, ctx.front);
     }
 
     let lookup = Lookup {

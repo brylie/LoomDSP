@@ -15,6 +15,14 @@ pub type PanelItem = (String, ItemFacts);
 /// One thing about a saved panel that was put right.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PanelRepair {
+    /// An item on the front panel stood for nothing in the patch, so it was
+    /// left out.
+    Nothing(String),
+    /// A second item on the front panel had the name of the first: its name,
+    /// and the one it has now.
+    Renamed(String, String),
+    /// The range of an item on the front panel was none, so it was cleared.
+    Range(String),
     /// A widget of an item that is not exposed was removed.
     Gone(String),
     /// A second widget of one item was removed.
@@ -56,6 +64,9 @@ impl fmt::Display for PanelRepair {
             write!(f, "{what} changed from {w} by {h} to {} by {}", to.0, to.1)
         };
         match self {
+            Self::Nothing(name) => write!(f, "\"{name}\" stands for nothing in the patch, so it was left out"),
+            Self::Renamed(was, name) => write!(f, "the second \"{was}\" is now \"{name}\""),
+            Self::Range(name) => write!(f, "the range of \"{name}\" was not a range, so it was cleared"),
             Self::Gone(name) => write!(f, "\"{name}\" is not exposed, so its widget was removed"),
             Self::Twice(name) => write!(f, "the second widget of \"{name}\" was removed"),
             Self::Added(name) => write!(f, "\"{name}\" was added"),
@@ -423,9 +434,9 @@ fn on_panel(at: (i64, i64), size: (u8, u8)) -> (i64, i64) {
 }
 
 impl Patch {
-    /// Settles every saved panel of the file: the front panel, and the panel
-    /// of every definition, one a slot holds included. Returns a note for
-    /// each panel that was changed.
+    /// Settles every saved panel of the file: the front panel with what it
+    /// exposes, and the panel of every definition, one a slot holds included.
+    /// Returns a note for each panel that was changed.
     ///
     /// A nested surface's kinds decide the kinds around it, and settling
     /// never changes what a saved kind is shown as, so the order does not
@@ -457,12 +468,15 @@ impl Patch {
             let repairs = definition.panel.as_mut().map(|p| p.settle(&items)).unwrap_or_default();
             notes.extend(note(Some(name), repairs));
         }
+        // What the panel shows first, so a widget never comes or goes for an
+        // item that is left out.
+        let mut repairs = self.settle_front(registry);
         if let Some(mut panel) = self.panel.take() {
             let kinds = FileKinds::new(registry, &self.subpatches);
-            let repairs = panel.settle(&named_facts(&kinds, &&self.modules[..], &self.exposed));
+            repairs.extend(panel.settle(&named_facts(&kinds, &&self.modules[..], &self.exposed)));
             self.panel = Some(panel);
-            notes.extend(note(None, repairs));
         }
+        notes.extend(note(None, repairs));
         notes
     }
 }

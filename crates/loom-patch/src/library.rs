@@ -159,7 +159,13 @@ impl SubPatch {
                 .filter(|m| !dropped_ids.contains(&m.target.0))
                 .cloned()
                 .collect(),
-            exposed: file.exposed.clone(),
+            // The patch the item goes into has these modules, not the item.
+            exposed: file
+                .exposed
+                .iter()
+                .filter(|e| !dropped_ids.contains(&e.module))
+                .cloned()
+                .collect(),
             panel: file.panel.clone(),
             library: library.map(str::to_string),
             roles: file.roles.clone(),

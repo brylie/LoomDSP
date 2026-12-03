@@ -267,8 +267,8 @@ impl Hierarchy {
         // The front panel goes with it: no widget for an entry just left out.
         patch.panel = self.top.panel.clone();
         if let Some(panel) = &mut patch.panel {
-            let exposed = &patch.exposed;
-            panel.widgets.retain(|w| exposed.iter().any(|e| e.name == w.bind));
+            let names: HashSet<&str> = patch.exposed.iter().map(|e| e.name.as_str()).collect();
+            panel.widgets.retain(|w| names.contains(w.bind.as_str()));
         }
         patch.canonicalise();
         patch
@@ -288,10 +288,8 @@ impl Hierarchy {
         !skip.contains(&id)
             && self.path_of(id) == member
             && graph.node(id).is_some_and(|node| match &node.unknown {
-                Some(unknown) => match exposed.param() {
-                    Some(param) => unknown.params.contains_key(param),
-                    None => true,
-                },
+                // What it has, only the file can say: nothing of it is lost.
+                Some(_) => true,
                 None => crate::flatten::descriptor_has(node.descriptor, &exposed.item),
             })
     }

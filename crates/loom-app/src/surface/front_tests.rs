@@ -197,3 +197,82 @@ fn a_share_of_a_narrow_range_reads_as_a_percent() {
         assert!(!shown(&app, "Detune").text.contains('%'), "{range}");
     }
 }
+
+/// Deleting a module takes its item and its widget off a designed front
+/// panel in one step. Undo brings both back in their place, and redo takes
+/// them off again.
+#[test]
+fn undo_brings_back_what_a_delete_took_off_the_front_panel() {
+    let designed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Gain", module: 4, param: "gain"),
+    ],
+    panel: Some(Panel(size: (6, 6), widgets: [
+        Widget(kind: Knob, at: (0, 0), bind: "Gain"),
+        Widget(kind: Fader, at: (3, 0), bind: "Cutoff"),
+    ])),
+    midi: ["#;
+    let mut app = app_of(&patch(1000.0, designed));
+    let panel = |app: &App| app.session.hierarchy.panel_of(FRONT_PANEL).cloned().expect("a panel");
+    let before = panel(&app);
+    let _ = app.send(Message::Canvas(CanvasEvent::Delete(vec![2])));
+    assert_eq!(names(&app), ["Gain"]);
+    assert_eq!(panel(&app).widgets.len(), 1);
+    app.undo();
+    assert_eq!(names(&app), ["Cutoff", "Gain"]);
+    assert_eq!(panel(&app), before);
+    app.redo();
+    assert_eq!(names(&app), ["Gain"]);
+    assert_eq!(panel(&app).widgets.len(), 1);
+}
+
+/// A file with a value outside its parameter's range, an item that stands
+/// for nothing, and two items of one name opens with a note of each, counts
+/// as changed, and is written only when the player saves.
+#[test]
+fn what_was_put_right_on_the_front_panel_is_saved_only_by_the_player() {
+    let folder = loom_test::TempDir::new("front-repair");
+    let path = folder.0.join("front.ron");
+    let items = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Cutoff", module: 4, param: "gain"),
+        Exposed(name: "Gone", module: 9, param: "gain"),"#;
+    let text = patch(90_000.0, items);
+    std::fs::write(&path, &text).expect("written");
+    let mut app = app_of(&patch(1000.0, ""));
+    assert!(app.replace(crate::Source::File(&path)));
+    let status = app.alerts.status().to_string();
+    for note in [
+        "\"Gone\" stands for nothing in the patch, so it was left out",
+        "the second \"Cutoff\" is now \"Cutoff 2\"",
+        "Cutoff was 90000 Hz, above its range, set to 20000 Hz.",
+    ] {
+        assert!(status.contains(note), "{status}");
+    }
+    assert_eq!(value(&app, 2, "cutoff"), 20_000.0);
+    assert_eq!(names(&app), ["Cutoff", "Cutoff 2"]);
+    assert!(app.unsaved(), "the patch is not what the file holds");
+    assert_eq!(
+        std::fs::read_to_string(&path).expect("read"),
+        text,
+        "the file is as it was"
+    );
+
+    assert!(app.write_to(path.clone()));
+    assert!(app.replace(crate::Source::File(&path)));
+    assert!(!app.unsaved(), "{}", app.alerts.status());
+    assert_eq!(value(&app, 2, "cutoff"), 20_000.0);
+}
+
+/// Of two items that had one name, Unexpose on the second takes off the
+/// second.
+#[test]
+fn unexpose_takes_off_the_item_it_stands_beside() {
+    let items = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Cutoff", module: 4, param: "gain"),"#;
+    let mut ui = Ui::with_app(app_of(&patch(1000.0, items)));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    press(&mut ui, &ids::expose(&ids::row(4, ids::Kind::Param, "gain"), false));
+    assert_eq!(names(ui.app()), ["Cutoff"]);
+    let target = ui.app().session.hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0));
+    assert_eq!(target.expect("a target").module, ModuleId(2));
+}

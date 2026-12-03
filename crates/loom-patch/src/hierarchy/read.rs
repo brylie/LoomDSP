@@ -57,7 +57,8 @@ impl Hierarchy {
         let mut front = Front::clone(&hierarchy.top);
         front.exposed = front.exposed.iter().filter(stands).cloned().collect();
         if let Some(panel) = &mut front.panel {
-            panel.widgets.retain(|w| front.exposed.iter().any(|e| e.name == w.bind));
+            let names: HashSet<&str> = front.exposed.iter().map(|e| e.name.as_str()).collect();
+            panel.widgets.retain(|w| names.contains(w.bind.as_str()));
         }
         hierarchy.top = Stamped::new(front);
         hierarchy.implied = graph_cables(graph)

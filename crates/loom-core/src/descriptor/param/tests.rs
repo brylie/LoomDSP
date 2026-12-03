@@ -380,4 +380,10 @@ fn a_share_reads_and_parses_as_a_percent() {
     ] {
         assert!(!plain.options.percent, "{}", plain.name);
     }
+    // A span that is none, which only an edited file can ask for, is no
+    // share of anything.
+    for (min, max) in [(5.0, 1.0), (2.0, 2.0), (f32::NAN, 1.0), (0.0, f32::INFINITY)] {
+        let spec = ParamSpec { min, max, ..gain };
+        assert!(!spec.as_share(&gain).options.percent, "{min} to {max}");
+    }
 }

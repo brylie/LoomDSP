@@ -75,27 +75,30 @@ impl App {
             Message::RemoveMember(member) => self.remove_member(member),
             Message::MoveMember { member, up } => self.move_member(member, up),
             Message::SetCopies { tile, copies } => {
-                self.mode_edit("set Copies", |h, _| h.set_copies(ModuleId(tile), copies))
+                self.mode_edit("set Copies", |h, _| h.set_copies(ModuleId(tile), copies));
             }
-            Message::SetStereoSpread { tile, on } => self.mode_edit("set stereo spread", |h, _| {
-                h.set_stereo_spread(ModuleId(tile), on);
-                Ok(())
-            }),
+            Message::SetStereoSpread { tile, on } => {
+                self.mode_edit("set stereo spread", |h, _| {
+                    h.set_stereo_spread(ModuleId(tile), on);
+                    Ok(())
+                });
+            }
             Message::SetSpread { tile, name, amount } => self.set_spread(tile, &name, amount),
         }
     }
 
     /// Runs an overlay edit on the modes as one undo step: a candidate,
     /// a sync, and a commit; a refusal goes to the status bar with its
-    /// named text and changes nothing.
+    /// named text and changes nothing. Returns true when it was made.
     fn mode_edit(
         &mut self,
         verb: &str,
         change: impl FnOnce(&mut loom_patch::Hierarchy, &loom_core::Graph) -> Result<(), String>,
-    ) {
+    ) -> bool {
+        let mut made = false;
         self.close_slider_gesture();
         if self.session.edits.gesture_open() {
-            return;
+            return made;
         }
         self.session.step_name = Some(verb.to_string());
         self.edit(|app| {
@@ -109,11 +112,12 @@ impl App {
                 Ok(renamed) => {
                     app.session.hierarchy = candidate;
                     app.assignments_renumbered(&renamed);
-                    app.commit();
+                    made = app.commit();
                 }
                 Err(e) => app.alerts.warn(format!("Cannot {verb}: {e}")),
             }
         });
+        made
     }
 
     /// Changes the mode of sub-patch tile `tile` (sub-patches.md, The editor
@@ -125,9 +129,15 @@ impl App {
                 .resolve_role(kind)
                 .map_or_else(|_| kind.to_string(), |role| role.name.to_string())
         };
-        self.mode_edit(&format!("make {}", mode.word()), |h, graph| {
-            h.set_mode(graph, ModuleId(tile), mode, &role_name)
+        let mut taken_off = None;
+        let made = self.mode_edit(&format!("make {}", mode.word()), |h, graph| {
+            taken_off = h.set_mode(graph, ModuleId(tile), mode, &role_name)?;
+            Ok(())
         });
+        if let Some(taken_off) = taken_off.filter(|_| made) {
+            self.alerts
+                .say(loom_patch::hierarchy::member_taken_off_text(&taken_off));
+        }
     }
 
     /// Adds a copy of the last member of the layer or select tile `tile`,

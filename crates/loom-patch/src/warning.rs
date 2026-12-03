@@ -19,7 +19,8 @@ pub enum LoadLevel {
     Note,
 }
 
-/// How many of a panel's repairs a note lists before it counts the rest.
+/// How many of a panel's repairs, or of the values that moved, a note lists
+/// before it counts the rest.
 /// What the status line says of panels an edit outgrew has the same limit.
 pub(crate) const LISTED_REPAIRS: usize = 3;
 
@@ -164,34 +165,40 @@ pub enum LoadWarning {
         /// What was put right.
         repairs: Vec<PanelRepair>,
     },
-    /// An item on the front panel that stands for nothing in the patch, so
-    /// it was left out (panels.md, Values on the front panel).
-    FrontItemDropped {
-        /// The item's name.
-        name: String,
-    },
-    /// The value behind an item on the front panel was outside the
-    /// parameter's own range, so it was moved to the nearest end.
-    ValueMoved {
-        /// The item's name.
-        name: String,
-        /// The saved value, with its unit.
-        saved: String,
-        /// The value the patch plays, with its unit.
-        loaded: String,
-        /// True when the saved value was above the range, false below it.
-        above: bool,
-    },
+    /// The values behind some items on the front panel were outside their
+    /// parameters' own ranges, so each was moved to the nearest end
+    /// (panels.md, Values on the front panel).
+    ValuesMoved(Vec<MovedValue>),
+}
+
+/// A value behind an item on the front panel that was moved.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MovedValue {
+    /// The item's name.
+    pub name: String,
+    /// The saved value, with its unit.
+    pub saved: String,
+    /// The value the patch plays, with its unit.
+    pub loaded: String,
+    /// True when the saved value was above the range, false below it.
+    pub above: bool,
+}
+
+impl fmt::Display for MovedValue {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let side = if self.above { "above" } else { "below" };
+        let Self {
+            name, saved, loaded, ..
+        } = self;
+        write!(f, "{name} was {saved}, {side} its range, set to {loaded}.")
+    }
 }
 
 impl LoadWarning {
     /// True for something put right that the next save writes, so the patch
     /// has changed since the file.
     pub fn is_repair(&self) -> bool {
-        matches!(
-            self,
-            Self::PanelRepaired { .. } | Self::FrontItemDropped { .. } | Self::ValueMoved { .. }
-        )
+        matches!(self, Self::PanelRepaired { .. } | Self::ValuesMoved(_))
     }
 
     /// How serious it is. Only unknown modules change what the patch plays.
@@ -320,20 +327,17 @@ impl fmt::Display for LoadWarning {
                 }
                 Ok(())
             }
-            Self::FrontItemDropped { name } => {
-                write!(
-                    f,
-                    "\"{name}\" on the front panel stands for nothing in the patch, so it was left out."
-                )
-            }
-            Self::ValueMoved {
-                name,
-                saved,
-                loaded,
-                above,
-            } => {
-                let side = if *above { "above" } else { "below" };
-                write!(f, "{name} was {saved}, {side} its range, set to {loaded}.")
+            Self::ValuesMoved(moved) => {
+                let listed: Vec<String> = moved.iter().take(LISTED_REPAIRS).map(ToString::to_string).collect();
+                write!(f, "{}", listed.join(" "))?;
+                match moved.len().saturating_sub(LISTED_REPAIRS) {
+                    0 => Ok(()),
+                    1 => write!(f, " 1 more value was outside its range and was set to an end of it."),
+                    more => write!(
+                        f,
+                        " {more} more values were outside their ranges and were set to an end of them."
+                    ),
+                }
             }
         }
     }
