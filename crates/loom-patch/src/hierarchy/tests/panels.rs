@@ -186,6 +186,78 @@ fn a_full_panel_refuses_expose() {
     );
 }
 
+/// An edit that is not about the panel is never refused for a full one: the
+/// panel grows, and the edit says so once. Making a select puts Member on it.
+#[test]
+fn a_select_grows_a_full_panel_and_says_so() {
+    let mut patch = Patch::from_ron(DESIGNED).unwrap();
+    let voice = patch.subpatches.get_mut("voice").unwrap();
+    voice.exposed.retain(|e| e.name == "Scope");
+    voice.panel = Some(
+        ron::from_str(r#"Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Scope", size: Some((64, 64)))])"#)
+            .unwrap(),
+    );
+    let (mut controller, mut hierarchy) = load(&patch);
+    settled(&mut hierarchy, &mut controller);
+    assert_eq!(hierarchy.take_panel_notes(), [""; 0], "full is not past the end");
+    hierarchy
+        .set_mode(controller.graph(), ModuleId(1), Mode::Select, &role)
+        .unwrap();
+    let patch = settled(&mut hierarchy, &mut controller);
+    assert_eq!(panel(&patch, "voice").size, (64, 67));
+    assert_eq!(
+        hierarchy.take_panel_notes(),
+        ["The Voice panel is now taller than 64 rows."]
+    );
+    settled(&mut hierarchy, &mut controller);
+    assert_eq!(hierarchy.take_panel_notes(), [""; 0], "said once");
+}
+
+/// An item with no room at all is said once, and not when the patch it was
+/// saved in is opened.
+#[test]
+fn an_item_with_no_room_is_said_once() {
+    let mut patch = Patch::from_ron(DESIGNED).unwrap();
+    let voice = patch.subpatches.get_mut("voice").unwrap();
+    voice.exposed.retain(|e| e.name == "Cutoff");
+    let mut panel = DesignedPanel {
+        size: (64, 255),
+        ..DesignedPanel::default()
+    };
+    for (index, height) in [64, 64, 64, 63].into_iter().enumerate() {
+        let name = format!("Scope {index}");
+        let widget = r#"Widget(kind: Scope, bind: "Scope")"#;
+        panel.widgets.push(crate::PanelWidget {
+            at: (0, 64 * index as i64),
+            size: Some((64, height)),
+            bind: name.clone(),
+            ..ron::from_str(widget).unwrap()
+        });
+        voice.exposed.push(Exposed {
+            name,
+            module: 2,
+            item: ItemRef::output("out"),
+            range: None,
+        });
+    }
+    voice.panel = Some(panel);
+    let (mut controller, mut hierarchy) = load(&patch);
+    for _ in 0..2 {
+        hierarchy.sync(&mut controller).unwrap();
+        assert_eq!(hierarchy.take_panel_notes(), [""; 0], "Cutoff had none already");
+    }
+    hierarchy
+        .set_mode(controller.graph(), ModuleId(1), Mode::Select, &role)
+        .unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(
+        hierarchy.take_panel_notes(),
+        ["The Voice panel has no room for \"member\"."]
+    );
+    hierarchy.sync(&mut controller).unwrap();
+    assert_eq!(hierarchy.take_panel_notes(), [""; 0], "said once");
+}
+
 /// Collapse and dissolve keep the panel around them as it is: the items keep
 /// their names on this surface.
 #[test]

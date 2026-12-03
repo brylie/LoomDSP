@@ -272,7 +272,19 @@ impl App {
     /// gesture's end makes the step (undo.md, rule 1 and 2).
     pub(crate) fn edit(&mut self, change: impl FnOnce(&mut Self)) {
         self.begin_edit();
+        // What came before, such as an undo, says nothing here.
+        let _ = self.session.hierarchy.take_panel_notes();
+        let before = self.alerts.status().to_string();
         change(self);
+        let mut said = self.session.hierarchy.take_panel_notes();
+        if !said.is_empty() {
+            let status = self.alerts.status();
+            if status != before && !status.is_empty() {
+                let stop = if status.ends_with('.') { "" } else { "." };
+                said.insert(0, format!("{status}{stop}"));
+            }
+            self.alerts.warn(said.join(" "));
+        }
         if !self.session.edits.gesture_open() {
             self.record();
         }

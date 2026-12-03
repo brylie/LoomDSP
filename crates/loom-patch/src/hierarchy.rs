@@ -292,6 +292,8 @@ pub struct Hierarchy {
     instances: Stamped<BTreeMap<ModulePath, Instance>>,
     /// What every surface shows, as last read from the three above.
     surfaces: Surfaces,
+    /// What the last edit has to say of panels it outgrew.
+    panel_notes: panels::PanelNotes,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -346,6 +348,7 @@ impl Hierarchy {
             definitions: Stamped::new(BTreeMap::new()),
             instances: Stamped::new(BTreeMap::new()),
             surfaces: Surfaces::default(),
+            panel_notes: panels::PanelNotes::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

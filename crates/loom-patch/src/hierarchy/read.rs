@@ -17,6 +17,7 @@ impl Hierarchy {
             hierarchy.note_flat(&flat);
         }
         hierarchy.refresh_surfaces(graph);
+        hierarchy.note_panels();
         Ok(hierarchy)
     }
 
@@ -31,6 +32,7 @@ impl Hierarchy {
         let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
         hierarchy.note_flat(flat);
         hierarchy.refresh_surfaces(graph);
+        hierarchy.note_panels();
         Ok(hierarchy)
     }
 

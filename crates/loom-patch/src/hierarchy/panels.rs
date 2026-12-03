@@ -2,11 +2,29 @@
 //! panel matched to its surface (`docs/design/panels.md`, The panel editor).
 
 use super::*;
+use crate::panel::MAX_SIDE;
 use crate::panel::kinds::{Behind, Indexes, ItemKinds, facts, named_facts};
-use crate::{ItemFacts, PanelItem};
+use crate::{ItemFacts, PanelItem, PanelRepair};
 
 /// Why an item cannot be exposed on a designed panel with no room left.
 pub const PANEL_FULL: &str = "The panel is full";
+
+/// What to say of panels an edit outgrew. Bookkeeping, not state: two
+/// hierarchies are equal whatever they have to say.
+#[derive(Debug, Clone, Default)]
+pub(super) struct PanelNotes {
+    /// What the edits since the last [`Hierarchy::take_panel_notes`] say.
+    said: Vec<String>,
+    /// What there is to say of the items that have no widget: one line for
+    /// each, whatever level its panel is at.
+    no_room: BTreeSet<String>,
+}
+
+impl PartialEq for PanelNotes {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
 
 /// The live patch, as [`ItemKinds`].
 pub(super) struct LiveKinds<'a> {
@@ -116,10 +134,57 @@ impl Hierarchy {
             })
             .collect();
         for (level, items) in items {
-            if let Some(panel) = self.panel_mut(&level) {
-                panel.settle(&items);
+            let Some(panel) = self.panel_mut(&level) else {
+                continue;
+            };
+            if panel.settle(&items).contains(&PanelRepair::Tall) {
+                let note = format!("{} is now taller than {MAX_SIDE} rows.", self.panel_name(&level));
+                self.panel_notes.said.push(note);
             }
         }
+        let no_room = self.without_a_widget();
+        let new = no_room.difference(&self.panel_notes.no_room).cloned();
+        self.panel_notes.said.extend(new);
+        self.panel_notes.no_room = no_room;
+    }
+
+    /// Takes the items that have no widget as they are, so that only a
+    /// later one is said: what opened the patch says the ones it found.
+    pub(super) fn note_panels(&mut self) {
+        self.panel_notes.no_room = self.without_a_widget();
+    }
+
+    /// What there is to say of the items of every designed panel that have
+    /// no widget on it.
+    fn without_a_widget(&self) -> BTreeSet<String> {
+        let mut missing = BTreeSet::new();
+        for level in std::iter::once(ModulePath::root()).chain(self.instances.keys().cloned()) {
+            let Some(panel) = self.panel_at(&level) else {
+                continue;
+            };
+            let shown: BTreeSet<&str> = panel.widgets.iter().map(|w| w.bind.as_str()).collect();
+            let items = self.surface_items(&level).iter().map(|item| &item.name);
+            missing.extend(
+                items
+                    .filter(|name| !shown.contains(name.as_str()))
+                    .map(|name| format!("{} has no room for \"{name}\".", self.panel_name(&level))),
+            );
+        }
+        missing
+    }
+
+    /// The panel of `level`, as a sentence starts with it.
+    fn panel_name(&self, level: &ModulePath) -> String {
+        match self.definition_at(level) {
+            Some(definition) => format!("The {} panel", definition.metadata.name),
+            None => "The front panel".to_string(),
+        }
+    }
+
+    /// What the edits since the last call have to say of panels they
+    /// outgrew (panels.md, Saved format).
+    pub fn take_panel_notes(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.panel_notes.said)
     }
 
     /// True when the panel of `level` has room for `item` of `member`, or

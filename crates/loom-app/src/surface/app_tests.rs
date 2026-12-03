@@ -516,6 +516,46 @@ fn a_slots_display_says_why_it_cannot_be_exposed() {
     assert_eq!(ui.app().session.hierarchy.exposed_items(ModuleId(1)).count(), items);
 }
 
+/// An edit that puts something on a full panel is done, and the status line
+/// says that the panel grew. Expose on it is refused, and says why.
+#[test]
+fn a_full_panel_grows_for_an_edit_and_refuses_expose() {
+    let panel =
+        r#"panel: Some(Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Wave", size: Some((64, 64)))])),"#;
+    let wave = r#"exposed: [Exposed(name: "Wave", module: 5, output: "out")],"#;
+    let (start, end) = (
+        KIT.find("exposed: [").unwrap(),
+        KIT.find("            ],\n        ),\n    },").unwrap(),
+    );
+    let full = format!("{}{wave}{panel}{}", &KIT[..start], &KIT[end + "            ],".len()..]);
+    let (mut ui, envelope) = inside(&full, 2);
+    let kit = at(ui.app(), &[1]);
+    let height = |ui: &Ui| ui.app().session.hierarchy.panel_of(ModuleId(kit)).unwrap().size.1;
+    let before = height(&ui);
+    let decay = ui.app().session.controller.graph().node(ModuleId(envelope)).unwrap();
+    let index = decay.descriptor.param_index("decay").unwrap();
+    ui.app_mut().expose(envelope, index);
+    assert_eq!(ui.app().alerts.status(), "Cannot expose: The panel is full");
+    assert_eq!(height(&ui), before, "Expose never grows it");
+    ui.send(Message::Mode(crate::modes::Message::SetMode {
+        tile: kit,
+        mode: loom_patch::Mode::Select,
+    }));
+    assert_eq!(
+        ui.app().alerts.status(),
+        "no feedback loops. The Kit panel is now taller than 64 rows.",
+    );
+    assert!(height(&ui) > before);
+    ui.app_mut().undo();
+    assert_eq!(height(&ui), before);
+    ui.app_mut().expose(envelope, index);
+    assert_eq!(
+        ui.app().alerts.status(),
+        "Cannot expose: The panel is full",
+        "said once"
+    );
+}
+
 /// Make slot says which displays it takes off the surface, and Undo brings
 /// them back. With none there, it says nothing of them.
 #[test]
