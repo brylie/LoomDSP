@@ -316,14 +316,15 @@ fn an_xy_scope_fades_and_has_a_dot_at_the_reduced_step() {
 /// its trace is drawn inside that square (panel-widgets.md, XY scope).
 #[test]
 fn an_xy_scope_stays_square_when_it_grows() {
-    let wide = xy_scope_area(Rect::new(Point::new(10.0, 20.0), Size::new(400.0, 100.0)));
+    let xy = |rect| trace_draw_area(rect, &WidgetViewKind::XyScope, false);
+    let wide = xy(Rect::new(Point::new(10.0, 20.0), Size::new(400.0, 100.0)));
     assert_eq!(wide.width, wide.height);
     assert_eq!(wide.center(), Point::new(210.0, 70.0));
     assert_eq!(
         wide.height,
         trace_area(Rect::new(Point::new(10.0, 20.0), Size::new(400.0, 100.0))).height
     );
-    let tall = xy_scope_area(Rect::new(Point::ORIGIN, Size::new(100.0, 400.0)));
+    let tall = xy(Rect::new(Point::ORIGIN, Size::new(100.0, 400.0)));
     assert_eq!(tall.width, tall.height);
     assert_eq!(tall.center(), Point::new(50.0, 200.0));
 
@@ -332,7 +333,7 @@ fn an_xy_scope_stays_square_when_it_grows() {
     module.size = Some((60, 20));
     let rect = module.widget_bounds(0).unwrap();
     assert!(rect.width > rect.height, "the widget itself is wide");
-    let area = xy_scope_area(rect);
+    let area = xy(rect);
     let scene = Scene::new(vec![module], Vec::new());
     let mut traces = ScopeTraces::new();
     traces.set(
@@ -360,6 +361,7 @@ fn an_xy_scope_stays_square_when_it_grows() {
 const REDUCED: crate::Steps = crate::Steps {
     zoom: crate::Detail::Reduced,
     full: None,
+    reduced_motion: false,
 };
 
 /// A scope's line takes the colour of the signal it shows, at both steps,
@@ -387,4 +389,159 @@ fn a_scope_takes_the_colour_of_the_signal_it_shows() {
             assert_eq!(built.segments[0].colour(), packed(colour), "{role:?}");
         }
     }
+}
+
+/// One display of each kind that shows a still snapshot, in `rect`.
+fn snapshot_kinds() -> [WidgetViewKind; 5] {
+    let face = crate::face::FaceView {
+        archetype: crate::face::Archetype::ResponseCurve,
+        width: 11,
+        height: 6,
+        handles: Vec::new(),
+        readout_rows: 0,
+        legend: Vec::new(),
+        measured: true,
+        name: "Spectrum response curve".into(),
+    };
+    [
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
+        WidgetViewKind::LevelHistory,
+        WidgetViewKind::Spectrum,
+        WidgetViewKind::XyScope,
+        WidgetViewKind::Face(Box::new(face)),
+    ]
+}
+
+/// A scene with one display of `kind`, grown to `size`, and its rectangle.
+fn display_scene(kind: WidgetViewKind, size: (u8, u8)) -> (Scene, Rect) {
+    let mut module = history_scene().modules()[0].clone();
+    module.panel.widgets[0].kind = kind;
+    module.size = Some(size);
+    let rect = module.widget_bounds(0).unwrap();
+    (Scene::new(vec![module], Vec::new()), rect)
+}
+
+/// Every tile at Full, with motion reduced.
+const STILL: crate::Steps = crate::Steps {
+    zoom: crate::Detail::Full,
+    full: None,
+    reduced_motion: true,
+};
+
+/// With motion reduced, each of the five displays keeps a row under its
+/// picture for "1 s ago", at its own size and grown: no point of the trace,
+/// its line's width counted, reaches the row, the zero line is in the middle
+/// of what is left, and the XY square fits in it (module-faces.md, Reduced
+/// motion, The age row).
+#[test]
+fn an_age_has_a_row_of_its_own_under_the_picture() {
+    for size in [(9, 6), (30, 8), (12, 30)] {
+        for kind in snapshot_kinds() {
+            let name = format!("{kind:?} at {size:?}");
+            let (scene, rect) = display_scene(kind.clone(), size);
+            let whole = match &kind {
+                WidgetViewKind::Face(face) => crate::face::FaceLayout::new(rect, face).plot,
+                _ => trace_area(rect),
+            };
+            let row = whole.y + whole.height - AGE_ROW;
+            let mut traces = ScopeTraces::new();
+            traces.set(
+                7,
+                0,
+                Trace {
+                    points: vec![[0.0, -1.0], [0.5, 1.0], [1.0, -1.0]],
+                    second: vec![[0.0, -1.0], [1.0, -1.0]],
+                    ..Trace::default()
+                },
+            );
+            let drawn = TraceGeometry::build(
+                &scene,
+                &traces,
+                &crate::budget::MovingFaces::default(),
+                None,
+                STILL,
+                &loom_style::DARK,
+            );
+            let text_top = row + crate::face::CORNER_PAD;
+            for segment in &drawn.segments {
+                let (from, to) = segment.ends();
+                let lowest = from.y.max(to.y) + segment.width() * 0.5;
+                assert!(lowest <= text_top, "{name}: {lowest} reaches the age at {text_top}");
+            }
+            for fill in &drawn.fills {
+                let [_, y, _, height] = fill.rect();
+                assert!(y + height <= row + 0.01, "{name}: a column reaches the row");
+            }
+            let area = trace_draw_area(rect, &kind, true);
+            assert!(area.y + area.height <= row + 0.01, "{name}: {area:?}");
+            assert!(area.height >= 0.5 * whole.height.min(area.width), "{name}: {area:?}");
+            if kind == WidgetViewKind::XyScope {
+                assert!((area.width - area.height).abs() < 1e-3, "{name}: {area:?}");
+            }
+            let values = crate::PanelValues::new();
+            let controls = crate::controls::ControlGeometry::build(&scene, &values, STILL, &loom_style::DARK);
+            if matches!(kind, WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope) {
+                let zero = loom_style::DARK.canvas.controls.zero_line;
+                let middle = area.center_y() - zero / 2.0;
+                assert!(
+                    controls.shapes.iter().any(|shape| {
+                        let [_, y, _, height] = shape.rect();
+                        height == zero && (y - middle).abs() < 1e-3
+                    }),
+                    "{name}: its zero line is in the middle of its wave"
+                );
+            }
+        }
+    }
+}
+
+/// With full motion, and past the Full step, where no age shows, every
+/// display draws in its whole area.
+#[test]
+fn a_display_with_no_age_keeps_its_whole_area() {
+    let reduced_step = crate::Steps {
+        reduced_motion: true,
+        ..REDUCED
+    };
+    assert!(!reduced_step.shows_age(7) && !crate::Steps::default().shows_age(7));
+    let focused = crate::Steps {
+        full: Some(7),
+        ..reduced_step
+    };
+    assert!(focused.shows_age(7), "the focused tile draws at Full");
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(135.0, 90.0));
+    for kind in snapshot_kinds() {
+        let whole = trace_draw_area(rect, &kind, false);
+        match &kind {
+            WidgetViewKind::Face(face) => assert_eq!(whole, crate::face::FaceLayout::new(rect, face).plot),
+            WidgetViewKind::XyScope => assert_eq!(whole.center(), trace_area(rect).center()),
+            _ => assert_eq!(whole, trace_area(rect)),
+        }
+    }
+    // A face that measures nothing has no snapshot.
+    let [.., WidgetViewKind::Face(mut face)] = snapshot_kinds() else {
+        unreachable!("the last is the face");
+    };
+    face.measured = false;
+    let kind = WidgetViewKind::Face(face);
+    assert_eq!(trace_draw_area(rect, &kind, true), trace_draw_area(rect, &kind, false));
+}
+
+/// A display too small for the row keeps its whole area: its picture never
+/// gets less than half of its height (module-faces.md, The age row).
+#[test]
+fn a_small_display_keeps_its_picture_and_has_no_age_row() {
+    // From one grid unit up.
+    for height in 15..=120 {
+        let rect = Rect::new(Point::ORIGIN, Size::new(135.0, height as f32));
+        for kind in snapshot_kinds() {
+            let (whole, aged) = (trace_draw_area(rect, &kind, false), trace_draw_area(rect, &kind, true));
+            assert!(aged.height >= whole.height * 0.5, "{kind:?} {height} high: {aged:?}");
+        }
+    }
+    let low = Rect::new(Point::ORIGIN, Size::new(135.0, 2.0 * AGE_ROW - 1.0));
+    assert!(!has_age_row(low));
+    assert!(has_age_row(low.expand(1.0)));
 }

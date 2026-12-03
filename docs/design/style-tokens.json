@@ -427,7 +427,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }

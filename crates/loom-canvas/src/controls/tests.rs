@@ -1266,7 +1266,10 @@ fn a_frame_is_drawn_under_its_widgets() {
     let framed = Scene::new(vec![tile], Vec::new());
     let style = loom_style::DARK;
     let build = |scene: &Scene, zoom| {
-        let steps = crate::Steps { zoom, full: None };
+        let steps = crate::Steps {
+            zoom,
+            ..crate::Steps::default()
+        };
         ControlGeometry::build(scene, &PanelValues::new(), steps, &style)
     };
     let full = crate::Detail::Full;

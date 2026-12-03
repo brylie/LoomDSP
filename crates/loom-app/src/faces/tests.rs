@@ -940,6 +940,53 @@ fn eq_param(app: &crate::App, eq: ModuleId, name: &str) -> usize {
     d.param_index(name).unwrap()
 }
 
+/// Every display of every module is large enough, at the size its module
+/// gives it, for its picture to keep more than half of its height over its
+/// age, and for an XY square of at least four grid units. A tile never gets
+/// smaller than that size (panels.md, Resizable tiles); a designed panel
+/// may, and a display too small for the row has none (module-faces.md, The
+/// age row).
+#[test]
+fn every_display_keeps_its_picture_over_its_age() {
+    let mut seen = 0;
+    for d in crate::registry(true).iter() {
+        for widget in d.panel.widgets {
+            let (width, height) = d.widget_size(widget);
+            let face = d.face().filter(|(_, face)| face.measured_output().is_some());
+            let kind = match widget.kind {
+                WidgetKind::Scope => loom_canvas::WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                WidgetKind::LevelHistory => loom_canvas::WidgetViewKind::LevelHistory,
+                WidgetKind::Spectrum => loom_canvas::WidgetViewKind::Spectrum,
+                WidgetKind::XyScope { .. } => loom_canvas::WidgetViewKind::XyScope,
+                WidgetKind::Face { .. } if face.is_some() => {
+                    let (_, face) = face.unwrap();
+                    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+                    loom_canvas::WidgetViewKind::Face(Box::new(view(d, face, width, height, &values)))
+                }
+                _ => continue,
+            };
+            seen += 1;
+            let rect = loom_ui_core::Rect::new(
+                loom_ui_core::Point::ORIGIN,
+                loom_ui_core::Size::new(
+                    f32::from(width) * loom_canvas::GRID,
+                    f32::from(height) * loom_canvas::GRID,
+                ),
+            );
+            let whole = loom_canvas::trace_draw_area(rect, &kind, false);
+            let aged = loom_canvas::trace_draw_area(rect, &kind, true);
+            assert!(aged.height < whole.height, "{}: it has the row", d.id);
+            assert!(aged.height > whole.height * 0.5, "{}: {aged:?} of {whole:?}", d.id);
+            if kind == loom_canvas::WidgetViewKind::XyScope {
+                assert!(aged.width >= 4.0 * loom_canvas::GRID, "{}: {aged:?}", d.id);
+            }
+        }
+    }
+    assert!(seen >= 5, "{seen}");
+}
+
 /// With reduced motion on, the scope, the level history, the XY Scope, the
 /// Spectrum widget, and Spectrum's face each show "1 s ago"; a display's
 /// description holds the age and why after its values, and a face's before

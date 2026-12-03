@@ -1750,7 +1750,10 @@ impl App {
         for (probe, (module, index), settings) in displays {
             let drawn = self.drawn_tile(module).and_then(|(tile, zoom)| {
                 let bounds = tile.widget_bounds(index)?;
-                let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind);
+                let aged = loom_canvas::Steps::new(zoom, self.focused_tile())
+                    .reduced_motion(self.motion_reduced())
+                    .shows_age(tile.id);
+                let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind, aged);
                 let scale = zoom * self.window_scale;
                 Some(monitor::DrawnSize::new(area.width * scale, area.height * scale))
             });

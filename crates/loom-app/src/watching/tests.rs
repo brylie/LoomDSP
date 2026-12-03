@@ -529,7 +529,7 @@ fn trace_watch_sizes_use_the_drawn_area() {
             .find(|(_, widget)| widget.kind.draws_a_trace())
             .unwrap();
         let bounds = tile.widget_bounds(index).unwrap();
-        let area = loom_canvas::trace_draw_area(bounds, &widget.kind);
+        let area = loom_canvas::trace_draw_area(bounds, &widget.kind, false);
         Some(crate::monitor::DrawnSize::new(area.width * 2.0, area.height * 2.0))
     };
     assert_eq!(watch.histories.values().next().unwrap().drawn, expected(4));
@@ -537,6 +537,18 @@ fn trace_watch_sizes_use_the_drawn_area() {
     let xy = watch.xy.values().next().unwrap().drawn;
     assert_eq!(xy, expected(8));
     assert!(xy.is_some_and(|size| size.width == size.height));
+
+    // With motion reduced, each leaves its age's row out.
+    let height = |size: Option<crate::monitor::DrawnSize>| size.unwrap().height;
+    let [history, spectrum, square] = [4, 5, 8].map(|module| height(expected(module)));
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    )));
+    let still = app.session.engine.monitor.watched();
+    assert!(height(still.histories.values().next().unwrap().drawn) < history);
+    assert!(height(still.spectra.values().next().unwrap().drawn) < spectrum);
+    let xy = still.xy.values().next().unwrap().drawn.unwrap();
+    assert!(xy.height < square && xy.width == xy.height);
 }
 
 /// Starts a stand-in watcher on `ledger` for the app's current engine that

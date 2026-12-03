@@ -128,6 +128,9 @@ impl CanvasModel<'_> {
                 continue;
             };
             let layout = crate::face::FaceLayout::new(rect, face);
+            // A face's words are painted at Full only, where a snapshot
+            // keeps its age row.
+            let plot = crate::trace::trace_draw_area(rect, &view.kind, self.reduced_motion);
             let inner = rect.expand(-crate::face::WELL_PADDING);
             // A face that measures with nothing to show says so, rather than
             // drawing an empty grid (module-faces.md, Spectrum's face). It
@@ -141,9 +144,9 @@ impl CanvasModel<'_> {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
                     label_px,
-                    layout.plot.width * zoom,
+                    plot.width * zoom,
                     Align::Center,
-                    to_screen(layout.plot.center()),
+                    to_screen(plot.center()),
                     self.style.surfaces.text_dim,
                     clip,
                 ));
@@ -358,12 +361,12 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The marks in a display's bottom right corner: while motion is
-    /// reduced, each still snapshot's age, "1 s ago" (module-faces.md,
-    /// Reduced motion, The age label), and else "Simplified" on a face the
-    /// frame budget stepped down (rule 5). Each is in the dim text on a
-    /// backing of its area's own fill, so it keeps its contrast over a
-    /// trace.
+    /// The marks in a display's bottom right corner, in the dim text: while
+    /// motion is reduced, each still snapshot's age, "1 s ago", in its own
+    /// row under the picture (module-faces.md, Reduced motion, The age
+    /// label), and else "Simplified" on a face the frame budget stepped down
+    /// (rule 5). A mark that lies over a trace has a backing of its area's
+    /// own fill, so it keeps its contrast.
     #[allow(clippy::too_many_arguments)]
     fn paint_corner_marks(
         &self,
@@ -378,7 +381,8 @@ impl CanvasModel<'_> {
         let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
         let pad = crate::face::CORNER_PAD;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
-            let text = if self.reduced_motion && view.is_snapshot() {
+            let aged = self.reduced_motion && view.is_snapshot();
+            let text = if aged {
                 crate::Trace::SNAPSHOT_AGE
             } else if view.face().is_some() && state.is_simplified(module.id, widget) {
                 crate::SIMPLIFIED
@@ -398,16 +402,19 @@ impl CanvasModel<'_> {
             };
             let right = area.x + area.width - pad;
             let middle = area.y + area.height - pad - height * 0.5;
-            let backing = Rect::new(
-                Point::new(right - width, middle - height * 0.5),
-                Size::new(width, height),
-            )
-            .expand(pad);
-            painter.quad(Quad::filled(
-                Rect::new(to_screen(backing.position()), backing.size() * zoom),
-                fill,
-                self.style.faces.well.radius * zoom * 0.5,
-            ));
+            // In its own row the age lies over no trace.
+            if !(aged && crate::trace::has_age_row(area)) {
+                let backing = Rect::new(
+                    Point::new(right - width, middle - height * 0.5),
+                    Size::new(width, height),
+                )
+                .expand(pad);
+                painter.quad(Quad::filled(
+                    Rect::new(to_screen(backing.position()), backing.size() * zoom),
+                    fill,
+                    self.style.faces.well.radius * zoom * 0.5,
+                ));
+            }
             painter.text(&one_line(
                 text,
                 label_px,
@@ -491,7 +498,7 @@ impl CanvasModel<'_> {
         let titles = zoom >= DARK.detail_zooms().title;
         let label_px = quantise(LABEL_SIZE * zoom);
         let badge_px = quantise(crate::tile_text::BADGE_SIZE * zoom);
-        let steps = Steps::new(zoom, state.full_tile(self));
+        let steps = self.steps(state);
         let visible = state.camera.visible(bounds.size());
         let to_screen = |world: Point| {
             let s = state.camera.to_screen(world);

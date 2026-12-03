@@ -490,6 +490,7 @@ impl ControlGeometry {
                     style.canvas.controls.body_edge,
                 ));
             }
+            let aged = steps.shows_age(module.id);
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
@@ -888,8 +889,9 @@ impl ControlGeometry {
                         // The zero line: thick enough to see at 100% zoom, so
                         // a signal's offset can be judged.
                         let zero = style.canvas.controls.zero_line;
+                        let wave = crate::trace::trace_draw_area(rect, &widget.kind, aged);
                         let centre = Rect::new(
-                            Point::new(area.x, area.center_y() - zero / 2.0),
+                            Point::new(area.x, wave.center_y() - zero / 2.0),
                             Size::new(area.width, zero),
                         );
                         shapes.push(Shape::new(
@@ -903,7 +905,7 @@ impl ControlGeometry {
                     WidgetViewKind::XyScope => {
                         // The frame and a faint cross at 0. The trace has its
                         // own buffer.
-                        let area = crate::trace::xy_scope_area(rect);
+                        let area = crate::trace::trace_draw_area(rect, &widget.kind, aged);
                         shapes.push(Shape::new(
                             area,
                             style.canvas.controls.display_radius,
@@ -1085,7 +1087,8 @@ impl ControlGeometry {
                             lines: &mut lines,
                             over: &mut over,
                         };
-                        crate::face::build(rect, face, value, &bands, full, style, &mut picture);
+                        let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
+                        crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {

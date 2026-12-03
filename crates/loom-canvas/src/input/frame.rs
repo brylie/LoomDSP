@@ -61,7 +61,7 @@ impl CanvasInput {
 
         // Each tile draws at the zoom's step, but the focused one, which is
         // at Full (visual-system.md, Level of detail).
-        let steps = Steps::new(camera.zoom, self.full_tile(model));
+        let steps = model.steps(self);
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
         // With every tile at the header-and-jacks step, none draws a

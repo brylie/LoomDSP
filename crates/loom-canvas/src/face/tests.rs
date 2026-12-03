@@ -19,7 +19,8 @@ fn picture(
         lines: &mut lines,
         over: &mut over,
     };
-    build(rect, face, Some(value), bands, full, style, &mut lists);
+    let layout = FaceLayout::drawn(rect, face, full, false);
+    build(&layout, face, Some(value), bands, full, style, &mut lists);
     (shapes, lines, over)
 }
 
@@ -598,7 +599,7 @@ fn a_well_stands_inside_the_tiles_edge() {
             lines: &mut lines,
             over: &mut over,
         };
-        build(rect, &face, None, &[], true, &DARK, &mut lists);
+        build(&FaceLayout::new(rect, &face), &face, None, &[], true, &DARK, &mut lists);
         let [x, y, width, height] = shapes[0].rect();
         assert_eq!((x, y, height), (10.0 + inset, 20.0, size.height));
         assert_eq!(width, (size.width - 2.0 * inset).max(0.0));

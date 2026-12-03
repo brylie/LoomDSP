@@ -673,7 +673,7 @@ impl<'a> CanvasModel<'a> {
 
     /// The step each tile draws at now: the zoom's, but the focused tile's.
     pub(crate) fn steps(&self, state: &CanvasInput) -> Steps {
-        Steps::new(state.camera.zoom, state.full_tile(self))
+        Steps::new(state.camera.zoom, state.full_tile(self)).reduced_motion(self.reduced_motion)
     }
 
     /// Starts the canvas with this camera and focus instead of framing the
@@ -1811,6 +1811,9 @@ pub struct Steps {
     /// keyboard focus, or whose part does. `None` at the Full step, where
     /// every tile is at Full anyway.
     pub full: Option<u32>,
+    /// True while motion is reduced: a display at Full keeps a row for its
+    /// snapshot's age (module-faces.md, Reduced motion).
+    pub reduced_motion: bool,
 }
 
 impl Default for Steps {
@@ -1819,6 +1822,7 @@ impl Default for Steps {
         Self {
             zoom: Detail::Full,
             full: None,
+            reduced_motion: false,
         }
     }
 }
@@ -1830,7 +1834,20 @@ impl Steps {
         Self {
             zoom,
             full: full.filter(|_| zoom != Detail::Full),
+            reduced_motion: false,
         }
+    }
+
+    /// The same steps, with motion reduced or not.
+    pub fn reduced_motion(mut self, reduced: bool) -> Self {
+        self.reduced_motion = reduced;
+        self
+    }
+
+    /// True when `module`'s still snapshots show their age, so they keep a
+    /// row for it: at Full, while motion is reduced.
+    pub fn shows_age(self, module: u32) -> bool {
+        self.reduced_motion && self.of(module) == Detail::Full
     }
 
     /// The step `module` draws.
@@ -1845,11 +1862,12 @@ impl Steps {
     /// These steps as the control cache sees them. The controls draw the
     /// same at Full and Reduced, so with no face every tile is at Full
     /// until the header-and-jacks step, and a focus move at Reduced
-    /// rebuilds nothing. A face draws only its main mark at Reduced, so
-    /// with `faces` the cache keys on the steps themselves
+    /// rebuilds nothing. A face draws only its main mark at Reduced, and a
+    /// still snapshot keeps its age row only at Full, so with `faces` or
+    /// with motion reduced the cache keys on the steps themselves
     /// (panel-widgets.md, rule 9).
     pub fn for_controls(self, faces: bool) -> Self {
-        if faces || self.zoom == Detail::HeaderAndJacks {
+        if faces || self.reduced_motion || self.zoom == Detail::HeaderAndJacks {
             self
         } else {
             Self::default()

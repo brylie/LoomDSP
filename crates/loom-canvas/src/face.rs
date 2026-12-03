@@ -252,6 +252,19 @@ impl FaceLayout {
         }
     }
 
+    /// The layout of a face in `rect` as it is drawn: at the Full step or at
+    /// Reduced, and with a row for its snapshot's age where it shows one
+    /// (`aged`; only a measured face has a snapshot).
+    pub(crate) fn drawn(rect: Rect, face: &FaceView, full: bool, aged: bool) -> Self {
+        let mut layout = if full {
+            Self::new(rect, face)
+        } else {
+            Self::reduced(rect, face)
+        };
+        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured);
+        layout
+    }
+
     /// The layout of a response curve with `readout_rows` rows of readouts
     /// in `rect`.
     pub fn curve(rect: Rect, readout_rows: u8) -> Self {
@@ -478,7 +491,7 @@ pub(crate) struct Picture<'a> {
 /// draws only its main mark, the well and its curves (panel-widgets.md,
 /// rule 9).
 pub(crate) fn build(
-    rect: Rect,
+    layout: &FaceLayout,
     face: &FaceView,
     value: Option<&FaceValue>,
     bands: &[[f32; 2]],
@@ -487,11 +500,7 @@ pub(crate) fn build(
     picture: &mut Picture<'_>,
 ) {
     let Picture { shapes, lines, over } = picture;
-    let layout = if full {
-        FaceLayout::new(rect, face)
-    } else {
-        FaceLayout::reduced(rect, face)
-    };
+    let rect = layout.area;
     // The face is as wide as the tile, and its well stands inside the tile's
     // edge, so the edge shows along the face too.
     let inset = style.faces.well.inset;
@@ -509,11 +518,11 @@ pub(crate) fn build(
         return;
     };
     if let Some(picture) = &value.number_line {
-        number_line::build(&layout, picture, &value.handles, full, style, shapes);
+        number_line::build(layout, picture, &value.handles, full, style, shapes);
         return;
     }
     if let Some(picture) = &value.phase_ring {
-        phase_ring::build(&layout, picture, full, style, shapes);
+        phase_ring::build(layout, picture, full, style, shapes);
         return;
     }
     let plot = layout.plot;
@@ -562,7 +571,7 @@ pub(crate) fn build(
     };
     // The last output's first, so the first output's curve is on top (H3).
     for curve in value.curves.iter().rev() {
-        draw(curve_pieces(&layout, curve, width, style));
+        draw(curve_pieces(layout, curve, width, style));
     }
     for (index, slot) in shown_slots(face, value).filter(|_| full) {
         let Some(at) = layout.legend_slot(index) else { continue };
@@ -573,7 +582,7 @@ pub(crate) fn build(
         draw(cut(&[(from, to, true)], line_style(slot.output, style), width));
     }
     if full {
-        over.extend(handle_marks(&layout, value, style));
+        over.extend(handle_marks(layout, value, style));
     }
 }
 

@@ -329,7 +329,7 @@ fn a_build_uploads_when_its_key_differs() {
     }
     let reduced = crate::Steps {
         zoom: crate::Detail::Reduced,
-        full: None,
+        ..crate::Steps::default()
     };
     let flat = BuildKey::new(4, 9, reduced, style);
     assert!(

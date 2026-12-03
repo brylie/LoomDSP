@@ -419,3 +419,39 @@ fn a_focus_move_rebuilds_only_what_its_step_draws() {
     assert!(knob_at(&moved).is_some_and(|x| x > 400.0), "tile 2's knob");
     assert!(knob_at(&first).is_some_and(|x| x < 400.0), "tile 1's knob");
 }
+
+/// Reduced motion turned on or off changes the next frame's pictures: the
+/// scope's wave and its zero line take the smaller area and give it back,
+/// though neither the scene nor the trace changed (module-faces.md, The age
+/// row).
+#[test]
+fn a_change_of_reduced_motion_reaches_the_next_frame() {
+    use crate::trace::{ScopeTraces, Trace};
+    let scene = restyle_scene();
+    let selection = BTreeSet::new();
+    let values = PanelValues::new();
+    let mut traces = ScopeTraces::new();
+    traces.set(
+        2,
+        0,
+        Trace {
+            points: vec![[0.0, -1.0], [1.0, 1.0]],
+            ..Trace::default()
+        },
+    );
+    let cache = FrameCache::default();
+    let drawn = |reduced: bool| {
+        let model = CanvasModel::new(&scene, &selection)
+            .values(&values)
+            .traces(&traces)
+            .reduced_motion(reduced);
+        let frame = CanvasInput::default().frame(&model, Size::new(800.0, 600.0), &cache);
+        let (from, _) = frame.traces.as_ref().unwrap().segments[0].ends();
+        (from.y, frame.controls.unwrap().key, frame.traces.unwrap().key)
+    };
+    let (full, reduced, again) = (drawn(false), drawn(true), drawn(false));
+    assert!(reduced.0 < full.0, "the wave ends higher: {reduced:?} {full:?}");
+    assert_ne!(reduced.1, full.1, "the zero line is uploaded again");
+    assert_ne!(reduced.2, full.2);
+    assert_eq!(again, full);
+}

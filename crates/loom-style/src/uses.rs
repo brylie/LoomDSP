@@ -184,6 +184,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
+            // A still snapshot's age, inside a display's frame.
+            ("surfaces.canvas", Floor::Text),
             ("surfaces.control_body", Floor::Mark),
         ],
     ),

@@ -718,8 +718,8 @@ fn the_focused_tile_paints_in_full_at_every_zoom() {
 }
 
 /// While motion is reduced, a scope labels its still snapshot "1 s ago" in
-/// the dim text at the bottom right of its drawing area, and its hover
-/// text says why; with full motion it has no label (module-faces.md,
+/// the dim text at the bottom right, in a row of its own under its wave, and
+/// its hover text says why; with full motion it has no label (module-faces.md,
 /// Reduced motion, The age label).
 #[test]
 fn a_snapshot_is_labelled_with_its_age_while_motion_is_reduced() {
@@ -743,13 +743,24 @@ fn a_snapshot_is_labelled_with_its_age_while_motion_is_reduced() {
         .iter()
         .position(|piece| matches!(piece, Painted::Text { text, .. } if text == crate::Trace::SNAPSHOT_AGE))
         .expect("the age label");
-    let (Painted::Quad(backing), Painted::Text { run, .. }) = (&recorder.painted[at - 1], &recorder.painted[at]) else {
-        panic!("a backing, then the label");
+    let Painted::Text { run, .. } = &recorder.painted[at] else {
+        unreachable!("the age label is text");
     };
     assert_eq!(run.colour, loom_style::DARK.surfaces.text_dim);
     assert_eq!(run.align, Align::Right);
-    assert_eq!(backing.fill, loom_style::DARK.surfaces.canvas, "the area's own fill");
-    assert!(on_screen.contains(run.anchor), "inside the drawing area: {run:?}");
+    let backed = |recorder: &Recorder, at: usize| matches!(&recorder.painted[at - 1], Painted::Quad(quad) if quad.fill == loom_style::DARK.surfaces.canvas);
+    assert!(!backed(&recorder, at), "over no wave, so no backing");
+    assert!(on_screen.contains(run.anchor), "inside the frame: {run:?}");
+    let wave = crate::trace::trace_draw_area(
+        scene.module(1).unwrap().widget_bounds(0).unwrap(),
+        &scene.module(1).unwrap().panel.widgets[0].kind,
+        true,
+    );
+    let half = run.style.size * crate::face::LINE_HEIGHT * 0.5;
+    assert!(
+        run.anchor.y - half >= BOUNDS.y + wave.y + wave.height,
+        "under the wave: {run:?}"
+    );
     assert!(
         run.anchor.x > on_screen.center().x && run.anchor.y > on_screen.center().y,
         "bottom right"

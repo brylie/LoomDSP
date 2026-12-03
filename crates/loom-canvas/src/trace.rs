@@ -205,11 +205,30 @@ pub(crate) fn trace_area(rect: Rect) -> Rect {
     rect.expand(-INSET)
 }
 
-/// The area inside an XY scope's rectangle that holds its trace: the largest
-/// centred square. Both axes then have the same scale at any tile size, so a
-/// circle stays a circle (panel-widgets.md, XY scope).
-pub(crate) fn xy_scope_area(rect: Rect) -> Rect {
-    let area = trace_area(rect);
+/// The height of the row under a still snapshot's picture that says its
+/// age: the line of text and the room round it.
+const AGE_ROW: f32 = loom_style::DARK.canvas.text.label * crate::face::LINE_HEIGHT + 2.0 * crate::face::CORNER_PAD;
+
+/// True when a display's `area` has room for an age row: the picture keeps
+/// at least half of the height. In a smaller one the age lies over the
+/// picture, on its backing.
+pub(crate) fn has_age_row(area: Rect) -> bool {
+    AGE_ROW <= area.height * 0.5
+}
+
+/// A display's `area` less its age row, if it shows its age and has room
+/// for the row.
+pub(crate) fn over_age_row(mut area: Rect, aged: bool) -> Rect {
+    if aged && has_age_row(area) {
+        area.height -= AGE_ROW;
+    }
+    area
+}
+
+/// The largest centred square in `area`, an XY scope's trace. Both axes then
+/// have the same scale at any tile size, so a circle stays a circle
+/// (panel-widgets.md, XY scope).
+fn square_in(area: Rect) -> Rect {
     let side = area.width.min(area.height);
     Rect::new(
         Point::new(area.center_x() - side * 0.5, area.center_y() - side * 0.5),
@@ -217,14 +236,17 @@ pub(crate) fn xy_scope_area(rect: Rect) -> Rect {
     )
 }
 
-/// The part of a trace widget that draws its data, as used by the renderer.
-/// XY scopes use a centred square so both axes have the same scale.
-pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind) -> Rect {
+/// The part of a trace widget that draws its data: its line, its zero line,
+/// its grid, and an XY scope's frame, which is a centred square so both axes
+/// have the same scale. A display that shows its snapshot's age (`aged`,
+/// [`Steps::shows_age`](crate::Steps::shows_age)) leaves it a row.
+pub fn trace_draw_area(rect: Rect, kind: &WidgetViewKind, aged: bool) -> Rect {
     match kind {
-        WidgetViewKind::XyScope => xy_scope_area(rect),
-        // A measured face draws on the response curve's axes.
-        WidgetViewKind::Face(face) => crate::face::FaceLayout::new(rect, face).plot,
-        _ => trace_area(rect),
+        WidgetViewKind::XyScope => square_in(over_age_row(trace_area(rect), aged)),
+        // A measured face draws on the response curve's axes, and is the
+        // only face with a snapshot.
+        WidgetViewKind::Face(face) => crate::face::FaceLayout::drawn(rect, face, true, aged).plot,
+        _ => over_age_row(trace_area(rect), aged),
     }
 }
 
@@ -298,7 +320,7 @@ impl TraceGeometry {
                 let (Some(rect), Some(trace)) = (module.widget_bounds(index), trace) else {
                     continue;
                 };
-                let area = trace_draw_area(rect, &widget.kind);
+                let area = trace_draw_area(rect, &widget.kind, steps.shows_age(module.id));
                 let at = |[x, y]: [f32; 2]| {
                     Point::new(
                         area.x + x * area.width,
