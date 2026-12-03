@@ -119,7 +119,8 @@ Failures show in a message inside the window with the reason and one **OK** butt
 |---|---|
 | Open: cannot read (no permission, missing) | Could not open "<name>": <system reason>. |
 | Open: does not parse or does not load | Could not open "<name>": <the patch error, with line when known>. The current patch is unchanged. |
-| Open: larger than 64 MB | Could not open "<name>": the file is larger than 64 MB. *Why a limit:* audio is in files of its own, so no patch is that large. |
+| Open: larger than 64 MB | Could not open "<name>": the file is larger than 64 MB. *Why a limit:* audio is in files of its own, so a patch is text only. |
+| Save: larger than 64 MB | Could not save "<name>": the file is larger than 64 MB. Your changes are not saved. Autosave says the same of the recovery copy. *Why:* what is saved must open again. |
 | Save: cannot write | Could not save "<name>": <system reason>. Your changes are not saved. |
 
 **Audio.** A patch with audio saves it in a folder beside it, before the patch itself ([module data](module-data.md#saving)). When that fails, the save fails: `Could not save "<name>": could not save audio to Song.audio: <reason>.` Nothing of the save is left, and the earlier patch keeps its audio. A file that could not be read and could not be copied along does not fail the save. The status bar says so: `saved /home/ana/Song.ron. Old.audio/a-6-table.1.wav was not copied: <reason>`.

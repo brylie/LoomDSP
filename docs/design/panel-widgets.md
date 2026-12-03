@@ -87,22 +87,22 @@ Today a widget binds to a parameter, a display value, or one output (panels.md, 
 | Display value | Light, readout, meter | No | A label, a unit, and a range for each display value ([#118](https://github.com/brylie/LoomDSP/issues/118)), so a readout can format it and a meter can scale it. |
 | One output | Meter, scope, spectrum | No | Probes, as today. |
 | Two outputs | XY scope | Yes | A **paired probe**: one telemetry stream that carries both outputs' samples from the same block. See [XY scope](#xy-scope). |
-| Module data | Curve, step grid, waveform | Yes | Module data ([#50](https://github.com/brylie/LoomDSP/issues/50), OQ-17) in one of three shared **data kinds**: curve, pattern, and buffer. See [Data kinds](#data-kinds). |
+| Module data | Curve, step grid, waveform | Yes | Module data ([#50](https://github.com/brylie/LoomDSP/issues/50), OQ-17) in one of four shared **data kinds**: curve, pattern, buffer, and notes. See [Data kinds](#data-kinds). |
 | Shape from parameters | Curve (read-only) | Yes | A pure function in the descriptor that turns parameter values into points. See [Curve](#curve). |
 
 ### Data kinds
 
-Structured data that a module keeps beyond its parameters comes in three shared kinds. Each kind has exactly one editor widget (ADR-0024).
+Structured data that a module keeps beyond its parameters comes in four shared kinds. Each kind has exactly one editor widget (ADR-0024).
 
 | Data kind | What it holds | Editor | Used by, for example |
 |---|---|---|---|
 | Curve | Up to 64 points with a bend per segment, and optional named markers | Curve | Segment envelope, curve reader, drawn transfer curve, drawn LFO shape |
-| Pattern | Up to 8 lanes of up to 64 steps. Each lane holds gates or values. A slot can also give each step attributes: chance (0 to 1), repeat (1 to 4), and accent (on or off). A chord lane is reserved for M3 ([module data](module-data.md#room-for-notes-and-chords)). | Step grid | Multi-lane sequencer, parameter sequencer, matrix, a set of pitch classes (a scale) |
+| Pattern | Up to 8 lanes of up to 64 steps. Each lane holds gates, values, both, or [chords](module-data.md#chords). A slot can also give each step attributes: chance (0 to 1), repeat (1 to 4), and accent (on or off). | Step grid | Multi-lane sequencer, parameter sequencer, matrix, a set of pitch classes (a scale) |
 | Buffer | Audio frames, mono or stereo, up to a maximum length the module declares. Up to 64 slice points. A module can set a frame length, so the buffer holds a table of frames. It is loaded from a file in the inspector ([module data](module-data.md#loading-audio-into-a-slot)). | Waveform | Buffer, buffer reader, slice map, grain engine, audio cycle |
-| Notes (reserved, M3) | A clip of notes with a pitch, start, length, velocity, and chance. Not a kind yet: the patch format leaves room for it ([module data](module-data.md#room-for-notes-and-chords)), and its editor gets its own specification with the note cycle. | Note editor (not in the baseline, see below) | Note cycle, piano roll |
+| Notes | A clip of up to 1,024 notes, each with a pitch, start, length, velocity, and chance ([module data](module-data.md#notes)). Its editor gets its own specification with the note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). *Why a kind of its own:* a note has any pitch and any length, and a pattern has one cell for each step. | Note editor (not in the baseline, see below) | Note cycle |
 
 - A module declares its data slots by name and kind, as it declares parameters. A widget binds to a slot by name. The registry refuses a curve widget on a pattern slot.
-- The limits above are fixed capacities. *Why:* new data is built on the control thread and swapped into the engine whole (ADR-0001), so the audio thread never allocates. A fixed capacity also keeps every editor's layout predictable. A buffer's frame table (256 frames) and length are built. The numbers for curves and patterns are leanings, to settle with [#50](https://github.com/brylie/LoomDSP/issues/50).
+- The limits above are fixed capacities. *Why:* new data is built on the control thread and swapped into the engine whole (ADR-0001), so the audio thread never allocates. A fixed capacity also keeps every editor's layout predictable.
 - **A buffer's length is not one number for every module.** A one-shot sample and a 10-minute recording need very different sizes, so the module declares its maximum, such as a length in seconds. A buffer that is only loaded takes the memory of what it holds (ADR-0060). One that a module records into is allocated at the maximum, on the control thread; the module writes into that space and stops at its end. Slice points are part of the buffer data, so a slice map's slices travel with its audio when the buffer is copied.
 - **A wavetable is a buffer in frames.** A module that reads wavetables sets a frame length, such as 2048 samples. The buffer then holds whole frames only, up to 256 of them. *Why not a fourth data kind:* a wavetable is audio. It loads, stores, and copies like any buffer. Only the way it is read differs, and that belongs to the module.
 - *Why shared kinds:* the catalogue already says the segment envelope and the curve reader "use the shared curve data". If each module kept its own curve format, each would need its own editor, and users would learn a new gesture set per module. One kind also lets a user copy a curve from an envelope and paste it into a shaper.

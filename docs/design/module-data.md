@@ -3,13 +3,13 @@
 How modules keep data beyond parameters (curves, patterns, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file is built: its slots, its files, undo, and recovery. No built-in module uses it yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Curve and pattern data, the [notes and chords](#room-for-notes-and-chords) kinds, recording, and audio on the clipboard are not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the three data kinds and their editors.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
 - **Background:** [Audio in a patch](../learn/audio-in-patches.md).
 - **Prior art:** DAWs keep audio in a project folder next to the project file. Named only to explain the convention.
-- **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50). Users of the data: [#281](https://github.com/brylie/LoomDSP/issues/281) (curve), [#287](https://github.com/brylie/LoomDSP/issues/287) (pattern), [#288](https://github.com/brylie/LoomDSP/issues/288) (buffer and waveform). The [polyphony](polyphony.md) specification ([#665](https://github.com/brylie/LoomDSP/issues/665)) asked for [room for notes and chords](#room-for-notes-and-chords).
+- **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50). Users of the data: [#281](https://github.com/brylie/LoomDSP/issues/281) (curve), [#287](https://github.com/brylie/LoomDSP/issues/287) (pattern), [#288](https://github.com/brylie/LoomDSP/issues/288) (buffer and waveform). The [polyphony](polyphony.md) specification ([#665](https://github.com/brylie/LoomDSP/issues/665)) asked for [chords](#chords) and [notes](#notes).
 - **Code:** in `loom-core`, `descriptor/data.rs` (slots), `data.rs` and `data/buffer.rs` (what a slot holds), `controller/data.rs`, and the swap in `engine.rs`; `resample.rs` in `loom-dsp`; `data.rs` and `data/name.rs` in `loom-patch` (the patch file, and the names); `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop` (reading and writing files); `audio_data.rs` and `undo/audio.rs` in `loom-app`. The module `test.data` reads buffer slots for the tests.
 
 ## Goal
@@ -24,73 +24,126 @@ A module declares data slots in its descriptor, next to its parameters.
 |---|---|
 | `name` | Stable ID within the module, like a parameter name. |
 | `label`, `description` | Text, as for ports and parameters (ADR-0016). |
-| `kind` | Curve, pattern, or buffer, with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap and symmetry for a curve; lane count, step count, and gate or value lanes for a pattern; channels, maximum length in seconds, and frame length for a buffer. |
+| `kind` | Curve, pattern, buffer, or notes, with the options of [Panel widgets: data kinds](panel-widgets.md#data-kinds): wrap, symmetry, and marker names for a curve; for a pattern, what each lane holds (gates, values, both, or chords), the number of steps, and whether steps have attributes; channels, maximum length in seconds, and frame length for a buffer. |
 | `saved` | Whether the slot is written with the patch. **Settled:** each slot decides. A loaded or drawn slot is normally saved; a scratch buffer can be declared never saved. |
-| `default` | What the slot holds in a new module. |
+| `default` | What the slot holds in a new module: the kind's own empty value, a curve, or, for a pattern, the steps that are on in each lane. *Why:* a scale starts with every pitch class in ([#309](https://github.com/brylie/LoomDSP/issues/309)). |
 
 - A module declares at most 8 slots.
-- The registry refuses two slots with one name, a name that is not a plain ID (lowercase ASCII letters, digits, and `_`), and limits that make no sense: a buffer with no length or more than 2 channels. Port and parameter names are not checked by this rule.
+- The registry refuses two slots with one name, a name that is not a plain ID (lowercase ASCII letters, digits, and `_`), and limits that make no sense: a buffer with no length or more than 2 channels, a pattern with more than 8 lanes or 64 steps, a curve with more than 8 markers or two of one name, or a default that does not fit the slot. Port and parameter names are not checked by this rule.
 - A widget bound to a slot of another kind is refused too (ADR-0024). Each widget brings that check: the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)), the step grid ([#287](https://github.com/brylie/LoomDSP/issues/287)), and the waveform ([#288](https://github.com/brylie/LoomDSP/issues/288)).
-- A new module starts with each slot's default: a straight curve from (0, 0) to (1, 1), an empty pattern, or a silent buffer.
+- Unless the module declares another default, a new slot holds a straight curve from (0, 0) to (1, 1), an empty pattern, a silent buffer, or no notes.
 - The Buffer module (MT-SAMPLE-01) gets a **Keep with patch** setting, on by default, that sets its slot's `saved` ([#836](https://github.com/brylie/LoomDSP/issues/836)).
-- The module gets its own data from the engine with `PortIo::buffer`, beside its ports. It is lent for one call, and never changes during it. Nothing in the descriptor names another module, so storage belongs to one module. *Why:* sharing between modules needs rules for who owns and who writes; #836 settles them.
+- The module gets its own data from the engine with `PortIo::buffer`, `PortIo::curve`, `PortIo::pattern`, and `PortIo::notes`, beside its ports. A slot at its default reads as that default. It is lent for one call, and never changes during it. Nothing in the descriptor names another module, so storage belongs to one module. *Why:* sharing between modules needs rules for who owns and who writes; #836 settles them.
 
 ## In the patch file
 
-Curve and pattern data are written inline, under the module. The module IDs below are examples:
+Curves, patterns, and notes are written inline, under the module. The module IDs below are examples:
 
 ```ron
 PatchModule(id: 4, kind: "loom.seq.lanes@1", data: {
     "pattern": Pattern(lanes: [
-        Gates(steps: 16, on: [0, 4, 8, 12], chance: {6: 0.5}, repeat: {12: 2}, accent: [0, 8]),
-        Values(steps: 16, values: [0.0, 0.25, 0.5, 0.25, /* ... */]),
+        Steps(on: [0, 4, 8, 12], values: [0.0, 0.25], chance: {6: 0.5}, repeat: {12: 2}, accent: [0, 8]),
+        Steps(values: [0.0, 0.25, 0.5, 0.25]),
+        Chords(chords: {0: Chord(root: Name("C"), shape: "major"), 7: Chord(root: Degree(5), shape: "scale7", inversion: 1)}),
     ]),
 }),
 PatchModule(id: 5, kind: "loom.mod.curve@1", data: {
-    "shape": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)], markers: {}),
+    "shape": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.0, 0.0)], markers: {"hold": 1}),
 }),
 PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
     "table": Buffer(file: "Song.audio/a-6-table.1.wav", frame_length: Some(2048)),
 }),
+PatchModule(id: 8, kind: "loom.cycle.notes@1", data: {
+    "clip": Notes(notes: [
+        Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 0.8),
+        Note(pitch: 0.04, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),
+    ]),
+}),
 ```
 
-- Step attributes are written only where they differ from their defaults (chance 1, repeat 1, no accent).
+- Step attributes are written only where they differ from their defaults (chance 1, repeat 1, no accent). Lists that are empty, and lanes and values past the last one that is not at its default, are left out.
 - A slot that still has its default is not written. *Why:* patches stay short, and the example patches do not change when a module gains a slot.
 - What a slot with `saved: false` holds is never written, and neither is audio that has no file yet.
 - `frame_length` and `slices` are left out at their defaults. `slices` are frame numbers in the file.
 - A part that a slot holds and does not play has the same `data` map ([sub-patches](sub-patches.md#slots)).
-- **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, comments too, up to 256 KB per slot. The data of all slots in one patch file, known or not, has room for 4 MB of text. The shortest entries go first, so audio, which is only a file name there, stays. What is past that is dropped unread, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work. *Why a limit:* reading an entry goes over its text several times, and every save and every autosave writes all of it. The limit of 64 MB for a whole patch file is [another one](files.md#when-something-fails).
+- **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, comments too, up to 256 KB per slot. All such data in one patch file has room for 4 MB of text. The shortest entries go first. What is past that is dropped, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work. *Why a limit:* every save and every autosave writes all of it.
+- **Data that this build knows has no such limit:** curves, patterns, notes, and audio names are never dropped because there are too many. *Why:* the app must not save what it drops at the next open. The limit of 64 MB for a whole patch file is the only one, and a save that would pass it is [refused](files.md#when-something-fails).
 - **Adding past 4 MB is refused.** A paste, a duplicate, a library item, a library part in a slot, or a new member that would take the patch past it changes nothing, and the status bar says why: `Cannot paste: the patch would hold more than 4 MB of data that this version does not know`. A save and an autosave never refuse. *Why:* the app must not save what it drops at the next open.
   - **Two exceptions** can pass it: unlinking a tile that other tiles share, and a library item that grew. The next open then drops the longest entries, which are data from a newer version, with the message above.
-  - A patch within a few hundred bytes of 4 MB can be saved slightly past it: audio with no file name yet counts for less than its name takes, and a longer name on Save As adds bytes.
+  - A patch within a few hundred bytes of 4 MB can be saved slightly past it: a longer name of an audio file in text this build does not know, on Save As, adds bytes.
 - **A new file name** in such text changes only the name. Text where the name is not exactly once, or that would be longer than 256 KB, keeps the old name when this build does not know it. A buffer this build does know gets its new name all the same, and loses its comments.
 - **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. Audio that a module puts in the slot plays, but does not replace the name, so it is gone after an undo or a change inside its sub-patch. *Why:* that audio is lost with the session anyway, and the file is not.
 - **Data nested too deep** refuses the whole file, as anything else that deep in a patch does. *Why:* the reader of the patch format goes 128 levels deep, counted from the start of the file.
-- A value that does not fit the slot (too many points, a step past the end) is cut to fit when loading, and the status bar says so. *Why:* a patch must always open.
-- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`), and each pattern lane is one variant of another (`Gates`, `Values`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change. [Room for notes and chords](#room-for-notes-and-chords) relies on this.
+- A value that does not fit the slot (too many points, a step past the end) is **cut to fit** when loading, and a message says what was left out or limited: `"pattern" of module 4: 3 steps were left out`. The next save writes what was kept. The sections below say what is kept of each kind. A number that is not finite becomes 0, or its limit when 0 is not allowed. *Why:* a patch must always open.
+- A module this build does not have keeps the text of its data as it is, uncut.
+- Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
 
-### Room for notes and chords
+### Curves
 
-**Settled** with the maintainer on 2026-11-06, from the [polyphony](polyphony.md) specification. Two things are reserved for M3, so that adding them later is a new variant and not a format change. Neither is built or agreed in detail here: the fields below show the shape, and their exact rules come with the modules that use them.
+- A curve is written when it is not the straight line from (0, 0) to (1, 1) that a new slot holds, or another shape the module declares as its default.
+- Each point is `(x, y, bend)`. The bend belongs to the segment that starts at the point, so the last point's is 0. `markers` gives each marker that is set the number of its point, counted from 0.
+- **Cut to fit:** of more than 64 points, the first 63 and the last are kept. The first point is moved to `x = 0` and the last to `x = 1`. A point left of the one before it is moved to the same `x`. Values outside 0 to 1, and bends outside -1 to 1, are limited. A curve of fewer than 2 points becomes the default. A marker that the slot does not have, or that names no point, is left out.
+- A slot that **wraps** gets its first `y` at the end too. A slot with **odd symmetry** takes its left half from its right half.
 
-- **A Notes kind.** A clip of notes, as the Note cycle (MT-ARR-01) and the piano roll (MT-SEQ-03) store it. Each note has a pitch (0.1 per octave, as on a cable), a start and a length in beats, a velocity from 0 to 1, and a chance from 0 to 1 that it plays (default 1). Expression that changes over a note's length (pressure, slide) is an open point for M3. The kind has a fixed capacity, as the others do, so a clip is built on the control thread and swapped in whole.
-- **A Chords lane** in a pattern, beside `Gates` and `Values`. Each step holds a chord written as a root and a shape, where the root is a note name or a step of the patch scale ([scale and tuning](scale-and-tuning.md)), and a voicing: an inversion and an octave spread. The lane stores the symbol. The Chord module (MT-NOTE-02) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
+### Patterns
 
-```ron
-PatchModule(id: 8, kind: "loom.arr.notecycle@1", data: {
-    "clip": Notes(length_bars: 4, notes: [
-        Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 0.8),
-        Note(pitch: 0.4, start: 0.5, length: 2.0, velocity: 0.6, chance: 0.5),
-    ]),
-}),
-PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
-    "pattern": Pattern(lanes: [
-        Chords(steps: 8, chords: {0: Chord(root: Name("C"), shape: "major"), 7: Chord(root: Degree(5), shape: "7", inversion: 1)}),
-    ]),
-}),
-```
+- Each lane is one variant of a tagged enum: `Steps` or [`Chords`](#chords). A slot declares for each lane which of these it holds, and for a `Steps` lane whether it holds gates, values, or both.
+- A `Steps` lane holds **both sets of cells**: `on` lists the steps whose gate is on, and `values` the values from the first step on. *Why:* a module can let the player change a lane from gates to values ([multi-lane sequencer](p2-modules.md#multi-lane-sequencer-mt-seq-01)), and changing it back must not lose the cells. The module's own parameter says which set plays. The step attributes belong to the step, whichever set plays.
+- **The number of steps is not stored.** The module's own parameter says how many play. *Why:* one length, in one place, that can be modulated and mapped.
+- Steps count from 0. A step or a lane that the file does not list is at its default: off, value 0, chance 1, repeat 1, no accent.
+- **Cut to fit:** lanes and steps past the slot's own number, cells of a set that the lane does not hold, and attributes that the slot does not have are left out. Values and chances outside 0 to 1, and repeats outside 1 to 4, are limited.
+- A pattern whose lane is of the other variant than its slot's, or of a variant this build does not know, is kept as text ([data this build does not know](#in-the-patch-file)). The slot starts at its default.
 
-*Why reserve now:* the polyphony specification follows a chord sequencer and a note cycle end to end, and both store notes. Settling that they fit the `data` map, and how, before slice 1 ships means slice 1's format does not move when M3 adds them. *Why not build now:* their editors and readers are M3 modules, and a kind nobody reads cannot be tested.
+<a id="room-for-notes-and-chords"></a>
+
+### Chords
+
+A `Chords` lane holds at most one chord in each step. The lane stores a symbol. The Chord module (MT-NOTE-02, [#679](https://github.com/brylie/LoomDSP/issues/679)) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
+
+| Field | Values |
+|---|---|
+| `root` | `Name("C")`: a letter from A to G, alone or with `#` or `b`. Or `Degree(5)`: a step of the patch scale ([scale and tuning](scale-and-tuning.md)), from 1 to 64, where 1 is the scale's root. |
+| `shape` | `major`, `minor`, `dim`, `aug`, `sus2`, `sus4`, `7`, `maj7`, `min7`, `dim7`, `min7b5`, or `6`, which are sizes of intervals from the root. Or `scale3` or `scale7`, which follow the patch scale. |
+| `inversion` | How many of the lowest notes are moved up, from 0 to one less than the shape's notes. May be left out. |
+| `octave_spread` | Over how many more octaves the notes are spread, from 0 to 3. May be left out. |
+
+- **A name is kept as the player wrote it.** Bb stays Bb, and is not turned into A#. *Why:* a player reads the key in the spelling.
+- **In a tuning without 12 notes,** a name means the pitch class nearest to that 12-note pitch. *Why:* the same patch still plays a chord near the one that was written.
+- **The shapes** in semitones above the root: `major` 0 4 7; `minor` 0 3 7; `dim` 0 3 6; `aug` 0 4 8; `sus2` 0 2 7; `sus4` 0 5 7; `7` 0 4 7 10; `maj7` 0 4 7 11; `min7` 0 3 7 10; `dim7` 0 3 6 9; `min7b5` 0 3 6 10; `6` 0 4 7 9.
+- **`scale3` is three notes of the active scale, every other one, from the root: its 1st, 3rd, and 5th scale note counted from there. `scale7` adds the 7th.** In C major, `Degree(5)` with `scale3` is G, B, and D, and with `scale7` it is G, B, D, and F. The count goes on into the next octave where the scale ends. #679 resolves both, also for a root that is not in the scale.
+- A degree past the end of the active scale is resolved by #679.
+- **An inversion or a spread that is left out follows the Chord module's own setting** while the step plays. A value that is written, 0 too, replaces it. *Why:* a progression can fix the voicing of one step and leave the others to the knob.
+- **A shape or a name this build does not know** makes no sound, and is written back as it was, up to 256 characters.
+- **Cut to fit:** lanes and steps as in a pattern. Degrees, inversions, and spreads are limited to their range.
+
+### Notes
+
+A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/brylie/LoomDSP/issues/52)) plays. The rules here say what a clip is and which events it gives. The module and its editor are #52's.
+
+| Field | Meaning |
+|---|---|
+| `pitch` | 0.1 per octave, as on a cable. |
+| `start` | In beats from the start of the loop, 0 or more. |
+| `length` | In beats, 0 or more. |
+| `velocity` | 0 to 1. |
+| `chance` | 0 to 1, how likely the note plays. 1 when left out. |
+
+- **A note has start values only.** It holds no pressure or bend that changes over its length. *Why:* a curve for each note can be added later as a new field.
+- **A clip holds up to 1,024 notes,** in the order they are stored. It has no length of its own: the module's `length` parameter is the only one.
+- **A beat is a quarter note,** as the transport counts. A change of the time signature moves the bar lines and not the notes, so it can change how many notes are inside the loop.
+- **Notes that start at or past the end of the loop** are kept and not played.
+- **A note that is longer than the loop** plays for one loop, and is stored as it is.
+- **A note that goes past the end of the loop is held:** there is no end and no start at the loop point.
+- **A note that is exactly one loop long** ends on the frame where it starts again, so it is struck again in each loop.
+- **A note with no length** is a gate of one sample.
+- **Several events on one frame** come in this order:
+  1. the ends of notes that started on an earlier frame;
+  2. starts;
+  3. the ends of notes that started on this frame, so they are shorter than one sample.
+
+  Inside each group the order is the stored order. *Why ends first:* a voice is free before the next note asks for one ([polyphony](polyphony.md#allocation), rule 26).
+- **An end is ignored when a later note of the same pitch started since.** With A from beat 0 to 4 and C from beat 2 to 6 at one pitch, C's start strikes the voice again (rule 22), A's end at 4 does nothing, and the voice ends at 6.
+- **Cut to fit:** of more than 1,024 notes, the first 1,024 are kept. A negative start or length becomes 0. Velocities and chances outside 0 to 1 are limited.
 
 ## Buffer data
 
@@ -183,7 +236,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 
 Rules for implementers, from ADR-0001 and ADR-0032.
 
-1. **Curve and pattern:** a new value is built on the control thread in a fixed-capacity box, sent to the engine through the command queue, and swapped in at a buffer boundary. The old box goes back on the return queue to be freed on the control thread.
+1. **Curve, pattern, and notes:** a new value is built on the control thread, never larger than its kind's limits, sent to the engine through the command queue, and swapped in at a buffer boundary. The old one goes back on the return queue to be freed on the control thread. A module only reads it, so no copy of it is made on the audio thread.
 2. **Buffer that is loaded:** the control thread builds the audio at its own length, and swaps it in as in rule 1. A slot reserves no memory for audio it does not hold (ADR-0060). The control side keeps a handle on the same memory, and lets go of it only after the engine did, so the audio thread never frees it.
 3. **Buffer that is recorded into:** its storage is allocated on the control thread at the slot's maximum. The module writes into it on the audio thread, and publishes how much it has written. The control thread reads that for saving and drawing, without locks and without stopping the audio thread.
 4. A data change applies at a buffer boundary. *Why:* the same rule as schedule swaps. Block-size invariance (AGENTS.md rule 2) holds because a data change is an edit, like a parameter change from the screen.
@@ -194,14 +247,14 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 
 **Settled:** undo covers what the player does, not what the engine records.
 
-- Drawing on a curve, editing steps, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)).
+- Drawing on a curve, editing steps or notes, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)), named after the module and the slot: **change Envelope Shape**.
 - Audio a module records live is not an undo step. *Why:* recording is a performance action, like playing a note, and keeping every take would grow memory without limit. A module that wants overdub undo offers it as its own control.
-- Curve and pattern steps keep the slot before and after.
+- Curve, pattern, and notes steps keep the slot before and after.
 - Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that the patch does not hold. [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
 
 ## Copies
 
-- **Copy and paste** of a module copies its data. Curve and pattern data are in the clipboard text. Buffer audio is not: pasting in the same app copies the audio from memory, and pasting into another app gives a silent buffer with a status message. The copy from memory is not built: a copy, cut, paste, or duplicate leaves audio out and says so ([clipboard](clipboard.md#audio)). *Why:* the clipboard is text ([clipboard](clipboard.md)), and megabytes of audio do not belong there.
+- **Copy and paste** of a module copies its data. Curves, patterns, and notes are in the clipboard text. Buffer audio is not: pasting in the same app copies the audio from memory, and pasting into another app gives a silent buffer with a status message ([clipboard](clipboard.md#audio)). *Why:* the clipboard is text ([clipboard](clipboard.md)), and megabytes of audio do not belong there.
 - **Stereo copies** of a module share its data (ADR-0020). A stereo buffer is one buffer with two channels.
 - **Stack copies and select members** in a sub-patch share the data of their one definition ([sub-patches](sub-patches.md#modes)).
 - **Slot swaps** (OQ-21): each part's data stays in the patch, keyed by the part, and comes back when the player swaps back. Data is never converted between parts ([sub-patches](sub-patches.md#slots)).
@@ -254,7 +307,8 @@ Curve and pattern, recording, and the clipboard:
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
 - Compressed audio formats (FLAC) in the sidecar folder.
-- The Notes kind and the Chords lane themselves: their editors, their readers, and their exact fields. They are [reserved](#room-for-notes-and-chords) here and built in M3 with the Note cycle, the piano roll, and the chord sequencer.
+- The modules that read notes and chords, and their editors: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)), and the Chord module and the Chord sequencer ([#679](https://github.com/brylie/LoomDSP/issues/679)).
+- How a module reads a curve between two points: the shape of a bend belongs to the curve widget and its readers ([#281](https://github.com/brylie/LoomDSP/issues/281)).
 
 ## Open points
 

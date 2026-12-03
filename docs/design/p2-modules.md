@@ -203,7 +203,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 - In Phase and Select modes, `reset` makes the current frame step 0 in every lane, and the module starts at step 0.
 - A lane **enters a step** when its step number changes. In Phase and Select modes it also enters on the first frame (rule 3). In Clock mode the first entry is the first clock. Edits to the pattern or the parameters apply when a step is entered, never mid-step.
 
-**Lane types:**
+**Lane types:** a lane stores its gates and its values apart ([patterns](module-data.md#patterns)), so changing its type loses nothing.
 
 - **Gate:** a gate cell that plays sets the output high for `length` of the step, then low. In Phase mode the time within a step comes from the phase. In Clock mode the step is the last interval between clocks, in samples; before the second clock, the gate stays high for the whole step. In Select mode a gate cell is high while it is selected.
 - **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). The output is that note's pitch. A key change moves the notes with it. *Why degrees:* a pattern stays in key when the scale changes.

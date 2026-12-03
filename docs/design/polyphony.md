@@ -455,7 +455,7 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 
 ## Chords
 
-A chord is not a value on a cable. On a cable it is V pitches in a bundle with their gates. Stored, it is a symbol: a root, a shape, and a voicing, in a chord lane of a pattern ([module data](module-data.md#room-for-notes-and-chords)). The Chord module (MT-NOTE-02, M3) turns a symbol into pitches when the patch plays, against the patch scale when the root is written as a scale step ([scale and tuning](scale-and-tuning.md)). Inversion and octave spread are Chord's parameters. *Why a symbol:* a step written as "the fifth chord of the scale" must follow a scale change (UC10, step 6), and only a symbol can. *Why pitches on the cable:* then a chord is nothing new to the rest of the patch.
+A chord is not a value on a cable. On a cable it is V pitches in a bundle with their gates. Stored, it is a symbol: a root, a shape, and a voicing, in a chord lane of a pattern ([module data](module-data.md#chords)). The Chord module (MT-NOTE-02, M3) turns a symbol into pitches when the patch plays, against the patch scale when the root is written as a scale step ([scale and tuning](scale-and-tuning.md)). Inversion and octave spread are Chord's parameters. A step that stores its own replaces the parameter while it plays, 0 too; a step that stores none follows it. *Why a symbol:* a step written as "the fifth chord of the scale" must follow a scale change (UC10, step 6), and only a symbol can. *Why pitches on the cable:* then a chord is nothing new to the rest of the patch.
 
 ## Three sources end to end
 
@@ -595,7 +595,7 @@ Chord sequencer (MT-SEQ-07: sequencer lanes for root and shape, then Chord) repl
 
 A polyphonic Note cycle (MT-ARR-01, `voices` 8) into the synth.
 
-1. The cycle reads the bar phase and its stored clip ([module data](module-data.md#room-for-notes-and-chords)). A note whose start falls between two samples starts on the first sample at or after it (rule 27). Two notes that overlap take two voices; the clip's note order within one frame is its stored order (rule 26).
+1. The cycle reads the bar phase and its stored clip ([module data](module-data.md#notes)). A note whose start falls between two samples starts on the first sample at or after it (rule 27). Two notes that overlap take two voices; within one frame, ends come before starts, and notes keep their stored order (rule 26; [module data](module-data.md#notes) has the whole order).
 2. Two notes of the same pitch that overlap: the second retriggers the first's voice (rule 22). A clip that wants both sounding uses a different pitch or a different cycle. *Why:* a keyboard cannot do it either, and one rule is better than a special case in the clip reader.
 3. A tied note across the loop point: the clip reader sends no note-off and no note-on at the loop, so the voice keeps sounding.
 4. Nine overlapping notes in an 8-voice cycle: the ninth steals by the mode, as on a keyboard.
@@ -694,7 +694,7 @@ Cost:
 
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
-- **Release velocity**, and per-note expression stored in clips (an open point of [module data](module-data.md#room-for-notes-and-chords)).
+- **Release velocity**, and per-note expression stored in clips (a later addition to [notes](module-data.md#notes)).
 - **The M3 sources:** the chord sequencer (MT-SEQ-07), the note cycle (MT-ARR-01), Chord, Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules.
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
