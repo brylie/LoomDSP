@@ -1043,6 +1043,8 @@ pub enum AudioProblem {
     Name,
     /// The system gave no more memory.
     Memory,
+    /// The file could not be made: FLAC cannot hold the audio, or a bug.
+    Failed,
     /// The system's reason.
     System(io::ErrorKind),
 }
@@ -1060,6 +1062,7 @@ impl std::fmt::Display for AudioProblem {
             Self::Numbers => "its file numbers are used up",
             Self::Name => "its name is not allowed",
             Self::Memory => "there is not enough memory",
+            Self::Failed => "LoomDSP could not make the file",
             Self::System(io::ErrorKind::StorageFull) => "the disk is full",
             Self::System(io::ErrorKind::PermissionDenied) => "you do not have permission to write there",
             Self::System(_) => "the system could not write there",

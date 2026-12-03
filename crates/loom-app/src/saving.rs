@@ -20,7 +20,6 @@ use loom_patch::Patch;
 use loom_patch::data::name::{self, visible};
 use loom_ui::Effects;
 use std::collections::{BTreeSet, VecDeque};
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -389,7 +388,7 @@ impl App {
         self.effect(Effects::work(move || {
             let made = audio_file::guarded(WORK, || Ok(work.run(&|| asked.load(Ordering::Relaxed))));
             let made = made.unwrap_or_else(|_| {
-                let reason = AudioProblem::System(io::ErrorKind::Other);
+                let reason = AudioProblem::Failed;
                 Err(WorkError::Failed(PatchFileError::Audio { folder, reason }))
             });
             Message::AudioMade(id, Made(Arc::new(Mutex::new(Some(made)))))

@@ -193,7 +193,7 @@ pub(super) fn make_audio(
             Arc::new(encode(source, stop).map_err(|error| match error {
                 LoadError::Stopped => Cut::Stopped,
                 LoadError::Memory => AudioProblem::Memory.into(),
-                _ => AudioProblem::System(io::ErrorKind::Other).into(),
+                _ => AudioProblem::Failed.into(),
             })?)
         }
     };

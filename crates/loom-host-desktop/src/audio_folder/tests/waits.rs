@@ -149,6 +149,21 @@ fn work_that_fails_leaves_nothing() {
     }
 }
 
+/// Audio that FLAC cannot hold fails the work with a reason of its own, and not
+/// with one about the disk.
+#[test]
+fn audio_that_flac_cannot_hold_says_so() {
+    let (_dir, path) = home("Song.ron");
+    let none = Arc::new(Buffer::new(vec![Vec::new()], 48_000.0));
+    let mut store = AudioStore::default();
+    let failed = made(&mut store, &song(&none), &path).unwrap_err();
+    let WorkError::Failed(failed) = failed else {
+        panic!("{failed:?}")
+    };
+    let expected = "could not save audio to Song.audio: LoomDSP could not make the file";
+    assert_eq!(failed.to_string(), expected);
+}
+
 /// A patch that cannot be written takes the audio back, and the folder.
 #[test]
 fn a_patch_that_is_not_written_takes_its_audio_back() {
