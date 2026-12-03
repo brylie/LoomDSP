@@ -570,7 +570,8 @@ impl Patch {
 
     /// Parses RON text and migrates it to the current version.
     pub fn from_ron(text: &str) -> Result<Self, PatchError> {
-        let patch: Patch = ron::from_str(text)?;
+        let mut patch: Patch = ron::from_str(text)?;
+        patch.limit_raw_data();
         patch.migrate()
     }
 
@@ -581,16 +582,21 @@ impl Patch {
     /// RON has one depth limit for a whole file, so the top level and each
     /// definition are printed on their own and joined.
     pub fn to_ron(&self) -> Result<String, PatchError> {
-        // Another mark only when the patch itself holds the first one.
-        for mark in 0..1000 {
+        let marked = |mark| -> Result<_, PatchError> {
             let mut canonical = self.clone();
             canonical.canonicalise();
             let taken = canonical.take_raw_data(mark);
-            if let Some(text) = data::put_back(&canonical.into_text()?, &taken) {
-                return Ok(text);
-            }
+            Ok((canonical.into_text()?, taken))
+        };
+        let (text, taken) = marked(0)?;
+        if let Some(text) = data::put_back(&text, 0, &taken) {
+            return Ok(text);
         }
-        Err(ron::Error::Message("the patch holds every mark".to_string()).into())
+        // The patch itself holds a word with the first mark.
+        let mark = data::free_mark(&text);
+        let (text, taken) = marked(mark)?;
+        data::put_back(&text, mark, &taken)
+            .ok_or_else(|| ron::Error::Message("the patch holds every mark".to_string()).into())
     }
 
     /// The text of a canonical patch.

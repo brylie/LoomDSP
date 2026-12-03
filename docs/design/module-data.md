@@ -3,14 +3,14 @@
 How modules keep data beyond parameters (curves, patterns, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file is built: its slots, its files, undo, and recovery. Curve and pattern data, the [notes and chords](#room-for-notes-and-chords) kinds, recording, and audio on the clipboard are not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file is built: its slots, its files, undo, and recovery. No built-in module uses it yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). Curve and pattern data, the [notes and chords](#room-for-notes-and-chords) kinds, recording, and audio on the clipboard are not built. The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the three data kinds and their editors.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
 - **Background:** [Audio in a patch](../learn/audio-in-patches.md).
 - **Prior art:** DAWs keep audio in a project folder next to the project file. Named only to explain the convention.
 - **Issues:** [#50](https://github.com/brylie/LoomDSP/issues/50). Users of the data: [#281](https://github.com/brylie/LoomDSP/issues/281) (curve), [#287](https://github.com/brylie/LoomDSP/issues/287) (pattern), [#288](https://github.com/brylie/LoomDSP/issues/288) (buffer and waveform). The [polyphony](polyphony.md) specification ([#665](https://github.com/brylie/LoomDSP/issues/665)) asked for [room for notes and chords](#room-for-notes-and-chords).
-- **Code:** in `loom-core`, `descriptor/data.rs` (slots), `data.rs` and `data/buffer.rs` (what a slot holds), `controller/data.rs`, and the swap in `engine.rs`; `resampler.rs` in `loom-dsp`; `data.rs` and `data/name.rs` in `loom-patch` (the patch file, and the names); `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop` (reading and writing files); `audio_data.rs` and `undo/audio.rs` in `loom-app`. The module `test.data` reads every kind of slot for the tests.
+- **Code:** in `loom-core`, `descriptor/data.rs` (slots), `data.rs` and `data/buffer.rs` (what a slot holds), `controller/data.rs`, and the swap in `engine.rs`; `resample.rs` in `loom-dsp`; `data.rs` and `data/name.rs` in `loom-patch` (the patch file, and the names); `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop` (reading and writing files); `audio_data.rs` and `undo/audio.rs` in `loom-app`. The module `test.data` reads buffer slots for the tests.
 
 ## Goal
 
@@ -29,7 +29,7 @@ A module declares data slots in its descriptor, next to its parameters.
 | `default` | What the slot holds in a new module. |
 
 - A module declares at most 8 slots.
-- The registry refuses two slots with one name, a name that is not a plain ID, and limits that make no sense: a buffer with no length or more than 2 channels.
+- The registry refuses two slots with one name, a name that is not a plain ID (lowercase ASCII letters, digits, and `_`), and limits that make no sense: a buffer with no length or more than 2 channels.
 - A widget bound to a slot of another kind is refused too (ADR-0024). Each widget brings that check: the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)), the step grid ([#287](https://github.com/brylie/LoomDSP/issues/287)), and the waveform ([#288](https://github.com/brylie/LoomDSP/issues/288)).
 - A new module starts with each slot's default: a straight curve from (0, 0) to (1, 1), an empty pattern, or a silent buffer.
 - The Buffer module (MT-SAMPLE-01) gets a **Keep with patch** setting, on by default, that sets its slot's `saved` ([#836](https://github.com/brylie/LoomDSP/issues/836)).
@@ -59,7 +59,9 @@ PatchModule(id: 6, kind: "loom.osc.wavetable@1", data: {
 - A slot with `saved: false` is never written, and neither is audio that has no file yet.
 - `frame_length` and `slices` are left out at their defaults. `slices` are frame numbers in the file.
 - A part that a slot holds and does not play has the same `data` map ([sub-patches](sub-patches.md#slots)).
-- **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, up to 256 KB per slot. A longer one is dropped, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work.
+- **Data this build does not know** (a later kind, an unknown slot, or an unknown module) is kept as the patch's own text and written back exactly as it was, comments too, up to 256 KB per slot and 16 MB in one patch file. What is past that is dropped, and a message says that saving the patch loses it. The patch still opens. *Why:* opening a patch in an older build and saving it must not lose work. *Why a limit:* every save and every autosave writes all of it.
+- **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. What the slot holds meanwhile does not replace it.
+- **Data nested too deep** refuses the whole file, as anything else that deep in a patch does. *Why:* the reader of the patch format goes 128 levels deep, counted from the start of the file.
 - A value that does not fit the slot (too many points, a step past the end) is cut to fit when loading, and the status bar says so. *Why:* a patch must always open.
 - Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`), and each pattern lane is one variant of another (`Gates`, `Values`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change. [Room for notes and chords](#room-for-notes-and-chords) relies on this.
 
@@ -111,7 +113,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 - **Save As** writes a new folder for the new name. The old folder is left as it was.
 - **A link or another file in the folder's place** refuses the save before anything is written.
 - **A missing file** keeps its name in the patch. *Why:* a file that was only moved can be put back.
-- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to 512 MB for one file and 1 GB for one save. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved Copy.ron. Song.audio/a.wav was not copied: it is larger than 512 MB`. The other reasons are `this save would copy more than 1 GB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
+- **A file that is there but cannot be read** stays where it is when the patch is saved in its place. When the patch goes to another folder, the file is copied byte for byte under a new name, up to 512 MB for one file and 1 GB for one save. Each save counts from zero. When it cannot be copied, the patch keeps the name, and the status bar says which and why: `saved /home/ana/Copy.ron. Song.audio/a.wav was not copied: it is larger than 512 MB`. The other reasons are `this save would copy more than 1 GB`, `this version cannot rename it` (it is in text this build does not know), and why the file could not be read or the copy could not be written. This holds for unknown modules, unknown slots, and held parts too.
 - **A crash during a save** may leave audio files that no patch names, and a hidden file whose name is `.`, 16 digits, and `.tmp`. They are never deleted. *Why:* the next session did not write them and cannot tell them from the player's.
 - **A copy of a patch file, made in the file manager,** shares the first one's folder until its first save.
 - **A recovery copy** has the same folder beside it ([autosave](autosave.md#audio-in-the-recovery-copy)).
@@ -140,7 +142,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 
 - The inspector shows each buffer slot that is saved as a row: the label, the length, the channels, and a **Load audio file** button. A slot with a frame length says its frames: `64 frames, mono`. An empty slot says `No audio`.
 - A slot whose file the patch names says what became of it: `Loading` while it is read, `Missing: a-6-table.1.wav` when it could not be, and `Not loaded: a-6-table.1.wav` when there is no room for it. *Why:* a slot whose file was only moved must not look empty, or the player loads something else over it. Its button can be pressed in all three cases.
-- The button opens a file dialog for WAV files, in the folder the last audio came from. A script cannot answer a dialog, so it gets a message and no dialog.
+- The button opens a file dialog for WAV files, in the folder the last audio came from since the app started. Before the first, that is the [last folder](files.md#recent-files-the-last-folder-and-dropping-a-file) of the patch dialogs, or the library folder. A script cannot answer a dialog, so it gets a message and no dialog.
 - **What is read:** WAV with 1 or 2 channels, from 8 to 384 kHz, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. A file the player picks may be reached through a link. A file that a patch names may not.
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
 - Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading kick.wav` again.
@@ -150,9 +152,10 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 - The status bar says what happened: `Loading kick.wav`, then `Loaded kick.wav into Wavetable: 1.20 s, stereo`. When the audio was changed on the way in, it says how. A load that fails changes nothing, and says why: `Could not load kick.wav: it has 6 channels; use mono or stereo`.
 - **A screen reader hears these messages** without moving there (WCAG 2.2, SC 4.1.3, Status Messages). Progress and plain success are [spoken info](visual-system.md#status-messages). A load that changed the audio, and one that failed, is a warning.
 - **Stereo into a mono slot** is averaged as it is read, so a load never takes more memory than was counted for it, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
+- **Slice points** past the end of the audio, or past the 64 a buffer holds, are left out, and the status bar says so: `2 slice points were left out`.
 - **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.wav`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
 - The waveform widget that draws a buffer is [#288](https://github.com/brylie/LoomDSP/issues/288).
-- Clearing a buffer is [#311](https://github.com/brylie/LoomDSP/issues/311).
+- The inspector has no button that clears a buffer. Clearing one while the patch plays is the writer's, in [#311](https://github.com/brylie/LoomDSP/issues/311).
 
 ## Another sample rate
 
@@ -202,7 +205,7 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 ## Rules
 
 1. **The audio thread never allocates or frees data.** *Why:* AGENTS.md rule 1.
-2. **A patch always opens.** Data that does not fit is cut, and missing audio is silent, with a message. *Why:* a moved file must not lose a set.
+2. **A patch always opens.** The one exception is [text nested too deep](#in-the-patch-file). Data that does not fit is cut, and missing audio is silent, with a message. *Why:* a moved file must not lose a set.
 3. **Save never deletes what it did not write.** *Why:* the sidecar folder is in the player's files.
 4. **Undo is bounded.** *Why:* a long session must not run out of memory.
 
@@ -217,7 +220,7 @@ Audio from files:
 - [x] Save removes an unused file it wrote, and leaves a file of another name (`save_deletes_only_what_it_wrote`).
 - [x] A save that fails leaves the earlier patch with its audio (`a_failed_save_changes_nothing`).
 - [x] A renamed patch and Save As get a folder of their own (`a_renamed_patch_gets_its_own_folder`).
-- [x] A name that could reach another folder is dropped with a message, and data this build does not know is written back unchanged (`loom-patch`, `data/tests.rs`).
+- [x] A name that could reach another folder is dropped with a message, and data this build does not know is written back unchanged, up to its limits (`loom-patch`, `data/tests.rs`).
 - [x] A file is read only from its folder, never through a link, and never from something that is no file (`a_named_file_stays_in_its_folder`).
 - [x] Samples that are not a number or are infinite become 0, on load and after resampling (`no_sample_is_unsafe`, and `data/buffer/tests.rs` in `loom-core`).
 - [x] A patch holds 30 minutes and 1 GB, and what it saves opens whole (`a_full_patch_refuses_audio`, `a_full_patch_refuses_more_audio`, `thirty_minutes_come_back_whole`, `a_patch_saved_at_its_limit_opens_whole`), also after undo and redo (`a_step_never_fills_the_patch_past_its_limit`).

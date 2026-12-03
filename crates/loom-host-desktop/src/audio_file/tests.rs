@@ -53,7 +53,7 @@ fn a_file_at_the_engine_rate_is_exact() {
     let audio = [vec![0.1, -0.7, 0.33], vec![0.2, 0.4, -0.9]];
     let (_dir, path) = file(48_000, &audio);
     let mut load = load_for(slot(2, 1.0, None), 48_000.0);
-    load.slices = vec![2, 1, 9];
+    load.slices = vec![2, 1];
     let loaded = load_chosen(&path, &load).unwrap();
     assert_eq!(loaded.buffer.channel(0), audio[0]);
     assert_eq!(loaded.buffer.channel(1), audio[1]);
@@ -106,6 +106,22 @@ fn a_long_file_keeps_its_start() {
     assert_eq!(loaded.changes.texts(), ["kept the first 1.0 s of 3.0 s"]);
     let loaded = load_chosen(&path, &load_for(slot(1, 1.0, None), 48_000.0)).unwrap();
     assert_eq!(loaded.buffer.frames(), 48_000);
+}
+
+/// Slice points the audio has no place for are left out, with a message: past
+/// its end, and past the most a buffer has.
+#[test]
+fn slice_points_that_are_left_out_are_said() {
+    let (_dir, path) = file(48_000, &[vec![0.5; 100]]);
+    let texts = |slices: Vec<usize>| {
+        let mut load = load_for(slot(1, 1.0, None), 48_000.0);
+        load.slices = slices;
+        load_chosen(&path, &load).unwrap().changes.texts()
+    };
+    // Neither the order nor a point that is there twice is a loss.
+    assert_eq!(texts(vec![50, 10, 10]), Vec::<String>::new());
+    assert_eq!(texts(vec![50, 100]), ["1 slice point was left out"]);
+    assert_eq!(texts((0..66).collect()), ["2 slice points were left out"]);
 }
 
 /// Stereo is averaged into a mono slot, and says so. Mono in a stereo slot

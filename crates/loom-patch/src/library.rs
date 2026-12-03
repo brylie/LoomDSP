@@ -20,8 +20,8 @@
 
 use crate::flatten::port_name;
 use crate::{
-    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchModule, SubPatch,
-    unique_name,
+    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData, PatchModule,
+    SubPatch, unique_name,
 };
 use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -839,6 +839,9 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
     rename_module_keys(&mut file.modules, &renamed);
     file.each_data(|_, _, entry| {
         entry.set_file("a.audio/a.wav");
+        if let PatchData::Buffer(buffer) = entry {
+            buffer.text = None;
+        }
     });
     file.to_ron().unwrap_or_default()
 }

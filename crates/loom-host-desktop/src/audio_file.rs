@@ -12,7 +12,7 @@ use loom_core::{
 };
 use loom_patch::data::name;
 use loom_patch::{Patch, PatchData};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io::{self, BufReader};
@@ -209,6 +209,8 @@ pub struct Changes {
     pub mixed_to_mono: bool,
     /// Samples that were not safe to play.
     pub cleaned: Cleaned,
+    /// Slice points past the end, or past the most a buffer has.
+    pub slices_cut: usize,
 }
 
 impl Changes {
@@ -230,6 +232,11 @@ impl Changes {
         }
         if limited > 0 {
             texts.push(format!("{limited} too loud {} limited", samples(limited)));
+        }
+        match self.slices_cut {
+            0 => {}
+            1 => texts.push("1 slice point was left out".to_string()),
+            cut => texts.push(format!("{cut} slice points were left out")),
         }
         texts
     }
@@ -383,15 +390,18 @@ fn read_audio(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadEr
     check_room(frames, channels, rate, load)?;
 
     let (audio, cleaned) = wav::decode(&mut file, &header, frames, channels, load.stop)?;
+    let source = Arc::new(Samples::new(audio, rate).0);
+    let buffer = Buffer::convert(source, &load.limits, load.sample_rate, load.stop)?;
+    let buffer = buffer.with_slices(load.slices.clone());
+    let slices: BTreeSet<usize> = load.slices.iter().copied().collect();
     let changes = Changes {
         kept,
         mixed_to_mono: channels < header.channels,
         cleaned,
+        slices_cut: slices.len() - buffer.source_slices().len(),
     };
-    let source = Arc::new(Samples::new(audio, rate).0);
-    let buffer = Buffer::convert(source, &load.limits, load.sample_rate, load.stop)?;
     Ok(Loaded {
-        buffer: Arc::new(buffer.with_slices(load.slices.clone())),
+        buffer: Arc::new(buffer),
         path: path.to_path_buf(),
         stamp: Stamp::of(&facts),
         changes,

@@ -182,6 +182,134 @@ fn long_and_deep_text_is_safe() {
     assert!(Patch::from_ron(&deep).is_err());
 }
 
+/// A module this build does not know gets a buffer's text back as it was, with
+/// its comments, and the file name in it can still be changed.
+#[test]
+fn a_buffer_of_an_unknown_module_is_written_as_it_was() {
+    let raw = "Buffer(\n  // the good take\n  file: \"Old.audio/a.wav\",   slices: [ 4 ])";
+    let patch = Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 1, kind: \"future.thing@2\", data: {{\"x\": {raw}}}), (id: 2, kind: \"test.data@1\", data: {{\"later\": {raw}}})])"
+    ))
+    .unwrap();
+    let mut again = through_the_graph(&patch);
+    assert_eq!(again.modules[0].data, patch.modules[0].data);
+    for _ in 0..3 {
+        let text = again.to_ron().unwrap();
+        assert_eq!(text.matches(raw).count(), 2, "{text}");
+        again = through_the_graph(&Patch::from_ron(&text).unwrap());
+    }
+    again.each_data(|_, _, entry| assert!(entry.set_file("New.audio/b.wav")));
+    let text = again.to_ron().unwrap();
+    assert_eq!(
+        text.matches(&raw.replace("Old.audio/a", "New.audio/b")).count(),
+        2,
+        "{text}"
+    );
+    // A name that is there twice is changed all the same: the entry is known.
+    let mut twice = PatchData::from_text("Buffer(file: \"Old.audio/a.wav\", /* was \"Old.audio/a.wav\" */)");
+    assert!(twice.set_file("New.audio/b.wav"));
+    assert_eq!(twice.file(), Some(("New.audio/b.wav".to_string(), None)));
+    assert_eq!(twice.to_raw().unwrap().text, "Buffer(file:\"New.audio/b.wav\")");
+}
+
+/// A slot that is never saved takes no file, and the entry is written back: a
+/// version that saves the slot still finds its audio. Audio put in the slot
+/// meanwhile does not change that.
+#[test]
+fn a_file_for_a_slot_that_is_never_saved_is_kept() {
+    let patch = patch_with("\"scratch\": Buffer(file: \"Song.audio/a-6-scratch.1.wav\")");
+    let (mut parts, _) = load(&patch);
+    let id = loom_core::ModuleId(6);
+    let node = parts.controller.graph().node(id).unwrap();
+    let index = node.descriptor.data_index("scratch").unwrap();
+    assert!(matches!(node.data(index), Some(SlotData::Empty)));
+    let written = |controller: &loom_core::Controller| Patch::from_graph("", controller.graph()).to_ron().unwrap();
+    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
+    let buffer = Arc::new(Buffer::new(vec![vec![0.5; 4]], 48_000.0));
+    parts.controller.set_data(id, index, SlotData::Buffer(buffer)).unwrap();
+    assert!(written(&parts.controller).contains("Song.audio/a-6-scratch.1.wav"));
+}
+
+/// The text a patch holds that this build does not know has a limit: what is
+/// past it is refused, and a buffer, which needs no text, is not.
+#[test]
+fn all_unknown_text_together_has_a_limit() {
+    let long = format!("Later(\"{}\")", "x".repeat(MAX_RAW_DATA - 16));
+    let fits = MAX_ALL_RAW_DATA / long.len();
+    let entries: Vec<String> = (0..fits + 2).map(|i| format!("\"{i:03}\": {long}")).collect();
+    let buffer = format!(
+        "\"audio\": Buffer(file: \"S.audio/a.wav\", /*{}*/)",
+        "x".repeat(200_000)
+    );
+    let patch = patch_with(&format!("{}, {buffer}", entries.join(", ")));
+    let data = &patch.modules[0].data;
+    let refused = data
+        .values()
+        .filter(|e| **e == PatchData::Refused(Refusal::TooMuch))
+        .count();
+    assert_eq!(refused, 2);
+    let PatchData::Buffer(buffer) = &data["audio"] else {
+        panic!()
+    };
+    assert_eq!((buffer.file.as_str(), &buffer.text), ("S.audio/a.wav", &None));
+    assert!(matches!(data["000"], PatchData::Raw(_)));
+    let (_, warnings) = load(&patch);
+    assert!(
+        warnings.iter().any(|w| w.to_string()
+            == "module 6: its data \"064\" is not kept, because the patch holds more than 16 MB of data that this version does not know. Saving the patch loses it."),
+        "{warnings:?}"
+    );
+}
+
+/// Writing many texts takes one pass, and any mark the patch itself holds is
+/// passed over, however many there are.
+#[test]
+fn texts_go_back_in_one_pass() {
+    let count = 20_000;
+    let entries: Vec<String> = (0..count).map(|i| format!("\"{i}\": Later({i})")).collect();
+    let text = patch_with(&entries.join(", ")).to_ron().unwrap();
+    for i in [0, 1, 10, 11, count - 1] {
+        assert!(text.contains(&format!("\"{i}\": Later({i})")), "{i}");
+    }
+    // As much work as 2000 marks take, one pass each, is far too slow.
+    let labels: Vec<String> = (0..2_000)
+        .map(|mark| {
+            format!(
+                "(id: {}, kind: \"test.data@1\", label: Some(\"loom-raw-data-{mark}-0\"))",
+                mark + 1
+            )
+        })
+        .collect();
+    let patch = Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 9999, kind: \"future.thing@1\", data: {{\"x\": Later(1)}}), {}])",
+        labels.join(", ")
+    ))
+    .unwrap();
+    let text = patch.to_ron().unwrap();
+    assert!(text.contains("\"x\": Later(1)") && text.contains("loom-raw-data-1999-0"));
+}
+
+/// Words are put back only where they are exactly the word.
+#[test]
+fn a_word_is_matched_exactly() {
+    let taken = ["A".to_string(), "B".to_string()];
+    let back = |text: &str| put_back(text, 0, &taken);
+    assert_eq!(
+        back(r#"("loom-raw-data-0-1","loom-raw-data-0-00","loom-raw-data-0-2","loom-raw-data-0-0")"#).as_deref(),
+        Some(r#"(B,"loom-raw-data-0-00","loom-raw-data-0-2",A)"#)
+    );
+    assert_eq!(back(r#""loom-raw-data-0-1""#), None, "one is missing");
+    assert_eq!(
+        back(r#""loom-raw-data-0-1" "loom-raw-data-0-0" "loom-raw-data-0-1""#),
+        None,
+        "one is there twice"
+    );
+    assert_eq!(
+        free_mark(r#""loom-raw-data-0-1" "loom-raw-data-1-x" "loom-raw-data-3-0""#),
+        2
+    );
+}
+
 /// The name in text this build does not know can be changed, and nothing else
 /// in it is.
 #[test]

@@ -274,7 +274,9 @@ impl ResolvedModule {
     fn written_data(&self) -> BTreeMap<String, PatchData> {
         let mut data = raw_entries(&self.raw_data);
         for (spec, value) in self.descriptor.data.iter().zip(&self.data) {
-            if let Some(entry) = PatchData::from_slot(value, spec) {
+            // A slot that is never saved does not replace what was saved for it.
+            let keeps = !spec.saved && data.contains_key(spec.name);
+            if let Some(entry) = PatchData::from_slot(value, spec).filter(|_| !keeps) {
                 data.insert(spec.name.to_string(), entry);
             }
         }
@@ -285,7 +287,7 @@ impl ResolvedModule {
 /// Kept texts as patch entries.
 fn raw_entries(raw: &BTreeMap<String, RawData>) -> BTreeMap<String, PatchData> {
     raw.iter()
-        .map(|(slot, raw)| (slot.clone(), PatchData::from_raw(raw)))
+        .map(|(slot, raw)| (slot.clone(), PatchData::from_kept(raw)))
         .collect()
 }
 

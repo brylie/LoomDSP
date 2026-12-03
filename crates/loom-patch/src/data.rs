@@ -13,7 +13,7 @@ use crate::{LoadWarning, PartKey, Patch, PatchModule};
 use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Weak};
@@ -22,6 +22,10 @@ pub mod name;
 
 /// Longest text of one entry this build does not know, in bytes.
 pub const MAX_RAW_DATA: usize = 256 * 1024;
+
+/// Longest text of all the entries of a patch that this build does not know,
+/// in bytes.
+pub const MAX_ALL_RAW_DATA: usize = 16 * 1024 * 1024;
 
 /// The data of one slot in a patch.
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +58,10 @@ pub struct PatchBuffer {
     pub base: Option<Arc<Path>>,
     /// Whether the slot is written with the patch. Not written itself.
     pub saved: bool,
+    /// The entry as the patch had it, comments and spaces too, for a module
+    /// that gets it back as it was. No part of what the entry says, so it is
+    /// not compared.
+    pub text: Option<Arc<str>>,
 }
 
 /// Two entries are equal when they hold the same audio, whatever rate the
@@ -74,6 +82,8 @@ pub enum Refusal {
     FileName,
     /// It is longer than [`MAX_RAW_DATA`].
     TooLong,
+    /// The patch holds more than [`MAX_ALL_RAW_DATA`].
+    TooMuch,
     /// Its text cannot be copied into another file as it is.
     Text,
 }
@@ -83,6 +93,7 @@ impl fmt::Display for Refusal {
         f.write_str(match self {
             Self::FileName => "its audio file name is not allowed",
             Self::TooLong => "it is too long for this version to keep",
+            Self::TooMuch => "the patch holds more than 16 MB of data that this version does not know",
             Self::Text => "this version cannot read it",
         })
     }
@@ -111,9 +122,8 @@ enum Named {
 /// the text of one entry does not repeat.
 fn parse<T: for<'de> Deserialize<'de>>(text: &str) -> Option<T> {
     use ron::extensions::Extensions;
-    let plain = ron::Options::default();
-    let extended = plain.clone().with_default_extension(Extensions::IMPLICIT_SOME);
-    plain.from_str(text).or_else(|_| extended.from_str(text)).ok()
+    let extended = ron::Options::default().with_default_extension(Extensions::IMPLICIT_SOME);
+    ron::from_str(text).or_else(|_| extended.from_str(text)).ok()
 }
 
 impl PatchData {
@@ -145,6 +155,10 @@ impl PatchData {
                     let_go: None,
                     base: raw.base.clone(),
                     saved: true,
+                    // A file does not repeat the line that allows other syntax.
+                    text: ron::from_str::<Written>(&raw.text)
+                        .ok()
+                        .map(|_| raw.text.as_str().into()),
                 }),
                 Err(_) => Self::Refused(Refusal::FileName),
             };
@@ -158,12 +172,25 @@ impl PatchData {
         }
     }
 
+    /// The entry that `raw` is, when it was an entry before: only what names
+    /// itself a buffer is read again, since this runs after every edit.
+    pub(crate) fn from_kept(raw: &RawData) -> Self {
+        if raw.text.contains("Buffer") {
+            Self::from_raw(raw)
+        } else {
+            Self::Raw(raw.clone())
+        }
+    }
+
     /// This entry as text to keep in a module that does not know it, or
     /// `None` when there is nothing to keep.
     pub(crate) fn to_raw(&self) -> Option<RawData> {
         match self {
             Self::Buffer(buffer) if !buffer.file.is_empty() => Some(RawData {
-                text: ron::to_string(&buffer.written()).ok()?,
+                text: match &buffer.text {
+                    Some(text) => text.to_string(),
+                    None => ron::to_string(&buffer.written()).ok()?,
+                },
                 base: buffer.base.clone(),
             }),
             Self::Raw(raw) => Some(raw.clone()),
@@ -184,6 +211,7 @@ impl PatchData {
                 let_go: None,
                 base: None,
                 saved: spec.saved,
+                text: None,
             },
             SlotData::File(file) => PatchBuffer {
                 file: file.file.clone(),
@@ -193,20 +221,24 @@ impl PatchData {
                 let_go: None,
                 base: file.base.clone(),
                 saved: spec.saved,
+                text: None,
             },
         };
         Some(Self::Buffer(buffer))
     }
 
-    /// The value a slot takes from this entry, or `None` when the slot is not
-    /// of its kind. A slot that is never saved takes nothing from a file.
+    /// The value a slot takes from this entry, or `None` when the slot has no
+    /// place for it: it is of another kind, or the entry names a file and the
+    /// slot is never saved. Such an entry is kept as text, so a later version
+    /// that does save the slot still finds its file.
     pub(crate) fn slot_value(&self, spec: &DataSlotSpec) -> Option<SlotData> {
         let (Self::Buffer(buffer), DataKind::Buffer(limits)) = (self, spec.kind) else {
             return None;
         };
         Some(match &buffer.audio {
             Some(audio) if audio.misfit(&limits).is_none() => SlotData::Buffer(Arc::clone(audio)),
-            _ if buffer.file.is_empty() || !spec.saved => SlotData::Empty,
+            _ if buffer.file.is_empty() => SlotData::Empty,
+            _ if !spec.saved => return None,
             _ => SlotData::File(Arc::new(AudioFile {
                 file: buffer.file.clone(),
                 frame_length: buffer.frame_length,
@@ -236,11 +268,14 @@ impl PatchData {
     }
 
     /// Names another file, in the patch's own folder. In text this build does
-    /// not know, only the name is changed. Returns false, with nothing
-    /// changed, when the name is not found in that text exactly once.
+    /// not know, or keeps, only the name is changed. Returns false, with
+    /// nothing changed, when this build does not know the text and the name is
+    /// not in it exactly once.
     pub fn set_file(&mut self, file: &str) -> bool {
         match self {
             Self::Buffer(buffer) => {
+                let text = buffer.text.take();
+                buffer.text = text.and_then(|text| renamed(&text, &buffer.file, file)).map(Arc::from);
                 buffer.file = file.to_string();
                 buffer.base = None;
                 true
@@ -249,13 +284,10 @@ impl PatchData {
                 let Some(Named::Buffer { file: old }) = parse(&raw.text) else {
                     return false;
                 };
-                let (Ok(old), Ok(new)) = (ron::to_string(&old), ron::to_string(file)) else {
+                let Some(text) = renamed(&raw.text, &old, file) else {
                     return false;
                 };
-                if raw.text.matches(&old).count() != 1 {
-                    return false;
-                }
-                raw.text = raw.text.replace(&old, &new);
+                raw.text = text;
                 raw.base = None;
                 true
             }
@@ -272,6 +304,13 @@ impl PatchData {
             Self::Refused(_) => false,
         }
     }
+}
+
+/// `text` with the file name `new` in place of `old`, when `old` is there
+/// exactly once.
+fn renamed(text: &str, old: &str, new: &str) -> Option<String> {
+    let (old, new) = (ron::to_string(old).ok()?, ron::to_string(new).ok()?);
+    (text.matches(&old).count() == 1).then(|| text.replace(&old, &new))
 }
 
 impl PatchBuffer {
@@ -453,11 +492,30 @@ impl Patch {
         });
     }
 
+    /// Refuses what is past [`MAX_ALL_RAW_DATA`]: every save and every autosave
+    /// writes all of it.
+    pub(crate) fn limit_raw_data(&mut self) {
+        let mut left = MAX_ALL_RAW_DATA;
+        self.each_data(|_, _, entry| {
+            let length = match entry {
+                PatchData::Buffer(buffer) => buffer.text.as_ref().map_or(0, |text| text.len()),
+                PatchData::Raw(raw) => raw.text.len(),
+                PatchData::Refused(_) => 0,
+            };
+            match left.checked_sub(length) {
+                Some(rest) => left = rest,
+                // Known, so it needs no text.
+                None if let PatchData::Buffer(buffer) = entry => buffer.text = None,
+                None => *entry = PatchData::Refused(Refusal::TooMuch),
+            }
+        });
+    }
+
     /// Takes out what a file does not write, and puts a short word in the
-    /// place of each text this build does not know. The text goes back once
-    /// the rest is laid out ([`put_back`]), so it is written as it was read.
-    /// `mark` makes the words differ from any other text in the patch.
-    pub(crate) fn take_raw_data(&mut self, mark: usize) -> Vec<(String, String)> {
+    /// place of each text that is written as it was read. The texts go back
+    /// once the rest is laid out ([`put_back`]). `mark` makes the words differ
+    /// from any other text in the patch.
+    pub(crate) fn take_raw_data(&mut self, mark: usize) -> Vec<String> {
         let drop_unwritten = |modules: &mut [PatchModule]| {
             for module in modules {
                 module.data.retain(|_, entry| entry.is_written());
@@ -472,38 +530,63 @@ impl Patch {
         }
         let mut taken = Vec::new();
         self.each_data(|_, _, entry| {
-            if let PatchData::Raw(raw) = entry {
-                let word = format!("\"loom-raw-data-{mark}-{}\"", taken.len());
-                taken.push((word.clone(), std::mem::replace(&mut raw.text, word)));
+            let text = match entry {
+                PatchData::Buffer(buffer) => buffer.text.as_ref().map(|text| text.to_string()),
+                PatchData::Raw(raw) => Some(std::mem::take(&mut raw.text)),
+                PatchData::Refused(_) => None,
+            };
+            if let Some(text) = text {
+                *entry = PatchData::Raw(RawData {
+                    text: format!("{WORD}{mark}-{}\"", taken.len()),
+                    base: None,
+                });
+                taken.push(text);
             }
         });
         taken
     }
 }
 
-/// Puts the texts [`Patch::take_raw_data`] took out back into `text`. `None`
-/// when a word is not there exactly once, because the patch holds the same word
-/// itself.
-pub(crate) fn put_back(text: &str, taken: &[(String, String)]) -> Option<String> {
-    let mut places = Vec::with_capacity(taken.len());
-    for (word, raw) in taken {
-        let mut found = text.match_indices(word.as_str());
-        let (at, _) = found.next()?;
-        if found.next().is_some() {
+/// How each word that [`Patch::take_raw_data`] writes starts. The mark and the
+/// text's number follow.
+const WORD: &str = "\"loom-raw-data-";
+
+/// Puts the texts [`Patch::take_raw_data`] took out back into `text`, in one
+/// pass. `None` when a word is not there exactly once, because the patch holds
+/// the same word itself.
+pub(crate) fn put_back(text: &str, mark: usize, taken: &[String]) -> Option<String> {
+    let start = format!("{WORD}{mark}-");
+    let mut out = String::with_capacity(text.len() + taken.iter().map(String::len).sum::<usize>());
+    let mut used = vec![false; taken.len()];
+    let mut from = 0;
+    for (at, _) in text.match_indices(&start) {
+        let rest = &text[at + start.len()..];
+        let digits = &rest[..rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len())];
+        let number: Option<usize> = digits.parse().ok();
+        // Text of the patch that only looks like a word stays.
+        let Some(number) = number.filter(|&number| {
+            number < taken.len() && number.to_string() == digits && rest[digits.len()..].starts_with('"')
+        }) else {
+            continue;
+        };
+        if std::mem::replace(&mut used[number], true) {
             return None;
         }
-        places.push((at, word.len(), raw));
-    }
-    places.sort_unstable();
-    let mut out = String::with_capacity(text.len());
-    let mut from = 0;
-    for (at, length, raw) in places {
         out.push_str(&text[from..at]);
-        out.push_str(raw);
-        from = at + length;
+        out.push_str(&taken[number]);
+        from = at + start.len() + digits.len() + 1;
     }
     out.push_str(&text[from..]);
-    Some(out)
+    used.into_iter().all(|used| used).then_some(out)
+}
+
+/// A mark that no text in `text` uses.
+pub(crate) fn free_mark(text: &str) -> usize {
+    let used: BTreeSet<usize> = text
+        .match_indices(WORD)
+        .filter_map(|(at, _)| text[at + WORD.len()..].split('-').next()?.parse().ok())
+        .collect();
+    (0..).find(|mark| !used.contains(mark)).unwrap_or(0)
 }
 
 #[cfg(test)]
