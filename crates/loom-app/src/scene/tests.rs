@@ -684,10 +684,9 @@ fn a_modulation_dot_is_clear_of_the_edge_and_the_captions() {
 }
 
 /// The rows that are not centred, each with its reason: they keep the columns
-/// of a row beside them, or centring would make two captions touch. Module
+/// of the row over them, or centring would make two captions touch. Module
 /// and row.
-const ROWS_OFF_CENTRE: [(&str, u8); 6] = [
-    ("loom.dyn.dynamics", 8), // Four knobs in the columns of the five under them.
+const ROWS_OFF_CENTRE: [(&str, u8); 5] = [
     ("loom.env.envelope", 5), // Mode: centred, its caption would touch Shape.
     ("loom.io.audio-in", 2),  // Gain under the list, Mute under the light.
     ("loom.midi.note", 2),    // Voices under Mode, beside the light.
