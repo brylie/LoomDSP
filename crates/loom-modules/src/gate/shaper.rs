@@ -137,8 +137,8 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         14,
         9,
         &[
-            Widget::select(1, 0, "length_mode"),
-            Widget::light(8, 0, "gate"),
+            Widget::select(2, 0, "length_mode"),
+            Widget::light(9, 0, "gate"),
             // One unit below the light, so its caption is clear of "Retrigger".
             Widget::select(1, 3, "delay_mode"),
             Widget::select(7, 3, "retrigger"),
