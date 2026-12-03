@@ -31,6 +31,49 @@ fn patch_in(dir: &TempDir) -> PathBuf {
     path
 }
 
+/// Held work waits while messages are applied, and runs in the order a test
+/// asks for, with `App::send` and in the `Ui` harness. It runs inline again
+/// when the test lets go of it.
+#[test]
+fn held_work_runs_when_a_test_says_so() {
+    let paste = || loom_ui::Effects::work(|| Message::FieldPasteRefused);
+    let copy = || loom_ui::Effects::work(|| Message::FieldCopyRefused);
+    let mut app = app();
+    app.effect(paste());
+    let _ = app.send(Message::Tick);
+    let paste_text = app.alerts.status().to_string();
+    app.effect(copy());
+    let _ = app.send(Message::Tick);
+    let copy_text = app.alerts.status().to_string();
+    assert_ne!(paste_text, copy_text);
+
+    let held = super::fake::hold_work();
+    app.effect(paste());
+    app.effect(copy());
+    app.alerts.say("");
+    let _ = app.send(Message::Tick);
+    assert_eq!(held.len(), 2);
+    assert_eq!(app.alerts.status(), "");
+    assert!(app.run_held_work(1));
+    assert_eq!(app.alerts.status(), copy_text);
+    assert!(app.run_held_work(0));
+    assert_eq!(app.alerts.status(), paste_text);
+    assert!(!app.run_held_work(0));
+
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    ui.app_mut().effect(copy());
+    let _ = ui.deliver(Message::Tick);
+    assert_eq!(held.len(), 1);
+    assert_eq!(ui.app().alerts.status(), paste_text);
+    assert!(ui.run_held_work(0));
+    assert_eq!(ui.app().alerts.status(), copy_text);
+
+    drop(held);
+    ui.app_mut().effect(paste());
+    let _ = ui.deliver(Message::Tick);
+    assert_eq!(ui.app().alerts.status(), paste_text);
+}
+
 /// Open asks with a dialog and opens nothing in the same turn; the patch
 /// opens on the turn its answer arrives.
 #[test]

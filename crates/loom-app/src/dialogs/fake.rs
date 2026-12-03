@@ -1,17 +1,19 @@
 //! The test driver for direct calls: [`App::send`] runs one message
 //! through `update` as the runtime would, with dialogs answered from the
 //! fakes and background work run inline (ui-layer.md, section 2, rules 3
-//! and 4).
+//! and 4), or held until a test runs it ([`hold_work`]).
 
 use super::*;
 use crate::files::fake as files_fake;
-use loom_ui::effect::FileAction;
+use loom_ui::effect::{FileAction, Job};
 use loom_ui::{Context, Effect, Waker, WindowState};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Arc, mpsc};
 
 thread_local! {
+    /// The work that waits, while a test holds work. `None`: it runs inline.
+    static HELD_WORK: RefCell<Option<VecDeque<Job<Message>>>> = const { RefCell::new(None) };
     static QUESTION_ANSWER: Cell<Choice> = const { Cell::new(None) };
 }
 
@@ -20,6 +22,52 @@ thread_local! {
 /// with no button.
 pub(crate) fn answer_question(choice: Choice) {
     QUESTION_ANSWER.with(|answer| answer.set(choice));
+}
+
+/// Work is held while this lives ([`hold_work`]). Work that still waits when
+/// it goes is dropped, as it is when the app quits.
+#[must_use = "work is held only while this lives"]
+pub(crate) struct HeldWork(());
+
+impl HeldWork {
+    /// How many pieces of work wait.
+    pub(crate) fn len(&self) -> usize {
+        HELD_WORK.with(|held| held.borrow().as_ref().map_or(0, VecDeque::len))
+    }
+}
+
+impl Drop for HeldWork {
+    fn drop(&mut self) {
+        // Out of the cell first: what a job owns may start more work.
+        let held = HELD_WORK.with(RefCell::take);
+        drop(held);
+    }
+}
+
+/// Work that starts on this thread waits while the answer lives, until
+/// [`App::run_held_work`] or `Ui::run_held_work` runs it. So a test can edit
+/// while a load, a save, or a check is under way. Each kind of driver here
+/// holds it: [`App::send`], and the `Ui` harness.
+pub(crate) fn hold_work() -> HeldWork {
+    HELD_WORK.with(|held| *held.borrow_mut() = Some(VecDeque::new()));
+    HeldWork(())
+}
+
+/// Keeps `job` for later when work is held, and gives it back when not.
+pub(crate) fn hold(job: Job<Message>) -> Option<Job<Message>> {
+    HELD_WORK.with(|held| match held.borrow_mut().as_mut() {
+        Some(held) => {
+            held.push_back(job);
+            None
+        }
+        None => Some(job),
+    })
+}
+
+/// Takes the work at `index` of what waits, the oldest first. A later index
+/// is work that ends before an earlier one.
+pub(crate) fn take_held(index: usize) -> Option<Job<Message>> {
+    HELD_WORK.with(|held| held.borrow_mut().as_mut()?.remove(index))
 }
 
 /// The fake answer to a file dialog: from `files::fake`.
@@ -63,7 +111,8 @@ impl App {
     ///
     /// - A file dialog is answered from `files::fake`, and the credit
     ///   question too; any other question from [`answer_question`].
-    /// - Work runs inline, to its end, and its messages follow in order.
+    /// - Work runs inline, to its end, and its messages follow in order,
+    ///   unless it is held ([`hold_work`]).
     /// - Every other effect is returned, unrun, for the test to read.
     /// - Each message is one update, and the messages its effects post
     ///   follow, as the runtime runs them.
@@ -90,7 +139,11 @@ impl App {
             let effects = self.update(message, &cx);
             for effect in effects {
                 match answer(effect, &waker) {
-                    Some(Effect::Work(job)) => job.run(&waker),
+                    Some(Effect::Work(job)) => {
+                        if let Some(job) = hold(job) {
+                            job.run(&waker);
+                        }
+                    }
                     // As the runtime does: after what was sent so far.
                     Some(Effect::NextTurn(messages)) => {
                         pending.extend(queue.try_iter());
@@ -103,6 +156,20 @@ impl App {
             pending.extend(queue.try_iter());
         }
         unrun
+    }
+
+    /// Runs the held work at `index` to its end, and applies what it sends
+    /// ([`hold_work`]). False when none waits there.
+    pub(crate) fn run_held_work(&mut self, index: usize) -> bool {
+        let Some(job) = take_held(index) else {
+            return false;
+        };
+        let (sender, queue) = mpsc::channel();
+        job.run(&Waker::new(sender, Arc::new(|| {})));
+        for message in queue.try_iter() {
+            let _ = self.send(message);
+        }
+        true
     }
 
     /// Answers the latest clipboard write with `written`, as a driver's

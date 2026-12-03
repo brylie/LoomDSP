@@ -575,6 +575,18 @@ impl Ui {
         }
     }
 
+    /// Runs the held work at `index` to its end, and the turns that come of it
+    /// (`dialogs::fake::hold_work`). False when none waits there.
+    #[cfg(test)]
+    pub(crate) fn run_held_work(&mut self, index: usize) -> bool {
+        let Some(job) = crate::dialogs::fake::take_held(index) else {
+            return false;
+        };
+        job.run(&self.runtime.waker());
+        self.turn(DriverEvent::Woken);
+        true
+    }
+
     /// An animation frame at `at`, as the window's display refresh gives
     /// one while something animates, and the messages that came of it.
     pub(crate) fn animation_frame(&mut self, at: Instant) -> Vec<Message> {

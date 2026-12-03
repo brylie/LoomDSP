@@ -69,7 +69,12 @@ impl Driver<Message> for UiDriver {
         self.captures.push(reply);
     }
 
+    /// Runs inline, unless a test holds work (`dialogs::fake::hold_work`).
     fn work(&mut self, job: Job<Message>, waker: &Waker<Message>) {
+        #[cfg(test)]
+        let Some(job) = crate::dialogs::fake::hold(job) else {
+            return;
+        };
         self.headless.work(job, waker);
     }
 
