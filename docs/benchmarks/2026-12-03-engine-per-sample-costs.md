@@ -48,7 +48,22 @@ Before is fe46f3f2, after is c3624e09, with the same bench file.
 | patch / modulation.ron | 94.52 | 92.22 | -2.4% | -55 |
 | patch / polysynth-large.ron | 3,761.5 | 3,704.7 | -1.5% | -573 |
 
-**The target is missed.** An assigned cutoff costs 11.3 ns per sample more than a cabled one. It was 13.9 ns, and the target was 5 ns. What is left is the fill itself (about 4 ns, from the Delay's assigned and still cases), the `exp2` that gives Hz, and the filter's `log2` back to pitch. Skipping that trip would need a parameter that a module reads as a pitch. It would save about 7 ns, 0.03% of the budget for each modulated cutoff.
+The timed `delay_time` and `polysynth-large.ron` rows are from before the next change. It was made after the quiet window closed, so it has instruction counts only.
+
+### A Delay or All-pass at rest (after the timing)
+
+A Delay and an All-pass at rest now play the knob's exact time, so they no longer work out the mapping for each sample. Before is c3624e09. The counts are the median of three runs, taken while other work ran (load 12 to 15), which changes them by less than 2 per sample in these cases.
+
+| Case | Before (instructions per sample) | After | Change |
+|---|---:|---:|---:|
+| delay_time / still | 549 | 481 | -68 (-12%) |
+| delay_time / assigned | 694 | 626 | -67 (-10%) |
+| delay_time / gliding | 708 | 709 | +1 (0%) |
+| patch / polysynth-large.ron | 56,763 | 55,805 | -963 (-1.7%) |
+
+### What is left
+
+**The target is missed.** An assigned cutoff costs 11.3 ns per sample more than a cabled one. It was 13.9 ns, and the target was 5 ns. About 4 ns of that is the fill itself, with its own `exp2`: that is what an assigned Delay cost over a still one, when both also worked out one mapping of their own. The change above takes the same 67 instructions from both, so the fill did not change. The other 7 ns is an estimate (11.3 - 4), not a measurement. It is most likely the filter's `log2` back to pitch. Skipping that needs a parameter that a module reads as a pitch, and would save at most 0.03% of the budget for each modulated cutoff.
 
 ## Holding a finite result (#634)
 
