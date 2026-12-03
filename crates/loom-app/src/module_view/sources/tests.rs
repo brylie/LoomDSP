@@ -11,6 +11,10 @@ const CHANGE: f32 = 1e-4;
 
 /// The outputs that stay at 0 for the whole run, each with its reason.
 const QUIET: &[(&str, &str, &str)] = &[
+    ("loom.logic.step-select", "gate5", "the cycle has four steps"),
+    ("loom.logic.step-select", "gate6", "the cycle has four steps"),
+    ("loom.logic.step-select", "gate7", "the cycle has four steps"),
+    ("loom.logic.step-select", "gate8", "the cycle has four steps"),
     ("loom.math.constant", "out", "a constant, 0 as it comes"),
     ("loom.pitch.constant", "out", "a constant, middle C (0) as it comes"),
     ("loom.struct.input", "out", "at the root nothing feeds a Patch Input"),
