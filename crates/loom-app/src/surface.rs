@@ -37,7 +37,7 @@ pub use values::*;
 pub use widgets::*;
 
 #[cfg(test)]
-mod app_tests;
+pub(crate) mod app_tests;
 #[cfg(test)]
 mod front_tests;
 #[cfg(test)]

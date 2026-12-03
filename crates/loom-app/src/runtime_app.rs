@@ -228,8 +228,9 @@ impl loom_ui::App for App {
 
     /// The runtime's focus moved: the app keeps one copy of what has the
     /// keyboard (`FocusMoved`).
-    /// A move between the canvas's parts is no move of the app's: it keeps
-    /// the canvas as its copy of the focus (`canvas::focus_stop`).
+    /// A move between the parts of the canvas, or of the Panel pane, is no
+    /// move of the app's: it keeps the whole as its copy of the focus
+    /// (`canvas::focus_stop`).
     fn focus_moved(&self, focus: Option<&UiId>) -> Option<Message> {
         let stop = focus.map(crate::canvas::focus_stop);
         (stop != self.focus).then(|| Message::FocusMoved(stop))
@@ -254,7 +255,7 @@ impl loom_ui::App for App {
     fn window_event(&self, event: &loom_ui::WindowEvent) -> Option<Message> {
         match event {
             loom_ui::WindowEvent::Focused(false) => Some(Message::WindowUnfocused),
-            event => crate::subscriptions::window_message(event),
+            event => crate::pane::window_message(self, event).or_else(|| crate::subscriptions::window_message(event)),
         }
     }
 
@@ -299,9 +300,10 @@ impl loom_ui::App for App {
         Some(canvas_id())
     }
 
-    /// The canvas's state, the first time a layout finds it.
-    fn make_custom(&self, _id: &UiId, kind: CustomKind) -> Option<Box<dyn loom_ui::Custom<Self>>> {
-        (kind == CANVAS).then(|| Box::new(CanvasElement::new(self, View::Canvas)) as Box<dyn loom_ui::Custom<Self>>)
+    /// The state of a view of the patch, the first time a layout finds it.
+    fn make_custom(&self, id: &UiId, kind: CustomKind) -> Option<Box<dyn loom_ui::Custom<Self>>> {
+        let view = View::of(id).filter(|_| kind == CANVAS)?;
+        Some(Box::new(CanvasElement::new(self, view)) as Box<dyn loom_ui::Custom<Self>>)
     }
 }
 

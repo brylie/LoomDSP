@@ -30,7 +30,7 @@
 //!   held key or an open list lets go.
 //! - **A press elsewhere in the window.** A press outside the canvas takes
 //!   the keys from it, but the element hears only its own presses. So the
-//!   app counts the others ([`App::pressed_elsewhere`]), and the next sync
+//!   app counts the others ([`App::pressed_outside`]), and the next sync
 //!   replays one, with the pointer outside.
 //! - **A shortcut the focused part left.** The element hears keys only
 //!   while it or nothing has the focus, but a canvas shortcut the focused
@@ -90,14 +90,11 @@ pub(crate) fn canvas_id() -> UiId {
 }
 
 /// The focus stop `id` names, as the app keeps its copy of the focus: the
-/// canvas for any part inside it, whose focused part the app follows by
-/// the canvas's own events (`a11y.focus`, the selection), else `id`.
+/// canvas, or the Panel pane, for any part inside it, whose focused part
+/// the app follows by its own events (`a11y.focus`, the selection), else
+/// `id`.
 pub(crate) fn focus_stop(id: &UiId) -> UiId {
-    if id.is_under(&canvas_id()) {
-        canvas_id()
-    } else {
-        id.clone()
-    }
+    View::of(id).map_or_else(|| id.clone(), View::id)
 }
 
 /// A canvas's state, which the runtime keeps by its view's UI ID
@@ -195,7 +192,7 @@ impl CanvasElement {
         FocusKey {
             scene: app.view_scene_generation(self.view),
             level: app.session.level_key,
-            selection: app.session.selection.iter().copied().collect(),
+            selection: app.view_selection(self.view).iter().copied().collect(),
             control: app.view_focus(self.view),
             handle: app.a11y.handle,
             port: app.session.outline.focus_port,
@@ -207,7 +204,8 @@ impl CanvasElement {
     /// The focused part's UI ID: the open value field, the control with the
     /// keys, the port the Outline follows, or else the one selected tile.
     /// `None` with none of them, or with a panel over the canvas: the
-    /// canvas's own node has the focus then.
+    /// canvas's own node has the focus then. The Panel pane has only the
+    /// first two.
     fn focused_part(&self, app: &App) -> Option<UiId> {
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_widget_ids(&snapshot);
@@ -215,7 +213,12 @@ impl CanvasElement {
             return None;
         }
         let typed = view::typed_in(app, self, Rect::default());
-        crate::a11y::tree::canvas_focus(&snapshot, &ids, typed.as_ref()).or_else(|| {
+        let part = crate::a11y::tree::canvas_focus(&snapshot, &ids, typed.as_ref())
+            .filter(|id| View::of(id) == Some(self.view));
+        if self.view == View::Pane {
+            return part;
+        }
+        part.or_else(|| {
             let mut selected = app.session.selection.iter();
             match (selected.next(), selected.next()) {
                 (Some(&module), None) if snapshot.tiles.iter().any(|tile| tile.id == module) => {
@@ -279,7 +282,7 @@ impl CanvasElement {
         }
         // The focused part left these keys, so they are the canvas's now,
         // whatever has the focus: a field would have taken its own paste.
-        if self.keys_seen != app.canvas_keys.last {
+        if self.hears_left_keys() && self.keys_seen != app.canvas_keys.last {
             let left = app.canvas_model().focus_policy(loom_canvas::CanvasFocusPolicy {
                 text_field_keys: false,
                 ..app.canvas_focus_policy()
@@ -301,7 +304,28 @@ impl CanvasElement {
         self.synced != Some(app.updates)
             || self.unfocused != app.unfocused
             || self.pressed_elsewhere != app.pressed_outside(self.view)
-            || self.keys_seen != app.canvas_keys.last
+            || (self.hears_left_keys() && self.keys_seen != app.canvas_keys.last)
+    }
+
+    /// True for the view that hears the shortcuts the focused part left:
+    /// they act on the patch, so the Panel pane hears none of them.
+    fn hears_left_keys(&self) -> bool {
+        self.view == View::Canvas
+    }
+
+    /// True for an Escape the Panel pane left, which goes from the pane to
+    /// the canvas (panels.md, The Panel pane, Keys and focus in Play).
+    /// While MIDI learn is on, Escape ends that first.
+    fn leaves_pane(&self, app: &App, event: &CustomEvent, taken: bool) -> bool {
+        let escape = matches!(
+            event,
+            CustomEvent::Key(loom_ui_core::KeyEvent::Pressed {
+                key: loom_ui_core::Key::Escape,
+                modifiers,
+                ..
+            }) if modifiers.none()
+        );
+        self.view == View::Pane && escape && !taken && !app.session.learn.is_on()
     }
 }
 
@@ -391,6 +415,10 @@ impl Custom<App> for CanvasElement {
         if reaction.redraw {
             out.redraw();
         }
+        if self.leaves_pane(app, event, reaction.taken) {
+            out.send(Message::LeavePane);
+            return Used::Yes;
+        }
         match (reaction.taken, press) {
             (false, _) => Used::No,
             (true, true) => Used::Capture,
@@ -440,8 +468,14 @@ impl Custom<App> for CanvasElement {
     /// the whole canvas. With no part, the canvas lets the focus go
     /// (`App::canvas_takes_focus`), and a ring would show if it kept it
     /// (WCAG 2.2, SC 2.4.7).
+    ///
+    /// The Panel pane marks its focused control, and the runtime draws the
+    /// ring around the pane when no control has the keys.
     fn draws_own_focus(&self, app: &App) -> bool {
-        app.canvas_has_a_part()
+        match self.view {
+            View::Canvas => app.canvas_has_a_part(),
+            View::Pane => app.view_focus(self.view).is_some(),
+        }
     }
 
     fn next_deadline(&self, app: &App) -> Option<Instant> {
@@ -469,7 +503,7 @@ impl Custom<App> for CanvasElement {
         let typed = view::typed_in(app, self, bounds);
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        access::canvas_nodes(&snapshot, &view, typed.as_ref(), &ids, nodes);
+        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), &ids, nodes);
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -570,7 +604,9 @@ impl CustomGpu<App> for CanvasElement {
     /// The cable dragged from a port to the inspector or the matrix shows
     /// over the panels it is dragged to (section 9, rule 8).
     fn above(&self, app: &App) -> Option<Layer> {
-        app.drag_line().map(|_| Layer::Panels)
+        app.drag_line()
+            .filter(|_| self.view == View::Canvas)
+            .map(|_| Layer::Panels)
     }
 
     fn prepare_above(&mut self, app: &App, gpu: &Gpu<'_>) {
@@ -618,45 +654,59 @@ pub(crate) struct DragLine {
     pub(crate) zoom: f32,
 }
 
-/// Where the canvas is in the window and how it looks at the patch, read
-/// from its element in this turn, or `None` before its first layout.
-pub(crate) fn live_view<M>(cx: &loom_ui::Context<'_, M>) -> Option<loom_canvas::CanvasView> {
-    let bounds = cx.bounds(&canvas_id())?;
-    Some(cx.custom::<CanvasElement>(&canvas_id())?.input.view(bounds))
+/// Where `view` is in the window and how it looks at its scene, read from
+/// its element in this turn, or `None` before its first layout.
+pub(crate) fn live_view<M>(view: View, cx: &loom_ui::Context<'_, M>) -> Option<loom_canvas::CanvasView> {
+    let bounds = cx.bounds(&view.id())?;
+    Some(cx.custom::<CanvasElement>(&view.id())?.input.view(bounds))
 }
 
-/// Where the canvas is in the window and how it looks at the patch, read
-/// from its element between turns, as a driver holds the panels.
-pub(crate) fn panel_view(panels: &loom_ui::Panels<'_, App>) -> Option<loom_canvas::CanvasView> {
-    let bounds = panels.bounds(&canvas_id())?;
-    Some(panels.custom::<CanvasElement>(&canvas_id())?.input.view(bounds))
+/// Where `view` is in the window and how it looks at its scene, read from
+/// its element between turns, as a driver holds the panels.
+pub(crate) fn panel_view(view: View, panels: &loom_ui::Panels<'_, App>) -> Option<loom_canvas::CanvasView> {
+    let bounds = panels.bounds(&view.id())?;
+    Some(panels.custom::<CanvasElement>(&view.id())?.input.view(bounds))
 }
 
-/// What the canvas says the pointer is on, and its open typed field, read
-/// from its element between turns, for the control channel's snapshot.
+/// What the view under the pointer says it is on, and the open typed field,
+/// read from the elements between turns, for the control channel's
+/// snapshot. Away from the Panel pane, the view is the canvas.
 pub(crate) fn panel_pointer(
     app: &App,
     panels: &loom_ui::Panels<'_, App>,
 ) -> (Option<loom_canvas::CanvasPointer>, Option<loom_canvas::CanvasTyped>) {
-    let (Some(bounds), Some(element)) = (
-        panels.bounds(&canvas_id()),
-        panels.custom::<CanvasElement>(&canvas_id()),
-    ) else {
-        return (None, None);
+    let read = |view: View| {
+        let bounds = panels.bounds(&view.id())?;
+        let element = panels.custom::<CanvasElement>(&view.id())?;
+        let model = app.view_model(view);
+        Some((
+            bounds,
+            element.input.pointer(&model),
+            element.input.typed_field(&model, bounds),
+        ))
     };
-    let model = app.canvas_model();
-    (
-        Some(element.input.pointer(&model)),
-        element.input.typed_field(&model, bounds),
-    )
+    let canvas = read(View::Canvas);
+    let pane = read(View::Pane);
+    let in_pane = |at: Point| pane.as_ref().is_some_and(|(bounds, ..)| bounds.contains(at));
+    let under = if panels.pointer().is_some_and(in_pane) {
+        &pane
+    } else {
+        &canvas
+    };
+    let pointer = under.as_ref().map(|(_, pointer, _)| pointer.clone());
+    let typed = [canvas, pane].into_iter().flatten().find_map(|(.., typed)| typed);
+    (pointer, typed)
 }
 
-/// The canvas's open typed field, read from its element in this turn.
+/// The open typed field, of the canvas or of the Panel pane, read from
+/// their elements in this turn.
 pub(crate) fn live_typed<M>(app: &App, cx: &loom_ui::Context<'_, M>) -> Option<loom_canvas::CanvasTyped> {
-    let bounds = cx.bounds(&canvas_id())?;
-    cx.custom::<CanvasElement>(&canvas_id())?
-        .input
-        .typed_field(&app.canvas_model(), bounds)
+    [View::Canvas, View::Pane].into_iter().find_map(|view| {
+        let bounds = cx.bounds(&view.id())?;
+        cx.custom::<CanvasElement>(&view.id())?
+            .input
+            .typed_field(&app.view_model(view), bounds)
+    })
 }
 
 impl App {
@@ -718,56 +768,87 @@ impl App {
         (self.focus_by_key && self.canvas_has_focus()).then_some(port)
     }
 
-    /// The canvas's model: what it shows now, built from the app's state.
-    pub(crate) fn canvas_model(&self) -> CanvasModel<'_> {
-        use crate::edits::ArrowGroup;
-        use loom_canvas::EditGroupView;
-        let mut model = CanvasModel::new(&self.session.scene, &self.session.selection)
+    /// What every view's model shows: `scene`, drawn with what moves in it,
+    /// and what the keys and a screen reader do there.
+    fn base_model<'a>(
+        &'a self,
+        view: View,
+        scene: &'a loom_canvas::Scene,
+        policy: loom_canvas::CanvasFocusPolicy,
+    ) -> CanvasModel<'a> {
+        let (focus_key, focus) = self.a11y.focus_request(view);
+        let (typed_key, typed) = self.a11y.typed_request();
+        CanvasModel::new(scene, self.view_selection(view))
             .style(canvas_style())
-            .focused_tile(self.focused_tile())
-            .focused_port(self.focused_port())
             .display_scale(self.window_scale)
             .reduced_motion(self.motion_reduced())
             .values(&self.session.values)
-            .window_drag_line(self.session.gestures.assign_drag().is_some())
             .traces(&self.session.traces)
             .newest(&self.session.face_traces)
+            .frame_key(self.frame_key)
+            .focus_policy(policy)
+            .focus_request(focus_key, focus)
+            .focus_handle(self.a11y.focus_handle)
+            .edit_group(self.edit_group_in(view))
+            .typed_check(|module, widget, text| self.typed_check(module, widget, text))
+            .report_typed(self.a11y.is_active())
+            .typed_request(typed_key, typed)
+            .learn(self.session.learn.shown())
+    }
+
+    /// The open edit group as `view` is shown it: the one view that has the
+    /// keys hears the key that ends it, and wakes at its deadline. That is
+    /// the Panel pane while it has the focus, and the canvas otherwise.
+    fn edit_group_in(&self, view: View) -> loom_canvas::EditGroupView {
+        use crate::edits::ArrowGroup;
+        use loom_canvas::EditGroupView;
+        if (view == View::Pane) != self.view_has_focus(View::Pane) {
+            return EditGroupView::Closed;
+        }
+        match self.session.edits.arrow_group() {
+            // A screen reader's group waits as a released arrow group
+            // does, so the canvas is shown both as an open group: it
+            // wakes once at the deadline, and reports the key or
+            // pointer press that ends the group sooner. Nothing wakes
+            // while no group is open.
+            ArrowGroup::Closed => match self.session.edits.reader_group().due() {
+                Some(due) => EditGroupView::Open { due },
+                None => EditGroupView::Closed,
+            },
+            ArrowGroup::Held => EditGroupView::Held,
+            ArrowGroup::Released { due } => EditGroupView::Open { due },
+        }
+    }
+
+    /// The Panel pane's model: the panel of the level shown, alone.
+    pub(crate) fn pane_model(&self) -> CanvasModel<'_> {
+        self.base_model(View::Pane, &self.session.pane.scene, self.pane_focus_policy())
+            .level(self.session.level_key, None)
+            .panel_zoom(self.pane_zoom())
+    }
+
+    /// The canvas's model: what it shows now, built from the app's state.
+    pub(crate) fn canvas_model(&self) -> CanvasModel<'_> {
+        let mut model = self
+            .base_model(View::Canvas, &self.session.scene, self.canvas_focus_policy())
+            .focused_tile(self.focused_tile())
+            .focused_port(self.focused_port())
+            .window_drag_line(self.session.gestures.assign_drag().is_some())
             .activity(
                 self.session
                     .carrying
                     .iter()
                     .map(|output| (output.module.0, output.port)),
             )
-            .frame_key(self.frame_key)
             .level(
                 self.session.level_key,
                 self.session.cameras.get(&self.session.level).copied(),
             )
             .browser_key(self.browser_key)
-            .focus_policy(self.canvas_focus_policy())
-            .focus_request(self.a11y.focus_request().0, self.a11y.focus_request().1)
-            .focus_handle(self.a11y.focus_handle)
-            .edit_group(match self.session.edits.arrow_group() {
-                // A screen reader's group waits as a released arrow group
-                // does, so the canvas is shown both as an open group: it
-                // wakes once at the deadline, and reports the key or
-                // pointer press that ends the group sooner. Nothing wakes
-                // while no group is open.
-                ArrowGroup::Closed => match self.session.edits.reader_group().due() {
-                    Some(due) => EditGroupView::Open { due },
-                    None => EditGroupView::Closed,
-                },
-                ArrowGroup::Held => EditGroupView::Held,
-                ArrowGroup::Released { due } => EditGroupView::Open { due },
-            })
             .matrix_line(self.matrix_line())
-            .typed_check(|module, widget, text| self.typed_check(module, widget, text))
-            .report_typed(self.a11y.is_active())
-            .typed_request(self.a11y.typed_request().0, self.a11y.typed_request().1)
             .overview(self.map_view())
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
-            .animate(self.animating)
-            .learn(self.session.learn.shown());
+            .animate(self.animating);
         if let Some(still) = self.still {
             model = model.still(still);
         }
@@ -782,7 +863,7 @@ pub(crate) mod access;
 mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};
-pub(crate) use view::View;
+pub(crate) use view::{PressedOutside, View};
 
 #[cfg(test)]
 mod tests;

@@ -8,6 +8,7 @@
 //! app's side of it is here: who owns the input, the overlay's keys, and
 //! what the canvas may take.
 
+use crate::canvas::View;
 use crate::{App, settings};
 use loom_ui_core::{Key, KeyEvent};
 
@@ -105,6 +106,26 @@ impl App {
         policy.matrix_keyboard =
             self.focus_in_matrix() || self.session.outline.active || self.session.outline.inspector_action.is_some();
         policy
+    }
+
+    /// Who else has the keyboard, for the Panel pane: the canvas's answer,
+    /// except that the pane's own focus is no other part's.
+    pub(crate) fn pane_focus_policy(&self) -> loom_canvas::CanvasFocusPolicy {
+        loom_canvas::CanvasFocusPolicy {
+            text_field_keys: !self.view_has_focus(View::Pane) && self.part_focus().is_some(),
+            text_field_keeps_tab: [false; 2],
+            ..self.canvas_focus_policy()
+        }
+    }
+
+    /// [`Self::pane_focus_policy`] for a key the pane hears itself, with the
+    /// same reason as [`Self::canvas_key_policy`].
+    pub(crate) fn pane_key_policy(&self) -> loom_canvas::CanvasFocusPolicy {
+        loom_canvas::CanvasFocusPolicy {
+            text_field_keys: false,
+            matrix_keyboard: false,
+            ..self.pane_focus_policy()
+        }
     }
 
     /// A key no widget used while an overlay has the input. An overlay's keys

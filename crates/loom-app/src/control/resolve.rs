@@ -145,7 +145,7 @@ pub(super) fn to_window(view: &CanvasView, world: Rect) -> Rect {
 /// The first keys a UI ID's text can start with: the window's panels and
 /// the overlays (`docs/design/ui-layer.md`, section 4, rule 5). A target that starts
 /// with another word is not taken for a UI ID.
-const PANELS: [&str; 17] = [
+const PANELS: [&str; 18] = [
     "canvas",
     "toolbar",
     "breadcrumb",
@@ -153,6 +153,7 @@ const PANELS: [&str; 17] = [
     "inspector",
     "matrix",
     "outline",
+    "surface",
     "cable-jump",
     "stats",
     "menu",
@@ -186,6 +187,7 @@ pub(crate) fn ui_id(target: &str) -> Option<UiId> {
 /// outside the canvas is where the window drew its container.
 fn locate_id(app: &App, id: &UiId, found: &Found) -> Result<Option<Rect>, String> {
     let on_canvas = id.is_under(&crate::a11y::tree::canvas_id());
+    let on_pane = id.is_under(&crate::pane::controls_id()) && *id != crate::pane::controls_id();
     if let [_, IdKey::Number(module), IdKey::Name(kind), IdKey::Name(name)] = id.keys()
         && on_canvas
         && matches!(&**kind, "input" | "output" | "badge")
@@ -193,7 +195,7 @@ fn locate_id(app: &App, id: &UiId, found: &Found) -> Result<Option<Rect>, String
         let short = format!("{module}:{kind}:{name}");
         return locate(app, &short, found).map(Some);
     }
-    if on_canvas {
+    if on_canvas || on_pane {
         return Ok(app.a11y_bounds(id, &found.places));
     }
     // Outside the canvas, the runtime's layout places it (`Found::ours`).

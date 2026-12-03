@@ -40,6 +40,8 @@ impl Default for Seen {
 pub(crate) struct SeenBy {
     /// What the canvas shows.
     pub(crate) canvas: Seen,
+    /// What the Panel pane shows, while it is open.
+    pub(crate) pane: Option<Seen>,
 }
 
 impl SeenBy {
@@ -47,22 +49,34 @@ impl SeenBy {
     pub(crate) fn of_mut(&mut self, view: View) -> &mut Seen {
         match view {
             View::Canvas => &mut self.canvas,
+            View::Pane => self.pane.get_or_insert_default(),
         }
     }
 
-    /// The tiles whose displays are on screen in any view, each once.
+    /// The tiles whose displays are on screen in any view, each once. The
+    /// views never show the same tile: a surface's tile is in the level
+    /// around it, and the front panel's is in none.
     pub(crate) fn displays(&self) -> Cow<'_, [u32]> {
-        Cow::Borrowed(&self.canvas.displays)
+        match &self.pane {
+            Some(pane) if !pane.displays.is_empty() => {
+                Cow::Owned(self.canvas.displays.iter().chain(&pane.displays).copied().collect())
+            }
+            _ => Cow::Borrowed(&self.canvas.displays),
+        }
     }
 
     /// The tiles whose controls are on screen in any view, or `None` while
     /// one of them has not said.
     pub(crate) fn controls(&self) -> Option<Cow<'_, BTreeSet<u32>>> {
-        self.canvas.controls.as_ref().map(Cow::Borrowed)
+        let canvas = self.canvas.controls.as_ref()?;
+        match &self.pane {
+            Some(pane) => Some(Cow::Owned(canvas | pane.controls.as_ref()?)),
+            None => Some(Cow::Borrowed(canvas)),
+        }
     }
 
     /// True while any view draws full scope traces.
     pub(crate) fn full_traces(&self) -> bool {
-        self.canvas.full_traces
+        self.canvas.full_traces || self.pane.as_ref().is_some_and(|pane| pane.full_traces)
     }
 }

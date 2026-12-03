@@ -72,6 +72,7 @@ mod motion;
 mod offscreen;
 mod outline;
 mod overlays;
+mod pane;
 mod panel_actions;
 mod panic;
 mod param;
@@ -352,6 +353,16 @@ enum Message {
     /// The player pressed × on a kept error.
     DismissError(alerts::Cause),
     Canvas(CanvasEvent),
+    /// What the Panel pane's canvas reports (`pane.rs`).
+    Pane(CanvasEvent),
+    /// The toolbar's Panel button: opens the Panel pane, or closes it.
+    TogglePane,
+    /// Tab, or Shift+Tab (`back`), goes into the Panel pane.
+    EnterPane {
+        back: bool,
+    },
+    /// Escape goes from the Panel pane to the canvas.
+    LeavePane,
     /// The runtime has updated the window's scale.
     WindowRescaled,
     /// The system's motion setting changed, as the window's driver read it.
@@ -575,10 +586,15 @@ enum Message {
     /// The window lost the keys: the canvas lets go of what it holds on
     /// its next sync (`canvas.rs`).
     WindowUnfocused,
-    /// A press outside the canvas: the canvas lets go of the keys on its
-    /// next sync, so a digit never opens a field on a control the player
-    /// has left (`canvas.rs`).
-    PressedElsewhere,
+    /// A press outside the canvas, outside the Panel pane, or outside both:
+    /// each lets go of the keys on its next sync, so a digit never opens a
+    /// field on a control the player has left (`canvas.rs`).
+    PressedOutside {
+        /// It landed outside the canvas.
+        canvas: bool,
+        /// It landed outside the Panel pane, while that is open.
+        pane: bool,
+    },
     /// A shortcut key nothing took while the focus was outside the canvas:
     /// the canvas hears it on its next sync, so Cmd+V pastes and Cmd+0 and
     /// Cmd+A work there (`canvas.rs`).
@@ -881,7 +897,7 @@ impl Message {
             | Self::ReadingDone => true,
             // The canvas ends what it was doing when it loses input. Those
             // must land, or a button stays held behind the question.
-            Self::Canvas(event) => matches!(
+            Self::Canvas(event) | Self::Pane(event) => matches!(
                 event,
                 CanvasEvent::ButtonReleased { .. }
                     | CanvasEvent::GestureEnd
@@ -927,7 +943,10 @@ impl Message {
             | Self::Undo
             | Self::Redo
             | Self::WindowUnfocused
-            | Self::PressedElsewhere
+            | Self::PressedOutside { .. }
+            | Self::TogglePane
+            | Self::EnterPane { .. }
+            | Self::LeavePane
             | Self::CanvasKey(_)
             | Self::EnterFields { .. }
             | Self::ToolbarFocus(_)
@@ -997,9 +1016,11 @@ struct App {
     /// How many times the window lost the keys: the canvas lets go of what
     /// it holds on its next sync (`canvas.rs`).
     pub(crate) unfocused: u64,
-    /// How many presses landed outside the canvas: it lets go of the keys
-    /// on its next sync (`canvas.rs`).
-    pub(crate) pressed_elsewhere: u64,
+    /// How many presses landed outside each view of the patch: it lets go
+    /// of the keys on its next sync (`canvas.rs`).
+    pub(crate) pressed_outside: canvas::PressedOutside,
+    /// True while the Panel pane is open. It outlives the patch.
+    pub(crate) pane_open: bool,
     /// The kind of input that last moved the focus or the selection: true
     /// for a key the canvas took, Tab onto a tile, or a screen reader's
     /// Focus or Click, and false after any pointer press in the window. A
@@ -1315,6 +1336,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
+        self.refresh_pane();
         self.refresh_values();
         self.refresh_learn();
         self.session.matrix.reconcile(self.session.controller.graph());
@@ -1336,6 +1358,7 @@ impl App {
                 self.rig.midi.following_clock.as_deref(),
             );
             self.session.mode_key = mode_key;
+            self.refresh_pane();
         }
         let mut shown: scene::ShownValues = self
             .session
@@ -1669,11 +1692,23 @@ impl App {
     /// `None` before the canvas has reported a camera for this level, or for
     /// a widget not drawn.
     fn scope_drawn_size(&self, (module, widget): (u32, usize)) -> Option<monitor::DrawnSize> {
-        let zoom = self.session.cameras.get(&self.session.level)?.zoom;
-        let tile = surface::drawn_tile(&self.session.hierarchy, module);
-        let bounds = self.session.scene.module(tile)?.widget_bounds(widget)?;
+        let (tile, zoom) = self.drawn_tile(module)?;
+        let bounds = tile.widget_bounds(widget)?;
         let scale = zoom * self.window_scale;
         Some(monitor::DrawnSize::new(bounds.width * scale, bounds.height * scale))
+    }
+
+    /// The tile that draws the displays `module` owns, with the zoom its
+    /// view draws it at. `None` before the canvas has reported a camera for
+    /// this level, or for a tile that no view shows.
+    fn drawn_tile(&self, module: u32) -> Option<(&loom_canvas::ModuleView, f32)> {
+        let tile = surface::drawn_tile(&self.session.hierarchy, module);
+        let canvas = self.session.cameras.get(&self.session.level)?.zoom;
+        let zoom = match self.view_of_tile(tile) {
+            canvas::View::Canvas => canvas,
+            canvas::View::Pane => self.pane_zoom(),
+        };
+        Some((self.shown_tile(tile)?, zoom))
     }
 
     /// Builds wants for displays whose wake rule uses the data area inside
@@ -1683,11 +1718,8 @@ impl App {
         displays: impl Iterator<Item = (ProbeId, (u32, usize), T)>,
     ) -> std::collections::HashMap<ProbeId, monitor::TraceWant<T>> {
         let mut wants = std::collections::HashMap::<_, monitor::TraceWant<T>>::new();
-        let zoom = self.session.cameras.get(&self.session.level).map(|camera| camera.zoom);
         for (probe, (module, index), settings) in displays {
-            let drawn = zoom.and_then(|zoom| {
-                let tile = surface::drawn_tile(&self.session.hierarchy, module);
-                let tile = self.session.scene.module(tile)?;
+            let drawn = self.drawn_tile(module).and_then(|(tile, zoom)| {
                 let bounds = tile.widget_bounds(index)?;
                 let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind);
                 let scale = zoom * self.window_scale;
@@ -1920,12 +1952,12 @@ impl App {
     pub(crate) fn update(&mut self, message: Message, cx: &loom_ui::Context<'_, Message>) -> loom_ui::Effects<Message> {
         // The copy of focus follows the runtime's; `FocusMoved` is how it
         // catches up, so it may arrive with the two apart. So may
-        // `PressedElsewhere` and `InputKind`, sent beside a press whose
+        // `PressedOutside` and `InputKind`, sent beside a press whose
         // focus report comes a turn later; they only count or set a flag,
         // and read no focus.
         if !matches!(
             message,
-            Message::FocusMoved(_) | Message::PressedElsewhere | Message::InputKind { .. }
+            Message::FocusMoved(_) | Message::PressedOutside { .. } | Message::InputKind { .. }
         ) {
             debug_assert_eq!(
                 self.focus,
@@ -1938,7 +1970,7 @@ impl App {
         // Where the canvas is and its open value field, for a screen
         // reader's action that places something, as a tile's menu, and for
         // where the tree says the canvas's focus is (`a11y.rs`).
-        self.a11y.canvas = crate::canvas::live_view(cx);
+        self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
@@ -2069,9 +2101,11 @@ impl App {
             | Message::ControlFrame(_)
             | Message::Located { .. }
             | Message::Captured { .. } => FrameCause::Control,
-            Message::Canvas(_) | Message::Key(_) | Message::File(FileAction::Close) | Message::WindowRescaled => {
-                FrameCause::Input
-            }
+            Message::Canvas(_)
+            | Message::Pane(_)
+            | Message::Key(_)
+            | Message::File(FileAction::Close)
+            | Message::WindowRescaled => FrameCause::Input,
             Message::Audio(_) | Message::InputAudio(_) | Message::AudioPoll => FrameCause::Audio,
             Message::StartWatching | Message::BenchDone => FrameCause::Lifecycle,
             Message::Frame(_) => FrameCause::Forced,
@@ -2195,7 +2229,16 @@ impl App {
             }
             Message::ClipboardWritten { request, written } => self.clipboard_written(request, written),
             Message::WindowUnfocused => self.unfocused += 1,
-            Message::PressedElsewhere => self.pressed_elsewhere += 1,
+            Message::PressedOutside { canvas, pane } => {
+                self.pressed_outside.canvas += u64::from(canvas);
+                self.pressed_outside.pane += u64::from(pane);
+                // A press in the pane leaves the canvas as it was, for
+                // Escape to go back to.
+                if canvas && !pane && self.pane_open && !self.view_has_focus(canvas::View::Pane) {
+                    let control = self.a11y.focus_in(canvas::View::Canvas);
+                    self.session.outline.leave_canvas(control);
+                }
+            }
             Message::CanvasKey(key) => self.canvas_keys.push(key),
             Message::FocusMoved(focus) => {
                 // Focus the keys bring to the canvas from another stop shows
@@ -2529,7 +2572,7 @@ impl App {
             | Message::Graphics(_)
             | Message::ClipboardWritten { .. }
             | Message::WindowUnfocused
-            | Message::PressedElsewhere
+            | Message::PressedOutside { .. }
             | Message::CanvasKey(_)
             | Message::EnterFields { .. }
             | Message::OutlineKey { .. }
@@ -2664,6 +2707,12 @@ impl App {
             }
             Message::AddProbe { probe, output, world } => self.add_probe(probe, output, world),
             Message::Canvas(event) => self.canvas_event(event),
+            Message::Pane(event) => self.pane_event(event),
+            Message::TogglePane => self.toggle_pane(),
+            Message::EnterPane { back } => {
+                self.enter_pane(back);
+            }
+            Message::LeavePane => self.leave_pane(),
             Message::SliderReleased => self.close_slider_gesture(),
             Message::Undo => self.undo(),
             Message::Redo => self.redo(),

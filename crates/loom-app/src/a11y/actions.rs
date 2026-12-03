@@ -6,13 +6,14 @@
 
 use super::tree::{Piece, WidgetIds, tile_of};
 use crate::Message;
+use crate::canvas::View;
 use crate::snapshot::UiSnapshot;
 use accesskit::Action;
 use loom_canvas::{CanvasEvent, ControlPart, WidgetViewKind, arrow_step};
 use loom_ui_core::UiId;
 
-/// A screen reader's request on a part of the canvas, as the canvas hands
-/// it on: the part's UI ID, the action, and the number a SetValue sends.
+/// A screen reader's request on a part of the canvas or of the Panel pane,
+/// as its element hands it on: the part's UI ID, the action, and the number a SetValue sends.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CanvasRequest<'a> {
     /// The part's UI ID.
@@ -45,9 +46,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         return Vec::new();
     };
     let Some(widget) = snapshot
-        .tiles
-        .iter()
-        .find(|t| t.id == module)
+        .tile(module)
         .and_then(|t| t.widgets.get(index))
         .filter(|w| !w.hidden)
     else {
@@ -120,9 +119,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         };
         let (Some(twin_widget), Some(twin_detail)) = (
             snapshot
-                .tiles
-                .iter()
-                .find(|t| t.id == module)
+                .tile(module)
                 .and_then(|t| t.widgets.get(twin))
                 .filter(|w| !w.hidden),
             ids.detail(module, twin),
@@ -223,9 +220,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
 pub(crate) fn focus_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -> Option<(u32, usize)> {
     let (module, index, _) = ids.find_piece(id)?;
     let shown = snapshot
-        .tiles
-        .iter()
-        .find(|t| t.id == module)
+        .tile(module)
         .and_then(|t| t.widgets.get(index))
         .is_some_and(|w| !w.hidden);
     let control = ids.get(module, index).is_some_and(|own| !ids.is_live(own));
@@ -295,10 +290,11 @@ pub(crate) fn messages(snapshot: &UiSnapshot, ids: &WidgetIds, request: CanvasRe
     // A screen reader's action counts as the keyboard: a tile it selects
     // shows the focus ring.
     let selects = events.iter().any(|e| matches!(e, CanvasEvent::Select(_)));
+    let view = View::of(request.id).unwrap_or(View::Canvas);
     selects
         .then_some(Message::InputKind { key: true })
         .into_iter()
-        .chain(events.into_iter().map(Message::Canvas))
+        .chain(events.into_iter().map(|event| view.message(event)))
         .chain(turned.then_some(Message::SliderReleased))
         .collect()
 }

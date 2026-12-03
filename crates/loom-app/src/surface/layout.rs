@@ -135,6 +135,11 @@ fn empty_surface() -> PanelView {
     }
 }
 
+/// True for the panel of a surface that shows nothing.
+pub(crate) fn shows_nothing(panel: &PanelView) -> bool {
+    *panel == empty_surface()
+}
+
 /// Places `widgets` as the designed panel `panel` does, with its labels and
 /// frames. `items` is what the surface exposes. The tile is at least as
 /// large as an empty surface, so its name and ports fit.

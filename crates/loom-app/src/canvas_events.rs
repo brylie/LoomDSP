@@ -47,12 +47,17 @@ impl App {
             self.session.gestures.cancel_drag();
             return;
         }
+        self.view_event(View::Canvas, event);
+    }
+
+    /// Carries out `event` of `view`, as an edit when it is one.
+    pub(crate) fn view_event(&mut self, view: View, event: CanvasEvent) {
         let edits = undo::is_edit(&self.session.controller, &self.session.hierarchy, &event);
         if edits {
             self.close_slider_gesture();
-            self.edit(|app| app.apply_canvas_event(View::Canvas, event));
+            self.edit(|app| app.apply_canvas_event(view, event));
         } else {
-            self.apply_canvas_event(View::Canvas, event);
+            self.apply_canvas_event(view, event);
         }
     }
 
@@ -90,6 +95,11 @@ impl App {
                 }
             }
             CanvasEvent::FocusChanged(control) => {
+                // One view lets go as the other takes the keys: what the
+                // first says after that changes nothing.
+                if !self.a11y.set_focus(view, control) {
+                    return;
+                }
                 // A handle picked in the new focus follows as its own event.
                 self.a11y.handle = None;
                 if control.is_some() {
@@ -99,13 +109,10 @@ impl App {
                 // group (ui-layer.md, section 7, rule 6), and the tree
                 // reports the new focus.
                 self.reader_event(crate::edits::ReaderEvent::Close);
-                self.a11y.set_focus(control);
                 if let Some((id, index)) = control {
                     let editable = !self.session.learn.is_on()
                         && self
-                            .session
-                            .scene
-                            .module(id)
+                            .shown_tile(id)
                             .and_then(|m| m.panel.widgets.get(index))
                             .is_some_and(|w| w.accepts_typed_value());
                     self.alerts.canvas_hint = editable.then_some(CanvasHint::Control);
@@ -145,7 +152,10 @@ impl App {
                 self.alerts.canvas_hint = None;
                 self.session.selection = ids.into_iter().collect();
             }
-            CanvasEvent::TabOut { back } => self.tab_out_of_canvas(back),
+            CanvasEvent::TabOut { back } => match view {
+                View::Canvas => self.tab_out_of_canvas(back),
+                View::Pane => self.tab_out_of_pane(back),
+            },
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
                 self.session.selection = [id].into();

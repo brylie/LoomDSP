@@ -78,6 +78,8 @@ pub struct UiSnapshot {
     pub tiles: Vec<Tile>,
     /// One per cable the canvas draws.
     pub cables: Vec<Cable>,
+    /// The Panel pane, while it is open.
+    pub pane: Option<PaneShown>,
     pub inspector: Inspector,
     /// The open module help view, if any.
     pub help: Option<crate::help::Model>,
@@ -111,6 +113,28 @@ pub struct UiSnapshot {
     /// `None` while none is open, with no window (`--dump-ui`), or without the
     /// control channel.
     pub typed_field: Option<crate::pointer::TypedFieldState>,
+}
+
+/// The Panel pane as it is shown (panels.md, The Panel pane).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PaneShown {
+    /// What its header says, and its region's name: `Panel: Voice`.
+    pub title: String,
+    /// What it says in place of controls, while its panel is empty.
+    pub empty: Option<&'static str>,
+    /// Its panel, as a tile of its own. Its bounds are in its own world
+    /// units, which are not the canvas's.
+    pub tile: Tile,
+}
+
+impl UiSnapshot {
+    /// The tile `id` that some view shows.
+    pub(crate) fn tile(&self, id: u32) -> Option<&Tile> {
+        self.tiles
+            .iter()
+            .chain(self.pane.as_ref().map(|pane| &pane.tile))
+            .find(|tile| tile.id == id)
+    }
 }
 
 /// One fixed item of the stats bar as it draws it (visual-system.md,
@@ -797,147 +821,150 @@ impl App {
         self.snapshot_models(self.right_tab == crate::matrix::Tab::Outline || self.a11y.is_active())
     }
 
+    /// The tile `m` as the window shows it.
+    pub(crate) fn tile_shown(&self, m: &loom_canvas::ModuleView) -> Tile {
+        let reduced = self.motion_reduced();
+        let active = self.a11y.focus().filter(|(id, _)| *id == m.id).and_then(|(id, index)| {
+            self.session
+                .values
+                .get(id, index)
+                .map(|value| (index, value.text.as_str()))
+        });
+        let cut = cut_labels(m, active, self.session.learn.shown());
+        Tile {
+            id: m.id,
+            title: m.title.clone(),
+            icon: m.icon,
+            family: m.icon.and_then(crate::scene::family_word),
+            description: self
+                .session
+                .hierarchy
+                .slot(loom_core::ModuleId(m.id))
+                .map(|_| m.hover.description.clone()),
+            voices: m.is_poly().then_some(m.voices),
+            bounds: m.bounds().into(),
+            inputs: m
+                .inputs
+                .iter()
+                .enumerate()
+                .map(|(index, p)| Input {
+                    label: p.label.clone(),
+                    shown: cut
+                        .get(&TextKind::Port(PortRef {
+                            module: m.id,
+                            output: false,
+                            index,
+                        }))
+                        .cloned(),
+                    centre: m.input_position(index).into(),
+                    follows_transport: p.follows_transport.map(|s| s.name()),
+                    carrying: self.input_carrying(m.id, index),
+                })
+                .collect(),
+            outputs: m
+                .outputs
+                .iter()
+                .enumerate()
+                .map(|(index, p)| Output {
+                    label: p.label.clone(),
+                    shown: cut
+                        .get(&TextKind::Port(PortRef {
+                            module: m.id,
+                            output: true,
+                            index,
+                        }))
+                        .cloned(),
+                    centre: m.output_position(index).into(),
+                    carrying: self.session.carrying.contains(&loom_core::OutputRef {
+                        module: loom_core::ModuleId(m.id),
+                        port: index,
+                    }),
+                    badge: p.badge,
+                    badge_bounds: self.session.scene.badge_bounds(m.id, index).map(Rect::from),
+                })
+                .collect(),
+            widgets: m
+                .panel
+                .widgets
+                .iter()
+                .enumerate()
+                .map(|(index, w)| {
+                    let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
+                    Widget {
+                        label: w.label.clone(),
+                        shown: cut.get(&TextKind::Caption(index)).cloned(),
+                        kind: kind_name(&w.kind),
+                        bounds: m.widget_bounds(index).map(Rect::from),
+                        hidden: w.hidden,
+                        exposed: w.exposed,
+                        position: value.position,
+                        peak: value.peak,
+                        right: value.right,
+                        clip: value.clip,
+                        hold: value.hold,
+                        // A face's words are a live value of their own.
+                        text: match self.session.values.face_text(m.id, index) {
+                            Some(text) => text.to_string(),
+                            None => value.text,
+                        },
+                        beyond: value.beyond.map(loom_canvas::Beyond::words),
+                        modulation: value.modulation.into(),
+                        live: value.live,
+                        second: value.second.map(|second| SecondShown {
+                            position: second.position,
+                            text: second.text,
+                            modulation: second.modulation.into(),
+                            live: second.live,
+                        }),
+                        trace: self.face_trace(m.id, index).map(TraceShown::from),
+                        age: (reduced && w.is_snapshot() && !w.hidden)
+                            .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
+                        handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
+                            (Some(face), Some(bounds), Some(shown)) => {
+                                let layout = loom_canvas::FaceLayout::new(bounds, face);
+                                shown
+                                    .handles
+                                    .iter()
+                                    .map(|place| Rect::from(layout.handle_target(*place)))
+                                    .collect()
+                            }
+                            _ => Vec::new(),
+                        },
+                        inert: w.inert.then(|| w.hover.description.clone()),
+                    }
+                })
+                .collect(),
+            labels: (m.panel.labels.iter().enumerate())
+                .filter_map(|(index, label)| {
+                    Some(LabelShown {
+                        text: label.text.clone(),
+                        bounds: m.label_bounds(index)?.into(),
+                        before: label.before,
+                        frames_before: label.frames_before,
+                        frame: label.frame,
+                    })
+                })
+                .collect(),
+            frames: (m.panel.frames.iter().enumerate())
+                .filter_map(|(index, frame)| {
+                    Some(FrameShown {
+                        title: frame.title.clone(),
+                        bounds: m.frame_bounds(index)?.into(),
+                        widgets: (frame.widgets.start, frame.widgets.end),
+                    })
+                })
+                .collect(),
+        }
+    }
+
     /// Reads the visible models, with outline rows on request.
     fn snapshot_models(&self, include_outline: bool) -> UiSnapshot {
-        let reduced = self.motion_reduced();
         let tiles = self
             .session
             .scene
             .modules()
             .iter()
-            .map(|m| {
-                let active = self.a11y.focus().filter(|(id, _)| *id == m.id).and_then(|(id, index)| {
-                    self.session
-                        .values
-                        .get(id, index)
-                        .map(|value| (index, value.text.as_str()))
-                });
-                let cut = cut_labels(m, active, self.session.learn.shown());
-                Tile {
-                    id: m.id,
-                    title: m.title.clone(),
-                    icon: m.icon,
-                    family: m.icon.and_then(crate::scene::family_word),
-                    description: self
-                        .session
-                        .hierarchy
-                        .slot(loom_core::ModuleId(m.id))
-                        .map(|_| m.hover.description.clone()),
-                    voices: m.is_poly().then_some(m.voices),
-                    bounds: m.bounds().into(),
-                    inputs: m
-                        .inputs
-                        .iter()
-                        .enumerate()
-                        .map(|(index, p)| Input {
-                            label: p.label.clone(),
-                            shown: cut
-                                .get(&TextKind::Port(PortRef {
-                                    module: m.id,
-                                    output: false,
-                                    index,
-                                }))
-                                .cloned(),
-                            centre: m.input_position(index).into(),
-                            follows_transport: p.follows_transport.map(|s| s.name()),
-                            carrying: self.input_carrying(m.id, index),
-                        })
-                        .collect(),
-                    outputs: m
-                        .outputs
-                        .iter()
-                        .enumerate()
-                        .map(|(index, p)| Output {
-                            label: p.label.clone(),
-                            shown: cut
-                                .get(&TextKind::Port(PortRef {
-                                    module: m.id,
-                                    output: true,
-                                    index,
-                                }))
-                                .cloned(),
-                            centre: m.output_position(index).into(),
-                            carrying: self.session.carrying.contains(&loom_core::OutputRef {
-                                module: loom_core::ModuleId(m.id),
-                                port: index,
-                            }),
-                            badge: p.badge,
-                            badge_bounds: self.session.scene.badge_bounds(m.id, index).map(Rect::from),
-                        })
-                        .collect(),
-                    widgets: m
-                        .panel
-                        .widgets
-                        .iter()
-                        .enumerate()
-                        .map(|(index, w)| {
-                            let value = self.session.values.get(m.id, index).cloned().unwrap_or_default();
-                            Widget {
-                                label: w.label.clone(),
-                                shown: cut.get(&TextKind::Caption(index)).cloned(),
-                                kind: kind_name(&w.kind),
-                                bounds: m.widget_bounds(index).map(Rect::from),
-                                hidden: w.hidden,
-                                exposed: w.exposed,
-                                position: value.position,
-                                peak: value.peak,
-                                right: value.right,
-                                clip: value.clip,
-                                hold: value.hold,
-                                // A face's words are a live value of their own.
-                                text: match self.session.values.face_text(m.id, index) {
-                                    Some(text) => text.to_string(),
-                                    None => value.text,
-                                },
-                                beyond: value.beyond.map(loom_canvas::Beyond::words),
-                                modulation: value.modulation.into(),
-                                live: value.live,
-                                second: value.second.map(|second| SecondShown {
-                                    position: second.position,
-                                    text: second.text,
-                                    modulation: second.modulation.into(),
-                                    live: second.live,
-                                }),
-                                trace: self.face_trace(m.id, index).map(TraceShown::from),
-                                age: (reduced && w.is_snapshot() && !w.hidden)
-                                    .then(|| loom_canvas::Trace::SNAPSHOT_AGE.to_string()),
-                                handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
-                                    (Some(face), Some(bounds), Some(shown)) => {
-                                        let layout = loom_canvas::FaceLayout::new(bounds, face);
-                                        shown
-                                            .handles
-                                            .iter()
-                                            .map(|place| Rect::from(layout.handle_target(*place)))
-                                            .collect()
-                                    }
-                                    _ => Vec::new(),
-                                },
-                                inert: w.inert.then(|| w.hover.description.clone()),
-                            }
-                        })
-                        .collect(),
-                    labels: (m.panel.labels.iter().enumerate())
-                        .filter_map(|(index, label)| {
-                            Some(LabelShown {
-                                text: label.text.clone(),
-                                bounds: m.label_bounds(index)?.into(),
-                                before: label.before,
-                                frames_before: label.frames_before,
-                                frame: label.frame,
-                            })
-                        })
-                        .collect(),
-                    frames: (m.panel.frames.iter().enumerate())
-                        .filter_map(|(index, frame)| {
-                            Some(FrameShown {
-                                title: frame.title.clone(),
-                                bounds: m.frame_bounds(index)?.into(),
-                                widgets: (frame.widgets.start, frame.widgets.end),
-                            })
-                        })
-                        .collect(),
-                }
-            })
+            .map(|m| self.tile_shown(m))
             .collect();
         // The canvas skips cables to modules or ports it does not have.
         let end = |module: u32, output: bool, index: usize| {
@@ -974,6 +1001,7 @@ impl App {
             port_hit_radius: PORT_HIT_RADIUS,
             tiles,
             cables,
+            pane: self.pane_open.then(|| self.pane_shown()).flatten(),
             inspector: self.inspector_model(),
             help: self.overlays.help.as_ref().map(|help| help.model.clone()),
             recent: self.overlays.recent_rows().cloned(),

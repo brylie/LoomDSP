@@ -100,6 +100,8 @@ pub(crate) struct PatchSession {
     /// left (clock.md, Starting and stopping).
     pub(crate) run_driven: bool,
     pub(crate) scene: Scene,
+    /// The Panel pane's panel, and what is held in it.
+    pub(crate) pane: crate::pane::Pane,
     pub(crate) patch_map: crate::patch_map::PatchMap,
     /// The outline and cable-follow state for the open patch.
     pub(crate) outline: crate::outline::State,
@@ -307,6 +309,7 @@ impl PatchSession {
             matrix: matrix::State::default(),
             run_driven,
             scene,
+            pane: crate::pane::Pane::default(),
             patch_map,
             outline: crate::outline::State::default(),
             mode_key,

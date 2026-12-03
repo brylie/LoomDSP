@@ -97,7 +97,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // so they stay (`canvas.rs`).
         updates: _,
         unfocused: _,
-        pressed_elsewhere: _,
+        pressed_outside: _,
+        // The window's: the Panel pane stays open (`pane/tests.rs`).
+        pane_open: _,
         // How the last input moved focus: the window's, not the patch's.
         focus_by_key: _,
         focus_left_by_key: _,
@@ -206,6 +208,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         patch_map,
         outline,
         mode_key,
+        // Rebuilt while the pane is open (`pane/tests.rs`).
+        pane,
         // Rebuilt from the new patch, as the scene is.
         values: _,
         lights,
@@ -249,6 +253,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_eq!(scene.modules().len(), 1);
     assert_eq!(patch_map.structure.tiles.len(), 1);
     assert!(!outline.active && !outline.has_jump());
+    assert!(pane.scene.modules().is_empty(), "the pane is closed");
     assert!(retry_commit.is_none());
     assert!(clipboard_write.is_none());
     assert!(!positions.contains_key(&added.0));

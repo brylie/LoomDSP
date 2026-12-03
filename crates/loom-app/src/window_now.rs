@@ -8,6 +8,7 @@
 //! rule 6, step 6), and `locate` and the accessibility tree read where the
 //! canvas is.
 
+use crate::canvas::View;
 use crate::control::Found;
 use crate::places::Places;
 use crate::{App, Message};
@@ -19,7 +20,13 @@ use loom_ui_core::UiId;
 pub(crate) struct WindowNow {
     /// The canvas and its camera, once it is laid out.
     pub(crate) canvas: Option<CanvasView>,
-    /// The canvas's typed value field, while one is open.
+    /// The Panel pane's controls and how they are placed, while it is open.
+    pub(crate) pane: Option<CanvasView>,
+    /// The window's inside size, in logical pixels, or nothing with no
+    /// window.
+    pub(crate) size: loom_ui_core::Size,
+    /// The typed value field of the canvas or of the Panel pane, while one
+    /// is open.
     pub(crate) typed: Option<CanvasTyped>,
     /// The text field that has the keys, if one does.
     pub(crate) field: Option<UiId>,
@@ -51,7 +58,9 @@ impl App {
             self.window_now.motion
         };
         self.window_now = WindowNow {
-            canvas: crate::canvas::live_view(cx),
+            canvas: crate::canvas::live_view(View::Canvas, cx),
+            pane: crate::canvas::live_view(View::Pane, cx),
+            size: if window { cx.window().size } else { self.window_now.size },
             typed: crate::canvas::live_typed(self, cx),
             field: cx.focused().filter(|_| cx.field_has_focus()).cloned(),
             stops: cx.focus_stops().to_vec(),
@@ -75,7 +84,11 @@ impl App {
 
     /// Where the canvas and its typed field are now, for the tree.
     pub(crate) fn places_now(&self) -> Places {
-        Places::live(self.window_now.canvas, self.window_now.typed.clone())
+        Places::live(
+            self.window_now.canvas,
+            self.window_now.pane,
+            self.window_now.typed.clone(),
+        )
     }
 
     /// What `locate` starts from: the canvas and its places now. A part of

@@ -232,7 +232,8 @@ impl App {
             focus: None,
             updates: 0,
             unfocused: 0,
-            pressed_elsewhere: 0,
+            pressed_outside: crate::canvas::PressedOutside::default(),
+            pane_open: false,
             focus_by_key: false,
             focus_left_by_key: false,
             canvas_keys: crate::canvas::CanvasKeys::default(),
@@ -310,6 +311,9 @@ impl App {
         self.sync_audio_input();
         self.refresh_library_items();
         self.send_panic_trigger();
+        // The Panel pane stays as it is, on the new patch's panel.
+        self.session.seen.pane = self.pane_open.then(crate::seen::Seen::default);
+        self.refresh_pane();
         if let Some(error) = self.connect_midi(first_midi, connect_midi) {
             self.alerts.warn(error);
         }

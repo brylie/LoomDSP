@@ -36,8 +36,12 @@ impl App {
             app.session.level_key += 1;
             app.session.selection.clear();
             app.session.outline.level_changed();
+            app.session.pane.level_changed();
             app.refresh();
         });
+        if self.pane_open {
+            self.alerts.say(self.pane_title());
+        }
     }
 }
 

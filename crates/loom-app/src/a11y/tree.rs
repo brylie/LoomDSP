@@ -344,8 +344,9 @@ impl WidgetIds {
     }
 }
 
-/// The part of the canvas the tree reports focus on, if one has it: the
-/// open value field, else the control with the canvas's keyboard focus (its
+/// The part of the canvas or of the Panel pane the tree reports focus on,
+/// if one has it: the open value field, else the control with the keyboard
+/// focus (its
 /// tile when the control is turned off, since a turned-off node cannot
 /// hold it), else the port the outline follows. None while a panel covers
 /// the canvas.
@@ -359,9 +360,7 @@ pub(crate) fn canvas_focus(
     }
     let widget_of = |module: u32, widget: usize| {
         snapshot
-            .tiles
-            .iter()
-            .find(|tile| tile.id == module)
+            .tile(module)
             .and_then(|tile| tile.widgets.get(widget))
             // A hidden widget and a note have no node to hold it.
             .filter(|shown| !shown.hidden && shown.kind != "note")
@@ -386,11 +385,13 @@ pub(crate) fn canvas_focus(
         && let Some(id) = ids.get(module, widget)
         && let Some(shown) = widget_of(module, widget)
     {
-        return Some(if shown.inert.is_some() {
-            tile_id(module)
-        } else {
-            id.clone()
-        });
+        // The Panel pane's tile has no node: the pane itself holds the
+        // focus then.
+        return match shown.inert {
+            Some(_) if snapshot.pane.as_ref().is_some_and(|pane| pane.tile.id == module) => None,
+            Some(_) => Some(tile_id(module)),
+            None => Some(id.clone()),
+        };
     }
     let port = ids.focused_port?;
     ids.ports

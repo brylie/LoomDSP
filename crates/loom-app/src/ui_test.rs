@@ -39,7 +39,7 @@ mod a11y;
 mod driver;
 mod scale;
 
-use crate::canvas::{CanvasElement, canvas_id};
+use crate::canvas::{CanvasElement, View, canvas_id};
 use crate::offscreen::Offscreen;
 use crate::{App, Args, Message, screenshot};
 pub use a11y::{A11yNode, A11yTarget, A11yTree, A11yValue};
@@ -752,12 +752,12 @@ impl Ui {
     /// keeps what the canvas says the pointer is on.
     fn frame(&mut self) {
         self.lay_out_panels();
-        // The canvas builds its frame, as the window's prepare does.
-        if let (Some(element), Some(bounds)) = (
-            self.runtime.custom::<CanvasElement>(&canvas_id()),
-            self.runtime.bounds(&canvas_id()),
-        ) {
-            element.build_frame(self.runtime.app(), bounds);
+        // Each view builds its frame, as the window's prepare does.
+        for id in [View::Canvas.id(), View::Pane.id()] {
+            if let (Some(element), Some(bounds)) = (self.runtime.custom::<CanvasElement>(&id), self.runtime.bounds(&id))
+            {
+                element.build_frame(self.runtime.app(), bounds);
+            }
         }
         if self.runtime.waits_for_draw() {
             self.turn(DriverEvent::Presented);
@@ -1222,27 +1222,45 @@ impl Ui {
     /// Where the canvas is in the window, and its camera, read from its
     /// element as the window last laid it out.
     pub(crate) fn canvas(&mut self) -> CanvasView {
+        self.view(View::Canvas).expect("the window has a patch canvas")
+    }
+
+    /// Where the Panel pane's controls are in the window, and the camera
+    /// they are drawn with. `None` while the pane is closed.
+    pub(crate) fn pane(&mut self) -> Option<CanvasView> {
+        self.view(View::Pane)
+    }
+
+    /// Where a view of the patch is, and its camera.
+    fn view(&mut self, view: View) -> Option<CanvasView> {
         self.lay_out_panels();
-        let bounds = self
-            .runtime()
-            .bounds(&canvas_id())
-            .expect("the window has a patch canvas");
-        self.runtime()
-            .custom::<CanvasElement>(&canvas_id())
-            .expect("the canvas has its state")
-            .input()
-            .view(bounds)
+        let bounds = self.runtime().bounds(&view.id())?;
+        let element = self.runtime().custom::<CanvasElement>(&view.id())?;
+        Some(element.input().view(bounds))
+    }
+
+    /// The centre of a control in the Panel pane, by the name a screen
+    /// reader meets it under.
+    pub(crate) fn pane_control(&mut self, label: &str) -> Point {
+        let pane = self.pane().expect("the Panel pane is open");
+        let scene = &self.app().session.pane.scene;
+        let tile = scene.modules().first().expect("the pane shows a panel");
+        let widget = tile.panel.widgets.iter().position(|widget| widget.label == label);
+        let widget = widget.unwrap_or_else(|| panic!("the pane has no control `{label}`"));
+        let rect = tile.widget_bounds(widget).expect("the scene has every panel widget");
+        pane.to_window(rect.center())
     }
 
     /// Where the canvas is and its open typed field, as the accessibility
     /// layer and the control channel's `locate` are told.
     pub(crate) fn places(&mut self) -> crate::places::Places {
-        let canvas = self.canvas();
-        let typed = self
-            .runtime()
-            .custom::<CanvasElement>(&canvas_id())
-            .and_then(|element| element.input().typed_field(&self.app().canvas_model(), canvas.bounds));
-        crate::places::Places::live(Some(canvas), typed)
+        let (canvas, pane) = (self.canvas(), self.pane());
+        let typed = |view: View, bounds| {
+            let element = self.runtime().custom::<CanvasElement>(&view.id())?;
+            element.input().typed_field(&self.app().view_model(view), bounds)
+        };
+        let typed = typed(View::Canvas, canvas.bounds).or_else(|| typed(View::Pane, pane?.bounds));
+        crate::places::Places::live(Some(canvas), pane, typed)
     }
 
     /// The centre of a module's output port, by its stable name.

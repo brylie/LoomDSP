@@ -3143,6 +3143,26 @@
             "kind": "size"
           }
         }
+      },
+      "canvas_min": {
+        "$type": "dimension",
+        "$value": { "value": 400, "unit": "px" },
+        "$description": "The least width of the canvas beside the Panel pane.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "pane_min": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The least width of the Panel pane.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
       }
     },
     "space": {

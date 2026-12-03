@@ -1,0 +1,692 @@
+//! Tests for the Panel pane (panels.md, The Panel pane).
+
+use super::{EMPTY_FRONT, EMPTY_INSIDE, button_id, controls_id, surface_id};
+use crate::canvas::{View, canvas_id};
+use crate::surface::{WidgetIndex, widget_named};
+use crate::ui_test::Ui;
+use crate::{App, CanvasEvent, Message, style};
+use accesskit::{Action, Role};
+use loom_core::{ModuleId, ModuleNames};
+use loom_patch::{FRONT_PANEL, ModulePath};
+use loom_ui_core::{Key, Modifiers, Point};
+
+/// Control and Shift held.
+const CONTROL_SHIFT: Modifiers = Modifiers {
+    shift: true,
+    ..Modifiers::CONTROL
+};
+
+/// A filter and a button on the front panel, beside a sub-patch, "Voice",
+/// with a panel of its own: two knobs of an envelope and its light.
+const PATCH: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Lead"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.math.constant@1", params: {"value": 0.75}, position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.env.envelope@1", position: Some((200.0, 0.0))),
+            ],
+            cables: [PatchCable(from: (1, "out"), to: (2, "gate"))],
+            exposed: [
+                Exposed(name: "Attack", module: 2, param: "attack"),
+                Exposed(name: "Level", module: 2, display: "level"),
+                Exposed(name: "Decay", module: 2, param: "decay"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.filter.svf@1", params: {"cutoff": 1000.0}, position: Some((300.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.ui.button@1", params: {"mode": 1.0}, position: Some((0.0, 300.0))),
+        PatchModule(id: 4, kind: "loom.clock.transport@1", position: Some((300.0, 400.0))),
+        PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("empty"), position: Some((600.0, 0.0))),
+    ],
+    exposed: [
+        Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+        Exposed(name: "Resonance", module: 2, param: "resonance"),
+        Exposed(name: "Gate", module: 3, param: "on"),
+        EXTRA
+    ],
+)"#;
+
+/// [`PATCH`], with no item on the front panel when `bare`.
+fn patch(bare: bool) -> String {
+    let text = PATCH.replace("EXTRA", "").replace(
+        "    subpatches: {",
+        "    subpatches: {\n        \"empty\": SubPatch(metadata: Metadata(name: \"Empty\"), modules: []),",
+    );
+    if bare {
+        let (head, _) = text
+            .split_once("    exposed: [\n        Exposed(name: \"Cutoff\"")
+            .expect("the list");
+        format!("{head})")
+    } else {
+        text
+    }
+}
+
+/// [`PATCH`] in a window, with the pane closed.
+fn window() -> Ui {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(false)));
+    let _ = ui.redraw();
+    ui
+}
+
+/// [`PATCH`] in a window, with the pane open and the focus on its button.
+fn open() -> Ui {
+    let mut ui = window();
+    toggle(&mut ui);
+    ui
+}
+
+/// Presses the Panel button with the pointer.
+fn toggle(ui: &mut Ui) {
+    let at = ui.field(&button_id());
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+}
+
+/// Presses `key` and draws the frame it asks for.
+fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
+    let _ = ui.tap(key, modifiers);
+    let _ = ui.redraw();
+}
+
+/// What the status line says.
+fn status(ui: &Ui) -> String {
+    ui.app().ui_snapshot().status
+}
+
+/// What has the focus, as a screen reader meets it.
+fn focused(ui: &mut Ui) -> String {
+    ui.a11y_tree().focused().name().unwrap_or_default().to_string()
+}
+
+/// The value of `param` of module `id`.
+fn value(ui: &Ui, id: u32, param: &str) -> f32 {
+    let node = ui
+        .app()
+        .session
+        .controller
+        .graph()
+        .node(ModuleId(id))
+        .expect("the module");
+    node.params[node.parameter_index(param).expect("the parameter")]
+}
+
+/// Where the pane's control called `name` is named: its tile and widget.
+fn named(app: &App, tile: ModuleId, name: &str) -> (u32, usize) {
+    let WidgetIndex(widget) = widget_named(&app.session.hierarchy, tile, name).expect("on the panel");
+    (tile.0, widget)
+}
+
+/// Opens the level inside the Voice sub-patch.
+fn go_inside(ui: &mut Ui, lid: u32) {
+    ui.send(Message::OpenLevel(ModulePath::top(lid)));
+    let _ = ui.redraw();
+}
+
+/// The Panel button opens the pane between the canvas and the right column,
+/// says how many items it has, and keeps the focus. A second press closes
+/// it (panels.md, The Panel pane).
+#[test]
+fn the_button_opens_and_closes_the_pane() {
+    let mut ui = window();
+    assert!(ui.pane().is_none());
+    toggle(&mut ui);
+    assert_eq!(status(&ui), "Panel, 3 items");
+    assert_eq!(ui.runtime().focused(), Some(&button_id()));
+    let (canvas, pane) = (ui.canvas().bounds, ui.pane().expect("the pane").bounds);
+    assert!(canvas.x + canvas.width < pane.x, "the pane is right of the canvas");
+    let column = ui.runtime().bounds(&crate::tabs::tabs_id()).expect("the column");
+    assert!(pane.x + pane.width < column.x, "and left of the column");
+    toggle(&mut ui);
+    assert!(ui.pane().is_none());
+    assert_eq!(ui.runtime().focused(), Some(&button_id()));
+    assert!(
+        ui.app().session.pane.scene.modules().is_empty(),
+        "a closed pane draws nothing"
+    );
+}
+
+/// Closing the pane from inside it, by the control channel or a screen
+/// reader, puts the focus on the Panel button.
+#[test]
+fn closing_from_inside_the_pane_focuses_the_button() {
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Cutoff");
+    ui.a11y_action(&button_id(), Action::Click);
+    let _ = ui.redraw();
+    assert!(ui.pane().is_none());
+    assert_eq!(ui.runtime().focused(), Some(&button_id()));
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), None);
+}
+
+/// The pane shows the panel of the level shown, and its name: the front
+/// panel at the top, the sub-patch's own inside it. The status line says
+/// which after a change of level.
+#[test]
+fn the_pane_follows_the_level() {
+    let mut ui = open();
+    assert!(ui.text("Panel: Untitled").is_some());
+    go_inside(&mut ui, 1);
+    assert_eq!(status(&ui), "Panel: Voice");
+    assert!(ui.text("Panel: Voice").is_some());
+    let shown = ui.app().ui_snapshot().pane.expect("the pane");
+    let labels: Vec<_> = shown.tile.widgets.iter().map(|widget| widget.label.clone()).collect();
+    assert_eq!(labels, ["Attack", "Level", "Decay"]);
+    ui.send(Message::OpenLevel(ModulePath::root()));
+    let _ = ui.redraw();
+    assert_eq!(status(&ui), "Panel: Untitled");
+}
+
+/// With the pane closed, a change of level says nothing about a panel.
+#[test]
+fn a_closed_pane_is_not_named() {
+    let mut ui = window();
+    go_inside(&mut ui, 1);
+    assert!(!status(&ui).contains("Panel"), "{}", status(&ui));
+}
+
+/// An empty panel says so, in the words for its level, and the status line
+/// counts no items.
+#[test]
+fn an_empty_panel_says_so() {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(true)));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    assert_eq!(status(&ui), "Panel, 0 items");
+    assert!(ui.text(EMPTY_FRONT).is_some());
+    let shown = |ui: &Ui| ui.app().ui_snapshot().pane.expect("the pane").empty;
+    assert_eq!(shown(&ui), Some(EMPTY_FRONT));
+    go_inside(&mut ui, 5);
+    assert_eq!(shown(&ui), Some(EMPTY_INSIDE));
+    let tree = ui.a11y_tree();
+    let region = tree.node_by_id(&surface_id());
+    let words: Vec<_> = region
+        .all_children()
+        .iter()
+        .map(|node| (node.role(), node.name(), node.value()))
+        .collect();
+    assert!(words.contains(&(Role::Label, None, Some(EMPTY_INSIDE))), "{words:?}");
+}
+
+/// A drag on a knob in the pane turns the parameter it stands for, as one
+/// undo step, and leaves the canvas's selection alone.
+#[test]
+fn a_knob_in_the_pane_turns_its_parameter() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let at = ui.pane_control("Cutoff");
+    let before = value(&ui, 2, "cutoff");
+    ui.drag(at, Point::new(at.x, at.y - 40.0), 8);
+    let _ = ui.redraw();
+    assert!(value(&ui, 2, "cutoff") > before);
+    assert_eq!(ui.app().session.selection, [4].into(), "the selection stays");
+    ui.send(Message::Undo);
+    assert_eq!(value(&ui, 2, "cutoff"), before, "one undo step");
+}
+
+/// The controls of a panel inside a sub-patch act on the module there.
+#[test]
+fn a_knob_in_the_pane_of_a_sub_patch_turns_the_inner_parameter() {
+    let mut ui = open();
+    go_inside(&mut ui, 1);
+    let inner = ui
+        .app()
+        .session
+        .hierarchy
+        .id_at(&ModulePath::top(1), 2)
+        .expect("the envelope")
+        .0;
+    let before = value(&ui, inner, "attack");
+    let at = ui.pane_control("Attack");
+    ui.drag(at, Point::new(at.x, at.y - 30.0), 6);
+    assert!(value(&ui, inner, "attack") > before);
+}
+
+/// Keys that act on a tile, a cable, or the view of the patch do nothing in
+/// the pane, and a click on its background selects nothing.
+#[test]
+fn the_pane_never_changes_the_patch_itself() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let pane = ui.pane().expect("the pane").bounds;
+    let modules = ui.app().session.controller.graph().nodes().count();
+    ui.move_to(Point::new(pane.x + pane.width - 3.0, pane.y + pane.height - 3.0));
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    assert!(ui.app().view_has_focus(View::Pane), "the pane takes the keys");
+    let camera = ui.canvas().camera;
+    for key in [Key::Delete, Key::Backspace, Key::Right, Key::Home] {
+        tap(&mut ui, key, Modifiers::NONE);
+    }
+    tap(&mut ui, Key::Character('v'), Modifiers::META);
+    assert_eq!(ui.app().session.controller.graph().nodes().count(), modules);
+    assert_eq!(ui.app().session.selection, [4].into());
+    assert_eq!(ui.canvas().camera, camera, "the canvas's view stays");
+    let running = ui.app().session.controller.transport().running;
+    tap(&mut ui, Key::Space, Modifiers::NONE);
+    assert_eq!(
+        ui.app().session.controller.transport().running,
+        running,
+        "Space does nothing"
+    );
+}
+
+/// Tab goes from the canvas's last tile into the pane, through its controls
+/// in reading order, and on to the right column's tabs. Shift+Tab goes the
+/// same way back.
+#[test]
+fn tab_goes_through_the_pane() {
+    let mut ui = open();
+    let last = ui.app().session.scene.reading_order().last().expect("a tile").id;
+    ui.send(Message::Canvas(CanvasEvent::SelectByKey(last)));
+    ui.app_mut().a11y.request_control(None);
+    let _ = ui.redraw();
+    let mut visited = Vec::new();
+    for _ in 0..20 {
+        tap(&mut ui, Key::Tab, Modifiers::NONE);
+        if ui.app().view_has_focus(View::Pane) {
+            visited.push(focused(&mut ui));
+        } else if !visited.is_empty() {
+            break;
+        }
+    }
+    assert_eq!(visited, ["Cutoff", "Resonance", "Gate"]);
+    let tabs = ui.runtime().focused().expect("the tabs").clone();
+    assert!(tabs.is_under(&crate::tabs::tabs_id()), "{tabs}");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui), "Gate", "back in on the last control");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui), "Cutoff");
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert!(ui.app().view_has_focus(View::Canvas), "and out to the canvas");
+    assert_eq!(ui.app().session.selection, [last].into());
+}
+
+/// Tab passes an empty pane by.
+#[test]
+fn tab_passes_an_empty_pane() {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(true)));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    assert!(ui.app().tab_to_pane(false).is_none());
+    assert!(!ui.app_mut().enter_pane(true));
+}
+
+/// Ctrl+Tab goes to the pane between the canvas and the right column, on the
+/// control it last had, and passes a closed pane by.
+#[test]
+fn ctrl_tab_goes_through_the_pane() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    ui.send(Message::EnterPane { back: true });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Gate");
+    let region = |ui: &Ui| {
+        let app = ui.app();
+        match app.focus.as_ref() {
+            Some(id) if id.is_under(&canvas_id()) => "canvas",
+            Some(id) if id.is_under(&controls_id()) => "pane",
+            Some(id) if id.is_under(&crate::toolbar::toolbar_id()) => "toolbar",
+            _ => "column",
+        }
+    };
+    let mut round = Vec::new();
+    for _ in 0..4 {
+        tap(&mut ui, Key::Tab, Modifiers::CONTROL);
+        round.push(region(&ui));
+    }
+    assert_eq!(round, ["column", "toolbar", "canvas", "pane"]);
+    assert_eq!(focused(&mut ui), "Gate", "the control it last had");
+    tap(&mut ui, Key::Tab, CONTROL_SHIFT);
+    assert_eq!(region(&ui), "canvas");
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    let mut round = Vec::new();
+    for _ in 0..3 {
+        tap(&mut ui, Key::Tab, Modifiers::CONTROL);
+        round.push(region(&ui));
+    }
+    assert_eq!(round, ["canvas", "column", "toolbar"]);
+}
+
+/// Escape on a control goes to the pane, and on the pane to the canvas, as
+/// it was. The pane stays open.
+#[test]
+fn escape_leaves_the_pane_step_by_step() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Cutoff");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert_eq!(ui.runtime().focused(), Some(&controls_id()));
+    assert_eq!(focused(&mut ui), "Controls", "the pane itself");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(ui.app().view_has_focus(View::Canvas));
+    assert_eq!(ui.app().session.selection, [2].into());
+    assert!(ui.pane().is_some(), "the pane stays open");
+}
+
+/// An arrow key on a focused control of the pane steps it, and a digit
+/// opens the typed field there.
+#[test]
+fn keys_turn_and_type_in_the_pane() {
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    let before = value(&ui, 2, "cutoff");
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert!(value(&ui, 2, "cutoff") > before);
+    ui.typewrite("500");
+    let field = ui.places().typed.expect("a typed field is open");
+    assert_eq!(field.text, "500");
+    let pane = ui.pane().expect("the pane").bounds;
+    assert!(pane.contains(field.bounds.center()), "the field is in the pane");
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert_eq!(value(&ui, 2, "cutoff"), 500.0);
+}
+
+/// A screen reader meets the pane as a region named after its panel, the
+/// controls as a group in it, and each control with its value. It can focus
+/// a control and set it.
+#[test]
+fn a_screen_reader_meets_the_pane() {
+    let mut ui = open();
+    let tree = ui.a11y_tree();
+    let region = tree.node_by_id(&surface_id());
+    assert_eq!((region.role(), region.name()), (Role::Region, Some("Panel: Untitled")));
+    let group = tree.node_by_id(&controls_id());
+    assert_eq!((group.role(), group.name()), (Role::Group, Some("Controls")));
+    let (tile, widget) = named(ui.app(), FRONT_PANEL, "Cutoff");
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    let id = ids.get(tile, widget).expect("a UI ID").clone();
+    assert!(id.is_under(&controls_id()));
+    let node = tree.node_by_id(&id);
+    assert_eq!((node.role(), node.name()), (Role::Slider, Some("Cutoff")));
+    ui.a11y_action(&id, Action::Focus);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Cutoff");
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), Some((tile, widget)));
+    ui.a11y_action(&id, Action::Increment);
+    assert!(value(&ui, 2, "cutoff") > 1000.0);
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    assert!(
+        !ui.a11y_tree().has_part_under(&surface_id()),
+        "a closed pane has no node"
+    );
+}
+
+/// `locate` finds a control of the pane by its UI ID, where the pane draws
+/// it.
+#[test]
+fn locate_finds_a_control_in_the_pane() {
+    let mut ui = open();
+    let at = ui.pane_control("Cutoff");
+    let (tile, widget) = named(ui.app(), FRONT_PANEL, "Cutoff");
+    let snapshot = ui.app().ui_snapshot();
+    let id = ui
+        .app()
+        .a11y_widget_ids(&snapshot)
+        .get(tile, widget)
+        .expect("a UI ID")
+        .clone();
+    let places = ui.places();
+    let bounds = ui.app().a11y_bounds(&id, &places).expect("a place");
+    assert!(bounds.contains(at), "{bounds:?} {at:?}");
+}
+
+/// A change of level ends what is held in the pane: a button held down
+/// lets go, so no note hangs.
+#[test]
+fn a_change_of_level_lets_go_of_a_held_button() {
+    let mut ui = open();
+    let at = ui.pane_control("Gate");
+    ui.move_to(at);
+    ui.press();
+    assert_eq!(value(&ui, 3, "hold"), 1.0);
+    go_inside(&mut ui, 1);
+    assert_eq!(value(&ui, 3, "hold"), 0.0);
+}
+
+/// Closing the pane ends what is held in it: a button, and a knob being
+/// turned, whose undo step ends.
+#[test]
+fn closing_the_pane_lets_go_of_what_is_held() {
+    let mut ui = open();
+    let at = ui.pane_control("Gate");
+    ui.move_to(at);
+    ui.press();
+    assert_eq!(value(&ui, 3, "hold"), 1.0);
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    assert_eq!(value(&ui, 3, "hold"), 0.0);
+    ui.release();
+
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    let at = ui.pane_control("Cutoff");
+    ui.move_to(at);
+    ui.press();
+    ui.move_to(Point::new(at.x, at.y - 20.0));
+    let turned = value(&ui, 2, "cutoff");
+    assert!(turned > 1000.0);
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    ui.release();
+    let resonance = ui.control(2, "resonance");
+    let before = value(&ui, 2, "resonance");
+    ui.drag(resonance, Point::new(resonance.x, resonance.y - 20.0), 4);
+    assert!(value(&ui, 2, "resonance") > before);
+    ui.send(Message::Undo);
+    assert_eq!(value(&ui, 2, "cutoff"), turned, "the turn was a step of its own");
+}
+
+/// A light that shows in the pane is watched while the pane is open, also
+/// with its tile off the canvas, and no longer once it closes.
+#[test]
+fn only_the_open_pane_watches_its_lights() {
+    let mut ui = open();
+    go_inside(&mut ui, 1);
+    let tile = ui
+        .app()
+        .session
+        .hierarchy
+        .id_at(&ModulePath::root(), 1)
+        .expect("the tile")
+        .0;
+    let watches = |ui: &Ui| {
+        let lights = ui.app().watched_lights().map(|watch| watch.lights).unwrap_or_default();
+        lights.iter().any(|entry| entry.light.0 == tile)
+    };
+    ui.send(Message::Canvas(CanvasEvent::VisibleDisplays(Vec::new())));
+    let _ = ui.redraw();
+    assert!(watches(&ui), "the pane shows the light");
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    assert!(!watches(&ui), "nothing shows it now");
+}
+
+/// New keeps the pane open, on the new patch's front panel.
+#[test]
+fn the_pane_stays_open_over_a_new_patch() {
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert!(ui.app_mut().replace(crate::Source::Empty));
+    let _ = ui.redraw();
+    assert!(ui.pane().is_some());
+    let shown = ui.app().ui_snapshot().pane.expect("the pane");
+    assert_eq!(shown.empty, Some(EMPTY_FRONT));
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), None);
+    assert!(ui.app().session.seen.pane.is_some(), "what it shows is watched");
+}
+
+/// Exposing at the top shows in the open pane at once, and does not open a
+/// closed one.
+#[test]
+fn an_exposed_item_shows_in_the_open_pane() {
+    let mut ui = window();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let id = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "drive");
+    let drive = crate::inspector::ids::expose(&id, false);
+    let has = |ui: &mut Ui| {
+        let _ = ui.redraw();
+        ui.app()
+            .session
+            .pane
+            .scene
+            .modules()
+            .first()
+            .map(|tile| tile.panel.widgets.len())
+    };
+    if ui.a11y_tree().names().iter().any(|name| name == "Drive") {
+        crate::surface::app_tests::press(&mut ui, &drive);
+        assert!(ui.pane().is_none(), "exposing opens no pane");
+    }
+    toggle(&mut ui);
+    let before = has(&mut ui).expect("the panel");
+    let mode = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "cutoff");
+    let unexpose = crate::inspector::ids::expose(&mode, false);
+    crate::surface::app_tests::press(&mut ui, &unexpose);
+    assert_eq!(has(&mut ui), Some(before - 1), "Cutoff is gone from the pane");
+    ui.send(Message::Undo);
+    assert_eq!(has(&mut ui), Some(before));
+}
+
+/// The pane is as wide as its panel, up to half the window, and leaves the
+/// canvas 400 pixels. The zoom is the canvas's, never below full detail.
+#[test]
+fn the_pane_fits_its_panel_and_leaves_the_canvas_room() {
+    let mut ui = open();
+    let width = |ui: &mut Ui| ui.pane().expect("the pane").bounds.width;
+    for size in [1200.0, style::WINDOW_MIN.width] {
+        ui.resize(size, 760.0);
+        let _ = ui.redraw();
+        let canvas = ui.canvas().bounds.width;
+        assert!(canvas >= style::CANVAS_MIN, "{size}: the canvas is {canvas} wide");
+        let pane = width(&mut ui);
+        assert!(
+            pane >= style::PANE_MIN && pane <= size / 2.0,
+            "{size}: the pane is {pane} wide"
+        );
+    }
+}
+
+/// At the pane's smallest zoom every control is at least 24 pixels and its
+/// text at least 11 (NFR-UX-08), the canvas keeps its 400 pixels, and the
+/// button that closes the pane is in the window.
+#[test]
+fn the_pane_can_be_used_and_closed_at_its_smallest() {
+    let mut ui = open();
+    ui.resize(style::WINDOW_MIN.width, style::WINDOW_MIN.height);
+    let level = ui.app().session.level.clone();
+    let camera = ui.canvas().camera;
+    let far = loom_canvas::Camera { zoom: 0.2, ..camera };
+    ui.app_mut().session.cameras.insert(level, far);
+    let _ = ui.redraw();
+    let pane = ui.pane().expect("the pane");
+    let zoom = pane.camera.zoom;
+    let tile = ui.app().session.pane.scene.modules().first().expect("a panel").clone();
+    for (index, widget) in tile.panel.widgets.iter().enumerate() {
+        if widget.is_focus_stop() {
+            let bounds = tile.widget_bounds(index).expect("a place");
+            let side = bounds.width.min(bounds.height) * zoom;
+            assert!(side >= 24.0, "{}: {side} pixels", widget.label);
+        }
+    }
+    let text = crate::canvas::canvas_style().canvas.text.label * zoom;
+    assert!(text >= 11.0, "captions are {text} pixels");
+    let button = ui.runtime().bounds(&button_id()).expect("the Panel button");
+    assert!(
+        button.x >= 0.0 && button.x + button.width <= style::WINDOW_MIN.width,
+        "{button:?}"
+    );
+    toggle(&mut ui);
+    assert!(ui.pane().is_none());
+}
+
+/// At 200% zoom nothing in the pane overlaps: the header is above the
+/// controls, each control has its own place, and the pane keeps to its side
+/// of the window. A panel larger than the pane scrolls to the control with
+/// the keys.
+#[test]
+fn nothing_in_the_pane_overlaps_at_200_percent() {
+    let mut ui = open();
+    let level = ui.app().session.level.clone();
+    let near = loom_canvas::Camera {
+        zoom: 2.0,
+        ..ui.canvas().camera
+    };
+    ui.app_mut().session.cameras.insert(level, near);
+    for width in [style::WINDOW_MIN.width, 1200.0] {
+        ui.resize(width, 760.0);
+        let _ = ui.redraw();
+        let pane = ui.pane().expect("the pane");
+        assert_eq!(pane.camera.zoom, 2.0);
+        let header = ui.text("Panel: Untitled").expect("the header");
+        assert!(
+            header.y + header.height <= pane.bounds.y,
+            "{header:?} {:?}",
+            pane.bounds
+        );
+        assert!(ui.canvas().bounds.width >= style::CANVAS_MIN);
+        let tile = ui.app().session.pane.scene.modules().first().expect("a panel").clone();
+        let places: Vec<_> = (0..tile.panel.widgets.len())
+            .map(|widget| tile.widget_bounds(widget).expect("a place"))
+            .collect();
+        for (i, a) in places.iter().enumerate() {
+            for b in &places[i + 1..] {
+                assert!(a.intersection(*b).is_none(), "{a:?} {b:?}");
+            }
+        }
+        ui.send(Message::EnterPane { back: true });
+        let _ = ui.redraw();
+        let _ = ui.redraw();
+        let pane = ui.pane().expect("the pane").bounds;
+        let gate = ui.pane_control("Gate");
+        assert!(pane.contains(gate), "{gate:?} is in {pane:?}");
+    }
+}
+
+/// At the pane's least width a long name and the words of an empty panel
+/// wrap, and are whole.
+#[test]
+fn long_words_wrap_in_the_pane() {
+    let long = "A voice with a name that takes more room than one line";
+    let text = patch(true).replace("name: \"Empty\"", &format!("name: \"{long}\""));
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    let short = ui.text("Panel: Untitled").expect("the header").height;
+    go_inside(&mut ui, 5);
+    let pane = ui.pane().expect("the pane").bounds;
+    let title = ui.app().pane_title();
+    assert_eq!(title, format!("Panel: {long}"));
+    let header = ui.text(&title).expect("the header");
+    let words = ui.text(EMPTY_INSIDE).expect("the words");
+    assert!(header.height > short, "{header:?}");
+    for text in [header, words] {
+        assert!(
+            text.x >= pane.x && text.x + text.width <= pane.x + pane.width,
+            "{text:?} {pane:?}"
+        );
+    }
+}

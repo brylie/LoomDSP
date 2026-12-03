@@ -111,7 +111,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
   - **Play:** widgets work as on a tile. Turning a knob in the pane turns the exposed parameter.
   - **Edit:** a drag moves widgets instead of changing values. Values cannot change in Edit mode. *Why:* arranging must never nudge a setting by accident.
 - Every change in the pane shows at once on the sub-patch's tile in the parent. There is no separate save or apply.
-- **Zoom.** The pane draws the panel at the canvas's zoom, and never below the edge where a tile shows [full detail](#level-of-detail). Panning the canvas does not move the pane. *Why the floor:* captions stay readable (NFR-UX-08) and a control stays large enough to hit.
+- **Zoom.** The pane draws the panel at the canvas's zoom, and never below 100%. Panning the canvas does not move the pane. *Why the floor:* at 100% the smallest text on a panel is 11 pixels (NFR-UX-08), and every control is at least 24.
 - **Width.** The pane is as wide as the panel, up to half the window, and it leaves the canvas at least 400 pixels. It is never narrower than its header. It scrolls both ways when the panel is larger. The focused control scrolls into view.
 - **Header.** The header says "Panel:" and the level's name, "Panel: Voice". At the top the level's name is the patch's.
 - **An empty panel** says so. Inside a sub-patch: "Nothing exposed yet. Select a module and use Expose in the inspector." At the top: "Nothing on the front panel yet. Select a module and use Expose on front panel in the inspector."
