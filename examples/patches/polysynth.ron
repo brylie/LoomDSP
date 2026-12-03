@@ -31,6 +31,9 @@
 //   Multiply sets the depth: gain 0.05 turns the LFO's -1 to 1 into
 //   +/-0.5 octave on the SVF's cutoff input. The panel's LFO depth is on
 //   0 to 0.1, so it reads 50%.
+// - Those two ranges also limit the knobs on the tiles, and MIDI: Voice
+//   Spread's Amount stays on 0 to 0.003, and Multiply's Gain on 0 to 0.1.
+//   Each knob's hover text says so.
 // - The SVF's cutoff is 1,200 Hz, so the sweep runs from about 850 to
 //   1,700 Hz. Resonance is 0.4.
 // - The Envelope is slow, for a pad: attack 0.25 s, decay 0.6 s, sustain

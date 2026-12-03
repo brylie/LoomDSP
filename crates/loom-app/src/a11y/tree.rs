@@ -152,6 +152,9 @@ pub(crate) struct Detail {
     /// A meter's number, from the code that wrote its text. `None` when
     /// the text names no single number, and for other widgets.
     pub reading: Option<Reading>,
+    /// The range the front panel keeps its parameter in, where that cuts
+    /// the control's own range (`surface::front_limit`).
+    pub limit: Option<String>,
 }
 
 /// Which node of a widget an ID names. Most widgets are one node. An XY

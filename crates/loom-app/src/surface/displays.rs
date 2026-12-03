@@ -100,25 +100,66 @@ pub fn tile_display<'a>(
     }
 }
 
-/// Marks `view`, the widget `widget` of the module `module`, when it is
-/// exposed on the sub-patch around it, and says so in its hover text
-/// (sub-patches.md, Exposing).
+/// Marks each widget of `panel`, the panel of the module `module`, that is
+/// exposed on the sub-patch around it or on the front panel. Its hover text
+/// says so (sub-patches.md, Exposing).
 pub fn mark_exposed(
+    graph: &Graph,
     hierarchy: &Hierarchy,
     module: ModuleId,
     descriptor: &ModuleDescriptor,
-    widget: &Widget,
-    view: &mut WidgetView,
+    panel: &mut PanelView,
 ) {
-    let item = if widget.is_control() {
-        Some(ItemRef::param(widget.bind()))
-    } else {
-        loom_patch::shown_item(descriptor, widget)
-    };
-    if let Some((_, name)) = item.and_then(|item| hierarchy.exposure_of(module, &item)) {
-        view.exposed = true;
-        view.hover.note = Some(format!("Exposed as {name}"));
+    let widgets = descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut());
+    for (index, (widget, view)) in widgets.enumerate() {
+        let item = if widget.is_control() {
+            Some(ItemRef::param(widget.bind()))
+        } else {
+            loom_patch::shown_item(descriptor, widget)
+        };
+        if let Some((_, name)) = item.and_then(|item| hierarchy.exposure_of(module, &item)) {
+            view.exposed = true;
+            view.hover.note = Some(match front_limit(graph, hierarchy, module, WidgetIndex(index)) {
+                Some(limit) => format!("Exposed as {name}. {}", limited_by_front_panel(&limit)),
+                None => format!("Exposed as {name}"),
+            });
+        }
     }
+}
+
+/// The range the front panel keeps the control `widget` of `tile` in, as
+/// text ("100 Hz to 1.0 kHz"), when that cuts the control's own range. Every
+/// write to the parameter obeys it, so the control says so (panels.md, Values
+/// on the front panel). `None` on the front panel itself, whose controls span
+/// their range.
+pub fn front_limit(graph: &Graph, hierarchy: &Hierarchy, tile: ModuleId, widget: WidgetIndex) -> Option<String> {
+    let spec = control_target(graph, hierarchy, tile.0, widget, ControlPart::Main)?.spec;
+    front_limit_of(
+        hierarchy,
+        tile,
+        &widget_name(graph, hierarchy, tile.0, widget.0)?,
+        &spec,
+    )
+}
+
+/// [`front_limit`] of the parameter `name` of `tile`, whose control maps it
+/// by `spec`.
+pub(super) fn front_limit_of(hierarchy: &Hierarchy, tile: ModuleId, name: &str, spec: &ParamSpec) -> Option<String> {
+    let (surface, item) = hierarchy.outermost_surface(tile, name)?;
+    if surface != FRONT_PANEL || hierarchy.exposed_item(surface, item)?.range.is_none() {
+        return None;
+    }
+    let (min, max) = hierarchy.exposed_target(surface, item)?.range?;
+    let cuts = min > spec.min || max < spec.max;
+    cuts.then(|| {
+        let text = |value| crate::param::format(spec, value);
+        format!("{} to {}", text(min), text(max))
+    })
+}
+
+/// What a control that the front panel keeps in the range `limit` says.
+pub fn limited_by_front_panel(limit: &str) -> String {
+    format!("The front panel limits it to {limit}")
 }
 
 /// What the display `item` on the sub-patch tile `instance` shows, in the

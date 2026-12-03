@@ -400,6 +400,12 @@ impl crate::App {
                     main: main.map(|(spec, _)| spec),
                     second: second.map(|(spec, _)| spec),
                     reading: self.session.values.get(tile.id, index).and_then(|value| value.reading),
+                    limit: crate::surface::front_limit(
+                        graph,
+                        hierarchy,
+                        loom_core::ModuleId(tile.id),
+                        crate::surface::WidgetIndex(index),
+                    ),
                 },
             );
         }

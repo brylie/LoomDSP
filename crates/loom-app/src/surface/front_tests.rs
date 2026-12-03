@@ -149,6 +149,63 @@ fn a_screen_reader_hears_that_a_value_is_past_the_range() {
     }
 }
 
+/// A control that the front panel keeps in a narrower range says so, in its
+/// hover text and to a screen reader. With no range, or one no narrower than
+/// the control's own, it says only where it is exposed.
+#[test]
+fn a_modules_own_control_says_the_front_panel_limits_it() {
+    for (range, limit) in [
+        ("range: Some((100.0, 1000.0))", Some("100 Hz to 1.0 kHz")),
+        ("range: Some((20.0, 20000.0))", None),
+        ("range: None", None),
+    ] {
+        let exposed = format!(r#"Exposed(name: "Bright", module: 2, param: "cutoff", {range})"#);
+        let mut ui = Ui::with_app(app_of(&patch(500.0, &exposed)));
+        let _ = ui.redraw();
+        let view = ui.app().session.scene.module(2).expect("the filter");
+        let cutoff = view.panel.widgets.iter().find(|w| w.label == "Cutoff").expect("a knob");
+        let note = match limit {
+            Some(limit) => format!("Exposed as Bright. The front panel limits it to {limit}"),
+            None => "Exposed as Bright".to_string(),
+        };
+        assert_eq!(cutoff.hover.note.as_deref(), Some(note.as_str()));
+        let spoken = match limit {
+            Some(limit) => format!("500 Hz. The front panel limits it to {limit}"),
+            None => "500 Hz".to_string(),
+        };
+        let tree = ui.a11y_tree();
+        let id = crate::a11y::tree::tile_id(2).with("param").with("cutoff");
+        assert_eq!(tree.node_by_id(&id).description(), Some(spoken.as_str()));
+        // The panel's own control spans the range, so it has no such line.
+        ui.send(Message::TogglePane);
+        let _ = ui.redraw();
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&crate::pane::controls_id()).node("Bright");
+        assert_eq!(node.description(), Some("500 Hz"));
+    }
+}
+
+/// A sub-patch's own control says it too, after where it leads: the front
+/// panel limits it as it limits a module's.
+#[test]
+fn a_sub_patch_control_says_the_front_panel_limits_it() {
+    let exposed = r#"exposed: [Exposed(name: "Rise", module: 1, param: "Attack", range: Some((0.01, 0.1)))],
+)"#;
+    let text = super::app_tests::KIT
+        .trim_end()
+        .strip_suffix(')')
+        .expect("a patch")
+        .to_string()
+        + exposed;
+    let app = app_of(&text);
+    let WidgetIndex(attack) = widget_named(&app.session.hierarchy, ModuleId(1), "Attack").expect("a control");
+    let tile = app.session.scene.module(1).expect("the sub-patch's tile");
+    assert_eq!(
+        tile.panel.widgets[attack].hover.note.as_deref(),
+        Some("Controls Envelope › Attack. Exposed as Rise. The front panel limits it to 0.010 s to 0.100 s")
+    );
+}
+
 /// `loom render` and the app play the same file the same, with a value
 /// outside the front panel's range, and as it plays with no front panel.
 #[test]

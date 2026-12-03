@@ -1607,9 +1607,6 @@ pub fn build_with_clock(
                     }
                 } else {
                     let mut panel = panel_for(d, &node.params);
-                    // A control exposed on the sub-patch's surface gets its
-                    // mark and says so in its hover text (sub-patches.md,
-                    // Exposing).
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
@@ -1618,8 +1615,11 @@ pub fn build_with_clock(
                             view.inert = true;
                             view.hover.description = "Controlled by MIDI clock".into();
                         }
-                        crate::surface::mark_exposed(hierarchy, id, d, w, view);
                     }
+                    // A control exposed on the sub-patch's surface gets its
+                    // mark and says so in its hover text (sub-patches.md,
+                    // Exposing).
+                    crate::surface::mark_exposed(graph, hierarchy, id, d, &mut panel);
                     panel
                 },
             }
@@ -1798,9 +1798,7 @@ pub fn build_with_clock(
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
-                        for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
-                            crate::surface::mark_exposed(hierarchy, part, node.descriptor, w, view);
-                        }
+                        crate::surface::mark_exposed(graph, hierarchy, part, node.descriptor, &mut panel);
                         panel
                     }
                     (Some(part), None) => crate::surface::surface_panel(graph, hierarchy, part),

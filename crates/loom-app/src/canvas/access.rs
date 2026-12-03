@@ -507,6 +507,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
     };
+    // The control's own ends are wider than where its value can go, so the
+    // range is said too (panels.md, Values on the front panel).
+    if let Some(limit) = &detail.limit {
+        let says = crate::surface::limited_by_front_panel(limit);
+        description = Some(description.map_or(says.clone(), |text| format!("{text}. {says}")));
+    }
     // A still snapshot says its age and why after its values, so a player
     // who does not point learns why it is still and where to change it; a
     // face says them in its own words (module-faces.md, Reduced motion).

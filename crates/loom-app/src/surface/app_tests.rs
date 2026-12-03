@@ -13,7 +13,7 @@ use loom_patch::ModulePath;
 /// A sub-patch that shows its inside: the light of an envelope a constant
 /// holds open, the meter of the same constant, a scope, the light of a clock,
 /// and one knob among them.
-const KIT: &str = r#"Patch(
+pub(super) const KIT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Kit"),
     subpatches: {

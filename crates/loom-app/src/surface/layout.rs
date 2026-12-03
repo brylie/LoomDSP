@@ -57,9 +57,16 @@ fn surface_widget(
     let further = hierarchy
         .exposure_of(instance, &exposed.outward())
         .map(|(_, name)| name);
-    let note = match &further {
-        Some(name) => format!("{does} {inner}. Exposed as {name}"),
-        None => format!("{does} {inner}"),
+    let target = item_target(graph, hierarchy, instance, item);
+    let limit = target
+        .as_ref()
+        .and_then(|target| front_limit_of(hierarchy, instance, &exposed.name, &target.spec));
+    let note = match (&further, limit) {
+        (Some(name), Some(limit)) => {
+            format!("{does} {inner}. Exposed as {name}. {}", limited_by_front_panel(&limit))
+        }
+        (Some(name), None) => format!("{does} {inner}. Exposed as {name}"),
+        (None, _) => format!("{does} {inner}"),
     };
     // Bound to an empty slot's role parameter: it says why it does
     // nothing (sub-patches.md, Empty slots).
@@ -82,10 +89,7 @@ fn surface_widget(
             zero: display.map_or(0.0, |display| display.range.zero()),
             clips: exposed.item.kind == ItemKind::Output,
         },
-        kind => {
-            let target = item_target(graph, hierarchy, instance, item);
-            view_kind(kind, target.as_ref().map(|t| &t.spec))
-        }
+        kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
     };
     WidgetView {
         // The peak hold readout of a meter on an output takes its caption's
