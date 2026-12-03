@@ -35,7 +35,7 @@ One picture shows the module close up, at each level of detail, with the pointer
 
 ## What to look for
 
-- **Text:** no word is cut, touches another word, or leaves its box. Look at the widest text, minimum, and maximum cells.
+- **Text:** no word is cut, touches another word, or leaves its box. Look at the minimum and maximum cells, and at the cells whose label names the widest text. A module with knobs alone has that text only in its focused cell.
 - **Room:** no control, light, or face touches another part. Look at the close cell.
 - **Values:** a handle, dot, or hand stays inside its face at both ends of its range.
 - **Modes:** each choice shows the controls it needs, with no empty hole.
@@ -48,5 +48,5 @@ One picture shows the module close up, at each level of detail, with the pointer
 Check these by hand in the live view:
 
 - **Keyboard:** Tab reaches the tile, Enter goes inside, and Tab walks its controls in reading order. Arrows change each one, and Escape leaves.
-- **Screen reader:** each control and port has a clear name and value. **S** speaks the face. The sheet's header has the same line for the default values.
+- **Screen reader:** each control and port has a clear name and value. **S** speaks the face. The sheet's header has the same line for the default values, or "Spoken: none" when the module has no face.
 - **Motion:** faces and lights move smoothly, and calm down when you turn on Reduced motion in Preferences.
