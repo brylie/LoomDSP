@@ -763,6 +763,53 @@ fn the_registry_refuses_each_bad_face() {
     refused(&WHOLE, &EMPTY, 7, "a width and a height");
 }
 
+/// The registry refuses a phase ring that names an output or a running gate
+/// the module does not have (module-faces.md, Which phase ring is which).
+#[test]
+fn the_registry_refuses_each_bad_phase_ring() {
+    const fn one(output: &'static str, running: Option<&'static str>) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::PhaseRing,
+            handles: &[],
+            reads: &[],
+            mode: None,
+            draws: FaceDraw::PhaseRing {
+                form: crate::RingForm::One {
+                    output,
+                    words: "Cycle phase",
+                    from_transport: false,
+                    running,
+                },
+            },
+        }
+    }
+    let check = |widgets: &'static [Widget]| {
+        let module = ModuleDescriptor {
+            panel: Panel::new(15, 7, widgets),
+            displays: &[],
+            ..NAMED
+        };
+        module.check_panel()
+    };
+    static GOOD: FaceSpec = one("low", Some("low"));
+    static GOOD_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &GOOD)];
+    assert_eq!(check(&GOOD_PANEL), Ok(()));
+    static NO_OUTPUT: FaceSpec = one("nothing", None);
+    static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
+    let error = check(&NO_OUTPUT_PANEL).unwrap_err();
+    assert!(error.contains("ring on output `nothing`: no such output"), "{error}");
+    static NO_GATE: FaceSpec = one("low", Some("nothing"));
+    static NO_GATE_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_GATE)];
+    let error = check(&NO_GATE_PANEL).unwrap_err();
+    assert!(
+        error.contains("ring that runs with `nothing`: no such output"),
+        "{error}"
+    );
+    // Two rings that differ in their running gate alone are not equal.
+    assert!(GOOD.draws == one("low", Some("low")).draws);
+    assert!(GOOD.draws != one("low", None).draws);
+}
+
 /// A handle's twin may be a fader, a number, or one piece of a range, as
 /// well as a knob (module-faces.md, The registry checks it).
 #[test]
