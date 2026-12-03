@@ -1613,12 +1613,7 @@ pub fn build_with_clock(
                             view.inert = true;
                             view.hover.description = "Controlled by MIDI clock".into();
                         }
-                        if w.is_control()
-                            && let Some((_, surface_name)) = hierarchy.exposure_of(id, &ItemRef::param(w.bind()))
-                        {
-                            view.exposed = true;
-                            view.hover.note = Some(format!("Exposed as {surface_name}"));
-                        }
+                        crate::surface::mark_exposed(hierarchy, id, d, w, view);
                     }
                     panel
                 },
@@ -1795,12 +1790,7 @@ pub fn build_with_clock(
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
                         for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
-                            if w.is_control()
-                                && let Some((_, surface_name)) = hierarchy.exposure_of(part, &ItemRef::param(w.bind()))
-                            {
-                                view.exposed = true;
-                                view.hover.note = Some(format!("Exposed as {surface_name}"));
-                            }
+                            crate::surface::mark_exposed(hierarchy, part, node.descriptor, w, view);
                         }
                         panel
                     }

@@ -438,9 +438,6 @@ impl ControlGeometry {
                 if let Some(dot) = modulation_dot(&widget.kind, rect, modulation, style) {
                     shapes.push(dot);
                 }
-                if widget.exposed {
-                    shapes.push(exposed_mark(rect, style));
-                }
                 let (dot, ring) = (style.canvas.controls.modulation_dot, style.canvas.knob.ring);
                 match &widget.kind {
                     WidgetViewKind::Knob { .. } => {
@@ -1036,6 +1033,10 @@ impl ControlGeometry {
                         crate::face::build(rect, face, value, &bands, full, style, &mut shapes, &mut lines);
                     }
                 }
+                // Over the widget, since a scope or a readout fills its cell.
+                if widget.exposed {
+                    shapes.push(exposed_mark(rect, style));
+                }
             }
         }
         // A control with nothing behind it goes under a veil of the tile's
@@ -1104,7 +1105,7 @@ fn live_dot(centre: Point, position: f32, style: &Style) -> Shape {
     )
 }
 
-/// The mark of a control inside a sub-patch that is exposed on its
+/// The mark of a widget inside a sub-patch that is exposed on its
 /// surface: a small filled square in the top left corner of its cell
 /// (sub-patches.md, Exposing). It differs from the round modulation dot
 /// and the hollow ghost ring by shape, so colour need not tell them apart

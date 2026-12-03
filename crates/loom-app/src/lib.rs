@@ -720,6 +720,7 @@ impl Message {
                     | M::SelectModule(_)
                     | M::DropRow(_)
                     | M::Expose { .. }
+                    | M::ExposeDisplay { .. }
                     | M::Unexpose { .. } => false,
                 };
                 from(field, InputOwner::Canvas)

@@ -545,20 +545,37 @@ impl App {
     /// enclosing sub-patch's surface, as one undo step (sub-patches.md,
     /// Exposing).
     pub(crate) fn expose(&mut self, tile: u32, index: usize) {
+        if let Some((level, member, param, label)) = self.exposure_target(tile, index) {
+            self.expose_item(&level, member, &ItemRef::param(&param), &label);
+        }
+    }
+
+    /// Expose on a row under **Displays**: puts the display `item` of the
+    /// tile `tile` on the enclosing sub-patch's surface, as one undo step.
+    pub(crate) fn expose_display(&mut self, tile: u32, item: &ItemRef) {
+        let hierarchy = &self.session.hierarchy;
+        let id = ModuleId(tile);
+        let (level, member) = (hierarchy.level_of(id), hierarchy.path_of(id).last());
+        let node = self.session.controller.graph().node(id);
+        let label = node.and_then(|node| crate::surface::display_texts(node.descriptor, item));
+        let label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
+        self.expose_item(&level, member, item, &label);
+    }
+
+    /// Puts `item` of the tile `member` in `level` on the surface of the
+    /// sub-patch `level` is inside; `label` names the undo step.
+    fn expose_item(&mut self, level: &ModulePath, member: u32, item: &ItemRef, label: &str) {
         self.close_slider_gesture();
-        let Some((level, member, param, label)) = self.exposure_target(tile, index) else {
-            return;
-        };
         let surface = self
             .session
             .hierarchy
-            .definition_at(&level)
+            .definition_at(level)
             .map(|d| d.metadata.name.clone());
         self.session.step_name = Some(format!("expose {label}"));
         self.edit(|app| {
             let mut name = None;
             if app.change_hierarchy("expose", |h, graph| {
-                name = Some(h.expose(graph, &level, member, &ItemRef::param(&param))?);
+                name = Some(h.expose(graph, level, member, item)?);
                 Ok(())
             }) && app.commit()
                 && let (Some(name), Some(surface)) = (name, surface)

@@ -110,6 +110,32 @@ fn a_dimmed_knob_and_fader_show_no_value() {
     assert_eq!(shown.shapes.len() - 3 + 2, dimmed.shapes.len());
 }
 
+/// The mark of an exposed widget is drawn over the widget, so a display that
+/// fills its cell does not cover it (panels.md, Seeing the link).
+#[test]
+fn the_exposed_mark_is_over_its_widget() {
+    let style = loom_style::DARK;
+    for kind in [
+        WidgetViewKind::Knob { steps: 0 },
+        WidgetViewKind::Light,
+        WidgetViewKind::Readout { width: 3 },
+        WidgetViewKind::Scope,
+    ] {
+        let mut scene = scene_with(vec![(kind.clone(), 0)]);
+        let plain = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
+        let mut modules = scene.modules().to_vec();
+        modules[0].panel.widgets[0].exposed = true;
+        scene = Scene::new(modules, Vec::new());
+        let marked = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
+        assert_eq!(marked.shapes.len(), plain.shapes.len() + 1, "{kind:?}");
+        let last = marked.shapes.last().expect("the mark");
+        assert_eq!(last.fill(), packed(style.surfaces.text_dim), "{kind:?}");
+    }
+    // A scope's mark sits on the canvas's fill.
+    let contrast = loom_style::measure::contrast_ratio(style.surfaces.text_dim, style.surfaces.canvas);
+    assert!(contrast >= 3.0, "{contrast}");
+}
+
 #[test]
 fn values_change_only_the_control_geometry() {
     let scene = scene();

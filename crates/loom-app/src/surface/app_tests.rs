@@ -2,7 +2,10 @@
 //! (panels.md, Exposed controls in a sub-patch).
 
 use crate::clip::PeakNews;
+use crate::inspector::{Inspector, ids};
 use crate::monitor::Update;
+use crate::targets::{self, Part};
+use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Loaded, Message, Source};
 use loom_core::{EngineConfig, ModuleId};
 use loom_patch::ModulePath;
@@ -297,4 +300,226 @@ fn a_clip_light_survives_a_collapse_around_its_tile() {
     );
     assert!(lit(&app, meter));
     assert!(app.session.clip_holds.get(meter).lit);
+}
+
+/// [`KIT`] in a window, showing the inside of the sub-patch, with the tile
+/// with level id `lid` selected.
+fn inside(text: &str, lid: u32) -> (Ui, u32) {
+    let mut ui = Ui::with_app(app_of(text));
+    let tile = at(ui.app(), &[1, lid]);
+    ui.app_mut().show_level(&ModulePath::top(1));
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![tile])));
+    let _ = ui.redraw();
+    (ui, tile)
+}
+
+/// The UI ID of the enclosing sub-patch's button on a row under **Displays**.
+fn button(tile: u32, kind: &'static str, name: &str) -> loom_ui_core::UiId {
+    ids::expose(&ids::display(&ids::panel(tile), kind, name), false)
+}
+
+/// Presses the button `id` with the keyboard.
+fn press(ui: &mut Ui, id: &loom_ui_core::UiId) {
+    ui.a11y_action(id, accesskit::Action::Focus);
+    assert_eq!(ui.runtime().focused(), Some(id));
+    let _ = ui.key_down(loom_ui_core::Key::Enter, false);
+    let _ = ui.key_up(loom_ui_core::Key::Enter);
+    let _ = ui.redraw();
+}
+
+/// A module inside a sub-patch lists its displays after its parameters, each
+/// with a description and an Expose button the keyboard presses. Exposing is
+/// one undo step, marks the inner display, and says so in its hover text;
+/// Unexpose takes it off again.
+#[test]
+fn a_display_is_exposed_from_its_row() {
+    let text = KIT.replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "");
+    let (mut ui, env) = inside(&text, 2);
+    let kit = at(ui.app(), &[1]);
+    let Inspector::Module(rows) = ui.app().inspector_model() else {
+        panic!("a module's inspector");
+    };
+    let labels: Vec<&str> = rows.displays.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(labels, ["Level"]);
+    assert!(!rows.displays[0].description.is_empty());
+    let id = button(env, "display", "level");
+    press(&mut ui, &id);
+    assert_eq!(ui.app().ui_snapshot().status, "Level is exposed on Kit");
+    assert_eq!(ui.app().ui_snapshot().undo.as_deref(), Some("expose Level"));
+    let items = |ui: &Ui| ui.app().session.hierarchy.exposed_items(ModuleId(kit)).count();
+    assert_eq!(items(&ui), 5);
+    let light = |ui: &Ui| {
+        let panel = &ui.app().session.scene.module(env).expect("drawn").panel;
+        let light = panel
+            .widgets
+            .iter()
+            .find(|w| w.kind == loom_canvas::WidgetViewKind::Light);
+        let light = light.expect("the envelope's light");
+        (light.exposed, light.hover.note.clone())
+    };
+    assert_eq!(light(&ui), (true, Some("Exposed as Level".to_string())));
+    let tree = ui.a11y_tree();
+    let name = tree.node_by_id(&id).name().map(str::to_string);
+    assert_eq!(name.as_deref(), Some("Unexpose on Kit, exposed as Level"));
+    press(&mut ui, &id);
+    assert_eq!(items(&ui), 4);
+    assert_eq!(light(&ui), (false, None));
+    ui.app_mut().undo();
+    assert_eq!(items(&ui), 5, "taking it off is one undo step");
+}
+
+/// A sub-patch's own rows: its displays are under **Displays**, not among
+/// its parameters, and inside another sub-patch each can be exposed one level
+/// further out.
+#[test]
+fn a_surfaces_displays_have_rows_and_go_further_out() {
+    let text = KIT
+        .replace(
+            "    subpatches: {",
+            r#"    subpatches: {
+        "rack": SubPatch(
+            metadata: Metadata(name: "Rack"),
+            modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+        ),"#,
+        )
+        .replace(
+            r#"subpatch: Some("kit"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+            r#"subpatch: Some("rack"), position: Some((0.0, 0.0))),
+        PatchModule(id: 2"#,
+        );
+    let (mut ui, kit) = inside(&text, 7);
+    let rack = at(ui.app(), &[1]);
+    let Inspector::SubPatch(rows) = ui.app().inspector_model() else {
+        panic!("a sub-patch's inspector");
+    };
+    let labels = |rows: Vec<&str>| rows.join(", ");
+    assert_eq!(
+        labels(rows.displays.iter().map(|row| row.label.as_str()).collect()),
+        "Level, Meter, Wave, Fired"
+    );
+    assert_eq!(
+        labels(rows.params.iter().map(|row| row.label.as_str()).collect()),
+        "Attack"
+    );
+    assert!(rows.resets_clip, "a meter on the surface has a Reset clip button");
+    press(&mut ui, &button(kit, "exposed", "Wave"));
+    assert_eq!(ui.app().ui_snapshot().status, "Wave is exposed on Rack");
+    let own = ids::expose(&ids::display(&ids::panel(kit), "exposed", "Wave"), true);
+    let app = ui.app();
+    assert_eq!(
+        app.session
+            .hierarchy
+            .exposed_index(ModuleId(rack), "Wave")
+            .map(|item| item.0),
+        Some(0)
+    );
+    press(&mut ui, &own);
+    let gone = |tile| {
+        ui.app()
+            .session
+            .hierarchy
+            .exposed_index(ModuleId(tile), "Wave")
+            .is_none()
+    };
+    assert!(gone(kit) && gone(rack), "taken off this surface and the one outside");
+}
+
+/// A display inside a slot cannot be exposed. Its button is off, says why in
+/// its hover text and its name, stays a Tab stop, and does nothing.
+#[test]
+fn a_slots_display_says_why_it_cannot_be_exposed() {
+    let text = KIT
+        .replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "")
+        .replace("Exposed(name: \"Attack\", module: 2, param: \"attack\"),", "");
+    let (mut ui, envelope) = inside(&text, 2);
+    ui.send(Message::MakeSlot {
+        module: envelope,
+        role: "loom.role.envelope".to_string(),
+    });
+    let slot = ui
+        .app()
+        .session
+        .hierarchy
+        .slot_of_part(ModuleId(envelope))
+        .expect("a slot")
+        .0;
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![slot])));
+    let _ = ui.redraw();
+    let Inspector::Slot(rows) = ui.app().inspector_model() else {
+        panic!("a slot's inspector");
+    };
+    let row = rows.displays.first().expect("the envelope's light");
+    let id = ids::expose(&row.ui, false);
+    assert!(ui.runtime().focus_stops().contains(&id), "the keys reach it");
+    let reason = loom_patch::hierarchy::DISPLAY_IN_SLOT;
+    let name = format!("Expose on Kit. {reason}");
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!(node.name(), Some(name.as_str()));
+    assert!(node.is_disabled());
+    let items = ui.app().session.hierarchy.exposed_items(ModuleId(1)).count();
+    press(&mut ui, &id);
+    assert_eq!(ui.app().session.hierarchy.exposed_items(ModuleId(1)).count(), items);
+}
+
+/// The control channel names a surface's displays as it names a module's:
+/// plainly, with `display:`, and with the display's kind. A name it gives
+/// finds the same display again.
+#[test]
+fn the_control_channel_names_a_surfaces_displays() {
+    let app = app_of(KIT);
+    let (graph, hierarchy) = (app.session.controller.graph(), &app.session.hierarchy);
+    let kit = at(&app, &[1]);
+    for (name, kind) in [
+        ("Level", "light"),
+        ("Meter", "meter"),
+        ("Wave", "scope"),
+        ("Fired", "light"),
+    ] {
+        let part = Part::Display(kit, widget(&app, kit, name));
+        for text in [
+            name.to_string(),
+            format!("display:{name}"),
+            format!("display:{kind}:{name}"),
+        ] {
+            assert_eq!(targets::find(graph, hierarchy, kit, &text), Ok(part), "{text}");
+        }
+        let given = targets::name(graph, hierarchy, part);
+        assert_eq!(given, Some(format!("{kit}:{name}")));
+    }
+    let attack = widget(&app, kit, "Attack");
+    assert_eq!(
+        targets::find(graph, hierarchy, kit, "Attack"),
+        Ok(Part::Control(kit, attack))
+    );
+    let missing = targets::find(graph, hierarchy, kit, "display:Attack");
+    assert_eq!(
+        missing,
+        Err(format!("module {kit} (Kit) has no light or meter `Attack`"))
+    );
+    let no_control = super::find_control(graph, hierarchy, kit, "Level");
+    assert_eq!(no_control, None, "a display is no control");
+}
+
+/// A display on a surface is a node with its name and its value, and no Tab
+/// stop (panels.md, A display on a surface is read, not played).
+#[test]
+fn a_screen_reader_reads_a_surfaces_displays() {
+    let mut app = app_of(KIT);
+    app.run_engine(48_000);
+    let mut ui = Ui::with_app(app);
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    let kit = at(ui.app(), &[1]);
+    for name in ["Level", "Meter", "Wave", "Fired"] {
+        let id = ids.get(kit, widget(ui.app(), kit, name)).expect("a UI ID");
+        assert!(!ui.runtime().focus_stops().contains(id));
+        let node = tree.node_by_id(id);
+        assert_eq!(node.name(), Some(name));
+        let says = node.value().or(node.description());
+        assert!(says.is_some_and(|text| !text.is_empty()), "{name} says what it shows");
+    }
 }

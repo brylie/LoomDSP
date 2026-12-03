@@ -75,9 +75,9 @@ pub enum Part {
 /// Finds `name` on module `module`, in the order of rule 10: parameter,
 /// output, input, then display value. `display:NAME` finds a display
 /// value only, `input:NAME` an input, `output:NAME` an output, and
-/// `badge:NAME` an output's badge. On a sub-patch tile a parameter is an
-/// exposed name, and the ports are the tile's; a port tile has its one
-/// port.
+/// `badge:NAME` an output's badge. On a sub-patch tile a parameter or a
+/// display is an exposed name, and the ports are the tile's; a port tile has
+/// its one port.
 pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Result<Part, String> {
     let Some(node) = graph.node(ModuleId(module)) else {
         return find_on_tile(graph, hierarchy, module, name);
@@ -92,27 +92,13 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             .map(|index| Part::Display(module, index))
     };
     if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
-        // `KIND:NAME` names a display of that kind, and `KIND:NAME:N` the
-        // Nth of that kind on one name. Only a number at the end is a
-        // count, so a bound name with a colon in it stays whole.
-        let kinded = name.split_once(':').and_then(|(word, rest)| {
-            let (plain, nth) = match rest
-                .rsplit_once(':')
-                .map(|(plain, count)| (plain, count.parse::<usize>()))
-            {
-                Some((plain, Ok(count))) => (plain, count.checked_sub(1)?),
-                _ => (rest, 0),
-            };
-            let index = (0..widgets.len())
-                .filter(|&i| {
-                    !widgets[i].is_control() && display_word(&widgets[i].kind) == word && widgets[i].binds(plain)
-                })
-                .nth(nth)?;
-            Some(Part::Display(module, index))
-        });
-        return kinded
-            .or_else(|| display(name))
-            .ok_or_else(|| format!("module {module} ({}) has no light or meter `{name}`", descriptor.name));
+        return kinded_display(name, widgets.len(), |index, plain| {
+            let w = &widgets[index];
+            (!w.is_control() && w.binds(plain)).then(|| display_word(&w.kind))
+        })
+        .map(|index| Part::Display(module, index))
+        .or_else(|| display(name))
+        .ok_or_else(|| format!("module {module} ({}) has no light or meter `{name}`", descriptor.name));
     }
     if let Some(name) = name.strip_prefix(BADGE_PREFIX) {
         return (0..node.output_count())
@@ -179,9 +165,25 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
         })
 }
 
+/// The widget `KIND:NAME` names, the first display of that kind on `NAME`, or
+/// `KIND:NAME:N`, the Nth of that kind. Only a number at the end is a count,
+/// so a name with a colon in it stays whole. `word` is the kind's word of the
+/// display at an index, when it shows the name, out of `count` widgets.
+fn kinded_display(name: &str, count: usize, word: impl Fn(usize, &str) -> Option<&'static str>) -> Option<usize> {
+    let (kind, rest) = name.split_once(':')?;
+    let (plain, nth) = match rest
+        .rsplit_once(':')
+        .map(|(plain, count)| (plain, count.parse::<usize>()))
+    {
+        Some((plain, Ok(nth))) => (plain, nth.checked_sub(1)?),
+        _ => (rest, 0),
+    };
+    (0..count).filter(|&index| word(index, plain) == Some(kind)).nth(nth)
+}
+
 /// Finds `name` on a tile that is not a graph module: a sub-patch tile's
-/// exposed parameter or port, or a port tile's one port, in the order of
-/// rule 10.
+/// exposed control, port, or display, a slot's part's, or a port tile's one
+/// port, in the order of rule 10.
 fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Result<Part, String> {
     let id = ModuleId(module);
     let tile = hierarchy.tile(graph, id).ok_or_else(|| format!("no module {module}"))?;
@@ -193,10 +195,32 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
             return port(name, output).ok_or_else(|| format!("module {module} ({tile_name}) has no {kind} `{name}`"));
         }
     }
-    if name.starts_with(DISPLAY_PREFIX) || name.starts_with(BADGE_PREFIX) {
-        return Err(format!(
-            "module {module} ({tile_name}) has no light, meter, or badge `{name}`"
-        ));
+    let holds_widgets = matches!(tile, Tile::Instance(_) | Tile::Slot(_));
+    let count = if holds_widgets {
+        crate::surface::widget_count(graph, hierarchy, module)
+    } else {
+        0
+    };
+    let word = |index: usize, plain: &str| {
+        // A face binds no name, so it is found by the one it is given.
+        let named = crate::surface::widget_binds(graph, hierarchy, module, index, plain)
+            || crate::surface::widget_name(graph, hierarchy, module, index).as_deref() == Some(plain);
+        let shows = named && crate::surface::is_display(graph, hierarchy, module, index);
+        shows.then(|| crate::surface::display_word(graph, hierarchy, module, index))
+    };
+    let display = |name: &str| {
+        (0..count)
+            .find(|&index| word(index, name).is_some())
+            .map(|index| Part::Display(module, index))
+    };
+    if let Some(name) = name.strip_prefix(DISPLAY_PREFIX) {
+        return kinded_display(name, count, word)
+            .map(|index| Part::Display(module, index))
+            .or_else(|| display(name))
+            .ok_or_else(|| format!("module {module} ({tile_name}) has no light or meter `{name}`"));
+    }
+    if let Some(name) = name.strip_prefix(BADGE_PREFIX) {
+        return Err(format!("module {module} ({tile_name}) has no badge `{name}`"));
     }
     let control = |name: &str| match tile {
         Tile::Instance(_) | Tile::Slot(_) => {
@@ -217,7 +241,8 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
     control(name)
         .or_else(|| port(name, true))
         .or_else(|| port(name, false))
-        .ok_or_else(|| format!("module {module} ({tile_name}) has no control or port `{name}`"))
+        .or_else(|| display(name))
+        .ok_or_else(|| format!("module {module} ({tile_name}) has no control, port, light, or meter `{name}`"))
 }
 
 /// The port named `name` facing `output` on a tile that is not a graph
@@ -306,19 +331,18 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
     // A display after another on the same name is named by its kind, and
     // counted only after another of its own kind.
     if let Part::Display(_, widget) = part {
-        let widgets = graph.node(ModuleId(module))?.descriptor.panel.widgets;
+        let word = |index| crate::surface::display_word(graph, hierarchy, module, index);
         let earlier = |same_kind: bool| {
-            widgets[..widget]
-                .iter()
-                .filter(|w| {
-                    !w.is_control()
-                        && w.binds(plain)
-                        && (!same_kind || display_word(&w.kind) == display_word(&widgets[widget].kind))
+            (0..widget)
+                .filter(|&index| {
+                    crate::surface::is_display(graph, hierarchy, module, index)
+                        && crate::surface::widget_binds(graph, hierarchy, module, index, plain)
+                        && (!same_kind || word(index) == word(widget))
                 })
                 .count()
         };
         if earlier(false) > 0 {
-            let word = display_word(&widgets[widget].kind);
+            let word = word(widget);
             return Some(match earlier(true) {
                 0 => format!("{module}:{DISPLAY_PREFIX}{word}:{plain}"),
                 same => format!("{module}:{DISPLAY_PREFIX}{word}:{plain}:{}", same + 1),

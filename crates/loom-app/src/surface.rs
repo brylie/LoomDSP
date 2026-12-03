@@ -159,12 +159,40 @@ pub fn find_control(graph: &Graph, hierarchy: &Hierarchy, tile: u32, name: &str)
             .position(|w| w.is_control() && w.binds(name));
     }
     let item = hierarchy.exposed_index(ModuleId(tile), name)?;
+    let exposed = hierarchy.exposed_item(ModuleId(tile), item)?;
+    exposed.item.as_param()?;
     widget_of(hierarchy, ModuleId(tile), item).map(|widget| widget.0)
 }
 
+/// How many widget places the tile `tile` has.
+pub fn widget_count(graph: &Graph, hierarchy: &Hierarchy, tile: u32) -> usize {
+    let tile = ModuleId(part_tile(hierarchy, tile));
+    match graph.node(tile) {
+        Some(node) => node.descriptor.panel.widgets.len(),
+        None => surface_widgets(hierarchy, tile)
+            .map(|(widget, _)| widget.0 + 1)
+            .max()
+            .unwrap_or(0),
+    }
+}
+
+/// True when widget `widget` of tile `tile` is a light or another display. A
+/// control bound to an empty slot is not one.
+pub fn is_display(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
+    let tile = part_tile(hierarchy, tile);
+    match graph.node(ModuleId(tile)) {
+        Some(node) => node
+            .descriptor
+            .panel
+            .widgets
+            .get(widget)
+            .is_some_and(|w| !w.is_control()),
+        None => widget_item(hierarchy, ModuleId(tile), widget).is_some_and(|e| e.item.as_param().is_none()),
+    }
+}
+
 /// True when widget `widget` of tile `tile` is a control, not a light or a
-/// display. Every surface widget is a control until displays can be
-/// exposed.
+/// display.
 pub fn is_control(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
     let tile = part_tile(hierarchy, tile);
     match graph.node(ModuleId(tile)) {
@@ -456,6 +484,55 @@ pub fn tile_display<'a>(
             WidgetIndex(widget),
             item_of(hierarchy, id, WidgetIndex(widget))?,
         ),
+    }
+}
+
+/// Marks `view`, the widget `widget` of the module `module`, when it is
+/// exposed on the sub-patch around it, and says so in its hover text
+/// (sub-patches.md, Exposing).
+pub fn mark_exposed(
+    hierarchy: &Hierarchy,
+    module: ModuleId,
+    descriptor: &ModuleDescriptor,
+    widget: &Widget,
+    view: &mut WidgetView,
+) {
+    let item = if widget.is_control() {
+        Some(ItemRef::param(widget.bind()))
+    } else {
+        loom_patch::shown_item(descriptor, widget)
+    };
+    if let Some((_, name)) = item.and_then(|item| hierarchy.exposure_of(module, &item)) {
+        view.exposed = true;
+        view.hover.note = Some(format!("Exposed as {name}"));
+    }
+}
+
+/// What the display `item` on the sub-patch tile `instance` shows, in the
+/// words of the module inside.
+pub fn display_description(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> String {
+    let Some((module, shown)) = hierarchy.exposed_display(instance, item) else {
+        return String::new();
+    };
+    let Some(d) = graph.node(module).map(|node| node.descriptor) else {
+        return String::new();
+    };
+    display_texts(d, &shown).map_or_else(String::new, |(_, description)| description.to_string())
+}
+
+/// The label and the description of the display value or the output `item`
+/// of a module.
+pub fn display_texts(d: &ModuleDescriptor, item: &ItemRef) -> Option<(&'static str, &'static str)> {
+    match item.kind {
+        ItemKind::Display => {
+            let value = d.displays.iter().find(|v| v.name == item.name)?;
+            Some((value.label, value.description))
+        }
+        ItemKind::Output => {
+            let port = d.outputs.iter().find(|p| p.name == item.name)?;
+            Some((port.label, port.description))
+        }
+        ItemKind::Param => None,
     }
 }
 
