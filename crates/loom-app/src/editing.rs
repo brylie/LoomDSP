@@ -457,7 +457,7 @@ impl App {
         // if any, fades again (sub-patches.md, Slots and The module limit).
         self.finish_all_fades();
         let left_out = match self.leave_out_audio(&mut step, forward) {
-            Ok(left_out) => left_out.and_then(|left_out| left_out.text()),
+            Ok(left_out) => left_out,
             Err(why) => {
                 self.alerts
                     .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
@@ -496,13 +496,20 @@ impl App {
                     self.session.edits.history.undone();
                 }
                 let done = format!("{verb}: {}", step.name());
-                let left_out = left_out.map(|left_out| format!("{done}, {left_out}"));
+                // Audio that a file holds too: a save may not be able to copy it.
+                let short = left_out.is_some();
+                let left_out = left_out
+                    .and_then(|left_out| left_out.text())
+                    .map(|left_out| format!("{done}, {left_out}"));
                 let lost = match (left_out, step.lost_text(forward)) {
                     (Some(left_out), Some(lost)) => Some(format!("{left_out}. {lost}")),
                     (left_out, lost) => left_out.or(lost),
                 };
-                if lost.is_some() {
+                if short || lost.is_some() {
                     self.session.edits.history.applied_short();
+                }
+                if lost.is_some() {
+                    self.session.edits.history.forget_saved();
                 }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across

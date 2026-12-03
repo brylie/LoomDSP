@@ -516,6 +516,36 @@ fn a_patch_saved_without_its_audio_is_not_saved_with_it() {
     assert!(app.unsaved(), "the file has no audio");
 }
 
+/// The same with a file that a save in another folder could not copy.
+#[test]
+fn a_patch_saved_without_a_copy_of_its_file_is_not_saved_with_it() {
+    let dir = TempDir::new("undo-short-file");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    delete(&mut app, ModuleId(6));
+    hold_at_most(&mut app, 1.0, usize::MAX);
+    app.undo();
+    assert_eq!(buffer(&app, ModuleId(6), 0), None);
+    assert!(!app.unsaved(), "the file still has it");
+    // Too large to copy.
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("Song.audio/a-6-audio.1.flac"))
+        .unwrap();
+    file.set_len((512 << 20) + 1).unwrap();
+    std::fs::create_dir(dir.join("Other")).unwrap();
+    assert!(app.write_to(dir.join("Other/Song.ron")));
+    let status = app.alerts.status();
+    assert!(status.contains("was not copied"), "{status}");
+    app.redo();
+    hold_at_most(&mut app, 10.0, usize::MAX);
+    app.undo();
+    assert!(buffer(&app, ModuleId(6), 0).is_some());
+    assert!(app.unsaved(), "the folder has no audio");
+}
+
 /// Audio that is left out of a part that comes back stays in a part that has
 /// it now.
 #[test]
@@ -659,6 +689,136 @@ fn a_step_that_waits_says_what_it_leaves_out() {
         .iter()
         .any(|kept| kept.text.contains("waiting for room"));
     assert!(waits, "the wait stays on screen");
+}
+
+/// Puts a module's audio at another rate than it plays at into the parts that
+/// slots hold, as a change of the engine's rate leaves them.
+fn hold_at_another_rate(app: &mut App, audio: &Buffer) -> Arc<Buffer> {
+    let limits = loom_modules::test_modules::DATA.data[0].buffer().unwrap();
+    let source = Arc::clone(audio.source());
+    let other = Buffer::convert(source, limits, 96_000.0, &|| false).unwrap();
+    let other = Arc::new(other);
+    app.session.hierarchy.each_held_data(&mut |_, entry| {
+        if let PatchData::Buffer(held) = entry
+            && held.audio.is_some()
+        {
+            held.audio = Some(Arc::clone(&other));
+        }
+    });
+    other
+}
+
+/// Makes a slot that holds a part with `module`'s audio and plays another.
+fn hold_in_slot(app: &mut App, module: ModuleId) -> ModuleId {
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(module).unwrap();
+    let _ = app.send(AppMessage::SwapSlot {
+        slot: slot.0,
+        to: crate::slots::SwapTarget::Module("loom.osc.sine@1".to_string()),
+    });
+    app.finish_all_fades();
+    slot
+}
+
+/// Two places can hold one sound for different rates. The memory of the larger
+/// one counts, also when the smaller one comes first.
+#[test]
+fn the_size_of_audio_at_another_rate_counts() {
+    let dir = TempDir::new("undo-two-rates");
+    let (mut app, module) = app_with_module();
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    app.session
+        .controller
+        .set_data(other, 0, SlotData::Buffer(Arc::clone(&audio)))
+        .unwrap();
+    let slot = hold_in_slot(&mut app, module);
+    let large = hold_at_another_rate(&mut app, &audio);
+    assert!(large.same_source(&audio) && large.bytes() > 2 * KICK);
+    delete_all(&mut app, &[slot, other]);
+    hold_at_most(&mut app, 10.0, large.bytes() - 1);
+    app.undo();
+    let status = app.alerts.status().to_string();
+    let why = "without its audio (the patch would hold more than 1 GB of audio)";
+    assert!(status.ends_with(why), "{status}");
+    assert_eq!(buffer(&app, other, 0), None);
+    app.redo();
+    hold_at_most(&mut app, 10.0, large.bytes());
+    app.undo();
+    assert!(Arc::ptr_eq(&buffer(&app, other, 0).unwrap(), &audio));
+}
+
+/// A slot keeps what it has when the audio it had before is left out. What it
+/// keeps counts, so a step that would then be past the limit is refused.
+#[test]
+fn a_slot_that_keeps_its_audio_counts() {
+    let dir = TempDir::new("undo-keeps");
+    let (mut app, first) = app_with_module();
+    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    app.commit();
+    let long = dir.join("long.wav");
+    write_wav(&long, 2, 48_000, 240_000, 0.25);
+    load(&mut app, others[0], 0, &kick(&dir));
+    load(&mut app, first, 0, &long);
+    let audio = buffer(&app, others[0], 0).unwrap();
+    let put = |app: &mut App, module: ModuleId| {
+        app.session
+            .controller
+            .set_data(module, 0, SlotData::Buffer(Arc::clone(&audio)))
+            .unwrap();
+    };
+    put(&mut app, others[1]);
+    app.session.edits.history.clear();
+    app.edit(|app| {
+        put(app, first);
+        app.delete_modules(&others.map(|module| module.0));
+    });
+    // Room for two places of the short sound, not for a third.
+    hold_at_most(&mut app, 3.0, usize::MAX);
+    app.undo();
+    let status = app.alerts.status().to_string();
+    let why = "the patch would hold more than 30 minutes of audio";
+    assert!(status.starts_with("Cannot undo") && status.ends_with(why), "{status}");
+    assert_eq!(Usage::of(app.current_patch()).places(&audio), 1, "nothing changed");
+    assert!(app.session.edits.history.undo_step().is_some());
+}
+
+/// The audio a step leaves is known before it runs, also when it goes without
+/// some: here one sound comes back, one is left out of a module, and one is
+/// left out of a part while another part keeps it.
+#[test]
+fn what_a_short_step_leaves_is_known_before() {
+    let dir = TempDir::new("undo-short-said");
+    let (mut app, module) = app_with_module();
+    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    app.commit();
+    let short = dir.join("short.wav");
+    write_wav(&short, 2, 48_000, 9_600, 0.25);
+    load(&mut app, module, 0, &kick(&dir));
+    load(&mut app, others[0], 0, &kick(&dir));
+    load(&mut app, others[1], 0, &short);
+    let first = hold_in_slot(&mut app, module);
+    app.session.selection = [first.0].into();
+    let text = taken(&mut app, App::copy);
+    let second = paste(&mut app, &text);
+    delete_all(&mut app, &[second, others[0], others[1]]);
+    hold_at_most(&mut app, 1.5, usize::MAX);
+    let mut step = app.session.edits.history.undo_step().unwrap().clone();
+    let left_out = app.leave_out_audio(&mut step, false).unwrap().unwrap();
+    assert!(left_out.some && left_out.lost.is_some());
+    let said = app.usage_after(&step, false, &mut |_| ());
+    app.undo();
+    app.finish_all_fades();
+    let is = Usage::of(app.current_patch());
+    assert_eq!(said.audio, is.audio);
+    assert_eq!(is.audio.len(), 2, "the part's sound and the short one");
+    assert!((said.seconds - is.seconds).abs() < 1e-9);
+    assert!((is.seconds - 1.4).abs() < 1e-9, "{}", is.seconds);
 }
 
 /// An undo may fill the patch while a file loads. The file is then refused

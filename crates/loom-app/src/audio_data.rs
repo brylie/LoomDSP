@@ -521,9 +521,7 @@ impl App {
         let mut out = Vec::new();
         for audio in brought {
             let mut more = then.clone();
-            for _ in then.places(&audio)..whole.places(&audio) {
-                more.add(&audio);
-            }
+            more.add_as_in(&whole, &audio);
             match more.overfills(&now, most) {
                 Some(why) => out.push((audio, why)),
                 None => then = more,
@@ -536,6 +534,11 @@ impl App {
             if file.is_none() {
                 lost.get_or_insert(*why);
             }
+        }
+        // A slot that keeps what it has, in place of audio that is left out,
+        // is not in the sum.
+        if let Some(why) = self.usage_after(step, forward, &mut |_| ()).overfills(&now, most) {
+            return Err(why);
         }
         Ok(Some(LeftOut {
             some: out.len() < all,
@@ -1076,6 +1079,18 @@ impl Usage {
         let (places, bytes) = self.audio.entry(audio.source_id()).or_default();
         *places += 1;
         *bytes = audio.bytes().max(*bytes);
+    }
+
+    /// Counts the places of `audio` that `whole` has more, with its bytes
+    /// there: two places can hold it for different rates.
+    fn add_as_in(&mut self, whole: &Self, audio: &Buffer) {
+        for _ in self.places(audio)..whole.places(audio) {
+            self.add(audio);
+        }
+        let id = audio.source_id();
+        if let (Some(entry), Some(&(_, bytes))) = (self.audio.get_mut(&id), whole.audio.get(&id)) {
+            entry.1 = bytes;
+        }
     }
 
     /// Counts one place less for `audio`.

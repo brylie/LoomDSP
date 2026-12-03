@@ -1145,12 +1145,15 @@ impl History {
         self.short = false;
     }
 
-    /// Notes that a step was undone or redone without all its audio: the patch
-    /// is not the saved one, and from here on, going over a step leaves the
-    /// saved patch for good.
+    /// Notes that a step was undone or redone without all its audio: from here
+    /// on, going over a step leaves the saved patch for good.
     pub fn applied_short(&mut self) {
-        self.saved = None;
         self.short = true;
+    }
+
+    /// Notes that the patch is not the saved one, as audio was lost.
+    pub fn forget_saved(&mut self) {
+        self.saved = None;
     }
 
     /// Notes that the patch as it is now is on disk.
