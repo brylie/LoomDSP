@@ -69,6 +69,7 @@ The fake host has a list of inputs that tests change.
 | No device was playing | Nothing to do. |
 
 - **The patch and every edit are kept.** The controller owns the graph; the engine is only rebuilt. While no audio runs, the engine stays idle exactly as it does with `--no-audio`, and edits still work. *Why:* the player must be able to keep working, or save, after a drop-out.
+- **A device at a higher rate** can leave some audio [silent](module-data.md#another-sample-rate), with a message. A lower rate brings it back.
 - **A new engine starts fresh,** as in [restarting audio](preferences.md#what-a-change-does): module state resets, the transport keeps its settings and starts at beat 0, and the engine fades in over 10 ms. *Why:* the old engine's last block never finished.
 - **Opening a patch or pressing New while lost.** (Agreed, M2, 2026-11-03.) With a lost Named device, the new patch stays idle, and the app goes on waiting for that device. It does not play on the system default. With a lost System default and a new default present, the new patch plays there, and that ends the loss. *Why:* sound suddenly coming out of laptop speakers on stage is worse than silence the bar already explains.
 - **Choosing another device** in Preferences while the old one is lost works as a normal change, except that there is no old stream to fade out. The saved choice changes to the new device.

@@ -1,9 +1,9 @@
 # Audio in a patch
 
-Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
+Why audio sits in a folder beside the patch, what its 24 bits can hold, why it keeps the sample rate of its file, why a wavetable is never resampled, why a save never writes over audio, why a patch with large audio asks before it opens, and why undo can run out of it. For developers who work on samples and files, and for anyone who wonders what is in the `.audio` folder.
 
 - **Kind:** explainer.
-- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md).
+- **Used by:** [module data specification](../design/module-data.md), [undo](../design/undo.md#memory), [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md), [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md), [ADR-0064](../adr/0064-a-patch-with-large-audio-asks-before-it-opens.md).
 - **Related:** [How FLAC works](how-flac-works.md), [Real-time safety](real-time-safety.md), [Filters near half the sample rate](filters-near-half-the-sample-rate.md).
 - **Code:** `data/buffer.rs` and `data/scale.rs` in `loom-core`, `resample.rs` in `loom-dsp`, `audio_file.rs` and `audio_folder.rs` in `loom-host-desktop`.
 
@@ -92,6 +92,16 @@ Step 3 is careful. The folder is in the player's own files, and the player may p
 A patch can come from anyone. A name in it could be `../../somebody/notes.wav`, a link to another folder, or a pipe that never answers. So a name is one folder that ends in `.audio`, and one file in it that ends in `.flac`, and nothing else. It is checked when the patch is read, and again before each read, write, and delete. The file is opened without following a link, and must be an ordinary file.
 
 What is *inside* a file is checked too. A FLAC file has a checksum for each short part, and one over all of its samples, so damage is found and not played. One sample that is "not a number" goes through a filter's feedback and stays there: every later sample is not a number either, and the filter is silent until it is reset. So such samples become 0 when the file is read.
+
+## Why a small file can be large
+
+Silence takes almost no room in FLAC. The file says "4,096 samples, all 0" in a few bytes, and again for the next 4,096. So 2 MB can hold hours. Decoded, every sample takes 4 bytes again, and hours of stereo fill the memory.
+
+Audio at a low rate grows too. One second at 8 kHz is 8,000 samples, and on a device at 192 kHz it becomes 192,000.
+
+So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and asks when the sum is large.
+
+Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only asks too early. And when the file is changed between the question and the load, what it states is no longer what the player said yes to, so it stays silent.
 
 ## Why undo can run out of audio
 

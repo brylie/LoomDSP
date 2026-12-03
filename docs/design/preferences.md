@@ -321,6 +321,7 @@ Each choice applies as soon as it is made, and is saved, like Output safety.
 |---|---|
 | Turn a MIDI input on or off | That input is opened or closed. Notes held on an input that is turned off are released. Audio does not stop. |
 | Device, sample rate, or buffer size | The app restarts audio on the new settings (below). |
+| A higher sample rate, with much audio in the patch | Audio that no longer fits in memory is silent until the rate is lower ([module data](module-data.md#another-sample-rate)). |
 | A value that is already in effect | Nothing: no write, no restart. |
 
 **Restarting audio.** The engine runs inside the audio stream and is built for one sample rate, so a new device, rate, or buffer size needs a new stream and a new engine. The app:

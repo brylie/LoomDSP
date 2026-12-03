@@ -19,7 +19,7 @@ Each open item lists the options and a current leaning. Close an item by writing
 | OQ-12 | Maturity of the spiked node-editor crate | Not used: the canvas is our own. Findings reported upstream as a courtesy. | ADR-0010 |
 | OQ-14 | Iced version churn | Closed (2026-11-29): the app has its own UI layer (ADR-0041), so no toolkit's release schedule binds it. | ADR-0041, [plan](../dev/leaving-iced-plan.md) |
 | OQ-19 | What is a trigger? | An output is high for exactly one sample. Inputs count rising edges above 0.5, with no hysteresis, and the first frame counts as following a low one. A fixed 1 ms pulse was rejected, because close triggers would merge. | FR-SIG-06, ADR-0007 |
-| OQ-17 | Module data beyond parameters | Typed data slots (curve, pattern, buffer, notes). Curves, patterns, and notes inline in the patch; audio as FLAC files in a sidecar folder. Swapped in from the control thread. Undo covers player edits, not live recording. All but recording is built, and recording comes with [#311](https://github.com/brylie/LoomDSP/issues/311). | FR-LIB-19, ADR-0032, ADR-0060, ADR-0063, [module data](../design/module-data.md) |
+| OQ-17 | Module data beyond parameters | Typed data slots (curve, pattern, buffer, notes). Curves, patterns, and notes inline in the patch; audio as FLAC files in a sidecar folder. Swapped in from the control thread. Undo covers player edits, not live recording. All but recording is built, and recording comes with [#311](https://github.com/brylie/LoomDSP/issues/311). | FR-LIB-19, FR-FILE-11, ADR-0032, ADR-0060, ADR-0063, ADR-0064, [module data](../design/module-data.md) |
 | OQ-20 | How roles are named and versioned | Settled (2026-11-08): namespaced IDs with a version (`loom.role.filter@1`), each port and parameter required or optional. A new version only adds optional parameters, and a part fits a slot by role id. A part may fill several roles, and may map role names to its own. | FR-SDK-08, ADR-0017, [sub-patches](../design/sub-patches.md#roles) |
 | OQ-21 | What carries across a slot swap | Settled (2026-11-08): parameters by role name, clamped to the new part's range. Each part keeps its own values and data in the patch, keyed by part, restored on swap back, never converted. A swap is one undo step and fades over 10 ms, undo included. | FR-ENCAP-08, [sub-patches](../design/sub-patches.md#slots) |
 | OQ-22 | Is the scale a module or a patch setting? | Like the transport: the engine holds one tuning and one active scale per patch, read without cables. A Scale and tuning module stores up to 8 scales and switches them from a trigger. | FR-LIB-29, ADR-0033, [scale and tuning](../design/scale-and-tuning.md) |
@@ -51,7 +51,11 @@ Each open item lists the options and a current leaning. Close an item by writing
 
 - Loopers record audio and MIDI (FR-LIB-20). Recording on the audio thread must not allocate or touch the disk.
 - **Leaning:** record into memory allocated when the looper is created or resized (on the control thread), with a maximum loop length per looper. Saving loops to disk, and loading them, happens on a control thread. Long-form recording to disk is out of scope for now.
-- Decide the maximum lengths and memory budget in M3.
+- **Sizes** are those of [module data](../design/module-data.md#limits). A recording is rounded to 24 bits once, when it ends, off the audio thread. Until then the player hears it as it was recorded.
+  - Past 64 MB it is kept, saved, and warned about. No question is asked, as a performer cannot answer one.
+  - At a hard limit it stops and keeps what it has. The longest take is worked out when recording starts, from the room that is left, so the audio thread only counts frames.
+  - A render must not depend on how fast the rounding is.
+- Decide the maximum lengths in M3.
 
 ### OQ-18. How third-party modules are distributed
 
