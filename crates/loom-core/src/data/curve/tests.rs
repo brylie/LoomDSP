@@ -166,8 +166,9 @@ fn an_odd_curve_is_the_same_turned_around() {
     let many: Vec<_> = (0..64)
         .map(|n| (if n < 1 { 0.0 } else { 0.6 + n as f32 / 157.5 }, 0.1, 0.0))
         .collect();
-    let (fitted, _) = cut_curve(&many).0.fitted(&spec).unwrap();
+    let (fitted, cut) = cut_curve(&many).0.fitted(&spec).unwrap();
     assert_eq!(fitted.points().len(), 62);
+    assert_eq!(cut.points, 63 - 31, "the right half has room for 31");
     assert_eq!(fitted.fitted(&spec), None);
 }
 

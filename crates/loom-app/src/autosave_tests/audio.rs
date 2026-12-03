@@ -582,13 +582,18 @@ fn autosave_of_a_patch_that_is_too_large_is_tried_once() {
     let mut app = boot(&tmp, None, Choice::NotNow);
     add_audio(&mut app, &tmp);
     grow_too_large(&mut app);
+    // A file that comes into the folder, or goes, changes its time.
+    let audio = folder(&app).join("patch.audio");
+    fs::create_dir(&audio).unwrap();
+    let changed = || fs::metadata(&audio).unwrap().modified().unwrap();
+    let before = changed();
     let dir = keep(&mut app);
+    assert_eq!(changed(), before, "no audio was written");
     assert_eq!(
         app.alerts.status(),
         "Autosave failed: the patch is too large to save or autosave, because its file would be larger than 64 MB. Your changes are not protected against a crash."
     );
     assert!(!dir.join("patch.ron").exists());
-    assert!(!dir.join("patch.audio").exists());
     let jobs = app.run_files.recovery().unwrap().jobs();
     app.autosave(Instant::now() + recovery::RETRY * 3);
     assert_eq!(app.run_files.recovery().unwrap().jobs(), jobs, "not tried again");

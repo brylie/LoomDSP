@@ -120,3 +120,31 @@ fn too_many_modules_are_refused_first() {
         Err(PatchError::Engine(LoomError::TooManyModules(4)))
     ));
 }
+
+/// A patch that fills the engine to its last module opens: a placeholder takes
+/// a place there, and the Audio Out takes none. One more module is refused.
+#[test]
+fn a_patch_with_every_module_the_engine_holds_opens() {
+    let patch = Patch::from_ron(
+        r#"Patch(version: 1, modules: [
+            PatchModule(id: 1, kind: "future.one@1"),
+            PatchModule(id: 2, kind: "future.two@1"),
+            PatchModule(id: 3, kind: "loom.math.constant@1"),
+            PatchModule(id: 4, kind: "loom.clock.transport@1"),
+            PatchModule(id: 5, kind: "loom.io.audio-out@1"),
+        ])"#,
+    )
+    .unwrap();
+    let prepare = |most| {
+        let config = EngineConfig {
+            max_modules: most,
+            ..EngineConfig::default()
+        };
+        patch.clone().prepare(loom_modules::registry(), config, None)
+    };
+    assert_eq!(prepare(4).unwrap().parts.controller.free_module_slots(), 0);
+    assert!(matches!(
+        prepare(3),
+        Err(PatchError::Engine(LoomError::TooManyModules(3)))
+    ));
+}

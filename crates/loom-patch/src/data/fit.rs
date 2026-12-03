@@ -123,10 +123,14 @@ impl Patch {
     /// cannot be shown. What a slot has no place for, and what a module this build
     /// does not have holds, stays as it is. The ones that lost something come first.
     pub fn fit_data(&mut self, registry: &Registry) -> Vec<DataIssue> {
+        self.fit_data_within(registry, MAX_VALUES)
+    }
+
+    /// Does what [`Patch::fit_data`] does, with `room` bytes for values.
+    pub(super) fn fit_data_within(&mut self, registry: &Registry, mut room: usize) -> Vec<DataIssue> {
         if !self.has_data() {
             return Vec::new();
         }
-        let mut room = MAX_VALUES;
         let mut found: Vec<(Option<String>, DataIssue)> = Vec::new();
         self.each_data(|place, module, entry| {
             let kind = place.held.as_ref().unwrap_or(&module.kind);

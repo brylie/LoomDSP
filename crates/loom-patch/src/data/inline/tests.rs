@@ -597,3 +597,30 @@ fn each_lane_is_a_line() {
         assert!(text.lines().any(|line| line.trim() == lane), "{text}");
     }
 }
+
+/// A patch whose patterns need more than the room for values opens whole, plays
+/// each pattern, and writes each one back.
+#[test]
+fn a_patch_past_the_room_for_values_opens_whole() {
+    let text = "\"pattern\": Pattern(lanes: [Steps(on: [1]), Steps(on: [2])])";
+    let mut patch = sequence(text);
+    let mut whole = patch.clone();
+    assert!(patch.fit_data_within(&registry(), 0).is_empty(), "nothing is said");
+    whole.fit_data(&registry());
+    let entry = |patch: &Patch| match &patch.modules[0].data["pattern"] {
+        PatchData::Inline(inline) => inline.text().map(str::to_string),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(entry(&whole), None);
+    assert!(entry(&patch).is_some());
+    assert_eq!(patch, whole);
+    assert_eq!(patch.to_ron().unwrap(), whole.to_ron().unwrap());
+    let (parts, _) = load(&patch);
+    let (other, _) = load(&whole);
+    let data = |parts: &loom_core::EngineParts| {
+        let index = loom_modules::test_modules::SEQUENCE.data_index("pattern").unwrap();
+        parts.controller.graph().node(ModuleId(4)).unwrap().data(index).cloned()
+    };
+    assert_eq!(data(&parts), data(&other));
+    assert!(matches!(data(&parts), Some(SlotData::Pattern(_))));
+}
