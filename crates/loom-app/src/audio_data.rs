@@ -333,6 +333,20 @@ fn slots_where<'a>(
 }
 
 impl App {
+    /// Gives a data slot another value, in every stack copy of the module too:
+    /// they read one allocation. It is one undo step, or a part of the gesture
+    /// that is open: a drag on a curve, or a run of steps, is one step.
+    pub(crate) fn set_module_data(&mut self, module: ModuleId, index: usize, value: SlotData) -> Result<(), LoomError> {
+        let copies = self.session.hierarchy.copies_of(module);
+        let changes = std::iter::once(module)
+            .chain(copies.iter().map(|&(id, _)| id))
+            .map(|id| (id, index, value.clone()))
+            .collect();
+        let mut sent = Ok(());
+        self.edit(|app| sent = app.session.controller.set_data_all(changes));
+        sent
+    }
+
     /// Handles a message about audio in data slots.
     pub(crate) fn audio_data_message(&mut self, message: Message) {
         match message {
@@ -699,18 +713,10 @@ impl App {
                 return Ok(());
             }
         };
-        // The same module in every stack copy plays the same audio.
-        let copies = self.session.hierarchy.copies_of(chosen.module);
-        let value = SlotData::Buffer(Arc::clone(&loaded.buffer));
-        let changes = std::iter::once(chosen.module)
-            .chain(copies.iter().map(|&(id, _)| id))
-            .map(|id| (id, chosen.index, value.clone()))
-            .collect();
         let module = self.module_name(chosen.module);
         self.session.step_name = Some(format!("load audio file into {module}"));
-        let mut sent = Ok(());
-        self.edit(|app| sent = app.session.controller.set_data_all(changes));
-        sent?;
+        let value = SlotData::Buffer(Arc::clone(&loaded.buffer));
+        self.set_module_data(chosen.module, chosen.index, value)?;
         let Some(limits) = chosen.descriptor.data[chosen.index].buffer() else {
             return Ok(());
         };

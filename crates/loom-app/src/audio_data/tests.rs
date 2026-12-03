@@ -1,4 +1,5 @@
 mod clipboard;
+mod drawn;
 mod messages;
 mod rate;
 mod undo;

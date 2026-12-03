@@ -530,12 +530,17 @@ fn name(step: &Step, hierarchy: &Hierarchy) -> String {
             );
         }
     }
-    if let Some((_, Some(module))) = step.modules.values().find(|(old, new)| {
-        old.as_ref()
-            .zip(new.as_ref())
-            .is_some_and(|(old, new)| old.data != new.data)
-    }) {
-        return format!("load audio file into {}", module.descriptor.name);
+    // The first data slot that changed, in the module's own order.
+    for (old, new) in step.modules.values() {
+        if let (Some(old), Some(new)) = (old, new)
+            && let Some(index) = (0..new.data.len()).find(|&index| new.changes_data(old, index))
+        {
+            let (name, spec) = (new.descriptor.name, &new.descriptor.data[index]);
+            return match spec.buffer() {
+                Some(_) => format!("load audio file into {name}"),
+                None => format!("change {name} {}", spec.label),
+            };
+        }
     }
     let moved: Vec<&ModuleState> = step
         .modules

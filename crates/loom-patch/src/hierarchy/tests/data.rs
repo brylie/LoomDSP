@@ -4,7 +4,9 @@
 use super::*;
 use crate::flatten::COPY_STEP;
 use crate::{Mode, PartKey, PatchData};
-use loom_core::{Buffer, EngineConfig, EngineParts, Registry, SlotData, create_engine};
+use loom_core::{
+    Buffer, Curve, CurvePoint, EngineConfig, EngineParts, Pattern, Registry, SlotData, Step, create_engine,
+};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -40,11 +42,16 @@ const PATCH: &str = r#"Patch(
 
 /// An engine with the test modules too, and `PATCH` in it.
 fn load() -> (EngineParts, Hierarchy) {
+    load_text(PATCH)
+}
+
+/// An engine with the test modules too, and the patch `text` in it.
+fn load_text(text: &str) -> (EngineParts, Hierarchy) {
     let mut registry = Registry::new();
     loom_modules::register_all(&mut registry).unwrap();
     loom_modules::test_modules::register(&mut registry).unwrap();
     let mut parts = create_engine(Arc::new(registry), EngineConfig::default());
-    let patch = Patch::from_ron(PATCH).unwrap();
+    let patch = Patch::from_ron(text).unwrap();
     let mut ids = FlatIds::new();
     patch.load_with_ids(&mut parts.controller, &mut ids).unwrap();
     let graph = parts.controller.graph();
@@ -168,4 +175,106 @@ fn a_library_item_keeps_its_folder() {
     let file = node.data(0).unwrap().file().unwrap();
     assert_eq!(file.file, "Item.audio/a-2-audio.1.wav");
     assert_eq!(file.base.as_deref(), Some(Path::new("/library")));
+}
+
+/// The index of a data slot of `test.sequence`.
+fn sequence_slot(name: &str) -> usize {
+    loom_modules::test_modules::SEQUENCE.data_index(name).unwrap()
+}
+
+/// A curve and a pattern, as slot data, with their slots in `test.sequence`.
+fn drawn() -> [(usize, SlotData); 2] {
+    let points = vec![CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
+    let step = Step {
+        value: 0.25,
+        ..Step::DEFAULT
+    };
+    [
+        (
+            sequence_slot("curve"),
+            SlotData::Curve(Arc::new(Curve::new(points, []).0)),
+        ),
+        (
+            sequence_slot("pattern"),
+            SlotData::Pattern(Arc::new(Pattern::empty().with_step(0, 3, step).unwrap())),
+        ),
+    ]
+}
+
+/// Whether `module` holds exactly the allocations of `values`.
+fn holds(parts: &EngineParts, module: ModuleId, values: &[(usize, SlotData)]) -> bool {
+    let node = parts.controller.graph().node(module).unwrap();
+    values
+        .iter()
+        .all(|(slot, value)| match (node.data(*slot).unwrap(), value) {
+            (SlotData::Curve(held), SlotData::Curve(value)) => Arc::ptr_eq(held, value),
+            (SlotData::Pattern(held), SlotData::Pattern(value)) => Arc::ptr_eq(held, value),
+            _ => false,
+        })
+}
+
+/// Every copy of a stack reads the one curve and the one pattern copy 0 has,
+/// and a patch written back holds each once.
+#[test]
+fn stack_copies_share_curves_and_patterns() {
+    let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
+    let id = |hierarchy: &Hierarchy, path: &[u32]| hierarchy.ids().get(&ModulePath(path.to_vec())).unwrap();
+    let first = id(&hierarchy, &[7, 2]);
+    let values = drawn();
+    for (slot, value) in &values {
+        parts.controller.set_data(first, *slot, value.clone()).unwrap();
+    }
+    commit(&mut parts, &mut hierarchy);
+    hierarchy.set_copies(ModuleId(7), 4).unwrap();
+    commit(&mut parts, &mut hierarchy);
+    for copy in 1..4 {
+        assert!(holds(&parts, id(&hierarchy, &[7, COPY_STEP + copy, 2]), &values));
+    }
+    let patch = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
+    let text = patch.to_ron().unwrap();
+    assert_eq!(
+        (text.matches("Curve(").count(), text.matches("Pattern(").count()),
+        (1, 1),
+        "{text}"
+    );
+}
+
+/// A part keeps its curve and its pattern while its slot plays another part,
+/// also through a file, and plays them again when it comes back.
+#[test]
+fn a_swap_and_back_keeps_curves_and_patterns() {
+    let (mut parts, mut hierarchy) = load_text(&PATCH.replace("test.data@1", "test.sequence@1"));
+    let layout = |_: u32| Layout::default();
+    let slot = ModuleId(9);
+    let values = drawn();
+    let part = hierarchy.part_of_slot(slot).unwrap();
+    for (index, value) in &values {
+        parts.controller.set_data(part, *index, value.clone()).unwrap();
+    }
+    commit(&mut parts, &mut hierarchy);
+    hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "loom.osc.sine@1")
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    hierarchy.finish_all_fades(&mut parts.controller);
+    commit(&mut parts, &mut hierarchy);
+    let saved = hierarchy.unflatten(parts.controller.graph(), |_| Layout::default());
+    let saved = saved.to_ron().unwrap();
+
+    let back = hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "test.sequence@1")
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    assert!(holds(&parts, back.part, &values));
+
+    // From the file, the same values.
+    let (mut parts, mut hierarchy) = load_text(&saved);
+    let back = hierarchy
+        .swap_to_module(&mut parts.controller, &layout, slot, "test.sequence@1")
+        .unwrap();
+    commit(&mut parts, &mut hierarchy);
+    let node = parts.controller.graph().node(back.part).unwrap();
+    for (index, value) in &values {
+        assert_eq!(node.data(*index), Some(value));
+    }
 }
