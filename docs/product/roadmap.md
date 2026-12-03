@@ -25,7 +25,7 @@ Why this order:
 5. **Scope is kept tight on purpose.** Generative live performance and plugin export pull in different directions: plugins bring host integration, parameter automation, many formats, and per-platform builds and signing. Doing both at once risks doing neither well. So plugin and standalone export, and the web target, come later ("Later"). They are first class and will ship (Brylie's decision, 2026-11-19; [UI design goal 3](../design/ui-layer.md#design-goals)): after M3 the roadmap sets when, not whether.
 6. The engine core stays portable and WASM-compatible (NFR-PORT-01, NFR-PORT-02), and ADR-0004 records how export would work, so the option stays open at low cost.
 
-**Module types per phase.** The [module catalogue](module-catalogue.md) gives every planned module type a stable ID (such as `MT-FILTER-02`) and a phase. Each phase below builds the catalogue entries marked with that phase. A type's phase follows the use case it unblocks: the subtractive synth in M1, sub-patches and polyphony in M2, and panels, live play, self-arranging sets, and the rest of the catalogue in M3. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
+**Module types per phase.** The [module catalogue](module-catalogue.md) gives every planned module type a stable ID (such as `MT-FILTER-02`) and a phase. Each phase below builds the catalogue entries marked with that phase, except ideas: an idea is built only once its design is settled and it is Planned. A type's phase follows the use case it unblocks: the subtractive synth in M1, sub-patches and polyphony in M2, and panels, live play, self-arranging sets, and the rest of the catalogue in M3. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 
 ---
 
@@ -177,7 +177,7 @@ Scope:
   - The types that were M3 already ([#989](https://github.com/brylie/LoomDSP/issues/989) to [#1004](https://github.com/brylie/LoomDSP/issues/1004), [#1026](https://github.com/brylie/LoomDSP/issues/1026), and others with issues of their own).
   - Library breadth, spectral modules, and OSC (FR-LIB-10, FR-LIB-12 to 15, FR-MIDI-05, [#1005](https://github.com/brylie/LoomDSP/issues/1005) to [#1016](https://github.com/brylie/LoomDSP/issues/1016), and [#520](https://github.com/brylie/LoomDSP/issues/520)).
   - The missing parts of modules that are built in part ([#1027](https://github.com/brylie/LoomDSP/issues/1027)).
-  - Ideas: named and described, but not designed ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)).
+  - Ideas: named and described, but not designed, and nothing is promised ([#1017](https://github.com/brylie/LoomDSP/issues/1017) to [#1025](https://github.com/brylie/LoomDSP/issues/1025)).
 
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.

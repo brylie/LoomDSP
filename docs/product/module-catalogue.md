@@ -327,7 +327,7 @@ Notes travel as per-voice signals ([ADR-0038](../adr/0038-notes-travel-as-per-vo
 | MT-ARR-07 | Conductor (abstraction) | A list of sections with lengths in bars. Each section switches sequencer patterns and recalls scenes. | | M3 | New | Planned |
 | MT-ARR-08 | Canon looper (abstraction) | Plays several copies of a live loop, each delayed or at a different speed. | | M3 | New | Planned |
 | MT-STATE-01 | Scene | Stores the state of chosen modules and recalls it on a trigger, with an optional morph time. | | M3 | FR-LIB-23 | Planned |
-| MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-PERF-03 | Planned |
+| MT-STATE-02 | Scene morph | Places stored scenes on a line or a 2D surface and blends them by position. | | M3 | FR-PERF-03 (scenes; presets are M4) | Planned |
 | MT-MULTI-01 | Split processors (abstraction) | A family of four built-in patches. Each splits a sound, has an effect slot on each part, and adds the parts again. The splits are by frequency, left and right, mid and side, and quiet and loud. Proposed: a fifth split, attack and sustain, which waits for MT-SPEC-03. | | M3 | FR-ENCAP-08 | Planned |
 
 ## Physical systems
