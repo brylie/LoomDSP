@@ -1559,7 +1559,7 @@ fn a_cut_does_not_move_with_the_zoom() {
     let style = loom_style::DARK;
     let half = style.faces.curve.width * 0.5 / crate::face::FaceLayout::new(rect, &face).plot.height;
     let curve = crate::face::FaceCurve {
-        points: vec![
+        points: crate::face::FaceCurve::even(&[
             0.5,
             1.0 + half * 0.9,
             1.0 + half * 1.1,
@@ -1567,7 +1567,7 @@ fn a_cut_does_not_move_with_the_zoom() {
             -half * 0.9,
             -half * 1.1,
             0.5,
-        ],
+        ]),
         ..crate::face::FaceCurve::default()
     };
     let mut values = PanelValues::new();

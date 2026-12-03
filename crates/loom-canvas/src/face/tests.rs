@@ -293,7 +293,7 @@ fn flat(output: usize, height: f32) -> FaceCurve {
     FaceCurve {
         name: format!("Output {output}"),
         output,
-        points: vec![height; 97],
+        points: FaceCurve::even(&[height; 97]),
     }
 }
 
@@ -418,7 +418,7 @@ const HALF_A_STROKE: f32 = 0.01;
 fn drawn_heights(points: &[f32]) -> Vec<[(f32, f32); 2]> {
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
     let curve = FaceCurve {
-        points: points.to_vec(),
+        points: FaceCurve::even(points),
         ..FaceCurve::default()
     };
     let last = (points.len() - 1) as f32;
@@ -518,7 +518,7 @@ fn half_a_stroke_is_the_lines_own() {
         for (by, drawn) in [(half * 0.99, true), (half * 1.01, false)] {
             for y in [1.0 + by, -by] {
                 let curve = FaceCurve {
-                    points: vec![y, y],
+                    points: FaceCurve::even(&[y, y]),
                     ..FaceCurve::default()
                 };
                 let pieces = curve_pieces(&layout, &curve, width, &DARK);
@@ -535,7 +535,7 @@ fn half_a_stroke_is_the_lines_own() {
 fn a_dash_pattern_counts_the_width_of_a_part_outside() {
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
     let curve = FaceCurve {
-        points: vec![0.5, 1.5, 0.5],
+        points: FaceCurve::even(&[0.5, 1.5, 0.5]),
         ..FaceCurve::default()
     };
     let pieces: Vec<_> = curve_points(&layout, &curve, HALF_A_STROKE).collect();
@@ -673,7 +673,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         curves: vec![FaceCurve {
             name: "Lowpass".into(),
             output: 0,
-            points: vec![0.8, 0.8, 0.5, 0.2],
+            points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -768,7 +768,7 @@ fn no_part_of_a_face_is_white() {
         curves: vec![FaceCurve {
             name: "Lowpass".into(),
             output: 0,
-            points: vec![0.8, 0.8, 0.5, 0.2],
+            points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
         }],
         handles: vec![HandlePlace {
             x: 0.5,

@@ -1183,7 +1183,7 @@ fn the_eq_curve_uses_the_engines_sample_rate() {
     // At 20 kHz, the right edge of the curve, the bell measures 1.6 dB at
     // 44.1 kHz and 8.7 dB at 96 kHz. The curve spans 48 dB.
     let last = low.len() - 1;
-    let difference = (high[last] - low[last]) * 48.0;
+    let difference = (high[last][1] - low[last][1]) * 48.0;
     assert!((difference - 7.1).abs() < 0.5, "{difference} dB apart at 20 kHz");
 }
 

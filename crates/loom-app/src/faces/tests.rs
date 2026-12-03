@@ -92,7 +92,7 @@ fn a_handle_sits_at_its_frequency_on_the_axis() {
     let node = controller.graph().node(one_pole).unwrap();
     let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
     assert_eq!(value.handles[0].x, 0.0, "1 Hz sits at the axis's left end");
-    let on_curve = value.curves[0].points[0];
+    let on_curve = value.curves[0].points[0][1];
     assert!((value.handles[0].y - on_curve).abs() < 1e-3, "on the curve");
 }
 
@@ -108,22 +108,26 @@ fn a_response_past_the_axis_keeps_its_height() {
         let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
         let points = &value.curves[0].points;
         if id == "loom.filter.svf" {
-            assert!(points.iter().any(|y| *y > 1.0), "its peak is over the top");
+            assert!(points.iter().any(|p| p[1] > 1.0), "its peak is over the top");
         }
-        assert!(points.iter().any(|y| *y < 0.0), "{id}: its slope goes under the floor");
-        assert!(points.iter().all(|y| (-1.0..=2.0).contains(y)), "{id}: {points:?}");
+        assert!(
+            points.iter().any(|p| p[1] < 0.0),
+            "{id}: its slope goes under the floor"
+        );
+        assert!(points.iter().all(|p| (-1.0..=2.0).contains(&p[1])), "{id}: {points:?}");
         assert!(value.handles.iter().all(|h| (0.0..=1.0).contains(&h.y)), "{id}");
     }
-    assert_eq!(height_at(&[-1.0, -1.0], 0.5), 0.0);
-    assert_eq!(height_at(&[0.5, 2.0], 1.0), 1.0);
-    assert_eq!(height_at(&[2.0], 0.0), 1.0);
+    assert_eq!(height_at(&[[0.0, -1.0], [1.0, -1.0]], 0.5), 0.0);
+    assert_eq!(height_at(&[[0.0, 0.5], [1.0, 2.0]], 1.0), 1.0);
+    assert_eq!(height_at(&[[0.0, 2.0]], 0.0), 1.0);
+    assert_eq!(height_at(&[[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]], 0.25), 0.5);
     // Every response of a filter at the end of the axis is finite too.
     let (mut controller, svf) = one("loom.filter.svf");
     controller.set_param_named(svf, "cutoff", 20_000.0).unwrap();
     let node = controller.graph().node(svf).unwrap();
     let all = value(node.descriptor, face_of(node), node, 48_000.0, &|_| true);
     for curve in &all.curves {
-        assert!(curve.points.iter().all(|y| y.is_finite()), "{}", curve.name);
+        assert!(curve.points.iter().flatten().all(|y| y.is_finite()), "{}", curve.name);
     }
 }
 
@@ -161,11 +165,12 @@ fn a_shelf_at_the_top_of_the_axis_is_one_line() {
         ("high_gain", 24.0),
         ("high_freq", 1_000.0),
     ]);
-    let top = |value: &FaceValue| value.curves[0].points.iter().copied().fold(f32::MIN, f32::max);
+    let heights = |value: &FaceValue| value.curves[0].points.iter().map(|p| p[1]).collect::<Vec<_>>();
+    let top = |value: &FaceValue| heights(value).into_iter().fold(f32::MIN, f32::max);
     assert!(top(&alone) <= 1.0, "{}", top(&alone));
     for (value, over) in [(alone, false), (lifted, true)] {
         // The shelf's end, right of the mid band's peak.
-        let shelf = &value.curves[0].points[80..];
+        let shelf = &heights(&value)[80..];
         assert!(
             shelf.iter().all(|y| *y > 0.97 && *y - 1.0 < half_a_stroke()),
             "{shelf:?}"
@@ -186,11 +191,8 @@ fn a_handle_whose_line_is_cut_still_gives_its_value() {
         ("high_freq", 1_000.0),
     ]);
     let mid = value.handles[2];
-    let under = mid.x * (CURVE_POINTS - 1) as f32;
-    for at in [under.floor(), under.ceil()] {
-        let y = value.curves[0].points[at as usize];
-        assert!(y > 1.0 + 2.0 * half_a_stroke(), "the line is cut under the handle: {y}");
-    }
+    let under = value.curves[0].points.iter().find(|p| p[0] == mid.x).unwrap()[1];
+    assert!(under > 1.0 + 2.0 * half_a_stroke(), "the line is cut there: {under}");
     assert!((0.0..=1.0).contains(&mid.y), "{mid:?}");
     for (label, words) in [("Mid freq", "1.0 kHz"), ("Mid gain", "+24.0 dB")] {
         let readout = value.readouts.iter().find(|(of, _)| of == label);
@@ -198,6 +200,47 @@ fn a_handle_whose_line_is_cut_still_gives_its_value() {
         let spoken = format!("{} {words}", label.to_lowercase());
         assert!(value.line.contains(&spoken), "{spoken}: {}", value.line);
     }
+}
+
+/// A curve has a point at each shown handle, so a peak much narrower than
+/// the even points' spacing reaches its handle, wherever it is
+/// (module-faces.md, The curve's points).
+#[test]
+fn a_narrow_peak_reaches_its_handle() {
+    for freq in [100.0, 1_000.0, 1_017.0, 9_876.0] {
+        for gain in [24.0, -24.0] {
+            let value = eq(&[("mid_freq", freq), ("mid_gain", gain), ("mid_q", 10.0)]);
+            let mid = value.handles[2];
+            let points = &value.curves[0].points;
+            let peak = points.iter().find(|p| p[0] == mid.x).expect("a point there");
+            assert!(
+                (peak[1] - mid.y).abs() < 0.01,
+                "{freq} Hz, {gain} dB: {peak:?}, {mid:?}"
+            );
+            assert!(points.windows(2).all(|pair| pair[0][0] < pair[1][0]), "left to right");
+            assert!((points[0][0], points[points.len() - 1][0]) == (0.0, 1.0));
+        }
+    }
+}
+
+/// A handle that does not show adds no point: Crossover's High split, with
+/// two bands.
+#[test]
+fn a_hidden_handle_adds_no_point() {
+    let (mut controller, crossover) = one("loom.filter.crossover");
+    let count = |controller: &Controller| {
+        let node = controller.graph().node(crossover).unwrap();
+        let value = value(node.descriptor, face_of(node), node, 48_000.0, &|_| false);
+        value.curves[0].points.len()
+    };
+    // Off the even points, which have no second point at their places.
+    for (split, hz) in [("low_split", 230.0), ("high_split", 2_300.0)] {
+        controller.set_param_named(crossover, split, hz).unwrap();
+    }
+    controller.set_param_named(crossover, "bands", 1.0).unwrap();
+    let three = count(&controller);
+    controller.set_param_named(crossover, "bands", 0.0).unwrap();
+    assert_eq!(count(&controller), three - 1);
 }
 
 /// Crossover draws every band its mode has, and with two bands no mid band

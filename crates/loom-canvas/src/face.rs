@@ -193,9 +193,20 @@ pub struct FaceCurve {
     pub name: String,
     /// The output it is the response of, by index.
     pub output: usize,
-    /// Its height at evenly spaced places across the axis, from 0 at the
-    /// bottom to 1 at the top, and past them where the response is.
-    pub points: Vec<f32>,
+    /// Its points, left to right: each one's place across the axis, from 0
+    /// to 1, and its height, from 0 at the bottom to 1 at the top, and past
+    /// them where the response is.
+    pub points: Vec<[f32; 2]>,
+}
+
+#[cfg(test)]
+impl FaceCurve {
+    /// Points at `heights`, evenly spaced across the axis.
+    pub(crate) fn even(heights: &[f32]) -> Vec<[f32; 2]> {
+        let last = heights.len().saturating_sub(1).max(1) as f32;
+        let places = heights.iter().enumerate();
+        places.map(|(i, &height)| [i as f32 / last, height]).collect()
+    }
 }
 
 /// A handle's place on the face's axes, from 0 to 1 each way, and whether
@@ -718,11 +729,10 @@ fn curve_points<'a>(
     curve: &'a FaceCurve,
     touches: f32,
 ) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
-    let last = curve.points.len().saturating_sub(1).max(1) as f32;
-    curve.points.windows(2).enumerate().flat_map(move |(i, pair)| {
-        let (y0, y1) = (pair[0], pair[1]);
+    curve.points.windows(2).flat_map(move |pair| {
+        let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
         let height = move |t: f32| y0 + (y1 - y0) * t;
-        let at = move |t: f32| layout.at((i as f32 + t) / last, height(t));
+        let at = move |t: f32| layout.at(x0 + (x1 - x0) * t, height(t));
         let drawn = move |from: f32, to: f32| {
             let near = |y: f32| (-touches..=1.0 + touches).contains(&y);
             let middle = height((from + to) * 0.5);

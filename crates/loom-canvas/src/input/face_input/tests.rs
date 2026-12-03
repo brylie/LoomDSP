@@ -635,7 +635,7 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
     let curve = |output: usize| crate::face::FaceCurve {
         name: String::new(),
         output,
-        points: vec![0.5; 9],
+        points: crate::face::FaceCurve::even(&[0.5; 9]),
     };
     values.set(
         1,
@@ -696,7 +696,7 @@ fn the_handle_stays_over_a_thicker_curve() {
                 curves: vec![crate::face::FaceCurve {
                     name: String::new(),
                     output: 0,
-                    points: vec![0.5; 9],
+                    points: crate::face::FaceCurve::even(&[0.5; 9]),
                 }],
                 handles: vec![MIDDLE],
                 ..FaceValue::default()
