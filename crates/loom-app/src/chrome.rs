@@ -93,16 +93,22 @@ impl App {
     /// panel the focus is the panel's, and the runtime gives it back when
     /// the panel closes. A focus effect of the update's own comes first, as
     /// does one that waits for a layout (a question's first answer, before
-    /// it is laid out), and the next update looks again.
+    /// it is laid out), or Tab's step from a menu that closes, which goes on
+    /// from the stop the menu opened over, and the next update looks again.
     pub(crate) fn canvas_takes_focus(
         &self,
         effects: loom_ui::Effects<Message>,
         cx: &loom_ui::Context<'_, Message>,
     ) -> loom_ui::Effects<Message> {
         use crate::input_owner::InputOwner;
-        let moves = effects
-            .iter()
-            .any(|effect| matches!(effect, loom_ui::Effect::Focus { .. } | loom_ui::Effect::FocusAsInput(_)));
+        let moves = effects.iter().any(|effect| {
+            matches!(
+                effect,
+                loom_ui::Effect::Focus { .. }
+                    | loom_ui::Effect::FocusAsInput(_)
+                    | loom_ui::Effect::AfterDraw(Message::FocusStep { .. })
+            )
+        });
         if moves || cx.focus_waits() || !matches!(self.input_owner(), InputOwner::Canvas) {
             return effects;
         }
@@ -110,6 +116,25 @@ impl App {
             (true, None) => effects.and(loom_ui::Effects::focus_as_input(crate::canvas::canvas_id())),
             (false, Some(_)) if self.canvas_has_focus() => effects.and(loom_ui::Effects::unfocus()),
             _ => effects,
+        }
+    }
+
+    /// Tab from a menu, which closed and gave the keys back to what opened
+    /// it: on from there, as Tab on it goes (section 6, rule 8). The toolbar
+    /// is one stop; from anything else it is the runtime's next stop.
+    pub(crate) fn step_from_menu(&mut self, back: bool) {
+        use loom_ui::{Effects, TabStep};
+        let from = (self.focus.clone()).filter(|id| self.toolbar_stops().contains(id));
+        let Some(from) = from else {
+            return self.effect(Effects::focus_step(back));
+        };
+        match self.tab_from(&from, None, back) {
+            TabStep::To(stop) => self.effect(Effects::focus(stop)),
+            TabStep::Leave => self.effect(Effects::unfocus()),
+            TabStep::Send(message) => {
+                self.effect(Effects::unfocus());
+                self.post(message);
+            }
         }
     }
 

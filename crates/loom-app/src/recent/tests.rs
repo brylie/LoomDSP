@@ -645,6 +645,41 @@ fn from_the_keyboard_the_list_starts_on_its_first_item_and_tab_leaves_it() {
     );
 }
 
+/// Tab and Shift+Tab from the list go where they go from the Recent button,
+/// with a tile selected and with none: the toolbar is one stop, and the
+/// canvas, which holds the keys for a selected tile when nothing else does,
+/// takes none while the list closes (ui-layer.md, section 6, rules 3 and 8).
+#[test]
+fn tab_from_the_list_goes_as_from_its_button() {
+    let dir = TempDir::new("recent-tab-as-button");
+    let files = patches(&dir.0, 1);
+    let mut ui = Ui::with_app(app());
+    assert!(ui.app_mut().open_path(&files[0]));
+    let tile = ui.app().session.scene.reading_order().last().expect("a tile").id;
+    let button = crate::toolbar::toolbar_id().with("recent");
+    for selected in [vec![], vec![tile]] {
+        for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+            let lands = [false, true].map(|menu| {
+                ui.send(AppMessage::Canvas(loom_canvas::CanvasEvent::Select(selected.clone())));
+                ui.redraw();
+                ui.a11y_action(&button, accesskit::Action::Focus);
+                ui.redraw();
+                if menu {
+                    ui.tap(Key::Enter, Modifiers::NONE);
+                    ui.redraw();
+                    assert!(ui.app().ui_snapshot().recent.is_some(), "the list is open");
+                }
+                ui.tap(Key::Tab, modifiers);
+                ui.redraw();
+                ui.redraw();
+                assert_eq!(ui.app().ui_snapshot().recent, None, "Tab closed it");
+                (ui.runtime().focused().cloned(), ui.app().session.selection.clone())
+            });
+            assert_eq!(lands[0], lands[1], "{selected:?} {modifiers:?}");
+        }
+    }
+}
+
 /// In a window too short for the list, the menu is cut to the window and
 /// its rows scroll (ui-layer.md, section 5, rule 13): End focuses the last
 /// row and brings it inside the window, and the wheel scrolls the list.

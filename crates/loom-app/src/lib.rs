@@ -2215,7 +2215,7 @@ impl App {
                     self.effect(loom_ui::Effects::after_draw(Message::FocusStep { back }));
                 }
             }
-            Message::FocusStep { back } => self.effect(loom_ui::Effects::focus_step(back)),
+            Message::FocusStep { back } => self.step_from_menu(back),
             Message::FocusCanvasPart(id) => self.focus_canvas_part(&id),
             Message::InputKind { key } => {
                 self.focus_by_key = key;
