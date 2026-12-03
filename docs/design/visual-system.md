@@ -467,7 +467,7 @@ So a focused row keeps 18 px clear inside its ring, 26 less 2 × (2 + 2), and 12
 - **Selection is the element's own edge,** drawn 2 px wide in selection white: a selected tile's edge turns white, and a selected cable is outlined in white along its length.
 - **Focus is a 2 px ring in focus blue, with a 2 px gap outside the element's edge.** When the element is also selected, the ring sits outside the white edge. A tile shows it in M2.5. A cable takes no keyboard focus in M2.5, so its ring is specified here for when cables become focus stops, which is outside M2.5.
 - **Focus is always the outermost mark of what it marks,** and never draws over a neighbour (designer, 2026-11-30, F1). Nothing of that element is drawn outside its focus ring. Where the element touches its neighbours, as a port row does, the ring goes inside the element's bounds ([Jacks](#jacks)).
-- **An item of a panel in Edit** ([panels](panels.md#edit); Agreed, not built yet) has three marks that differ in shape. Every item on screen has a dashed outline, 1 px in `control_edge`, with its dashes fixed and at most 12 on a side, longer as the side grows. A frame keeps its border, and its dashes are 2 px outside it. *Why a limit:* the overlay is built for every frame drawn, and a panel can have 256 frames. A selected item has the 2 px edge in selection white and a filled 6 px square on each corner. The focused item has the focus ring, outside the squares. The meter that a highlighted menu item names has the marks of a selected item. All are drawn from the overlay buffer, so a selection rebuilds no tile. Their widths are screen pixels at every zoom, and their tokens are in `canvas.panel_edit`. The floors check each at 3:1 on the panel's fill and on a frame's. The ring and the selected edge are not checked against each other: they differ by place, with the gap between them, as above.
+- **An item of a panel in Edit** ([panels](panels.md#edit)) has three marks that differ in shape. Every item on screen has a dashed outline, 1.5 px in `control_edge`, with its dashes fixed and at most 12 on a side, longer as the side grows. A frame keeps its border, and its dashes are 2 px outside it. *Why a limit:* the overlay is built for every frame drawn, and a panel can have 256 frames. A selected item has the 2 px edge in selection white and a filled 6 px square on each corner. The focused item has the focus ring, outside the squares. The meter that a highlighted menu item names has the marks of a selected item. All are drawn from the overlay buffer, so a selection rebuilds no tile. Their widths are screen pixels at every zoom, and their tokens are in `canvas.panel_edit`. The floors check each at 3:1 on the panel's fill and on a frame's. The ring and the selected edge are not checked against each other: they differ by place, with the gap between them, as above.
 
 *Why:* the selection white and the focus blue are only 2.06:1 apart, so they must differ by place as well as by colour. A player who sees neither colour well still tells them apart: the edge is on the element, and the ring is outside it.
 
@@ -854,7 +854,8 @@ The contrast and colour-difference tests read the tokens the export reads, throu
 - one tile at each level-of-detail step;
 - the jack states: each signal type hollow and filled, with and without the activity ring, on a hovered row and on a focused row;
 - selection and focus, alone and together, on a tile, and a selected cable (a cable takes no keyboard focus in M2.5, [Selection and focus](#selection-and-focus));
-- the open [Panel pane](panels.md#the-panel-pane), with a focused knob whose value is past its range;
+- the open [Panel pane](panels.md#the-panel-pane), with a focused knob whose value is past its range, and with the meter that a highlighted item of More names;
+- a panel that is [arranged](panels.md#edit): with nothing selected, with an item that is selected and focused at once, with several selected, with the Arrange menu and its items that are off, and with the inspector of an item;
 - a patch of three tiles with cables and a modulation assignment;
 - the inspector for a selected module.
 
@@ -888,14 +889,16 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
 
 **The gallery** is `crates/loom-app/src/gallery_tests.rs`, with one reference per view in `crates/loom-app/gallery/`. `LOOM_UPDATE_GALLERY=1 cargo test -p loom-app gallery_tests` writes them.
 
-- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`, `gallery-panel.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
-- **The views**, 24 of them:
+- **How a view is built.** It opens one of the gallery's patches (`examples/dev/gallery-faces.ron`, `gallery-jacks.ron`, `gallery-three.ron`, `gallery-panel.ron`, `gallery-edit.ron`) or the test widgets patch. It lays out with the recording painter's fixed text measure (`Ui::with_fixed_text`), points the canvas with a level's camera, and runs the engine a fixed number of frames, feeding its readings to the app straight from the monitor at the harness's own time. It then records every layer's paint list and the canvas frame (`CanvasFrame::record`, built by `CanvasInput::drawing` with no GPU).
+- **The views**, 34 of them:
   - `widgets`;
   - `buttons` (each role normal and turned off), `buttons-focus`, and each role hovered and pressed;
-  - `faces` (a response curve, two number lines, three rings) and `faces-reduced`;
+  - `faces` (a response curve, two number lines, three rings), `faces-reduced`, and `faces-focus`;
   - `detail-full`, `detail-reduced`, and `detail-jacks`;
   - `jacks`, `jacks-hover`, and `jacks-focus`;
-  - `three-tiles`, `selection`, `selection-focus`, `cable`, and `inspector`.
+  - `three-tiles`, `selection`, `selection-focus`, `cable`, `live-shape`, `inspector`, and `inspector-focus`;
+  - `panel` and `panel-meter`, the pane in Play;
+  - `panel-edit`, `panel-edit-focus`, `panel-edit-several`, `panel-edit-arrange`, and `panel-edit-label`, the pane in Edit.
 
   A test checks the list against everything this section asks for.
 - **A selected cable.** The app selects no cable yet: the canvas draws a selected cable's look when its model names one, and the `cable` view names one there.
