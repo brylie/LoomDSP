@@ -6,14 +6,18 @@ use std::fmt;
 /// (`docs/design/module-data.md`, In the patch file).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Cut {
+    /// Curves with fewer than two points, which become the slot's default.
+    pub short: usize,
     /// Curve points left out.
     pub points: usize,
     /// Curve markers left out.
     pub markers: usize,
     /// Pattern lanes left out.
     pub lanes: usize,
-    /// Pattern steps left out, whole or in part.
+    /// Pattern steps left out.
     pub steps: usize,
+    /// Pattern steps that are there, and lost a part.
+    pub changed: usize,
     /// Notes left out.
     pub notes: usize,
     /// Numbers moved into their range, and points moved to where the slot
@@ -45,10 +49,12 @@ impl std::ops::Add for Cut {
 
     fn add(self, other: Self) -> Self {
         Self {
+            short: self.short + other.short,
             points: self.points + other.points,
             markers: self.markers + other.markers,
             lanes: self.lanes + other.lanes,
             steps: self.steps + other.steps,
+            changed: self.changed + other.changed,
             notes: self.notes + other.notes,
             limited: self.limited + other.limited,
         }
@@ -59,10 +65,12 @@ impl std::ops::Add for Cut {
 impl fmt::Display for Cut {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let parts = [
+            (self.short, "curve", "too short"),
             (self.points, "point", "left out"),
             (self.markers, "marker", "left out"),
             (self.lanes, "lane", "left out"),
             (self.steps, "step", "left out"),
+            (self.changed, "step", "changed"),
             (self.notes, "note", "left out"),
             (self.limited, "value", "limited"),
         ];

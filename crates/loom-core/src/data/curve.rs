@@ -43,6 +43,8 @@ pub struct Curve {
     points: Vec<CurvePoint>,
     /// Marker names with their points' numbers, in the names' order.
     markers: Vec<(String, usize)>,
+    /// It was made from fewer than two points.
+    short: bool,
 }
 
 impl Curve {
@@ -54,21 +56,26 @@ impl Curve {
         Self {
             points: Vec::new(),
             markers: Vec::new(),
+            short: false,
         }
     }
 
-    /// The curve through `points`, cut to fit, with what that changed. Control
-    /// thread only, as it allocates.
+    /// The curve through `points`, cut to fit, with what that changed. Fewer
+    /// than two points make no curve ([`Curve::is_short`]), which the slot counts.
+    /// Control thread only, as it allocates.
     pub fn new(mut points: Vec<CurvePoint>, markers: impl IntoIterator<Item = (String, usize)>) -> (Self, Cut) {
         let mut cut = Cut::default();
         let count = points.len();
+        if count < 2 {
+            let short = Self {
+                short: true,
+                ..Self::straight()
+            };
+            return (short, cut);
+        }
         if count > Self::MAX_POINTS {
             cut.points = count - Self::MAX_POINTS;
             points.drain(Self::MAX_POINTS - 1..count - 1);
-        }
-        if count < 2 {
-            cut.points = count;
-            points = STRAIGHT.to_vec();
         }
         let last = points.len() - 1;
         let mut left = 0.0;
@@ -92,7 +99,7 @@ impl Curve {
         let mut kept = Vec::new();
         for (name, index) in markers {
             match index {
-                _ if count < 2 || index >= count => cut.markers += 1,
+                _ if index >= count => cut.markers += 1,
                 _ if index == count - 1 => kept.push((name, last)),
                 _ if index < last => kept.push((name, index)),
                 _ => cut.markers += 1,
@@ -106,7 +113,11 @@ impl Curve {
     /// The curve of `points` that are known to fit.
     fn of(points: Vec<CurvePoint>, markers: Vec<(String, usize)>) -> Self {
         let points = if points == STRAIGHT { Vec::new() } else { points };
-        Self { points, markers }
+        Self {
+            points,
+            markers,
+            short: false,
+        }
     }
 
     /// The points, from left to right.
@@ -130,6 +141,12 @@ impl Curve {
         &self.markers
     }
 
+    /// True when the curve was made from fewer than two points. A slot puts its
+    /// own default in its place.
+    pub fn is_short(&self) -> bool {
+        self.short
+    }
+
     /// This curve as a slot with `spec` needs it, with what that changed, or
     /// `None` when it fits as it is.
     pub(crate) fn fitted(&self, spec: &CurveSpec) -> Option<(Self, Cut)> {
@@ -139,45 +156,86 @@ impl Curve {
         if spec.wrap {
             points[last].y = if spec.odd { 0.5 } else { points[0].y };
         }
-        if spec.odd {
-            points = turned_around(&points);
+        let mut places: Vec<_> = (0..points.len()).map(Some).collect();
+        if spec.odd && !is_odd(&points) {
+            (points, places) = turned_around(&points);
         }
         if points != self.points() {
-            let paired = points.iter().zip(self.points());
-            cut.limited = paired.filter(|(new, old)| new != old).count().max(1);
-            cut.points = self.points().len().saturating_sub(points.len());
+            let moved = |(old, place): (&CurvePoint, &Option<usize>)| place.is_some_and(|place| points[place] != *old);
+            cut.points = places.iter().filter(|place| place.is_none()).count();
+            cut.limited = self.points().iter().zip(&places).filter(|pair| moved(*pair)).count();
+            if cut.is_nothing() {
+                // Only points that were not there before.
+                cut.limited = 1;
+            }
         }
-        let mut markers = self.markers.clone();
-        markers.retain(|(name, point)| spec.markers.contains(&name.as_str()) && *point < points.len());
-        cut.markers = self.markers.len() - markers.len();
+        let mut markers = Vec::new();
+        for (name, point) in &self.markers {
+            match places[*point] {
+                Some(place) if spec.markers.contains(&name.as_str()) => markers.push((name.clone(), place)),
+                _ => cut.markers += 1,
+            }
+        }
         (!cut.is_nothing()).then(|| (Self::of(points, markers), cut))
     }
 }
 
-/// The right half of `points`, with the same upside down to its left.
-fn turned_around(points: &[CurvePoint]) -> Vec<CurvePoint> {
-    /// Most points in one half, so both and the centre are at most 64.
-    const HALF: usize = (Curve::MAX_POINTS - 1) / 2;
-    let centre = points.iter().find(|point| point.x == 0.5);
-    let mut right: Vec<CurvePoint> = points.iter().copied().filter(|point| point.x > 0.5).collect();
+/// Whether two numbers are the same but for how they were rounded.
+fn same(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1.0e-6
+}
+
+/// Whether `points` are the same turned around their centre.
+fn is_odd(points: &[CurvePoint]) -> bool {
+    let last = points.len() - 1;
+    points.iter().enumerate().all(|(index, point)| {
+        let twin = points[last - index].turned();
+        let bend = if index == last {
+            true
+        } else if last - index - 1 == index {
+            // The segment across the centre is its own twin. One that goes
+            // straight up has no room for a bend.
+            point.bend == 0.0 || point.x == points[index + 1].x
+        } else {
+            same(point.bend, -points[last - index - 1].bend)
+        };
+        same(point.x, twin.x) && same(point.y, twin.y) && bend
+    })
+}
+
+/// The right half of `points`, with the same upside down to its left, and where
+/// each old point is now.
+fn turned_around(points: &[CurvePoint]) -> (Vec<CurvePoint>, Vec<Option<usize>>) {
+    /// Most points in one half, so that both and two in the centre are 64.
+    const HALF: usize = (Curve::MAX_POINTS - 2) / 2;
+    // The last point in the centre is where the right half starts.
+    let centre = points.iter().rposition(|point| point.x == 0.5);
+    let jumps = points.iter().filter(|point| point.x == 0.5).count() > 1;
+    let mut right: Vec<usize> = (0..points.len()).filter(|&index| points[index].x > 0.5).collect();
     if right.len() > HALF {
         right.drain(HALF - 1..right.len() - 1);
     }
-    let mut all: Vec<CurvePoint> = right.iter().rev().map(|point| point.turned()).collect();
+    let mut all: Vec<CurvePoint> = right.iter().rev().map(|&index| points[index].turned()).collect();
+    let mut places = vec![None; points.len()];
     // The segment from the last point of the left half is the centre's, or, with
     // no point there, the one that crosses the centre, which can only be straight.
     if let Some(centre) = centre {
-        all.push(CurvePoint {
-            x: 0.5,
-            y: 0.5,
-            bend: centre.bend,
-        });
+        let mut point = points[centre];
+        if jumps {
+            all.push(point.turned());
+        } else {
+            point.y = 0.5;
+        }
+        places[centre] = Some(all.len());
+        all.push(point);
     }
-    let left = right.len();
-    all.extend(right);
+    for index in right {
+        places[index] = Some(all.len());
+        all.push(points[index]);
+    }
     // Each segment of the left half bends the other way from its twin.
     let last = all.len() - 1;
-    for index in 0..left.min(last) {
+    for index in 0..all.len() / 2 {
         let twin = last - 1 - index;
         if twin > index {
             all[index].bend = 0.0 - all[twin].bend;
@@ -185,7 +243,16 @@ fn turned_around(points: &[CurvePoint]) -> Vec<CurvePoint> {
             all[index].bend = 0.0;
         }
     }
-    all
+    // A point of the left half goes on as the new one at its place, if any.
+    let half = all.len() / 2;
+    for (point, place) in points.iter().zip(&mut places) {
+        if place.is_none() && point.x <= 0.5 {
+            let at = |new: &CurvePoint| same(new.x, point.x);
+            let exact = all[..half].iter().position(|new| at(new) && same(new.y, point.y));
+            *place = exact.or_else(|| all[..half].iter().position(at));
+        }
+    }
+    (all, places)
 }
 
 #[cfg(test)]

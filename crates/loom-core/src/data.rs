@@ -121,6 +121,13 @@ impl SlotData {
             (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.misfit(&limits).is_none() => {
                 (self.clone(), Cut::default())
             }
+            (Self::Curve(curve), DataKind::Curve(_)) if curve.is_short() => (
+                Self::Empty,
+                Cut {
+                    short: 1,
+                    ..Cut::default()
+                },
+            ),
             (Self::Curve(curve), DataKind::Curve(options)) => match curve.fitted(&options) {
                 Some((curve, cut)) => (Self::Curve(Arc::new(curve)), cut),
                 None => (self.clone(), Cut::default()),
@@ -157,7 +164,7 @@ impl SlotData {
     /// Why the default of `spec` cannot be registered, if it cannot.
     pub(crate) fn default_problem(spec: &DataSlotSpec) -> Option<&'static str> {
         let made = match spec.default {
-            DataDefault::Empty => return None,
+            DataDefault::Empty => true,
             DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
             DataDefault::Gates(lanes) => {
                 let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);
@@ -174,7 +181,7 @@ impl SlotData {
     /// Checks that the value fits `spec`.
     pub(crate) fn check(&self, spec: &DataSlotSpec, module: ModuleId) -> Result<(), LoomError> {
         let reason = match (self, spec.kind) {
-            (Self::Empty | Self::File(_), _) => None,
+            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) => None,
             (Self::Buffer(buffer), DataKind::Buffer(limits)) => buffer.misfit(&limits),
             _ => match self.fitted(spec) {
                 None => Some("the slot holds another kind of data"),

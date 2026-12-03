@@ -1289,11 +1289,13 @@ fn curve_slots_need_sensible_limits() {
         );
     }
     static NOT_WRAPPED: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Curve(UP))];
+    // The straight line does not end where it starts.
+    static STRAIGHT: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Empty)];
     static PAST: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(OUTSIDE))];
     static SHORT: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(ONE))];
     static GATES: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Gates(&[&[0]]))];
     static AUDIO: &[crate::DataSlotSpec] = &[slot_of(buffer("a", 1, 1.0, None).kind, DataDefault::Curve(FLAT))];
-    for bad in [NOT_WRAPPED, PAST, SHORT, GATES, AUDIO] {
+    for bad in [NOT_WRAPPED, STRAIGHT, PAST, SHORT, GATES, AUDIO] {
         assert_eq!(
             refused(bad).as_deref(),
             Some("a data slot's default must fit the slot"),

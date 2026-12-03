@@ -32,6 +32,9 @@ fn quoted(text: &str) -> String {
 
 /// A curve.
 fn curve_text(curve: &Curve) -> String {
+    if curve.is_short() {
+        return "Curve(points: [])".to_string();
+    }
     let points = curve.points().iter();
     let points = list(points.map(|p| format!("({:?}, {:?}, {:?})", p.x, p.y, p.bend)));
     let markers = curve.markers().iter();

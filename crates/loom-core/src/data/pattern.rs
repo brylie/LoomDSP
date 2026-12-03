@@ -301,7 +301,11 @@ impl Pattern {
                     };
                 }
                 if kept != *step {
-                    cut.steps += 1;
+                    if kept == Step::DEFAULT {
+                        cut.steps += 1;
+                    } else {
+                        cut.changed += 1;
+                    }
                     *step = kept;
                 }
             }

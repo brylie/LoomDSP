@@ -149,13 +149,28 @@ fn a_value_is_cut_to_its_slot() {
         (curve(&[(0.0, 0.5), (1.0, 0.5)]), GATES),
         (pattern.clone(), CURVE),
         (named(), GATES),
+        (named(), CURVE),
         (audio(4), CURVE),
     ] {
         let spec = slot_of(kind, DataDefault::Empty);
         assert_eq!(value.fitted(&spec), None, "{value:?}");
         assert_eq!(value.for_engine(&spec, 48_000.0), SlotData::Empty, "{value:?}");
+        let error = value.check(&spec, ModuleId(6)).unwrap_err();
+        assert!(error.to_string().contains("another kind"), "{error}");
     }
-    let spec = slot_of(CURVE, DataDefault::Empty);
-    let error = pattern.check(&spec, ModuleId(6)).unwrap_err();
-    assert!(error.to_string().contains("another kind"), "{error}");
+}
+
+/// A curve with fewer than two points becomes the slot's own default, which is
+/// counted, and nothing sets one.
+#[test]
+fn a_short_curve_becomes_the_default() {
+    const FLAT: &[CurvePoint] = &[CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
+    let flat = slot_of(CURVE, DataDefault::Curve(FLAT));
+    for points in [&[][..], &[(0.5, 0.2)]] {
+        let short = curve(points);
+        let fitted = short.fitted(&flat).unwrap();
+        assert_eq!(fitted.value, SlotData::Empty);
+        assert_eq!(fitted.cut.to_string(), "1 curve was too short");
+        assert!(short.check(&flat, ModuleId(6)).is_err());
+    }
 }

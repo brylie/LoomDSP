@@ -108,9 +108,9 @@ fn a_pattern_is_fitted_to_its_slot() {
     ]);
     assert!(full.has_lanes_of(&SPEC));
     let (fitted, cut) = full.fitted(&SPEC).unwrap();
-    // One step and two chords past the end, 16 values in the gate lane, and a
-    // gate in the value lane.
-    assert_eq!((cut.lanes, cut.steps, cut.limited), (1, 1 + 2 + 16 + 1, 0));
+    // One step and two chords past the end. The 16 steps of the gate lane lost
+    // their values, and one of the value lane its gate.
+    assert_eq!((cut.lanes, cut.steps, cut.changed, cut.limited), (1, 1 + 2, 16 + 1, 0));
     assert_eq!(fitted.step(0, 15), Step { value: 0.0, ..SET });
     assert_eq!(fitted.step(1, 0), Step { on: false, ..SET });
     assert_eq!(fitted.step(2, 0), SET);
@@ -130,7 +130,15 @@ fn a_pattern_is_fitted_to_its_slot() {
     assert_eq!(accented.fitted(&SPEC), None);
     let (fitted, cut) = accented.fitted(&plain).unwrap();
     assert_eq!(fitted.step(0, 0), Step { value: 0.0, ..SET });
-    assert_eq!(cut.steps, 1);
+    assert_eq!((cut.steps, cut.changed), (0, 1));
+    // A step that keeps nothing is left out.
+    let gate = Step {
+        on: true,
+        ..Step::DEFAULT
+    };
+    let gates = pattern(vec![Lane::EMPTY, Lane::Steps(vec![gate, SET])]);
+    let (_, cut) = gates.fitted(&SPEC).unwrap();
+    assert_eq!((cut.steps, cut.changed), (1, 1));
 }
 
 /// A lane of the other variant is told apart. An empty lane fits both.

@@ -66,7 +66,7 @@ fn points_are_limited() {
     assert_eq!(cut.points, 0);
 }
 
-/// Too many points keep the start and the end, and too few give the default.
+/// Too many points keep the start and the end, and too few make no curve.
 #[test]
 fn the_number_of_points_is_cut() {
     let many: Vec<_> = (0..70).map(|n| (n as f32 / 69.0, n as f32 / 100.0, 0.0)).collect();
@@ -77,8 +77,8 @@ fn the_number_of_points_is_cut() {
     assert_eq!(cut.points, 6);
     for few in [&[][..], &[(0.5, 0.5, 0.0)]] {
         let (curve, cut) = cut_curve(few);
-        assert_eq!(curve, Curve::straight());
-        assert_eq!(cut.points, few.len());
+        assert!(curve.is_short());
+        assert!(cut.is_nothing(), "the slot counts it");
     }
 }
 
@@ -169,4 +169,88 @@ fn an_odd_curve_is_the_same_turned_around() {
     let (fitted, _) = cut_curve(&many).0.fitted(&spec).unwrap();
     assert_eq!(fitted.points().len(), 62);
     assert_eq!(fitted.fitted(&spec), None);
+}
+
+/// The spec of an odd curve that may have a `hold` marker and a `start` one.
+const ODD: CurveSpec = CurveSpec {
+    wrap: false,
+    odd: true,
+    markers: &["hold", "start"],
+};
+
+/// A curve that is already odd stays as it is, whatever its centre is like, and
+/// however its numbers were rounded.
+#[test]
+fn an_odd_curve_is_not_changed() {
+    let step = [(0.0, 0.0, 0.0), (0.5, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 1.0, 0.0)];
+    let three = [
+        (0.0, 0.0, 0.25),
+        (0.5, 0.0, 0.5),
+        (0.5, 0.5, -0.5),
+        (0.5, 1.0, -0.25),
+        (1.0, 1.0, 0.0),
+    ];
+    let rounded = [(0.0, 0.1, 0.3), (0.1, 0.3, 0.0), (0.9, 0.7, -0.3), (1.0, 0.9, 0.0)];
+    let full: Vec<_> = (0..64).map(|n| (n as f32 / 63.0, n as f32 / 63.0, 0.0)).collect();
+    for points in [&step[..], &three, &rounded, &full] {
+        assert_eq!(curve(points).fitted(&ODD), None, "{points:?}");
+    }
+}
+
+/// A jump in the centre stays: the right half keeps its side, and the left one
+/// gets the same upside down. One point in the centre is in the middle.
+#[test]
+fn a_jump_in_the_centre_stays() {
+    let jump = curve(&[
+        (0.0, 0.0, 0.0),
+        (0.5, 0.3, 0.0),
+        (0.5, 0.4, 0.0),
+        (0.5, 0.75, 0.5),
+        (1.0, 1.0, 0.0),
+    ]);
+    let (fitted, cut) = jump.fitted(&ODD).unwrap();
+    let expected = [(0.0, 0.0, -0.5), (0.5, 0.25, 0.0), (0.5, 0.75, 0.5), (1.0, 1.0, 0.0)];
+    assert_eq!(fitted, curve(&expected));
+    assert_eq!(cut.points, 0, "both points to its left are now the one");
+    assert_eq!(fitted.fitted(&ODD), None);
+    let one = curve(&[(0.0, 0.0, 0.0), (0.5, 0.75, 0.5), (1.0, 1.0, 0.0)]);
+    let (fitted, _) = one.fitted(&ODD).unwrap();
+    let expected = [(0.0, 0.0, -0.5), (0.5, 0.5, 0.5), (1.0, 1.0, 0.0)];
+    assert_eq!(fitted, curve(&expected));
+}
+
+/// A marker goes where its point goes, and is left out when its point is.
+#[test]
+fn markers_move_with_their_points() {
+    let set = |name: &str, point| (name.to_string(), point);
+    let points = |list: &[(f32, f32)]| list.iter().map(|&(x, y)| CurvePoint::new(x, y)).collect();
+    let drawn = points(&[(0.0, 0.0), (0.5, 0.5), (0.75, 1.0), (1.0, 1.0)]);
+    let (drawn, _) = Curve::new(drawn, [set("hold", 2), set("start", 0)]);
+    let (fitted, cut) = drawn.fitted(&ODD).unwrap();
+    assert_eq!(fitted.points().len(), 5);
+    let hold = fitted.marker("hold").unwrap();
+    assert_eq!(fitted.points()[hold], CurvePoint::new(0.75, 1.0));
+    assert_eq!(fitted.marker("start"), Some(0));
+    assert_eq!(cut.markers, 0);
+    // A point of the left half that the right half has no twin for.
+    let gone = points(&[(0.0, 0.0), (0.3, 0.5), (1.0, 1.0)]);
+    let (gone, _) = Curve::new(gone, [set("hold", 1), set("start", 0)]);
+    let (fitted, cut) = gone.fitted(&ODD).unwrap();
+    assert_eq!(fitted.markers(), [set("start", 0)]);
+    assert_eq!((cut.markers, cut.points), (1, 1));
+    // A point that the centre has no room for.
+    let many = (0..64).map(|n| {
+        if n == 0 {
+            (0.0, 0.0)
+        } else {
+            (0.5 + n as f32 / 126.0, 0.5)
+        }
+    });
+    let many: Vec<_> = many.collect();
+    let (many, _) = Curve::new(points(&many), [set("hold", 1), set("start", 40)]);
+    let (fitted, cut) = many.fitted(&ODD).unwrap();
+    assert_eq!(fitted.points().len(), 62);
+    assert_eq!(cut.points, 32, "of the right half");
+    assert_eq!(fitted.markers(), [set("hold", 31)]);
+    assert_eq!(fitted.points()[31], many.points()[1]);
 }

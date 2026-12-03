@@ -14,6 +14,14 @@ fn a_cut_says_what_it_left_out() {
         ..Cut::default()
     };
     assert_eq!((cut + lanes).lanes, 1);
+    let others = Cut {
+        short: 1,
+        changed: 2,
+        ..Cut::default()
+    };
+    assert_eq!(others.to_string(), "1 curve was too short, 2 steps were changed");
+    assert_eq!((others + others).changed, 4);
+    assert_eq!((others + others).short, 2);
     assert_eq!(lanes.to_string(), "1 lane was left out");
     assert!(Cut::default().is_nothing());
     assert!(!lanes.is_nothing());

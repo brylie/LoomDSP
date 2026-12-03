@@ -88,7 +88,6 @@ fn curves_and_patterns_survive_the_file() {
 fn defaults_are_not_written() {
     for entries in [
         "\"curve\": Curve(points: [(0.0, 0.0, 0.0), (1.0, 1.0, 0.0)])",
-        "\"curve\": Curve()",
         "\"shape\": Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 0.0, 0.0)])",
         "\"pattern\": Pattern()",
         "\"pattern\": Pattern(lanes: [Steps(values: [0.0]), Steps(chance: {3: 1.0}), Steps(), Chords()])",
@@ -99,6 +98,15 @@ fn defaults_are_not_written() {
         let text = written(entries);
         assert!(!text.contains(" data: {"), "{text}");
         assert_eq!(messages(entries), [""; 0], "{entries}");
+    }
+    // A curve with too few points becomes its slot's own default, and says so.
+    for entries in [
+        "\"shape\": Curve()",
+        "\"shape\": Curve(points: [(0.5, 0.5, 0.0)], markers: {\"a\": 0})",
+    ] {
+        let text = written(entries);
+        assert!(!text.contains(" data: {"), "{text}");
+        assert_eq!(messages(entries), ["\"shape\" of module 4: 1 curve was too short"]);
     }
     // Steps off are not the default of a slot whose default has some on.
     let text = written("\"scale\": Pattern()");
@@ -153,7 +161,7 @@ fn data_is_cut_to_its_slot_with_a_message() {
         ),
         (
             "\"scale\": Pattern(lanes: [Steps(on: [0], accent: [0]), Steps(on: [1]), Steps()])",
-            "\"scale\" of module 4: 1 lane was left out, 1 step was left out",
+            "\"scale\" of module 4: 1 lane was left out, 1 step was changed",
         ),
     ] {
         assert_eq!(messages(entries), [message], "{entries}");
