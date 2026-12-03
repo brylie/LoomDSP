@@ -11,7 +11,6 @@
 use crate::audio_file::{LoadError, Stamp, check_folder, open_named};
 use crate::durable;
 use crate::patch_file::PatchFileError;
-use loom_codecs::flac::{Format, Writer};
 use loom_core::{Buffer, Samples};
 use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Patch, PatchModule};
@@ -22,6 +21,10 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
+mod encoded;
+pub use encoded::EncodedAudio;
+pub(crate) use encoded::encode;
+
 /// Largest file copied as it is, because it could not be read as audio.
 const MAX_COPY: u64 = 512 << 20;
 /// Most bytes copied as they are in one save.
@@ -31,8 +34,6 @@ const MAX_COPIES: u64 = 1 << 30;
 const MAX_NUMBER: u32 = 1_000_000;
 /// Numbers tried when another program takes each one first.
 const MAX_TRIES: usize = 100;
-/// Frames given to the encoder at once.
-const CHUNK_FRAMES: usize = 16_384;
 
 /// A file this store knows, as it was then.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,6 +70,8 @@ pub struct AudioStore {
     owned: BTreeMap<PathBuf, Stamp>,
     /// Files a clean-up leaves for a later one: the undo history names them.
     kept: BTreeSet<PathBuf>,
+    /// The bytes of audio that no save of a patch has written yet.
+    encoded: EncodedAudio,
     /// Makes every new file fail, as a full disk does.
     #[cfg(test)]
     full: bool,
@@ -217,6 +220,30 @@ pub fn folder_of(path: &Path) -> PathBuf {
 }
 
 impl AudioStore {
+    /// Of a patch, with the app's bytes of audio that no save has written yet.
+    pub fn with_encoded(mut self, encoded: EncodedAudio) -> Self {
+        self.encoded = encoded;
+        self
+    }
+
+    /// The bytes of audio that no save of a patch has written yet.
+    pub fn encoded(&self) -> &EncodedAudio {
+        &self.encoded
+    }
+
+    /// Lets go of the encoded bytes of the audio in `patch`, as it was saved to
+    /// the patch's own file: its files hold them now.
+    pub fn patch_saved(&self, patch: &Patch) {
+        patch.clone().each_data(|_, _, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && buffer.saved
+                && let Some(audio) = &buffer.audio
+            {
+                self.encoded.forget(audio.source());
+            }
+        });
+    }
+
     /// Notes the files `patch` uses, as it was opened from `path`: a later save
     /// may delete them when the patch no longer does.
     pub fn opened(&mut self, patch: &Patch, path: &Path) {
@@ -487,7 +514,12 @@ impl Saving<'_> {
     /// no room for it: the entry keeps the name of the file that holds it, or
     /// else gets a name no file has, so a restore says that it is missing.
     fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
-        match self.new_file(place, |file| write_flac(file, source)) {
+        let bytes = self.store.encoded.of(source);
+        let written = self.new_file(place, |file| match bytes {
+            Some(bytes) => file.write_all(&bytes),
+            None => file.write_all(&encode(source, &|| false).map_err(io::Error::other)?),
+        });
+        match written {
             Ok((reference, written)) => {
                 self.store.remember(source, written.path, written.stamp);
                 Ok(Some(reference))
@@ -781,41 +813,6 @@ fn give_name<T>(
         };
     }
     Err(AudioProblem::Numbers)
-}
-
-/// Writes audio as FLAC at its own rate (ADR-0063): 16 bits when that holds
-/// every sample, and 24 when not.
-fn write_flac(file: &mut File, source: &Samples) -> io::Result<()> {
-    let scale = source.scale();
-    let steps = |sample: &f32| scale.to_steps(*sample);
-    let channels: Vec<&[f32]> = (0..source.channels()).map(|index| source.channel(index)).collect();
-    let spare = channels
-        .iter()
-        .copied()
-        .flatten()
-        .all(|sample| steps(sample) % 256 == 0);
-    let format = Format {
-        sample_rate: source.sample_rate() as u32,
-        channels: channels.len() as u8,
-        bits: if spare { 16 } else { 24 },
-    };
-    let shift = 24 - format.bits;
-    let mut writer = Writer::new(format).map_err(io::Error::other)?;
-    for start in (0..source.frames()).step_by(CHUNK_FRAMES) {
-        let end = (start + CHUNK_FRAMES).min(source.frames());
-        let chunk: Vec<Vec<i32>> = channels
-            .iter()
-            .map(|channel| {
-                channel[start..end]
-                    .iter()
-                    .map(|sample| steps(sample) >> shift)
-                    .collect()
-            })
-            .collect();
-        let chunk: Vec<&[i32]> = chunk.iter().map(Vec::as_slice).collect();
-        writer.write(&chunk).map_err(io::Error::other)?;
-    }
-    file.write_all(&writer.finish().map_err(io::Error::other)?)
 }
 
 /// Why audio could not be saved.

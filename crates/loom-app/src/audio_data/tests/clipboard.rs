@@ -149,8 +149,8 @@ fn a_copy_of_too_much_audio_leaves_it_out() {
     let dir = TempDir::new("audio-copy-large");
     let (mut app, module) = app_with_module();
     load(&mut app, module, 0, &kick(&dir));
-    let audio = buffer(&app, module, 0).unwrap();
-    app.copied.most = audio.bytes();
+    let size = super::encoded::size(&app, module);
+    app.copied.most = size;
     app.session.selection = [module.0].into();
     app.duplicate();
     // Two places with the same audio take its memory once.
@@ -159,7 +159,7 @@ fn a_copy_of_too_much_audio_leaves_it_out() {
     taken(&mut app, App::copy);
     assert_eq!(app.alerts.status(), "Copied 2 modules");
     assert_eq!(crate::clipboard::Copied::default().most, 256 << 20);
-    app.copied.most = audio.bytes() - 1;
+    app.copied.most = size - 1;
     let text = taken(&mut app, App::copy);
     assert_eq!(
         app.alerts.status(),

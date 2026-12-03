@@ -790,7 +790,7 @@ fn a_file_has_the_bits_it_needs() {
     let dir = TempDir::new("audio-folder");
     let path = dir.path().join("a.flac");
     // More than a block, and no whole number of them.
-    let frames = CHUNK_FRAMES + 5;
+    let frames = encoded::CHUNK_FRAMES + 5;
     let steps: Vec<i32> = (0..frames as i32).map(|n| (n * 7919) % 32_768).collect();
     for scale in Scale::all() {
         // No sample is past the limit, which the largest scale could hold.
@@ -802,7 +802,7 @@ fn a_file_has_the_bits_it_needs() {
         for (shift, bits) in [(8, 16), (7, 24)] {
             for sides in [vec![channel(shift, 1)], vec![channel(shift, 1), channel(8, -1)]] {
                 let (source, _) = Samples::with_scale(sides.clone(), 44_100.0, scale);
-                write_flac(&mut File::create(&path).unwrap(), &source).unwrap();
+                fs::write(&path, encode(&source, &|| false).unwrap()).unwrap();
                 let (written, samples) = flac(&path);
                 assert_eq!((written, samples.len()), (bits, sides.len()));
                 for (side, samples) in samples.iter().enumerate() {
@@ -854,7 +854,7 @@ fn every_scale_comes_back() {
 fn save_as_copies_nothing_through_a_link() {
     let (dir, path) = home("Song.ron");
     let secret = dir.path().join("secret.flac");
-    write_flac(&mut File::create(&secret).unwrap(), audio(0.5).source()).unwrap();
+    fs::write(&secret, encode(audio(0.5).source(), &|| false).unwrap()).unwrap();
     fs::create_dir(dir.path().join("Song.audio")).unwrap();
     std::os::unix::fs::symlink(&secret, dir.path().join("Song.audio/x.flac")).unwrap();
     let data = "data: {\"audio\": Buffer(file: \"Song.audio/x.flac\")}";
@@ -1079,4 +1079,36 @@ fn the_engine_plays_what_was_saved() {
     assert_eq!(left[2_047], buffer.channel(0)[0]);
     let value = opened.parts.controller.graph().node(ModuleId(6)).unwrap().data(0);
     assert!(matches!(value, Some(SlotData::Buffer(_))));
+}
+
+/// A save writes the bytes that are held and encodes nothing, and the recovery
+/// copy gets the same bytes, from another store. Only a save of the patch
+/// itself lets them go: one to the library does not.
+#[test]
+fn a_save_writes_the_bytes_that_are_held() {
+    let (dir, path) = home("Song.ron");
+    let loaded = audio(0.5);
+    // Not what an encoder would give, so it shows who wrote the file.
+    let bytes = Arc::new(b"from the load".to_vec());
+    let encoded = EncodedAudio::default();
+    encoded.put(loaded.source(), Arc::clone(&bytes));
+    let mut store = AudioStore::default().with_encoded(encoded.clone());
+    let mut recovery = AudioStore::default().with_encoded(encoded.clone());
+    let song = song(&loaded);
+    let item = dir.path().join("Item.ron");
+    let copy = dir.path().join("Copy.ron");
+
+    save(&mut store, &song, &item);
+    save(&mut store, &song, &path);
+    recovery
+        .save(song.clone(), &copy, Purpose::Recovery, write(&copy))
+        .unwrap();
+    for folder in ["Item.audio", "Song.audio", "Copy.audio"] {
+        let file = dir.path().join(folder).join("a-6-audio.1.flac");
+        assert_eq!(fs::read(file).unwrap(), *bytes, "{folder}");
+    }
+
+    assert_eq!(encoded.size_of(&loaded), bytes.len());
+    store.patch_saved(&song);
+    assert_eq!(encoded.size_of(&loaded), 0);
 }

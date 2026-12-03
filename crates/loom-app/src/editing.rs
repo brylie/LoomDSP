@@ -955,7 +955,7 @@ impl App {
     /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
         let mut group = self.selected_group("copy", false)?;
-        let audio = group.take_audio(self.copied.most);
+        let audio = group.take_audio(self.copied.most, self.session.audio.store.encoded());
         let text = group.to_text(audio.as_ref());
         self.begin_write(crate::clipboard_write::Then::Say(group.done("Copied")), audio);
         Some(text)
@@ -971,7 +971,7 @@ impl App {
             return None;
         }
         let mut group = self.selected_group("cut", false)?;
-        let audio = group.take_audio(self.copied.most);
+        let audio = group.take_audio(self.copied.most, self.session.audio.store.encoded());
         let text = group.to_text(audio.as_ref());
         // Only what the clipboard holds goes: a patch-wide module or a port
         // tile in the selection stays, since it was not copied.

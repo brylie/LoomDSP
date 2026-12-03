@@ -46,6 +46,7 @@ impl App {
                 self.alerts.clear(alerts::Cause::File);
                 self.run_files.left_behind(&left_behind);
                 self.say_saved(format!("saved {}", path.display()), left_behind);
+                self.session.audio.store.patch_saved(&patch);
                 self.session.document.saved(path, patch);
                 self.session.edits.history.mark_saved();
                 self.remember_current();
@@ -442,7 +443,10 @@ impl App {
             output_safety: self.session.engine.stream.output_safety(),
             ..EngineConfig::with_sample_rate(sample_rate)
         };
-        let loaded = Loaded::read(config, self.test_modules, source, &self.rig.library())?;
+        let mut loaded = Loaded::read(config, self.test_modules, source, &self.rig.library())?;
+        // The history goes with its patch. What the last copy holds stays.
+        let encoded = self.session.audio.store.encoded().clone();
+        loaded.audio_store = loaded.audio_store.with_encoded(encoded);
         // A device can still refuse to start. Keep the old document and its
         // undo history until audio has accepted the replacement.
         let was_playing = self.session.engine.stream.is_playing();

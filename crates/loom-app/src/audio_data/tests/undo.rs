@@ -39,9 +39,10 @@ fn the_oldest_audio_goes_first() {
         loads.push(buffer(&app, module, 0).unwrap());
     }
     // The history alone holds two of the three.
-    limit(&mut app, 2 * KICK);
+    let size = super::encoded::size(&app, module);
+    limit(&mut app, 2 * size);
     assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
-    limit(&mut app, 2 * KICK - 1);
+    limit(&mut app, 2 * size - 1);
     let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
     assert!(app.alerts.status().ends_with(sentence), "{}", app.alerts.status());
     // The newest step needs the second load, which is there.

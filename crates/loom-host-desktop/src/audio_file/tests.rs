@@ -431,3 +431,42 @@ fn reasons_are_plain() {
         "Missing audio for \"Wavetable\": Song.audio/a-6-table.1.flac (the file is incomplete)"
     );
 }
+
+/// A file the player chose comes with the bytes of its file in a patch, and
+/// they hold the same audio. A file a patch names comes with none.
+#[test]
+fn a_chosen_file_is_encoded_at_once() {
+    let (dir, path) = file(48_000, &[vec![0.1, -0.7, 0.33, 0.0]]);
+    let load = load_for(slot(1, 1.0, None), 48_000.0);
+    let loaded = load_chosen(&path, &load).unwrap();
+    let folder = dir.path().join("Song.audio");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("a-6-audio.1.flac"), &*loaded.encoded.unwrap()).unwrap();
+    let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
+    file.scale = loaded.buffer.source().scale();
+    let again = load_named(&file, &load).unwrap();
+    assert_eq!(again.buffer.channel(0), loaded.buffer.channel(0));
+    assert!(again.encoded.is_none());
+}
+
+/// A load of a chosen file gives up wherever it asks, also while it encodes.
+#[test]
+fn a_load_stops_wherever_it_asks() {
+    let samples: Vec<f32> = (0..50_000).map(|frame| (frame as f32 * 0.01).sin()).collect();
+    let (_dir, path) = file(48_000, &[samples]);
+    let load = |most: usize| {
+        let asked = std::cell::Cell::new(0);
+        let stop = || asked.replace(asked.get() + 1) >= most;
+        let load = Load {
+            stop: &stop,
+            ..load_for(slot(1, 2.0, None), 48_000.0)
+        };
+        let result = load_chosen(&path, &load).map(|_| ());
+        (result, asked.get())
+    };
+    let (result, asks) = load(usize::MAX);
+    assert_eq!(result, Ok(()));
+    for most in 0..asks {
+        assert_eq!(load(most).0, Err(LoadError::Stopped), "at {most} of {asks}");
+    }
+}

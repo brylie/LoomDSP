@@ -136,6 +136,7 @@ fn a_refused_conversion_is_tried_once() {
         path: PathBuf::new(),
         stamp: None,
         changes: audio_file::Changes::default(),
+        encoded: None,
     };
     let arrived = Arrived {
         session: app.session.id,

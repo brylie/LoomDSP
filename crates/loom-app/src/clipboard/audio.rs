@@ -6,6 +6,7 @@
 //! paste of text with that token gets the audio back.
 
 use loom_core::{Buffer, Graph, Registry};
+use loom_host_desktop::audio_folder::EncodedAudio;
 use loom_patch::{LoadedAudio, Patch};
 use std::collections::BTreeMap;
 use std::hash::{BuildHasher, RandomState};
@@ -53,10 +54,12 @@ impl CopiedAudio {
         (!audio.is_empty()).then(|| Self { token: token(), audio })
     }
 
-    /// The bytes of memory it takes. Audio that two places share counts once.
-    pub(super) fn bytes(&self) -> usize {
+    /// The bytes of memory it takes, with those in `encoded`. Audio that two
+    /// places share counts once.
+    pub(super) fn bytes(&self, encoded: &EncodedAudio) -> usize {
         let each = self.audio.iter().map(|LoadedAudio { audio, .. }| audio);
-        let each: BTreeMap<usize, usize> = each.map(|audio| (audio.source_id(), audio.bytes())).collect();
+        let bytes = |audio: &Buffer| audio.bytes() + encoded.size_of(audio);
+        let each: BTreeMap<usize, usize> = each.map(|audio| (audio.source_id(), bytes(audio))).collect();
         each.values().sum()
     }
 

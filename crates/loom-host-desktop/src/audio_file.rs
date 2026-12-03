@@ -6,6 +6,7 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
+use crate::audio_folder::encode;
 use loom_codecs::flac;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
@@ -275,6 +276,9 @@ pub struct Loaded {
     pub stamp: Option<Stamp>,
     /// What was changed on the way in.
     pub changes: Changes,
+    /// The audio as the bytes of its file in a patch, for a file the player
+    /// chose. One a patch names is in its file already.
+    pub encoded: Option<Arc<Vec<u8>>>,
 }
 
 /// A file's size and modification time, to tell whether it is still the one
@@ -301,14 +305,20 @@ impl Stamp {
     }
 }
 
-/// Loads a file the player chose. It may be reached through a link.
+/// Loads a file the player chose, and encodes its audio as the patch's own file
+/// will hold it. It may be reached through a link.
 ///
 /// # Errors
 ///
 /// [`LoadError`]. Nothing is kept.
 pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let file = open_regular(path, true)?;
-    read_audio(&file, path, load, None)
+    let loaded = read_audio(&file, path, load, None)?;
+    let encoded = encode(loaded.buffer.source(), load.stop)?;
+    Ok(Loaded {
+        encoded: Some(Arc::new(encoded)),
+        ..loaded
+    })
 }
 
 /// Loads the file a patch names.
@@ -437,6 +447,7 @@ fn read_audio(file: &File, path: &Path, load: &Load<'_>, scale: Option<Scale>) -
         path: path.to_path_buf(),
         stamp: Stamp::of(&facts_of_file),
         changes,
+        encoded: None,
     })
 }
 

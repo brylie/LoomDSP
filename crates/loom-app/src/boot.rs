@@ -9,6 +9,7 @@ use crate::{
 };
 use loom_core::{EngineConfig, EngineParts, create_engine};
 use loom_host_desktop::AudioOutput;
+use loom_host_desktop::audio_folder::EncodedAudio;
 use loom_patch::{Hierarchy, Library, Metadata, ModulePath};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -48,8 +49,9 @@ impl App {
         let mut session_folder = None;
         let mut autosave_off = None;
         let mut offer = None;
+        let encoded = EncodedAudio::default();
         if let Some(root) = args.recovery_root() {
-            match root.and_then(|root| recovery::start(&root)) {
+            match root.and_then(|root| recovery::start(&root, &encoded)) {
                 Ok(startup) => {
                     session_folder = Some(startup.session);
                     match startup.orphan {
@@ -87,10 +89,11 @@ impl App {
             ..EngineConfig::with_sample_rate(sample_rate)
         };
         let library = rig.library();
-        let loaded = Loaded::read(config, args.test_modules, source, &library).unwrap_or_else(|e| {
+        let mut loaded = Loaded::read(config, args.test_modules, source, &library).unwrap_or_else(|e| {
             status = e;
             Loaded::read(config, args.test_modules, Source::Empty, &library).expect("an empty patch always loads")
         });
+        loaded.audio_store = loaded.audio_store.with_encoded(encoded);
         let (mut app, buffer_note) = Self::assemble_with_startup_note(output, sample_rate, loaded, 1, &args, rig, true);
         let preserve_session_warning = buffer_note.is_some() && app.alerts.severity() != alerts::Severity::Normal;
         notes.extend(buffer_note);

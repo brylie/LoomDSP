@@ -20,6 +20,9 @@ pub const AUDIO_LIMIT: usize = 256 << 20;
 /// in that patch.
 pub type FileOf<'a> = &'a dyn Fn(&Buffer) -> Option<(Arc<Path>, String)>;
 
+/// How many bytes of encoded audio are held for a buffer.
+pub type EncodedSize<'a> = &'a dyn Fn(&Buffer) -> usize;
+
 /// The places of the held parts that have an audio, by its identity.
 pub type HeldPlaces = BTreeMap<usize, BTreeSet<String>>;
 
@@ -309,14 +312,21 @@ impl History {
     }
 
     /// Drops audio from the steps until what only they hold is at most
-    /// `limit` bytes. `live` is the audio of the patch, and `file_of` finds the
-    /// file that has a buffer's audio. The audio last needed longest ago goes
+    /// `limit` bytes. `live` is the audio of the patch, `encoded` says how much
+    /// each buffer's encoded bytes add, and `file_of` finds the file that has a
+    /// buffer's audio. The audio last needed longest ago goes
     /// first, and that of the newest step with audio stays whatever its size.
     /// Returns what to say of the steps that lost something.
-    pub fn limit_audio(&mut self, live: &[Arc<Buffer>], limit: usize, file_of: FileOf<'_>) -> Vec<String> {
+    pub fn limit_audio(
+        &mut self,
+        live: &[Arc<Buffer>],
+        limit: usize,
+        encoded: EncodedSize<'_>,
+        file_of: FileOf<'_>,
+    ) -> Vec<String> {
         self.share_with(live);
         let mut texts = Vec::new();
-        while let Some(audio) = self.over(live, limit) {
+        while let Some(audio) = self.over(live, limit, encoded) {
             let file = file_of(&audio);
             for (index, step) in self.steps.iter_mut().enumerate() {
                 if step.audio.iter().any(|held| held.same_source(&audio)) {
@@ -361,7 +371,8 @@ impl History {
 
     /// The audio to drop next, if the steps hold more than `limit` bytes that
     /// `live` does not.
-    fn over(&self, live: &[Arc<Buffer>], limit: usize) -> Option<Arc<Buffer>> {
+    fn over(&self, live: &[Arc<Buffer>], limit: usize, encoded: EncodedSize<'_>) -> Option<Arc<Buffer>> {
+        let sources: BTreeSet<usize> = live.iter().map(|buffer| buffer.source_id()).collect();
         let live: BTreeSet<usize> = live.iter().flat_map(|b| b.blocks()).map(|(id, _)| id).collect();
         let only_here = |buffer: &Buffer| buffer.blocks().any(|(id, _)| !live.contains(&id));
         let mut blocks = BTreeMap::new();
@@ -373,7 +384,11 @@ impl History {
                 last.insert(buffer.source_id(), (index, buffer));
             }
         }
-        if blocks.values().sum::<usize>() <= limit {
+        // A load that is live has its bytes there, though an old copy for another
+        // rate is only here.
+        let lone = last.iter().filter(|(source, _)| !sources.contains(source));
+        let bytes: usize = lone.map(|(_, (_, buffer))| encoded(buffer)).sum();
+        if blocks.values().sum::<usize>() + bytes <= limit {
             return None;
         }
         let newest = last.values().map(|(index, _)| *index).max()?;

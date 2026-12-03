@@ -18,6 +18,7 @@ use loom_canvas::GRID;
 use loom_core::{
     AssignmentId, Buffer, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor, SlotData,
 };
+use loom_host_desktop::audio_folder::EncodedAudio;
 use loom_patch::{
     End, Hierarchy, INPUT_KIND, Layout, LoadWarning, ModulePath, OUTPUT_KIND, Patch, PatchCable, PatchError,
     PatchModulation, PatchModule, PatchPolarity, ResolveError, ResolveOptions, ResolvedModule, SUBPATCH_KIND, SubPatch,
@@ -415,10 +416,11 @@ impl Group {
     }
 
     /// The group's audio, for a paste in this app. Audio past `most` bytes of
-    /// memory is left out, all of it, and the group says so.
-    pub fn take_audio(&mut self, most: usize) -> Option<CopiedAudio> {
+    /// memory is left out, all of it, and the group says so. The bytes in
+    /// `encoded` count with their audio.
+    pub fn take_audio(&mut self, most: usize, encoded: &EncodedAudio) -> Option<CopiedAudio> {
         let copied = CopiedAudio::of(&mut self.to_patch())?;
-        if copied.bytes() <= most {
+        if copied.bytes(encoded) <= most {
             return Some(copied);
         }
         self.without_audio |= self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio);

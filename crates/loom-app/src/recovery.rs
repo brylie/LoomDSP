@@ -13,7 +13,7 @@
 use crate::files;
 use crate::undo::History;
 use loom_host_desktop::audio_file;
-use loom_host_desktop::audio_folder::{self, AudioStore, LeftBehind, Purpose, Saved};
+use loom_host_desktop::audio_folder::{self, AudioStore, EncodedAudio, LeftBehind, Purpose, Saved};
 use loom_host_desktop::patch_file::PatchFileError;
 use loom_patch::Patch;
 use serde::{Deserialize, Serialize};
@@ -348,9 +348,10 @@ pub struct Startup {
 }
 
 /// Opens this run's session folder under `root` and looks for orphans
-/// (autosave.md, How the app knows the last run crashed).
-pub fn start(root: &Path) -> Result<Startup, String> {
-    start_with(root, writer())
+/// (autosave.md, How the app knows the last run crashed). The recovery copy gets
+/// its audio from the bytes in `encoded`, where they are there.
+pub fn start(root: &Path, encoded: &EncodedAudio) -> Result<Startup, String> {
+    start_with(root, writer(encoded.clone()))
 }
 
 fn start_with(root: &Path, perform: Perform) -> Result<Startup, String> {
@@ -552,8 +553,8 @@ impl From<PatchFileError> for Failure {
 
 /// What does a session's jobs. It knows which audio it has written, so audio
 /// is written once however often the patch is.
-fn writer() -> Perform {
-    let mut store = AudioStore::default();
+fn writer(encoded: EncodedAudio) -> Perform {
+    let mut store = AudioStore::default().with_encoded(encoded);
     Box::new(move |dir, job| perform(&mut store, dir, job))
 }
 

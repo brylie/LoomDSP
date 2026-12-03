@@ -3,6 +3,11 @@ use super::*;
 /// Every test in the crate that needs a folder makes it with this guard.
 use loom_test::TempDir;
 
+/// Starts autosave under `root`, with no encoded audio.
+fn start(root: &Path) -> Result<Startup, String> {
+    super::start(root, &EncodedAudio::default())
+}
+
 fn patch(name: &str) -> Patch {
     Patch::new(name)
 }
@@ -533,7 +538,7 @@ fn a_write_for_another_file_clears_the_old_pair_first() {
     fs::create_dir(&dir).unwrap();
     let write =
         |file: &Path, name: &str| Job::Write(Box::new(patch(name)), Info::new(Some(file), None, SystemTime::now()));
-    let mut perform = writer();
+    let mut perform = writer(EncodedAudio::default());
     perform(&dir, &write(&a, "a")).unwrap();
     // The same file again keeps the pair while it writes.
     perform(&dir, &write(&a, "a2")).unwrap();
@@ -565,7 +570,7 @@ fn wait_for_write(session: &Session) {
 fn failures_are_reported_once() {
     let root = TempDir::new("fail");
     let mut attempts = 0;
-    let mut perform = writer();
+    let mut perform = writer(EncodedAudio::default());
     let mut session = session_with(
         &root.0,
         Box::new(move |dir, job| {

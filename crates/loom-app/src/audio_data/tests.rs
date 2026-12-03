@@ -1,5 +1,6 @@
 mod clipboard;
 mod drawn;
+mod encoded;
 mod messages;
 mod rate;
 mod undo;
@@ -631,6 +632,7 @@ fn a_refused_file_is_tried_once() {
         path: PathBuf::new(),
         stamp: None,
         changes: audio_file::Changes::default(),
+        encoded: None,
     };
     let arrived = Arrived {
         session: app.session.id,
