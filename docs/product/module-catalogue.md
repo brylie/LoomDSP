@@ -27,7 +27,7 @@ Why types and not modules: a plan written as module IDs would fix names and port
 
 - Add or change an entry in a pull request, in the same style: a plain name and one sentence on what the module does.
 - Write descriptions from first principles. Do not copy or paraphrase another product's documentation (ADR-0018).
-- Before adding a type, check whether an existing type, a trait, or an abstraction already covers it. The merge rule is in [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md#decision-proposed).
+- Before adding a type, check whether an existing type, a trait, or an abstraction already covers it. The merge rule is in [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md#decision).
 - When a type is built, update its status with the module IDs.
 
 ---

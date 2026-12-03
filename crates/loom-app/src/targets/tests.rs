@@ -54,7 +54,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
         "{error}"
     );
     let error = find(graph, h, env, "display:attack").unwrap_err();
-    assert!(error.contains("no light or meter `attack`"), "{error}");
+    assert!(error.contains("no display `attack`"), "{error}");
 
     let badge = find(graph, h, env, "badge:out").unwrap();
     assert!(matches!(badge, Part::Badge(PortRef { output: true, .. })));
@@ -171,7 +171,7 @@ fn names_find_sub_patch_tiles_and_port_tiles() {
     assert_eq!(find(graph, h, 2, "output:out"), Ok(port(2, true, 0)));
     assert_eq!(find(graph, h, 2, "input:pitch"), Ok(port(2, false, 0)));
     assert!(find(graph, h, 2, "input:out").unwrap_err().contains("no input `out`"));
-    assert!(find(graph, h, 2, "display:cutoff").unwrap_err().contains("no light"));
+    assert!(find(graph, h, 2, "display:cutoff").unwrap_err().contains("no display"));
     assert!(find(graph, h, 2, "badge:out").is_err());
     assert!(find(graph, h, 2, "nonsense").unwrap_err().contains("(Voice)"));
     assert_eq!(name(graph, h, Part::Control(2, 0)), Some("2:cutoff".to_string()));

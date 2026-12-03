@@ -98,7 +98,7 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
         })
         .map(|index| Part::Display(module, index))
         .or_else(|| display(name))
-        .ok_or_else(|| format!("module {module} ({}) has no light or meter `{name}`", descriptor.name));
+        .ok_or_else(|| format!("module {module} ({}) has no display `{name}`", descriptor.name));
     }
     if let Some(name) = name.strip_prefix(BADGE_PREFIX) {
         return (0..node.output_count())
@@ -217,7 +217,7 @@ fn find_on_tile(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -
         return kinded_display(name, count, word)
             .map(|index| Part::Display(module, index))
             .or_else(|| display(name))
-            .ok_or_else(|| format!("module {module} ({tile_name}) has no light or meter `{name}`"));
+            .ok_or_else(|| format!("module {module} ({tile_name}) has no display `{name}`"));
     }
     if let Some(name) = name.strip_prefix(BADGE_PREFIX) {
         return Err(format!("module {module} ({tile_name}) has no badge `{name}`"));

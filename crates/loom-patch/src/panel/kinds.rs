@@ -138,8 +138,8 @@ impl ItemFacts {
                 WidgetKind::Toggle | WidgetKind::Radio | WidgetKind::Select | WidgetKind::Segmented { .. },
             ) => match kind {
                 PanelKind::Toggle => self.switch,
-                PanelKind::Segmented => (2..=5).contains(&self.choices),
-                PanelKind::Radio => self.choices > 0,
+                PanelKind::Segmented => (2..=4).contains(&self.choices),
+                PanelKind::Radio => self.choices == 5,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
                 _ => false,
             },

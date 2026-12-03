@@ -758,10 +758,7 @@ fn the_control_channel_names_a_surfaces_displays() {
         Ok(Part::Control(kit, attack))
     );
     let missing = targets::find(graph, hierarchy, kit, "display:Attack");
-    assert_eq!(
-        missing,
-        Err(format!("module {kit} (Kit) has no light or meter `Attack`"))
-    );
+    assert_eq!(missing, Err(format!("module {kit} (Kit) has no display `Attack`")));
     let no_control = super::find_control(graph, hierarchy, kit, "Level");
     assert_eq!(no_control, None, "a display is no control");
 }

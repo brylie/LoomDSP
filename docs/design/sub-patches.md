@@ -544,6 +544,9 @@ Collapse and navigation:
 
 Exposing:
 
+- [x] A name that is taken gets the tile's name in front, and the first item keeps its own (`an_exposed_name_that_is_taken_gets_the_tiles_name_in_front`).
+- [x] After Unexpose on a tile's own row, and a Redo of it, the focus goes to the row beside (`unexpose_moves_the_focus_to_the_row_beside`, `redo_moves_the_focus_to_the_row_beside`). An Undo to another level, deleting the tile, and going up a level put it on the inspector's first stop (`undo_of_an_expose_shows_its_level_and_keeps_the_focus_in_the_inspector`, `a_row_that_goes_with_its_tile_loses_the_focus`).
+- [x] Make slot says which displays it takes off the surface (`make_slot_names_the_displays_it_takes_off`).
 - [x] Expose from the inspector gives the surface item the parameter's label, stores the inner value for the file, and the saved file loads with it; Unexpose on one surface leaves the exposures below it (tests: `crates/loom-patch/src/hierarchy/tests.rs`, `exposing_and_unexposing_a_parameter_round_trip_through_the_file`, `unexposing_at_one_level_leaves_the_exposures_below`; `crates/loom-app/src/levels/tests.rs`, `exposing_a_fader_puts_a_fader_on_the_surface`, `the_inspector_offers_expose_and_shows_surface_rows`).
 - [x] A modulation from a level reaches an inner parameter only through a surface control of that level, from a drop, the inspector, or a matrix retarget; onto an unexposed parameter, or from a port tile, it is refused (test: `crates/loom-app/src/levels/tests.rs`, `a_modulation_reaches_inside_only_through_a_surface`).
 - [x] Unexpose removes the assignments that no surface reaches any more in the same step, keeps one through a surface below, and undo brings the exposure and the assignments back (tests: `crates/loom-app/src/levels/tests.rs`, `unexposing_removes_the_assignment_from_outside_in_one_step`, `unexposing_on_an_outer_surface_keeps_assignments_still_exposed_below`).

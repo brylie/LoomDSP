@@ -138,7 +138,7 @@ In Edit mode:
 - **Snap:** positions and sizes are whole panel-grid units, the same grid as tiles. *Why:* the same rule as built-in panels; tidy without pixel-pushing (FR-PANEL-05).
 - **No overlap:** a widget dropped on another is moved to the nearest free place. Labels may sit inside frames.
 - **Align and distribute:** with two or more items selected, the pane's **Arrange** menu has Align left, right, top, bottom, centre, and middle, and Distribute horizontally and vertically.
-- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
+- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number; the widget the module itself shows is always offered, such as Voice merge's segmented control of 5. **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
 - **Panel size:** the panel is as large as its items need. A grip at its bottom-right corner makes it larger, never smaller than its items. The sub-patch's tile takes that size, with ports on its edges as on every tile.
 - One drag, one menu command, or one held arrow key is one undo step, in the patch history.
 
@@ -222,6 +222,10 @@ panel: Some(Panel(
 - [x] Focus order is reading order, with a frame's widgets together (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`).
 - [ ] Show as switches a knob to a fader and refuses a widget from another group (test).
 - [ ] Each arrange gesture is one undo step (`Ui` harness).
+- [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).
+- [x] An exposed entry has one key, `param`, `display`, or `output`: none, two, or an unknown name is refused by name (`a_bad_entry_is_refused_by_name`).
+- [x] Open, Insert, Swap, and Paste put a bad panel right and say what changed; on Open a screen reader hears it (`a_repaired_panel_is_announced`, `swapping_to_a_part_with_a_bad_panel_says_what_was_put_right`, `pasting_a_bad_panel_says_what_was_put_right`).
+- [x] Named choices show as the widgets their number allows (`choices_show_as_the_widgets_their_number_allows`).
 - [ ] One meter's clip is reset by keys ([#76](https://github.com/brylie/LoomDSP/issues/76)).
 - [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
 - [ ] At the top level, the pane edits the patch's front panel and saves it with the patch (test).
@@ -937,7 +941,11 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 - [x] A meter exposed from an inner output shows the same level outside ([#701](https://github.com/brylie/LoomDSP/issues/701); `a_surface_meter_and_scope_show_the_inner_signal` in `crates/loom-app/src/surface/app_tests.rs`).
 - [x] A clip light belongs to its widget and follows its meter: resetting one leaves the other lit, and it stays lit when widgets move or tiles are collapsed around it (`a_reset_clears_one_meter_and_leaves_the_other`, `a_clip_light_follows_its_meter_on_the_surface`, `a_clip_light_survives_a_collapse_around_its_tile`).
 - [x] A display inside a slot says why it cannot be exposed (`a_slots_display_says_why_it_cannot_be_exposed`).
-- [x] A display on a surface has a node with its name and value, and is no Tab stop (`a_screen_reader_reads_a_surfaces_displays`).
+- [x] A display on a surface has a node with its name and value, and Tab passes it (`a_screen_reader_reads_a_surfaces_displays`, `tab_passes_a_surfaces_displays`).
+- [x] A module's inspector lists its displays, and the keyboard exposes one from its row and takes it off again (`a_display_is_exposed_from_its_row`).
+- [x] A stack shows copy 0 of a display, and a display shows through two levels (`a_display_shows_through_levels_and_stacks`).
+- [x] A light, meter, and trace on a slot's tile stay live after a swap and its Undo (`crates/loom-app/src/slots/tests/displays.rs`, `in_a_window_the_slots_light_follows_a_swap`).
+- [x] A surface with many widgets keeps them inside the tile (`a_surface_of_many_widgets_wraps_wider`).
 - [ ] A curve exposed from inside a sub-patch shows on its surface. A point dragged on the surface curve moves on the inner curve, and one undo step reverts it (`Ui` harness, [#281](https://github.com/brylie/LoomDSP/issues/281)).
 
 ## Voice-count choice filtering
