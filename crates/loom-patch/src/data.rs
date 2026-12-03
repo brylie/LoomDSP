@@ -1,7 +1,7 @@
 //! Module data in a patch file (ADR-0032, `docs/design/module-data.md`).
 //!
-//! Each [`PatchModule`] has a map from slot name to [`PatchData`]. Curves and
-//! patterns are in the patch itself ([`Inline`]). Audio is in its own file, and
+//! Each [`PatchModule`] has a map from slot name to [`PatchData`]. Curves,
+//! patterns, and notes are in the patch itself ([`Inline`]). Audio is in its own file, and
 //! the patch names it. In memory an entry also carries the value itself, so
 //! levels, held parts, and stack copies hand it on without reading it again.
 //! What this build does not know is kept as the patch's own text.
@@ -37,7 +37,7 @@ pub const MAX_ALL_RAW_DATA: usize = 4 * 1024 * 1024;
 pub enum PatchData {
     /// Audio in a file of its own.
     Buffer(PatchBuffer),
-    /// A curve or a pattern.
+    /// A curve, a pattern, or notes.
     Inline(Inline),
     /// Data this build does not know, as the patch's own text.
     Raw(RawData),
