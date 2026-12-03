@@ -149,7 +149,7 @@ jobs:
       # the slowest job.
       - name: Benchmarks compile
         if: ${{ !cancelled() }}
-        run: cargo bench -p loom-modules --no-run
+        run: cargo bench -p loom-modules -p loom-codecs --no-run
       - name: Coverage summary
         if: ${{ !cancelled() && hashFiles('target/lcov.info') != '' }}
         run: |

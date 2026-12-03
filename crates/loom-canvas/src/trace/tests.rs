@@ -17,7 +17,9 @@ fn scope_scene() -> Scene {
             width: 9,
             height: 5,
             widgets: vec![WidgetView {
-                kind: WidgetViewKind::Scope,
+                kind: WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
                 x: 0,
                 y: 0,
                 label: String::new(),
@@ -359,3 +361,30 @@ const REDUCED: crate::Steps = crate::Steps {
     zoom: crate::Detail::Reduced,
     full: None,
 };
+
+/// A scope's line takes the colour of the signal it shows, at both steps,
+/// and never the light's green (panels.md, Drawing the scope trace).
+#[test]
+fn a_scope_takes_the_colour_of_the_signal_it_shows() {
+    use loom_ui::paint::packed;
+    let style = loom_style::DARK;
+    let mut module = scope_scene().modules()[0].clone();
+    for role in [loom_style::SignalRole::Audio, loom_style::SignalRole::Modulation] {
+        module.panel.widgets[0].kind = WidgetViewKind::Scope { signal: role };
+        let scene = Scene::new(vec![module.clone()], vec![]);
+        let mut traces = ScopeTraces::new();
+        let trace = Trace {
+            points: vec![[0.0, -1.0], [1.0, 1.0]],
+            level: 1.0,
+            ..Default::default()
+        };
+        traces.set(7, 0, trace);
+        let colours = [style.signal(role), style.signal_level(role, 1.0)];
+        for (steps, colour) in [crate::Steps::default(), REDUCED].into_iter().zip(colours) {
+            let moving = crate::budget::MovingFaces::default();
+            let built = TraceGeometry::build(&scene, &traces, &moving, None, steps, &style);
+            assert_eq!(built.segments.len(), 1);
+            assert_eq!(built.segments[0].colour(), packed(colour), "{role:?}");
+        }
+    }
+}

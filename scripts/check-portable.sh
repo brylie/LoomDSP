@@ -23,12 +23,12 @@
 # functions, and this rule bans whole modules.
 #
 # Usage: scripts/check-portable.sh [CRATE_DIR...]
-# With no arguments, checks the five portable crates.
+# With no arguments, checks every portable crate.
 
 set -eu
 
 if [ "$#" -eq 0 ]; then
-    set -- crates/loom-core crates/loom-midi crates/loom-dsp crates/loom-modules crates/loom-patch crates/loom-rt
+    set -- crates/loom-core crates/loom-midi crates/loom-codecs crates/loom-dsp crates/loom-modules crates/loom-patch crates/loom-rt
 fi
 
 word='([^A-Za-z0-9_]|$)'

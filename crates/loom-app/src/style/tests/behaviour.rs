@@ -341,15 +341,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LINE_HEIGHT",
         "a face's text rows as a share of the text size, which fitting the spoken line counts: measuring",
     ),
-    behaviour(
-        "crates/loom-app/src/faces.rs",
-        "PASS_BAND",
-        "how far a pass band may fall and still be one, where a response's name sits: measuring",
-    ),
     // #947: the faces' readings.
     behaviour(
         "crates/loom-app/src/monitor.rs",
         "LAST_STEPS",
         "how finely a probe's last sample counts as a change worth sending: measuring",
+    ),
+    // #282: the live shape of a modulated preview.
+    behaviour(
+        "crates/loom-canvas/src/controls/dashes.rs",
+        "MOST",
+        "the most dashes a line is cut into, a limit on work: a rendering detail",
+    ),
+    behaviour(
+        "crates/loom-app/src/scene/live_shape.rs",
+        "SEEN",
+        "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
 ];

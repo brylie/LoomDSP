@@ -612,6 +612,18 @@ fn views() -> Vec<View> {
             build: faces,
         },
         View {
+            name: "live-shape",
+            shows: &["a preview's live shape"],
+            patch: Some("gallery-live-shape.ron"),
+            test_modules: false,
+            reduced: false,
+            build: |g| {
+                look(g, Point::new(-20.0, -20.0), 1.0);
+                run(g, 0.25);
+                record(g)
+            },
+        },
+        View {
             name: "detail-full",
             shows: &["detail: full"],
             patch: Some("gallery-three.ron"),
@@ -1116,6 +1128,7 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "reduced motion: response curve",
         "reduced motion: number line",
         "reduced motion: phase ring",
+        "a preview's live shape",
         "detail: full",
         "detail: reduced",
         "detail: header and jacks",

@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: +0.1 doubles the cutoff.
+A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cu
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. |
-| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: +0.1 doubles it. |
+| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
 
 ## Outputs
 
@@ -37,7 +37,7 @@ A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cu
 
 ## Panel
 
-11 by 10 grid units.
+11 by 12 grid units.
 
 - Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
 - Knob: **Cutoff** (`cutoff`)

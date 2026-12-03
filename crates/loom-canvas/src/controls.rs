@@ -6,13 +6,15 @@
 
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
-use crate::scene::{GRID, Scene, WidgetViewKind};
+use crate::scene::{GRID, SHAPE_ROWS, Scene, WidgetViewKind};
 use crate::trace::Segment;
 use loom_style::{MeterZone, Style};
 use loom_ui::paint::Shape;
 use loom_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
+
+mod dashes;
 
 /// Where a press grabs a knob's range arc instead of the knob, from its
 /// centre: from just outside its ring to a little past the arc. The sizes
@@ -91,6 +93,9 @@ pub struct WidgetValue {
     pub ghost: Option<f32>,
     /// Read-only result shape, sampled left to right in the UI thread.
     pub shape: Vec<f32>,
+    /// The same shape at the live modulated values, drawn dashed over it
+    /// (panel-widgets.md, Read-only shape preview). Empty draws none.
+    pub live_shape: Vec<f32>,
     /// True for a control with nothing behind it, such as a surface
     /// control bound to an empty slot's role parameter: it is drawn under
     /// a veil of the tile's colour, and its hover text says why
@@ -102,6 +107,20 @@ pub struct WidgetValue {
     /// A face: its curves, its handles' places, and its words
     /// (module-faces.md). `None` for every other widget.
     pub face: Option<crate::face::FaceValue>,
+}
+
+impl WidgetValue {
+    /// True when `other` differs at most in what moves while audio plays:
+    /// the live dots and the live shape.
+    fn same_but_live(&self, other: &Self) -> bool {
+        let mut other = other.clone();
+        other.live = self.live;
+        other.live_shape.clone_from(&self.live_shape);
+        if let (Some(theirs), Some(ours)) = (&mut other.second, &self.second) {
+            theirs.live = ours.live;
+        }
+        *self == other
+    }
 }
 
 /// The second value of a widget that binds two: `y` or `high`.
@@ -221,6 +240,18 @@ impl PanelValues {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.live = self.generation;
+        }
+    }
+
+    /// Sets a control's whole value, for a refresh that works out its live
+    /// dot or shape with the rest. A change to those alone is a live one, as
+    /// [`PanelValues::set_live`] makes, and any other is steady, as
+    /// [`PanelValues::set`] makes.
+    pub fn refresh(&mut self, module: u32, widget: usize, value: WidgetValue) {
+        match self.get(module, widget) {
+            Some(old) if *old == value => {}
+            Some(old) if old.same_but_live(&value) => self.set_live(module, widget, value),
+            _ => self.set(module, widget, value),
         }
     }
 
@@ -389,8 +420,11 @@ pub(crate) struct ControlGeometry {
     /// Knob bodies and pointers, toggles, radio buttons, and lights.
     pub shapes: Vec<Shape>,
     /// Result preview curves, drawn over the shapes with the trace
-    /// pipeline.
+    /// pipeline, and a face's curves.
     pub lines: Vec<Segment>,
+    /// Shapes over the lines: a face's cutoff lines and handles
+    /// (module-faces.md, H3).
+    pub over: Vec<Shape>,
 }
 
 impl ControlGeometry {
@@ -407,6 +441,7 @@ impl ControlGeometry {
         let mut arcs = Vec::new();
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
+        let mut over = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
         for module in scene
@@ -824,7 +859,7 @@ impl ControlGeometry {
                             style.canvas.controls.body_edge,
                         ));
                     }
-                    WidgetViewKind::Scope => {
+                    WidgetViewKind::Scope { .. } => {
                         // The frame and its centre line. The trace has its
                         // own buffer (`trace.rs`), so a new trace never
                         // rebuilds these.
@@ -1004,11 +1039,7 @@ impl ControlGeometry {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
                         let line_colour = signal.map_or(style.surfaces.text_dim, |role| style.signal(role));
-                        let [side, top] = style.canvas.controls.plot_inset;
-                        let plot = Rect::new(
-                            Point::new(rect.x + side, rect.y + top),
-                            Size::new(rect.width - 2.0 * side, rect.height - GRID - top - side),
-                        );
+                        let plot = preview_plot(rect, style);
                         shapes.push(Shape::new(
                             plot,
                             style.canvas.controls.display_radius,
@@ -1016,8 +1047,13 @@ impl ControlGeometry {
                             style.surfaces.tile_edge,
                             style.canvas.controls.edge,
                         ));
-                        let samples = values.get(module.id, index).map_or(&[][..], |v| v.shape.as_slice());
+                        let value = values.get(module.id, index);
+                        let samples = value.map_or(&[][..], |v| v.shape.as_slice());
                         lines.extend(preview_line(plot, samples, line_colour, style));
+                        // Over it, so a part where the two meet shows the
+                        // solid line between the dashes.
+                        let live = value.map_or(&[][..], |v| v.live_shape.as_slice());
+                        lines.extend(live_line(plot, live, style));
                     }
                     // A note is text only: its caption is the whole widget.
                     WidgetViewKind::Note { .. } => {}
@@ -1030,7 +1066,12 @@ impl ControlGeometry {
                             .filter_map(|axis| values.band(module.id, index, &axis.param))
                             .collect();
                         let full = steps.of(module.id) == crate::Detail::Full;
-                        crate::face::build(rect, face, value, &bands, full, style, &mut shapes, &mut lines);
+                        let mut picture = crate::face::Picture {
+                            shapes: &mut shapes,
+                            lines: &mut lines,
+                            over: &mut over,
+                        };
+                        crate::face::build(rect, face, value, &bands, full, style, &mut picture);
                     }
                 }
                 // Over the widget, since a scope or a readout fills its cell.
@@ -1064,6 +1105,7 @@ impl ControlGeometry {
             arcs,
             shapes,
             lines,
+            over,
         }
     }
 }
@@ -1078,19 +1120,55 @@ fn preview_line<'a>(
     colour: Color,
     style: &Style,
 ) -> impl Iterator<Item = Segment> + use<'a> {
-    let last = samples.len().saturating_sub(1).max(1) as f32;
-    let inset = style.canvas.controls.preview_inset;
-    let at = move |i: usize, y: f32| {
-        Point::new(
-            plot.x + inset + (plot.width - 2.0 * inset) * i as f32 / last,
-            plot.y + inset + (plot.height - 2.0 * inset) * (1.0 - y.clamp(0.0, 1.0)),
-        )
-    };
+    let at = preview_points(plot, samples.len(), style);
     let (width, min_px) = (style.canvas.controls.preview_line, style.canvas.trace.min_px);
     samples
         .windows(2)
         .enumerate()
         .map(move |(i, pair)| Segment::with_width(at(i, pair[0]), at(i + 1, pair[1]), colour, plot, width, min_px))
+}
+
+/// A preview's shape at the live modulated values: a thin dashed line in
+/// the assignment colour, on the same places as [`preview_line`]
+/// (panel-widgets.md, Read-only shape preview).
+fn live_line(plot: Rect, samples: &[f32], style: &Style) -> impl Iterator<Item = Segment> + use<> {
+    let at = preview_points(plot, samples.len(), style);
+    let points: Vec<Point> = samples.iter().enumerate().map(|(i, &y)| at(i, y)).collect();
+    let colour = style.roles.assignment;
+    let (width, min_px) = (style.canvas.controls.live_shape_line, style.canvas.trace.min_px);
+    dashes::dashes(&points, style.canvas.controls.live_shape_dash)
+        .into_iter()
+        .map(move |(from, to)| Segment::with_width(from, to, colour, plot, width, min_px))
+}
+
+/// The box a preview draws in, in its widget's cell `rect`.
+fn preview_plot(rect: Rect, style: &Style) -> Rect {
+    let [side, top] = style.canvas.controls.plot_inset;
+    Rect::new(
+        Point::new(rect.x + side, rect.y + top),
+        Size::new(rect.width - 2.0 * side, rect.height - GRID - top - side),
+    )
+}
+
+/// Where sample `i` of `count` at height `y` lies in a preview's `plot`.
+fn preview_points(plot: Rect, count: usize, style: &Style) -> impl Fn(usize, f32) -> Point + use<> {
+    let last = count.saturating_sub(1).max(1) as f32;
+    let inset = style.canvas.controls.preview_inset;
+    move |i, y| {
+        Point::new(
+            plot.x + inset + (plot.width - 2.0 * inset) * i as f32 / last,
+            plot.y + inset + (plot.height - 2.0 * inset) * (1.0 - y.clamp(0.0, 1.0)),
+        )
+    }
+}
+
+/// How far apart, in world units, the farthest two samples of two shapes are
+/// drawn in a preview: what a player could see of the difference.
+pub fn preview_distance(a: &[f32], b: &[f32], style: &Style) -> f32 {
+    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(GRID, f32::from(SHAPE_ROWS) * GRID));
+    let travel = preview_plot(cell, style).height - 2.0 * style.canvas.controls.preview_inset;
+    let farthest = a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+    farthest * travel
 }
 
 /// The live value dot: on the range arc, at the knob angle of `position`.
@@ -1165,7 +1243,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             WidgetViewKind::Light
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
-            | WidgetViewKind::Scope
+            | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
             | WidgetViewKind::XyScope
@@ -1337,7 +1415,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Light
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
-        | WidgetViewKind::Scope
+        | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope

@@ -1258,7 +1258,7 @@ fn a_map_line_takes_its_cables_role() {
                 .iter()
                 .find(|c| c.from == (wire.from.module, wire.from.index) && c.to == (wire.to.module, wire.to.index))
                 .unwrap_or_else(|| panic!("{patch}: a canvas cable for {wire:?}"));
-            assert_eq!(wire.role, cable.signal_from, "{patch}: {wire:?}");
+            assert_eq!(wire.role, cable.signal, "{patch}: {wire:?}");
             let line = map
                 .drawing
                 .lines

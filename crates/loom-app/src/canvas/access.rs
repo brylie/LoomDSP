@@ -487,11 +487,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
         // value says both, as "Cents: 12.5 cents" (rule 17).
         WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
-        WidgetViewKind::Scope | WidgetViewKind::XyScope => {
+        WidgetViewKind::Scope { .. } | WidgetViewKind::XyScope => {
             if widget.trace.is_some_and(|trace| trace.invalid) {
                 let mark = loom_canvas::Trace::INVALID_LABEL;
                 description = Some(description.map_or_else(|| mark.to_string(), |axes| format!("{axes}. {mark}")));
-            } else if detail.kind == WidgetViewKind::Scope {
+            } else if matches!(detail.kind, WidgetViewKind::Scope { .. }) {
                 description = trace_words(widget);
             }
             Access::new(Role::Image, detail.name.clone())

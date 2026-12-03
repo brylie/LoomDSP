@@ -276,12 +276,7 @@ impl App {
                     // The live values this frame draws, even when nothing
                     // else asks for frames.
                     // Every control's: a sample may name one off screen.
-                    crate::scene::update_live_values(
-                        &mut self.session.values,
-                        &self.session.controller,
-                        &self.session.hierarchy,
-                        crate::scene::LiveScope::All,
-                    );
+                    self.update_every_live_dot(self.clock.now());
                     match sampling.record(
                         self.session.controller.graph(),
                         &self.session.hierarchy,

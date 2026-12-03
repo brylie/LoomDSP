@@ -211,8 +211,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         lights,
         face_ranges,
         band_rings,
-        // A step boundary: whichever patch, the next dot steps on time.
-        live_step: _,
+        // Positions of one engine, forgotten with it.
+        held_positions: _,
         meter_levels,
         clip_holds,
         count_resets,

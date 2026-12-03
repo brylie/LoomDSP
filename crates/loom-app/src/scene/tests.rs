@@ -137,12 +137,24 @@ fn the_frame_refresh_touches_only_live_dots() {
     let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
     parts.engine.process(&mut left, &mut right);
     let before = values.get(filter.0, knob).unwrap().clone();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
     let after = values.get(filter.0, knob).unwrap().clone();
     assert!(after.live.is_some());
     assert_eq!(WidgetValue { live: None, ..after }, before, "only the dot changed");
     let generation = values.generation();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
     assert_eq!(values.generation(), generation, "a still value changes nothing");
 }
 
@@ -177,6 +189,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         Some(off),
         None,
         &crate::faces::FaceReadings::default(),
+        &mut LiveSource::Now,
     );
     let value = values.get(filter.0, knob).unwrap();
     assert!(value.live.is_some());
@@ -1448,8 +1461,10 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
     let tile = scene.module(ids[0]).unwrap();
     let extra = tile.bounds().size() - tile.minimum_size();
     assert!(extra.width > 0.0 && extra.height > 0.0);
+    // By its kind alone: which signal a scope shows does not matter here.
+    let same = |a: &WidgetViewKind, b: &WidgetViewKind| std::mem::discriminant(a) == std::mem::discriminant(b);
     let find = |kind: WidgetViewKind| {
-        let index = tile.panel.widgets.iter().position(|w| w.kind == kind).unwrap();
+        let index = tile.panel.widgets.iter().position(|w| same(&w.kind, &kind)).unwrap();
         (tile.panel.widgets[index].size(), tile.widget_bounds(index).unwrap())
     };
     let declared = |(w, h): (u8, u8)| (f32::from(w) * GRID, f32::from(h) * GRID);
@@ -1458,7 +1473,9 @@ fn the_test_panel_widened_grows_only_its_far_edge_displays() {
         let (w, h) = declared(size);
         assert_eq!((rect.width, rect.height), (w + extra.width, h), "{kind:?} widens only");
     }
-    let (size, scope) = find(WidgetViewKind::Scope);
+    let (size, scope) = find(WidgetViewKind::Scope {
+        signal: loom_style::SignalRole::Audio,
+    });
     assert_eq!((scope.width, scope.height), declared(size), "the scope keeps its size");
     let (size, xy) = find(WidgetViewKind::XyScope);
     let (w, h) = declared(size);
@@ -1787,6 +1804,35 @@ fn no_tracked_patch_has_overlapping_tiles() {
         }
     }
     assert!(overlaps.is_empty(), "{}", overlaps.join("\n"));
+}
+
+/// A cable is drawn as the signal its output carries, whatever its input
+/// expects, and a scope's line takes the colour of the cable into it, or
+/// with none its port's (panels.md, Drawing the scope trace).
+#[test]
+fn a_cable_and_a_scope_show_the_signal_of_the_output() {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), loom_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let envelope = c.add_module("loom.env.envelope").unwrap();
+    let scope = c.add_module("loom.display.scope").unwrap();
+    let shown = |c: &Controller| {
+        let scene = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
+        let widgets = &scene.module(scope.0).unwrap().panel.widgets;
+        let signal = widgets.iter().find_map(|w| match w.kind {
+            WidgetViewKind::Scope { signal } => Some(signal),
+            _ => None,
+        });
+        (signal.unwrap(), scene.cables().first().map(|cable| cable.signal))
+    };
+    assert_eq!(shown(c), (SignalRole::Audio, None), "its port's");
+    let (from, to) = (
+        c.output_ref(envelope, "out").unwrap(),
+        c.input_ref(scope, "in").unwrap(),
+    );
+    c.connect(from, to).unwrap();
+    assert_eq!(shown(c), (SignalRole::Modulation, Some(SignalRole::Modulation)));
+    c.disconnect(to).unwrap();
+    assert_eq!(shown(c), (SignalRole::Audio, None));
 }
 
 /// A known value is not rounded to the key step: 120.37 BPM stays 120.37. A

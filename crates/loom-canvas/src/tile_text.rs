@@ -523,7 +523,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
             rect.y + GRID * 0.5
         }
         WidgetViewKind::Meter { .. }
-        | WidgetViewKind::Scope
+        | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
         | WidgetViewKind::XyScope

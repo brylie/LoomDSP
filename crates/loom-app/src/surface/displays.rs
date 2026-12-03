@@ -220,6 +220,23 @@ pub fn surface_display<'a>(
     })
 }
 
+/// The signal a scope on the item `item` of `instance` shows: the one the
+/// inner scope shows, or audio for a module this build does not have.
+pub(super) fn shown_signal(
+    graph: &Graph,
+    hierarchy: &Hierarchy,
+    instance: ModuleId,
+    item: ItemIndex,
+) -> loom_style::SignalRole {
+    hierarchy
+        .exposed_display(instance, item)
+        .and_then(|(module, shown)| {
+            let d = graph.node(module)?.descriptor;
+            Some(crate::scene::scope_signal(graph, module, d, &shown.name))
+        })
+        .unwrap_or(loom_style::SignalRole::Audio)
+}
+
 /// The display value the item `item` of `instance` shows, or `None` for an
 /// output, a parameter, and a module this build does not have.
 pub(super) fn display_value<'a>(

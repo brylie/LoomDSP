@@ -1700,6 +1700,8 @@ fn live_values_wait_for_the_timer() {
 
     // The engine runs: meters and lights move. After a quiet spell the
     // first change goes at once; another inside the quarter second waits.
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+    assert_eq!(sent(&mut ui), Vec::new(), "a quiet spell sends nothing");
     move_live_values_in(&mut ui);
     let first: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
     assert!(!live_among(&ui, &first).is_empty(), "the first change goes");
@@ -1716,6 +1718,35 @@ fn live_values_wait_for_the_timer() {
     // interval must not send it again.
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     assert_eq!(sent(&mut ui), Vec::new(), "nothing more once they stop");
+}
+
+/// A modulated knob's live dot is a live value: when it moves with the
+/// lights, the canvas's nodes still wait for the 250 ms, and are built once
+/// (ui-layer.md, section 9, rule 3).
+#[test]
+fn a_moved_live_dot_does_not_build_nodes_sooner() {
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let dots = |ui: &crate::ui_test::Ui| {
+        let snapshot = ui.app().ui_snapshot();
+        let tile = snapshot.tiles.iter().find(|t| t.id == 2).unwrap();
+        tile.widgets.iter().map(|w| w.live).collect::<Vec<_>>()
+    };
+
+    let (builds, rest) = (ui.runtime().counts().custom_node_builds, dots(&ui));
+    move_live_values_in(&mut ui);
+    let _ = sent(&mut ui);
+    assert_ne!(dots(&ui), rest, "the dots move");
+    assert_eq!(ui.runtime().counts().custom_node_builds, builds, "the nodes wait");
+
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+    let _ = sent(&mut ui);
+    assert_eq!(
+        ui.runtime().counts().custom_node_builds,
+        builds + 1,
+        "they are built once"
+    );
 }
 
 /// A new scale factor sends every node that has bounds again, and the

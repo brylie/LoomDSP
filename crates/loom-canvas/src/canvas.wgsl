@@ -26,11 +26,10 @@ const SEGMENTS: u32 = 32u;
 struct CableIn {
     // Start and end points in world units.
     @location(0) ends: vec4<f32>,
-    @location(1) colour_from: vec4<f32>,
-    @location(2) colour_to: vec4<f32>,
+    @location(1) colour: vec4<f32>,
     // width (world), dashed (0 or 1), minimum width (physical px),
     // focused (1: full opacity, 0: dimmed by the globals' `dim`).
-    @location(3) params: vec4<f32>,
+    @location(2) params: vec4<f32>,
 };
 
 struct CableOut {
@@ -84,7 +83,7 @@ fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
 
     var result: CableOut;
     result.position = to_clip(pos + normal * offset / px);
-    result.colour = mix(cable.colour_from, cable.colour_to, t);
+    result.colour = cable.colour;
     result.across = offset;
     result.half_width = half_width;
     result.along = t * length_estimate;

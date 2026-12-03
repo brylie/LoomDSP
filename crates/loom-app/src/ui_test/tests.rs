@@ -1283,9 +1283,9 @@ fn examples_open_readably_and_frame_inside_the_canvas() {
     }
 }
 
-/// On the automatically placed patch, Tab walks the tiles by visual row:
-/// Transport, under the tall MIDI Note, starts the third row. Walking back
-/// visits the same rows.
+/// Tab walks the tiles by visual row: Transport, under the tall MIDI Note,
+/// starts the third row, which Envelope 7, Multiply 8, and Audio Out end.
+/// Walking back visits the same rows.
 /// Past either end, the walk leaves the canvas: Tab for the right column's
 /// tab list, Shift+Tab for the top run's last stop (ui-layer.md, section
 /// 6, rule 1).
@@ -1295,7 +1295,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     let centre = ui.canvas().bounds.center();
     ui.move_to(centre);
     let key = Key::Tab;
-    let expected = [1, 3, 4, 11, 5, 6, 8, 9, 10, 7];
+    let expected = [1, 3, 4, 11, 5, 6, 10, 7, 8, 9];
     for &id in &expected {
         ui.tap(key, Modifiers::NONE);
         assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [id]);
@@ -1985,6 +1985,7 @@ fn two_value_widgets_do_not_redraw_when_nothing_changes() {
         &session.controller,
         &session.hierarchy,
         crate::scene::LiveScope::All,
+        &mut crate::scene::LiveSource::Now,
     );
     assert_eq!(ui.app().session.values.generation(), generation);
 }

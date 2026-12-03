@@ -365,6 +365,44 @@ fn surface_values_follow_the_inner_parameter() {
     );
 }
 
+/// With reduced motion on, a surface control's live dot keeps to the 250 ms
+/// boundaries when lights arrive between them, as the inner knob's does
+/// (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_surface_dot_steps_every_250_ms() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use std::time::{Duration, Instant};
+    let mut app = crate::tests::app_with_text(THREE);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let inside = ModulePath::top(1);
+    let svf = app.session.hierarchy.id_at(&inside, 2).unwrap();
+    let inner = find_control(app.session.controller.graph(), &app.session.hierarchy, svf.0, "cutoff").unwrap();
+    let mut dots = Vec::new();
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(Message::LiveFrame);
+        let _ = app.send(Message::Lights(Vec::new().into()));
+        let dot = app.session.values.get(1, 2).and_then(|v| v.live);
+        assert_eq!(
+            dot,
+            app.session.values.get(svf.0, inner).and_then(|v| v.live),
+            "they step together"
+        );
+        if dots.last().is_none_or(|(_, last)| *last != dot) {
+            dots.push((n * 33, dot));
+        }
+        app.clock.advance(Duration::from_millis(33));
+    }
+    assert!(dots.len() >= 4, "the dot still moves: {dots:?}");
+    for (ms, _) in &dots[1..] {
+        assert!(ms % 250 < 33, "a dot moves only at a boundary, at {ms} ms");
+    }
+}
+
 /// The LFO's line to the cutoff ends at the surface control of the Mix
 /// tile, since its target is inside. Inside the sub-patch, where the LFO
 /// is not, no line is drawn.
@@ -853,7 +891,12 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         (WidgetKind::Light, WidgetViewKind::Light),
         (WidgetKind::Readout { width: 3 }, WidgetViewKind::Readout { width: 3 }),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
-        (WidgetKind::Scope, WidgetViewKind::Scope),
+        (
+            WidgetKind::Scope,
+            WidgetViewKind::Scope {
+                signal: loom_style::SignalRole::Audio,
+            },
+        ),
     ] {
         let view = WidgetView {
             kind: view,

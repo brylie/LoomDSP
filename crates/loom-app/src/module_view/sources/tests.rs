@@ -27,6 +27,7 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("test.linear", "out", "a mirror of its parameter, 0 as it comes"),
     ("test.panel", "bi", "it has an output for its polarity alone"),
     ("test.panel", "uni", "it has an output for its polarity alone"),
+    ("test.shape", "out", "it has an output for its colour alone"),
     ("test.smooth", "out", "a mirror of its parameter, 0 as it comes"),
     ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
 ];

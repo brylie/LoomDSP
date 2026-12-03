@@ -83,7 +83,7 @@ impl CanvasInput {
                     // the steps as the controls draw them.
                     controls.key = key;
                     let controls = Arc::new(controls);
-                    built += controls.arcs.len() + controls.shapes.len() + controls.lines.len();
+                    built += controls.arcs.len() + controls.shapes.len() + controls.lines.len() + controls.over.len();
                     *cache = Some(controls.clone());
                     controls
                 }

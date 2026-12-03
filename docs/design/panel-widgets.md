@@ -23,14 +23,20 @@ The panels spec already lists a widget set ([panels.md, Widgets](panels.md#widge
 
 ## Read-only shape preview
 
-**Status:** Agreed and implemented for Envelope, LFO, and Ladder. This is the parameter-driven display slice of the Curve widget. It does not edit curve data.
+**Status:** Agreed and Implemented for Envelope, LFO, and Dynamics, with the live shape ([#282](https://github.com/brylie/LoomDSP/issues/282)). Ladder's response is its [face](#face). This is the parameter-driven display slice of the Curve widget. It does not edit curve data.
 
 - A module can declare a pure sampler on a display widget. The sampler takes its current parameter values and a horizontal position from 0 to 1, and returns a vertical position from 0 to 1. The app samples it on the control thread when panel values change. The canvas draws those values from its separate control buffer. No drawing or allocation runs on the audio thread.
 - The preview is 5 grid units high and sits above the related controls. It uses the width declared by the panel. Modules without a useful result have no preview and no reserved gap. Its bounded surface and caption mark it as a display; orange remains the editable-value colour. No family has a colour, so the line takes the signal colour of the output it describes, as a face's curve does, so Envelope's and LFO's contours are the Modulation colour (designer, 2026-11-29; the visual system's [open point 11](visual-system.md#open-points), settled; Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30). A preview bound to no output draws its line in the dim text, `surfaces.text_dim` (navigator, 2026-11-30). It has no handles or editing pointer, and a drag on it moves the tile.
 - Envelope puts the shape first, with the live Level light beside it at the end of its row, then a row with the Mode list, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. The Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape 12 units wide to leave it room. The Mode row holds Mode alone, and no light sits just above a knob (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). *Why:* above the Curve knob, the light and the knob read as one control.
 - LFO shows one cycle of the selected shape. Rate and sync change playback, not the shape of that cycle.
-- Ladder shows its small-signal low-pass response from 20 Hz to 20 kHz (**with M2.5**, [#946](https://github.com/brylie/LoomDSP/issues/946): drawn by its response curve [face](#face) instead, which keeps this model; the preview goes) on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The preview is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
-- By rule 9's steps, the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step. No separate timer runs for these static shapes.
+- Ladder has no preview. Its response curve [face](#face) draws its small-signal low-pass response from 20 Hz to 20 kHz on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The curve is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
+- By rule 9's steps, the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step. No separate timer runs for a preview.
+- **The live shape.** The solid line shows the shape at the knobs' values. While an assignment that is on moves one of the module's parameters, a thin dashed line over it shows the shape at the values the module plays now, in the assignment colour (`roles.assignment`, `canvas.controls.live_shape_line`, 1.5, and `canvas.controls.live_shape_dash`, 4 on, 3 off). *Why dashed:* the two lines are equally wide, and differ without colour (NFR-UX-03). Why there are two lines: [Two lines in one picture](../learn/modulation-without-cables.md#two-lines-in-one-picture).
+  - **Its values.** It takes each modulated parameter's live value ([modulation.md, Live value](modulation.md#live-value)), mapped back to the parameter's own unit, and rounded for a whole number or a choice. So a modulated Mode draws the shape of the mode that plays. A parameter with no live value counts at its knob's value. A parameter with no control on the tile counts too.
+  - **No dashed line** while every assignment is off, before the engine has run, when no moved parameter has a live value, or when the line would be nowhere more than a tenth of a pixel from the solid one at 100% zoom. So LFO's Rate, which does not change the shape of a cycle, draws none, and neither does Sustain in AD mode. *Why a tenth:* the two lines are equally wide, so at any distance the dashed one's edge is outside the solid one's. A tenth of a pixel of it is too little to see. A larger limit would hide a difference that shows, and the line would blink as a value moved past it.
+  - **When it moves.** With the live dots: once per drawn frame while the tile is on screen at a step where its controls draw. It is sampled on the control thread, and goes into the control buffer, so it rebuilds no tile, port, or cable. With reduced motion on it moves every 250 ms, also when something else refreshes the panel ([module faces, Reduced motion](module-faces.md#reduced-motion)). The values are held, not the line. So the line follows at once the knob of a parameter that nothing moves. A moved parameter's own knob shows in its dot and in the line with the next step.
+  - **A module in a slot** shows it on the slot's tile too.
+  - **A screen reader** hears nothing more from the preview: each knob already says that it is modulated.
 - Knobs remain the default control for a single ranged parameter on built-in module tiles. A fader needs a specific task, such as comparing mixer levels or a user-arranged performance panel. The [fader](#fader) section does not change that default.
 
 The [larger view](#larger-view), stored-curve editing ([Curve](#curve)), and [faders](#fader) are agreed in their own sections. Handles bound to parameters are deferred ([Open points](#open-points)).
@@ -59,9 +65,9 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Level history | An output | Yes | M2 |
 | | Spectrum | An output | Yes | M2 |
 | Shapes and data | Curve | Curve data, or a shape the module computes from its parameters | Read-only shape preview only | M3 |
-| Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | No | M2.5 |
 | | Step grid | Pattern data. Drawn as rows, a ring, or keys | No | M3 |
 | | Waveform | Buffer data, with markers bound to parameters. Whole, or as the frames of a wavetable | No | M3 |
+| Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | Yes | M2.5 |
 | Static | Label | Text written in the panel | On a sub-patch's panel | M3 |
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
@@ -441,12 +447,11 @@ One widget draws and edits every curve: envelope shapes, transfer curves, drawn 
 *Why double-click on empty space does not open the larger view, as on a display:* empty space in a curve is part of an editor, not a display. Its first click has already added a point. The curve's larger view opens from its corner mark ([Larger view](#larger-view)).
 
 - **Live position:** a module that reads the curve publishes where it reads, as a display value from 0 to 1. The curve draws a thin vertical line there and a dot where it meets the curve. The line moves with rule 7.
-- **Modulation:** not shown on the data (rule 3). For a shape from parameters, the shape follows the base values. While any of those parameters is modulated, the shape at the live modulated values is drawn as well, as a thin line in the modulation colour, dashed (rule 8). It reads the live value table ([modulation.md, Live value](modulation.md#live-value)) and is sampled on the control thread when the live values change, with rule 7. *Why:* the player sees what the module plays now, and needs no new engine data.
+- **Modulation:** not shown on the data (rule 3). For a shape from parameters, the shape follows the base values. While any of those parameters is modulated, the shape at the live modulated values is drawn as well, as a thin line in the assignment colour, dashed (rule 8), as [Read-only shape preview](#read-only-shape-preview) says. It reads the live value table ([modulation.md, Live value](modulation.md#live-value)) and is sampled on the control thread as that section says, with rule 7. *Why:* the player sees what the module plays now, and needs no new engine data.
 - **Snap:** holding Ctrl (Cmd) while dragging a point snaps its `x` and `y` to a grid. The module declares the grid: 16 divisions by default; a curve that runs over bars snaps `x` to the bar's beats times 4, so it follows the time signature. Releasing the key drags freely again. The grid is drawn faintly only while the key is held.
 - **Keyboard (rule 4):** Enter goes inside and selects the first point. Left and Right move between points and segments. Space or Enter grabs; then arrows move a point, or Up and Down change a segment's bend; Enter or Escape lets go. The plus key adds a point in the middle of the selected segment. Delete removes the selected point.
 - **Screen reader:** each point reads as "point 3 of 7, time 0.25, level 0.8" in the module's units.
 - **Undo:** one step per gesture or key press.
-- **Reduced step:** the curve line only. No points or flags.
 - **Size (starting size):** at least 9 × 6. Editing small curves on a tile is cramped, so the curve also opens in a [larger view](#larger-view).
 
 ### Step grid
@@ -463,7 +468,6 @@ Rows of steps. Each row (lane) holds gates or values. A column shows the playing
   - Double-click a cell resets it to the lane's default.
 - **Keyboard (rule 4):** Enter goes inside. Arrows move between cells. Space flips a gate cell. On a value cell, Space or Enter grabs it, Up and Down change it, and Enter or Escape lets go.
 - **Modulation:** cells are data and are not modulated (rule 3).
-- **Reduced step:** cells as filled or empty shapes, the playing column outlined.
 - **Size (starting size):** one grid unit per step, two per lane, plus a row for the step marker. Lanes longer than the tile scroll sideways, or show in the [larger view](#larger-view).
 - **Layouts.** The panel picks one. Gestures, keyboard, screen reader text, and data are the same in every layout. *Why:* ADR-0024 gives each data kind one editor. A layout changes where the cells are drawn, not how they work.
   - **Rows** (the default): as above.
@@ -486,7 +490,6 @@ A buffer drawn as its outline, with markers for where a module reads.
 - **Pointer:** dragging a marker sets its parameter, relative. Shift for fine. Double-click a marker resets its parameter. The outline itself is a display (rule 1): pressing it selects or moves the tile, and double-clicking it opens the larger view.
 - **Modulation:** each marker shows its reachable range as a band along the time axis, and its live position as a thin line (rule 3).
 - **Keyboard (rule 4):** markers are the parts. Arrows move between them; grab and move as on a curve.
-- **Reduced step:** the outline only.
 - **Size (starting size):** at least 9 × 4, resizable.
 
 ## Faces
@@ -584,7 +587,8 @@ Widget-specific checks:
 | Readout, meter on a display value | Text uses the display value's unit; the meter follows the display value at rule 7's rate. |
 | Level history | A tone that stops shows RMS falling to the floor over the window; a silent input sends the UI nothing; a steady tone stops sending once settled. |
 | Spectrum | A 1 kHz sine peaks in the column holding 1 kHz, within one bin; hold keeps the peak for 2 s; a silent input sends the UI nothing; a steady tone stops sending once settled; one sample that is not finite does not spoil the line. |
-| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated, and with reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion)). |
+| Read-only shape preview | [x] The live modulated shape appears only while modulated (`the_live_shape_is_the_sampler_at_the_played_values`, `a_live_position_maps_back_and_rounds`, `no_line_without_a_live_value`, `a_parameter_the_shape_does_not_use_draws_no_line`, `a_parameter_with_no_cell_keeps_its_knobs_value`, `a_hidden_parameter_draws_no_line`, `a_modulated_mode_draws_the_shape_of_the_played_mode`), dashed (`a_live_shape_is_a_thin_dashed_line_over_the_solid_one`), and not where it would be too close to see (`a_line_too_close_to_see_is_not_drawn`). [x] Dynamics draws it in every mode (`dynamics_draws_its_live_curve_in_every_mode`), and a module in a slot on its slot's tile (`a_part_in_a_slot_shows_its_live_shape_on_the_slots_tile`). [x] A frame samples only what shows, and a still value redraws nothing (`a_preview_out_of_scope_is_not_sampled`, `a_frame_moves_only_the_live_shape`). [x] With reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion); `with_reduced_motion_a_live_shape_steps_every_250_ms`, `with_reduced_motion_a_held_line_follows_the_knobs`). |
+| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint. |
 | Step grid | Rows, ring, and keys layouts give the same cell for the same key presses; ring and keys are refused on value lanes; Alt-drag draws values. |
 | Waveform | The outline is built once per buffer change; markers set their parameters; frames draw the strip and the current frame. |
 | Larger view | Opens from the corner mark, Ctrl+Enter, and (waveform) double-click; edits in it show on the tile at once; Escape closes it. |
@@ -603,7 +607,7 @@ Settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/Loom
 - **Larger view:** a corner mark opens an overlay editor ([Larger view](#larger-view)).
 - **Typing a value:** on every one-number widget ([Typing a value](#typing-a-value)).
 - **Snap on a curve:** hold Ctrl (Cmd); the module sets the grid, which follows the bar for curves over bars ([Curve](#curve)).
-- **Live shape under modulation:** drawn as a dashed line ([Curve](#curve)).
+- **Live shape under modulation:** drawn as a dashed line ([Read-only shape preview](#read-only-shape-preview), [Curve](#curve)).
 - **Select list type-ahead:** yes, in every open list, so a short list behaves like a long one ([Select list](#select-list)). Corrected on 2026-11-03 from "for lists that scroll".
 - **Keys layout:** cell names are display texts the module publishes; the root is a bar under the key ([Step grid](#step-grid)).
 - **Widget sizes:** the listed sizes are starting sizes, tuned with [#120](https://github.com/brylie/LoomDSP/issues/120).

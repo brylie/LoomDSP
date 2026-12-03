@@ -1,0 +1,23 @@
+# What a codec must never touch (ADR-0061). Clippy reads this file from the
+# crate's own directory, so it applies to this crate only. It has no way to ban
+# a whole module, so each entry names what a mistake would most likely use.
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "random hashing breaks determinism" },
+    { path = "std::collections::HashSet", reason = "random hashing breaks determinism" },
+    { path = "std::time::Instant", reason = "output must not depend on the clock" },
+    { path = "std::time::SystemTime", reason = "output must not depend on the clock" },
+    { path = "std::fs::File", reason = "the caller opens files" },
+    { path = "std::net::TcpStream", reason = "a codec does no I/O of its own" },
+    { path = "std::net::TcpListener", reason = "a codec does no I/O of its own" },
+    { path = "std::net::UdpSocket", reason = "a codec does no I/O of its own" },
+    { path = "std::thread::Thread", reason = "a codec has no threads, and WebAssembly has none" },
+]
+disallowed-methods = [
+    { path = "std::thread::spawn", reason = "a codec has no threads, and WebAssembly has none" },
+    { path = "std::thread::sleep", reason = "a codec must not wait" },
+    { path = "std::fs::read", reason = "the caller opens files" },
+    { path = "std::fs::read_to_string", reason = "the caller opens files" },
+    { path = "std::fs::write", reason = "the caller opens files" },
+    { path = "std::env::var", reason = "output must not depend on the environment" },
+    { path = "std::env::var_os", reason = "output must not depend on the environment" },
+]

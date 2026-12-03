@@ -235,15 +235,20 @@ fn restyle_scene() -> Scene {
     let cable = crate::scene::CableView {
         from: (1, 0),
         to: (2, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::scene::CableWidth::default(),
         delayed: false,
     };
     Scene::new(
         vec![
             tile(1, 0.0, WidgetViewKind::Knob { steps: 0 }),
-            tile(2, 400.0, WidgetViewKind::Scope),
+            tile(
+                2,
+                400.0,
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+            ),
         ],
         vec![cable],
     )
@@ -319,36 +324,23 @@ fn a_new_style_reaches_every_build() {
     let audio = packed(other.roles.audio);
     assert!(second.geometry.shapes.iter().any(|s| s.border() == audio), "a port");
     assert!(!first.geometry.shapes.iter().any(|s| s.border() == audio));
-    assert!(
-        second.geometry.cables.iter().any(|c| c.colours() == (audio, audio)),
-        "the cable"
-    );
+    assert!(second.geometry.cables.iter().any(|c| c.colour() == audio), "the cable");
     // The knob's value arc takes the copy's value colour.
     let value = packed(other.roles.value);
     assert!(c2.arcs.iter().any(|a| a.colour() == value), "the knob");
     assert!(!c1.arcs.iter().any(|a| a.colour() == value));
-    // The scope's trace takes the copy's light on.
-    let trace = packed(other.roles.light_on);
+    // The scope's trace takes the copy's colour of the signal it shows.
+    let trace = packed(other.roles.audio);
     assert!(t2.segments.iter().any(|s| s.colour() == trace), "the trace");
     assert!(!t1.segments.iter().any(|s| s.colour() == trace));
     // The assignment line, over the selected source, takes the copy's
     // assignment colour.
     let assignment = packed(other.roles.assignment);
     assert!(
-        second
-            .overlay
-            .cables
-            .iter()
-            .any(|c| c.colours() == (assignment, assignment)),
+        second.overlay.cables.iter().any(|c| c.colour() == assignment),
         "the assignment line"
     );
-    assert!(
-        !first
-            .overlay
-            .cables
-            .iter()
-            .any(|c| c.colours() == (assignment, assignment))
-    );
+    assert!(!first.overlay.cables.iter().any(|c| c.colour() == assignment));
 }
 
 /// The scene's ports and cables hold a signal role, never a colour: the
@@ -359,10 +351,7 @@ fn the_scene_holds_roles_not_colours() {
     let port = &scene.modules()[0].outputs[0];
     assert_eq!(port.signal, loom_style::SignalRole::Audio);
     let cable = &scene.cables()[0];
-    assert_eq!(
-        (cable.signal_from, cable.signal_to),
-        (loom_style::SignalRole::Audio, loom_style::SignalRole::Audio)
-    );
+    assert_eq!(cable.signal, loom_style::SignalRole::Audio);
 }
 
 /// Whether two frames hold the same built data.

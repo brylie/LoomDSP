@@ -56,6 +56,8 @@ RUN_ALL = (
     # Tests read these: the token export's current-check and the new-module
     # checklist's (loom-style).
     "docs/design/style-tokens.json",
+    # The table of what the FLAC reader refuses (loom-codecs).
+    "docs/design/audio-codecs.md",
     ".github/ISSUE_TEMPLATE/module.yml",
 )
 

@@ -1381,6 +1381,12 @@ impl App {
             }
             readings.lasts = self.session.line_lasts.clone();
         }
+        // A refresh may be the first call past a boundary, and it draws
+        // every dot, so it takes the step for all of them.
+        let mut source =
+            self.session
+                .held_positions
+                .source(&self.session.controller, reduced, self.generation, self.clock.now());
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1390,6 +1396,7 @@ impl App {
             dragging,
             reduced.then_some(&self.session.face_ranges),
             &readings,
+            &mut source,
         );
         scene::set_ghosts(
             &mut self.session.values,
