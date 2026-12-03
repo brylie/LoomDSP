@@ -1,6 +1,6 @@
 //! Module data in a patch file (ADR-0032, `docs/design/module-data.md`).
 //!
-//! Each [`PatchModule`](crate::PatchModule) has a map from slot name to
+//! Each [`PatchModule`] has a map from slot name to
 //! [`PatchData`]. Audio is in its own file, and the patch names it. In memory
 //! an entry also carries the audio itself, so levels, held parts, and stack
 //! copies hand it on without reading a file again. What this build does not
