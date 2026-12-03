@@ -304,9 +304,9 @@ The toolbar shows the patch name, then its buttons in groups, with wider space b
 | Add | Add module |
 | Play | Hold note, Panic |
 | Edit | Undo, Redo |
-| Setup | MIDI learn, Preferences |
+| Setup | MIDI learn, Panel, Map, Preferences |
 
-No toolbar button is primary unless a mode is on (MIDI learn while learning). Panic is danger.
+No toolbar button is primary unless a mode is on (MIDI learn while learning, Panel while the [Panel pane](panels.md#the-panel-pane) is open). Panic is danger.
 
 Inside a sub-patch, the breadcrumb sits under the toolbar: "Patch", then one entry per level, with "›" between them, each a plain button that opens its level ([sub-patches](sub-patches.md)). The toolbar and the breadcrumb take their heights from `style::TOOLBAR_HEIGHT` and `style::BREADCRUMB_HEIGHT`.
 

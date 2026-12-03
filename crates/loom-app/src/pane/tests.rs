@@ -447,9 +447,16 @@ fn locate_finds_a_control_in_the_pane() {
         .get(tile, widget)
         .expect("a UI ID")
         .clone();
+    assert_eq!(id.to_string(), "surface/controls/4294967295/exposed/Cutoff");
     let places = ui.places();
     let bounds = ui.app().a11y_bounds(&id, &places).expect("a place");
     assert!(bounds.contains(at), "{bounds:?} {at:?}");
+    let found = crate::control::Found {
+        places,
+        ..Default::default()
+    };
+    let located = crate::control::locate(ui.app(), &id.to_string(), &found);
+    assert_eq!(located, Ok(bounds), "the control channel finds it by its ID");
 }
 
 /// A change of level ends what is held in the pane: a button held down
