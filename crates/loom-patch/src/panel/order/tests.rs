@@ -104,6 +104,26 @@ fn widgets_beside_a_frame_read_by_rows() {
     assert_eq!(names(&panel), ["above", "in", "a", "b", "c", "d", "below"]);
 }
 
+/// Beside frames that start at different rows, a widget reads after the
+/// nearest frame to its left, and before the nearest to its right.
+#[test]
+fn a_widget_beside_staggered_frames_reads_next_to_the_nearest() {
+    let (panel, _) = settled(
+        &["left", "a", "between", "b", "right"],
+        r#"Panel(size: (30, 12), widgets: [
+            Widget(kind: Knob, at: (25, 4), bind: "right"),
+            Widget(kind: Knob, at: (18, 5), bind: "b"),
+            Widget(kind: Knob, at: (12, 4), bind: "between"),
+            Widget(kind: Knob, at: (6, 2), bind: "a"),
+            Widget(kind: Knob, at: (0, 4), bind: "left"),
+        ], frames: [
+            Frame(at: (5, 0), size: (6, 8), title: Some("A")),
+            Frame(at: (17, 3), size: (6, 6), title: Some("B")),
+        ])"#,
+    );
+    assert_eq!(names(&panel), ["left", "a", "between", "b", "right"]);
+}
+
 /// A widget only partly inside a frame does not belong to it.
 #[test]
 fn a_widget_across_a_border_is_in_no_frame() {
