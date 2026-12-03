@@ -1583,9 +1583,10 @@ impl App {
                         .map(|scope| scope.widget),
                 )
                 .collect();
+        let hierarchy = &self.session.hierarchy;
         self.session
             .traces
-            .retain(|module, widget| shown.contains(&(module, widget)));
+            .retain(|tile, widget| shown.contains(&(surface::part_tile(hierarchy, tile), widget)));
     }
 
     /// A scope widget's size as drawn, in physical pixels: its bounds on the
@@ -1595,7 +1596,8 @@ impl App {
     /// a widget not drawn.
     fn scope_drawn_size(&self, (module, widget): (u32, usize)) -> Option<monitor::DrawnSize> {
         let zoom = self.session.cameras.get(&self.session.level)?.zoom;
-        let bounds = self.session.scene.module(module)?.widget_bounds(widget)?;
+        let tile = surface::drawn_tile(&self.session.hierarchy, module);
+        let bounds = self.session.scene.module(tile)?.widget_bounds(widget)?;
         let scale = zoom * self.window_scale;
         Some(monitor::DrawnSize::new(bounds.width * scale, bounds.height * scale))
     }
@@ -1610,7 +1612,8 @@ impl App {
         let zoom = self.session.cameras.get(&self.session.level).map(|camera| camera.zoom);
         for (probe, (module, index), settings) in displays {
             let drawn = zoom.and_then(|zoom| {
-                let tile = self.session.scene.module(module)?;
+                let tile = surface::drawn_tile(&self.session.hierarchy, module);
+                let tile = self.session.scene.module(tile)?;
                 let bounds = tile.widget_bounds(index)?;
                 let area = loom_canvas::trace_draw_area(bounds, &tile.panel.widgets.get(index)?.kind);
                 let scale = zoom * self.window_scale;
@@ -1636,10 +1639,16 @@ impl App {
                 if showing != Some(probe) {
                     continue;
                 }
-                if budgeted && self.is_moving_face((module, widget)) {
-                    self.session.face_traces.set(module, widget, trace.clone());
+                let drawn = surface::drawn_tile(&self.session.hierarchy, module);
+                let moving = budgeted && self.is_moving_face((drawn, widget));
+                let store = if moving {
+                    &mut self.session.face_traces
                 } else {
-                    self.session.traces.set(module, widget, trace.clone());
+                    &mut self.session.traces
+                };
+                // A slot's tile draws its part's panel under its own ID.
+                for tile in BTreeSet::from([module, drawn]) {
+                    store.set(tile, widget, trace.clone());
                 }
             }
         }
@@ -2466,6 +2475,7 @@ impl App {
                 }
             }
             Message::ResetClip(id) => {
+                let id = surface::part_tile(&self.session.hierarchy, id);
                 let meters = scene::meter_outputs(&self.session.controller, &[id]);
                 for (meter, _) in meters {
                     self.reset_clip(meter, true);

@@ -229,6 +229,12 @@ pub fn part_tile(hierarchy: &Hierarchy, tile: u32) -> u32 {
     hierarchy.part_of_slot(ModuleId(tile)).map_or(tile, |part| part.0)
 }
 
+/// The tile that draws the panel of `owner`: the slot's for a slot's part,
+/// else its own. The other way from [`part_tile`].
+pub fn drawn_tile(hierarchy: &Hierarchy, owner: u32) -> u32 {
+    hierarchy.slot_of_part(ModuleId(owner)).map_or(owner, |slot| slot.0)
+}
+
 /// The widget an item has on the surface of `instance`: the one its
 /// designed panel gives it, or the one the inner tile shows for it
 /// ([`Hierarchy::item_facts`]; panels.md, The same widget on both sides). A

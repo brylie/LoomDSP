@@ -179,10 +179,15 @@ impl App {
     /// trigger light that leaves the screen is set dark, and so is one new
     /// to the list, so it does not draw lit for a frame when it comes back,
     /// before its first reading. A level light keeps its last value, the
-    /// best guess until then (`docs/design/panels.md`, Redraw).
+    /// best guess until then (`docs/design/panels.md`, Redraw). A slot's
+    /// tile shows its part's displays, which are kept under the part.
     pub(crate) fn set_visible_displays(&mut self, ids: Vec<u32>) {
         let before = self.watched_triggers();
-        self.session.visible_displays = ids;
+        let hierarchy = &self.session.hierarchy;
+        self.session.visible_displays = ids
+            .into_iter()
+            .map(|id| crate::surface::part_tile(hierarchy, id))
+            .collect();
         let after = self.watched_triggers();
         for light in before.symmetric_difference(&after) {
             self.session.lights.insert(*light, 0.0);

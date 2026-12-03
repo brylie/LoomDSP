@@ -357,8 +357,14 @@ impl App {
                         .with_roles(roles),
                 ));
             }
-            CanvasEvent::ClearClip { module, widget } => self.reset_clip((module, widget), false),
-            CanvasEvent::ResetMeter { module, widget } => self.reset_clip((module, widget), true),
+            CanvasEvent::ClearClip { module, widget } => {
+                let module = crate::surface::part_tile(&self.session.hierarchy, module);
+                self.reset_clip((module, widget), false);
+            }
+            CanvasEvent::ResetMeter { module, widget } => {
+                let module = crate::surface::part_tile(&self.session.hierarchy, module);
+                self.reset_clip((module, widget), true);
+            }
             // Only a face whose archetype gives a double-click acts on it:
             // Divide's resets its counts.
             CanvasEvent::FaceDoubleClicked { module, widget } => {
