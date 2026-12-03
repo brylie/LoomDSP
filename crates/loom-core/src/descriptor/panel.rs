@@ -58,7 +58,7 @@ pub struct Widget {
     /// How wide it is, in grid units, when it is not its kind's own width.
     /// Set with [`Widget::wide`].
     pub width: Option<u8>,
-    /// Whether it is as tall as the knobs beside it, [`KNOB_ROWS`] rows,
+    /// Whether it is as tall as the knobs beside it, `KNOB_ROWS` rows,
     /// and not its kind's own height. Set with [`Widget::beside_knobs`].
     pub beside_knobs: bool,
 }
