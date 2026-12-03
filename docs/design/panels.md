@@ -105,13 +105,21 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 **Settled:** the editor is a pane docked beside the canvas.
 
-- The **Panel** button in the toolbar shows or hides the pane. It opens between the canvas and the inspector column, so the inspector stays visible. *Why:* exposing is a drag from the inside to the surface, so both must be on screen at once.
+- The **Panel** button in the toolbar shows or hides the pane, and nothing else does. Exposing an item does not open it. It opens between the canvas and the inspector column, so the inspector stays visible. *Why:* exposing is a drag from the inside to the surface, so both must be on screen at once. *Why only the button:* a pane that opens by itself moves the canvas under the player's hand.
 - The pane shows the panel of the current level: the sub-patch's surface when inside one, or the patch's **front panel** at the top level. The same tools appear at every level. *Why:* FR-PANEL-09, one panel model.
 - The pane has two modes, switched by an **Edit** toggle in its header:
   - **Play:** widgets work as on a tile. Turning a knob in the pane turns the exposed parameter.
   - **Edit:** a drag moves widgets instead of changing values. Values cannot change in Edit mode. *Why:* arranging must never nudge a setting by accident.
 - Every change in the pane shows at once on the sub-patch's tile in the parent. There is no separate save or apply.
-- The pane is as wide as the panel at the current canvas zoom, up to half the window, and scrolls beyond that.
+- **Zoom.** The pane draws the panel at the canvas's zoom, and never below the edge where a tile shows [full detail](#level-of-detail). Panning the canvas does not move the pane. *Why the floor:* captions stay readable (NFR-UX-08) and a control stays large enough to hit.
+- **Width.** The pane is as wide as the panel, up to half the window, and it leaves the canvas at least 400 pixels. It is never narrower than its header. It scrolls both ways when the panel is larger. The focused control scrolls into view.
+- **Header.** The header says "Panel:" and the level's name, "Panel: Voice". At the top the level's name is the patch's.
+- **An empty panel** says so. Inside a sub-patch: "Nothing exposed yet. Select a module and use Expose in the inspector." At the top: "Nothing on the front panel yet. Select a module and use Expose on front panel in the inspector."
+- **What the pane does not have.** It has no wiring, no tile to select or move, no zoom of its own, and no module browser. A click in it never changes what is selected on the canvas, so the inspector keeps showing the same module. Delete and paste do nothing there.
+- **Keys and focus in Play.** Opening the pane keeps the focus on the Panel button, and the status line says how many items it has: "Panel, 6 items". Closing it puts the focus on the button, also when the focus was in the pane. The pane is a region named "Panel: Voice", in the [Ctrl+Tab cycle](ui-layer.md) between the canvas and the right column. A closed pane is not in it. Tab visits the controls in [reading order](#focus-order), and past the last one leaves the pane. Escape on a control goes to the pane, and on the pane goes to the canvas, as it was. The pane stays open. With no control focused, the pane takes Space and does nothing with it. *Why Space is taken:* Space plays and stops on the canvas, and a player who thinks a control has the focus must not stop the music.
+- **Going to another level** shows that level's panel, and the status line says its name: "Panel: Voice". A control being turned, a held button, and a field being typed in end first, as they do when the canvas goes to another level.
+- **Two views, one panel.** A light, a meter, or a scope that shows in the pane and on the canvas is one reading ([exposed controls](#exposed-controls-in-a-sub-patch)). Closing the pane stops what only it showed.
+- *Decisions:* the pane hosts the canvas ([ADR-0059](../adr/0059-the-panel-pane-hosts-the-canvas.md)), and the front panel has a tile id of its own ([ADR-0058](../adr/0058-the-front-panel-is-a-reserved-tile-id.md)).
 
 ### Adding and removing
 
@@ -119,7 +127,9 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 
 - **Expose by drag:** drag a control or display from an inner tile, or a row from the inspector, onto the pane. It is exposed ([exposed controls](#exposed-controls-in-a-sub-patch)) and placed where it is dropped, snapped to the grid. Works in both modes.
 - **Expose from the inspector:** the **Expose** button on an inspector row places the widget at the first free place, in reading order.
-- At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way.
+- At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way. The button says **Expose on front panel**, and on an exposed row "as Cutoff" with **Unexpose on front panel**.
+- **What the status line says.** Exposing at the top says "Cutoff added to the panel". Exposing inside a sub-patch keeps its own words, "Cutoff is exposed on Voice" ([sub-patches](sub-patches.md#exposing)). The focus stays on the button.
+- **Deleting a module** takes its items off the front panel, as it does off a sub-patch's surface, in the same undo step.
 - **Palette** (Edit mode only): **Label** (static text) and **Frame** (a group). Nothing else. *Why:* an unbound knob does nothing, and a panel must never hold broken widgets.
 - **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. Delete removes the selected labels and frames, and unexposes the selected widgets.
 
@@ -142,6 +152,16 @@ In Edit mode:
 - **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number; the widget the module itself shows is always offered, such as Voice merge's segmented control of 5. **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
 - **Panel size:** the panel is as large as its items need. A grip at its bottom-right corner makes it larger, never smaller than its items. The sub-patch's tile takes that size, with ports on its edges as on every tile.
 - One drag, one menu command, or one held arrow key is one undo step, in the patch history.
+
+### Values on the front panel
+
+A front-panel widget moves a parameter of a module on the canvas. The value belongs to the module, so the front panel saves no values.
+
+- **A value outside the parameter's own range,** which only an edited file has, is moved to the nearest end when the patch opens, and the load note says so: "Cutoff was 90000 Hz, above its range, set to 20000 Hz." It counts as a repair: the patch is changed, and the file is written only when the player saves.
+- **A value outside only the front panel's narrower range** is left alone. The widget sits at that end of its travel with an arrow that points past it, its text shows the real value, and a screen reader hears "above the range" or "below the range". The first change, from any control of the parameter, brings it inside. *Why:* opening a patch must not change how it sounds.
+- **Why a sub-patch's surface does this another way.** There, the value is the instance's and is written through the surface, so each level's range applies when the patch is read ([flattening](sub-patches.md#flattening), rule 12). At the top nothing is written through, and the module's own value is the one in the file.
+- **MIDI** follows a range on the front panel as it follows one on a sub-patch ([exposing](sub-patches.md#exposing)).
+- **A share, not a small number.** A linear parameter with no unit, shown with a narrower range, on the front panel or a sub-patch's surface, reads as a percent of that range: 0.0003 of 0 to 0.003 reads "10%". Typing on it is in percent too, with or without the sign. With no narrower range it reads as a plain number. The inner control always does. *Why:* a range says where the musical part of the travel is, and a share of it is easier to read than 0.0003.
 
 ### Groups
 
@@ -230,6 +250,12 @@ panel: Some(Panel(
 - [ ] One meter's clip is reset by keys ([#76](https://github.com/brylie/LoomDSP/issues/76)).
 - [x] A designed panel round-trips through the patch file; a widget bound to a missing exposed item is dropped with a status message (`a_designed_panel_round_trips`, `every_item_has_exactly_one_widget`, `a_repaired_panel_is_noted_and_saved_only_by_the_player`).
 - [ ] At the top level, the pane edits the patch's front panel and saves it with the patch (test).
+- [ ] In Play, the pane's controls work as on a tile, by pointer and by keys, and what is selected on the canvas stays selected (`Ui` harness).
+- [ ] At the top level, Expose and Unexpose change the front panel, with undo and redo, and deleting the module takes its items off (tests).
+- [ ] A patch plays the same in `loom render` and in the app when a value is outside the front panel's range, and the widget says so (tests).
+- [ ] A value outside the parameter's own range is moved in when the patch opens, and the load note says so (test).
+- [ ] A linear parameter with no unit and a narrower range reads and takes a percent (test).
+- [ ] A control in the pane is at least 24 pixels, its text at least 11, the pane leaves the canvas 400 pixels and can always be closed, and nothing overlaps at 200% zoom (tests).
 - [ ] The Panel pane works by keys alone: Tab into the pane, toggle Edit, move a widget with arrows (`Ui` harness, NFR-UX-01).
 
 ### Out of scope: panel editor
