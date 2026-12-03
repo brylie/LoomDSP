@@ -282,7 +282,7 @@ fn the_fall_of_a_dropped_gate_is_ignored() {
     // Dropped by a full queue. An open gate is always the newest, so the only
     // open gate a full queue drops is the one that has just come. It lasts two
     // samples, and every gate that waits lasts one.
-    let mut module = shaper(&[(Shaper::LENGTH_MODE, FROM_INPUT), (Shaper::DELAY, 9.0)]);
+    let mut module = shaper(&[(Shaper::LENGTH_MODE, FROM_INPUT), (Shaper::DELAY, 2.0)]);
     let mut input: Vec<f32> = (0..2 * CAPACITY).map(|i| trigger(i % 2 == 0)).collect();
     input.extend([1.0, 1.0, 0.0, 0.0]);
     let silent = vec![0.0; input.len()];

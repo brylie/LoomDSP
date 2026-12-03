@@ -101,7 +101,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             label: "Delay",
             description: "How much later each gate starts.",
             min: 0.0,
-            max: 10.0,
+            max: 2.0,
             default: 0.0,
             unit: "s",
             options: ParamOptions::DEFAULT,

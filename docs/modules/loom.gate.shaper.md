@@ -34,7 +34,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 | **Delay mode** (`delay_mode`) | Seconds or Notes | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. |
 | **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | How long each gate lasts. |
-| **Delay** (`delay`) | 0 to 10 s | 0 s | How much later each gate starts. |
+| **Delay** (`delay`) | 0 to 2 s | 0 s | How much later each gate starts. |
 | **Note length** (`length_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
 | **Note delay** (`delay_note`) | None, 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | None | How much later each gate starts, as a note length at the tempo when the input rises. |
 
@@ -79,7 +79,7 @@ A gate exactly as long as the time between gates never goes low: one ends on the
 
 ## A long delay and many gates
 
-Up to 512 gates can wait. That is 51 per second for a delay of 10 seconds. With more, the gate that would start last is dropped. If that one is still held at the input, its release then does nothing.
+Up to 512 gates can wait. That is 256 per second for a delay of 2 seconds. With more, the gate that would start last is dropped. If that one is still held at the input, its release then does nothing.
 
 ## Example patch
 

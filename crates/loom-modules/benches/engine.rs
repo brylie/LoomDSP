@@ -895,8 +895,8 @@ fn gate_shaper_burst() {
     // The module that moves the delay, with a parameter of it and the depth.
     let cases = [
         ("one delay", 0.02, None),
-        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.002))),
-        ("falling delay", 5.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
+        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.01))),
+        ("falling delay", 1.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
     ];
     for (name, delay, source) in cases {
         let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));

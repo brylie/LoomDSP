@@ -163,15 +163,15 @@ fn a_gate_shaper_burst_never_allocates() {
     c.set_param_named(lfo, "shape", 3.0).unwrap();
     let shaper = c.add_module("loom.gate.shaper").unwrap();
     c.connect_named(edges, "out", shaper, "gate").unwrap();
-    c.set_param_named(shaper, "delay", 5.0).unwrap();
+    c.set_param_named(shaper, "delay", 1.0).unwrap();
     c.add_assignment_named(lfo, "out", shaper, "delay", 0.5).unwrap();
     let gate = c.output_ref(shaper, "gate").unwrap();
     c.add_probe(gate, ProbeKind::Meter).unwrap();
     c.commit().unwrap();
     let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
     let mut played = false;
-    // The ramp starts at 0, so the delay falls from 5 s to 0 in the first half
-    // second, when the first gates start, and then jumps to 10 s and falls again.
+    // The ramp starts at 0, so the delay falls from 1 s to 0 in the first half
+    // second, when the first gates start, and then jumps to 2 s and falls again.
     for _ in 0..(2.0 * SAMPLE_RATE) as usize / 512 {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
         played |= parts.telemetry.meters().any(|reading| reading.peak > 0.0);
