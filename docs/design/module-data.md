@@ -142,10 +142,11 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 - **What is read:** WAV with 1 or 2 channels, from 8 to 384 kHz, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. A file the player picks may be reached through a link. A file that a patch names may not.
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
 - Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a slot loads, its row says `Loading kick.wav` and its button keeps the focus and does nothing.
+- A file that its slot refuses, or that a bug in the reader stops, is tried once. The rest of the patch's audio still loads.
 - Audio that arrives during a drag waits until the drag ends. When the engine's queue is full, it waits for room.
 - Audio that arrives after its module was deleted is dropped: `kick.wav was not loaded: its module was deleted`. New, Open, and Quit stop the load.
 - The status bar says what happened: `Loading kick.wav`, then `Loaded kick.wav into Wavetable: 1.20 s, stereo`. When the audio was changed on the way in, it says how. A load that fails changes nothing, and says why: `Could not load kick.wav: it has 6 channels; use mono or stereo`.
-- **Stereo into a mono slot** is averaged, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
+- **Stereo into a mono slot** is averaged as it is read, so a load never takes more memory than was counted for it, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
 - **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. When everything was tried, the status bar names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.wav`. A tool with no window, such as `loom render`, loads everything before it starts.
 - The waveform widget that draws a buffer is [#288](https://github.com/brylie/LoomDSP/issues/288).
 - Clearing a buffer is [#311](https://github.com/brylie/LoomDSP/issues/311).
@@ -153,6 +154,8 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 ## Another sample rate
 
 - A buffer keeps its **original**, at the rate of its file, and what the engine plays, at the engine's rate. When the rates are the same, they are one block of memory. *Why keep the original:* going to another rate and back gives the same samples, and a save loses nothing.
+- **Audio that is not empty stays at least one sample long.** *Why:* a click of one sample at 96 kHz is less than half a sample at 44.1 kHz, and must still play.
+- The work for one sample is fixed: 128 steps of the filter, at the higher of the two rates. *Why it matters:* the limits on a patch's audio then also limit the time.
 - **A slot with a frame length is never resampled.** Its frames are shapes with no rate of their own, so its samples are the same at every engine rate.
 - **After the engine's rate changes,** sound starts first. Then the status bar says `Converting audio for 44.1 kHz`, each buffer is converted from its original, and `Converted audio for 44.1 kHz` follows. A buffer is silent until it is converted. A warning, such as that the output device was lost, stays in front of these words.
 - A conversion is no edit. Undo steps hold the same audio and use the converted one. Audio that comes back by undo or redo during or after the change is converted too.

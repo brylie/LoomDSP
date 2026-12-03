@@ -31,7 +31,7 @@ pub enum SlotData {
 }
 
 /// Audio a patch names by its file.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct AudioFile {
     /// The file, relative to the patch: one folder name, `/`, one file name.
     pub file: String,

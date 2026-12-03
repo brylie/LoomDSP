@@ -7,9 +7,12 @@
 //! for. Control or worker thread only.
 
 use loom_core::{
-    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, DataKind, Graph, ModuleId, Samples, SlotData,
+    AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, DataKind, Graph, LoomError, ModuleId, Samples,
+    SlotData,
 };
 use loom_patch::data::name;
+use loom_patch::{Patch, PatchData};
+use std::collections::HashMap;
 use std::fmt;
 use std::fs::{File, Metadata, OpenOptions};
 use std::io::{self, BufReader};
@@ -58,6 +61,8 @@ pub enum LoadError {
     Stopped,
     /// The reader failed in a way it should not.
     Failed,
+    /// The slot does not take it, with the reason.
+    Refused(&'static str),
 }
 
 impl LoadError {
@@ -85,6 +90,7 @@ impl fmt::Display for LoadError {
             Self::System(_) => f.write_str("the system could not read it"),
             Self::Stopped => f.write_str("the load was stopped"),
             Self::Failed => f.write_str("it could not be read"),
+            Self::Refused(reason) => f.write_str(reason),
         }
     }
 }
@@ -102,6 +108,15 @@ impl From<ConvertError> for LoadError {
         match error {
             ConvertError::Stopped => Self::Stopped,
             ConvertError::Memory => Self::Memory,
+        }
+    }
+}
+
+impl From<LoomError> for LoadError {
+    fn from(error: LoomError) -> Self {
+        match error {
+            LoomError::DataDoesNotFit { reason, .. } => Self::Refused(reason),
+            _ => Self::Failed,
         }
     }
 }
@@ -245,7 +260,7 @@ impl Stamp {
 /// [`LoadError`]. Nothing is kept.
 pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let file = open_regular(path, true)?;
-    read_guarded(file, path, load)
+    read_audio(file, path, load)
 }
 
 /// Loads the file a patch names.
@@ -256,7 +271,7 @@ pub fn load_chosen(path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
 pub fn load_named(named: &AudioFile, load: &Load<'_>) -> Result<Loaded, LoadError> {
     let base = named.base.as_deref().ok_or(LoadError::NotAllowed)?;
     let (path, file) = open_named(base, &named.file)?;
-    read_guarded(file, &path, load)
+    read_audio(file, &path, load)
 }
 
 /// Whether the file `reference` names in `base` is whole audio this build reads.
@@ -324,11 +339,18 @@ fn open_regular(path: &Path, through_links: bool) -> Result<File, LoadError> {
     }
 }
 
-/// Reads `file`, and turns a panic in the reader into an error: a strange file
-/// must not take the app down with it.
-fn read_guarded(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadError> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| read_audio(file, path, load)))
-        .unwrap_or(Err(LoadError::Failed))
+/// Does `work` on audio named `what`, and turns a panic in it into an error: a
+/// strange file must not take the app down, or leave it waiting for a result
+/// that never comes. The log names the audio, after the panic's own message.
+///
+/// # Errors
+///
+/// What `work` gives, or [`LoadError::Failed`].
+pub fn guarded<T>(what: &str, work: impl FnOnce() -> Result<T, LoadError>) -> Result<T, LoadError> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or_else(|_| {
+        eprintln!("loom: a bug stopped the work on {what}");
+        Err(LoadError::Failed)
+    })
 }
 
 /// Reads `file` for a slot.
@@ -341,18 +363,12 @@ fn read_audio(file: File, path: &Path, load: &Load<'_>) -> Result<Loaded, LoadEr
     let channels = header.channels.min(load.limits.channels);
     check_room(frames, channels, rate, load)?;
 
-    let mut audio = wav::decode(&mut file, &header, frames, load.stop)?;
-    let mut changes = Changes {
+    let (audio, cleaned) = wav::decode(&mut file, &header, frames, channels, load.stop)?;
+    let changes = Changes {
         kept,
-        ..Changes::default()
+        mixed_to_mono: channels < header.channels,
+        cleaned,
     };
-    for channel in &mut audio {
-        changes.cleaned.clean(channel);
-    }
-    if audio.len() > load.limits.channels {
-        changes.mixed_to_mono = true;
-        mix_to_mono(&mut audio);
-    }
     let source = Arc::new(Samples::new(audio, rate).0);
     let buffer = Buffer::convert(source, &load.limits, load.sample_rate, load.stop)?;
     Ok(Loaded {
@@ -411,14 +427,6 @@ fn check_room(frames: usize, channels: usize, rate: f32, load: &Load<'_>) -> Res
     Ok(())
 }
 
-/// Averages two channels into the first.
-fn mix_to_mono(audio: &mut Vec<Vec<f32>>) {
-    let right = audio.pop().expect("two channels");
-    for (left, right) in audio[0].iter_mut().zip(right) {
-        *left = f32::midpoint(*left, right);
-    }
-}
-
 /// Audio that a graph names and does not hold in memory.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pending {
@@ -434,19 +442,25 @@ pub struct Pending {
 /// slot, so copies of a module share it.
 pub fn pending(graph: &Graph) -> Vec<Pending> {
     let mut found: Vec<Pending> = Vec::new();
+    // By file, so a patch of many files is not searched for each of them.
+    let mut by_file: HashMap<Arc<AudioFile>, Vec<usize>> = HashMap::new();
     for (id, node) in graph.nodes() {
         for (index, spec) in node.descriptor.data.iter().enumerate() {
             let DataKind::Buffer(limits) = spec.kind;
             let Some(file) = node.data(index).and_then(SlotData::file) else {
                 continue;
             };
-            match found.iter_mut().find(|p| p.file == *file && p.limits == limits) {
-                Some(pending) => pending.targets.push((id, index)),
-                None => found.push(Pending {
-                    file: Arc::clone(file),
-                    limits,
-                    targets: vec![(id, index)],
-                }),
+            let same_file = by_file.entry(Arc::clone(file)).or_default();
+            match same_file.iter().find(|&&at| found[at].limits == limits) {
+                Some(&at) => found[at].targets.push((id, index)),
+                None => {
+                    same_file.push(found.len());
+                    found.push(Pending {
+                        file: Arc::clone(file),
+                        limits,
+                        targets: vec![(id, index)],
+                    });
+                }
             }
         }
     }
@@ -463,25 +477,60 @@ pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String 
     format!("Missing audio for \"{}\": {}{reason}", name::shown(module), file.file)
 }
 
-/// Loads all the audio the patch in `controller` names, and waits for it: for
-/// a tool with no window. Returns what to tell the user.
-pub fn load_all(controller: &mut Controller) -> Vec<String> {
+/// How many places of a patch name each file and play it: what a load of the
+/// file adds to the patch's minutes.
+#[derive(Debug, Default)]
+pub struct Places(HashMap<(String, Option<Arc<Path>>), usize>);
+
+impl Places {
+    /// Of `patch`.
+    pub fn of(mut patch: Patch) -> Self {
+        let mut places = Self::default();
+        patch.each_data(|place, _, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && place.held.is_none()
+                && buffer.audio.is_none()
+            {
+                let file = (buffer.file.clone(), buffer.base.clone());
+                *places.0.entry(file).or_default() += 1;
+            }
+        });
+        places
+    }
+
+    /// Of `file`. At least 1, since something asks for it.
+    pub fn naming(&self, file: &AudioFile) -> usize {
+        let key = (file.file.clone(), file.base.clone());
+        self.0.get(&key).copied().unwrap_or_default().max(1)
+    }
+}
+
+/// Loads all the audio that `patch`, which is in `controller`, names, and waits
+/// for it: for a tool with no window. Returns what to tell the user.
+pub fn load_all(controller: &mut Controller, patch: Patch) -> Vec<String> {
     let mut texts = Vec::new();
     let mut room = Room::ALL;
     let mut loaded = Vec::new();
+    let places = Places::of(patch);
     for pending in pending(controller.graph()) {
+        let slots = places.naming(&pending.file);
         let load = Load {
             limits: pending.limits,
             sample_rate: controller.config().sample_rate,
             room,
-            slots: 1,
+            slots,
             slices: pending.file.slices.clone(),
             stop: &|| false,
         };
         let module = pending.targets[0].0;
-        match load_named(&pending.file, &load) {
+        // One that the slot would refuse takes no other along.
+        let audio = guarded(&pending.file.file, || load_named(&pending.file, &load)).and_then(|audio| {
+            let refused = audio.buffer.misfit(&pending.limits);
+            refused.map_or(Ok(audio), |reason| Err(LoadError::Refused(reason)))
+        });
+        match audio {
             Ok(audio) => {
-                room.take(&audio.buffer, 1);
+                room.take(&audio.buffer, slots);
                 for text in audio.changes.texts() {
                     texts.push(format!("{}: {text}", pending.file.file));
                 }
@@ -495,6 +544,7 @@ pub fn load_all(controller: &mut Controller) -> Vec<String> {
             }
         }
     }
+    // One batch is one command, however many files there are.
     if let Err(error) = controller.set_data_all(loaded) {
         texts.push(error.to_string());
     }

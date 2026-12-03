@@ -176,9 +176,10 @@ impl Buffer {
     }
 
     /// `source` for a slot with these limits in an engine at `sample_rate`,
-    /// cut to the slot's longest length. A slot with a frame length is never
-    /// resampled: its frames are shapes, not sound at a pitch. Slow for long
-    /// audio, so `stop` is asked now and then whether to give up.
+    /// cut to the slot's longest length, and to whole frames in a slot with a
+    /// frame length. Such a slot is never resampled: its frames are shapes, not
+    /// sound at a pitch. Audio that is not empty stays at least one frame. Slow
+    /// for long audio, so `stop` is asked now and then whether to give up.
     ///
     /// # Errors
     ///
@@ -189,12 +190,14 @@ impl Buffer {
         sample_rate: f32,
         stop: &dyn Fn() -> bool,
     ) -> Result<Self, ConvertError> {
+        let source = Self::cut(source, limits)?;
         if limits.frame_length.is_some() || source.sample_rate == sample_rate {
             return Ok(Self::of(Arc::clone(&source), source));
         }
         let resampler = Resampler::new(f64::from(source.sample_rate), f64::from(sample_rate));
         let frames = resampler
             .output_frames(source.frames)
+            .max(usize::from(source.frames > 0))
             .min(limits.max_frames(sample_rate));
         let mut channels = Vec::with_capacity(source.channels());
         for index in 0..source.channels() {
@@ -212,6 +215,26 @@ impl Buffer {
         // The filter can ring a little past the limit.
         let played = Arc::new(Samples::new(channels, sample_rate).0);
         Ok(Self::of(source, played))
+    }
+
+    /// The part of `source` that a slot with these limits holds. The same
+    /// audio when that is all of it.
+    fn cut(source: Arc<Samples>, limits: &BufferSpec) -> Result<Arc<Samples>, ConvertError> {
+        let mut frames = source.frames.min(limits.max_frames(source.sample_rate));
+        if let Some(length) = limits.frame_length {
+            frames -= frames % length as usize;
+        }
+        if frames == source.frames {
+            return Ok(source);
+        }
+        let mut channels = Vec::with_capacity(source.channels());
+        for channel in &source.channels {
+            let mut kept = Vec::new();
+            kept.try_reserve_exact(frames).map_err(|_| ConvertError::Memory)?;
+            kept.extend_from_slice(&channel[..frames]);
+            channels.push(kept);
+        }
+        Ok(Arc::new(Samples::new(channels, source.sample_rate).0))
     }
 
     /// `source`, played as `played`, with no slice points.

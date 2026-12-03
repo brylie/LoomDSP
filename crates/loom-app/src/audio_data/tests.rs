@@ -447,6 +447,64 @@ fn a_missing_file_is_said_and_its_name_is_kept() {
     assert!(buffer(&app, ModuleId(6), 0).is_some());
 }
 
+/// Audio that its slot refuses is missing, and is not read again after every
+/// message. Other files of the patch still load.
+#[test]
+fn a_refused_file_is_tried_once() {
+    let dir = TempDir::new("audio-refused");
+    let song = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&song));
+    let jobs = held_work(&mut app, AppMessage::Tick);
+    drop(jobs);
+    let Some(job) = app.session.audio.job.clone() else {
+        panic!("nothing loads");
+    };
+    let empty = Loaded {
+        buffer: Arc::new(Buffer::new(vec![Vec::new()], 48_000.0)),
+        path: PathBuf::new(),
+        stamp: None,
+        changes: audio_file::Changes::default(),
+    };
+    let arrived = Arrived {
+        session: app.session.id,
+        job,
+        result: Ok(empty),
+    };
+    let next = held_work(&mut app, AppMessage::AudioData(Message::Arrived(Box::new(arrived))));
+    assert!(next.is_empty(), "it is not tried again");
+    assert!(held_work(&mut app, AppMessage::Tick).is_empty());
+    assert!(
+        app.alerts.status().ends_with("(the audio is empty)"),
+        "{}",
+        app.alerts.status()
+    );
+}
+
+/// A bug that stops a job is a failed load, and the next load still runs.
+#[test]
+fn a_job_that_panics_does_not_stop_later_ones() {
+    let dir = TempDir::new("audio-panic");
+    let (mut app, module) = app_with_module();
+    let chosen = Chosen {
+        path: dir.join("kick.wav"),
+        module,
+        index: 0,
+        descriptor: app.session.controller.graph().node(module).unwrap().descriptor,
+    };
+    app.start_job(Job::Chosen(chosen), |_| panic!("a bug"));
+    let effects = std::mem::take(&mut app.effects);
+    let jobs = effects.into_iter().filter_map(|effect| match effect {
+        Effect::Work(job) => Some(job),
+        _ => None,
+    });
+    let jobs = jobs.collect();
+    run(&mut app, jobs);
+    assert_eq!(app.alerts.status(), "Could not load kick.wav: it could not be read");
+    load(&mut app, module, 0, &kick(&dir));
+    assert!(buffer(&app, module, 0).is_some());
+}
+
 /// A file that is there and cannot be read is copied as it is by Save As.
 #[test]
 fn a_file_that_cannot_be_read_goes_along_as_it_is() {

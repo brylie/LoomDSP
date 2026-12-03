@@ -8,6 +8,7 @@
 //! in the file.
 
 use super::LoadError;
+use loom_core::Cleaned;
 use std::io::{Read, Seek, SeekFrom};
 
 /// Chunks read before giving up on a file.
@@ -176,15 +177,20 @@ fn read_format(file: &mut impl Read, size: u64) -> Result<(Format, usize, u32), 
     Ok((format, channels, sample_rate))
 }
 
-/// The first `frames` frames of the audio, one vector for each channel.
+/// The first `frames` frames of the audio, made safe to play, with what that
+/// changed. One vector for each of `kept` channels: two channels in the file
+/// are averaged into one on the way, so a decode never takes more memory than
+/// what it gives back.
 pub(super) fn decode(
     file: &mut (impl Read + Seek),
     header: &Header,
     frames: usize,
+    kept: usize,
     stop: &dyn Fn() -> bool,
-) -> Result<Vec<Vec<f32>>, LoadError> {
+) -> Result<(Vec<Vec<f32>>, Cleaned), LoadError> {
+    let mut cleaned = Cleaned::default();
     let mut channels = Vec::new();
-    for _ in 0..header.channels {
+    for _ in 0..kept.min(header.channels) {
         let mut channel: Vec<f32> = Vec::new();
         channel.try_reserve_exact(frames).map_err(|_| LoadError::Memory)?;
         channels.push(channel);
@@ -200,12 +206,22 @@ pub(super) fn decode(
         let now = left.min(CHUNK_FRAMES);
         let bytes = &mut bytes[..now * header.channels * width];
         read(file, bytes)?;
-        for (n, sample) in bytes.chunks_exact(width).enumerate() {
-            channels[n % header.channels].push(header.format.sample(sample));
+        for frame in bytes.chunks_exact(width * header.channels) {
+            let mut samples = [0.0; 2];
+            for (sample, bytes) in samples.iter_mut().zip(frame.chunks_exact(width)) {
+                *sample = header.format.sample(bytes);
+            }
+            cleaned.clean(&mut samples);
+            if channels.len() < header.channels {
+                samples[0] = f32::midpoint(samples[0], samples[1]);
+            }
+            for (channel, sample) in channels.iter_mut().zip(samples) {
+                channel.push(sample);
+            }
         }
         left -= now;
     }
-    Ok(channels)
+    Ok((channels, cleaned))
 }
 
 #[cfg(test)]

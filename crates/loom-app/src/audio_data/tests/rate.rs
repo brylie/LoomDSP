@@ -119,6 +119,56 @@ fn a_conversion_for_an_old_rate_is_dropped() {
     assert!(app.session.audio.is_idle());
 }
 
+/// Audio that the slot refuses after a conversion is not converted again after
+/// every message, and the warning says why.
+#[test]
+fn a_refused_conversion_is_tried_once() {
+    let dir = TempDir::new("audio-rate-refused");
+    let (mut app, module, _) = playing_app(&dir);
+    load(&mut app, module, 0, &kick(&dir));
+    let jobs = at_rate(&mut app, 44_100);
+    drop(jobs);
+    let Some(job) = app.session.audio.job.clone() else {
+        panic!("nothing is converted");
+    };
+    let empty = Loaded {
+        buffer: Arc::new(Buffer::new(vec![Vec::new()], 44_100.0)),
+        path: PathBuf::new(),
+        stamp: None,
+        changes: audio_file::Changes::default(),
+    };
+    let arrived = Arrived {
+        session: app.session.id,
+        job,
+        result: Ok(empty),
+    };
+    let next = held_work(&mut app, AppMessage::AudioData(Message::Arrived(Box::new(arrived))));
+    assert!(next.is_empty(), "it is not tried again");
+    assert!(held_work(&mut app, AppMessage::Tick).is_empty());
+    assert!(
+        app.alerts.status().contains("the audio is empty"),
+        "{}",
+        app.alerts.status()
+    );
+    assert_eq!(played_rate(&app, module), 48_000.0);
+}
+
+/// A click of one sample at a high rate survives a lower one.
+#[test]
+fn a_one_sample_click_is_converted() {
+    let dir = TempDir::new("audio-rate-click");
+    let (mut app, module, _) = playing_app(&dir);
+    let click = dir.join("click.wav");
+    write_wav(&click, 1, 192_000, 1, 1.0);
+    load(&mut app, module, 0, &click);
+    assert_eq!(buffer(&app, module, 0).unwrap().frames(), 1);
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let click = buffer(&app, module, 0).unwrap();
+    assert_eq!((click.frames(), click.sample_rate()), (1, 44_100.0));
+    assert!(app.session.audio.is_idle());
+}
+
 /// A patch loading from disk when the rate changes ends up at the new rate.
 #[test]
 fn a_file_that_loads_during_a_rate_change_is_converted() {

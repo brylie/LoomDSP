@@ -39,7 +39,7 @@ fn wav(chunks: &[Vec<u8>]) -> Vec<u8> {
 fn read_all(bytes: &[u8]) -> Result<Vec<Vec<f32>>, LoadError> {
     let mut file = Cursor::new(bytes);
     let header = header(&mut file, bytes.len() as u64)?;
-    decode(&mut file, &header, header.frames as usize, &|| false)
+    decode(&mut file, &header, header.frames as usize, 2, &|| false).map(|(channels, _)| channels)
 }
 
 /// Each format reads its lowest, middle, and highest value at the right level.
@@ -138,8 +138,26 @@ fn reading_is_bounded_and_can_stop() {
     let bytes = wav(&[format(1, 1, 48_000, 1, 8), chunk(b"data", &[128; 100_000])]);
     let mut file = Cursor::new(&bytes);
     let header = header(&mut file, bytes.len() as u64).unwrap();
-    assert_eq!(decode(&mut file, &header, 10, &|| false).unwrap()[0].len(), 10);
-    assert_eq!(decode(&mut file, &header, 100_000, &|| true), Err(LoadError::Stopped));
+    assert_eq!(decode(&mut file, &header, 10, 1, &|| false).unwrap().0[0].len(), 10);
+    assert_eq!(
+        decode(&mut file, &header, 100_000, 1, &|| true),
+        Err(LoadError::Stopped)
+    );
+}
+
+/// Stereo for a mono slot is averaged as it is read, each side made safe first,
+/// and only one channel of memory is asked for.
+#[test]
+fn stereo_is_averaged_as_it_is_read() {
+    let sides = [0.5, 0.25, f32::NAN, 0.5, 4_000.0, 0.0];
+    let data: Vec<u8> = sides.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let bytes = wav(&[format(3, 2, 48_000, 8, 32), chunk(b"data", &data)]);
+    let mut file = Cursor::new(&bytes);
+    let header = header(&mut file, bytes.len() as u64).unwrap();
+    let (channels, cleaned) = decode(&mut file, &header, 3, 1, &|| false).unwrap();
+    assert_eq!(channels, [[0.375, 0.25, 500.0]]);
+    assert_eq!(channels[0].capacity(), 3);
+    assert_eq!((cleaned.silenced, cleaned.limited), (1, 1));
 }
 
 /// A file of random bytes, and a good one with bytes changed, never panics.

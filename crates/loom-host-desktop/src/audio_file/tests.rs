@@ -194,6 +194,31 @@ fn a_full_patch_refuses_audio() {
     assert_eq!(room.bytes, MAX_BYTES - 32_000);
 }
 
+/// A file counts once for each place that names it, as the app counts it. A
+/// file that nothing names still counts once, for what asks for it.
+#[test]
+fn places_that_share_a_file_each_count() {
+    let buffer = r#"data: {"audio": Buffer(file: "Song.audio/a.wav")}"#;
+    let text = format!(
+        "Patch(version: 1, modules: [
+            PatchModule(id: 1, kind: \"test.data@1\", {buffer}),
+            PatchModule(id: 2, kind: \"test.data@1\", {buffer}),
+        ])"
+    );
+    let places = Places::of(Patch::from_ron(&text).unwrap());
+    let mut file = named(Path::new("/x"), "Song.audio/a.wav");
+    file.base = None;
+    assert_eq!(places.naming(&file), 2);
+    file.file = "Song.audio/b.wav".to_string();
+    assert_eq!(places.naming(&file), 1);
+}
+
+/// A bug in the work on a file is an error, not a crash.
+#[test]
+fn a_panic_is_an_error() {
+    assert_eq!(guarded::<()>("a.wav", || panic!("a bug")), Err(LoadError::Failed));
+}
+
 /// A name in the folder `base`.
 fn named(base: &Path, file: &str) -> AudioFile {
     AudioFile {

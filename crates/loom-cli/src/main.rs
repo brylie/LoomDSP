@@ -252,7 +252,7 @@ fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Res
         };
         eprintln!("{level}: {note}");
     }
-    for text in loom_host_desktop::audio_file::load_all(&mut loaded.parts.controller) {
+    for text in loom_host_desktop::audio_file::load_all(&mut loaded.parts.controller, loaded.patch.clone()) {
         eprintln!("warning: {text}");
     }
     Ok(loaded)

@@ -82,7 +82,7 @@ fn open(path: &Path) -> (EngineParts, Vec<String>) {
         .unwrap()
         .prepare(registry(), EngineConfig::default(), None)
         .unwrap();
-    let texts = load_all(&mut opened.parts.controller);
+    let texts = load_all(&mut opened.parts.controller, opened.patch);
     (opened.parts, texts)
 }
 
@@ -862,7 +862,7 @@ fn the_engine_plays_what_was_saved() {
     };
     let mut opened = load(&path).unwrap().prepare(registry(), config, None).unwrap();
     assert_eq!(pending(opened.parts.controller.graph()).len(), 1);
-    assert!(load_all(&mut opened.parts.controller).is_empty());
+    assert!(load_all(&mut opened.parts.controller, opened.patch).is_empty());
     assert!(pending(opened.parts.controller.graph()).is_empty());
     let (mut left, mut right) = ([0.0; 2_048], [0.0; 2_048]);
     for _ in 0..2 {

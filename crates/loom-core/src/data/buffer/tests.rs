@@ -33,8 +33,9 @@ fn a_buffer_must_fit_its_slot() {
     assert!(!fits(audio(1, 500), limits(1, Some(256))));
 }
 
-/// What is not a number or is infinite becomes silence, on load and after a
-/// conversion: one such sample can silence a filter for good.
+/// What is not a number or is infinite becomes silence, and what is too loud
+/// is limited, when the samples are made: one such sample can silence a filter
+/// for good.
 #[test]
 fn bad_samples_become_silence() {
     for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
@@ -88,6 +89,32 @@ fn frames_are_never_resampled() {
 fn a_converted_buffer_fits_the_slot() {
     let buffer = Buffer::convert(source(vec![0.5; 48_000]), &limits(1, None), 22_050.5, &|| false).unwrap();
     assert_eq!(buffer.misfit(&limits(1, None)), None);
+}
+
+/// Audio longer than its slot is cut at its own rate, so it fits whatever the
+/// engine's rate is, also when nothing is converted.
+#[test]
+fn audio_longer_than_its_slot_is_cut() {
+    let long = source((0..50_000).map(|n| n as f32 / 50_000.0).collect());
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        let buffer = Buffer::convert(Arc::clone(&long), &limits(1, None), rate, &|| false).unwrap();
+        assert_eq!(buffer.misfit(&limits(1, None)), None, "{rate}");
+        assert_eq!(buffer.source().channel(0), &long.channel(0)[..48_000], "{rate}");
+    }
+    let frames = limits(1, Some(256));
+    let buffer = Buffer::convert(source(vec![0.5; 700]), &frames, 44_100.0, &|| false).unwrap();
+    assert_eq!((buffer.frames(), buffer.misfit(&frames)), (512, None));
+}
+
+/// Even one sample at a high rate stays a sample at a low one, so the slot
+/// takes it.
+#[test]
+fn a_very_short_sound_stays_a_sound() {
+    for from in [96_000.0, 192_000.0, 384_000.0] {
+        let click = Arc::new(Samples::new(vec![vec![1.0]; 2], from).0);
+        let buffer = Buffer::convert(click, &limits(2, None), 44_100.0, &|| false).unwrap();
+        assert_eq!((buffer.frames(), buffer.misfit(&limits(2, None))), (1, None), "{from}");
+    }
 }
 
 /// A conversion can be stopped part way through.
