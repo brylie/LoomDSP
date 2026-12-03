@@ -46,22 +46,24 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         super::gate_output("end", "End", "Fires when a gate ends, on the frame after its last."),
     ],
     params: &[
+        // "Length mode" and "Delay mode" are a pick that can still change: the
+        // knobs already have the names "Length" and "Delay".
         ParamSpec {
-            name: "mode",
-            label: "Gate length",
-            description: "Fixed: every gate lasts the Length. From input: each gate lasts as long as the input's.",
+            name: "length_mode",
+            label: "Length mode",
+            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's.",
             min: 0.0,
-            max: 1.0,
+            max: 2.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Fixed", "From input"]),
+        .choices(&["Seconds", "Notes", "From input"]),
         ParamSpec {
-            name: "unit",
-            label: "Times in",
-            description: "Seconds: Length and Delay set the times. Notes: Note length and Note delay do, at the tempo.",
+            name: "delay_mode",
+            label: "Delay mode",
+            description: "Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -85,7 +87,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "length",
             label: "Length",
-            description: "Fixed only. How long each gate lasts.",
+            description: "How long each gate lasts.",
             min: 0.001,
             max: 10.0,
             default: 0.01,
@@ -93,7 +95,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .logarithmic()
-        .shown_when("unit", &[0]),
+        .shown_when("length_mode", &[0]),
         ParamSpec {
             name: "delay",
             label: "Delay",
@@ -104,11 +106,11 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             unit: "s",
             options: ParamOptions::DEFAULT,
         }
-        .shown_when("unit", &[0]),
+        .shown_when("delay_mode", &[0]),
         ParamSpec {
             name: "length_note",
             label: "Note length",
-            description: "Fixed only. How long each gate lasts, as a note length at the tempo when the input rises.",
+            description: "How long each gate lasts, as a note length at the tempo when the input rises.",
             min: 0.0,
             max: (RATE_NAMES.len() - 1) as f32,
             default: 18.0,
@@ -117,7 +119,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(RATE_NAMES)
-        .shown_when("unit", &[1]),
+        .shown_when("length_mode", &[1]),
         ParamSpec {
             name: "delay_note",
             label: "Note delay",
@@ -130,22 +132,22 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&DELAY_NAMES)
-        .shown_when("unit", &[1]),
+        .shown_when("delay_mode", &[1]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     panel: Panel::new(
         12,
         9,
         &[
-            Widget::segmented(0, 0, 9, "mode"),
-            Widget::light(9, 0, "gate"),
-            Widget::segmented(0, 2, 9, "unit"),
+            Widget::segmented(0, 0, 12, "length_mode"),
+            Widget::segmented(0, 2, 9, "delay_mode"),
+            Widget::light(9, 2, "gate"),
             Widget::segmented(0, 4, 9, "retrigger"),
-            // Two of these show, by the unit (ADR-0030), so the tile can call
-            // both pairs by the same short names.
+            // At most one knob of each pair shows, by its mode (ADR-0030), so
+            // the tile can call both of the pair by the same short name.
             Widget::knob(0, 6, "length"),
-            Widget::knob(3, 6, "delay"),
-            Widget::knob(6, 6, "length_note").captioned("Length"),
+            Widget::knob(3, 6, "length_note").captioned("Length"),
+            Widget::knob(6, 6, "delay"),
             Widget::knob(9, 6, "delay_note").captioned("Delay"),
         ],
     ),
@@ -167,12 +169,32 @@ struct Playing {
     end: Option<u64>,
 }
 
+/// What sets a gate's length: the choices of `length_mode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LengthMode {
+    Seconds,
+    Notes,
+    FromInput,
+}
+
+impl LengthMode {
+    /// The choice at a value of the `length_mode` parameter.
+    fn from_value(value: f32) -> Self {
+        match value {
+            v if v >= 1.5 => Self::FromInput,
+            v if v >= 0.5 => Self::Notes,
+            _ => Self::Seconds,
+        }
+    }
+}
+
 /// The time settings on the frame of an input's rise.
 struct Times {
-    notes: bool,
+    length_mode: LengthMode,
     length: f32,
-    delay: f32,
     length_note: f32,
+    delay_in_notes: bool,
+    delay: f32,
     delay_note: f32,
 }
 
@@ -181,9 +203,9 @@ struct Times {
 #[derive(Clone)]
 struct Shaper {
     sample_rate: f64,
-    from_input: bool,
+    length_mode: LengthMode,
+    delay_in_notes: bool,
     ignore: bool,
-    notes: bool,
     length: f32,
     delay: f32,
     /// A rate of the Clock.
@@ -201,11 +223,11 @@ struct Shaper {
 }
 
 impl Shaper {
-    const MODE: usize = SHAPER.param_index("mode").unwrap();
+    const LENGTH_MODE: usize = SHAPER.param_index("length_mode").unwrap();
+    const DELAY_MODE: usize = SHAPER.param_index("delay_mode").unwrap();
     const RETRIGGER: usize = SHAPER.param_index("retrigger").unwrap();
     const LENGTH: usize = SHAPER.param_index("length").unwrap();
     const DELAY: usize = SHAPER.param_index("delay").unwrap();
-    const UNIT: usize = SHAPER.param_index("unit").unwrap();
     const LENGTH_NOTE: usize = SHAPER.param_index("length_note").unwrap();
     const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
 
@@ -213,9 +235,9 @@ impl Shaper {
     fn new(config: &ModuleConfig) -> Self {
         Self {
             sample_rate: f64::from(config.sample_rate),
-            from_input: false,
+            length_mode: LengthMode::Seconds,
+            delay_in_notes: false,
             ignore: false,
-            notes: false,
             length_note: SHAPER.params[Self::LENGTH_NOTE].default,
             delay_note: SHAPER.params[Self::DELAY_NOTE].default,
             length: SHAPER.params[Self::LENGTH].default,
@@ -242,22 +264,28 @@ impl Shaper {
         rate_beats(rate, transport.beats_per_bar()) * 60.0 / transport.tempo()
     }
 
-    /// The length and the delay of a gate whose input rises now, in samples.
-    fn times(&self, transport: &TransportInfo, now: &Times) -> (NonZeroU32, u32) {
-        let (length, delay) = if now.notes {
-            let length = Self::note_seconds(transport, rate_index(now.length_note));
-            // 0 is no delay, and the rates come after it.
-            let delay = if now.delay_note < 0.5 {
-                0.0
-            } else {
-                Self::note_seconds(transport, rate_index(now.delay_note - 1.0))
-            };
-            (length, delay)
-        } else {
-            (f64::from(now.length), f64::from(now.delay))
+    /// The length of a gate whose input rises now, in samples. `None` when the
+    /// input's fall sets it.
+    fn length(&self, transport: &TransportInfo, now: &Times) -> Option<NonZeroU32> {
+        let seconds = match now.length_mode {
+            LengthMode::Seconds => f64::from(now.length),
+            LengthMode::Notes => Self::note_seconds(transport, rate_index(now.length_note)),
+            LengthMode::FromInput => return None,
         };
-        let length = NonZeroU32::new(self.samples(length)).unwrap_or(NonZeroU32::MIN);
-        (length, self.samples(delay))
+        Some(NonZeroU32::new(self.samples(seconds)).unwrap_or(NonZeroU32::MIN))
+    }
+
+    /// The delay of a gate whose input rises now, in samples.
+    fn delay(&self, transport: &TransportInfo, now: &Times) -> u32 {
+        let seconds = if !now.delay_in_notes {
+            f64::from(now.delay)
+        } else if now.delay_note < 0.5 {
+            // 0 is no delay, and the rates come after it.
+            0.0
+        } else {
+            Self::note_seconds(transport, rate_index(now.delay_note - 1.0))
+        };
+        self.samples(seconds)
     }
 
     /// The gate of the last rise ends: it lasts as long as the input was high.
@@ -292,7 +320,8 @@ impl Module for Shaper {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (mode, retrigger, unit) = (io.param(Self::MODE), io.param(Self::RETRIGGER), io.param(Self::UNIT));
+        let (length_mode, delay_mode) = (io.param(Self::LENGTH_MODE), io.param(Self::DELAY_MODE));
+        let retrigger = io.param(Self::RETRIGGER);
         let (length, delay) = (io.param(Self::LENGTH), io.param(Self::DELAY));
         let (length_note, delay_note) = (io.param(Self::LENGTH_NOTE), io.param(Self::DELAY_NOTE));
         let ([gate_in, reset], [gate_out, start_out, end_out]) = io.split::<2, 3>();
@@ -324,20 +353,20 @@ impl Module for Shaper {
             if rose {
                 // The gate keeps the settings of its rise, so a knob changes
                 // the next gate and not this one.
-                let from_input = mode.map_or(i, self.from_input, |v| v >= 0.5);
                 let times = Times {
-                    notes: unit.map_or(i, self.notes, |v| v >= 0.5),
+                    length_mode: length_mode.map_or(i, self.length_mode, LengthMode::from_value),
                     length: length.at_or(i, self.length),
-                    delay: delay.at_or(i, self.delay),
                     length_note: length_note.at_or(i, self.length_note),
+                    delay_in_notes: delay_mode.map_or(i, self.delay_in_notes, |v| v >= 0.5),
+                    delay: delay.at_or(i, self.delay),
                     delay_note: delay_note.at_or(i, self.delay_note),
                 };
-                let (length, delay) = self.times(ctx.transport(), &times);
+                let delay = self.delay(ctx.transport(), &times);
                 let gate = Gate {
                     start: self.now + u64::from(delay),
-                    length: (!from_input).then_some(length),
+                    length: self.length(ctx.transport(), &times),
                 };
-                self.open = from_input.then_some(self.now);
+                self.open = gate.length.is_none().then_some(self.now);
                 if delay == 0 {
                     started |= self.begin(gate, ignore);
                 } else {
@@ -357,11 +386,11 @@ impl Module for Shaper {
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::MODE => self.from_input = value >= 0.5,
+            Self::LENGTH_MODE => self.length_mode = LengthMode::from_value(value),
+            Self::DELAY_MODE => self.delay_in_notes = value >= 0.5,
             Self::RETRIGGER => self.ignore = value >= 0.5,
             Self::LENGTH => self.length = value,
             Self::DELAY => self.delay = value,
-            Self::UNIT => self.notes = value >= 0.5,
             Self::LENGTH_NOTE => self.length_note = value,
             Self::DELAY_NOTE => self.delay_note = value,
             _ => {}

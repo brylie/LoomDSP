@@ -127,8 +127,8 @@ fn panels_follow_the_spec() {
                 ("loom.display.xy", "range"),
                 ("loom.display.xy", "rotate"),
                 ("loom.logic.counter", "first"),
-                ("loom.gate.shaper", "mode"),
-                ("loom.gate.shaper", "unit"),
+                ("loom.gate.shaper", "length_mode"),
+                ("loom.gate.shaper", "delay_mode"),
                 ("loom.gate.shaper", "retrigger"),
             ];
             if non_knob.contains(&(descriptor.id, param.name)) {

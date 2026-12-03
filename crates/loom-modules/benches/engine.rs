@@ -908,7 +908,7 @@ fn gate_shaper_burst() {
         c.connect_named(note, "pitch", edges, "pitch").unwrap();
         let shaper = c.add_module("loom.gate.shaper").unwrap();
         c.connect_named(edges, "phase", shaper, "gate").unwrap();
-        c.set_param_named(shaper, "mode", 1.0).unwrap();
+        c.set_param_named(shaper, "length_mode", 2.0).unwrap();
         c.set_param_named(shaper, "delay", delay).unwrap();
         if let Some((kind, param, depth)) = source {
             let source = c.add_module(kind).unwrap();

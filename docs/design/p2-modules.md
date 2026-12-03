@@ -110,16 +110,17 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
-| Parameters | `mode`, "Gate length": 0 Fixed (default), 1 From input. `unit`, "Times in": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 10 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
-| Panel | Segmented controls for `mode`, `unit`, and `retrigger`. Knobs for the two times, in seconds or in notes, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. A light for the shaped gate |
+| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 10 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
+| Panel | Segmented controls for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A light for the shaped gate. The names "Length mode" and "Delay mode" are the navigator's pick (2026-12-03), because "Length" and "Delay" are the names of the knobs |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
-- **Fixed:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
-- **A gate keeps its settings.** The mode, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
+- **Seconds and Notes:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
+- **Each time has its own mode**, so a length in seconds can go with a delay in notes. *Why:* a length from the input has no unit, so one unit for both times left a setting that did nothing (Brylie, 2026-12-03).
+- **A gate keeps its settings.** The modes, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
 - **Whole samples.** A time is rounded to the nearest sample, once. A length is at least one sample. *Why:* the count is the same at every block size.
 - **Notes** are the Clock's note lengths ([clock](clock.md)) at the tempo and the time signature of the input's rising edge. They come from the tempo, not from the moving position, so they also work while the transport is stopped.
 - **`retrigger`** says what a gate does when its start comes while another plays. Restart: the new one takes over, `start` fires, and the output stays high with no gap, so `end` fires only once, for the new gate. Ignore: the new one is dropped. This is judged when the gate is due, not when its edge came, with the setting of that frame.
-- **`start` fires on a gate's first frame. `end` fires on the frame after its last.** When one gate ends on the frame another starts, both fire, and the output stays high. The next module then sees one long gate. *The cost:* a Fixed gate as long as its period never goes low. A shorter length leaves a gap.
+- **`start` fires on a gate's first frame. `end` fires on the frame after its last.** When one gate ends on the frame another starts, both fire, and the output stays high. The next module then sees one long gate. *The cost:* a gate with a set length as long as its period never goes low. A shorter length leaves a gap.
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 10 s delay holds 51 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
@@ -383,7 +384,8 @@ Gate shaper:
 
 - [x] A one-sample trigger becomes a gate of the length, in whole samples, at 44.1, 48, and 96 kHz (test).
 - [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change while a gate waits or plays does not stretch it (test).
-- [x] From input keeps the input's length with a delay, and a gate keeps the mode of its rise (test).
+- [x] The length and the delay each have their own unit (`length_and_delay_have_their_own_units`).
+- [x] From input keeps the input's length with a delay, and a gate keeps the length mode of its rise (test).
 - [x] Restart and Ignore do what the rule says, judged when a gate is due (test).
 - [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
 - [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).

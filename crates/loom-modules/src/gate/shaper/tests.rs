@@ -5,8 +5,9 @@ use loom_core::{TimeSignature, TransportSettings};
 
 /// One sample is a millisecond, so times in seconds are easy to read.
 const RATE: f32 = 1_000.0;
-const FIXED: f32 = 0.0;
-const FROM_INPUT: f32 = 1.0;
+const SECONDS: f32 = 0.0;
+const NOTES: f32 = 1.0;
+const FROM_INPUT: f32 = 2.0;
 const RESTART: f32 = 0.0;
 const IGNORE: f32 = 1.0;
 
@@ -139,12 +140,16 @@ fn a_delay_moves_the_gate() {
 #[test]
 fn from_input_keeps_the_length() {
     let input = spans(600, &[(10, 60), (100, 101)]);
-    let played = play(&[(Shaper::MODE, FROM_INPUT)], &input, &[]);
+    let played = play(&[(Shaper::LENGTH_MODE, FROM_INPUT)], &input, &[]);
     assert_eq!(played.gates, [(10, 60), (100, 101)]);
     assert_eq!(played.starts, [10, 100]);
     assert_eq!(played.ends, [60, 101]);
     for (delay, shift) in [(0.02, 20), (0.3, 300)] {
-        let played = play(&[(Shaper::MODE, FROM_INPUT), (Shaper::DELAY, delay)], &input, &[]);
+        let played = play(
+            &[(Shaper::LENGTH_MODE, FROM_INPUT), (Shaper::DELAY, delay)],
+            &input,
+            &[],
+        );
         assert_eq!(
             played.gates,
             [(10 + shift, 60 + shift), (100 + shift, 101 + shift)],
@@ -209,14 +214,18 @@ fn a_gate_keeps_its_mode() {
     for delay in [0.0, 0.02] {
         let shift = (delay * RATE) as usize;
         let params = [
-            (Shaper::MODE, FROM_INPUT),
+            (Shaper::LENGTH_MODE, FROM_INPUT),
             (Shaper::DELAY, delay),
             (Shaper::LENGTH, 0.01),
         ];
-        let played = play(&params, &input, &[(60, Shaper::MODE, FIXED)]);
+        let played = play(&params, &input, &[(60, Shaper::LENGTH_MODE, SECONDS)]);
         assert_eq!(played.gates, [(10 + shift, 150 + shift), (200 + shift, 210 + shift)]);
-        let params = [(Shaper::MODE, FIXED), (Shaper::DELAY, delay), (Shaper::LENGTH, 0.01)];
-        let played = play(&params, &input, &[(15, Shaper::MODE, FROM_INPUT)]);
+        let params = [
+            (Shaper::LENGTH_MODE, SECONDS),
+            (Shaper::DELAY, delay),
+            (Shaper::LENGTH, 0.01),
+        ];
+        let played = play(&params, &input, &[(15, Shaper::LENGTH_MODE, FROM_INPUT)]);
         assert_eq!(played.gates, [(10 + shift, 20 + shift), (200 + shift, 250 + shift)]);
     }
 }
@@ -263,7 +272,7 @@ fn the_fall_of_a_dropped_gate_is_ignored() {
     // Dropped by Ignore at 70, while the first plays. Its fall at 75 comes
     // while the first still plays, and must not end it.
     let params = [
-        (Shaper::MODE, FROM_INPUT),
+        (Shaper::LENGTH_MODE, FROM_INPUT),
         (Shaper::RETRIGGER, IGNORE),
         (Shaper::DELAY, 0.02),
     ];
@@ -273,7 +282,7 @@ fn the_fall_of_a_dropped_gate_is_ignored() {
     // Dropped by a full queue. An open gate is always the newest, so the only
     // open gate a full queue drops is the one that has just come. It lasts two
     // samples, and every gate that waits lasts one.
-    let mut module = shaper(&[(Shaper::MODE, FROM_INPUT), (Shaper::DELAY, 9.0)]);
+    let mut module = shaper(&[(Shaper::LENGTH_MODE, FROM_INPUT), (Shaper::DELAY, 9.0)]);
     let mut input: Vec<f32> = (0..2 * CAPACITY).map(|i| trigger(i % 2 == 0)).collect();
     input.extend([1.0, 1.0, 0.0, 0.0]);
     let silent = vec![0.0; input.len()];
@@ -300,7 +309,7 @@ fn a_reset_drops_everything() {
     let params = [(Shaper::LENGTH, 0.05)];
     let played = play(&params, &[(10, 11), (30, 31)], &[(30, 31)]);
     assert_eq!((played.starts, played.ends), (vec![10, 30], vec![80]));
-    let params = [(Shaper::MODE, FROM_INPUT)];
+    let params = [(Shaper::LENGTH_MODE, FROM_INPUT)];
     let played = play(&params, &[(10, 100), (150, 160)], &[(50, 51)]);
     assert_eq!(played.gates, [(10, 50), (150, 160)]);
     assert_eq!(played.ends, [160]);
@@ -355,7 +364,8 @@ fn the_light_shows_the_gate() {
 /// its gate.
 fn note_gate(transport: TransportInfo, length_note: f32, delay_note: f32) -> (usize, usize) {
     let mut module = shaper(&[
-        (Shaper::UNIT, 1.0),
+        (Shaper::LENGTH_MODE, NOTES),
+        (Shaper::DELAY_MODE, NOTES),
         (Shaper::LENGTH_NOTE, length_note),
         (Shaper::DELAY_NOTE, delay_note),
     ]);
@@ -409,6 +419,51 @@ fn notes_follow_the_tempo() {
     assert_eq!(DELAY_NAMES[1..], *RATE_NAMES);
 }
 
+/// The length and the delay each have their own unit: a length in notes with a
+/// delay in seconds, a length in seconds with a delay in notes, and a length
+/// from the input with a delay in notes. The times of a mode not chosen do
+/// nothing.
+#[test]
+fn length_and_delay_have_their_own_units() {
+    let quarter = RATE_NAMES.iter().position(|n| *n == "1/4").unwrap() as f32;
+    // At 120 BPM a quarter note is 500 samples.
+    for (length_mode, delay_mode, gate) in [
+        (SECONDS, SECONDS, (30, 80)),
+        (NOTES, SECONDS, (30, 530)),
+        (FROM_INPUT, SECONDS, (30, 37)),
+        (SECONDS, NOTES, (510, 560)),
+        (NOTES, NOTES, (510, 1_010)),
+        (FROM_INPUT, NOTES, (510, 517)),
+    ] {
+        let mut module = shaper(&[
+            (Shaper::LENGTH_MODE, length_mode),
+            (Shaper::DELAY_MODE, delay_mode),
+            (Shaper::LENGTH, 0.05),
+            (Shaper::DELAY, 0.02),
+            (Shaper::LENGTH_NOTE, quarter),
+            (Shaper::DELAY_NOTE, quarter + 1.0),
+        ]);
+        let input = spans(2_000, &[(10, 17)]);
+        let silent = vec![0.0; input.len()];
+        let mut outs = vec![vec![0.0; input.len()]; 3];
+        let mut parts: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+        run_with_transport(
+            &mut module,
+            RATE,
+            transport(120.0, true),
+            &[&input, &silent],
+            &[true, true],
+            &mut parts,
+            &[],
+        );
+        assert_eq!(
+            fired(&outs[0]),
+            (gate.0..gate.1).collect::<Vec<_>>(),
+            "length mode {length_mode}, delay mode {delay_mode}"
+        );
+    }
+}
+
 /// A tempo change does not stretch a gate that waits or plays: its times were
 /// fixed when its input rose.
 #[test]
@@ -417,7 +472,8 @@ fn a_tempo_change_does_not_stretch_a_gate() {
     // At 120 BPM the gate waits until 500 and plays until 1000.
     for (change, what) in [(250, "while it waits"), (750, "while it plays")] {
         let mut module = shaper(&[
-            (Shaper::UNIT, 1.0),
+            (Shaper::LENGTH_MODE, NOTES),
+            (Shaper::DELAY_MODE, NOTES),
             (Shaper::LENGTH_NOTE, quarter),
             (Shaper::DELAY_NOTE, quarter + 1.0),
         ]);

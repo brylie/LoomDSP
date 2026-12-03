@@ -735,9 +735,9 @@ fn hidden_widgets_are_left_out() {
     );
 }
 
-/// Gate Shaper's times (p2-modules.md, Gate shaper): the knobs of the other
-/// unit are no nodes and no focus stops, and the shown ones have their whole
-/// names, not the short captions of the tile. When the unit changes from
+/// Gate Shaper's times (p2-modules.md, Gate shaper): a knob that its mode does
+/// not use is no node and no focus stop, and the shown ones have their whole
+/// names, not the short captions of the tile. When a mode changes from
 /// elsewhere while a knob it hides has the focus, the focus goes to the closest
 /// control that shows, and the later one of two as close (panels.md, Hidden
 /// focus).
@@ -771,15 +771,19 @@ fn gate_shapers_hidden_times_are_not_reached() {
             .collect()
     };
     let focused = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().focused().name().map(str::to_string);
-    let set_unit = |ui: &mut crate::ui_test::Ui, unit: f32| {
+    // Picks a choice of a mode. A whole number's position is its value.
+    let pick = |ui: &mut crate::ui_test::Ui, mode: &str, position: f32| {
         ui.send(Message::Canvas(CanvasEvent::SetControl {
             module: shaper.0,
-            widget: index("unit"),
+            widget: index(mode),
             part: ControlPart::Main,
-            position: unit,
+            position,
         }));
         let _ = ui.redraw();
     };
+    const SECONDS: f32 = 0.0;
+    const NOTES: f32 = 1.0;
+    const FROM_INPUT: f32 = 2.0;
     let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
         let node = widget_node(ui, shaper.0, index(bind));
         let _ = reader(ui, request(Action::Focus, node, None));
@@ -788,13 +792,30 @@ fn gate_shapers_hidden_times_are_not_reached() {
     focus(&mut ui, "delay");
     assert_eq!(focused(&mut ui).as_deref(), Some("Delay"));
 
-    set_unit(&mut ui, 1.0);
-    assert_eq!(stops(&mut ui), ["Note length", "Note delay"]);
-    assert_eq!(focused(&mut ui).as_deref(), Some("Note length"), "the closest to Delay");
-    let _ = ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(focused(&mut ui).as_deref(), Some("Note delay"));
+    pick(&mut ui, "delay_mode", NOTES);
+    assert_eq!(stops(&mut ui), ["Length", "Note delay"]);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note delay"), "the closest to Delay");
 
-    set_unit(&mut ui, 0.0);
+    pick(&mut ui, "length_mode", NOTES);
+    assert_eq!(stops(&mut ui), ["Note length", "Note delay"]);
+    assert_eq!(
+        focused(&mut ui).as_deref(),
+        Some("Note delay"),
+        "its own mode is the same"
+    );
+    let _ = ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note length"));
+
+    pick(&mut ui, "length_mode", FROM_INPUT);
+    assert_eq!(stops(&mut ui), ["Note delay"], "the input sets the length");
+    assert_eq!(
+        focused(&mut ui).as_deref(),
+        Some("Note delay"),
+        "the closest to Note length"
+    );
+
+    pick(&mut ui, "length_mode", SECONDS);
+    pick(&mut ui, "delay_mode", SECONDS);
     assert_eq!(stops(&mut ui), ["Length", "Delay"]);
     assert_eq!(focused(&mut ui).as_deref(), Some("Delay"), "the closest to Note delay");
 }
