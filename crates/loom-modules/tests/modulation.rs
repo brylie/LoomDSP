@@ -779,6 +779,88 @@ fn depth_zero_on_a_settled_logarithmic_knob_is_bit_identical() {
     assert!(without.iter().any(|&sample| sample != 0.0));
 }
 
+/// The same for the delay times: 0.2 s is one of the values that a trip through
+/// the knob's position moves. Every host buffer size gives the same output, also
+/// through the frame where a turned knob comes to rest.
+#[test]
+fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
+    for (kind, times) in [
+        ("loom.time.delay", [0.2, 0.05, 0.3, 0.7]),
+        ("loom.time.allpass", [0.1, 0.05, 0.03, 0.007]),
+    ] {
+        for time in times {
+            let [without, with] = settled_with_depth_zero(kind, &[("time", time)], "time", noise_in);
+            assert_eq!(with, without, "{kind} at {time} s");
+            assert!(without.iter().any(|&sample| sample != 0.0));
+        }
+        let turned = |block: usize| {
+            let mut rig = Rig::new(kind, &[("time", 0.1)]);
+            noise_in(&mut rig);
+            rig.listen("out", "out");
+            rig.parts.controller.set_param_named(rig.sink, "time", 0.05).unwrap();
+            // A turn takes 10 ms, and the noise is heard past the end of it.
+            render(&mut rig.parts, 12_000, block)
+        };
+        let reference = turned(1);
+        for block in [77, 128, 512] {
+            assert_eq!(turned(block), reference, "{kind} in blocks of {block}");
+        }
+    }
+}
+
+/// A value of `spec` as a player types one: `position` along the knob, in one
+/// significant digit. Such values are the ones a trip through the position moves.
+fn typed(spec: &loom_core::ParamSpec, position: f32) -> f32 {
+    let value = format!("{:.0e}", spec.denormalize(position)).parse().expect("a number");
+    spec.clamp(value)
+}
+
+/// Rule 9 for every built-in module at once: a settled knob of any kind plays its
+/// exact value, so a depth 0 assignment on every continuous parameter changes no
+/// bit of any output. A new module that smooths in other units cannot miss it.
+#[test]
+fn depth_zero_on_settled_knobs_is_bit_identical_in_every_module() {
+    let mut checked = 0;
+    let mut failed = Vec::new();
+    for descriptor in loom_modules::ALL.iter().filter(|d| d.role.factory().is_some()) {
+        let params: Vec<_> = descriptor.params.iter().filter(|p| !p.options.integer).collect();
+        if params.is_empty() || descriptor.outputs.is_empty() {
+            continue;
+        }
+        for position in [0.13, 0.37, 0.62, 0.88] {
+            let base: Vec<_> = params.iter().map(|spec| (spec.name, typed(spec, position))).collect();
+            for output in descriptor.outputs {
+                let [without, with] = [false, true].map(|assign| {
+                    let mut rig = Rig::new(descriptor.id, &base);
+                    for input in descriptor.inputs {
+                        if input.signal == loom_core::SignalType::Audio {
+                            let noise = rig.parts.controller.add_module("loom.osc.noise").unwrap();
+                            rig.parts
+                                .controller
+                                .connect_named(noise, "out", rig.sink, input.name)
+                                .unwrap();
+                        }
+                    }
+                    rig.listen(output.name, output.name);
+                    if assign {
+                        for spec in &params {
+                            rig.assign(spec.name, 0.0);
+                        }
+                    }
+                    rig.parts.controller.commit().unwrap();
+                    rig.render(9_600)
+                });
+                checked += 1;
+                if with != without {
+                    failed.push(format!("{}:{} at {base:?}", descriptor.id, output.name));
+                }
+            }
+        }
+    }
+    assert!(checked > 100, "{checked} runs");
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
 /// Taking a depth 0 assignment away adds nothing either: what leaves is 0, so
 /// its ramp keeps the knob's exact value (rule 9).
 #[test]
@@ -801,6 +883,40 @@ fn removing_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
             out
         };
         assert_eq!(run(true), run(false), "{rate} Hz");
+    }
+}
+
+/// Removing the only assignment takes the fill away, so the module plays its own
+/// value again. At depth 0 that is the same value, bit for bit (rule 9).
+#[test]
+fn removing_the_only_depth_zero_from_a_settled_logarithmic_knob_is_bit_identical() {
+    for (kind, param, values) in [
+        ("loom.mod.lfo", "rate", [0.15, 0.7, 2.0, 13.0]),
+        ("loom.time.delay", "time", [0.2, 0.05, 0.3, 0.7]),
+        ("loom.time.allpass", "time", [0.1, 0.05, 0.03, 0.007]),
+    ] {
+        for value in values {
+            let run = |assigned: bool| {
+                let mut rig = Rig::new(kind, &[(param, value)]);
+                if kind != "loom.mod.lfo" {
+                    noise_in(&mut rig);
+                }
+                rig.listen("out", "out");
+                if assigned {
+                    rig.assign(param, 0.0);
+                }
+                rig.parts.controller.commit().unwrap();
+                let mut out = rig.render(24_000).0;
+                if assigned {
+                    rig.remove(Removal::Assignment);
+                }
+                out.extend(rig.render(24_000).0);
+                out
+            };
+            let without = run(false);
+            assert_eq!(run(true), without, "{kind} at {value}");
+            assert!(without.iter().any(|&sample| sample != 0.0));
+        }
     }
 }
 
