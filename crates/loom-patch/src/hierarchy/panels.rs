@@ -201,7 +201,25 @@ impl Hierarchy {
                     .say(|| format!("{name} is now taller than {MAX_SIDE} rows."));
             }
         }
+        self.give_mark_keys();
         self.note_no_room(true);
+    }
+
+    /// Gives a key to each label and frame that has none, which has just
+    /// come: from a file, a paste, or an insert.
+    pub(super) fn give_mark_keys(&mut self) {
+        let keys = self.mark_keys.clone();
+        let lacks = |panel: &Option<DesignedPanel>| panel.as_ref().is_some_and(DesignedPanel::lacks_keys);
+        if lacks(&self.top.panel)
+            && let Some(panel) = &mut self.top.panel
+        {
+            panel.give_keys(&keys);
+        }
+        if self.definitions.values().any(|d| lacks(&d.panel)) {
+            for panel in self.definitions.values_mut().filter_map(|d| d.panel.as_mut()) {
+                panel.give_keys(&keys);
+            }
+        }
     }
 
     /// Takes the items that have no widget as they are, so that only a

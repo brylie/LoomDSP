@@ -26,6 +26,7 @@ use crate::flatten::Added;
 use crate::flatten::{FlatIds, ModulePath, port_name};
 use crate::library::{LeftOut, reachable_keys, rekey};
 use crate::modes::{MEMBER_PARAM, Mode, ModeSettings};
+use crate::panel::MarkKeys;
 use crate::{
     DesignedPanel, Exposed, INPUT_KIND, ItemKind, ItemRef, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable,
     PatchError, PatchMidiMapping, PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND,
@@ -312,6 +313,8 @@ pub struct Hierarchy {
     surfaces: Surfaces,
     /// What the last edit has to say of panels it outgrew.
     panel_notes: panels::PanelNotes,
+    /// Where the keys of labels and frames come from.
+    mark_keys: MarkKeys,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -376,6 +379,7 @@ impl Hierarchy {
             instances: Stamped::new(BTreeMap::new()),
             surfaces: Surfaces::default(),
             panel_notes: panels::PanelNotes::default(),
+            mark_keys: MarkKeys::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

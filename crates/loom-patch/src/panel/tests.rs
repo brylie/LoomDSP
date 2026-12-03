@@ -100,6 +100,7 @@ fn a_label_is_as_wide_as_its_text() {
     let label = |text: &str| PanelLabel {
         at: (0, 0),
         text: text.to_string(),
+        key: MarkKey::NONE,
     };
     assert_eq!(label("").size(), (1, 1));
     assert_eq!(label("Voice").size(), (3, 1));

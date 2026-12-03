@@ -16,6 +16,7 @@ impl Hierarchy {
             let flat = patch.flatten(registry, &mut scratch)?;
             hierarchy.note_flat(&flat);
         }
+        hierarchy.give_mark_keys();
         hierarchy.refresh_surfaces(graph);
         hierarchy.note_panels();
         Ok(hierarchy)
@@ -31,6 +32,7 @@ impl Hierarchy {
     ) -> Result<Self, PatchError> {
         let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
         hierarchy.note_flat(flat);
+        hierarchy.give_mark_keys();
         hierarchy.refresh_surfaces(graph);
         hierarchy.note_panels();
         Ok(hierarchy)
@@ -41,7 +43,7 @@ impl Hierarchy {
         let mut hierarchy = Self::with_ids(ids);
         hierarchy.top = Stamped::new(Front {
             exposed: patch.exposed.clone(),
-            panel: patch.panel.clone(),
+            panel: patch.panel.as_ref().map(DesignedPanel::unheld),
         });
         hierarchy.read_level(
             &patch.modules,
@@ -110,7 +112,7 @@ impl Hierarchy {
                     Definition {
                         metadata: definition.metadata.clone(),
                         exposed: definition.exposed.clone(),
-                        panel: definition.panel.clone(),
+                        panel: definition.panel.as_ref().map(DesignedPanel::unheld),
                         defaults: defaults_of(definition, registry),
                         library: definition.library.clone(),
                         roles: definition.roles.clone(),
@@ -175,7 +177,7 @@ impl Hierarchy {
                         Definition {
                             metadata: definition.metadata.clone(),
                             exposed: definition.exposed.clone(),
-                            panel: definition.panel.clone(),
+                            panel: definition.panel.as_ref().map(DesignedPanel::unheld),
                             defaults: BTreeMap::new(),
                             library: definition.library.clone(),
                             roles: definition.roles.clone(),

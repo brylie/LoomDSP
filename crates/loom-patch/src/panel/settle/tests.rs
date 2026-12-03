@@ -382,11 +382,12 @@ fn too_many_labels_and_frames_are_cut() {
         panel.labels.push(PanelLabel {
             at: (x, y),
             text: format!("{index}"),
+            ..PanelLabel::default()
         });
         panel.frames.push(PanelFrame {
             at: (x, y),
             size: (2, 1 + index % 3),
-            title: None,
+            ..PanelFrame::default()
         });
     }
     let repairs = panel.settle(&[]);

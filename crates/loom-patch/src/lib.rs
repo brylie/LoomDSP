@@ -52,7 +52,7 @@ pub mod subpatch;
 pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
 pub mod panel;
 pub use panel::{
-    DesignedPanel, FLOW_WIDTH, ItemFacts, MAX_SIDE, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair,
+    DesignedPanel, FLOW_WIDTH, ItemFacts, MAX_SIDE, MarkKey, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair,
     PanelWidget, Reading,
 };
 pub mod modes;

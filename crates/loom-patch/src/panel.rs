@@ -19,11 +19,13 @@ use std::fmt;
 
 mod front;
 mod grid;
+mod keys;
 pub mod kinds;
 mod order;
 mod settle;
 
 pub use grid::Area;
+pub use keys::{MarkKey, MarkKeys};
 pub use kinds::ItemFacts;
 pub use order::Reading;
 pub use settle::{PanelItem, PanelRepair};
@@ -83,7 +85,7 @@ pub struct PanelWidget {
 }
 
 /// Static text on a designed panel.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename = "Label")]
 pub struct PanelLabel {
     /// Its top-left corner.
@@ -92,11 +94,21 @@ pub struct PanelLabel {
     /// What it says.
     #[serde(default)]
     pub text: String,
+    /// What holds it while the patch is open. Not saved and not compared.
+    #[serde(skip)]
+    pub key: MarkKey,
+}
+
+impl PartialEq for PanelLabel {
+    fn eq(&self, other: &Self) -> bool {
+        let Self { at, text, key: _ } = self;
+        (at, text) == (&other.at, &other.text)
+    }
 }
 
 /// A group on a designed panel. The widgets inside its rectangle belong to
 /// it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename = "Frame")]
 pub struct PanelFrame {
     /// Its top-left corner.
@@ -108,6 +120,21 @@ pub struct PanelFrame {
     /// What the group is called.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// What holds it while the patch is open. Not saved and not compared.
+    #[serde(skip)]
+    pub key: MarkKey,
+}
+
+impl PartialEq for PanelFrame {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            at,
+            size,
+            title,
+            key: _,
+        } = self;
+        (at, size, title) == (&other.at, &other.size, &other.title)
+    }
 }
 
 impl PanelLabel {
