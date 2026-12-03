@@ -987,12 +987,12 @@ fn focus_and_a_screen_reader_follow_the_panel() {
 }
 
 /// A screen reader meets an empty group and the labels around it in reading
-/// order, with no widget between them. The label below is clear of every
-/// frame's rows, since one beside a frame is read right after it.
+/// order, with no widget between them. The label below is in the rows of
+/// the tall group beside it, and is read after the empty one above it.
 #[test]
 fn a_label_below_an_empty_group_is_read_after_it() {
     let text = designed()
-        .replace("at: (8, 4), text: \"Mix\"", "at: (8, 8), text: \"Below\"")
+        .replace("at: (8, 4), text: \"Mix\"", "at: (8, 7), text: \"Below\"")
         .replace("labels: [", "labels: [Label(at: (8, 3), text: \"Above\"), ")
         .replace(
             "frames: [",
@@ -1006,15 +1006,101 @@ fn a_label_below_an_empty_group_is_read_after_it() {
         .children()
         .iter()
         .filter_map(|node| Some(node.ui_id()?.to_string()))
-        .filter(|id| id.contains("/frame/") || id.contains("/label/"))
+        .filter(|id| ["/frame/", "/label/", "/exposed/"].iter().any(|kind| id.contains(kind)))
         .collect();
     assert_eq!(
         parts,
         [
             "canvas/1/frame/Filter",
+            "canvas/1/exposed/Level 1",
             "canvas/1/label/Above",
             "canvas/1/frame/Empty",
             "canvas/1/label/Below"
         ]
     );
+}
+
+/// Four groups two by two, with one uneven row, are met by columns, each
+/// with the labels and controls in it, and a label in no group where it
+/// stands. An empty group keeps its place among them.
+#[test]
+fn a_screen_reader_meets_uneven_groups_by_columns() {
+    let text = THREE.replace(
+        "            exposed: [",
+        r#"            panel: Some(Panel(
+                size: (16, 18),
+                widgets: [
+                    Widget(kind: Number, at: (9, 3), bind: "Level 1"),
+                    Widget(kind: Knob, at: (1, 12), bind: "Resonance"),
+                    Widget(kind: Knob, at: (1, 3), bind: "Cutoff"),
+                ],
+                labels: [
+                    Label(at: (0, 17), text: "Last"),
+                    Label(at: (9, 9), text: "In D"),
+                    Label(at: (0, 9), text: "Mid"),
+                    Label(at: (9, 1), text: "In B"),
+                    Label(at: (1, 1), text: "In A"),
+                    Label(at: (0, 0), text: "Top"),
+                ],
+                frames: [
+                    Frame(at: (8, 8), size: (6, 8), title: Some("D")),
+                    Frame(at: (0, 10), size: (6, 6), title: Some("C")),
+                    Frame(at: (8, 1), size: (6, 6), title: Some("B")),
+                    Frame(at: (0, 1), size: (6, 8), title: Some("A")),
+                ],
+            )),
+            exposed: ["#,
+    );
+    let mut ui = crate::ui_test::Ui::with_app(app_of(&text));
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    /// The parts of the panel in `node`, as a screen reader goes through
+    /// them.
+    fn parts(node: &crate::ui_test::A11yNode, met: &mut Vec<String>) {
+        for child in node.children() {
+            let id = child.ui_id().map(ToString::to_string).unwrap_or_default();
+            let kinds = ["/frame/", "/label/", "/exposed/"];
+            met.extend(kinds.iter().find_map(|kind| Some(id.split_once(kind)?.1.to_string())));
+            parts(&child, met);
+        }
+    }
+    let mut met = Vec::new();
+    parts(&tree.node_by_id(&crate::a11y::tree::tile_id(1)), &mut met);
+    assert_eq!(
+        met,
+        [
+            "Top",
+            "A",
+            "In A",
+            "Cutoff",
+            "Mid",
+            "C",
+            "Resonance",
+            "B",
+            "In B",
+            "Level 1",
+            "D",
+            "In D",
+            "Last"
+        ]
+    );
+}
+
+/// A panel saved, opened, and saved again gives the same file, also when the
+/// first file lists its frames, labels, and widgets in another order.
+#[test]
+fn a_panel_is_saved_the_same_each_time() {
+    let text = designed()
+        .replace("labels: [", "labels: [Label(at: (0, 8), text: \"Foot\"), ")
+        .replace(
+            "frames: [",
+            "frames: [Frame(at: (8, 5), size: (6, 4), title: Some(\"Empty\")), ",
+        );
+    let saved = app_of(&text).current_patch().to_ron().expect("it is written");
+    let again = app_of(&saved).current_patch().to_ron().expect("it is written");
+    assert_eq!(again, saved);
+    let place = |text: &str, part: &str| text.find(part).expect("it is in the file");
+    assert!(place(&text, "\"Empty\"") < place(&text, "\"Filter\""));
+    assert!(place(&saved, "\"Filter\"") < place(&saved, "\"Empty\""));
+    assert!(place(&saved, "\"Mix\"") < place(&saved, "\"Foot\""), "{saved}");
 }

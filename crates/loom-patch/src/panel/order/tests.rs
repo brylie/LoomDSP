@@ -104,8 +104,8 @@ fn widgets_beside_a_frame_read_by_rows() {
     assert_eq!(names(&panel), ["above", "in", "a", "b", "c", "d", "below"]);
 }
 
-/// Beside frames that start at different rows, a widget reads after the
-/// nearest frame to its left, and before the nearest to its right.
+/// Frames that start at different rows, with widgets beside and between
+/// them, read from left to right.
 #[test]
 fn a_widget_beside_staggered_frames_reads_next_to_the_nearest() {
     let (panel, _) = settled(
@@ -185,4 +185,115 @@ fn a_label_is_read_around_an_empty_frame() {
         .map(|label| (label.before, label.frames_before))
         .collect();
     assert_eq!(places, [(0, 0), (0, 0), (0, 1), (0, 2)]);
+}
+
+/// Four frames two by two with one uneven row, each with a knob, and a
+/// label in, above, between, and below them: the panel lists all three in
+/// the order they are read, and each label knows its place in it.
+#[test]
+fn frames_and_labels_are_listed_in_reading_order() {
+    let (panel, items) = settled(
+        &["a", "b", "c", "d"],
+        r#"Panel(size: (20, 20), widgets: [
+            Widget(kind: Knob, at: (9, 12), bind: "d"),
+            Widget(kind: Knob, at: (1, 13), bind: "c"),
+            Widget(kind: Knob, at: (9, 3), bind: "b"),
+            Widget(kind: Knob, at: (1, 3), bind: "a"),
+        ], labels: [
+            Label(at: (0, 18), text: "Last"),
+            Label(at: (9, 10), text: "In D"),
+            Label(at: (0, 10), text: "Mid"),
+            Label(at: (0, 0), text: "Top"),
+        ], frames: [
+            Frame(at: (8, 9), size: (6, 8), title: Some("D")),
+            Frame(at: (0, 11), size: (6, 6), title: Some("C")),
+            Frame(at: (8, 2), size: (6, 6), title: Some("B")),
+            Frame(at: (0, 2), size: (6, 8), title: Some("A")),
+        ])"#,
+    );
+    let titles: Vec<_> = panel.frames.iter().filter_map(|f| f.title.as_deref()).collect();
+    assert_eq!(titles, ["A", "C", "B", "D"]);
+    assert_eq!(names(&panel), ["a", "c", "b", "d"]);
+    let texts: Vec<&str> = panel.labels.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(texts, ["Top", "Mid", "In D", "Last"]);
+    let reading = panel.reading(&items);
+    assert_eq!(reading.frames, [0..1, 1..2, 2..3, 3..4]);
+    let places: Vec<_> = (reading.labels.iter())
+        .map(|label| (label.before, label.frames_before, label.frame))
+        .collect();
+    assert_eq!(places, [(0, 0, None), (1, 1, None), (3, 3, Some(3)), (4, 4, None)]);
+}
+
+/// A label below an empty frame beside a tall one is read after both, and a
+/// label above the empty one before it.
+#[test]
+fn a_label_below_a_small_frame_is_read_after_it() {
+    let (panel, items) = settled(
+        &["cutoff"],
+        r#"Panel(size: (20, 12), widgets: [Widget(kind: Knob, at: (1, 2), bind: "cutoff")],
+        labels: [Label(at: (8, 7), text: "Below"), Label(at: (8, 3), text: "Above")],
+        frames: [
+            Frame(at: (8, 4), size: (6, 2), title: Some("Empty")),
+            Frame(at: (0, 0), size: (7, 10), title: Some("Filter")),
+        ])"#,
+    );
+    let places: Vec<_> = (panel.labels.iter())
+        .zip(panel.reading(&items).labels)
+        .map(|(label, place)| (label.text.clone(), place.before, place.frames_before))
+        .collect();
+    assert_eq!(places, [("Above".to_string(), 1, 1), ("Below".to_string(), 1, 2)]);
+}
+
+/// Two frames with one corner, where neither holds the other, share a
+/// widget. Whatever the file's order, the order read, and the frame that
+/// holds the widget, are the same, and settling again changes nothing.
+#[test]
+fn the_files_order_never_matters() {
+    let wide = r#"Frame(at: (0, 0), size: (8, 4), title: Some("Wide"))"#;
+    let high = r#"Frame(at: (0, 0), size: (4, 8), title: Some("High"))"#;
+    let widget = |name: &str, at: &str| format!(r#"Widget(kind: Knob, at: ({at}), bind: "{name}")"#);
+    let (both, right) = (widget("both", "0, 1"), widget("right", "5, 1"));
+    let text = |frames: [&str; 2], widgets: [&str; 2]| {
+        format!(
+            "Panel(size: (12, 12), widgets: [{}], frames: [{}])",
+            widgets.join(", "),
+            frames.join(", ")
+        )
+    };
+    let mut panels = Vec::new();
+    for frames in [[wide, high], [high, wide]] {
+        for widgets in [[both.as_str(), right.as_str()], [right.as_str(), both.as_str()]] {
+            let (panel, items) = settled(&["both", "right"], &text(frames, widgets));
+            let saved = ron::to_string(&panel).expect("it is written");
+            let (again, _) = settled(&["both", "right"], &saved);
+            assert_eq!(again, panel, "settled again");
+            let reading = panel.reading(&items);
+            panels.push((panel, reading));
+        }
+    }
+    let (panel, reading) = &panels[0];
+    let titles: Vec<_> = panel.frames.iter().filter_map(|f| f.title.as_deref()).collect();
+    assert_eq!(titles, ["High", "Wide"], "the narrower first");
+    assert_eq!(names(panel), ["both", "right"]);
+    assert_eq!(reading.frames, [0..1, 1..2]);
+    assert!(panels.iter().all(|other| other == &panels[0]), "{panels:#?}");
+}
+
+/// The example patches with frames keep their orders.
+#[test]
+fn the_example_panels_keep_their_orders() {
+    let registry = loom_modules::registry();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for file in ["patches/polysynth.ron", "dev/gallery-panel.ron"] {
+        let text = std::fs::read_to_string(root.join(file)).expect("the example");
+        let mut patch: Patch = ron::from_str(&text).expect("it reads");
+        let panels = |patch: &Patch| {
+            let definitions = patch.subpatches.values().filter_map(|d| d.panel.clone());
+            definitions.chain(patch.panel.clone()).collect::<Vec<_>>()
+        };
+        let before = panels(&patch);
+        assert!(before.iter().any(|panel| !panel.frames.is_empty()), "{file} has frames");
+        assert!(patch.settle_panels(&registry).is_empty(), "{file}");
+        assert_eq!(panels(&patch), before, "{file}");
+    }
 }

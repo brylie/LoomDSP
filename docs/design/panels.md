@@ -183,7 +183,16 @@ A front-panel widget moves a parameter of a module on the canvas. The value belo
 
 ### Focus order
 
-- Keyboard focus visits the panel in reading order: top to bottom, then left to right. A frame's widgets are visited together, in reading order inside it. A widget or label beside a frame, in a row the frame covers, is visited right after the nearest frame to its left, or with none there, right before the nearest to its right. *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date. *Why beside a frame is special:* a frame's title puts its top above its knobs, so a frame would come before a knob to its left in the same row.
+- **Keyboard focus and a screen reader go through the panel in reading order.** *Why:* focus follows what the eye reads, with no separate order for the player to keep up to date.
+- **A block** is a frame with what is in it, or a widget or a label in no frame. Blocks are read in turn, by these rules:
+    1. Where a line between two rows goes right across and no block crosses it, what is above is read first. No empty row is needed.
+    2. Else, at the leftmost side of a frame that no block crosses and that has a block on both sides, the left part is read first, then the right.
+    3. Else the block is read that has no other block left directly above it, and none to its left in the same rows when one of the two is a frame. Of several, the first by row, then column. With none, the first by row, then column. The rest is read by these rules again.
+- **A part with no frame is read by row, then column,** and so is the inside of a frame. So a panel with no frame reads by row, then column.
+- **Four groups two by two** read along the rows (A, B, C, D) while a line goes across between the two rows. With one uneven row there is no such line, and they read by columns (A, C, B, D). *Why:* with no line across, the columns are what the eye sees (Brylie, 2026-12-03).
+- **Rule 1 has no tolerance.** Places on the grid are exact, so a player who wants two rows can line them up. A tolerance would make the order depend on more than the places.
+- **At one place,** a frame is read before a label, and a label before a widget; then the narrower, the lower, and what comes first by its title, text, or name. Frames are put in this order before it is worked out which frame holds what, so where two hold one widget, the first of them has it. *Why:* the order in the file never matters.
+- *Why cut the panel, and not sort it by rows:* a frame's title puts its top above its knobs, so by its row it would come before a knob to its left, and what is below a small frame beside a tall one would come before the small one. Cutting a page by the space across it is a known way to find its reading order (Nagy and Seth, ICPR 1984; Meunier, ICDAR 2005; cited by their records, the papers are not read). Ours cuts rows first, and columns only at a frame. Code: `crates/loom-patch/src/panel/order.rs`.
 
 ### Built-in module panels
 
@@ -210,7 +219,7 @@ panel: Some(Panel(
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
 - `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
-- The file lists widgets in [reading order](#focus-order), and labels and frames by their row and then their column. A file in another order is read, and saved in this one. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
+- The file lists widgets, labels, and frames each in [reading order](#focus-order). A file in another order is read, and saved in this one, with nothing said: it is not a repair. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
 - `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
 - **Agreed, not built ([#76](https://github.com/brylie/LoomDSP/issues/76)):** built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
@@ -251,6 +260,7 @@ panel: Some(Panel(
 - [ ] Align left on three widgets gives them one x; Distribute horizontally gives equal gaps (test).
 - [ ] Moving a frame moves its widgets; frames cannot be placed inside frames (test).
 - [x] Focus order is reading order, with a frame's widgets together, and a row of widgets along the row (`focus_and_a_screen_reader_follow_the_panel` in `crates/loom-app/src/surface/tests.rs`, `a_row_reads_along_the_row_through_its_frames`, `widgets_beside_a_frame_read_by_rows`, `a_widget_beside_staggered_frames_reads_next_to_the_nearest`).
+- [x] No block is read before one right above it, or, beside a frame, before one to its left; the file's order never matters; and what it costs grows as the square of the blocks (`nothing_is_read_before_what_leads_it`, `the_files_order_never_matters`, `a_staircase_costs_the_square_of_its_blocks`). A screen reader meets the groups, labels, and controls in this order (`a_screen_reader_meets_uneven_groups_by_columns`, `a_label_below_an_empty_group_is_read_after_it`), and a panel is saved the same each time (`a_panel_is_saved_the_same_each_time`).
 - [ ] Show as switches a knob to a fader and refuses a widget from another group (test).
 - [ ] Each arrange gesture is one undo step (`Ui` harness).
 - [x] Expose on a full panel is refused, and the status line says why (`a_full_panel_refuses_expose`). An edit that outgrows a panel is done, and says so (`a_full_panel_grows_for_an_edit_and_refuses_expose`).

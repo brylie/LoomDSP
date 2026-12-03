@@ -1,33 +1,43 @@
 //! The reading order of a designed panel (`docs/design/panels.md`, Focus
-//! order): top to bottom, then left to right, with a frame's widgets
-//! together. A settled panel lists its widgets in this order, so a widget's
-//! place in the list is its place in focus order.
+//! order): a panel is cut into blocks, read in turn, and a frame is read
+//! with what is in it. A settled panel lists its widgets, labels, and
+//! frames in this order, so a place in a list is a place in focus order.
+
+mod cut;
 
 use super::settle::by_name;
-use super::{Area, DesignedPanel, PanelItem};
+use super::{Area, DesignedPanel, PanelFrame, PanelItem};
 use crate::ItemFacts;
+use cut::Block;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-/// Where something comes in the reading order: the place of its frame, or
-/// of the block it is in where no frame holds it, and then its own place. A
-/// frame comes before what is in it.
-type Place = (BlockPlace, (i64, i64));
-
-/// A block's row and column, and then its turn among the blocks there. A
-/// block is a frame with its widgets, or widgets in no frame.
-type BlockPlace = (i64, i64, Turn);
-
-/// The order of blocks at one row and column.
+/// One thing on a panel, by its number in the panel's list. Where two start
+/// at one place, a frame comes first, then a label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Turn {
-    /// What stands to the left of a frame.
-    Before,
-    /// The frame with this number. Two frames at one corner keep their
-    /// order.
+enum Part {
+    /// A frame.
     Frame(usize),
-    /// What stands to the right of a frame, or beside none.
-    After,
+    /// A label.
+    Label(usize),
+    /// A widget.
+    Widget(usize),
+}
+
+/// What decides between two parts where the panel's places do not: the row,
+/// the column, the kind, the width, the height, and then what it says. No
+/// list's order is in it, so the order of a file never matters.
+type Key<'a> = (i64, i64, u8, i64, i64, &'a str);
+
+/// The key of something at `area`, of a kind with this turn, that says
+/// `text`.
+fn key<'a>(area: &Area, turn: u8, text: &'a str) -> Key<'a> {
+    (area.y, area.x, turn, area.w, area.h, text)
+}
+
+/// The key of a frame.
+fn frame_key(frame: &PanelFrame) -> Key<'_> {
+    key(&frame.area(), 0, frame.title.as_deref().unwrap_or_default())
 }
 
 /// How a settled panel reads.
@@ -42,7 +52,7 @@ pub struct Reading {
 }
 
 /// Where a label is read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LabelPlace {
     /// The widget it is read before.
     pub before: usize,
@@ -55,98 +65,147 @@ pub struct LabelPlace {
 }
 
 impl DesignedPanel {
-    /// The frame that `area` is inside: the first that holds it whole.
+    /// The frame that `area` is inside: of those that hold it whole, the
+    /// first by its place, not by the list's order.
     pub fn frame_of(&self, area: &Area) -> Option<usize> {
-        self.frames.iter().position(|frame| frame.area().holds(area))
+        let frames = self.frames.iter().enumerate();
+        frames
+            .filter(|(_, frame)| frame.area().holds(area))
+            .min_by_key(|(_, frame)| frame_key(frame))
+            .map(|(index, _)| index)
     }
 
-    /// The place of `area` in the reading order.
-    fn place(&self, area: &Area) -> Place {
-        let own = (area.y, area.x);
-        match self.frame_of(area) {
-            Some(frame) => (self.frame_place(frame), own),
-            None => (self.beside_place(area), own),
+    /// The rectangle of `part`, with its widgets at `widgets`.
+    fn part_area(&self, part: Part, widgets: &[Area]) -> Area {
+        match part {
+            Part::Frame(index) => self.frames[index].area(),
+            Part::Label(index) => self.labels[index].area(),
+            Part::Widget(index) => widgets[index],
         }
     }
 
-    /// The place of `area`, which no frame holds. Beside a frame, so in a
-    /// row it covers, it reads right after the nearest frame to its left, or
-    /// with none there, right before the nearest to its right. So a row of
-    /// knobs reads along the row, though a frame's title puts its top above
-    /// them.
-    fn beside_place(&self, area: &Area) -> BlockPlace {
-        let beside = || {
-            let frames = self.frames.iter().map(|frame| frame.area());
-            frames.filter(|frame| (frame.y..frame.y + frame.h).contains(&area.y))
-        };
-        let left = beside().filter(|frame| frame.x <= area.x);
-        if let Some((x, y)) = left.map(|frame| (frame.x, frame.y)).max() {
-            return (y, x, Turn::After);
-        }
-        match beside().map(|frame| (frame.x, frame.y)).min() {
-            Some((x, y)) => (y, x, Turn::Before),
-            None => (area.y, area.x, Turn::After),
+    /// The key of `part`.
+    fn part_key(&self, part: Part, widgets: &[Area]) -> Key<'_> {
+        let area = self.part_area(part, widgets);
+        match part {
+            Part::Frame(index) => frame_key(&self.frames[index]),
+            Part::Label(index) => key(&area, 1, &self.labels[index].text),
+            Part::Widget(index) => key(&area, 2, &self.widgets[index].bind),
         }
     }
 
-    /// The place of frame `index`.
-    fn frame_place(&self, index: usize) -> BlockPlace {
-        let area = self.frames[index].area();
-        (area.y, area.x, Turn::Frame(index))
+    /// Everything on the panel in reading order, each frame right before
+    /// what it holds, with its widgets at `widgets`.
+    fn read_order(&self, widgets: &[Area]) -> Vec<Part> {
+        let mut held: Vec<Vec<Part>> = vec![Vec::new(); self.frames.len()];
+        let mut parts: Vec<Part> = (0..self.frames.len()).map(Part::Frame).collect();
+        let labels = (0..self.labels.len()).map(Part::Label);
+        for part in labels.chain((0..widgets.len()).map(Part::Widget)) {
+            match self.frame_of(&self.part_area(part, widgets)) {
+                Some(frame) => held[frame].push(part),
+                None => parts.push(part),
+            }
+        }
+        let by_key = |a: &Part, b: &Part| self.part_key(*a, widgets).cmp(&self.part_key(*b, widgets));
+        parts.sort_by(by_key);
+        let blocks: Vec<Block> = parts
+            .iter()
+            .map(|part| Block {
+                area: self.part_area(*part, widgets),
+                frame: matches!(part, Part::Frame(_)),
+            })
+            .collect();
+        let mut order = Vec::with_capacity(self.frames.len() + self.labels.len() + widgets.len());
+        for index in cut::read(&blocks).order {
+            order.push(parts[index]);
+            if let Part::Frame(frame) = parts[index] {
+                let mut inside = std::mem::take(&mut held[frame]);
+                inside.sort_by(by_key);
+                order.append(&mut inside);
+            }
+        }
+        order
     }
 
     /// Lists everything in reading order.
     pub(super) fn sort(&mut self, facts: &BTreeMap<&str, &ItemFacts>) {
-        self.frames.sort_by_key(|frame| (frame.at.1, frame.at.0));
-        self.labels.sort_by_key(|label| (label.at.1, label.at.0));
-        let mut widgets = std::mem::take(&mut self.widgets);
-        widgets.sort_by_cached_key(|w| {
-            let size = facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
-            self.place(&Area::new(w.at, size))
+        let widgets: Vec<Area> = self
+            .widgets
+            .iter()
+            .map(|w| {
+                let size = facts.get(w.bind.as_str()).map_or((1, 1), |f| w.size_of(f));
+                Area::new(w.at, size)
+            })
+            .collect();
+        let order = self.read_order(&widgets);
+        let of = |turn: fn(&Part) -> Option<usize>| order.iter().filter_map(turn).collect::<Vec<usize>>();
+        let frames = of(|part| {
+            if let Part::Frame(index) = part {
+                Some(*index)
+            } else {
+                None
+            }
         });
-        self.widgets = widgets;
+        let labels = of(|part| {
+            if let Part::Label(index) = part {
+                Some(*index)
+            } else {
+                None
+            }
+        });
+        let widgets = of(|part| {
+            if let Part::Widget(index) = part {
+                Some(*index)
+            } else {
+                None
+            }
+        });
+        listed(&mut self.frames, &frames);
+        listed(&mut self.labels, &labels);
+        listed(&mut self.widgets, &widgets);
     }
 
     /// How the panel reads, on a surface with these items. The panel is
     /// settled.
     pub fn reading(&self, items: &[PanelItem]) -> Reading {
         let widgets = self.areas(&by_name(items));
-        let held_by: Vec<Option<usize>> = widgets.iter().map(|area| self.frame_of(area)).collect();
-        let mut places: Vec<Place> = widgets.iter().map(|area| self.place(area)).collect();
-        places.sort_unstable();
-        let before = |place: Place| places.partition_point(|p| *p < place);
-        let mut holds = vec![0; self.frames.len()];
-        for frame in held_by.into_iter().flatten() {
-            holds[frame] += 1;
-        }
-        let frames = holds
-            .into_iter()
-            .enumerate()
-            .map(|(frame, held)| {
-                let start = before((self.frame_place(frame), (i64::MIN, i64::MIN)));
-                start..start + held
-            })
-            .collect();
-        let labels = self
-            .labels
-            .iter()
-            .map(|label| {
-                let area = label.area();
-                let place = self.place(&area);
-                let frames: Vec<usize> = (0..self.frames.len()).collect();
-                LabelPlace {
-                    before: before(place),
-                    frames_before: frames.partition_point(|frame| self.frame_place(*frame) < place.0),
-                    frame: self.frame_of(&area),
+        let mut frames = vec![0..0; self.frames.len()];
+        let mut labels = vec![LabelPlace::default(); self.labels.len()];
+        let (mut widgets_read, mut frames_read) = (0, 0);
+        for part in self.read_order(&widgets) {
+            match part {
+                Part::Frame(index) => {
+                    frames[index] = widgets_read..widgets_read;
+                    frames_read += 1;
                 }
-            })
-            .collect();
+                Part::Label(index) => {
+                    let frame = self.frame_of(&self.labels[index].area());
+                    labels[index] = LabelPlace {
+                        before: widgets_read,
+                        frames_before: frames_read - usize::from(frame.is_some()),
+                        frame,
+                    };
+                }
+                Part::Widget(index) => {
+                    widgets_read += 1;
+                    if let Some(frame) = self.frame_of(&widgets[index]) {
+                        frames[frame].end = widgets_read;
+                    }
+                }
+            }
+        }
         Reading {
             widgets,
             frames,
             labels,
         }
     }
+}
+
+/// Puts `list` in the order of `numbers`, each the number an entry has now.
+fn listed<T>(list: &mut Vec<T>, numbers: &[usize]) {
+    let mut entries: Vec<Option<T>> = std::mem::take(list).into_iter().map(Some).collect();
+    list.extend(numbers.iter().filter_map(|number| entries[*number].take()));
 }
 
 #[cfg(test)]
