@@ -1,7 +1,8 @@
 //! Preparing a patch before its engine is attached to an audio stream.
 
-use crate::{FlatIds, Hierarchy, Library, LoadWarning, Patch, PatchError};
-use loom_core::{EngineConfig, EngineParts, Registry, create_engine};
+use crate::{FlatIds, Hierarchy, INPUT_KIND, Library, LoadWarning, OUTPUT_KIND, Patch, PatchError, PatchModule};
+use loom_core::{EngineConfig, EngineParts, LoomError, Registry, create_engine};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// A playable patch and the editor hierarchy that identifies its modules.
@@ -78,8 +79,38 @@ impl Patch {
         Ok(prepared)
     }
 
+    /// Refuses a patch that has more modules than an engine holds, before any
+    /// of them is built: a patch file has room for a million. Stereo copies, and
+    /// the parts of slots, are counted when they are added. A module that the
+    /// engine does not run, such as the Audio Out, takes no room there.
+    fn check_modules(&self, registry: &Registry, most: usize) -> Result<(), PatchError> {
+        let takes_room = |module: &PatchModule| {
+            let is_port = [INPUT_KIND, OUTPUT_KIND].contains(&module.kind.as_str());
+            let known = registry.resolve(&module.kind).ok();
+            !is_port && !module.is_slot() && known.is_none_or(|known| known.role.factory().is_some())
+        };
+        let mut count = 0;
+        let mut seen = BTreeSet::new();
+        let mut levels = vec![&self.modules];
+        while let Some(level) = levels.pop() {
+            for module in level {
+                if let Some(key) = module.subpatch.as_ref().filter(|_| module.is_instance()) {
+                    let definition = self.subpatches.get(key).filter(|_| seen.insert(key));
+                    levels.extend(definition.map(|definition| &definition.modules));
+                } else {
+                    count += usize::from(takes_room(module));
+                }
+            }
+        }
+        if count > most {
+            return Err(LoomError::TooManyModules(most).into());
+        }
+        Ok(())
+    }
+
     /// Validates a candidate and installs it in its own engine without advancing audio.
     fn install(mut self, registry: &Arc<Registry>, config: EngineConfig) -> Result<PreparedPatch, PatchError> {
+        self.check_modules(registry, config.max_modules)?;
         let cuts = self.fit_data(registry);
         let mut ids = FlatIds::new();
         let flat = self.flatten(registry, &mut ids)?;

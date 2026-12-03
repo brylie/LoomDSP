@@ -77,3 +77,46 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
         Err(PatchError::Engine(LoomError::TooManyModules(5)))
     ));
 }
+
+/// A patch with more modules than the engine holds is refused before any is
+/// built, also when a sub-patch has them. Slots, ports, the
+/// Audio Out, and modules of a sub-patch that nothing uses do not count.
+#[test]
+fn too_many_modules_are_refused_first() {
+    let modules = |count: u32| -> String {
+        let one = |id| format!(r#"PatchModule(id: {id}, kind: "loom.math.constant@1"),"#);
+        (1..=count).map(one).collect()
+    };
+    let prepare = |text: &str, most| {
+        let registry = loom_modules::registry();
+        Patch::from_ron(text).unwrap().check_modules(&registry, most)
+    };
+    let flat = format!("Patch(version: 1, modules: [{}])", modules(5));
+    assert!(prepare(&flat, 5).is_ok());
+    assert!(matches!(
+        prepare(&flat, 4),
+        Err(PatchError::Engine(LoomError::TooManyModules(4)))
+    ));
+    let nested = format!(
+        r#"Patch(version: 1, modules: [
+                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("a")),
+                PatchModule(id: 2, kind: "loom.struct.slot@1"),
+                PatchModule(id: 3, kind: "loom.io.audio-out@1"),
+            ],
+            subpatches: {{
+                "a": SubPatch(modules: [{}
+                    PatchModule(id: 8, kind: "loom.struct.input@1"),
+                    PatchModule(id: 9, kind: "loom.struct.output@1"),
+                ]),
+                "unused": SubPatch(modules: [{}]),
+            }},
+        )"#,
+        modules(5),
+        modules(7)
+    );
+    assert!(prepare(&nested, 5).is_ok());
+    assert!(matches!(
+        prepare(&nested, 4),
+        Err(PatchError::Engine(LoomError::TooManyModules(4)))
+    ));
+}

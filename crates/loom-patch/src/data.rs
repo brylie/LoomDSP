@@ -10,7 +10,7 @@
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, Cut, DataKind, DataSlotSpec, RawData, Samples, SlotData};
+use loom_core::{AudioFile, Buffer, DataKind, DataSlotSpec, RawData, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -140,7 +140,7 @@ impl PatchData {
         Self::from_raw(&RawData {
             text: text.to_string(),
             base: None,
-            known: None,
+            known: false,
         })
     }
 
@@ -155,7 +155,7 @@ impl PatchData {
         let raw = RawData {
             text: text.trim().get_ron().to_string(),
             base: raw.base.clone(),
-            known: None,
+            known: false,
         };
         if raw.text.len() > MAX_RAW_DATA {
             return Self::Refused(Refusal::TooLong);
@@ -169,22 +169,20 @@ impl PatchData {
     /// The entry that `raw` is, when this build knows its kind. For any other,
     /// no more than the name of its kind is looked at.
     fn known(raw: &RawData) -> Option<Self> {
-        let entry = Self::buffer(raw).or_else(|| Inline::read(&raw.text).map(Self::Inline))?;
-        // A file does not repeat the line that allows other syntax.
-        let text = || {
+        // The text to keep. A file does not repeat the line that allows other
+        // syntax.
+        let kept = |is_plain: fn(&str) -> bool| {
             let text = RawValue::from_ron(&raw.text).ok()?.trim().get_ron();
-            let plain = match &entry {
-                Self::Inline(_) => inline::is_plain(text),
-                _ => ron::from_str::<Written>(text).is_ok(),
-            };
-            (text.len() <= MAX_RAW_DATA && plain).then(|| Arc::from(text))
+            (text.len() <= MAX_RAW_DATA && is_plain(text)).then_some(text)
         };
-        let kept = text();
-        Some(match entry {
-            Self::Buffer(buffer) => Self::Buffer(PatchBuffer { text: kept, ..buffer }),
-            Self::Inline(inline) => Self::Inline(Inline { text: kept, ..inline }),
-            other => other,
-        })
+        match Self::buffer(raw) {
+            Some(Self::Buffer(buffer)) => Some(Self::Buffer(PatchBuffer {
+                text: kept(|text| ron::from_str::<Written>(text).is_ok()).map(Arc::from),
+                ..buffer
+            })),
+            Some(other) => Some(other),
+            None => Inline::read(&raw.text, kept(inline::is_plain)).map(Self::Inline),
+        }
     }
 
     /// The audio that `raw` is, when it is some, without its text.
@@ -212,17 +210,15 @@ impl PatchData {
     /// The entry that `raw` is, when it was an entry of a patch before. It was
     /// checked then, and is not again: this runs after every edit.
     pub(crate) fn from_kept(raw: &RawData) -> Self {
-        let text = Some(Arc::from(raw.text.as_str()));
-        if let Some(value) = &raw.known {
-            return Self::Inline(Inline {
-                value: value.clone(),
-                cut: Cut::default(),
-                saved: true,
-                text,
-            });
+        let text: Arc<str> = raw.text.as_str().into();
+        if raw.known {
+            return Self::Inline(Inline::from_text(text));
         }
         match Self::buffer(raw) {
-            Some(Self::Buffer(buffer)) => Self::Buffer(PatchBuffer { text, ..buffer }),
+            Some(Self::Buffer(buffer)) => Self::Buffer(PatchBuffer {
+                text: Some(text),
+                ..buffer
+            }),
             Some(other) => other,
             None => Self::Raw(raw.clone()),
         }
@@ -238,12 +234,12 @@ impl PatchData {
                     None => ron::to_string(&buffer.written()).ok()?,
                 },
                 base: buffer.base.clone(),
-                known: None,
+                known: false,
             }),
             Self::Inline(inline) => Some(RawData {
                 text: inline.written(),
                 base: None,
-                known: Some(inline.value.clone()),
+                known: true,
             }),
             Self::Raw(raw) => Some(raw.clone()),
             Self::Buffer(_) | Self::Refused(_) => None,
@@ -255,12 +251,7 @@ impl PatchData {
         let buffer = match value {
             SlotData::Empty => return None,
             SlotData::Curve(_) | SlotData::Pattern(_) | SlotData::Notes(_) => {
-                return Some(Self::Inline(Inline {
-                    value: value.clone(),
-                    cut: Cut::default(),
-                    saved: spec.saved,
-                    text: None,
-                }));
+                return Some(Self::Inline(Inline::new(value.clone(), spec.saved)));
             }
             SlotData::Buffer(audio) => PatchBuffer {
                 file: String::new(),
@@ -294,7 +285,7 @@ impl PatchData {
         if let Self::Inline(inline) = self {
             let takes = spec.saved || !inline.saved;
             return takes
-                .then(|| inline.value.fitted(spec))
+                .then(|| inline.value().fitted(spec))
                 .flatten()
                 .map(|fitted| fitted.value);
         }
@@ -444,7 +435,7 @@ impl<'de> Deserialize<'de> for PatchData {
         Ok(Self::Raw(RawData {
             text: raw.get_ron().trim().to_string(),
             base: None,
-            known: None,
+            known: false,
         }))
     }
 }
@@ -792,7 +783,7 @@ impl Patch {
                 *entry = PatchData::Raw(RawData {
                     text: format!("{WORD}{mark}-{}\"", taken.len()),
                     base: None,
-                    known: None,
+                    known: false,
                 });
                 taken.push(text);
             }

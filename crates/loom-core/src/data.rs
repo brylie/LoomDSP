@@ -77,9 +77,9 @@ pub struct RawData {
     /// The folder a file it names is in when that is not the open patch's
     /// own. Never saved.
     pub base: Option<Arc<Path>>,
-    /// The value, when this build knows the kind and the module has no place
-    /// for it. The text is what is saved.
-    pub known: Option<SlotData>,
+    /// Whether this build knows the kind, and the module has no place for it.
+    /// Such text is not counted as unknown data.
+    pub known: bool,
 }
 
 impl SlotData {

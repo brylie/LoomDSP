@@ -82,6 +82,8 @@ impl Lane {
                 .rposition(|step| step != default)
                 .map_or(0, |last| last + 1);
             steps.truncate(kept);
+            // A short lane takes no more memory than its steps.
+            steps.shrink_to_fit();
         }
         match self {
             Self::Steps(steps) => trim(steps, &Step::DEFAULT),

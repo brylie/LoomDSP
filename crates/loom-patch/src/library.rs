@@ -863,7 +863,7 @@ pub(crate) fn fingerprint(root: &SubPatch, table: &BTreeMap<String, SubPatch>) -
         entry.set_file("a.audio/a.wav");
         match entry {
             PatchData::Buffer(buffer) => buffer.text = None,
-            PatchData::Inline(inline) => inline.text = None,
+            PatchData::Inline(inline) => inline.forget_text(),
             PatchData::Raw(_) | PatchData::Refused(_) => {}
         }
     });

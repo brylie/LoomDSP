@@ -2,7 +2,7 @@ use super::super::tests::{load, registry, through_the_graph};
 use super::super::{MAX_ALL_RAW_DATA, MAX_RAW_DATA};
 use super::*;
 use crate::{Held, LoadWarning, PartKey, Patch, PatchData, PatchModule, Slot, SubPatch};
-use loom_core::{Curve, ModuleId, Note, Notes, Pattern, Step};
+use loom_core::{Curve, CurvePoint, ModuleId, Note, Notes, Pattern, Step};
 use std::collections::BTreeMap;
 
 /// A patch with one `test.sequence` whose `data` map is `entries`.
@@ -16,6 +16,11 @@ fn sequence(entries: &str) -> Patch {
 /// The text of `entries` after the patch was loaded and written back.
 fn written(entries: &str) -> String {
     through_the_graph(&sequence(entries)).to_ron().unwrap()
+}
+
+/// What was past the limits of its kind when `entry` was read.
+fn cut_of(entry: &Inline) -> Cut {
+    entry.value_and_cut().1
 }
 
 /// The entry that `text` is, which must be inline.
@@ -128,15 +133,65 @@ fn numbers_are_exact() {
     let value = f32::from_bits(0x3dcc_cccb);
     let step = Step {
         value,
-        chance: f32::MIN_POSITIVE,
+        // The smallest denormal number.
+        chance: f32::from_bits(1),
         ..Step::DEFAULT
     };
     let pattern = Pattern::empty().with_step(0, 3, step).unwrap();
     let text = write::text_of(&SlotData::Pattern(Arc::new(pattern)));
-    let SlotData::Pattern(read) = inline(&text).value else {
+    let SlotData::Pattern(read) = inline(&text).value() else {
         panic!("{text}")
     };
     assert_eq!(read.step(0, 3), step);
+    let zero = CurvePoint {
+        x: 0.0,
+        y: -0.0,
+        bend: -0.0,
+    };
+    let (curve, _) = Curve::new(vec![zero, CurvePoint { x: 1.0, ..zero }], []);
+    let text = write::text_of(&SlotData::Curve(Arc::new(curve)));
+    let SlotData::Curve(read) = inline(&text).value() else {
+        panic!("{text}")
+    };
+    let point = read.points()[0];
+    assert_eq!(
+        [point.y.to_bits(), point.bend.to_bits()],
+        [(-0.0_f32).to_bits(); 2],
+        "{text}"
+    );
+}
+
+/// A value takes many times the memory of its text, so a patch keeps the text
+/// alone until a slot holds the value, and past the room for values after that
+/// too. What it says and writes is the same.
+#[test]
+fn values_take_no_more_than_their_room() {
+    let text = "Pattern(lanes: [Steps(on: [63])])";
+    let read = inline(text);
+    assert_eq!(read.text(), Some(text));
+    let size = size_of_value(&read.value());
+    assert!(size > 10 * text.len(), "{size}");
+    let mut room = size + 1;
+    let (mut first, mut second) = (read.clone(), read.clone());
+    first.set(read.value(), &mut room);
+    second.set(read.value(), &mut room);
+    assert_eq!(room, 1);
+    assert_eq!(first.text(), None);
+    assert_eq!(second.text(), Some(&*first.written()));
+    assert_eq!(first, second);
+    assert_eq!(second.value(), read.value());
+}
+
+/// A lane of one step takes the memory of one step.
+#[test]
+fn a_short_lane_takes_little_memory() {
+    let SlotData::Pattern(pattern) = inline("Pattern(lanes: [Steps(on: [0])])").value() else {
+        panic!()
+    };
+    let Lane::Steps(steps) = &pattern.lanes()[0] else {
+        panic!()
+    };
+    assert_eq!((steps.len(), steps.capacity()), (1, 1));
 }
 
 /// What a kind or a slot has no room for is left out, and one message says how
@@ -190,8 +245,10 @@ fn a_long_curve_keeps_its_ends() {
         points.join(", ")
     );
     let read = inline(&text);
-    assert_eq!((read.cut.points, read.cut.markers), (936, 2));
-    let SlotData::Curve(curve) = &read.value else { panic!() };
+    assert_eq!((cut_of(&read).points, cut_of(&read).markers), (936, 2));
+    let SlotData::Curve(curve) = &read.value() else {
+        panic!()
+    };
     assert_eq!(curve.points().len(), Curve::MAX_POINTS);
     assert_eq!((curve.marker("a"), curve.marker("c")), (Some(62), Some(63)));
     assert_eq!(curve.points()[63].x, 1.0);
@@ -202,15 +259,15 @@ fn a_long_curve_keeps_its_ends() {
 fn long_lists_are_cut_while_they_are_read() {
     let many = |item: &str| vec![item; 10_000].join(",");
     let read = inline(&format!("Pattern(lanes: [{}])", many("Steps(on: [0])")));
-    assert_eq!(read.cut.lanes, 10_000 - Pattern::MAX_LANES);
+    assert_eq!(cut_of(&read).lanes, 10_000 - Pattern::MAX_LANES);
     let read = inline(&format!("Pattern(lanes: [Steps(on: [{}])])", many("5")));
-    assert!(read.cut.is_nothing());
+    assert!(cut_of(&read).is_nothing());
     let values = inline(&format!(
         "Pattern(lanes: [Steps(values: [{}])])",
         many("0.5 /* a long way to write a half */")
     ));
-    assert_eq!(values.cut.steps, 4096, "more are not told apart");
-    assert_eq!(values.text, None, "too long to keep");
+    assert_eq!(cut_of(&values).steps, 4096, "more are not told apart");
+    assert_eq!(values.text(), None, "too long to keep");
 }
 
 /// Notes past the limit are left out and numbers out of range are limited, with
@@ -229,7 +286,10 @@ fn notes_are_cut_with_a_message() {
         text.contains("Note(pitch: 1000.0, start: 0.0, length: 0.0, velocity: 1.0),"),
         "{text}"
     );
-    assert_eq!(inline(&entries(10_000)["\"clip\": ".len()..]).cut.notes, 10_001 - 1_024);
+    assert_eq!(
+        cut_of(&inline(&entries(10_000)["\"clip\": ".len()..])).notes,
+        10_001 - 1_024
+    );
 }
 
 /// A patch with full clips is far past the 4 MB that unknown data has room for,
@@ -243,12 +303,8 @@ fn a_patch_full_of_clips_opens_whole() {
         velocity: 0.123_456_7,
         chance: 0.765_432_1,
     });
-    let clip = PatchData::Inline(Inline {
-        value: SlotData::Notes(Arc::new(Notes::new(notes.collect()).0)),
-        cut: Cut::default(),
-        saved: true,
-        text: None,
-    });
+    let notes = Arc::new(Notes::new(notes.collect()).0);
+    let clip = PatchData::Inline(Inline::new(SlotData::Notes(notes), true));
     let mut patch = Patch::new("Full");
     for id in 1..=36 {
         let mut module = PatchModule::new(id, "test.sequence@1");
@@ -526,4 +582,18 @@ fn each_lane_is_a_line() {
     let text = written("\"pattern\": Pattern(lanes: [Steps(on: [1]), Steps(on: [2])])");
     assert!(text.lines().any(|line| line.trim() == "Steps(on: [1]),"), "{text}");
     assert!(text.lines().any(|line| line.trim() == "Steps(on: [2]),"), "{text}");
+    // A sub-patch in the table too.
+    let mut patch = through_the_graph(&sequence(
+        "\"pattern\": Pattern(lanes: [Steps(on: [1]), Steps(on: [2])])",
+    ));
+    let mut definition = SubPatch::new("Voice");
+    definition.modules = std::mem::take(&mut patch.modules);
+    patch.subpatches.insert("voice".into(), definition);
+    let mut instance = PatchModule::new(2, crate::SUBPATCH_KIND);
+    instance.subpatch = Some("voice".into());
+    patch.modules.push(instance);
+    let text = patch.to_ron().unwrap();
+    for lane in ["Steps(on: [1]),", "Steps(on: [2]),"] {
+        assert!(text.lines().any(|line| line.trim() == lane), "{text}");
+    }
 }

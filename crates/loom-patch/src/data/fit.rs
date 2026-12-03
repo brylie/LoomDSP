@@ -62,6 +62,10 @@ impl fmt::Display for DataIssue {
     }
 }
 
+/// Most memory for the values of a patch, in bytes. Past it a value is kept as
+/// its text, and read again by the module that plays it.
+const MAX_VALUES: usize = 64 << 20;
+
 /// How many chords in `value` this build does not know.
 fn unknown_chords(value: &SlotData) -> usize {
     let SlotData::Pattern(pattern) = value else { return 0 };
@@ -77,27 +81,31 @@ fn unknown_chords(value: &SlotData) -> usize {
 
 /// Cuts one entry to its slot, `spec` when the module has it, and says what is
 /// the matter with it.
-fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>) -> Option<Problem> {
+fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> Option<Problem> {
     if let PatchData::Inline(inline) = entry {
-        let cut = match spec.and_then(|spec| inline.value.fitted(spec)) {
-            Some(fitted) => {
-                let cut = std::mem::take(&mut inline.cut) + fitted.cut;
+        let fitted = spec.and_then(|spec| {
+            let (value, cut) = inline.value_and_cut();
+            Some((value.fitted(spec)?, cut))
+        });
+        let cut = match fitted {
+            Some((fitted, cut)) => {
+                let cut = cut + fitted.cut;
+                let chords = unknown_chords(&fitted.value);
                 if fitted.value.is_empty() {
                     // The default, which no file holds.
                     inline.saved = false;
+                    inline.forget_text();
+                    inline.take_cut();
                 } else {
-                    inline.value = fitted.value;
+                    inline.set(fitted.value, room);
                 }
-                inline.text = None;
                 if cut.is_nothing() {
-                    let chords = unknown_chords(&inline.value);
                     return (chords > 0).then_some(Problem::Chords(chords));
                 }
                 cut
             }
             // Text that is too long to keep is written as what was read of it.
-            None if inline.text.is_none() => std::mem::take(&mut inline.cut),
-            None => Cut::default(),
+            None => inline.take_cut(),
         };
         if !cut.is_nothing() {
             return Some(Problem::Cut(cut));
@@ -118,12 +126,13 @@ impl Patch {
         if !self.has_data() {
             return Vec::new();
         }
+        let mut room = MAX_VALUES;
         let mut found: Vec<(Option<String>, DataIssue)> = Vec::new();
         self.each_data(|place, module, entry| {
             let kind = place.held.as_ref().unwrap_or(&module.kind);
             let descriptor = registry.resolve(kind).ok();
             let spec = descriptor.and_then(|descriptor| Some(&descriptor.data[descriptor.data_index(&place.slot)?]));
-            let Some(problem) = fit(entry, spec.filter(|spec| spec.saved)) else {
+            let Some(problem) = fit(entry, spec.filter(|spec| spec.saved), &mut room) else {
                 return;
             };
             let issue = DataIssue {
