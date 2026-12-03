@@ -935,14 +935,17 @@ fn two_saves_to_one_library_name() {
         let title = ui.app().overlays.question.as_ref().unwrap().model().title;
         assert!(title.starts_with("Replace \""), "{title}");
         answer(&mut ui, Answer::Replace);
-        finish(&mut ui);
-        assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
-        let samples = {
-            let folder = dir.join("Sampler.audio");
+        // A disk that tells capitals apart has two files.
+        let size = |folder: PathBuf| {
             let files = names(&folder);
             std::fs::metadata(folder.join(files.last().unwrap())).unwrap().len()
         };
-        assert!(samples < 1_000, "the later one: {samples}");
+        assert!(ui.run_held_work(0));
+        let first = size(dir.join("Sampler.audio"));
+        finish(&mut ui);
+        assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
+        let later = size(dir.join(picked).with_extension("audio"));
+        assert_ne!(later, first, "1.2 s in stereo, and 10 ms");
         drop(held);
         for name in ["Sampler.ron", "sampler.ron"] {
             let _ = std::fs::remove_file(dir.join(name));
@@ -998,6 +1001,29 @@ fn a_question_knows_the_file_that_was_written() {
     assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
 }
 
+/// So does a save that waits for the credit question.
+#[test]
+fn the_credit_question_knows_the_file_that_was_written() {
+    use crate::dialogs::{DialogAnswer, Waiting};
+    let dir = TempDir::new("wait-library-credit");
+    let path = dir.join("Voice.ron");
+    let (mut ui, _held) = with_subpatch(&dir);
+    to_library(&mut ui, path.clone());
+    let waiting = Waiting::Credit {
+        name: "Ana".to_string(),
+        target: Target::chosen(path.clone()),
+        next: None,
+    };
+    let question = crate::files::author_question("Ana", &["Bo".to_string()]).unwrap();
+    assert!(ui.app_mut().ask_question(waiting, question));
+    let _ = std::mem::take(&mut ui.app_mut().effects);
+    assert!(ui.run_held_work(0));
+    assert!(path.is_file());
+    ui.send(Message::Dialog(DialogAnswer::Choice(None)));
+    finish(&mut ui);
+    assert_eq!(file(&ui), Some(&*path), "{}", status(&ui));
+}
+
 /// At most 16 saves to the library wait, and one more is refused. The same sub-patch
 /// to the same file again is one save.
 #[test]
@@ -1025,10 +1051,11 @@ fn at_most_sixteen_saves_to_the_library_wait() {
     assert!(dir.join("15.ron").is_file() && !dir.join("one more.ron").exists());
 }
 
-/// A new patch, or one that is opened, takes back a Quit that waits for the library.
+/// A new patch, one that is opened, and one that is restored take back a Quit that
+/// waits for the library.
 #[test]
 fn another_patch_takes_back_a_waiting_quit() {
-    for opens in [false, true] {
+    for how in ["new", "open", "restore"] {
         let dir = TempDir::new("wait-quit-taken");
         std::fs::write(dir.join("Choir.ron"), "Patch(version: 1)").unwrap();
         let (mut ui, _held) = with_subpatch(&dir);
@@ -1036,10 +1063,17 @@ fn another_patch_takes_back_a_waiting_quit() {
         finish(&mut ui);
         to_library(&mut ui, dir.join("First.ron"));
         close(&mut ui);
-        if opens {
-            open(&mut ui, &dir.join("Choir.ron"));
-        } else {
-            ui.send(Message::File(FileAction::New));
+        match how {
+            "new" => ui.send(Message::File(FileAction::New)),
+            "open" => open(&mut ui, &dir.join("Choir.ron")),
+            _ => {
+                // As the answer to the recovery question does.
+                let patch = Patch::from_ron("Patch(version: 1)").unwrap();
+                ui.app_mut()
+                    .try_replace(crate::Source::Recovered(Box::new(patch)))
+                    .unwrap();
+                ui.send(Message::Tick);
+            }
         }
         finish(&mut ui);
         assert!(dir.join("First.ron").is_file());
