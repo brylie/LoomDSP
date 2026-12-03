@@ -14,7 +14,7 @@ Something has to read and write FLAC. It reads untrusted bytes, so a panic or a 
 
 ## Options considered
 
-1. **A published crate for each direction.** Least work. But it is two crates by two authors, each with its own limits on memory and its own behaviour on bad input, in the place where a patch meets a stranger's bytes. To judge that, we would have to read their source, and we choose to read no other codec's source, even to judge it: Brylie's rule is that clean room is preferred, for safety.
+1. **A published crate for each direction.** Least work. But it is two crates by two authors, each with its own limits on memory and its own behaviour on bad input, in the place where a patch meets a stranger's bytes. To judge that, we would have to read their source, and we choose to read no other codec's source, even to judge it: the project's rule is that clean room is preferred, for safety.
 2. **Bindings to the C library.** Well tested. But it is C code that reads untrusted bytes, and it does not build for wasm as the rest does.
 3. **WAV only, with a general compressor.** Simple. But a general compressor saves little on audio, and other programs could not open the file.
 4. **Our own codec, inside `loom-analysis` or `loom-host-desktop`.** No new crate. But those crates touch files and are desktop only, and the compiler could not hold a codec to stricter rules than its neighbours.
@@ -22,7 +22,7 @@ Something has to read and write FLAC. It reads untrusted bytes, so a panic or a 
 
 ## Decision
 
-Option 5 (Brylie, 2026-12-03). `crates/loom-codecs` holds our own readers and writers for audio file formats, one module per format. FLAC is the first.
+Option 5. `crates/loom-codecs` holds our own readers and writers for audio file formats, one module per format. FLAC is the first.
 
 - **Clean room.** The code comes from RFCs and papers only, named in the crate. No other codec's source is read. ADR-0018 asks this of modules; here it is our own choice.
 - **Pure.** No dependency that reaches users, no `unsafe`, and no files, threads, or clock. Bytes come from a `std::io::Read` the caller gives, and go to memory the caller gets.
