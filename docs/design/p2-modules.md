@@ -32,7 +32,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `out`, `out2` |
 | Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0. `seed` (rule 1) |
-| Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Segmented controls for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
+| Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Select lists for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
 
 - **Position inside the range.** The module keeps each output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
 - `low` and `high` have the [control ranges](control-ranges.md) −1 to 1 (default) and −10 to 10, and [share one selected range](control-ranges.md#ranges-on-a-range-widget).
@@ -89,7 +89,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `trigger`, `gate`, `accent` |
 | Parameters | `source`: 0 Phase (default), 1 Clock. `steps`: whole number 1 to 32, default 16. `hits`: whole number 0 to 32, default 4. `rotation`: whole number 0 to 31, default 0 |
-| Panel | A segmented control for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`. A read-only [step grid](panel-widgets.md#step-grid) in the ring layout shows the pattern and the current step, once that widget exists. |
+| Panel | A select list for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`. A read-only [step grid](panel-widgets.md#step-grid) in the ring layout shows the pattern and the current step, once that widget exists. |
 
 - **The pattern.** Step `i` (from 0) of the unrotated pattern is a hit when `(i × hits) mod steps < hits`. `hits` above `steps` counts as `steps`. Rotation moves the pattern later: step `i` plays pattern step `(i − rotation) mod steps`. *Why this rule:* it is a closed form of the Euclidean spread. It gives the published patterns up to rotation (3 in 8 is `x..x..x.`), and it fixes which rotation is 0, so tests are exact.
 - **Source** is a setting, not chosen by a cable. *Why:* the `phase` input has a default, so a cable cannot be the switch, as on the LFO ([M1 modules](p1-modules.md#lfo-mt-mod-01)).
@@ -111,7 +111,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s. `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
-| Panel | A segmented control for `mode` ([panels](panels.md), rule 6), knobs for `count` and `fade`. `repeats` and `seed` in the inspector only. |
+| Panel | A select list for `mode` ([panels](panels.md), rule 6), knobs for `count` and `fade`. `repeats` and `seed` in the inspector only. |
 
 - **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
 - **Step:** the module starts on input 1 and passes it through. After start or `reset`, the first `step` stays on input 1, and later ones move to the next input, wrapping after `count`. A `reset` and a `step` on the same frame give input 1. *Why:* a bar clock on `reset` and a beat clock on `step` then start each bar on input 1, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
@@ -173,7 +173,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)). `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only) |
-| Panel | Segmented controls for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell. |
+| Panel | Select lists for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
 - **Hysteresis:** to move from the current note to a neighbour, `in` must pass the midpoint between them by 10% of the gap. *Why:* a slow or noisy input near a midpoint never flickers between two notes. On the first frame, an exact tie picks the lower note.
@@ -191,7 +191,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Outputs | `out1` to `out4`, `accent1` to `accent4` |
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase only). `steps1` to `steps4`: whole number 1 to 64, default 16. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
-| Panel | A step grid (rows layout) for `pattern`, with the attribute picker; a segmented control for `read`; knobs for `division`, `length`, and `steps1` to `steps4`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Panel | A step grid (rows layout) for `pattern`, with the attribute picker; a select list for `read`; knobs for `division`, `length`, and `steps1` to `steps4`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
 **Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate and direction come later in M3.
 

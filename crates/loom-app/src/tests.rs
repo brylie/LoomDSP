@@ -1894,8 +1894,8 @@ fn inspector_shows_nominal_port_ranges() {
     );
 }
 
-/// Button's mode shows its choice names, "Toggle" and "Momentary", as
-/// radio buttons, and a parameter without names keeps its slider. No
+/// Button's mode shows its choice names, "Toggle" and "Momentary", as a
+/// list, and a parameter without names keeps its slider. No
 /// module is special-cased: the names come from the descriptor
 /// (panels.md, Choice names). A pick is one undo step.
 #[test]
@@ -1920,7 +1920,7 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mode = params.iter().find(|p| p.label == "Mode").unwrap();
     assert_eq!(
         control(mode),
-        inspector::ParamControl::Radio {
+        inspector::ParamControl::PickList {
             choices: vec!["Toggle", "Momentary"],
             selected: 0
         }

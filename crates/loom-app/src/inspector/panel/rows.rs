@@ -3,8 +3,8 @@
 //! ID follows the nesting on screen: an ID under another is inside it
 //! (ui-layer.md, section 4). So the mapping line is
 //! `<row>/midi/line/…`, its settings `<row>/midi/settings/…`, Add
-//! modulation and its sources `<row>/modulation/…`, a choice's radios
-//! `<row>/value/<choice>`, and a slot's part-only rows
+//! modulation and its sources `<row>/modulation/…`, a value control
+//! `<row>/value`, and a slot's part-only rows
 //! `<slot>/<part>/others/…`.
 
 use super::super::{
@@ -450,8 +450,7 @@ fn value_field(label: &str, field: &ValueField, value: &str, looks: Looks) -> El
     element
 }
 
-/// The value control (`<row>/value`): a slider, its choices as radio
-/// buttons (`<row>/value/<choice>`), or a select.
+/// The value control (`<row>/value`): a slider, a switch, or a select.
 fn value_control(
     label: &str,
     p: &ParamRow,
@@ -496,13 +495,13 @@ fn value_control(
                     .action(Action::SetValue),
             )
         }
-        ParamControl::Radio { choices, selected } => {
-            let radios = choices.iter().enumerate().map(|(at, name)| {
-                Element::radio(*name, style::BODY_TEXT, at == *selected, style::RADIO_MARK)
-                    .key(choice_key(&p.spec, at, name))
-            });
-            Element::radio_group(label, radios)
-                .spacing(style::SPACE_SMALL)
+        // The state in the parameter's own words beside the track, and the
+        // name that does not change with it (the WAI-ARIA switch pattern).
+        ParamControl::Switch { on } => {
+            let shown = if *on { "On" } else { "Off" };
+            crate::switch::switch(style::SWITCH_LOOK, label, shown, *on)
+                // The pointer target's floor, as the slider's.
+                .height(Length::Fixed(style::SLIDER.target))
                 .key("value")
         }
         ParamControl::PickList { choices, selected } => {
@@ -511,16 +510,6 @@ fn value_control(
                 .key("value")
                 .width(Length::FILL)
         }
-    }
-}
-
-/// A choice's key under `<row>/value`: its name for a list whose names
-/// switch with a count, so each keeps its node, otherwise its index.
-pub(crate) fn choice_key(spec: &loom_core::ParamSpec, at: usize, name: &str) -> IdKey {
-    if spec.options.count_choices.is_some() {
-        IdKey::from(name)
-    } else {
-        IdKey::from(at as u32)
     }
 }
 

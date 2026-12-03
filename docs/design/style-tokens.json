@@ -401,7 +401,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "mark",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 3.26 }],
           "nearest_role": { "role": "roles.light_off", "delta_e": 6.7, "vision": "tritanopia" }
         }
       }
@@ -427,7 +427,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -1119,8 +1119,8 @@
       },
       "focus_top": {
         "$type": "dimension",
-        "$value": { "value": 18.33, "unit": "px" },
-        "$description": "How far its focus ring reaches up from its centre.",
+        "$value": { "value": 17.65, "unit": "px" },
+        "$description": "How far its focus ring reaches up from its centre: clear of the range arc, and of the letters of a box in the cell above.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -1731,7 +1731,7 @@
         "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
         "0": {
           "$type": "dimension",
-          "$value": { "value": 2.5, "unit": "px" },
+          "$value": { "value": 3, "unit": "px" },
           "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
           "$extensions": {
             "org.loomdsp": {
@@ -1741,12 +1741,42 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 1.25, "unit": "px" },
+          "$value": { "value": 13.5, "unit": "px" },
           "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "spacing"
             }
+          }
+        }
+      },
+      "box_below": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The room under that box, in its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_text_lift": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "How far above the box's middle its text sits, so letters that reach below the line clear the edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_caption_lift": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far above the caption row's middle its caption sits.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
           }
         }
       },
@@ -1860,7 +1890,30 @@
         }
       },
       "focus_box": {
-        "$description": "The focus ring's room around a number's or a select's box and a segmented control's segments, and its corner radius.",
+        "$description": "The focus ring's room around a number's or a select's box, and its corner radius.",
+        "gap": {
+          "$type": "dimension",
+          "$value": { "value": 1, "unit": "px" },
+          "$description": "The room between the control and the ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The ring's corner radius.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "radius"
+            }
+          }
+        }
+      },
+      "focus_segments": {
+        "$description": "The focus ring's room around a segmented control's segments, and its corner radius.",
         "gap": {
           "$type": "dimension",
           "$value": { "value": 2.5, "unit": "px" },

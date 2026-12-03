@@ -161,8 +161,8 @@ pub static EQ: ModuleDescriptor = ModuleDescriptor {
         17,
         &[
             Widget::face(0, 0, 15, 6, &EQ_FACE),
-            Widget::segmented(0, 6, 6, "low_slope"),
-            Widget::segmented(9, 6, 6, "high_slope"),
+            Widget::select(0, 6, "low_slope"),
+            Widget::select(9, 6, "high_slope"),
             Widget::knob(0, 8, "low_cut"),
             Widget::knob(3, 8, "low_freq"),
             Widget::knob(3, 11, "low_gain"),

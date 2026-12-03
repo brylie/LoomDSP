@@ -34,7 +34,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 11 by 5 grid units.
 
 - Number line face
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

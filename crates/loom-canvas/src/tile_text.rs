@@ -371,14 +371,22 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Select { .. } => {
             let box_rect = select_box(rect, style);
             Some((
-                Point::new(box_rect.x + 7.0, box_rect.center_y()),
+                Point::new(
+                    box_rect.x + 7.0,
+                    box_rect.center_y() - style.canvas.controls.box_text_lift,
+                ),
                 Align::Left,
                 box_rect.width - 18.0,
             ))
         }
         WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } => {
             let box_rect = number_box(rect, style);
-            Some((box_rect.center(), Align::Center, box_rect.width - 4.0))
+            let at = box_rect.center();
+            Some((
+                Point::new(at.x, at.y - style.canvas.controls.box_text_lift),
+                Align::Center,
+                box_rect.width - 4.0,
+            ))
         }
         WidgetViewKind::Meter { clips: true, .. } => {
             Some((crate::controls::meter_hold_centre(rect), Align::Center, rect.width))
@@ -525,10 +533,10 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // On the face of the button.
         WidgetViewKind::Button => rect.center_y(),
         WidgetViewKind::Radio { .. } => rect.y + GRID * 0.5,
-        WidgetViewKind::Number { .. }
-        | WidgetViewKind::Readout { .. }
-        | WidgetViewKind::Select { .. }
-        | WidgetViewKind::Segmented { .. } => rect.y + GRID * 0.5,
+        WidgetViewKind::Segmented { .. } => rect.y + GRID * 0.5,
+        WidgetViewKind::Number { .. } | WidgetViewKind::Readout { .. } | WidgetViewKind::Select { .. } => {
+            rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift
+        }
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),

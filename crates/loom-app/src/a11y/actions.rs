@@ -205,7 +205,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         }
         // A choice's position is the index of its option.
         (Action::Click, Piece::Option(option)) => match &detail.kind {
-            WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. }
+            WidgetViewKind::Radio { options }
+            | WidgetViewKind::Segmented { options, .. }
+            | WidgetViewKind::Select { options }
                 if option < options.len() && option != main.round() as usize =>
             {
                 set(ControlPart::Main, option as f32)
@@ -230,6 +232,25 @@ pub(crate) fn focus_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) ->
         .is_some_and(|w| !w.hidden);
     let control = ids.get(module, index).is_some_and(|own| !ids.is_live(own));
     (shown && control).then_some((module, index))
+}
+
+/// True when the widget is a select.
+pub(crate) fn is_select(ids: &WidgetIds, module: u32, widget: usize) -> bool {
+    ids.detail(module, widget)
+        .is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Select { .. }))
+}
+
+/// The select a screen reader's Expand or Collapse names: its module and
+/// panel index. `None` for any other node, and for an inert one.
+pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -> Option<(u32, usize)> {
+    let (module, widget, piece) = ids.find_piece(id)?;
+    let shown = snapshot
+        .tiles
+        .iter()
+        .find(|tile| tile.id == module)
+        .and_then(|tile| tile.widgets.get(widget))
+        .is_some_and(|shown| !shown.hidden && shown.inert.is_none());
+    (shown && piece == Piece::Whole && is_select(ids, module, widget)).then_some((module, widget))
 }
 
 /// The handle of a face a screen reader's Focus on `id` picks: the handle

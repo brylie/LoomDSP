@@ -33,9 +33,9 @@ Sums or averages voices, or follows one voice selected by its gate.
 
 ## Panel
 
-20 by 2 grid units.
+6 by 2 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

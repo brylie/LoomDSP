@@ -129,13 +129,13 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        9,
+        10,
         5,
         &[
-            loom_core::Widget::segmented(0, 0, 9, "pair"),
-            loom_core::Widget::knob(0, 2, "gain"),
-            loom_core::Widget::toggle(3, 2, "mute"),
-            loom_core::Widget::light(6, 2, "active"),
+            loom_core::Widget::select(0, 0, "pair").wide(7),
+            loom_core::Widget::knob(2, 2, "gain"),
+            loom_core::Widget::toggle(7, 2, "mute"),
+            loom_core::Widget::light(7, 0, "active"),
         ],
     ),
     displays: &[loom_core::DisplaySpec {

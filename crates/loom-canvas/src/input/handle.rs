@@ -275,6 +275,15 @@ impl CanvasModel<'_> {
                         }
                     }
                 }
+                let (list_key, list) = self.list_request;
+                if reset_waits {
+                    state.list_key.get_or_insert(list_key);
+                } else if self.focus_policy.interactive
+                    && state.list_key.replace(list_key).is_some_and(|key| key != list_key)
+                    && let Some(request) = list
+                {
+                    self.list_requested(state, request, out);
+                }
                 if self.animate {
                     let (start, base) = *state.animation.get_or_insert((now, state.camera));
                     let t = (now - start).as_secs_f32();

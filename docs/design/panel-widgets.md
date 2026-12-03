@@ -27,7 +27,7 @@ The panels spec already lists a widget set ([panels.md, Widgets](panels.md#widge
 
 - A module can declare a pure sampler on a display widget. The sampler takes its current parameter values and a horizontal position from 0 to 1, and returns a vertical position from 0 to 1. The app samples it on the control thread when panel values change. The canvas draws those values from its separate control buffer. No drawing or allocation runs on the audio thread.
 - The preview is 5 grid units high and sits above the related controls. It uses the width declared by the panel. Modules without a useful result have no preview and no reserved gap. Its bounded surface and caption mark it as a display; orange remains the editable-value colour. No family has a colour, so the line takes the signal colour of the output it describes, as a face's curve does, so Envelope's and LFO's contours are the Modulation colour (designer, 2026-11-29; the visual system's [open point 11](visual-system.md#open-points), settled; Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30). A preview bound to no output draws its line in the dim text, `surfaces.text_dim` (navigator, 2026-11-30). It has no handles or editing pointer, and a drag on it moves the tile.
-- Envelope puts the shape first, with the live Level light beside it at the end of its row, then a row with the Mode segmented control, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. The Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape 12 units wide to leave it room. The Mode row holds Mode alone, and no light sits just above a knob (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). *Why:* above the Curve knob, the light and the knob read as one control.
+- Envelope puts the shape first, with the live Level light beside it at the end of its row, then a row with the Mode list, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. The Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape 12 units wide to leave it room. The Mode row holds Mode alone, and no light sits just above a knob (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). *Why:* above the Curve knob, the light and the knob read as one control.
 - LFO shows one cycle of the selected shape. Rate and sync change playback, not the shape of that cycle.
 - Ladder shows its small-signal low-pass response from 20 Hz to 20 kHz (**with M2.5**, [#946](https://github.com/brylie/LoomDSP/issues/946): drawn by its response curve [face](#face) instead, which keeps this model; the preview goes) on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The preview is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
 - By rule 9's steps, the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step. No separate timer runs for these static shapes.
@@ -66,7 +66,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
 
-*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons are the exception: no catalogue entry with a settled list of choices uses them, and they stay because a [default panel](panels.md#default-panels) picks them for five named choices, where a segmented control would be too wide and a select list would hide the names. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
+*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons and the segmented control are the exceptions: a saved panel can name them, and no catalogue entry uses them. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
 
 ## Bindings
 
@@ -207,11 +207,11 @@ Toggle, segmented control, radio buttons, and select list are Implemented. All f
 
 ### Choice names
 
-A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a segmented control switched for a select list must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
+A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
 
 ### Select list
 
-**Status:** Implemented. It is for choice lists too long or too wordy for a [segmented control](#segmented-control), such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
+**Status:** Implemented. It is the default for every named choice, such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one, or at the left end of the row of controls it changes. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
 
 The current choice is shown as text. Clicking it shows the other choices in a list.
 
@@ -224,10 +224,14 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 - **Drag on the closed box:** moves the tile, as on toggles and radio buttons (rule 1). *Why not step through the choices:* a select list is a choice control, and choice controls do not change on a drag. A performer sweeps through choices with a MIDI controller or the arrow keys instead.
 - **Double-click:** resets to the default.
 - **Modulation:** a dot, as on radio buttons. The box shows the base choice.
-- **Keyboard:** focused, Up and Down step the choice at once, as with every whole-number control. Space or Enter opens the list. This differs on purpose from toggles and radio buttons, where Space or Enter picks the next option. *Why:* a select list is used when there are many choices, so stepping one at a time with Space is slow, and Up and Down already step. In the list, Up and Down move the highlight, Enter picks, and Escape closes without a change.
+- **Keyboard:** focused, Up and Down step the choice at once, as with every whole-number control. Space or Enter opens the list, unlike toggles. Up and Down step the choice at once: a performer changes a choice with one key. In the list, Up and Down move the highlight, Enter or Space picks, and Escape closes without a change. In the list, Home, End, Page Up, Page Down, and Alt with Up work as in the inspector's list, and Tab picks the highlighted choice, closes the list, and moves on. The focus stays on the control while the list is open and after it closes. A closed list keeps the canvas's own keys: Home frames the patch, and on a growable tile Alt with an arrow resizes the tile and opens no list. *Why these differ from the [WAI-ARIA select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/):* on a closed list the pattern gives those keys, and Up and Down, to opening it; here they already have a canvas meaning, and Space and Enter open it.
+- **Screen reader:** a combo box that opens and closes its list, with the options inside ([ui-layer](ui-layer.md), section 7, rule 15). An inert list opens for nobody, and its description says why.
+- **MIDI learn mode:** a press, or Space or Enter, on the control arms it and opens no list.
 - **MIDI learn:** a controller sweeps through the choices, as on radio buttons.
 - **Reduced step:** drawn in full, with its text (rule 9).
-- **Size (starting size):** 6 × 2. The caption is above or below the box, as for a knob.
+- **Size:** 6 × 2, or wider where the panel says so. The caption is above the box. The box is tall enough for its text: no letter touches the box's edge, letters that reach below the line included, at 100% and at 200% (test). The focus ring stays inside the control's cell, over the outer part of the box's edge, and covers no letter (test). *Why inside:* a ring with its 2 px gap would need a taller cell, and on an element that touches its neighbours the ring goes inside the bounds ([ui-layer](ui-layer.md), section 6, rule 15).
+
+Wheel scrolling keeps the highlighted row visible. When it would leave the list's visible rows, the highlight moves to the nearest visible row, so Enter always picks a visible option.
 
 ### Segmented control
 
@@ -235,7 +239,7 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 
 A row of joined buttons, one per choice name. The chosen one is filled in the value colour; the others are outlined. All choices are visible, and one click picks any of them.
 
-- **Binds to:** a whole-number parameter with 2 to 5 choice names. The registry refuses one without names, or with more than 5. Five needs a wider row, as Voice merge uses; the usual compact panel uses at most four.
+- **Binds to:** a whole-number parameter with 2 to 5 choice names. The registry refuses one without names, or with more than 5. Five needs a wider row; the usual compact panel uses at most four.
 - **Size:** `width` × 2 grid units, declared on the widget, as for a shape preview. The caption sits in the top row and the segments in the bottom row. Segments share the width equally. The author picks a width that fits the longest name; the cut-label test catches one that does not.
 - **Click:** on a segment picks it: one undo step. **Drag:** moves the tile, as on radio buttons (rule 1). **Double-click:** resets to the default.
 - **Keyboard:** focused, Space or Enter picks the next choice, wrapping round; Up and Right step up, Down and Left step down, as with every whole-number control.
@@ -244,17 +248,13 @@ A row of joined buttons, one per choice name. The chosen one is filled in the va
 - **Reduced step:** drawn in full, with its text (rule 9).
 - *Why a new widget, not radio buttons in a row:* a segment is a button the size of its name, which is easier to hit than a small dot, and the filled segment reads as the current choice from across a room.
 
-Wheel scrolling keeps the highlighted row visible. When it would leave the list's visible rows, move the highlight to the nearest visible row, so Enter always picks a visible option.
-
-### Radio buttons or a select list?
+### Which choice widget?
 
 They bind to the same parameter, so the author or the panel editor can switch one for the other. A [default panel](panels.md#default-panels) applies these rules when the module gives no hint.
 
-- **Segmented control** for 2 to 4 short names ([Panel layout](panels.md#panel-layout), principle 6). *Why:* every choice is visible and one click picks it, in one row.
-- **Radio buttons** for 5 names that must all be visible, when the panel has the height. *Why:* all choices are visible at once, and one click picks any of them. On stage, seeing the options matters.
-- **Select list** when there are more choices, when the names are long, or when the panel is small. Unison voices from 1 to 16, a function choice, a scale, or a musical division such as 1/16 or 2 bars are select lists.
-- **Envelope Mode** uses a segmented control under its result shape, so both modes are visible ([Panel layout](panels.md#panel-layout), principle 2).
-- **Toggle** for exactly two states that read as off and on. Two named states that are not off and on, such as "Linear" and "Equal power", use a segmented control.
+- **Select list** for every named choice. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
+- **Toggle** for exactly two states that read as off and on. Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
+- **Segmented control** and **radio buttons** are widgets a saved panel can name, and **Show as** offers them on a sub-patch's panel. No built-in module uses them.
 
 ## Action
 
@@ -348,7 +348,7 @@ One signal against another: the first moves the trace left and right, the second
 | Inputs | `x`, `y` (default 0). Each runs per channel |
 | Outputs | `x_out`, `y_out`, each passing its input through bit for bit |
 | Parameters | `range`: a choice, 0 to 2 for ±0.1, ±1, ±10 (default 1). `time`: 0.001 to 0.1 s, logarithmic, default 0.02. `rotate`: toggle, default 0 |
-| Panel | 6 × 11: the XY scope widget on top, then a segmented control for `range`, then a knob for `time` and a toggle for `rotate` |
+| Panel | 6 × 11: the XY scope widget on top, then a select list for `range`, then a knob for `time` and a toggle for `rotate` |
 
 - The app probes the pair `(x_out, y_out)` with a [paired probe](telemetry.md#paired-probes). An unconnected input reads 0 and draws a dot or a line along an axis.
 - **`time`** is how much history the trace shows. The trace draws at most 2048 points. When `time` holds more frames than that, the app keeps every Nth pair, with `N` the frame count divided by 2048, rounded up (at 48 kHz, 0.1 s is 4800 frames, so `N` is 3). *Why:* the knob then changes the length of the trace over its whole range, and the point count never exceeds 2048. Older points fade, so the newest part is brightest.
@@ -519,9 +519,9 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 |---|---|
 | Fader | MT-MIX-01 levels, MT-MIX-02, MT-UI-02, MT-EQ-01 band gains, MT-ARR-06, MT-SRC-03 group levels |
 | Number | MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-ARR-01 and MT-ARR-02 length in bars, TR-07 seed |
-| Segmented control | MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes |
-| Radio buttons | MT-LOGIC-01 mode, until its list of choices is settled (two are built, and they are a segmented control). No other entry |
-| Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-02 operation (until its list of choices is settled: three are built, and they are a segmented control), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space (until its list of choices is settled), MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality |
+| Segmented control | None |
+| Radio buttons | None |
+| Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-01 mode (until its list of choices is settled: two are built), MT-LOGIC-02 operation (until its list of choices is settled: three are built), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space (until its list of choices is settled), MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality |
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |

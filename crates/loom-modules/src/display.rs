@@ -179,7 +179,7 @@ pub static XY: ModuleDescriptor = ModuleDescriptor {
         11,
         &[
             Widget::xy_scope(0, 0, "x_out", "y_out").captioned(""),
-            Widget::segmented(0, 6, 6, "range"),
+            Widget::select(0, 6, "range"),
             Widget::knob(0, 8, "time"),
             Widget::toggle(3, 8, "rotate"),
         ],

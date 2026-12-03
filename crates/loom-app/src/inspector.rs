@@ -548,23 +548,18 @@ pub enum ParamMode {
 pub enum ParamControl {
     /// A slider, for a parameter without choice names.
     Slider,
-    /// Radio buttons, one per choice name, for 4 names or fewer.
-    Radio {
-        choices: Vec<&'static str>,
-        /// Index of the current value's name.
-        selected: usize,
+    /// A switch, for the names Off and On.
+    Switch {
+        /// True for On.
+        on: bool,
     },
-    /// A pick list, for more than 4 names.
+    /// A list of the choice names.
     PickList {
         choices: Vec<&'static str>,
         /// Index of the current value's name.
         selected: usize,
     },
 }
-
-/// Most choice names the inspector shows as radio buttons. More get a pick
-/// list, so a long list does not push the other rows down.
-pub const MAX_RADIO_CHOICES: usize = 4;
 
 impl ParamControl {
     /// The control for `spec`, showing `value`.
@@ -575,8 +570,8 @@ impl ParamControl {
         }
         let selected = (spec.clamp(value) - spec.min).max(0.0) as usize;
         let choices = choices.to_vec();
-        if choices.len() <= MAX_RADIO_CHOICES {
-            Self::Radio { choices, selected }
+        if choices == ["Off", "On"] {
+            Self::Switch { on: selected == 1 }
         } else {
             Self::PickList { choices, selected }
         }
@@ -1652,17 +1647,6 @@ fn encoding_name(encoding: MidiEncoding) -> &'static str {
         MidiEncoding::Offset64 => "Offset 64",
         MidiEncoding::TwosComplement => "Two's complement",
         MidiEncoding::SignBit => "Sign bit",
-    }
-}
-
-/// Filtered choice names keep their UI identity when the count switches lists.
-fn choice_ui(root: &UiId, spec: &ParamSpec, index: usize, name: &str) -> UiId {
-    let root = root.clone();
-    // A radio group's radios are its direct children (the 4d.2 renames).
-    if spec.options.count_choices.is_some() {
-        root.with(name)
-    } else {
-        root.with(index as u32)
     }
 }
 

@@ -283,7 +283,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
-                given_size: None,
+                given_size: w.width.map(|width| (width, d.widget_size(w).1)),
             }
         })
         .collect();
@@ -444,7 +444,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
 }
 
 /// A control's position for the canvas: the knob position from 0 to 1, the
-/// toggle state, or the radio option index.
+/// toggle state, or the choice's index.
 pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
     let value = spec.effective_choice(value);
 

@@ -115,14 +115,14 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(
-        15,
+        12,
         4 + crate::phase::RING_STEP_ROWS,
         &[
-            Widget::face(0, 0, 15, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
-            Widget::segmented(0, crate::phase::RING_STEP_ROWS, 9, "source"),
-            Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "steps"),
-            Widget::number(5, crate::phase::RING_STEP_ROWS + 2, "hits"),
-            Widget::number(10, crate::phase::RING_STEP_ROWS + 2, "rotation"),
+            Widget::face(0, 0, 12, crate::phase::RING_STEP_ROWS, &EUCLID_FACE),
+            Widget::select(0, crate::phase::RING_STEP_ROWS, "source"),
+            Widget::number(6, crate::phase::RING_STEP_ROWS, "steps").wide(6),
+            Widget::number(0, crate::phase::RING_STEP_ROWS + 2, "hits").wide(6),
+            Widget::number(6, crate::phase::RING_STEP_ROWS + 2, "rotation").wide(6),
         ],
     ),
     displays: &[DisplaySpec {

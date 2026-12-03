@@ -294,6 +294,15 @@ fills ([#944](https://github.com/brylie/LoomDSP/issues/944); [Family icons](#fam
 Tile edges, inactive knob tracks, and unlit light markers keep at least 3:1
 against their adjacent canvas or control fills.
 
+### Switches
+
+A switch turns one thing on and off at once. It is a track, `SWITCH` (14) high and twice as wide, with a round knob at its left end while off and at its right end while on, and a word or a name beside it. The on track is the accent colour, the off track the quiet edge colour, and the knob the panel's colour; each stands out from what is beside it at 3:1 or more (test). The knob's place says the state without colour. One function draws every switch (`loom-app/src/switch.rs`), from one set of colours (`SWITCH_LOOK` in `style.rs`):
+
+- **The developer switches** in the stats bar, each with its name beside it.
+- **The inspector's switch** for a parameter whose choice names are exactly Off and On, with the state's own word, On or Off, beside it. Its row is 24 px high, the pointer target's floor. Its accessible name is the parameter's label and does not change with the state ([WAI-ARIA switch pattern](https://www.w3.org/WAI/ARIA/apg/patterns/switch/)).
+
+A check box looks different, on purpose: it adds a setting to something else, such as Invert. *Why one look:* a player knows a switch at a glance, and it never looks like a choice of two names.
+
 ### Toolbar
 
 The toolbar shows the patch name, then its buttons in groups, with wider space between groups than inside them:
@@ -539,7 +548,7 @@ Buttons on and around a module take the [button roles](#button-roles):
 - **A knob's two rings take separate presses.** The value ring and the depth ring outside it, the modulation arc a drag uses to set an assignment's depth ([modulation](modulation.md)), have hit bands that do not overlap, so one press never moves both: the depth ring takes the band from `knob.range_press_inside` outside the value ring to `knob.range_press_outside` past the depth ring, and the value ring the rest of the knob's cell. *Why:* the two rings are about 3 px apart, so a press meant for one can land on the other.
 - Below 100% zoom the targets shrink with the canvas; what holds there is in [Default zoom](#default-zoom).
 
-Segmented choices, such as Wrap or Fold, are toggle groups with a pressed state, not buttons. The design canvas made Delete module a danger button. It stays secondary, by rule 3 and rule 4: red is kept for Panic, so a performer finds it at a glance, and deleting a module is undone like any edit.
+Segmented choices are toggle groups with a pressed state, not buttons. The design canvas made Delete module a danger button. It stays secondary, by rule 3 and rule 4: red is kept for Panic, so a performer finds it at a glance, and deleting a module is undone like any edit.
 
 ### Level of detail
 

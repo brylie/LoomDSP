@@ -125,7 +125,7 @@ output channels do not alias each other or the inputs.
 
 `loom_modules::test_modules` holds small modules for tests only. It builds only with the `test-modules` feature of `loom-modules`, which is off by default. *Why not in `loom-test`:* the app ships them for `--test-modules`, and the harness should not ship. The built-in modules do not cover every panel widget or parameter mapping yet, so engine, app, and canvas tests share these instead of each declaring its own descriptor.
 
-- `test.panel` has one of every widget kind (a knob for a continuous and a whole-number parameter, a toggle, radio buttons with three options, a button, a light, and a meter), every parameter mapping (linear, logarithmic, whole-number, and one smoothed parameter), and one unipolar and one bipolar output.
+- `test.panel` has one of every widget kind (a knob for a continuous and a whole-number parameter, a toggle, radio buttons with three options, a segmented control, a button, a light, and a meter), every parameter mapping (linear, logarithmic, whole-number, and one smoothed parameter), and one unipolar and one bipolar output.
 - `test.linear`, `test.log`, `test.steps`, and `test.smooth` each have one parameter and one bipolar output `out`, which writes what the engine gave that parameter. A test reads it to see the modulated value. With no assignment, `test.smooth` writes its own glide to a new value, and reports it through `Module::param_glide`, as a built-in does.
 - `loom_modules::test_modules::register` adds them all to a registry, which checks their panels.
 - Their IDs start with `test.`, so they never clash with a real module.

@@ -140,8 +140,7 @@ Canvas.text text "Out +90°" style=TextStyle { size: 11.0, line_height: 1.2, wei
 Canvas.text text "Phase" style=TextStyle { size: 11.0, line_height: 1.2, weight: Medium, tabular: false } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Wave" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sync" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Free" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#1c1e23ff align=Center vertical=Center wrap=false
-Canvas.text text "Synced" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text text "Free" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Shape" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Rate" style=TextStyle { size: 11.0, line_height: 1.2, weight: Regular, tabular: false } colour=#9aa0adff align=Center vertical=Center wrap=false
@@ -248,12 +247,14 @@ canvas.controls.arcs 112.5 1800.78 11 2.1 -2.3561945 0.45603764 0 0 #f5a623ff 0 
 canvas.controls.arcs 157.5 1800.78 11 2.1 -2.3561945 4.712389 0 0 #888e9aff 0 0 0 0
 canvas.controls.arcs 157.5 1800.78 11 2.1 -2.3561945 2.3561945 0 0 #f5a623ff 0 0 0 0
 canvas.controls.shapes 5 122.75 215 51.25 #2b2e35ff #777d88ff 3.75 1 1 0 0 0 0 0
-canvas.controls.shapes 2.5 209 48.75 13.75 #f5a623ff #888e9aff 3.75 1.5 1 0 0 0 0 0
-canvas.controls.shapes 52.5 209 48.75 13.75 #3a3e47ff #888e9aff 3.75 1.5 1 0 0 0 0 0
-canvas.controls.shapes 137.5 210.25 85 11.25 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
-canvas.controls.shapes 211.5 213.25 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 212.75 215 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
-canvas.controls.shapes 214 216.75 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 18 207.5 84 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
+canvas.controls.shapes 91 212.375 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 92.25 214.125 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 93.5 215.875 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 123 207.5 84 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
+canvas.controls.shapes 196 212.375 8.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 197.25 214.125 6 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
+canvas.controls.shapes 198.5 215.875 3.5 1.75 #9aa0adff #00000000 0.5 0 1 0 0 0 0 0
 canvas.controls.shapes 104.56 229.84 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 112.52286 229.92393 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 0.1917522 0 0 0 0
 canvas.controls.shapes 330 145 165 105 #22252bff #00000000 6 0 1 0 0 0 0 0
@@ -337,7 +338,7 @@ canvas.controls.shapes 8.5 1758.25 27 13.5 #f5a623ff #f5a623ff 6.75 1.5 1 0 0 0 
 canvas.controls.shapes 23.75 1760 10 10 #1c1e23ff #00000000 5 0 1 0 0 0 0 0
 canvas.controls.shapes 61.5 1759.75 12 12 #777d88ff #777d88ff 6 1 1 0 0 0 0 0
 canvas.controls.shapes 5 1792 80 35 #454954ff #888e9aff 7.25 1.5 1 0 0 0 0 0
-canvas.controls.shapes 92.5 1773.25 70 11.25 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
+canvas.controls.shapes 93 1770.5 69 15 #3a3e47ff #888e9aff 5 1.5 1 0 0 0 0 0
 canvas.controls.shapes 104.56 1792.8401 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0
 canvas.controls.shapes 107.31618 1798.9014 1.7 6.7200003 #f5a623ff #00000000 0.85 0 1 -1.9001569 0 0 0 0
 canvas.controls.shapes 149.56 1792.8401 15.88 15.88 #262a31ff #00000000 7.94 0 1 0 0 0 0 0

@@ -40,7 +40,7 @@ A slow wave. Free mode runs at a rate in Hz; synced mode follows a phase, by def
 15 by 10 grid units.
 
 - Shape preview: **Wave** (`out`) (read-only)
-- Segmented control: **Sync** (`sync`)
+- Select: **Sync** (`sync`)
 - Select: **Shape** (`shape`)
 - Knob: **Rate** (`rate`)
 - Knob: **Cycles** (`cycles`)

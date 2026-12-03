@@ -33,9 +33,9 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 
 ## Panel
 
-12 by 5 grid units.
+9 by 3 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Knob: **Amount** (`amount`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

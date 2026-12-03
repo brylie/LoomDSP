@@ -248,11 +248,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             high: false,
         })
     }),
-    panel: Panel::new(
-        7,
-        5,
-        &[Widget::segmented(0, 0, 7, "mode"), Widget::knob(2, 2, "hysteresis")],
-    ),
+    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::knob(6, 0, "hysteresis")]),
     displays: &[],
     roles: &[],
 };
@@ -368,11 +364,7 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Logic { op: 0, invert: false })),
-    panel: Panel::new(
-        9,
-        2,
-        &[Widget::segmented(0, 0, 6, "op"), Widget::toggle(6, 0, "invert")],
-    ),
+    panel: Panel::new(9, 2, &[Widget::select(0, 0, "op"), Widget::toggle(6, 0, "invert")]),
     displays: &[],
     roles: &[],
 };

@@ -172,6 +172,7 @@ const GLIDE: usize = PANEL.param_index("glide").unwrap();
 /// | `gate` | whole-number, 0 to 1 | button |
 /// | `mode` | whole-number, 0 to 1 | none (the button's mode) |
 /// | `held` | whole-number, 0 to 1, transient | none (the button's hold) |
+/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | segmented control |
 /// | `long` | whole-number, 0 to 15, named | select list that scrolls |
 /// | `voices` | whole-number, 1 to 16, not named | select list of numbers |
 /// | `tall` | logarithmic, 20 to 20 000 Hz | vertical fader |
@@ -216,11 +217,12 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         param("wide", 0.0, 1.0, 0.5, ""),
         param("count", 0.0, 1000.0, 7.0, "").integer(),
         param("tempo", 20.0, 300.0, 120.0, "BPM"),
+        param("joined", 0.0, 2.0, 0.0, "").integer().choices(&["x", "y", "z"]),
     ],
     role: ModuleRole::Dsp(|config| {
         let glide = &PANEL.params[GLIDE];
         Box::new(TestPanel {
-            params: [0.0; 21],
+            params: [0.0; 22],
             lit: 0.0,
             glide: Smoothed::new(glide.default, config.sample_rate, glide.options.smooth_seconds),
         })
@@ -248,6 +250,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::fader_horizontal(9, 12, "wide"),
             Widget::number(0, 16, "count"),
             Widget::number(5, 16, "tempo"),
+            Widget::segmented(0, 20, 9, "joined"),
             Widget::xy_pad(12, 16, "pad_x", "pad_y", "Position"),
             Widget::range(0, 18, "span_low", "span_high", "Span"),
             Widget::range_vertical(10, 16, "tall_low", "tall_high", "Tall"),
@@ -264,7 +267,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
 };
 
 struct TestPanel {
-    params: [f32; 21],
+    params: [f32; 22],
     /// `on` at the last frame of the last block, for the light.
     lit: f32,
     /// The smoothed parameter, which no output shows.

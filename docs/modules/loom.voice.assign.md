@@ -42,9 +42,9 @@ Gives notes from any source to this module's own voices, with unison.
 
 ## Panel
 
-12 by 6 grid units.
+9 by 6 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
 - Light: **Gate** (`gate`): Lit while a note is held.
 - Number: **Unison** (`unison`)

@@ -301,7 +301,7 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
         LINE_ROWS + 2,
         &[
             Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &WRAP_FACE),
-            Widget::segmented(3, LINE_ROWS, 5, "mode"),
+            Widget::select(2, LINE_ROWS, "mode").wide(7),
         ],
     ),
     displays: &[],

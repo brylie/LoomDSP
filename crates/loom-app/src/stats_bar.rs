@@ -28,12 +28,8 @@ pub(crate) fn stats_id() -> UiId {
 pub(crate) struct Bar {
     /// The items, the status line, and the developer switches.
     pub model: Model,
-    /// A switch's track when it is on.
-    pub on: Color,
-    /// A switch's track when it is off.
-    pub off: Color,
-    /// A switch's knob.
-    pub knob: Color,
+    /// The switches' colours.
+    pub switch: style::SwitchLook,
 }
 
 impl App {
@@ -56,12 +52,7 @@ impl App {
         }
         Bar {
             model,
-            on: crate::style::ACCENT,
-            // The off track's edge and the knob on either track stand out at
-            // 3:1 or more (WCAG 2.2, SC 1.4.11; #463): the quiet colour on
-            // the panel, and a dark knob, as a check box marks itself.
-            off: crate::style::CONTROL_EDGE,
-            knob: crate::style::PANEL_FILL,
+            switch: style::SWITCH_LOOK,
         }
     }
 
@@ -281,32 +272,9 @@ fn field(field: &Field, key: &str) -> Element {
     }
 }
 
-/// A developer switch keyed `key`: a track with its knob at the end it is
-/// turned to, and its label.
+/// A developer switch keyed `key`.
 fn switch(bar: &Bar, key: &str, label: &str, on: bool) -> Element {
-    let size = style::SWITCH;
-    let inset = style::SPACE_TIGHT;
-    let knob = size - inset - inset;
-    let track = Element::row([Element::space(Length::Fixed(knob), Length::Fixed(knob))
-        .background(bar.knob)
-        .radius(knob / 2.0)])
-    .width(Length::Fixed(size * 2.0))
-    .height(Length::Fixed(size))
-    .padding(inset)
-    .align_x(if on { Align::End } else { Align::Start })
-    .align_y(Align::Center)
-    .background(if on { bar.on } else { bar.off })
-    .radius(size / 2.0);
-    Element::row([track, Element::text(label, style::BODY_TEXT)])
-        .spacing(style::SPACE_GAP)
-        .align_y(Align::Center)
-        .key(key.to_string())
-        .focusable()
-        .access(
-            Access::new(Role::Switch, label)
-                .value(Value::On(on))
-                .action(Action::Click),
-        )
+    crate::switch::switch(bar.switch, label, label, on).key(key.to_string())
 }
 
 /// The bar's colour for a warning level: the quiet text below it, and one

@@ -57,6 +57,25 @@ impl CanvasModel<'_> {
         state.focus.open_popup(module, widget, popup);
     }
 
+    /// Opens or closes a choice list as something outside the canvas asked
+    /// ([`CanvasModel::list_request`]).
+    pub(super) fn list_requested(&self, state: &mut CanvasInput, request: ListRequest, out: &mut Reaction) {
+        let (module, widget) = request.control;
+        if request.open {
+            let has_choices = self
+                .select_options(module, widget)
+                .is_some_and(|names| !names.is_empty());
+            if self.learn.is_some() || !has_choices || !self.scene.is_live_control(module, widget) {
+                return;
+            }
+            self.open_select(state, module, widget);
+        } else if state.focus.control() == Some(request.control) {
+            state.focus.close_popup();
+            state.last_click = None;
+        }
+        out.redraw();
+    }
+
     /// The choices of a select list, by module and widget.
     pub(crate) fn select_options(&self, module: u32, widget: usize) -> Option<&[String]> {
         match self.widget_kind(module, widget)? {
@@ -67,10 +86,15 @@ impl CanvasModel<'_> {
 
     /// A key while the list is open. Returns true if the list took it.
     ///
-    /// Up and Down move only the highlight. Enter or Space commits one
-    /// choice. Escape closes it with no edit. A typed character jumps to the
-    /// next choice that starts with it. Every other key without Command, Ctrl,
-    /// or Alt is used up, so `a` or Backspace cannot act behind the list.
+    /// The keys are the WAI-ARIA select-only combobox pattern's for an open
+    /// list (<https://www.w3.org/WAI/ARIA/apg/patterns/combobox/>). Up and
+    /// Down move only the highlight, Home and End go to the ends, and Page Up
+    /// and Page Down move by ten. Enter, Space, and Alt with Up pick the
+    /// highlighted choice and close the list. Tab does too, and goes on, so
+    /// the focus moves. Escape closes it with no edit. A typed character
+    /// jumps to the next choice that starts with it. Every other key without
+    /// Command, Ctrl, or Alt is used up, so `a` or Backspace cannot act
+    /// behind the list.
     pub(super) fn select_popup_key(
         &self,
         state: &mut CanvasInput,
@@ -93,10 +117,31 @@ impl CanvasModel<'_> {
                 state.last_click = None;
                 true
             }
-            named @ (Key::Up | Key::Down) => {
-                let delta = if named == Key::Up { -1 } else { 1 };
-                popup.highlight =
-                    (popup.highlight as isize + delta).clamp(0, options.len().saturating_sub(1) as isize) as usize;
+            Key::Tab if !(modifiers.shortcut() || modifiers.control || modifiers.alt) => {
+                self.set_control(out, module, widget, popup.highlight as f32);
+                state.focus.close_popup();
+                out.redraw();
+                // The key goes on, to move the focus.
+                false
+            }
+            Key::Up if modifiers.alt => {
+                if !repeat {
+                    self.set_control(out, module, widget, popup.highlight as f32);
+                    state.focus.close_popup();
+                }
+                true
+            }
+            named @ (Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown) => {
+                let last = options.len().saturating_sub(1);
+                popup.highlight = match named {
+                    Key::Up => popup.highlight.saturating_sub(1),
+                    Key::Down => popup.highlight + 1,
+                    Key::Home => 0,
+                    Key::End => last,
+                    Key::PageUp => popup.highlight.saturating_sub(SELECT_PAGE),
+                    _ => popup.highlight + SELECT_PAGE,
+                }
+                .min(last);
                 popup.reveal_highlight(rows);
                 if let Some(open) = state.focus.popup_mut() {
                     *open = popup;
@@ -223,6 +268,10 @@ impl CanvasModel<'_> {
         }
     }
 }
+
+/// How far Page Up and Page Down move the highlight, as in the runtime's
+/// select (ui-layer.md, section 6, rule 12).
+const SELECT_PAGE: usize = 10;
 
 /// Most rows an open list shows at once.
 const SELECT_MAX_ROWS: usize = 12;

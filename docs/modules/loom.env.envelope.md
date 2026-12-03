@@ -41,7 +41,7 @@ A level from 0 to 1 that rises and falls when a gate starts it. ADSR holds while
 
 - Shape preview: **Shape** (`out`) (read-only)
 - Light: **Level** (`level`): The envelope's level, from dark at 0 to full at 1.
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Knob: **Attack** (`attack`)
 - Knob: **Decay** (`decay`)
 - Knob: **Sustain** (`sustain`)

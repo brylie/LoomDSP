@@ -857,10 +857,15 @@ fn select_popup_keyboard_choices_are_explicit() {
     assert!(drive(&canvas, &mut state, &key_event(Key::Space, true), at).is_empty());
     assert!(state.focus.popup().is_some());
     assert!(drive(&canvas, &mut state, &key_event(Key::Down, true), at).is_empty());
-    for key in [Key::Left, Key::Right, Key::Tab] {
+    for key in [Key::Left, Key::Right] {
         assert!(drive(&canvas, &mut state, &key_event(key, true), at).is_empty());
         assert_eq!(state.focus.control(), Some((1, 0)));
         assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(1));
+    }
+    // Home, End, Page Up, and Page Down go to the ends of a short list.
+    for (key, highlight) in [(Key::Home, 0), (Key::End, 1), (Key::PageUp, 0), (Key::PageDown, 1)] {
+        assert!(drive(&canvas, &mut state, &key_event(key, true), at).is_empty());
+        assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(highlight));
     }
     let chosen = drive(&canvas, &mut state, &key_event(Key::Enter, true), at);
     assert_eq!(

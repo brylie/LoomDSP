@@ -675,7 +675,7 @@ pub static CONVERT: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["dB to level", "Level to dB", "Pitch to Hz", "Hz to pitch"])],
     role: ModuleRole::Dsp(|_| Box::new(Convert { mode: 0 })),
-    // Four radio buttons are 3 wide and 5 tall.
+    // The list under its face.
     panel: Panel::new(
         LINE_COLUMNS,
         TWO_LINE_ROWS + 2,

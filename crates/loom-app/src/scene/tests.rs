@@ -234,65 +234,224 @@ fn a_button_shows_the_parameter_its_mode_chooses() {
     assert_eq!(node.params[index], 0.0);
 }
 
-/// Every built-in radio option shows in full on its tile: radio buttons
-/// are wide enough that no choice name is cut with "…" (#394).
-#[test]
-fn no_built_in_radio_option_is_cut() {
-    let registry = loom_modules::registry();
-    let mut checked = 0;
-    for d in registry.iter() {
-        if !d
-            .panel
-            .widgets
+/// The tile of a built-in module at its default settings, at the origin.
+fn tile_of(d: &'static loom_core::ModuleDescriptor, values: &[f32]) -> ModuleView {
+    ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id: 0,
+        title: d.name.to_string(),
+        hover: loom_canvas::HoverText::default(),
+        icon: Some(d.family.icon()),
+        position: Point::ORIGIN,
+        inputs: d
+            .inputs
             .iter()
-            .any(|w| matches!(w.kind, WidgetKind::Radio | WidgetKind::Segmented { .. }))
-        {
-            continue;
-        }
-        let module = ModuleView {
-            size: None,
-            unknown: false,
-            voices: 1,
-            id: 0,
-            title: d.name.to_string(),
-            hover: loom_canvas::HoverText::default(),
-            icon: Some(d.family.icon()),
-            position: Point::ORIGIN,
-            inputs: d
-                .inputs
-                .iter()
-                .map(|spec| port_view(spec, loom_core::Width::MONO))
-                .collect(),
-            outputs: d
-                .outputs
-                .iter()
-                .map(|spec| port_view(spec, loom_core::Width::MONO))
-                .collect(),
-            panel: panel_view(d),
-        };
-        loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
-            if matches!(item.kind, loom_canvas::TextKind::Option(..)) {
-                checked += 1;
-                assert!(!item.content.ends_with('…'), "{}: {} is cut", d.id, item.content);
-            }
-        });
+            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .collect(),
+        outputs: d
+            .outputs
+            .iter()
+            .map(|spec| port_view(spec, loom_core::Width::MONO))
+            .collect(),
+        panel: panel_for(d, values),
     }
-    assert!(checked > 20, "only {checked} radio and segment options found");
 }
 
-/// Every built-in select list's choices fit its closed box, so the
-/// current choice is never cut (panels.md, Panel layout, principle 8).
-/// The box leaves 50 world units for text: 6 grid units, less its
-/// margins and arrow (`select_box`, and the room the canvas gives it).
+/// Every built-in module's parameter values at their defaults, and again at
+/// eight voices where it has a voice count, which changes its choices.
+fn default_and_eight_voices(d: &loom_core::ModuleDescriptor) -> Vec<Vec<f32>> {
+    let defaults: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    match d.param_index("voices") {
+        Some(voices) => {
+            let mut eight = defaults.clone();
+            eight[voices] = 8.0;
+            vec![defaults, eight]
+        }
+        None => vec![defaults],
+    }
+}
+
+/// Every option of the radio buttons and the segmented control that a panel
+/// can show draws whole on its tile. `test.panel` holds one of each: no
+/// built-in module does (#394; panels.md, Panel layout, principle 6).
+#[test]
+fn no_radio_or_segmented_option_is_cut() {
+    let d = &loom_modules::test_modules::PANEL;
+    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+    let mut checked = 0;
+    loom_canvas::for_each_tile_text(&tile_of(d, &values), &loom_style::DARK, |item| {
+        if matches!(item.kind, loom_canvas::TextKind::Option(..)) {
+            checked += 1;
+            assert!(!item.content.ends_with('…'), "{} is cut", item.content);
+        }
+    });
+    assert_eq!(checked, 6, "three options each");
+}
+
+/// Every built-in select list's choices fit its closed box, so the current
+/// choice is never cut (panels.md, Panel layout, principle 8). The room and
+/// the size are the ones the tile draws the choice with.
 #[test]
 fn every_select_choice_fits_its_box() {
-    let room = 6.0 * loom_canvas::GRID - 4.0 - 18.0;
+    let mut checked = 0;
     for d in loom_modules::registry().iter() {
-        for w in d.panel.widgets.iter().filter(|w| w.kind == WidgetKind::Select) {
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let tile = tile_of(d, &values);
+        for (index, w) in d.panel.widgets.iter().enumerate() {
+            if w.kind != WidgetKind::Select || tile.panel.widgets[index].hidden {
+                continue;
+            }
             let param = &d.params[d.param_index(w.bind()).unwrap()];
+            let mut drawn = None;
+            loom_canvas::for_each_tile_text(&tile, &loom_style::DARK, |item| {
+                if item.kind == loom_canvas::TextKind::Value(index) {
+                    drawn = Some((item.width, item.size));
+                }
+            });
+            let (room, size) = drawn.unwrap_or_else(|| panic!("{}.{}: no value text", d.id, w.bind()));
             for choice in param.options.choices {
-                let shown = loom_canvas::fit_label(choice, room, 9.0);
+                checked += 1;
+                let shown = loom_canvas::fit_label(choice, room, size);
                 assert_eq!(shown, *choice, "{}: `{choice}` is cut in its select box", d.id);
+            }
+        }
+    }
+    assert!(checked > 60, "{checked} choices");
+}
+
+/// How far a line's letters reach above the middle of the line, below it
+/// with letters such as p, and below it without, as a share of the text
+/// size. Measured from drawn text on macOS ("Equal power" at 400%), rounded
+/// outward.
+const LETTERS: (f32, f32, f32) = (0.33, 0.57, 0.42);
+
+/// The keyboard focus ring of a list, a number, or a knob covers no letter
+/// of the control's own words, and none of a list or a number near it, on
+/// every built-in panel, at one voice and at eight, at 100% and at 200%
+/// (panels.md, Acceptance criteria: panel layout). The ring may cover a
+/// box's outline.
+#[test]
+fn no_focus_ring_covers_a_letter() {
+    let style = &loom_style::DARK;
+    let mut rings = 0;
+    for d in loom_modules::registry().iter() {
+        for values in default_and_eight_voices(d) {
+            let tile = tile_of(d, &values);
+            let mut letters = Vec::new();
+            loom_canvas::for_each_tile_text(&tile, style, |item| {
+                let of = match item.kind {
+                    loom_canvas::TextKind::Value(of) | loom_canvas::TextKind::Caption(of) => of,
+                    _ => return,
+                };
+                let line = item.bounds();
+                // A list's choice can be any of its names.
+                let width = match &tile.panel.widgets[of].kind {
+                    loom_canvas::WidgetViewKind::Select { .. } | loom_canvas::WidgetViewKind::Number { .. }
+                        if matches!(item.kind, loom_canvas::TextKind::Value(_)) =>
+                    {
+                        item.width
+                    }
+                    _ => line.width,
+                };
+                let x = match item.align {
+                    loom_ui::paint::Align::Left => item.anchor.x,
+                    loom_ui::paint::Align::Center => item.anchor.x - width * 0.5,
+                    loom_ui::paint::Align::Right => item.anchor.x - width,
+                };
+                let top = item.anchor.y - LETTERS.0 * item.size;
+                // A value can be any text; a caption is the one it shows.
+                let low = matches!(item.kind, loom_canvas::TextKind::Value(_))
+                    || item.content.contains(['g', 'j', 'p', 'q', 'y', 'Q']);
+                let height = (LETTERS.0 + if low { LETTERS.1 } else { LETTERS.2 }) * item.size;
+                letters.push((
+                    of,
+                    item.content.to_string(),
+                    loom_ui_core::Rect::new(Point::new(x, top), loom_ui_core::Size::new(width, height)),
+                ));
+            });
+            for (index, widget) in tile.panel.widgets.iter().enumerate() {
+                use loom_canvas::WidgetViewKind as K;
+                if widget.hidden || !matches!(widget.kind, K::Select { .. } | K::Number { .. } | K::Knob { .. }) {
+                    continue;
+                }
+                let Some(cell) = tile.widget_bounds(index) else {
+                    continue;
+                };
+                let (ring, radius) = loom_canvas::focus_ring(&widget.kind, cell, style);
+                rings += 1;
+                for zoom in [1.0, 2.0] {
+                    let width = style.chrome.focus.width / zoom;
+                    for (of, text, letter) in &letters {
+                        let boxed = matches!(tile.panel.widgets[*of].kind, K::Select { .. } | K::Number { .. });
+                        if *of != index && !boxed {
+                            continue;
+                        }
+                        assert!(
+                            !band_meets(ring, radius, width, *letter),
+                            "{} at {zoom}x: the ring of `{}` {ring:?} covers `{text}` {letter:?}",
+                            d.id,
+                            widget.label
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(rings > 100, "{rings} rings");
+}
+
+/// True when the band a ring draws, `width` inward from a rounded rectangle,
+/// meets `letters`, read at points a quarter of a unit apart.
+fn band_meets(ring: loom_ui_core::Rect, radius: f32, width: f32, letters: loom_ui_core::Rect) -> bool {
+    let outside = |x: f32, y: f32| {
+        let dx = (x - ring.center_x()).abs() - (ring.width * 0.5 - radius);
+        let dy = (y - ring.center_y()).abs() - (ring.height * 0.5 - radius);
+        dx.max(0.0).hypot(dy.max(0.0)) + dx.max(dy).min(0.0) - radius
+    };
+    let steps = |length: f32| (length * 4.0).ceil() as usize;
+    (0..=steps(letters.height)).any(|row| {
+        let y = (letters.y + row as f32 * 0.25).min(letters.y + letters.height);
+        (0..=steps(letters.width)).any(|column| {
+            let x = (letters.x + column as f32 * 0.25).min(letters.x + letters.width);
+            let d = outside(x, y);
+            d < 0.0 && d > -width
+        })
+    })
+}
+
+/// The ring of a list and of a number stays inside its own cell, so it
+/// covers no neighbour and not the edge of a selected tile, whose white edge
+/// is 2 px inside the tile (ui-layer.md, section 6, rule 15).
+#[test]
+fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
+    use loom_canvas::WidgetViewKind as K;
+    let style = &loom_style::DARK;
+    for d in loom_modules::registry().iter() {
+        for values in default_and_eight_voices(d) {
+            let tile = tile_of(d, &values);
+            for (index, widget) in tile.panel.widgets.iter().enumerate() {
+                if widget.hidden || !matches!(widget.kind, K::Select { .. } | K::Number { .. }) {
+                    continue;
+                }
+                let Some(cell) = tile.widget_bounds(index) else {
+                    continue;
+                };
+                let (ring, _) = loom_canvas::focus_ring(&widget.kind, cell, style);
+                let inside = |outer: loom_ui_core::Rect| {
+                    ring.x >= outer.x
+                        && ring.y >= outer.y
+                        && ring.x + ring.width <= outer.x + outer.width
+                        && ring.y + ring.height <= outer.y + outer.height
+                };
+                assert!(inside(cell), "{} {}: {ring:?} in {cell:?}", d.id, widget.label);
+                assert!(
+                    inside(tile.bounds().expand(-2.0)),
+                    "{} {}: {ring:?} off the tile's edge",
+                    d.id,
+                    widget.label
+                );
             }
         }
     }
@@ -636,8 +795,8 @@ fn lights_and_meters_say_their_value() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &loom_modules::lfo::LFO;
     let view = panel_view(lfo);
-    let WidgetViewKind::Segmented { options, .. } = &view.widgets[1].kind else {
-        panic!("the sync mode is a segmented control");
+    let WidgetViewKind::Select { options } = &view.widgets[1].kind else {
+        panic!("the sync mode is a select list");
     };
     let shape = &lfo.params[lfo.param_index("sync").unwrap()];
     assert_eq!(
@@ -676,7 +835,7 @@ fn envelope_preview_follows_parameter_edits() {
         .iter()
         .position(|w| w.bind() == "mode")
         .expect("Mode");
-    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Segmented { .. }));
+    assert!(matches!(panel.widgets[mode].kind, WidgetViewKind::Select { .. }));
     let still_generation = values.generation();
     update_panel_values(&mut values, &parts.controller, &Hierarchy::flat(), &BTreeMap::new());
     assert_eq!(
@@ -1133,8 +1292,8 @@ fn note_mode_choices_follow_voice_count() {
     let voices = descriptor.param_index("voices").unwrap();
     let choices = |values: &[f32]| {
         let panel = panel_for(descriptor, values);
-        let WidgetViewKind::Segmented { options, .. } = &panel.widgets[0].kind else {
-            panic!("mode is segmented");
+        let WidgetViewKind::Select { options } = &panel.widgets[0].kind else {
+            panic!("mode is a select list");
         };
         options.clone()
     };

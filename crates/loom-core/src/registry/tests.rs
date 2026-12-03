@@ -608,6 +608,22 @@ fn refuses_panels_that_do_not_fit() {
             "`slope` (Radio): outside the panel",
         ),
         (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
+            "only a number or a select list can be given a width",
+        ),
+        (
+            with_panel!(9, 2, [Widget::select(0, 0, "slope").wide(5)]),
+            "a given width is at least its kind's own width",
+        ),
+        (
+            with_panel!(9, 2, [Widget::number(0, 0, "level").wide(4)]),
+            "a given width is at least its kind's own width",
+        ),
+        (
+            with_panel!(6, 2, [Widget::select(0, 0, "slope").wide(7)]),
+            "`slope` (Select): outside the panel",
+        ),
+        (
             with_panel!(3, 2, [Widget::light(0, 0, "idle")]),
             "no such display value",
         ),

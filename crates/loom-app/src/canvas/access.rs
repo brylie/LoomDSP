@@ -5,7 +5,8 @@
 //! decision, 2026-11-28; the WAI-ARIA pattern for a labelled set of
 //! controls). Inside it, one group per tile, and inside each tile its
 //! widgets, the pieces of a widget that holds several values or options,
-//! its ports, and the typed value field while one is open; last, the
+//! its ports, and the typed value field or the choice list while one is
+//! open; last, the
 //! patch map's image. Each node's UI ID is the one the tree always used
 //! (`canvas/4/param/cutoff`), so the control channel and the screen reader
 //! keep their names.
@@ -17,9 +18,11 @@
 //! by the canvas's clip.
 
 use super::canvas_id;
-use crate::a11y::tree::{Detail, Piece, WidgetIds, piece_id, pieces, tile_id};
+use crate::a11y::tree::{Detail, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
-use loom_canvas::{CanvasTyped, CanvasView, ControlPart, WidgetViewKind, arrow_share, option_bounds, part_bounds};
+use loom_canvas::{
+    CanvasList, CanvasTyped, CanvasView, ControlPart, WidgetViewKind, arrow_share, option_bounds, part_bounds,
+};
 use loom_core::ParamSpec;
 use loom_ui::CustomNodes;
 use loom_ui::access::{Access, Action, Role, States, Value};
@@ -39,12 +42,14 @@ pub(crate) fn canvas_access(level: Option<&str>) -> Access {
 /// Adds every node inside the canvas to `nodes`: the tiles of the level
 /// shown in `snapshot`, with what is inside them, then the patch map.
 /// `view` places the canvas in the window; `typed` is its open value
-/// field, if one is open. `ids` names each widget and port
+/// field and `list` its open choice list, if one is open. `ids` names each
+/// widget and port
 /// (`App::a11y_canvas_ids`).
 pub(crate) fn canvas_nodes(
     snapshot: &UiSnapshot,
     view: &CanvasView,
     typed: Option<&CanvasTyped>,
+    list: Option<&CanvasList>,
     ids: &WidgetIds,
     nodes: &mut CustomNodes,
 ) {
@@ -149,12 +154,25 @@ pub(crate) fn canvas_nodes(
             let control = !ids.is_live(widget_id);
             let access = widget_access(widget, detail);
             let access = if control { access } else { access.live() };
+            // Its open list, unless a panel covers the canvas (section 7,
+            // rules 15 and 32).
+            let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
+            let access = match detail.map(|detail| &detail.kind) {
+                Some(WidgetViewKind::Select { .. }) => select_access(access, widget_id, open),
+                _ => access,
+            };
             let built = add(nodes, widget_id, access, bounds);
             if control {
                 built.focusable();
             }
             designed.hold(index, built);
             let Some(detail) = detail else { continue };
+            if let WidgetViewKind::Select { options } = &detail.kind {
+                if let Some(open) = open {
+                    add_list(widget_id, &detail.name, options, open, &designed, index, nodes);
+                }
+                continue;
+            }
             for piece in pieces(&detail.kind) {
                 // A handle's axis is where its handle is: its target.
                 let handle_rect = match piece {
@@ -434,8 +452,8 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::Button => Access::new(role, detail.name.clone()).action(Action::Click),
         // One radio button per option, inside.
         WidgetViewKind::Radio { .. } | WidgetViewKind::Segmented { .. } => Access::new(role, detail.name.clone()),
-        // It says its chosen option and steps one option at a time. A
-        // tile's select does not open for a screen reader (rule 15).
+        // It says its chosen option, steps one option at a time, and opens
+        // its list ([`select_access`]).
         WidgetViewKind::Select { .. } => {
             description = None;
             Access::new(role, detail.name.clone())
@@ -500,6 +518,55 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
     match description {
         Some(description) => access.description(description),
         None => access,
+    }
+}
+
+/// A select's node, with its list open or closed: a combo box that offers
+/// Collapse or Expand, and while open controls its list, with the
+/// highlighted option as its active descendant (ui-layer.md, section 7,
+/// rules 15 and 32; the WAI-ARIA select-only combobox pattern,
+/// <https://www.w3.org/WAI/ARIA/apg/patterns/combobox/>).
+fn select_access(access: Access, id: &UiId, open: Option<&CanvasList>) -> Access {
+    let states = States {
+        expanded: Some(open.is_some()),
+        ..States::default()
+    };
+    let access = access.states(states);
+    match open {
+        Some(list) => access
+            .action(Action::Collapse)
+            .active_descendant(list_id(id).with(list.highlight as u64))
+            .controlling(list_id(id)),
+        None => access.action(Action::Expand),
+    }
+}
+
+/// Adds the open list of the select `id`, named `name`: a list box beside
+/// the select in the tile, as the pattern places it, and its options, each
+/// named by its choice. Widget `index` of the tile is the select.
+fn add_list(
+    id: &UiId,
+    name: &str,
+    options: &[String],
+    open: &CanvasList,
+    designed: &Designed<'_>,
+    index: usize,
+    nodes: &mut CustomNodes,
+) {
+    let list = list_id(id);
+    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
+    let built = add(nodes, &list, access, open.bounds);
+    built.held_in(inside(&tile_id(designed.tile.id)));
+    designed.hold(index, built);
+    for (at, option) in options.iter().enumerate() {
+        let access = Access::new(Role::ListBoxOption, option.clone())
+            .states(States {
+                selected: at == open.highlight,
+                ..States::default()
+            })
+            .position_in_set(at)
+            .action(Action::Click);
+        add(nodes, &list.clone().with(at as u64), access, open.option_bounds(at));
     }
 }
 
@@ -597,7 +664,7 @@ impl crate::App {
             camera: loom_canvas::Camera::default(),
         };
         let mut parts = CustomNodes::default();
-        canvas_nodes(snapshot, &view, None, ids, &mut parts);
+        canvas_nodes(snapshot, &view, None, None, ids, &mut parts);
         let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,

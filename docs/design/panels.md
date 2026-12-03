@@ -30,9 +30,9 @@ Every panel uses the same widget set.
 | Knob | Continuous values. Shows modulation depth as an arc (FR-MOD-04). |
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
-| Segmented control | Two to four short named choices, shown at once in one row. |
-| Radio buttons | Five named choices, shown at once. |
-| Select list | Many choices, as a menu. |
+| Segmented control | Two to four short named choices, shown at once in one row. No built-in module uses it. |
+| Radio buttons | Five named choices, shown at once. No built-in module uses them. |
+| Select list | Any named choice, as a menu. |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
 
@@ -51,7 +51,7 @@ Every panel uses the same widget set.
 
 The widgets after M1, with their bindings, modulation display, keyboard use, and the catalogue entries that need them, are specified in [Panel widgets](panel-widgets.md) (Agreed, [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md)). It adds a number, a readout, an XY scope, and a waveform.
 
-The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. Envelope, LFO, and Ladder place it above their controls. Each puts its choices in a row under the full-width shape ([Panel layout](#panel-layout), principle 2); Envelope's Mode is a segmented control. The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
+The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. Envelope, LFO, and Ladder place it above their controls. Each puts its choices in a row under the full-width shape ([Panel layout](#panel-layout), principle 2); Envelope's Mode is a select list. The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
 
 ## Bindings
 
@@ -75,11 +75,11 @@ The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an ag
 A panel reads from top to bottom as **what it does, how it behaves, what you play, what it reports**. Exact numbers stay one hover away. Every built-in panel follows these principles, and so do derived panels ([Default panels](#default-panels)).
 
 1. **Purpose first.** A result view (envelope shape, filter response, LFO wave, scope, meter) sits at the top at full panel width. *Why:* it answers "what does this module do right now" before any control is read.
-2. **Behaviour before detail.** A choice that changes what other controls mean (envelope mode, filter slope, LFO sync, compare direction) sits directly under the view, or at the top when there is no view. *Why:* the mode is the context for every knob below it.
+2. **Behaviour before detail.** A choice that changes what other controls mean (envelope mode, filter slope, LFO sync, compare direction) sits directly under the view, or at the top when there is no view, or at the left end of the row of controls it changes. *Why:* the mode is the context for every control after it.
 3. **Play row.** Continuous controls follow in one row, in the order the sound happens (Attack, Decay, Sustain, Release; Cutoff, then Resonance). Controls set less often go in a second row. *Why:* the hand finds the most-played controls in the same place on every tile.
 4. **Report next to the cause.** A light sits beside the control or port it reports on, or at the right end of the mode row. It never floats alone. *Why:* a light only helps when the eye knows where to look.
 5. **Show only what the mode uses.** A control its mode ignores is hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The tile keeps its width: a row with a hidden control closes up and is centred again, and the tile gets shorter only when whole rows empty, so ports and cables never move. The inspector still lists the hidden parameter and says which choice does not use it. *Why:* a knob that does nothing misleads a performer; a tile that changes width would move cables on stage.
-6. **Smallest widget that keeps the choice visible.** On and off is a toggle. Two to four short named choices are a [segmented control](panel-widgets.md#segmented-control): one row, every option visible, one click. More choices, or long names, are a select list. Voice merge uses a wider segmented row for its five modes, as its polyphony specification requires. Radio buttons are for lists of five that need every name visible and have the height to spare. *Why:* seeing the options matters on stage, and a segmented control shows them in one row.
+6. **The current choice, not every choice.** On and off is a toggle. Every other named choice is a [select list](panel-widgets.md#select-list), whatever the number of names: a caption, the current value, and a down mark that says there are more. Lists, numbers, and lights may share a row. Two choices are knobs: Clock's Rate, because players sweep its 24 values, and a list, its Width knob, and its light need 12 units in an 11-unit panel; and Transport's Note, because it stands beside the Beats knob, and the two are read together as the time signature. *Why:* a row of buttons shows the options that are not chosen, takes the width of all of them, and makes a tile dense (Brylie, 2026-12-03). *Cost:* picking another choice takes two clicks instead of one, and the other names are hidden until the list opens. Up and Down still change it with one key. Built-in modules and [default panels](#default-panels) use no segmented control and no radio buttons; **Show as** still offers them on a sub-patch's panel.
 7. **One alignment grid.** Captions are centred under their widget. A group's caption sits above it. Groups are one grid unit apart, and a row of controls is centred in the panel. The panel is as wide as its widest row; there are no empty quarters.
 8. **Words fit.** No built-in panel cuts a caption or port label at 100% zoom. If a word does not fit, the layout changes, never the stable ID ([Labels and hover text](#labels-and-hover-text)).
 9. **Details on demand.** Exact values, ranges, units, and descriptions are in hover text, the inspector, and help. The tile shows only what is played or watched.
@@ -88,7 +88,9 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 ### Acceptance criteria: panel layout
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
-- [x] Every built-in module with 2 to 4 short named choices on its tile uses a segmented control (test over the registry).
+- [x] Every built-in module shows each named choice on its tile as a select list or a toggle, except Clock's Rate and Transport's Note (test over the registry).
+- [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
+- [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
 - [x] The inspector marks a hidden parameter "Not used in" its current choice, and Tab skips hidden controls (tests).
 - [x] No built-in tile is more than one grid unit wider than its widest row needs (test over the registry).
@@ -139,7 +141,7 @@ In Edit mode:
 - **Snap:** positions and sizes are whole panel-grid units, the same grid as tiles. *Why:* the same rule as built-in panels; tidy without pixel-pushing (FR-PANEL-05).
 - **No overlap:** a widget dropped on another is moved to the nearest free place. Labels may sit inside frames.
 - **Align and distribute:** with two or more items selected, the pane's **Arrange** menu has Align left, right, top, bottom, centre, and middle, and Distribute horizontally and vertically.
-- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number; the widget the module itself shows is always offered, such as Voice merge's segmented control of 5. **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
+- **Widget menu:** **Show as** switches to another widget in the same group, such as knob and fader ([panel widgets](panel-widgets.md#the-baseline-set)). Named choices show as a segmented control for 2 to 4, as radio buttons for 5, and as a select list for any number; the widget the module itself shows is always offered. **Caption** sets the text under the widget for this panel only; empty means the exposed name. **Controller slot** (front panel only): Auto, or a slot from 1 to 16 for [device mappings](midi-learn.md#device-mappings-fr-midi-06). **Unexpose**.
 - **Panel size:** the panel is as large as its items need. A grip at its bottom-right corner makes it larger, never smaller than its items. The sub-patch's tile takes that size, with ports on its edges as on every tile.
 - One drag, one menu command, or one held arrow key is one undo step, in the patch history.
 
@@ -617,7 +619,7 @@ A user zooms in on Clock Divide. The knob says "Division", not `n`. They rest th
 **Agreed (2026-11-19).** The hover text of an editable knob, fader, or number adds “Enter to type a value”. Focusing it puts “Arrows change, Enter types a value, Escape leaves” in the status line. Selecting a module with Tab shows “Enter for its controls” when the module has a control to enter. Warnings and errors take precedence over these hints, and the typing hint stays hidden in MIDI learn mode.
 
 - **Names stay out of sight, except in hover text.** The hover text shows the stable name below the description, dimmed, when it differs from the label other than in letter case. So `n` shows under "Division", but `cutoff` does not repeat under "Cutoff". *Why:* names are what patch files and `loom modules` use, so a user who edits a RON file can find the port. Everywhere else, the label is the better text.
-- **Captions and radio options are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Radio buttons are 6 units wide, so no built-in choice name is cut; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
+- **Captions and radio options are cut, never wrapped.** A label that does not fit is cut with "…", and the hover text shows it in full. Radio buttons are 6 units wide, so a short choice name fits. Every built-in choice name fits its [select list](panel-widgets.md#select-list)'s box whole; a test checks this for every module. A longer name from a third-party module is cut and shows in full in the inspector. Widths are estimated per character, with narrow letters counting less. *Why:* the grid layout of tiles does not change with text length, and estimating keeps text layout out of every frame.
 - **Labels use empty space before they are cut** ([#455](https://github.com/brylie/LoomDSP/issues/455)). A port label runs inward along its row, which the panel no longer shares, and stops 4 px short of the tile's middle, at the inner edge of the port row's focus ring ([#945](https://github.com/brylie/LoomDSP/issues/945); [visual system, How a jack is drawn](visual-system.md#how-a-jack-is-drawn)). A caption may grow on both sides along its line: up to 3 units before another widget's drawn part (a knob's ring and range arc, a radio's buttons), halfway into a gap it shares with other text less 1.5 units, up to 3 units before a port label, and no further than the port markers' inset. A caption that fits is centred on its widget. One that fits only off centre moves the least it needs toward the free side, and its centre stays over its widget. A shape that reaches 1 unit or less into a line of text does not count, because the line's box is taller than its letters. Labels grow only within the tile's grid size, so tiles never change size with text. A test checks every built-in module: no port label or caption is cut, and no two pieces of text are closer than 1 unit. *Why:* "Resonance" and "Highpass" were cut on the filters although empty space sat beside them. Where no rule finds room, the panel layout changes: SVF's panel is 8 units wide with centred knobs, and MIDI Controller's Smoothing knob sits under Channel.
 
 ### Hover text
@@ -695,8 +697,8 @@ What M1 builds. The rest of this spec is M2 and M3: exposed controls and most wi
 ([#160](https://github.com/brylie/LoomDSP/issues/160).) **Implemented.** Code: `ParamSpec::choices` and `ParamSpec::check_choices` in `loom-core/src/descriptor/param.rs`, `ParamControl` in `loom-app/src/inspector.rs`. A whole-number parameter can name its values.
 
 - `ParamOptions` gets `.choices(&[...])`: one name per value, from `min` to `max` in steps of 1, so `max - min + 1` names. Names are short Title Case words or numbers with a unit ("Toggle", "Momentary", "24 dB"), at most 16 characters. The registry refuses names on a parameter that is not whole-number, a count that does not match, and an empty name, with an error that names the parameter.
-- **The inspector** shows a parameter with names as radio buttons when there are 4 or fewer, otherwise as a pick list (the [radio or select rule](panel-widgets.md#radio-buttons-or-a-select-list) with the inspector's width). It never shows the slider with a bare number. A parameter without names keeps the slider.
-- **A radio widget on a tile reads the names from the parameter.** `Widget::radio` no longer carries its own labels. *Why:* two lists for one parameter can disagree, and a panel that swaps radio buttons for a select list must show the same words ([panel-widgets](panel-widgets.md#choice-names)).
+- **The inspector** shows a parameter whose names are exactly Off and On as a [switch](visual-system.md#switches), and every other parameter with names as a list, whatever the number of names. It never shows the slider with a bare number. A parameter without names keeps the slider.
+- **A choice widget on a tile reads the names from the parameter,** and carries no labels of its own. *Why:* two lists for one parameter can disagree, and a panel and the inspector must show the same words ([panel-widgets](panel-widgets.md#choice-names)).
 - **Text for a value** (hover text of a modulated control, the UI snapshot, the status bar) is the name when there is one, otherwise the number and unit.
 - The names are stored in the descriptor, not in patches. Reword them freely (ADR-0016).
 - The tile does not need them for Button's `mode`, which stays in the inspector.
@@ -866,15 +868,13 @@ Each declared item gets one widget, by the first rule that matches:
 | Declared item | Widget |
 |---|---|
 | A parameter with a hint | The widget the hint names, or none for "inspector only" |
-| A whole-number parameter from 0 to 1, with no choice names | Toggle |
-| A whole-number parameter with choice names, 2 to 4 | Segmented control |
-| A whole-number parameter with choice names, 5 | Radio buttons |
-| A whole-number parameter with choice names, more than 5 | Select list |
+| A whole-number parameter from 0 to 1, with no choice names or with exactly Off and On | Toggle |
+| A whole-number parameter with any other choice names | Select list |
 | Any other parameter | Knob |
 | A display value | Light |
 | A data slot | Its kind's editor: curve, step grid, or waveform |
 
-- The choice between radio buttons and a select list follows [Radio buttons or a select list?](panel-widgets.md#radio-buttons-or-a-select-list). Choice names come from the parameter ([#160](https://github.com/brylie/LoomDSP/issues/160)).
+- A choice is a select list whatever the number of names, as on a built-in tile ([Which choice widget?](panel-widgets.md#which-choice-widget)). Choice names come from the parameter ([#160](https://github.com/brylie/LoomDSP/issues/160)).
 - A widget that binds more than one parameter (button, XY pad) is never derived. *Why:* the rules cannot know which two parameters belong together. A module that wants one writes its panel by hand, as the Button module does today.
 - A widget bound to an output (meter, scope, XY scope, spectrum) is never derived either. *Why:* most outputs carry signals that nobody needs to watch on the tile, so a rule would add displays almost everywhere. A display module writes its panel by hand, as the Level Meter does today.
 - A whole-number parameter without names gets a knob, as in M1. Leaning: the number widget, once it exists ([panel-widgets.md, Number](panel-widgets.md#number)).
@@ -891,7 +891,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 
 **Status:** The flow and wrap rules (the second and third bullets) are Agreed (2026-11-07) and Implemented for the derived sub-patch surface. The order of data editors and choice widgets, and everything else in Default panels, is Draft, not for implementation.
 
-- Data editors come first, each on its own row, at the full panel width. Then choice widgets (segmented controls, select lists), then the other parameter widgets in the order the parameters are declared. Then the display values, in their declared order ([Panel layout](#panel-layout)).
+- Data editors come first, each on its own row, at the full panel width. Then choice widgets (select lists and toggles), then the other parameter widgets in the order the parameters are declared. Then the display values, in their declared order ([Panel layout](#panel-layout)).
 - Widgets flow left to right on the panel grid and wrap at 12 grid units, four knobs wide. Each row is as tall as its tallest widget.
 - The panel's size is the space its widgets fill. A module with nothing to show gets an empty panel, as today.
 - Focus order is the order above, so Tab follows what the user reads.
@@ -910,7 +910,7 @@ A hint is an option on the parameter, in `ParamOptions`. It names one widget fro
 - [ ] Deriving the panel twice from one descriptor gives equal panels (test).
 - [ ] The registry refuses a hint outside its parameter's group, with a message that names the parameter (test).
 - [ ] The registry refuses a hand-written module panel that leaves out a parameter without an "inspector only" hint, with a message that names the parameter (test).
-- [ ] A test module with a 2-choice named parameter gets a segmented control, a 5-choice named parameter radio buttons, a 0 to 1 parameter without names a toggle, and a 12-choice named parameter a select list (test, once the select list exists).
+- [ ] A test module with a 2-choice named parameter gets a select list, a 12-choice named parameter a select list, a 0 to 1 parameter without names a toggle, and one named Off and On a toggle (test).
 
 ## Exposed controls in a sub-patch
 
@@ -922,7 +922,7 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 
 - **Exposing copies the parameter's spec.** When an inner parameter is exposed (FR-ENCAP-03), the sub-patch's new parameter takes its label, description, unit, mapping, and choice names. The user can give it a new name and a narrower range. The mapping and the kind of value stay. *Why:* a logarithmic cutoff must still turn like a cutoff, and a named choice must still show its names.
 - **The same widget on both sides.** The surface shows the widget the inner tile shows for that parameter: a fader inside is a fader outside. In the panel editor, the user can switch it for another widget in the same group.
-- **A parameter with no control of its own inside** gets a toggle for a whole number from 0 to 1 with no choice names, a segmented control for 2 to 4 choice names, radio buttons for 5, a select list for more, and a knob otherwise (Implemented).
+- **A parameter with no control of its own inside** gets a toggle for a whole number from 0 to 1 with no choice names or with exactly Off and On, a select list for any other choice names, and a knob otherwise (Implemented).
 - **One parameter, two controls.** Both controls are bound to the same parameter, so they move together, show the same modulation, and an edit on either is one undo step (FR-PANEL-03).
 - **A sub-patch with no designed panel** gets a panel derived from what it exposes. Each exposed item keeps the widget it has inside, and the widgets are placed by the [Default panels layout](#layout-1) rules, in the order the items were exposed. A surface too tall for a tile, which ends at 255 grid units, wraps at two, three, or more times 12 units, the least that makes it fit. Items past the end of the widest tile are not drawn; they keep their inspector rows. When the user opens the panel editor, it starts from that panel.
 - **Exposing a display.** A light, a readout, a meter, or a scope can be exposed when it has a widget on the inner tile. The inspector of a module inside a sub-patch lists them under **Displays**, after its parameters, and each row has the same Expose and Unexpose buttons as a parameter. The surface shows the same widget with the same live value. A sub-patch tile's inspector lists the displays on its surface the same way, with Unexpose for that surface and, inside another sub-patch, Expose for the one outside. *Why the same buttons:* things that act alike are exposed the same way. *Why a list:* a display takes no focus, so a player without a pointer needs a row to act on.

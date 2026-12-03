@@ -597,7 +597,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         TWO_READOUT_ROWS + 5,
         &[
             Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
-            Widget::segmented(0, TWO_READOUT_ROWS, FACE_COLUMNS, "slope"),
+            Widget::select(2, TWO_READOUT_ROWS, "slope").wide(7),
             // One unit apart, so "Resonance" fits between its neighbours.
             Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
             Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
@@ -855,7 +855,7 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
         TWO_READOUT_ROWS + 5,
         &[
             Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &CROSSOVER_FACE),
-            Widget::segmented(2, TWO_READOUT_ROWS, 6, "bands"),
+            Widget::select(2, TWO_READOUT_ROWS, "bands").wide(7),
             Widget::knob(2, TWO_READOUT_ROWS + 2, "low_split"),
             Widget::knob(6, TWO_READOUT_ROWS + 2, "high_split"),
         ],

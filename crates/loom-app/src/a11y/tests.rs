@@ -512,6 +512,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
         ("toggle", Role::Switch),
         ("button", Role::Button),
         ("radio", Role::RadioGroup),
+        ("segmented", Role::RadioGroup),
         ("select", Role::ComboBox),
         ("xy_pad", Role::Group),
         ("range", Role::Group),
@@ -546,9 +547,11 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert!(found.value().is_some_and(|option| !option.is_empty()));
                 assert!(found.supports_action(Action::Increment));
                 assert!(found.supports_action(Action::Decrement));
-                assert!(!found.supports_action(Action::Expand), "it does not open until phase 3");
+                assert!(found.supports_action(Action::Expand));
+                assert_eq!(found.is_expanded(), Some(false), "its list is closed");
+                assert!(found.children().is_empty(), "a closed list gives no options");
             }
-            "radio" => {
+            "radio" | "segmented" => {
                 let options = found.children();
                 assert!(options.len() > 1);
                 let chosen = options
@@ -2777,48 +2780,58 @@ fn an_inspector_field_takes_text_and_focus() {
     assert_eq!(ui.a11y_update().focus, field);
 }
 
-/// A row whose choices are shown at once is a set of options, one chosen,
-/// and a Click on another option chooses it.
+/// An inspector row with named choices is a select list: Expand opens it, a
+/// Click on an option chooses it, and the list closes.
 #[test]
 fn an_inspector_option_click_chooses_it() {
-    let app = app_with_every_widget();
-    let modules: Vec<u32> = app.ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
+    use crate::inspector::ids::{Kind, part, row};
+    let mut app = App::new(crate::tests::app_args());
+    let button = app.session.controller.add_module("loom.ui.button").unwrap();
+    app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    // The first module whose inspector shows a choice as options: a radio
-    // group in the runtime's tree, its options inside it.
-    let (module, options) = modules
-        .into_iter()
-        .find_map(|module| {
-            let (_, update, _) = inspector_of(&mut ui, &[module]);
-            let (_, group) = update.nodes.iter().find(|(id, node)| {
-                node.role() == Role::RadioGroup
-                    && ui
-                        .ui_id_of(*id)
-                        .is_some_and(|ui_id| ui_id.is_under(&crate::inspector::panel::inspector_id()))
-            })?;
-            let options: Vec<(NodeId, Option<accesskit::Toggled>)> = group
-                .children()
-                .iter()
-                .map(|child| (*child, node(&update, *child).toggled()))
-                .collect();
-            Some((module, options))
-        })
-        .expect("a module shows a choice as options");
-    let (_, update, _) = inspector_of(&mut ui, &[module]);
-    let chosen = options
-        .iter()
-        .filter(|(_, on)| *on == Some(accesskit::Toggled::True))
-        .count();
-    assert_eq!(chosen, 1);
-    let (target, _) = *options
-        .iter()
-        .find(|(_, on)| *on == Some(accesskit::Toggled::False))
-        .expect("another option");
-    assert_eq!(node(&update, target).role(), Role::RadioButton);
-    let ui_now = ui.now();
-    act_at(&mut ui, request(Action::Click, target, None), ui_now);
-    let (_, update, _) = inspector_of(&mut ui, &[module]);
-    assert_eq!(node(&update, target).toggled(), Some(accesskit::Toggled::True));
+    let _ = inspector_of(&mut ui, &[button.0]);
+    let select = part(&row(button.0, Kind::Param, "mode"), "value");
+    assert_eq!(ui.a11y_tree().node_by_id(&select).value(), Some("Toggle"));
+    ui.a11y_action(&select, Action::Expand);
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&select).expanded(), Some(true));
+    let list = tree.node_by_id(&select).controls()[0].clone();
+    let option = tree.node_by_id(&list).node("Momentary");
+    assert_eq!(option.role(), accesskit::Role::ListBoxOption);
+    let option = option.ui_id().expect("the option has a UI ID").clone();
+    ui.a11y_action(&option, Action::Click);
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&select).value(), Some("Momentary"));
+    assert_eq!(tree.node_by_id(&select).expanded(), Some(false));
+}
+
+/// A parameter whose names are exactly Off and On is a switch in the
+/// inspector, named by its label, and a Click turns it. Names that are only
+/// partly so, such as EQ's Off, 12, and 24, are a select list (panels.md,
+/// Choice names).
+#[test]
+fn an_off_and_on_parameter_is_a_switch_in_the_inspector() {
+    use crate::inspector::ids::{Kind, part, row};
+    let mut app = App::new(crate::tests::app_args());
+    let dynamics = app.session.controller.add_module("loom.dyn.dynamics").unwrap();
+    let eq = app.session.controller.add_module("loom.eq.eq").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = inspector_of(&mut ui, &[dynamics.0]);
+    let switch = part(&row(dynamics.0, Kind::Param, "match"), "value");
+    let before = {
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&switch);
+        assert_eq!(node.role(), accesskit::Role::Switch);
+        assert_eq!(node.name(), Some("Match"));
+        node.toggled()
+    };
+    ui.a11y_action(&switch, Action::Click);
+    let tree = ui.a11y_tree();
+    assert_ne!(tree.node_by_id(&switch).toggled(), before, "a Click turns it");
+    let _ = inspector_of(&mut ui, &[eq.0]);
+    let slope = part(&row(eq.0, Kind::Param, "low_slope"), "value");
+    assert_eq!(ui.a11y_tree().node_by_id(&slope).role(), accesskit::Role::ComboBox);
 }
 
 /// An inspector row keeps its node ID while other modules come and go, and
