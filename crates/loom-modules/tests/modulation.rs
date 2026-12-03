@@ -797,9 +797,13 @@ fn depth_zero_on_a_settled_delay_time_is_bit_identical() {
             let mut rig = Rig::new(kind, &[("time", 0.1)]);
             noise_in(&mut rig);
             rig.listen("out", "out");
+            // The line is full of noise before the turn, so the whole glide and the
+            // frame where it ends are heard.
+            let mut out = render(&mut rig.parts, 12_000, block);
+            assert!(out[11_000..].iter().any(|&sample| sample != 0.0));
             rig.parts.controller.set_param_named(rig.sink, "time", 0.05).unwrap();
-            // A turn takes 10 ms, and the noise is heard past the end of it.
-            render(&mut rig.parts, 12_000, block)
+            out.extend(render(&mut rig.parts, 12_000, block));
+            out
         };
         let reference = turned(1);
         for block in [77, 128, 512] {
