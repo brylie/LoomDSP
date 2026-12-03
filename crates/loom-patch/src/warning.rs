@@ -164,9 +164,36 @@ pub enum LoadWarning {
         /// What was put right.
         repairs: Vec<PanelRepair>,
     },
+    /// An item on the front panel that stands for nothing in the patch, so
+    /// it was left out (panels.md, Values on the front panel).
+    FrontItemDropped {
+        /// The item's name.
+        name: String,
+    },
+    /// The value behind an item on the front panel was outside the
+    /// parameter's own range, so it was moved to the nearest end.
+    ValueMoved {
+        /// The item's name.
+        name: String,
+        /// The saved value, with its unit.
+        saved: String,
+        /// The value the patch plays, with its unit.
+        loaded: String,
+        /// True when the saved value was above the range, false below it.
+        above: bool,
+    },
 }
 
 impl LoadWarning {
+    /// True for something put right that the next save writes, so the patch
+    /// has changed since the file.
+    pub fn is_repair(&self) -> bool {
+        matches!(
+            self,
+            Self::PanelRepaired { .. } | Self::FrontItemDropped { .. } | Self::ValueMoved { .. }
+        )
+    }
+
     /// How serious it is. Only unknown modules change what the patch plays.
     pub fn level(&self) -> LoadLevel {
         match self {
@@ -292,6 +319,21 @@ impl fmt::Display for LoadWarning {
                     None => write!(f, "The front panel was put right: {listed}{more}.")?,
                 }
                 Ok(())
+            }
+            Self::FrontItemDropped { name } => {
+                write!(
+                    f,
+                    "\"{name}\" on the front panel stands for nothing in the patch, so it was left out."
+                )
+            }
+            Self::ValueMoved {
+                name,
+                saved,
+                loaded,
+                above,
+            } => {
+                let side = if *above { "above" } else { "below" };
+                write!(f, "{name} was {saved}, {side} its range, set to {loaded}.")
             }
         }
     }

@@ -248,9 +248,7 @@ impl PatchSession {
             stamp,
             notes,
         } = loaded;
-        let repaired = notes
-            .iter()
-            .any(|note| matches!(note, loom_patch::LoadWarning::PanelRepaired { .. }));
+        let repaired = notes.iter().any(loom_patch::LoadWarning::is_repair);
         let mut recording_stopped = None;
         let mut start_error = None;
 

@@ -39,8 +39,10 @@ impl Hierarchy {
     /// Reads the authored levels and boundary cables shared by both loading paths.
     fn read_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
         let mut hierarchy = Self::with_ids(ids);
-        hierarchy.top_exposed = patch.exposed.clone();
-        hierarchy.top_panel = patch.panel.clone();
+        hierarchy.top = Stamped::new(Front {
+            exposed: patch.exposed.clone(),
+            panel: patch.panel.clone(),
+        });
         hierarchy.read_level(
             &patch.modules,
             &patch.cables,
@@ -50,6 +52,14 @@ impl Hierarchy {
         )?;
         hierarchy.refresh_member_entries();
         hierarchy.adopt(graph);
+        // What stands for nothing has no widget. The loader says so.
+        let stands = |e: &&Exposed| hierarchy.stands(graph, e, &BTreeSet::new());
+        let mut front = Front::clone(&hierarchy.top);
+        front.exposed = front.exposed.iter().filter(stands).cloned().collect();
+        if let Some(panel) = &mut front.panel {
+            panel.widgets.retain(|w| front.exposed.iter().any(|e| e.name == w.bind));
+        }
+        hierarchy.top = Stamped::new(front);
         hierarchy.implied = graph_cables(graph)
             .difference(&hierarchy.direct_cables(patch))
             .cloned()

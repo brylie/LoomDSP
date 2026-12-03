@@ -575,8 +575,8 @@ fn exposing_and_unexposing_a_parameter_round_trip_through_the_file() {
     let (mut controller, mut hierarchy) = load(&file);
     let voice = ModulePath::top(2);
     assert_eq!(
-        hierarchy.expose(controller.graph(), &ModulePath::root(), 2, &ItemRef::param("cutoff")),
-        Err(EXPOSE_INSIDE_ONLY.to_string())
+        hierarchy.expose(controller.graph(), &ModulePath::top(9), 2, &ItemRef::param("cutoff")),
+        Err(EXPOSE_NO_LEVEL.to_string())
     );
     assert!(
         hierarchy

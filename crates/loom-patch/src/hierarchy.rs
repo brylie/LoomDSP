@@ -279,7 +279,7 @@ impl PartialEq for SyncMark {
 
 /// The status bar text when Expose is asked at the top level, which has no
 /// surface to expose onto.
-pub const EXPOSE_INSIDE_ONLY: &str = "Expose works inside a sub-patch";
+pub const EXPOSE_NO_LEVEL: &str = "That sub-patch is gone";
 
 /// Why a display of a slot or of its part cannot be exposed.
 pub const DISPLAY_IN_SLOT: &str = "Displays inside a slot can't be exposed yet";
@@ -311,13 +311,22 @@ pub struct Hierarchy {
     /// The controller's revision at the end of the last sync, so a commit
     /// that follows with nothing structural changed skips another.
     synced_revision: SyncMark,
-    /// The `exposed` list of the top level, as the file had it: a library
-    /// file opened on its own keeps its surface for the next insert. Nothing
-    /// shows it; entries whose module is gone are dropped when it is written.
-    top_exposed: Vec<Exposed>,
-    /// The front panel: the panel of the top level.
-    top_panel: Option<DesignedPanel>,
+    /// The patch's own surface, its front panel. Entries whose module is
+    /// gone are dropped when it is written.
+    top: Stamped<Front>,
 }
+
+/// What the top level exposes, and its designed panel.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Front {
+    exposed: Vec<Exposed>,
+    panel: Option<DesignedPanel>,
+}
+
+/// Stands for the patch's own surface where a tile's id names a panel
+/// (ADR-0058). No module has this id, and no file, selection, or clipboard
+/// holds it. [`Hierarchy::surface_path`] leads from it to the top level.
+pub const FRONT_PANEL: ModuleId = ModuleId(u32::MAX);
 
 impl Default for Hierarchy {
     fn default() -> Self {
@@ -357,8 +366,7 @@ impl Hierarchy {
             copies: BTreeMap::new(),
             added: BTreeMap::new(),
             synced_revision: SyncMark(None),
-            top_exposed: Vec::new(),
-            top_panel: None,
+            top: Stamped::new(Front::default()),
         }
     }
 
@@ -489,6 +497,7 @@ impl Hierarchy {
         let mut removed = Removed::default();
         let Some(path) = self.ids.path_of(id).cloned() else {
             if graph.node(id).is_some() {
+                self.drop_exposed(&ModulePath::root(), id.0, None);
                 removed.modules.push(id);
                 removed.tiles.push(id);
             }
@@ -754,7 +763,7 @@ fn stored_range(node: &loom_core::Node, index: usize) -> Option<(f32, f32)> {
 
 /// True for a finite range with its minimum below its maximum: the only
 /// kind the flattener accepts and a control can span.
-fn is_span((min, max): (f32, f32)) -> bool {
+pub(crate) fn is_span((min, max): (f32, f32)) -> bool {
     min.is_finite() && max.is_finite() && min < max
 }
 

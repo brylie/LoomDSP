@@ -82,12 +82,11 @@ pub struct SurfaceMap {
 }
 
 impl SurfaceMap {
-    /// The map of `definition`. A designed panel lists its widgets in focus
+    /// The map of a surface. A designed panel lists its widgets in focus
     /// order ([`DesignedPanel`]); a surface that lays itself out has one for
     /// each exposed item, in the order exposed.
-    fn new(definition: &Definition) -> Self {
-        let exposed = &definition.exposed;
-        let items: Vec<Option<ItemIndex>> = match &definition.panel {
+    fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>) -> Self {
+        let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
                 let mut names = HashMap::new();
                 for (index, item) in exposed.iter().enumerate() {
@@ -128,7 +127,7 @@ impl SurfaceMap {
     }
 }
 
-/// What the surface of one sub-patch tile shows.
+/// What the surface of one sub-patch tile, or the front panel, shows.
 #[derive(Debug)]
 struct Surface {
     map: Arc<SurfaceMap>,
@@ -141,7 +140,7 @@ struct Surface {
 /// The surfaces of a whole patch, and the hierarchy they were read from.
 #[derive(Debug)]
 struct Read {
-    of: [Stamp; 3],
+    of: [Stamp; 4],
     surfaces: BTreeMap<ModuleId, Surface>,
 }
 
@@ -158,8 +157,13 @@ impl PartialEq for Surfaces {
 
 impl Hierarchy {
     /// The stamps of what a surface is read from.
-    fn surface_stamps(&self) -> [Stamp; 3] {
-        [self.ids.stamp, self.definitions.stamp, self.instances.stamp]
+    fn surface_stamps(&self) -> [Stamp; 4] {
+        [
+            self.ids.stamp,
+            self.definitions.stamp,
+            self.instances.stamp,
+            self.top.stamp,
+        ]
     }
 
     /// True when every surface is as last read.
@@ -185,32 +189,39 @@ impl Hierarchy {
             };
             let map = maps
                 .entry(&instance.key)
-                .or_insert_with(|| Arc::new(SurfaceMap::new(definition)));
-            let facts = named_facts(&kinds, path, &definition.exposed);
-            let mut shown = vec![None; facts.len()];
-            for (item, widget) in map.widgets.iter().enumerate() {
-                let panel = definition.panel.as_ref();
-                shown[item] = panel.zip(*widget).map(|(panel, widget)| &panel.widgets[widget]);
-            }
-            let surface = Surface {
-                map: Arc::clone(map),
-                kinds: facts
-                    .iter()
-                    .zip(shown)
-                    .map(|((_, facts), widget)| widget.map_or(facts.own, |w| w.shown(facts)))
-                    .collect(),
-                displays: definition
-                    .exposed
-                    .iter()
-                    .map(|exposed| self.display_behind(path, exposed, |key, item| kinds.entry(key, item)))
-                    .collect(),
-            };
-            surfaces.insert(id, surface);
+                .or_insert_with(|| Arc::new(SurfaceMap::new(&definition.exposed, definition.panel.as_ref())));
+            surfaces.insert(id, self.read_one(&kinds, path, Arc::clone(map)));
         }
+        let top = ModulePath::root();
+        let map = Arc::new(SurfaceMap::new(&self.top.exposed, self.top.panel.as_ref()));
+        surfaces.insert(FRONT_PANEL, self.read_one(&kinds, &top, map));
         self.surfaces = Surfaces(Some(Arc::new(Read {
             of: self.surface_stamps(),
             surfaces,
         })));
+    }
+
+    /// The surface of `level`, whose widgets are `map`'s.
+    fn read_one(&self, kinds: &LiveKinds<'_>, level: &ModulePath, map: Arc<SurfaceMap>) -> Surface {
+        let exposed = self.surface_items(level);
+        let facts = named_facts(kinds, level, exposed);
+        let mut shown = vec![None; facts.len()];
+        for (item, widget) in map.widgets.iter().enumerate() {
+            let panel = self.panel_at(level);
+            shown[item] = panel.zip(*widget).map(|(panel, widget)| &panel.widgets[widget]);
+        }
+        Surface {
+            map,
+            kinds: facts
+                .iter()
+                .zip(shown)
+                .map(|((_, facts), widget)| widget.map_or(facts.own, |w| w.shown(facts)))
+                .collect(),
+            displays: exposed
+                .iter()
+                .map(|exposed| self.display_behind(level, exposed, |key, item| kinds.entry(key, item)))
+                .collect(),
+        }
     }
 
     /// The surface of `instance` as last read, if it is as the hierarchy is
@@ -226,7 +237,11 @@ impl Hierarchy {
     pub fn surface_map(&self, instance: ModuleId) -> Arc<SurfaceMap> {
         match self.read_surface(instance) {
             Some(surface) => Arc::clone(&surface.map),
-            None => Arc::new(self.definition_of(instance).map(SurfaceMap::new).unwrap_or_default()),
+            None => Arc::new(
+                self.surface_path(instance)
+                    .map(|level| SurfaceMap::new(self.surface_items(level), self.panel_at(level)))
+                    .unwrap_or_default(),
+            ),
         }
     }
 
@@ -246,7 +261,10 @@ impl Hierarchy {
         let Some(exposed) = self.exposed_item(instance, item) else {
             return WidgetKind::Knob;
         };
-        let facts = self.item_facts(graph, &self.path_of(instance), exposed);
+        let Some(level) = self.surface_path(instance) else {
+            return WidgetKind::Knob;
+        };
+        let facts = self.item_facts(graph, level, exposed);
         self.panel_of(instance)
             .and_then(|panel| panel.widget(&exposed.name))
             .map_or(facts.own, |widget| widget.shown(&facts))
@@ -265,8 +283,8 @@ impl Hierarchy {
 
     /// [`Hierarchy::exposed_display`], from the definitions.
     pub(super) fn find_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
-        let path = self.ids.path_of(instance)?;
-        let exposed = self.definition_at(path)?.exposed.get(index.0)?;
+        let path = self.surface_path(instance)?;
+        let exposed = self.surface_items(path).get(index.0)?;
         self.display_behind(path, exposed, |key, item| {
             let mut entries = self.definitions.get(key)?.exposed.iter();
             entries.find(|entry| {

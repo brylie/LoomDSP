@@ -144,5 +144,6 @@ fn every_flat_example_unflattens_as_from_graph_with_does() {
 mod displays;
 mod editing;
 mod files;
+mod front;
 mod panels;
 mod surfaces;

@@ -171,7 +171,7 @@ impl Hierarchy {
             }
         } else {
             let mut displays = Vec::new();
-            for entry in self.top_exposed.iter_mut().filter(|e| e.module == lid) {
+            for entry in self.top.exposed.iter_mut().filter(|e| e.module == lid) {
                 match entry.param() {
                     Some(own) => {
                         if let Some(role_name) = state.role_param_of(own) {
@@ -185,7 +185,7 @@ impl Hierarchy {
             if !displays.is_empty() {
                 taken_off = Some(("the front panel".to_string(), displays));
             }
-            self.top_exposed.retain(|e| e.module != lid);
+            self.top.exposed.retain(|e| e.module != lid);
         }
         self.slots.insert(slot_path, state);
         Ok(MadeSlot {
@@ -260,7 +260,8 @@ impl Hierarchy {
             .collect();
         if !gone.is_empty() {
             self.drop_exposed(&level, slot_lid, Some(&gone));
-            self.top_exposed
+            self.top
+                .exposed
                 .retain(|e| !(level.is_root() && e.module == slot_lid && gone.contains(&e.item)));
         }
         if let Some(key) = self.instances.get(&level).map(|i| i.key.clone()) {
@@ -277,7 +278,7 @@ impl Hierarchy {
             }
             definition.defaults.extend(moved);
         } else {
-            for entry in self.top_exposed.iter_mut().filter(|e| e.module == slot_lid) {
+            for entry in self.top.exposed.iter_mut().filter(|e| e.module == slot_lid) {
                 entry.module = part;
                 entry.item = ItemRef::param(state.own_param(&entry.item.name));
             }
@@ -297,7 +298,8 @@ impl Hierarchy {
                 .map(|e| e.item.clone())
                 .collect(),
             None if level.is_root() => self
-                .top_exposed
+                .top
+                .exposed
                 .iter()
                 .filter(|e| e.module == lid)
                 .map(|e| e.item.clone())

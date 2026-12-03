@@ -241,7 +241,8 @@ impl Hierarchy {
             // own) goes through the new sub-patch the same way. An entry
             // the member cannot carry is dropped.
             let entries: Vec<Exposed> = self
-                .top_exposed
+                .top
+                .exposed
                 .iter()
                 .filter(|e| members.contains(&e.module))
                 .cloned()
@@ -249,17 +250,18 @@ impl Hierarchy {
             for entry in entries {
                 let carried = self.expose(graph, &instance_path, entry.module, &entry.item).ok();
                 let index = self
-                    .top_exposed
+                    .top
+                    .exposed
                     .iter()
                     .position(|e| e.module == entry.module && e.item == entry.item)
                     .expect("the entry is still there");
                 match carried {
                     Some(name) => {
-                        self.top_exposed[index].module = ilid;
-                        self.top_exposed[index].item.name = name;
+                        self.top.exposed[index].module = ilid;
+                        self.top.exposed[index].item.name = name;
                     }
                     None => {
-                        self.top_exposed.remove(index);
+                        self.top.exposed.remove(index);
                     }
                 }
             }
@@ -329,24 +331,13 @@ impl Hierarchy {
     /// kept for the file when the item is a parameter.
     pub(super) fn expose_on(&mut self, key: &str, wanted: Exposed, tile: Option<String>, stored: Stored) -> String {
         let definition = self.definitions.get_mut(key).expect("the definition exists");
-        let same = |e: &&Exposed| e.module == wanted.module && e.item == wanted.item;
-        if let Some(entry) = definition.exposed.iter().find(same) {
-            return entry.name.clone();
-        }
-        let label = wanted.name.as_str();
-        let taken = |name: &str| definition.exposed.iter().any(|e| e.name == name);
-        let name = match tile {
-            Some(tile) if taken(label) => unique_name(&format!("{tile} {label}"), taken),
-            _ => unique_name(label, taken),
-        };
-        if let Some(param) = wanted.item.as_param() {
+        let here = |e: &Exposed| e.module == wanted.module && e.item == wanted.item;
+        if let Some(param) = wanted.item.as_param()
+            && !definition.exposed.iter().any(here)
+        {
             definition.defaults.insert((wanted.module, param.to_string()), stored);
         }
-        definition.exposed.push(Exposed {
-            name: name.clone(),
-            ..wanted
-        });
-        name
+        super::exposed::add_item(&mut definition.exposed, wanted, tile)
     }
 
     /// The label a new port takes from the inner end it stands for
@@ -530,7 +521,7 @@ impl Hierarchy {
         // sub-patch now names the member itself; at the top level, the
         // patch's own surface does the same.
         if let (Some(inner), true) = (&inner, level.is_root()) {
-            for entry in self.top_exposed.iter_mut().filter(|e| e.module == ilid) {
+            for entry in self.top.exposed.iter_mut().filter(|e| e.module == ilid) {
                 let Some(through) = inner.exposed.iter().find(|e| e.is_outward(&entry.item)) else {
                     continue;
                 };
@@ -538,7 +529,7 @@ impl Hierarchy {
                 entry.item = through.item.clone();
                 entry.range = fold_ranges(entry.range.into_iter().chain(through.range));
             }
-            self.top_exposed.retain(|e| e.module != ilid);
+            self.top.exposed.retain(|e| e.module != ilid);
         }
         if let (Some(inner), Some(outer_key)) = (inner, self.instances.get(&level).map(|i| i.key.clone())) {
             let outer = self.definitions.get_mut(&outer_key).expect("the enclosing definition");
