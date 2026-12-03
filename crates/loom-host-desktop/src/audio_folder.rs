@@ -80,9 +80,9 @@ pub struct LeftBehind {
 pub enum LeftReason {
     /// It could not be opened.
     Unreadable(LoadError),
-    /// It is larger than [`MAX_COPY`].
+    /// It is larger than one copied file may be.
     TooLarge,
-    /// This save copied [`MAX_COPIES`] with it.
+    /// With it, this save would copy more than it may.
     TooMuch,
     /// It is named in text whose name cannot be changed.
     Unnamed,
