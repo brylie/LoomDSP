@@ -1,6 +1,6 @@
 use super::*;
-use crate::recovery::tests::TempDir;
 use loom_core::{EngineConfig, LoomError, TRANSPORT_MODULE, create_engine};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::sync::atomic::Ordering;
 use std::time::Duration;

@@ -10,12 +10,12 @@ use super::*;
 use crate::alerts;
 use crate::devices::fake::{self, Fake};
 use crate::preferences::DeviceChoice;
-use crate::recovery::tests::TempDir;
 use crate::settings::{Change, Message as Prefs};
 use loom_analysis::{max_step, peak};
 use loom_core::EngineConfig;
 use loom_core::safety::{CEILING, FADE_SECONDS};
 use loom_host_desktop::{OutputInfo, Tape};
+use loom_test::TempDir;
 use std::rc::Rc;
 use std::time::Duration;
 

@@ -1,12 +1,12 @@
 use crate::files::fake::{self, Asked};
 use crate::input_owner::{InputOwner, tests::open_overlay};
 use crate::matrix::Tab;
-use crate::recovery::tests::TempDir;
 use crate::session::{EngineLink, PatchSession};
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, Source, alerts, control, controls, help, live, settings};
 use loom_core::{OutputRef, OutputSafety, ProbeId};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::sync::Arc;
 use std::time::{Duration, Instant};

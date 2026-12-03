@@ -1,7 +1,7 @@
 use super::*;
-use crate::recovery::tests::TempDir;
 use loom_canvas::CanvasEvent;
 use loom_core::{InputRef, OutputRef};
+use loom_test::TempDir;
 
 /// Selects one module and finds a parameter label in its inspector.
 fn inspector_row(ui: &mut Ui, module: u32, label: &str) -> Point {
@@ -913,7 +913,7 @@ fn placeholder_label_is_editable_and_undoable() {
 /// Opening and saving placeholders preserves absent and fractional positions.
 #[test]
 fn unknown_positions_round_trip_until_moved() {
-    let dir = crate::recovery::tests::TempDir::new("unknown-positions");
+    let dir = loom_test::TempDir::new("unknown-positions");
     let path = dir.join("patch.ron");
     std::fs::write(
         &path,
@@ -961,7 +961,7 @@ fn unknown_positions_round_trip_until_moved() {
 /// Real cable drags onto and from a placeholder are refused without an undo step.
 #[test]
 fn dragging_cables_to_unknown_ports_is_refused() {
-    let dir = crate::recovery::tests::TempDir::new("unknown-drag");
+    let dir = loom_test::TempDir::new("unknown-drag");
     let path = dir.join("patch.ron");
     std::fs::write(
         &path,

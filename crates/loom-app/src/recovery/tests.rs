@@ -1,7 +1,7 @@
 use super::*;
 
 /// Every test in the crate that needs a folder makes it with this guard.
-pub(crate) use loom_test::TempDir;
+use loom_test::TempDir;
 
 fn patch(name: &str) -> Patch {
     Patch::new(name)

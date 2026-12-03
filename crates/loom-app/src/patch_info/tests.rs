@@ -2,8 +2,8 @@ use super::*;
 use crate::files::fake::{self as dialogs, Asked};
 use crate::inspector::Inspector;
 use crate::preferences::FILE_NAME;
-use crate::recovery::tests::TempDir;
 use crate::{Args, FileAction, Message as AppMessage};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::path::Path;
 

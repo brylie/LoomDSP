@@ -1,9 +1,9 @@
 use super::*;
 use crate::files::fake::{self, Asked};
-use crate::recovery::tests::TempDir;
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, FileAction, Message as AppMessage};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 
 /// A window on a new patch with unsaved changes and no file.

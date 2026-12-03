@@ -1,10 +1,10 @@
 use super::*;
 use crate::files::fake::{self, Asked};
 use crate::question::{Answer, Message as QuestionMessage};
-use crate::recovery::tests::TempDir;
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, FileAction, Message as AppMessage};
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 
 /// `count` patch files in `dir`, as `0.ron`, `1.ron`, and so on.

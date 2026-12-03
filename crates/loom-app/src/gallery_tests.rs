@@ -25,12 +25,12 @@
 //!   compared.
 
 use crate::preferences::{Preferences, ReducedMotion};
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
 use crate::{App, Args};
 use loom_canvas::FrameRecord;
 use loom_style::DARK;
 use loom_style::measure::Vision;
+use loom_test::TempDir;
 use loom_ui::paint::TextRun;
 use loom_ui::paint::testing::Painted;
 use loom_ui_core::{Color, Key, Modifiers, Point, UiId};

@@ -1,6 +1,6 @@
 use super::*;
-use crate::recovery::tests::TempDir;
 use loom_patch::PatchError;
+use loom_test::TempDir;
 
 /// Saving replaces the file by a rename, leaves no temporary file, and
 /// refuses a missing folder or a read-only target without touching it.

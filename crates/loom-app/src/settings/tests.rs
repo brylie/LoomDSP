@@ -1,10 +1,10 @@
 use super::*;
 use crate::devices::fake::{self, Event, Fake};
 use crate::preferences::FILE_NAME;
-use crate::recovery::tests::TempDir;
 use crate::{Args, Source, undo};
 use loom_core::{EngineConfig, MidiInputId, create_engine};
 use loom_host_desktop::InputError;
+use loom_test::TempDir;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
