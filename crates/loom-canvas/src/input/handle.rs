@@ -62,6 +62,9 @@ impl CanvasModel<'_> {
         let over = pointer.is_some_and(|at| bounds.contains(at));
         let screen = relative(pointer, bounds);
         state.size = bounds.size();
+        if self.hold_panel(state, bounds.size()) {
+            out.redraw();
+        }
 
         let keys_elsewhere = match event {
             Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
@@ -329,6 +332,14 @@ impl CanvasModel<'_> {
             Event::Key(KeyEvent::Released { key, .. }) => {
                 self.release_key(state, key, now, out);
             }
+            // A panel alone takes a paste and does nothing with it, so the
+            // key never goes on to the patch's canvas. Every other key is
+            // left for the window.
+            Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if self.is_panel() => {
+                if modifiers.shortcut() && matches!(key, Key::Character(c) if c.eq_ignore_ascii_case(&'v')) {
+                    out.take();
+                }
+            }
             // Paste works with the pointer anywhere in the window. Only the
             // canvas knows where the pointer is in the patch, and where the
             // view's centre is.
@@ -408,6 +419,10 @@ impl CanvasModel<'_> {
             },
             Event::Pointer(PointerEvent::Scrolled(delta)) if over => {
                 let Some(screen) = screen else { return };
+                if self.is_panel() {
+                    self.scroll_panel(state, *delta, screen, bounds.size(), now, out);
+                    return;
+                }
                 match *delta {
                     // A mouse wheel zooms.
                     ScrollDelta::Lines { y, .. } => {
@@ -451,6 +466,10 @@ impl CanvasModel<'_> {
                 self.end_edit_group(out, false);
                 let world = state.camera.to_world(screen);
                 match button {
+                    // A panel alone has no menu and no drag of the view.
+                    PointerButton::Middle | PointerButton::Right if self.is_panel() => {
+                        state.interaction = Interaction::Idle;
+                    }
                     PointerButton::Middle => {
                         state.interaction = Interaction::Panning {
                             last: screen,
@@ -506,7 +525,11 @@ impl CanvasModel<'_> {
                             let delta = snapped - *applied;
                             *applied = snapped;
                             let ids = ids.clone();
-                            self.emit(out, CanvasEvent::Move { ids, delta });
+                            // A drag on a panel alone moves nothing. It still
+                            // cancels the click it started from.
+                            if !self.is_panel() {
+                                self.emit(out, CanvasEvent::Move { ids, delta });
+                            }
                         }
                     }
                     Interaction::Resizing {
@@ -903,6 +926,10 @@ impl CanvasModel<'_> {
         }
         if !matches!(hit, Hit::Widget { .. } | Hit::Handle { .. }) {
             state.focus.clear();
+            if self.is_panel() {
+                self.press_panel(state, world, screen, now, out);
+                return;
+            }
         }
         match hit {
             Hit::Handle { module, widget, handle } => {
@@ -1225,6 +1252,10 @@ impl CanvasModel<'_> {
     }
 
     fn frame(&self, state: &mut CanvasInput, size: Size) {
+        if let Some(area) = self.scene.panel_area() {
+            self.frame_panel(state, area);
+            return;
+        }
         let Some(world) = self.scene.bounds() else {
             return;
         };

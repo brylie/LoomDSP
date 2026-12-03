@@ -46,6 +46,7 @@ mod hover_text;
 mod map;
 mod overlay;
 mod paint;
+mod panel_host;
 mod panel_input;
 mod select_popup;
 mod typed_field;
@@ -167,6 +168,9 @@ pub struct CanvasModel<'a> {
     /// True while motion is reduced: the player's choice resolved with the
     /// system's setting, by the app (module-faces.md, Reduced motion).
     pub(crate) reduced_motion: bool,
+    /// The zoom a panel scene is shown at, which only the host sets
+    /// (panels.md, The Panel pane).
+    panel_zoom: f32,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -210,6 +214,7 @@ pub struct DrawKey {
     window_drag_line: bool,
     display_scale: f32,
     reduced_motion: bool,
+    panel_zoom: f32,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -462,6 +467,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line: false,
             display_scale: 1.0,
             reduced_motion: false,
+            panel_zoom: 1.0,
         }
     }
 
@@ -506,6 +512,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line,
             display_scale,
             reduced_motion,
+            panel_zoom,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation()),
@@ -535,6 +542,7 @@ impl<'a> CanvasModel<'a> {
             window_drag_line: *window_drag_line,
             display_scale: *display_scale,
             reduced_motion: *reduced_motion,
+            panel_zoom: *panel_zoom,
         }
     }
 
@@ -856,6 +864,13 @@ impl<'a> CanvasModel<'a> {
     /// app resolves the player's choice with the system's setting.
     pub fn reduced_motion(mut self, reduced: bool) -> Self {
         self.reduced_motion = reduced;
+        self
+    }
+
+    /// The zoom to show a panel scene at ([`Scene::panel`]). It does nothing
+    /// on a patch's canvas, whose zoom is the player's.
+    pub fn panel_zoom(mut self, zoom: f32) -> Self {
+        self.panel_zoom = zoom;
         self
     }
 
@@ -1361,6 +1376,12 @@ impl CanvasInput {
         };
         let rect = tile.bounds();
         let part = widget.and_then(|widget| tile.widget_bounds(widget)).unwrap_or(rect);
+        // On a panel alone the control is what must show, never the rest.
+        let panel = model.is_panel();
+        if panel && widget.is_none() {
+            return;
+        }
+        let rect = if panel { part } else { rect };
         let view = Rect::new(Point::ORIGIN, bounds.size());
         let map = model
             .map
@@ -1369,6 +1390,7 @@ impl CanvasInput {
         if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
             self.camera = camera;
             self.animation = None;
+            model.hold_panel(self, bounds.size());
             out.emit(CanvasEvent::Camera(self.camera));
             out.redraw();
         }
@@ -1540,7 +1562,9 @@ impl CanvasInput {
     /// The pointer shape to show: the one of the gesture in progress, or
     /// else, with the pointer over the canvas, the one for what is under it.
     pub fn cursor(&self, model: &CanvasModel<'_>, pointer_over: bool) -> Cursor {
-        match self.interaction.cursor() {
+        // A press on a panel's choice drags no tile.
+        let on_panel = model.is_panel() && matches!(self.interaction, Interaction::Moving { .. });
+        match self.interaction.cursor().filter(|_| !on_panel) {
             Some(gesture) => gesture,
             None if pointer_over => model.hover_interaction(self),
             None => Cursor::default(),

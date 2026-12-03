@@ -451,7 +451,9 @@ impl CanvasModel<'_> {
         // Quantise sizes so zooming does not create a new text layout every
         // frame for every label.
         let quantise = |size: f32| (size * 2.0).round() / 2.0;
-        self.paint_header_icons(state, bounds, painter);
+        if !self.is_panel() {
+            self.paint_header_icons(state, bounds, painter);
+        }
         let title_px = quantise(TITLE_SIZE * zoom);
         let titles = zoom >= DARK.detail_zooms().title;
         let label_px = quantise(LABEL_SIZE * zoom);
@@ -487,6 +489,8 @@ impl CanvasModel<'_> {
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
             tile_text::for_each(module, self.style, |item| {
                 let (size, colour, weight) = match item.kind {
+                    // A panel alone has no header.
+                    TextKind::Title | TextKind::Badge if self.is_panel() => return,
                     TextKind::Title => (title_px, self.style.surfaces.text, Weight::Regular),
                     _ if step == Detail::HeaderAndJacks => return,
                     TextKind::Badge => (badge_px, self.style.surfaces.text_dim, text.badge_weight),

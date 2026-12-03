@@ -123,6 +123,17 @@ fn kinds(recorder: &Recorder, from: usize) -> String {
         .collect()
 }
 
+/// A panel alone paints its controls' captions, and no title and no port.
+#[test]
+fn a_panel_alone_paints_its_captions_only() {
+    let canvas = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
+    let panel = Scene::panel(canvas.modules()[0].clone());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&panel, &none);
+    let recorder = painted(&model, &still(&model, Still::default()));
+    assert_eq!(recorder.texts(), ["gain"]);
+}
+
 /// Close up, a tile paints its title, its port labels, and its control
 /// captions, with no box and no layer, each run clipped to the tile and
 /// placed by the canvas's offset in the window.

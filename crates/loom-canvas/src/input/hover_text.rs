@@ -150,7 +150,7 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
-            Some(Hit::Module(_)) => Cursor::Grab,
+            Some(Hit::Module(_)) if !self.is_panel() => Cursor::Grab,
             _ => Cursor::default(),
         }
     }

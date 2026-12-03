@@ -354,7 +354,7 @@ impl CanvasModel<'_> {
         // tile's edge is wider on screen than the token, so the white takes
         // its width and no grey shows inside it.
         let selected_edge = (p.canvas.selection.edge * px).max(p.canvas.tile.edge);
-        for id in self.selection {
+        for id in self.selection.iter().filter(|_| !self.is_panel()) {
             if let Some(module) = self.scene.module(*id) {
                 overlay.shapes.push(marks::ring(
                     module.bounds(),

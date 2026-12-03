@@ -623,6 +623,12 @@ impl CanvasModel<'_> {
                         return true;
                     }
                 }
+                if self.is_panel() {
+                    self.tab_into_panel(state, back, out);
+                    out.redraw();
+                    out.take();
+                    return true;
+                }
                 // From a followed port, Tab goes on to its tile's first stop,
                 // the face where it has one: ports, then the face, then the
                 // controls (module-faces.md, A face as a focus stop).
@@ -661,7 +667,7 @@ impl CanvasModel<'_> {
                 // must see it too.
                 self.learn.is_none()
             }
-            Key::Escape if !command && !self.selection.is_empty() && self.learn.is_none() => {
+            Key::Escape if !command && !self.selection.is_empty() && self.learn.is_none() && !self.is_panel() => {
                 self.emit(out, CanvasEvent::Select(Vec::new()));
                 true
             }
@@ -711,7 +717,7 @@ impl CanvasModel<'_> {
                     return false;
                 }
                 let Some((module, widget)) = state.focus.control() else {
-                    if self.selection.is_empty() {
+                    if self.selection.is_empty() || self.is_panel() {
                         return false;
                     }
                     let step = if modifiers.shift { 10.0 } else { 1.0 } * GRID;
@@ -809,8 +815,10 @@ impl CanvasModel<'_> {
                 } else if named == crate::shortcuts::RUN.key {
                     // Space with nothing focused is the Run shortcut. A
                     // repeat is swallowed so holding the key does not toggle
-                    // again. Enter is not that shortcut.
-                    if !repeat {
+                    // again. Enter is not that shortcut. A panel alone takes
+                    // the key and does nothing with it: on a panel, Space is
+                    // for its controls (panels.md, The Panel pane).
+                    if !repeat && !self.is_panel() {
                         self.emit(out, CanvasEvent::ToggleRun);
                     }
                     true

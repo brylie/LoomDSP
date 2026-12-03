@@ -133,8 +133,17 @@ impl CanvasInput {
             // changes the cables it points at, never the whole patch.
             cable_dim: model.style.canvas.cable_dim,
             paint: PaintList::default(),
-            background: model.style.surfaces.canvas,
-            grid: crate::gpu::GridDots::of(model.style),
+            // A panel lies on its own card's colour, with no grid.
+            background: if model.is_panel() {
+                model.style.surfaces.tile
+            } else {
+                model.style.surfaces.canvas
+            },
+            grid: if model.is_panel() {
+                crate::gpu::GridDots::none()
+            } else {
+                crate::gpu::GridDots::of(model.style)
+            },
         }
     }
 
