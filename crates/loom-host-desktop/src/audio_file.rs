@@ -47,9 +47,9 @@ pub enum LoadError {
     Empty,
     /// Shorter than one frame of a slot that holds frames.
     ShorterThanFrame(u32),
-    /// The patch holds [`MAX_SECONDS`] of audio.
+    /// The patch would hold more than [`MAX_SECONDS`] of audio.
     PatchFull,
-    /// The patch's audio takes [`MAX_BYTES`] of memory.
+    /// The patch's audio would take more than [`MAX_BYTES`] of memory.
     MemoryFull,
     /// The system gave no more memory.
     Memory,
@@ -70,19 +70,29 @@ impl LoadError {
     pub fn is_missing(self) -> bool {
         self == Self::System(io::ErrorKind::NotFound)
     }
+
+    /// True when the patch has no room for the audio now.
+    pub fn is_for_room(self) -> bool {
+        matches!(self, Self::PatchFull | Self::MemoryFull)
+    }
+
+    /// True when the file is good, and only does not fit.
+    pub fn does_not_fit(self) -> bool {
+        self.is_for_room() || self == Self::Memory
+    }
 }
 
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotWav => f.write_str("it is not a WAV file LoomDSP can read"),
+            Self::NotWav => f.write_str("it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float"),
             Self::Channels(channels) => write!(f, "it has {channels} channels; use mono or stereo"),
             Self::Rate => f.write_str("its sample rate is outside 8 to 384 kHz"),
             Self::Incomplete => f.write_str("the file is incomplete"),
             Self::Empty => f.write_str("it holds no audio"),
             Self::ShorterThanFrame(length) => write!(f, "it is shorter than one frame of {length} samples"),
-            Self::PatchFull => f.write_str("this patch already holds 30 minutes of audio"),
-            Self::MemoryFull => f.write_str("the audio in this patch already takes 1 GB of memory"),
+            Self::PatchFull => f.write_str("the patch would hold more than 30 minutes of audio"),
+            Self::MemoryFull => f.write_str("the patch would hold more than 1 GB of audio"),
             Self::Memory => f.write_str("there is not enough memory"),
             Self::NotAllowed => f.write_str("it is not a plain file"),
             Self::System(io::ErrorKind::NotFound) => f.write_str("the file is missing"),
@@ -142,6 +152,15 @@ impl Room {
         seconds: MAX_SECONDS,
         bytes: MAX_BYTES,
     };
+
+    /// True when this has more of what `error` was short of than `before` had.
+    pub fn has_more(&self, before: &Self, error: LoadError) -> bool {
+        match error {
+            LoadError::PatchFull => self.seconds > before.seconds + SECONDS_SLACK,
+            LoadError::MemoryFull => self.bytes > before.bytes,
+            _ => false,
+        }
+    }
 
     /// True when audio of this length still fits.
     pub fn fits_seconds(&self, seconds: f64) -> bool {
@@ -474,7 +493,12 @@ pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String 
     } else {
         format!(" ({error})")
     };
-    format!("Missing audio for \"{}\": {}{reason}", name::shown(module), file.file)
+    let what = if error.does_not_fit() {
+        "Audio not loaded"
+    } else {
+        "Missing audio"
+    };
+    format!("{what} for \"{}\": {}{reason}", name::shown(module), file.file)
 }
 
 /// How many places of a patch name each file and play it: what a load of the

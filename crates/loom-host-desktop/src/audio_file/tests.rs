@@ -172,7 +172,7 @@ fn a_full_patch_refuses_audio() {
     assert_eq!(with(room, 1), Err(LoadError::PatchFull));
     assert_eq!(
         LoadError::PatchFull.to_string(),
-        "this patch already holds 30 minutes of audio"
+        "the patch would hold more than 30 minutes of audio"
     );
     room = Room {
         bytes: 31_999,

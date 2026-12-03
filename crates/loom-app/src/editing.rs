@@ -1049,14 +1049,14 @@ impl App {
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.into_iter().collect();
                     if app.commit() {
-                        let status = group.done(done);
+                        let mut status = group.done(done);
                         let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
                         let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
-                        if notes.is_empty() {
-                            app.alerts.say(status);
-                        } else {
-                            app.alerts.warn(format!("{status}. {}", notes.join(" ")));
+                        if !notes.is_empty() {
+                            status.text = format!("{}. {}", status.text, notes.join(" "));
+                            status.warning = true;
                         }
+                        status.say(&mut app.alerts);
                     } else {
                         app.say_notes(&added.notes);
                     }

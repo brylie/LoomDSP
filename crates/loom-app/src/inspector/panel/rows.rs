@@ -138,9 +138,9 @@ fn rows_column(rows: impl IntoIterator<Item = Element>, key: &'static str) -> El
 }
 
 /// One audio slot (`<t>/data/<name>`): its label and what it holds, then
-/// **Load audio file** (`…/load`). While audio loads the button keeps its
-/// place in the Tab order and does nothing, and its description says what
-/// loads, as ARIA's Authoring Practices ask of a control that is busy.
+/// **Load audio file** (`…/load`). While a file the player picked loads, the
+/// button keeps its place in the Tab order, its description says what loads,
+/// and a press says that again.
 fn buffer_row(row: &BufferRow, looks: Looks) -> Element {
     let load = button(
         "load",

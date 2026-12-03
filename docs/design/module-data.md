@@ -122,12 +122,13 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 |---|---|---|
 | Length of one slot | The module's own ([panel widgets](panel-widgets.md#data-kinds)), and 256 frames for a slot with a frame length | The start is kept, and the status bar says so: `kept the first 10.0 s of 42.3 s`, `kept the first 256 frames of 300` |
 | Memory for one file as it is read | 512 MB | The start is kept, as above |
-| Audio in one patch | 30 minutes | `Could not load kick.wav: this patch already holds 30 minutes of audio` |
-| Memory for the audio of one patch | 1 GB, for the originals and what the engine plays | `Could not load kick.wav: the audio in this patch already takes 1 GB of memory` |
+| Audio in one patch | 30 minutes | `Could not load kick.wav: the patch would hold more than 30 minutes of audio` |
+| Memory for the audio of one patch | 1 GB, for the originals and what the engine plays | `Could not load kick.wav: the patch would hold more than 1 GB of audio` |
 
 - **Minutes** count each place that a file would be written for: every module at every level, and every held part. A stack's copies are one place, as they share their definition. Stereo counts once. The length is that of the original, so it does not change with the engine's rate. *Why:* what one machine can save, every machine opens whole.
 - **Memory** counts each audio once, however many places share it.
-- Loading, opening, and inserting a library item use the same limits. **Undo and redo** are refused when they would leave more than a limit, and more than there is now: `Cannot undo delete Wavetable: this patch already holds 30 minutes of audio`. Nothing changes, and the step stays. *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile. When a patch that is opened goes past one, the audio that does not fit is missing, with a message, and keeps its name.
+- Loading, opening, and inserting a library item use the same limits. **Undo and redo** are refused when they would leave more than a limit, and more than there is now: `Cannot undo delete Wavetable: the patch would hold more than 30 minutes of audio`. Nothing changes, and the step stays. *Why:* an undo mostly goes back to a patch that was within the limits. But it may not, when other audio was dropped for [memory](undo.md#memory) or a file took the room meanwhile. When a patch that is opened goes past one, the audio that does not fit is not loaded, with a message, and keeps its name: `Audio not loaded for "Wavetable": Song.audio/a-6-table.1.wav (the patch would hold more than 30 minutes of audio)`.
+- Audio that had no room is tried again once other audio leaves the patch. A second failure of the same audio is not said again.
 
 ### Other samples
 
@@ -137,17 +138,19 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 
 ## Loading audio into a slot
 
-- The inspector shows each buffer slot that is saved as a row: the label, the length, the channels, and a **Load audio file** button. A silent slot says `No audio`. A slot with a frame length says its frames: `64 frames, mono`.
+- The inspector shows each buffer slot that is saved as a row: the label, the length, the channels, and a **Load audio file** button. A slot with a frame length says its frames: `64 frames, mono`. An empty slot says `No audio`.
+- A slot whose file the patch names says what became of it: `Loading` while it is read, `Missing: a-6-table.1.wav` when it could not be, and `Not loaded: a-6-table.1.wav` when there is no room for it. *Why:* a slot whose file was only moved must not look empty, or the player loads something else over it. Its button can be pressed in all three cases.
 - The button opens a file dialog for WAV files, in the folder the last audio came from. A script cannot answer a dialog, so it gets a message and no dialog.
 - **What is read:** WAV with 1 or 2 channels, from 8 to 384 kHz, as PCM with 8, 16, 24, or 32 bits, or as 32-bit float. A file the player picks may be reached through a link. A file that a patch names may not.
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
-- Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a slot loads, its row says `Loading kick.wav` and its button keeps the focus and does nothing.
+- Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading kick.wav` again.
 - A file that its slot refuses, or that a bug in the reader stops, is tried once. The rest of the patch's audio still loads.
 - Audio that arrives during a drag waits until the drag ends. When the engine's queue is full, it waits for room.
 - Audio that arrives after its module was deleted is dropped: `kick.wav was not loaded: its module was deleted`. New, Open, and Quit stop the load.
 - The status bar says what happened: `Loading kick.wav`, then `Loaded kick.wav into Wavetable: 1.20 s, stereo`. When the audio was changed on the way in, it says how. A load that fails changes nothing, and says why: `Could not load kick.wav: it has 6 channels; use mono or stereo`.
+- **A screen reader hears these messages** without moving there (WCAG 2.2, SC 4.1.3, Status Messages). Progress and plain success are [spoken info](visual-system.md#status-messages). A load that changed the audio, and one that failed, is a warning.
 - **Stereo into a mono slot** is averaged as it is read, so a load never takes more memory than was counted for it, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
-- **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. When everything was tried, the status bar names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.wav`. A tool with no window, such as `loom render`, loads everything before it starts.
+- **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.wav`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
 - The waveform widget that draws a buffer is [#288](https://github.com/brylie/LoomDSP/issues/288).
 - Clearing a buffer is [#311](https://github.com/brylie/LoomDSP/issues/311).
 
@@ -159,7 +162,7 @@ PatchModule(id: 9, kind: "loom.seq.lanes@1", data: {
 - **A slot with a frame length is never resampled.** Its frames are shapes with no rate of their own, so its samples are the same at every engine rate.
 - **After the engine's rate changes,** sound starts first. Then the status bar says `Converting audio for 44.1 kHz`, each buffer is converted from its original, and `Converted audio for 44.1 kHz` follows. A buffer is silent until it is converted. A warning, such as that the output device was lost, stays in front of these words.
 - A conversion is no edit. Undo steps hold the same audio and use the converted one. Audio that comes back by undo or redo during or after the change is converted too.
-- Audio that goes past 1 GB at the new rate stays silent, and the status bar says so.
+- Audio that goes past 1 GB at the new rate stays silent. The status bar says `Could not convert the audio of Wavetable for 96 kHz: the patch would hold more than 1 GB of audio`, and the slot's row says `1.20 s, stereo, silent at 96 kHz`.
 
 ## Library items
 

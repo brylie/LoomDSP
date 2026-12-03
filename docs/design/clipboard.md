@@ -117,7 +117,7 @@ Duplicate does not use the system clipboard. It takes the group straight from th
 
 ### Audio
 
-The clipboard holds no audio, and duplicate copies none. A module with [audio](module-data.md) that is copied, cut, duplicated, or pasted has silent slots in the copy, and the status bar says so each time: **Copied Wavetable without its audio**, **Cut Wavetable without its audio**, **Pasted Wavetable without its audio**, **Duplicated Wavetable without its audio**. For several modules it says **without their audio**. The same holds for the modules inside a sub-patch tile, and for the parts a slot holds. Undo of a cut brings the audio back. A paste in the same app is meant to copy audio from memory ([module data](module-data.md#copies)). That is not built.
+The clipboard holds no audio, and duplicate copies none. A module with [audio](module-data.md) that is copied, cut, duplicated, or pasted has silent slots in the copy, and the status bar says so each time, as a warning, so a screen reader hears it: **Copied Wavetable without its audio**, **Cut Wavetable without its audio**, **Pasted Wavetable without its audio**, **Duplicated Wavetable without its audio**. For several modules it says **without their audio**. The same holds for the modules inside a sub-patch tile, and for the parts a slot holds. Undo of a cut brings the audio back. A paste in the same app is meant to copy audio from memory ([module data](module-data.md#copies)). That is not built.
 
 - The copied text ends in a RON comment that says audio was left out, so a paste can say it too.
 - **A paste never takes the name of an audio file.** Text that holds one, such as a whole patch file, loses it. *Why:* the file is beside another patch, or belongs to another module.

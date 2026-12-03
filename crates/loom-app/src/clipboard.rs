@@ -176,6 +176,26 @@ pub struct Group {
     without_audio: bool,
 }
 
+/// What a command did, for the status bar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    /// The words.
+    pub text: String,
+    /// Whether something was left out, so it is a warning.
+    pub warning: bool,
+}
+
+impl Done {
+    /// Puts it on the status line.
+    pub fn say(self, alerts: &mut crate::alerts::Alerts) {
+        if self.warning {
+            alerts.warn(self.text);
+        } else {
+            alerts.say(self.text);
+        }
+    }
+}
+
 /// What [`Group::add`] made.
 pub struct Added {
     /// The new tiles' ids, in the group's order.
@@ -745,13 +765,17 @@ impl Group {
     }
 
     /// What a command did with the group, for the status bar: `Copied
-    /// Filter`, or `Copied Wavetable without its audio`.
-    pub fn done(&self, done: &str) -> String {
+    /// Filter`, or, as a warning, `Copied Wavetable without its audio`.
+    pub fn done(&self, done: &str) -> Done {
         let what = self.describe();
-        match (self.without_audio, self.members.len()) {
+        let text = match (self.without_audio, self.members.len()) {
             (false, _) => format!("{done} {what}"),
             (true, 1) => format!("{done} {what} without its audio"),
             (true, _) => format!("{done} {what} without their audio"),
+        };
+        Done {
+            text,
+            warning: self.without_audio,
         }
     }
 

@@ -153,6 +153,40 @@ fn a_refused_conversion_is_tried_once() {
     assert_eq!(played_rate(&app, module), 48_000.0);
 }
 
+/// Audio that has no room at the new rate is silent: its row says so, and the
+/// message names the module. It is converted once other audio leaves, and the
+/// message does not come twice.
+#[test]
+fn audio_without_room_says_so_and_is_tried_again() {
+    let dir = TempDir::new("audio-rate-full");
+    let (mut app, first, _) = playing_app(&dir);
+    let second = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for module in [first, second] {
+        load(&mut app, module, 0, &kick(&dir));
+    }
+    // Room for the copies of one of them at 44.1 kHz, not of both.
+    app.session.audio.most.bytes = 1_500_000;
+    let jobs = at_rate(&mut app, 44_100);
+    run(&mut app, jobs);
+    let said = app.alerts.status().to_string();
+    let reason = "for 44.1 kHz: the patch would hold more than 1 GB of audio";
+    assert_eq!(said, format!("Could not convert the audio of Test Data 3 {reason}"));
+    assert_eq!(rows(&mut app, first)[0].0, "1.20 s, stereo");
+    assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo, silent at 44.1 kHz");
+    // An edit that frees no room tries nothing again, and one that does, does.
+    app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    assert!(held_work(&mut app, AppMessage::Tick).is_empty());
+    app.edit(|app| {
+        app.delete_modules(&[first.0]);
+    });
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(played_rate(&app, second), 44_100.0);
+    assert_eq!(rows(&mut app, second)[0].0, "1.20 s, stereo");
+    assert!(!app.alerts.status().contains("Could not"), "{}", app.alerts.status());
+}
+
 /// A click of one sample at a high rate survives a lower one.
 #[test]
 fn a_one_sample_click_is_converted() {

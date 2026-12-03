@@ -7,6 +7,7 @@
 //! modules it was given. The copy or cut waiting is kept on the session:
 //! New and Open replace it, so a late answer never reaches another patch.
 
+use crate::clipboard::Done;
 use crate::{App, Message};
 use loom_patch::ModulePath;
 use loom_ui::ClipboardWritten;
@@ -45,7 +46,7 @@ pub(crate) struct PendingWrite {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Then {
     /// Says what was copied, such as "Copied Filter".
-    Say(String),
+    Say(Done),
     /// Deletes the tiles that were copied, as the one undo step `step`
     /// names, if the patch is as it was when the cut was asked for, then
     /// says `said`.
@@ -59,7 +60,7 @@ pub(crate) enum Then {
         /// The undo step's name, such as "cut Filter".
         step: String,
         /// The status line's text, such as "Cut Filter".
-        said: String,
+        said: Done,
     },
 }
 
@@ -112,7 +113,7 @@ impl App {
         }
         let Some(pending) = pending else { return };
         match pending.then {
-            Then::Say(said) => self.alerts.say(said),
+            Then::Say(said) => said.say(&mut self.alerts),
             Then::Cut {
                 ids,
                 revision,
@@ -130,7 +131,7 @@ impl App {
                 self.session.step_name = Some(step);
                 self.edit(|app| {
                     if app.delete_modules(&ids) {
-                        app.alerts.say(said);
+                        said.say(&mut app.alerts);
                     }
                 });
             }

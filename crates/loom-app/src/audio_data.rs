@@ -52,9 +52,16 @@ enum Job {
         source: Weak<Samples>,
         limits: BufferSpec,
         rate: f32,
+        /// The room in the patch when it began.
+        room: Room,
     },
     /// A file the patch names.
-    Named { file: Arc<AudioFile>, limits: BufferSpec },
+    Named {
+        file: Arc<AudioFile>,
+        limits: BufferSpec,
+        /// The room in the patch when it began.
+        room: Room,
+    },
     /// A file the player picked.
     Chosen(Chosen),
 }
@@ -92,6 +99,28 @@ impl Chosen {
     }
 }
 
+/// Why audio of the patch is silent, and the room there was when it was last
+/// tried. Audio that had no room is tried again once there is more.
+#[derive(Debug, Clone, Copy)]
+struct Failure {
+    error: LoadError,
+    room: Room,
+}
+
+impl Failure {
+    /// True while trying again would fail again.
+    fn holds(&self, room: &Room) -> bool {
+        !room.has_more(&self.room, self.error)
+    }
+}
+
+/// Most notes the status line shows at once.
+const MOST_NOTES: usize = 3;
+/// The status line while a patch that was opened loads its audio.
+const LOADING: &str = "Loading audio";
+/// The status line once it has.
+const LOADED: &str = "Audio loaded";
+
 /// The audio work of one open patch.
 #[derive(Debug, Default)]
 pub(crate) struct Audio {
@@ -108,12 +137,15 @@ pub(crate) struct Audio {
     /// The engine's count of drained commands when its queue had no room for
     /// [`Self::arrived`]. It goes again once that moved.
     pub(crate) queue_full_at: Option<u64>,
-    /// Files that could not be loaded. They are tried again once the patch
-    /// stopped naming them in between.
-    failed: HashMap<Arc<AudioFile>, Vec<BufferSpec>>,
+    /// Files that could not be loaded, for each kind of slot. They are tried
+    /// again once the patch stopped naming them in between.
+    failed: HashMap<Arc<AudioFile>, Vec<(BufferSpec, Failure)>>,
     /// Audio that could not be converted, with the rate. Holding the weak
     /// handle keeps its identity from being given to other audio.
-    unconverted: Vec<(Weak<Samples>, u32)>,
+    unconverted: Vec<(Weak<Samples>, u32, Failure)>,
+    /// Whether the patch was just opened, and that its audio loads was not
+    /// said yet.
+    opening: bool,
     /// What to say once everything the patch names was tried.
     notes: Vec<String>,
     /// The state of the patch when the last look found nothing to do.
@@ -124,6 +156,9 @@ pub(crate) struct Audio {
     /// How much audio the patch may hold. Always all of it, but tests make it
     /// small, so they need not fill half an hour.
     most: Room,
+    /// How many bytes of audio only the undo history may hold. Always
+    /// [`undo::AUDIO_LIMIT`], but tests make it small.
+    undo_limit: usize,
 }
 
 impl Audio {
@@ -131,6 +166,8 @@ impl Audio {
     pub(crate) fn new(store: AudioStore) -> Self {
         let mut audio = Self::default();
         audio.store = store;
+        audio.opening = true;
+        audio.undo_limit = undo::AUDIO_LIMIT;
         audio
     }
 
@@ -166,21 +203,63 @@ impl Audio {
         running.chain(&self.chosen).find(|chosen| chosen.is_for(module, index))
     }
 
-    /// True when `file` could not be loaded for a slot with these limits.
-    fn has_failed(&self, file: &Arc<AudioFile>, limits: &BufferSpec) -> bool {
-        self.failed.get(file).is_some_and(|failed| failed.contains(limits))
+    /// Why `file` could not be loaded for a slot with these limits.
+    fn failure(&self, file: &AudioFile, limits: &BufferSpec) -> Option<Failure> {
+        let failed = self.failed.get(file)?;
+        failed.iter().find(|(l, _)| l == limits).map(|&(_, failure)| failure)
+    }
+
+    /// Forgets that `file` could not be loaded. False when it was not so.
+    fn forget(&mut self, file: &AudioFile, limits: &BufferSpec) -> bool {
+        let Some(failed) = self.failed.get_mut(file) else {
+            return false;
+        };
+        let before = failed.len();
+        failed.retain(|(l, _)| l != limits);
+        failed.len() < before
+    }
+
+    /// Why audio could not be converted for `rate`.
+    fn conversion_failure(&self, source: &Arc<Samples>, rate: f32) -> Option<Failure> {
+        let mut tried = self.unconverted.iter();
+        tried
+            .find(|(audio, at, _)| audio.as_ptr() == Arc::as_ptr(source) && *at == rate.to_bits())
+            .map(|&(.., failure)| failure)
     }
 
     /// What an inspector row says of the slot `index` of `module`, and
-    /// whether it is loading.
-    pub(crate) fn row(&self, module: ModuleId, index: usize, data: &SlotData, limits: &BufferSpec) -> (String, bool) {
+    /// whether it is loading. The engine plays at `rate`.
+    pub(crate) fn row(
+        &self,
+        module: ModuleId,
+        index: usize,
+        data: &SlotData,
+        limits: &BufferSpec,
+        rate: f32,
+    ) -> (String, bool) {
         if let Some(chosen) = self.chosen_for(module, index) {
             return (format!("Loading {}", chosen.name()), true);
         }
         match data {
-            SlotData::Buffer(buffer) => (describe(buffer, limits), false),
-            SlotData::File(file) if !self.has_failed(file, limits) => ("Loading".to_string(), false),
-            SlotData::File(_) | SlotData::Empty => ("No audio".to_string(), false),
+            SlotData::Buffer(buffer) => {
+                let silent = !buffer.plays_at(limits, rate) && self.conversion_failure(buffer.source(), rate).is_some();
+                let silent = if silent {
+                    format!(", silent at {}", rate_text(rate))
+                } else {
+                    String::new()
+                };
+                (format!("{}{silent}", describe(buffer, limits)), false)
+            }
+            SlotData::File(file) => {
+                let name = file.file.rsplit('/').next().unwrap_or_default();
+                let text = match self.failure(file, limits) {
+                    Some(failure) if failure.error.does_not_fit() => format!("Not loaded: {name}"),
+                    Some(_) => format!("Missing: {name}"),
+                    None => "Loading".to_string(),
+                };
+                (text, false)
+            }
+            SlotData::Empty => ("No audio".to_string(), false),
         }
     }
 }
@@ -221,6 +300,16 @@ fn converting(rate: f32) -> String {
     format!("Converting audio for {}", rate_text(rate))
 }
 
+/// The notes as one text: the first few, and how many more there are.
+fn join_notes(notes: &[String]) -> String {
+    let shown = notes.len().min(MOST_NOTES);
+    let mut text = notes[..shown].join("; ");
+    if notes.len() > shown {
+        text.push_str(&format!("; and {} more", notes.len() - shown));
+    }
+    text
+}
+
 /// The slots of `graph` that match `wanted`.
 fn slots_where<'a>(
     graph: &'a loom_core::Graph,
@@ -254,11 +343,15 @@ impl App {
         }
     }
 
-    /// **Load audio file**: asks which, unless the slot is loading already.
+    /// **Load audio file**: asks which. A slot that is loading says so again.
     fn choose_audio(&mut self, module: ModuleId, index: usize) {
         let node = self.session.controller.graph().node(module);
         let has_slot = node.is_some_and(|node| index < node.descriptor.data.len());
-        if !has_slot || self.session.audio.chosen_for(module, index).is_some() {
+        if !has_slot {
+            return;
+        }
+        if let Some(chosen) = self.session.audio.chosen_for(module, index) {
+            self.alerts.announce(format!("Loading {}", chosen.name()));
             return;
         }
         if !self.control.is_empty() {
@@ -286,7 +379,7 @@ impl App {
         match self.session.controller.graph().node(module) {
             Some(node) if index < node.descriptor.data.len() => {
                 let chosen = chosen(node.descriptor);
-                self.alerts.say(format!("Loading {}", chosen.name()));
+                self.alerts.announce(format!("Loading {}", chosen.name()));
                 self.session.audio.chosen.push(chosen);
             }
             _ => self.say_module_gone(&path),
@@ -314,7 +407,7 @@ impl App {
             return;
         }
         self.next_audio();
-        self.limit_undo_audio(undo::AUDIO_LIMIT);
+        self.limit_undo_audio(self.session.audio.undo_limit);
     }
 
     /// Puts in the audio that arrived, and starts the next job.
@@ -372,19 +465,7 @@ impl App {
         let file_of = |buffer: &Buffer| store.file_of(buffer);
         let texts = self.session.edits.history.limit_audio(&live, limit, &file_of);
         if !texts.is_empty() {
-            self.warn_after(&texts.join(". "));
-        }
-    }
-
-    /// Warns of `text` after what the status line says now. An error that
-    /// stays on screen is not changed.
-    fn warn_after(&mut self, text: &str) {
-        let before = self.alerts.status();
-        if before.is_empty() || self.alerts.status_is_kept() {
-            self.alerts.warn(text.to_string());
-        } else {
-            let dot = if before.ends_with('.') { "" } else { "." };
-            self.alerts.append_warning(&format!("{dot} {text}"));
+            self.alerts.warn_after(&texts.join(". "));
         }
     }
 
@@ -396,23 +477,9 @@ impl App {
             return;
         }
         if self.alerts.severity() == crate::alerts::Severity::Warning {
-            self.warn_after(&text);
+            self.alerts.announce_after(&text);
         } else {
-            self.alerts.say(text);
-        }
-    }
-
-    /// Says that the audio was converted, if that it is being converted is
-    /// what the status line says.
-    fn say_converted(&mut self, rate: f32) {
-        let done = format!("Converted audio for {}", rate_text(rate));
-        match self.alerts.status().strip_suffix(&converting(rate)) {
-            None => {}
-            Some("") => self.alerts.say(done),
-            Some(warning) => {
-                let text = format!("{warning}{done}");
-                self.alerts.warn(text);
-            }
+            self.alerts.announce(text);
         }
     }
 
@@ -442,8 +509,16 @@ impl App {
         let before = self.command_drains();
         let done = match (&arrived.job, &arrived.result) {
             (_, Err(LoadError::Stopped)) => Ok(()),
-            (Job::Convert { source, limits, rate }, result) => self.converted(source, limits, *rate, result),
-            (Job::Named { file, limits }, result) => self.named_arrived(file, limits, result),
+            (
+                Job::Convert {
+                    source,
+                    limits,
+                    rate,
+                    room,
+                },
+                result,
+            ) => self.converted(source, limits, *rate, *room, result),
+            (Job::Named { file, limits, room }, result) => self.named_arrived(file, limits, *room, result),
             (Job::Chosen(chosen), result) => self.chosen_arrived(chosen, result),
         };
         match done {
@@ -463,22 +538,30 @@ impl App {
         source: &Weak<Samples>,
         limits: &BufferSpec,
         rate: f32,
+        room: Room,
         result: &Result<Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         if rate != self.session.controller.config().sample_rate {
             // The engine's rate changed again meanwhile.
             return Ok(());
         }
+        let graph = self.session.controller.graph();
+        let waiting: Vec<_> = slots_where(graph, |data, slot| {
+            slot == limits
+                && data
+                    .buffer()
+                    .is_some_and(|b| Arc::as_ptr(b.source()) == source.as_ptr() && !b.plays_at(slot, rate))
+        })
+        .collect();
+        let Some(&(module, _)) = waiting.first() else {
+            return Ok(());
+        };
+        let tried =
+            |(audio, at, _): &(Weak<Samples>, u32, Failure)| audio.as_ptr() == source.as_ptr() && *at == rate.to_bits();
         let error: LoadError = match result {
             Ok(loaded) => {
-                let graph = self.session.controller.graph();
-                let waiting = slots_where(graph, |data, slot| {
-                    slot == limits
-                        && data
-                            .buffer()
-                            .is_some_and(|b| Arc::as_ptr(b.source()) == source.as_ptr() && !b.plays_at(slot, rate))
-                });
                 let changes = waiting
+                    .into_iter()
                     .map(|(id, index)| {
                         let held = graph.node(id).and_then(|n| n.data(index)).and_then(SlotData::buffer);
                         let slices = held.map(|b| b.source_slices().to_vec()).unwrap_or_default();
@@ -487,17 +570,30 @@ impl App {
                     })
                     .collect();
                 match self.session.controller.set_data_all(changes) {
-                    Ok(()) => return Ok(()),
+                    Ok(()) => {
+                        self.session.audio.unconverted.retain(|entry| !tried(entry));
+                        return Ok(());
+                    }
                     Err(LoomError::QueueFull) => return Err(LoomError::QueueFull),
                     Err(error) => error.into(),
                 }
             }
             Err(error) => *error,
         };
-        let tried = &mut self.session.audio.unconverted;
-        tried.push((Weak::clone(source), rate.to_bits()));
-        self.alerts
-            .warn(format!("Could not convert audio for {}: {error}", rate_text(rate)));
+        let module = self.module_name(module);
+        let failure = Failure { error, room };
+        let audio = &mut self.session.audio;
+        // One that failed before was said then.
+        if let Some(at) = audio.unconverted.iter().position(tried) {
+            audio.unconverted[at].2 = failure;
+        } else {
+            let text = format!(
+                "Could not convert the audio of {module} for {}: {error}",
+                rate_text(rate)
+            );
+            audio.notes.push(text);
+            audio.unconverted.push((Weak::clone(source), rate.to_bits(), failure));
+        }
         Ok(())
     }
 
@@ -507,6 +603,7 @@ impl App {
         &mut self,
         file: &Arc<AudioFile>,
         limits: &BufferSpec,
+        room: Room,
         result: &Result<Loaded, LoadError>,
     ) -> Result<(), LoomError> {
         let graph = self.session.controller.graph();
@@ -533,6 +630,7 @@ impl App {
         match loaded {
             Ok(loaded) => {
                 let audio = &mut self.session.audio;
+                audio.forget(file, limits);
                 audio.store.loaded(&loaded.buffer, &loaded.path, loaded.stamp);
                 for text in loaded.changes.texts() {
                     audio.notes.push(format!("{}: {text}", file.file));
@@ -543,9 +641,18 @@ impl App {
             }
             Err(error) => {
                 let module = self.module_name(module);
+                let now = Usage::of(was).room(self.session.audio.most);
+                let room = Room {
+                    seconds: room.seconds.min(now.seconds),
+                    bytes: room.bytes.min(now.bytes),
+                };
                 let audio = &mut self.session.audio;
-                audio.notes.push(audio_file::missing_text(&module, file, error));
-                audio.failed.entry(Arc::clone(file)).or_default().push(*limits);
+                // One that failed before was said then.
+                if !audio.forget(file, limits) {
+                    audio.notes.push(audio_file::missing_text(&module, file, error));
+                }
+                let failed = audio.failed.entry(Arc::clone(file)).or_default();
+                failed.push((*limits, Failure { error, room }));
             }
         }
         // The patch did not change, but there may be more to load.
@@ -587,9 +694,15 @@ impl App {
         if loaded.changes.kept.is_none() {
             parts.push(describe(&loaded.buffer, limits));
         }
-        parts.extend(loaded.changes.texts());
-        self.alerts
-            .say(format!("Loaded {file} into {module}: {}", parts.join(", ")));
+        let changed = loaded.changes.texts();
+        let is_changed = !changed.is_empty();
+        parts.extend(changed);
+        let text = format!("Loaded {file} into {module}: {}", parts.join(", "));
+        if is_changed {
+            self.alerts.warn(text);
+        } else {
+            self.alerts.announce(text);
+        }
         Ok(())
     }
 
@@ -638,10 +751,16 @@ impl App {
     /// audio was converted.
     fn audio_is_in(&mut self) {
         let rate = self.session.controller.config().sample_rate;
-        self.say_converted(rate);
-        let notes = std::mem::take(&mut self.session.audio.notes);
+        let audio = &mut self.session.audio;
+        audio.opening = false;
+        let notes = std::mem::take(&mut audio.notes);
+        let converted = format!("Converted audio for {}", rate_text(rate));
+        for (progress, done) in [(converting(rate), converted.as_str()), (LOADING.to_string(), LOADED)] {
+            let done = if notes.is_empty() { done } else { "" };
+            self.alerts.replace_end(&progress, done);
+        }
         if !notes.is_empty() {
-            self.alerts.warn(notes.join("; "));
+            self.alerts.warn_after(&join_notes(&notes));
         }
     }
 
@@ -650,14 +769,17 @@ impl App {
         let rate = self.session.controller.config().sample_rate;
         let graph = self.session.controller.graph();
         let waiting = self.session.controller.audio_to_convert();
-        let tried = &self.session.audio.unconverted;
+        if waiting.is_empty() {
+            return false;
+        }
+        let mut usage = Usage::of(self.current_patch());
+        let room = usage.room(self.session.audio.most);
+        let audio = &self.session.audio;
         let next = waiting.into_iter().find_map(|(id, index, limits)| {
             let buffer = graph.node(id)?.data(index)?.buffer()?;
-            let source = Arc::as_ptr(buffer.source());
-            let failed = tried
-                .iter()
-                .any(|(audio, at)| audio.as_ptr() == source && *at == rate.to_bits());
-            (!failed).then(|| (Arc::clone(buffer), limits))
+            let failure = audio.conversion_failure(buffer.source(), rate);
+            let blocked = failure.is_some_and(|failure| failure.holds(&room));
+            (!blocked).then(|| (Arc::clone(buffer), limits))
         });
         let Some((buffer, limits)) = next else {
             return false;
@@ -667,11 +789,11 @@ impl App {
             source: Arc::downgrade(&source),
             limits,
             rate,
+            room,
         };
         self.say_converting(rate);
         let frames = source.frames() as f64 * f64::from(rate) / f64::from(source.sample_rate());
         let needed = source.bytes() + (frames as usize).saturating_mul(source.channels() * size_of::<f32>());
-        let mut usage = Usage::of(self.current_patch());
         usage.audio.remove(&buffer.source_id());
         let fits = needed <= usage.room(self.session.audio.most).bytes;
         self.start_job(job, move |stop| {
@@ -699,23 +821,32 @@ impl App {
         let audio = &mut self.session.audio;
         audio.failed.retain(|file, failed| {
             let named = named.get(file);
-            failed.retain(|limits| named.is_some_and(|named| named.contains(limits)));
+            failed.retain(|(limits, _)| named.is_some_and(|named| named.contains(limits)));
             !failed.is_empty()
         });
-        let next = pending
-            .iter()
-            .find(|next| !audio.has_failed(&next.file, &next.limits))
-            .cloned();
+        if pending.is_empty() {
+            return false;
+        }
+        let patch = self.current_patch();
+        let places = Places::of(patch.clone());
+        let room = Usage::of(patch).room(self.session.audio.most);
+        let audio = &mut self.session.audio;
+        let next = pending.into_iter().find(|next| {
+            let failure = audio.failure(&next.file, &next.limits);
+            !failure.is_some_and(|failure| failure.holds(&room))
+        });
         let Some(next) = next else {
             return false;
         };
+        if std::mem::take(&mut audio.opening) {
+            self.alerts.announce_after(LOADING);
+        }
         let job = Job::Named {
             file: Arc::clone(&next.file),
             limits: next.limits,
+            room,
         };
-        let patch = self.current_patch();
-        let slots = Places::of(patch.clone()).naming(&next.file);
-        let room = Usage::of(patch).room(self.session.audio.most);
+        let slots = places.naming(&next.file);
         let rate = self.session.controller.config().sample_rate;
         self.start_job(job, move |stop| {
             let load = Load {

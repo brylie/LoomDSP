@@ -1,4 +1,5 @@
 mod clipboard;
+mod messages;
 mod rate;
 mod undo;
 
@@ -110,7 +111,10 @@ fn rows(app: &mut App, module: ModuleId) -> Vec<(String, bool)> {
         .filter(|(_, spec)| spec.saved)
         .map(|(index, spec)| {
             let DataKind::Buffer(limits) = &spec.kind;
-            app.session.audio.row(module, index, node.data(index).unwrap(), limits)
+            let rate = app.session.controller.config().sample_rate;
+            app.session
+                .audio
+                .row(module, index, node.data(index).unwrap(), limits, rate)
         })
         .collect()
 }
@@ -175,7 +179,7 @@ fn a_load_that_fails_changes_nothing() {
     load(&mut app, module, 0, &text);
     assert_eq!(
         app.alerts.status(),
-        "Could not load notes.wav: it is not a WAV file LoomDSP can read"
+        "Could not load notes.wav: it is not a WAV file LoomDSP can read; use WAV, 8 to 32-bit, or 32-bit float"
     );
     let short = dir.join("short.wav");
     write_wav(&short, 1, 48_000, 3, 0.5);
@@ -288,6 +292,20 @@ fn the_dialog_starts_in_the_last_audio_folder() {
     assert_eq!(fake::asked(), [fake::Asked::Open(Some(dir.to_path_buf()))]);
 }
 
+/// The status a screen reader hears now, with what keys its node: a new key is
+/// spoken even when the words are the same.
+fn spoken(ui: &mut Ui) -> Option<(String, u64)> {
+    ui.redraw();
+    let number = ui.app().alerts.spoken();
+    let mut id = crate::stats_bar::stats_id().with("status");
+    if let Some(number) = number {
+        id = id.with("reading").with(number.to_string());
+    }
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    (node.role() == accesskit::Role::Status).then(|| (node.value().unwrap().to_string(), number.unwrap_or_default()))
+}
+
 /// What a screen reader hears of the slot `slot`'s row.
 fn held_words(ui: &mut Ui, panel: &loom_ui_core::UiId, slot: &'static str) -> String {
     let row = panel.clone().with("data").with(slot).with("holds");
@@ -345,6 +363,7 @@ fn the_inspector_row_loads_audio() {
                 max_seconds: 1.0,
                 frame_length: None,
             },
+            room: Room::ALL,
         },
         result: Err(LoadError::Stopped),
     }));
@@ -357,6 +376,14 @@ fn the_inspector_row_loads_audio() {
     fake::asked();
     ui.a11y_action(&button, accesskit::Action::Click);
     assert_eq!(fake::asked(), []);
+    ui.redraw();
+    let first = spoken(&mut ui).expect("a press says what loads");
+    assert_eq!(first.0, "Loading snare.wav");
+    ui.a11y_action(&button, accesskit::Action::Click);
+    ui.redraw();
+    let second = spoken(&mut ui).unwrap();
+    assert_eq!(second.0, "Loading snare.wav");
+    assert_ne!(first.1, second.1, "a second press is spoken too");
 }
 
 /// Opening a patch loads its audio off the UI thread. That is no edit: the
@@ -434,11 +461,10 @@ fn a_missing_file_is_said_and_its_name_is_kept() {
     let mut app = app();
     app.replace(Source::File(&path));
     let _ = app.send(AppMessage::Tick);
-    assert_eq!(
-        app.alerts.status(),
-        "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.wav"
-    );
-    assert_eq!(rows(&mut app, ModuleId(6))[0], ("No audio".to_string(), false));
+    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.wav";
+    assert!(app.alerts.status().ends_with(missing), "{}", app.alerts.status());
+    let row = ("Missing: a-6-audio.1.wav".to_string(), false);
+    assert_eq!(rows(&mut app, ModuleId(6))[0], row);
     assert!(app.save());
     assert_eq!(app.alerts.status(), format!("saved {}", path.display()));
     std::fs::rename(&aside, &file).unwrap();
@@ -678,7 +704,7 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     }
     assert_eq!(
         app.alerts.status(),
-        "Could not load kick.wav: this patch already holds 30 minutes of audio"
+        "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
     );
     assert!(app.write_to(path.clone()), "{}", app.alerts.status());
     let frames = |app: &App| -> Vec<Option<usize>> {
@@ -690,25 +716,34 @@ fn a_patch_saved_at_its_limit_opens_whole() {
     opened.session.audio.most = most;
     let _ = opened.send(AppMessage::Tick);
     assert_eq!(frames(&opened), [Some(57_600), Some(57_600), None]);
-    assert!(
-        !opened.alerts.status().contains("Missing"),
-        "{}",
-        opened.alerts.status()
-    );
-    // With less room, what does not fit is missing and keeps its name.
+    let warned = opened.alerts.severity() == crate::alerts::Severity::Warning;
+    assert!(!warned, "{}", opened.alerts.status());
+    // With less room, what does not fit is not loaded and keeps its name.
     let mut opened = self::app();
     opened.replace(Source::File(&path));
     opened.session.audio.most.seconds = 2.3;
     let _ = opened.send(AppMessage::Tick);
     assert_eq!(frames(&opened), [Some(57_600), None, None]);
+    let full = "(the patch would hold more than 30 minutes of audio)";
+    let status = opened.alerts.status().to_string();
     assert!(
-        opened.alerts.status().contains("Missing audio"),
-        "{}",
-        opened.alerts.status()
+        status.contains("Audio not loaded for ") && status.ends_with(full),
+        "{status}"
     );
+    let row = rows(&mut opened, modules[1])[0].0.clone();
+    assert!(row.starts_with("Not loaded: a-"), "{row}");
     assert!(opened.save());
     let text = std::fs::read_to_string(&path).unwrap();
     assert_eq!(text.matches("Full.audio/").count(), 2, "{text}");
+    // An edit that frees no room tries nothing again. One that does loads it.
+    opened.session.controller.add_module("test.data").unwrap();
+    opened.commit();
+    assert!(held_work(&mut opened, AppMessage::Tick).is_empty());
+    opened.edit(|app| {
+        app.delete_modules(&[modules[0].0]);
+    });
+    let _ = opened.send(AppMessage::Tick);
+    assert_eq!(frames(&opened), [None, Some(57_600), None]);
 }
 
 /// A patch at `name` in `dir`, whose module 6 has 1.2 s of audio.

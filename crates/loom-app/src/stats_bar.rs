@@ -248,11 +248,11 @@ fn field(field: &Field, key: &str) -> Element {
                 .hover_text(hover),
         );
     }
-    // A face's reading is a status of its own, keyed by its number under
-    // `reading`, so each press of S is a new node a screen reader speaks,
-    // even with the same words (module-faces.md, Reading a face's whole
-    // state).
-    if let Some(number) = field.reading.filter(|_| !field.shown.is_empty()) {
+    // A face's reading, and info that is spoken, are a status of their own,
+    // keyed by a number under `reading`, so each one is a new node a screen
+    // reader speaks, even with the same words (module-faces.md, Reading a
+    // face's whole state; visual-system.md, Status messages).
+    if let Some(number) = field.spoken.filter(|_| !field.shown.is_empty()) {
         let words = Element::row(parts)
             .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)

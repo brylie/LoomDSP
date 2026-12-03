@@ -1,0 +1,107 @@
+//! What the player reads and hears about audio (module-data.md, Loading audio
+//! into a slot).
+
+use super::*;
+use crate::alerts::Severity;
+
+/// A missing file is said after what the patch lost when it loaded, so neither
+/// hides the other.
+#[test]
+fn a_missing_file_does_not_hide_a_load_warning() {
+    let dir = TempDir::new("audio-warnings");
+    let path = saved_song(&dir, "Song.ron");
+    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.wav")).unwrap();
+    let text = std::fs::read_to_string(&path).unwrap();
+    let refused = "modules: [PatchModule(id: 9, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"../x.wav\")}),";
+    std::fs::write(&path, text.replacen("modules: [", refused, 1)).unwrap();
+    let mut app = app();
+    assert!(app.open_path(&path), "{}", app.alerts.status());
+    let _ = app.send(AppMessage::Tick);
+    let status = app.alerts.status().to_string();
+    assert!(status.contains("Saving the patch loses it"), "{status}");
+    assert!(
+        status.ends_with("Missing audio for \"Test Data 6\": Song.audio/a-6-audio.1.wav"),
+        "{status}"
+    );
+    assert_eq!(app.alerts.severity(), Severity::Warning);
+}
+
+/// Many notes show the first three, and how many more there are.
+#[test]
+fn many_notes_stay_short() {
+    let notes: Vec<String> = ["a", "b", "c", "d", "e"].map(String::from).to_vec();
+    assert_eq!(join_notes(&notes[..1]), "a");
+    assert_eq!(join_notes(&notes[..3]), "a; b; c");
+    assert_eq!(join_notes(&notes), "a; b; c; and 2 more");
+}
+
+/// Opening says that audio loads, and when it is in, after the opening message.
+/// A screen reader hears both.
+#[test]
+fn opening_says_when_the_audio_is_in() {
+    let dir = TempDir::new("audio-open-says");
+    let path = saved_song(&dir, "Song.ron");
+    let mut ui = Ui::with_app(app());
+    let opened = format!("opened {}", path.display());
+    let app = ui.app_mut();
+    assert!(app.open_path(&path));
+    let jobs = held_work(app, AppMessage::Tick);
+    assert_eq!(spoken(&mut ui).unwrap().0, format!("{opened}. Loading audio"));
+    run(ui.app_mut(), jobs);
+    assert_eq!(spoken(&mut ui).unwrap().0, format!("{opened}. Audio loaded"));
+    assert_eq!(ui.app().alerts.severity(), Severity::Normal);
+}
+
+/// A screen reader hears a load begin and end, also a second time with the same
+/// words. One that changed the audio is a warning.
+#[test]
+fn a_screen_reader_hears_a_load() {
+    let dir = TempDir::new("audio-spoken");
+    let (app, module) = app_with_module();
+    let mut ui = Ui::with_app(app);
+    let mut numbers = Vec::new();
+    for _ in 0..2 {
+        let jobs = start_load(ui.app_mut(), module, 0, &kick(&dir));
+        assert_eq!(spoken(&mut ui).unwrap().0, "Loading kick.wav");
+        run(ui.app_mut(), jobs);
+        let (text, number) = spoken(&mut ui).unwrap();
+        assert_eq!(text, "Loaded kick.wav into Test Data: 1.20 s, stereo");
+        numbers.push(number);
+    }
+    assert_ne!(numbers[0], numbers[1], "the same words are spoken again");
+    assert_eq!(ui.app().alerts.severity(), Severity::Normal);
+
+    // Longer than the slot, stereo into mono, and a sample that is no number.
+    let long = dir.join("long.wav");
+    write_wav(&long, 1, 8_000, 88_000, 0.5);
+    let bad = dir.join("bad.wav");
+    write_wav(&bad, 1, 48_000, 256, f32::NAN);
+    let stereo = dir.join("table.wav");
+    write_wav(&stereo, 2, 48_000, 256, 0.5);
+    for (path, slot, said) in [
+        (&long, 0, "kept the first 2.0 s of 11.0 s"),
+        (&stereo, 1, "mixed to mono"),
+        (&bad, 0, "256 bad samples were silenced"),
+    ] {
+        load(ui.app_mut(), module, slot, path);
+        let (text, _) = spoken(&mut ui).unwrap();
+        assert!(text.starts_with("Warning: Loaded ") && text.ends_with(said), "{text}");
+    }
+}
+
+/// A copy that leaves audio out is a warning that a screen reader hears, and
+/// one that leaves nothing out is not.
+#[test]
+fn a_copy_without_audio_is_a_warning() {
+    let dir = TempDir::new("audio-copy-spoken");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    app.session.selection = [module.0].into();
+    let mut ui = Ui::with_app(app);
+    ui.app_mut().duplicate();
+    let (text, _) = spoken(&mut ui).unwrap();
+    assert_eq!(text, "Warning: Duplicated Test Data without its audio");
+    ui.app_mut().duplicate();
+    assert_eq!(ui.app().alerts.status(), "Duplicated Test Data");
+    assert_eq!(ui.app().alerts.severity(), Severity::Normal);
+}

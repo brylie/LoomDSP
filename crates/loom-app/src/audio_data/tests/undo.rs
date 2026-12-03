@@ -66,6 +66,33 @@ fn the_oldest_audio_goes_first() {
     assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &loads[2]));
 }
 
+/// The app keeps the history within 256 MB by itself, after each message. With
+/// a smaller limit, the load that passes it says what Undo lost.
+#[test]
+fn the_app_applies_the_limit() {
+    let dir = TempDir::new("undo-limit");
+    let (mut app, module) = app_with_module();
+    assert_eq!(app.session.audio.undo_limit, 256 << 20);
+    app.session.audio.undo_limit = 2 * KICK - 1;
+    for _ in 0..2 {
+        load(&mut app, module, 0, &kick(&dir));
+        assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
+    }
+    load(&mut app, module, 0, &kick(&dir));
+    let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
+    assert_eq!(
+        app.alerts.status(),
+        format!("Loaded kick.wav into Test Data: 1.20 s, stereo. {sentence}")
+    );
+    app.undo();
+    let second = buffer(&app, module, 0).unwrap();
+    app.undo();
+    assert!(
+        Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &second),
+        "the first is gone"
+    );
+}
+
 /// The newest step with audio keeps it, whatever its size.
 #[test]
 fn the_newest_audio_stays() {
@@ -154,7 +181,7 @@ fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
         app.undo();
     }
     let _ = app.send(AppMessage::Tick);
-    assert_eq!(rows(&mut app, ModuleId(6))[0].0, "No audio");
+    assert_eq!(rows(&mut app, ModuleId(6))[0].0, "Missing: a-6-audio.1.wav");
     assert!(app.save());
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
@@ -307,14 +334,14 @@ fn a_step_never_fills_the_patch_past_its_limit() {
     hold_at_most(&mut app, 2.0, usize::MAX);
     for _ in 0..2 {
         app.redo();
-        let full = format!("{step}: this patch already holds 30 minutes of audio");
+        let full = format!("{step}: the patch would hold more than 30 minutes of audio");
         assert_eq!(app.alerts.status(), full);
         assert_eq!(buffer(&app, other, 0), None);
         assert!(app.session.edits.history.redo_step().is_some(), "the step stays");
     }
     hold_at_most(&mut app, 10.0, 2 * KICK - 1);
     app.redo();
-    let full = format!("{step}: the audio in this patch already takes 1 GB of memory");
+    let full = format!("{step}: the patch would hold more than 1 GB of audio");
     assert_eq!(app.alerts.status(), full);
     assert_eq!(buffer(&app, other, 0), None);
     // With room it goes through, and a step back is never refused, as it
@@ -351,7 +378,7 @@ fn undo_is_refused_when_a_file_took_the_room() {
     app.undo();
     assert_eq!(
         app.alerts.status(),
-        "Cannot undo delete Test Data: this patch already holds 30 minutes of audio"
+        "Cannot undo delete Test Data: the patch would hold more than 30 minutes of audio"
     );
     assert!(app.session.controller.graph().node(ModuleId(6)).is_none());
     assert!(undo_name(&app).is_some(), "the step stays");
@@ -373,7 +400,7 @@ fn a_file_is_refused_when_an_undo_took_its_room() {
     run(&mut app, jobs);
     assert_eq!(
         app.alerts.status(),
-        "Could not load kick.wav: this patch already holds 30 minutes of audio"
+        "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
     );
     assert_eq!(buffer(&app, other, 0), None);
     assert!(buffer(&app, module, 0).is_some());

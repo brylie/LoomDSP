@@ -1571,11 +1571,12 @@ impl App {
     /// module's own, and has no row.
     fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
         let slots = node.descriptor.data.iter().enumerate();
+        let rate = self.session.controller.config().sample_rate;
         slots
             .filter(|(_, spec)| spec.saved)
             .filter_map(|(index, spec)| {
                 let loom_core::DataKind::Buffer(limits) = &spec.kind;
-                let (text, loading) = self.session.audio.row(id, index, node.data(index)?, limits);
+                let (text, loading) = self.session.audio.row(id, index, node.data(index)?, limits, rate);
                 Some(BufferRow {
                     index,
                     name: spec.name,
