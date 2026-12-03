@@ -794,6 +794,10 @@ fn views() -> Vec<View> {
             reduced: false,
             build: |g| {
                 g.ui.send(crate::Message::TogglePane);
+                // A window draws before the next key, so the canvas frames
+                // its patch beside the pane. Where Ctrl is the shortcut key,
+                // Ctrl+Tab reaches the canvas, and then it keeps its view.
+                let _ = g.ui.redraw();
                 // By keys, so the ring shows.
                 for _ in 0..4 {
                     if !g.ui.app().view_has_focus(PatchView::Pane) {
