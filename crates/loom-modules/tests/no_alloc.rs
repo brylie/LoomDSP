@@ -1277,7 +1277,7 @@ fn curves_and_patterns_never_allocate() {
         ];
         let (pattern, _) = Pattern::new(lanes, vec!["H".into(), "power".into()]);
         set(&mut parts, "pattern", SlotData::Pattern(Arc::new(pattern)));
-        set(&mut parts, "clip", SlotData::Notes(Arc::new(full_clip(value))));
+        set(&mut parts, "clip", SlotData::Notes(Arc::new(full_clip(0.0, value))));
         run(&mut parts);
     }
     for slot in ["curve", "shape", "pattern", "scale", "clip"] {
@@ -1292,10 +1292,10 @@ fn curves_and_patterns_never_allocate() {
 }
 
 /// A clip with as many notes as fit, all of them in the first beat and each with
-/// its own pitch.
-fn full_clip(length: f32) -> loom_core::Notes {
+/// its own pitch, from `pitch` up.
+fn full_clip(pitch: f32, length: f32) -> loom_core::Notes {
     let notes = (0..loom_core::Notes::MAX_NOTES).map(|index| loom_core::Note {
-        pitch: index as f32 * 0.01,
+        pitch: pitch + index as f32 * 0.01,
         start: index as f32 / 1024.0,
         length,
         velocity: 1.0,
@@ -1308,22 +1308,35 @@ fn full_clip(length: f32) -> loom_core::Notes {
 /// and so does taking over the state of another copy.
 #[test]
 fn notes_never_allocate() {
-    let clips = [full_clip(8.0), full_clip(0.0), full_clip(0.7)];
+    let clips = [full_clip(-20.0, 7.0), full_clip(0.0, 0.7), full_clip(20.0, 0.0)];
     let mut player = loom_core::NotePlayer::new();
     let mut copy = loom_core::NotePlayer::new();
     let mut events = 0;
+    let mut made_room = 0;
     assert_no_alloc(|| {
         for (number, clip) in clips.iter().cycle().take(6).enumerate() {
-            let mut playing = player.with(clip, 1.0);
+            // The notes of the first clip last through all the others.
+            let mut playing = player.with(clip, if number == 0 { 8.0 } else { 1.0 });
             for frame in 0..200 {
-                playing.go_to(number as f64 + f64::from(frame) / 200.0, |_| {
+                playing.go_to(number as f64 + f64::from(frame) / 200.0, |event| {
                     events += 1;
+                    // No note of the second clip ends by itself so early.
+                    let early = number == 1 && frame < 130;
+                    made_room += u32::from(early && matches!(event, loom_core::NoteEvent::End { .. }));
                     true
                 });
             }
             copy.clone_from(&player);
         }
+        for (position, jumps) in [(7.25, false), (2.0, false), (9.0, true)] {
+            let mut playing = player.with(&clips[2], 1.0);
+            playing.go_to(position, |_| true);
+            if jumps {
+                playing.jump_to(position, |_| true);
+            }
+        }
         player.reset();
     });
     assert!(events > 6_000, "{events}");
+    assert!(made_room > 500, "{made_room}");
 }

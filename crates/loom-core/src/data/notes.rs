@@ -2,6 +2,7 @@
 //! (`docs/design/module-data.md`, Notes).
 
 use super::Cut;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 mod player;
 pub use player::{NoteEvent, NotePlayer, Playing};
@@ -40,12 +41,33 @@ impl Note {
     }
 }
 
+/// Tells clips apart without reading them. It is no part of what a clip holds,
+/// so it is equal to any other, and nothing but a [`NotePlayer`] looks at it. Two
+/// clips that were made apart have different ones. 0 is the empty clip's.
+#[derive(Debug, Clone, Copy, Default)]
+struct Mark(u64);
+
+impl Mark {
+    /// One that no clip has.
+    fn new() -> Self {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        Self(LAST.fetch_add(1, Ordering::Relaxed) + 1)
+    }
+}
+
+impl PartialEq for Mark {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
 /// A clip of notes. It has at most [`Notes::MAX_NOTES`] of them, and all their
 /// numbers are in range, so a module can read it without a check.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Notes {
     /// In the order the player stored them.
     notes: Vec<Note>,
+    mark: Mark,
 }
 
 impl Notes {
@@ -54,7 +76,10 @@ impl Notes {
 
     /// A clip with no notes.
     pub const fn empty() -> Self {
-        Self { notes: Vec::new() }
+        Self {
+            notes: Vec::new(),
+            mark: Mark(0),
+        }
     }
 
     /// The clip of `notes`, cut to fit, with what that changed. Control thread
@@ -68,7 +93,8 @@ impl Notes {
         for note in &mut notes {
             *note = note.limited(&mut cut);
         }
-        (Self { notes }, cut)
+        let mark = Mark::new();
+        (Self { notes, mark }, cut)
     }
 
     /// The notes, in the order they are stored.
