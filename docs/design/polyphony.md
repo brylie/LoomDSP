@@ -695,7 +695,7 @@ Cost:
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
 - **Release velocity**, and per-note expression stored in clips (an open point of [module data](module-data.md#room-for-notes-and-chords)).
-- **The M3 sources:** the chord sequencer (MT-SEQ-07), the note cycle (MT-ARR-01), the piano roll (MT-SEQ-03), Chord, Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules.
+- **The M3 sources:** the chord sequencer (MT-SEQ-07), the note cycle (MT-ARR-01), Chord, Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules.
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Retuning MIDI notes to the tuning** ([scale and tuning](scale-and-tuning.md#out-of-scope)).
