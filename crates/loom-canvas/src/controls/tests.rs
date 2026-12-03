@@ -1243,7 +1243,8 @@ fn a_frame_is_drawn_under_its_widgets() {
 
 /// A control whose value is past an end of its travel has an arrow at that
 /// end: three strokes that narrow as they point out (panels.md, Values on
-/// the front panel). A toggle has no travel, so it has none.
+/// the front panel). A toggle has no travel, so it has none. The focus ring
+/// of a knob goes past its arrow, not through it.
 #[test]
 fn a_value_past_the_end_has_an_arrow_there() {
     let style = &loom_style::DARK;
@@ -1299,6 +1300,32 @@ fn a_value_past_the_end_has_an_arrow_there() {
             }
             let cell = module.widget_bounds(index).unwrap();
             assert!(centres.iter().all(|&at| cell.contains(at)), "in its own cell");
+            if index == 0 {
+                // A knob's lies whole in its cell and outside the focus
+                // ring, whose outer edge is the ring's box and corners.
+                let (ring, radius) = focus_ring(&WidgetViewKind::Knob { steps: 0 }, cell, style);
+                let centre = ring.center();
+                let distance = |at: Point| {
+                    let x = ((at.x - centre.x).abs() - (ring.width / 2.0 - radius)).max(0.0);
+                    let y = (at.y - centre.y).abs() - (ring.height / 2.0 - radius);
+                    x.hypot(y.max(0.0)) - radius
+                };
+                for stroke in strokes {
+                    for x in [stroke.x, stroke.x + stroke.width] {
+                        for y in [stroke.y, stroke.y + stroke.height] {
+                            let at = Point::new(x, y);
+                            assert!(distance(at) >= 1.0, "{at:?} is clear of the ring");
+                            assert!(cell.expand(0.01).contains(at), "{at:?} is in its cell");
+                        }
+                    }
+                }
+            }
         }
+    }
+    // Its colour reads on what it is drawn on (WCAG 2.2, SC 1.4.11): the
+    // tile beside a knob, the body of a fader's handle and a number's box.
+    for behind in [style.surfaces.tile, style.surfaces.control_body] {
+        let contrast = loom_style::measure::contrast_ratio(style.surfaces.text_dim, behind);
+        assert!(contrast >= 3.0, "{contrast}");
     }
 }

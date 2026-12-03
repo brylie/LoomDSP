@@ -414,8 +414,8 @@ fn each_front_panel_knob_turns_its_parameter() {
     }
 }
 
-/// The pane is as wide as its panel, up to half the window, and leaves the
-/// canvas 400 pixels: each rule in turn, and exactly.
+/// The pane is as wide as its panel and its scrollbar's gutter, up to half
+/// the window, and leaves the canvas 400 pixels: each rule in turn, and exactly.
 #[test]
 fn the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas() {
     let mut ui = panel();
@@ -429,7 +429,8 @@ fn the_pane_is_as_wide_as_its_panel_with_room_for_the_canvas() {
         (ui.pane().expect("the pane").bounds.width, ui.canvas().bounds.width)
     };
     let (pane, canvas) = width(&mut ui, 1.0, 1600.0);
-    assert!((pane - panel).abs() <= 1.0, "as wide as its panel: {pane}");
+    let gutter = crate::style::scroll_gutter();
+    assert!((pane - gutter - panel).abs() <= 1.0, "as wide as its panel: {pane}");
     assert!(canvas > crate::style::CANVAS_MIN);
     let (pane, _) = width(&mut ui, 2.0, 1600.0);
     assert_eq!(pane, 800.0, "half the window");

@@ -7,7 +7,7 @@ use crate::ui_test::Ui;
 use crate::{App, CanvasEvent, Message, style};
 use accesskit::{Action, Role};
 use loom_core::{ModuleId, ModuleNames};
-use loom_patch::{FRONT_PANEL, ModulePath};
+use loom_patch::{FRONT_PANEL, ItemIndex, ModulePath};
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// Control and Shift held.
@@ -270,7 +270,7 @@ fn the_pane_never_changes_the_patch_itself() {
     for key in [Key::Delete, Key::Backspace, Key::Right, Key::Home] {
         tap(&mut ui, key, Modifiers::NONE);
     }
-    tap(&mut ui, Key::Character('v'), Modifiers::META);
+    tap(&mut ui, Key::Character('v'), Modifiers::platform_shortcut());
     assert_eq!(ui.app().session.controller.graph().nodes().count(), modules);
     assert_eq!(ui.app().session.selection, [4].into());
     assert_eq!(ui.canvas().camera, camera, "the canvas's view stays");
@@ -305,6 +305,7 @@ fn tab_goes_through_the_pane() {
     assert_eq!(visited, ["Cutoff", "Resonance", "Gate"]);
     let tabs = ui.runtime().focused().expect("the tabs").clone();
     assert!(tabs.is_under(&crate::tabs::tabs_id()), "{tabs}");
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), None, "its control let go");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert_eq!(focused(&mut ui), "Gate", "back in on the last control");
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
@@ -313,6 +314,178 @@ fn tab_goes_through_the_pane() {
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
     assert!(ui.app().view_has_focus(View::Canvas), "and out to the canvas");
     assert_eq!(ui.app().session.selection, [last].into());
+    assert_eq!(ui.app().a11y.focus_in(View::Pane), None, "its control let go");
+}
+
+/// The first Ctrl+Tab into a pane lands on its first control, and into an
+/// empty one on the pane itself.
+#[test]
+fn the_first_ctrl_tab_lands_on_the_first_control() {
+    for (bare, lands) in [(false, "Cutoff"), (true, "Controls")] {
+        let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(bare)));
+        let _ = ui.redraw();
+        toggle(&mut ui);
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        let _ = ui.redraw();
+        for _ in 0..4 {
+            if !ui.app().view_has_focus(View::Pane) {
+                tap(&mut ui, Key::Tab, Modifiers::CONTROL);
+            }
+        }
+        assert_eq!(focused(&mut ui), lands);
+        assert!(ui.runtime().focus_ring().is_some() || !bare, "with a ring");
+    }
+}
+
+/// Select all does nothing on the canvas while the pane has the keys, also
+/// with the pointer over the canvas, and selects every tile from the canvas
+/// itself.
+#[test]
+fn select_all_from_the_pane_leaves_the_selection() {
+    let mut ui = open();
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
+    let _ = ui.redraw();
+    let over = ui.canvas().bounds.center();
+    ui.move_to(over);
+    for keys in 0..2 {
+        ui.send(Message::EnterPane { back: false });
+        let _ = ui.redraw();
+        if keys == 1 {
+            tap(&mut ui, Key::Escape, Modifiers::NONE);
+        }
+        assert!(ui.app().view_has_focus(View::Pane));
+        tap(&mut ui, Key::Character('a'), Modifiers::platform_shortcut());
+        assert_eq!(ui.app().session.selection, [4].into());
+    }
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    assert!(ui.app().view_has_keys(View::Canvas));
+    tap(&mut ui, Key::Character('a'), Modifiers::platform_shortcut());
+    assert_eq!(ui.app().session.selection.len(), 5);
+}
+
+/// Undo that takes the focused control away puts the keys on the pane
+/// itself, with its ring, and so does taking the item off the panel.
+#[test]
+fn a_control_that_goes_leaves_the_keys_on_the_pane() {
+    for undo in [true, false] {
+        let mut ui = window();
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        let _ = ui.redraw();
+        let row = crate::inspector::ids::row(2, crate::inspector::ids::Kind::Param, "cutoff");
+        let cutoff = crate::inspector::ids::expose(&row, false);
+        crate::surface::app_tests::press(&mut ui, &cutoff);
+        crate::surface::app_tests::press(&mut ui, &cutoff);
+        toggle(&mut ui);
+        for _ in 0..8 {
+            let inside = ui.app().view_has_focus(View::Pane);
+            let held = if inside { Modifiers::NONE } else { Modifiers::CONTROL };
+            if focused(&mut ui) != "Cutoff" {
+                tap(&mut ui, Key::Tab, held);
+            }
+        }
+        assert_eq!(focused(&mut ui), "Cutoff");
+        if undo {
+            ui.send(Message::Undo);
+        } else {
+            let item = ui.app().session.hierarchy.exposed_items(FRONT_PANEL).last();
+            let ItemIndex(item) = item.map(|(index, _)| index).expect("an item");
+            ui.app_mut().unexpose(FRONT_PANEL.0, item);
+        }
+        let _ = ui.redraw();
+        assert_eq!(focused(&mut ui), "Controls", "undo: {undo}");
+        assert_eq!(ui.runtime().focused(), Some(&controls_id()));
+        assert!(ui.runtime().focus_ring().is_some(), "the pane shows the ring");
+        tap(&mut ui, Key::Tab, Modifiers::NONE);
+        assert!(ui.app().view_has_focus(View::Pane), "Tab goes on from there");
+    }
+}
+
+/// The keys stay on their control when an item before it leaves the panel,
+/// and when it gets a new name.
+#[test]
+fn the_keys_follow_their_control_as_the_panel_changes() {
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: true });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Gate");
+    ui.app_mut().unexpose(FRONT_PANEL.0, 0);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Gate");
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Resonance");
+    ui.send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(focused(&mut ui), "Resonance");
+    let before = value(&ui, 2, "resonance");
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert!(value(&ui, 2, "resonance") > before, "the keys turn it");
+}
+
+/// On a panel larger than the pane, with no control focused, the arrow keys
+/// scroll it, farther with Shift, and bring a meter past the edge into view.
+/// On a focused control they turn it, and the panel stays.
+#[test]
+fn arrow_keys_scroll_the_bare_pane() {
+    let meters = r#"PatchModule(id: 6, kind: "loom.display.meter@1"),
+        PatchModule(id: 2, kind: "loom.filter.svf@1","#;
+    let text = patch(false)
+        .replacen(r#"PatchModule(id: 2, kind: "loom.filter.svf@1","#, meters, 1)
+        .replace(
+            r#"Exposed(name: "Gate", module: 3, param: "on"),"#,
+            r#"Exposed(name: "Gate", module: 3, param: "on"),
+            Exposed(name: "Meter", module: 6, output: "out"),"#,
+        );
+    let panel = r#"panel: Some(Panel(size: (30, 6), widgets: [
+            Widget(kind: Knob, at: (0, 0), bind: "Cutoff"),
+            Widget(kind: Knob, at: (4, 0), bind: "Resonance"),
+            Widget(kind: Button, at: (8, 0), bind: "Gate"),
+            Widget(kind: Meter, at: (27, 0), bind: "Meter"),
+        ])),
+    )"#;
+    let text = format!("{}{panel}", text.strip_suffix(')').expect("the end"));
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    ui.zoom_canvas(2.0);
+    ui.resize(style::WINDOW_MIN.width, 760.0);
+    let _ = ui.redraw();
+    // A meter on a panel has no caption of its own here.
+    let meter = |ui: &mut Ui| ui.pane_control("").x;
+    let pane = ui.pane().expect("the pane").bounds;
+    let place = meter(&mut ui);
+    assert!(
+        place > pane.x + pane.width,
+        "the meter is past the edge: {place} {pane:?}"
+    );
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    let origin = |ui: &mut Ui| ui.pane().expect("the pane").camera.origin;
+    let start = origin(&mut ui);
+    let before = value(&ui, 2, "cutoff");
+    tap(&mut ui, Key::Right, Modifiers::NONE);
+    assert!(value(&ui, 2, "cutoff") > before, "a focused control turns");
+    assert_eq!(origin(&mut ui), start);
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    let canvas = ui.canvas().camera;
+    tap(&mut ui, Key::Right, Modifiers::NONE);
+    let step = origin(&mut ui).x - start.x;
+    assert!(step > 0.0);
+    tap(&mut ui, Key::Right, Modifiers::SHIFT);
+    assert!(origin(&mut ui).x - start.x > 2.0 * step, "farther with Shift");
+    for _ in 0..40 {
+        tap(&mut ui, Key::Right, Modifiers::SHIFT);
+    }
+    let pane = ui.pane().expect("the pane").bounds;
+    let at = meter(&mut ui);
+    assert!(
+        pane.x < at && at < pane.x + pane.width,
+        "the meter shows: {at} {pane:?}"
+    );
+    tap(&mut ui, Key::Left, Modifiers::NONE);
+    assert!(meter(&mut ui) > at, "and back");
+    assert_eq!(ui.canvas().camera, canvas, "the canvas stays");
+    assert_eq!(ui.app().session.selection, [].into(), "no tile moves or is selected");
 }
 
 /// Tab passes an empty pane by.

@@ -130,6 +130,25 @@ fn a_value_outside_the_front_panels_range_is_left_alone() {
     }
 }
 
+/// A screen reader hears that a value is past the front panel's range, after
+/// the value itself.
+#[test]
+fn a_screen_reader_hears_that_a_value_is_past_the_range() {
+    let exposed = r#"Exposed(name: "Cutoff", module: 2, param: "cutoff", range: Some((100.0, 1000.0)))"#;
+    for (cutoff, says) in [
+        (5000.0, "5.0 kHz, above the range"),
+        (50.0, "50 Hz, below the range"),
+        (500.0, "500 Hz"),
+    ] {
+        let mut ui = Ui::with_app(app_of(&patch(cutoff, exposed)));
+        ui.send(Message::TogglePane);
+        let _ = ui.redraw();
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&crate::pane::controls_id()).node("Cutoff");
+        assert_eq!(node.description(), Some(says));
+    }
+}
+
 /// `loom render` and the app play the same file the same, with a value
 /// outside the front panel's range, and as it plays with no front panel.
 #[test]

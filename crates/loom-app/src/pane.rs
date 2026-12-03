@@ -147,8 +147,40 @@ impl App {
             return;
         };
         let title = session.hierarchy.tile_name(tile).unwrap_or_default();
-        session.pane.scene = crate::scene::panel_scene(&session.controller, &session.hierarchy, tile, title);
+        let before = std::mem::replace(
+            &mut session.pane.scene,
+            crate::scene::panel_scene(&session.controller, &session.hierarchy, tile, title),
+        );
         session.pane.selection = [tile.0].into();
+        self.pane_keys_follow(&before);
+    }
+
+    /// Moves the pane's keys with their control after its panel changed from
+    /// `before`: an item added or taken off moves the others along. When the
+    /// control itself is gone, the pane has the keys, with its ring.
+    fn pane_keys_follow(&mut self, before: &Scene) {
+        let pane = &self.session.pane;
+        let (Some(old), Some(new)) = (before.modules().first(), pane.tile()) else {
+            return;
+        };
+        if old.id != new.id {
+            return;
+        }
+        let (old, new) = (&old.panel.widgets, &new.panel.widgets);
+        let follow = |(tile, index): (u32, usize)| {
+            let label = &old.get(index)?.label;
+            let named = new.iter().position(|widget| widget.label == *label);
+            // A control that only has a new name is where it was.
+            let there = named.or_else(|| (old.len() == new.len()).then_some(index))?;
+            Some((tile, there))
+        };
+        let last = pane.last.and_then(follow);
+        let focus = self.a11y.focus_in(View::Pane);
+        let followed = focus.and_then(follow);
+        self.session.pane.last = last;
+        if followed != focus {
+            self.a11y.request_in(View::Pane, followed);
+        }
     }
 
     /// Opens the pane, or closes it: the Panel button. The focus is on the
@@ -277,12 +309,15 @@ impl App {
         canvas.map_or(least, |camera| camera.zoom.max(least))
     }
 
-    /// How wide the pane is: as wide as its panel, up to half the window,
+    /// How wide the pane is: as wide as its panel and the gutter of its
+    /// scrollbar, up to half the window,
     /// leaving the canvas its least room, and at least its own least
     /// (panels.md, The Panel pane, Width).
     pub(crate) fn pane_width(&self) -> f32 {
         let panel = self.session.pane.scene.panel_area();
-        let panel = panel.map_or(0.0, |area| (area.width * self.pane_zoom()).ceil());
+        let panel = panel.map_or(0.0, |area| {
+            (area.width * self.pane_zoom()).ceil() + style::scroll_gutter()
+        });
         let window = self.window_now.size.width.max(style::WINDOW_MIN.width);
         let beside = window - style::RIGHT_COLUMN_WIDTH - 2.0 * style::RULE - style::CANVAS_MIN;
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
@@ -349,12 +384,12 @@ impl App {
     /// Shift+Tab (`back`) past its first, to the canvas's last tile. With
     /// no tile, to the top run's last stop.
     pub(crate) fn tab_out_of_pane(&mut self, back: bool) {
-        let (top, bar) = (self.top_stops(), self.bar_stops());
         if back && let Some(tile) = self.session.scene.reading_order().last().map(|tile| tile.id) {
             self.canvas_event(CanvasEvent::SelectByKey(tile));
             self.effect(Effects::focus(crate::canvas::canvas_id()));
             return;
         }
+        let (top, bar) = (self.top_stops(), self.bar_stops());
         let stop = if back {
             top.last().or(bar.last()).cloned()
         } else {

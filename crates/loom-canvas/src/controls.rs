@@ -800,7 +800,7 @@ impl ControlGeometry {
                         let controls = &style.canvas.controls;
                         let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
                         let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
-                        shapes.extend(arrow(centre, Pointing::Down, style));
+                        shapes.extend(arrow(centre, Pointing::Down, controls.arrow, style));
                     }
                     WidgetViewKind::Light => {
                         let b = position.clamp(0.0, 1.0);
@@ -1169,11 +1169,12 @@ enum Pointing {
 
 /// An arrow centred on `centre`: three strokes, each narrower than the one
 /// before it.
-fn arrow(centre: Point, pointing: Pointing, style: &Style) -> [Shape; 3] {
+fn arrow(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> [Shape; 3] {
     let controls = &style.canvas.controls;
-    let [widest, stroke] = controls.arrow;
+    let [widest, stroke] = size;
+    let narrower = controls.arrow_step * widest / controls.arrow[0];
     [0.0, 1.0, 2.0].map(|step| {
-        let width = widest - step * controls.arrow_step;
+        let width = widest - step * narrower;
         let along = (step - 1.5) * stroke;
         let (across, size) = (-width * 0.5, Size::new(width, stroke));
         let (at, size) = match pointing {
@@ -1193,19 +1194,27 @@ fn arrow(centre: Point, pointing: Pointing, style: &Style) -> [Shape; 3] {
 }
 
 /// The arrow of a control whose value is past an end of its travel: beside
-/// that end of a knob's arc, on a fader's handle, and inside that edge of a
-/// number's box. Other controls have no travel to point past.
+/// that end of a knob's arc, outside its focus ring, on a fader's handle,
+/// and inside that edge of a number's box. Other controls have no travel to point past.
 fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style) -> Vec<Shape> {
     let controls = &style.canvas.controls;
     let (t, side, level) = match beyond {
         Beyond::Below => (0.0, -1.0, (Pointing::Left, Pointing::Down)),
         Beyond::Above => (1.0, 1.0, (Pointing::Right, Pointing::Up)),
     };
+    let mut size = controls.arrow;
     let (centre, pointing) = match kind {
+        // In the corner of the knob's two rows, which the ring's round
+        // corner leaves free.
         WidgetViewKind::Knob { .. } => {
-            let end = live_dot_centre(knob_centre(rect, style), t, style);
-            let away = controls.live_dot + 1.5 * controls.arrow[1];
-            (Point::new(end.x + side * away, end.y), level.0)
+            size = controls.knob_arrow;
+            let [widest, stroke] = size;
+            let away = 1.5 * GRID - 1.5 * stroke;
+            let centre = Point::new(
+                knob_centre(rect, style).x + side * away,
+                rect.y + 2.0 * GRID - 0.5 * widest,
+            );
+            (centre, level.0)
         }
         WidgetViewKind::Fader { vertical, .. } => {
             let handle = fader_handle(rect, *vertical, t, style);
@@ -1218,7 +1227,7 @@ fn beyond_mark(kind: &WidgetViewKind, rect: Rect, beyond: Beyond, style: &Style)
         }
         _ => return Vec::new(),
     };
-    arrow(centre, pointing, style).into()
+    arrow(centre, pointing, size, style).into()
 }
 
 /// The modulation dot of a control, if it shows one. A knob shows it only

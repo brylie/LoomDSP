@@ -326,6 +326,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far one wheel step scrolls a panel shown alone: a gesture",
     ),
     behaviour(
+        "crates/loom-canvas/src/input/panel_bars.rs",
+        "ARROW_STEP",
+        "how far one arrow key scrolls a panel shown alone: a gesture",
+    ),
+    behaviour(
+        "crates/loom-canvas/src/input/panel_bars.rs",
+        "ARROW_LEAP",
+        "how many times farther an arrow key scrolls with Shift: a gesture",
+    ),
+    behaviour(
         "crates/loom-canvas/src/input.rs",
         "PORT_MIN_PX",
         "how far a press reaches a port on screen at any zoom: hit slop",

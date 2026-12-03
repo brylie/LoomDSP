@@ -12,7 +12,7 @@
 use crate::canvas::{CANVAS, CanvasElement, View, canvas_id};
 use crate::{App, Message};
 use loom_ui::{Context, CustomKind, Deadline, Effects, WindowSpec};
-use loom_ui_core::{Event, KeyEvent, UiId};
+use loom_ui_core::{Event, Key, KeyEvent, UiId};
 
 impl loom_ui::App for App {
     type Message = Message;
@@ -203,9 +203,13 @@ impl loom_ui::App for App {
         // A shortcut the focused part left reaches the canvas too, so the
         // canvas's shortcuts work from anywhere in the window: paste at the
         // pointer, the zoom reset, select all. With nothing focused the
-        // canvas, the window's home, has had it already.
+        // canvas, the window's home, has had it already. From the Panel
+        // pane, select all would select tiles the player is not working on.
+        let select_all =
+            matches!(key, KeyEvent::Pressed { key: Key::Character(c), .. } if c.eq_ignore_ascii_case(&'a'));
         if let KeyEvent::Pressed { modifiers, .. } = key
             && modifiers.shortcut()
+            && !(select_all && self.view_has_focus(View::Pane))
             && self
                 .focus
                 .as_ref()

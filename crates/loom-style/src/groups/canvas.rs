@@ -298,6 +298,10 @@ crate::group! {
         /// How much narrower each of the arrow's three strokes is than the
         /// one above it.
         arrow_step: Size,
+        /// The arrow of a knob whose value is past an end of its travel:
+        /// its widest stroke and each stroke's width. It fits between the
+        /// knob's focus ring and the corner of its cell.
+        knob_arrow: [Size; 2],
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
         /// A light's radius.

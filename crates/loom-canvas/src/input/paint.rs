@@ -67,6 +67,7 @@ impl CanvasInput {
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
         model.paint_tile_text(self, values, bounds, painter);
+        model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
         model.paint_select_popup(self, bounds, painter);
         model.paint_typed_field(self, bounds, painter);

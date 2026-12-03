@@ -694,6 +694,11 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            Key::Up | Key::Right | Key::Down | Key::Left
+                if self.is_panel() && state.focus.control().is_none() && !command && !modifiers.alt =>
+            {
+                self.arrow_scrolls_panel(state, *key, modifiers, out)
+            }
             Key::Up | Key::Right | Key::Down | Key::Left if self.learn.is_some() => false,
             named @ (Key::Up | Key::Right | Key::Down | Key::Left) => {
                 if modifiers.alt && !modifiers.shift && self.selection.len() == 1 {

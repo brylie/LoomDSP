@@ -90,16 +90,11 @@ impl CanvasModel<'_> {
             ScrollDelta::Lines { x, y } => Vector::new(x, y) * WHEEL_STEP,
             ScrollDelta::Pixels { x, y } => Vector::new(x, y),
         };
-        let before = state.camera;
-        state.camera.pan(delta);
-        self.hold_panel(state, size);
-        if state.camera != before {
+        if self.scroll_panel_by(state, Vector::new(-delta.x, -delta.y), size, out) {
             let world = state.camera.to_world(screen);
             state.cursor = Some(world);
             state.hover_text.restart(now);
             state.hover = Some(self.hit(state, world));
-            self.emit(out, CanvasEvent::Camera(state.camera));
-            out.redraw();
         }
         out.take();
     }
@@ -171,4 +166,4 @@ impl CanvasModel<'_> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

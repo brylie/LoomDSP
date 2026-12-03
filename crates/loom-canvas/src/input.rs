@@ -46,6 +46,7 @@ mod hover_text;
 mod map;
 mod overlay;
 mod paint;
+mod panel_bars;
 mod panel_host;
 mod panel_input;
 mod select_popup;
@@ -388,7 +389,7 @@ impl PointerDrag {
     /// The drag an interaction is, or `None` when idle.
     fn of(interaction: &Interaction) -> Option<Self> {
         Some(match interaction {
-            Interaction::Idle => return None,
+            Interaction::Idle | Interaction::Scrolling { .. } => return None,
             Interaction::Panning { .. } => Self::Pan,
             Interaction::Moving { ids, .. } => Self::Move(ids.clone()),
             Interaction::Resizing { module, .. } => Self::Resize(*module),
@@ -1134,6 +1135,13 @@ enum Interaction {
         last: f32,
         position: f32,
     },
+    /// The thumb of a panel's scrollbar is dragged.
+    Scrolling {
+        /// Which bar it is in.
+        axis: panel_bars::Axis,
+        /// How far along the thumb the pointer holds it.
+        grab: f32,
+    },
     /// A button is held. Pointer up reports a release, wherever the pointer
     /// is, so a release always follows the press. The tile does not move.
     /// The app decides whether that release changes a parameter.
@@ -1205,6 +1213,7 @@ impl Interaction {
             Self::Panning { .. } | Self::Moving { .. } => Cursor::Grabbing,
             Self::Resizing { .. } => Cursor::ResizeDiagonal,
             Self::Turning { drag, .. } | Self::Depth { drag, .. } | Self::Range { drag, .. } => drag_cursor(drag),
+            Self::Scrolling { .. } => Cursor::Default,
             Self::Holding { .. } => Cursor::Pointer,
             Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
@@ -1400,6 +1409,14 @@ impl CanvasInput {
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
     fn run(&mut self, model: &CanvasModel<'_>, event: Option<&Event>, moment: Moment) -> Reaction {
         let mut out = Reaction::default();
+        if model.bar_event(self, event, moment, &mut out) {
+            return out;
+        }
+        // A panel shows beside its scrollbars.
+        let moment = Moment {
+            bounds: model.panel_view(moment.bounds),
+            ..moment
+        };
         // A framing is the canvas's own only until the person acts on the
         // view: a press, a wheel step, or a key press. A pointer move, or a
         // change in the held modifiers, which the host sends with any event,

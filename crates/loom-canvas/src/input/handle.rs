@@ -639,7 +639,7 @@ impl CanvasModel<'_> {
                             self.emit(out, event);
                         }
                     }
-                    Interaction::Holding { .. } | Interaction::Idle => {}
+                    Interaction::Holding { .. } | Interaction::Scrolling { .. } | Interaction::Idle => {}
                     Interaction::Wiring { from, pulled } => {
                         if from.output && !*pulled && !state.outside_window {
                             let at = match hover {
@@ -805,6 +805,7 @@ impl CanvasModel<'_> {
                         }
                     }
                     Interaction::Idle
+                    | Interaction::Scrolling { .. }
                     | Interaction::Moving { .. }
                     | Interaction::Turning { .. }
                     | Interaction::Pad { .. }

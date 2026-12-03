@@ -113,6 +113,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         track_inset: 5.0,
         arrow: [8.5, 1.75],
         arrow_step: 2.5,
+        knob_arrow: [7.0, 1.4],
         arrow_inset: 11.0,
         light: 6.0,
         light_edge: 1.0,

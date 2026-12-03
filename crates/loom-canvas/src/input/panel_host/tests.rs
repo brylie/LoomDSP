@@ -9,7 +9,7 @@ use loom_ui_core::{Code, Event, Key, KeyEvent, Modifiers, PointerButton, Pointer
 const TILE: u32 = 7;
 
 /// The view every test starts with: smaller than the panel both ways.
-const VIEW: Rect = Rect {
+pub(crate) const VIEW: Rect = Rect {
     x: 40.0,
     y: 20.0,
     width: 120.0,
@@ -68,21 +68,21 @@ fn tile() -> ModuleView {
 }
 
 /// A canvas on a panel scene, framed by its first redraw.
-struct Pane {
-    scene: Scene,
-    selection: BTreeSet<u32>,
-    state: CanvasInput,
-    now: Instant,
-    zoom: f32,
-    view: Rect,
+pub(crate) struct Pane {
+    pub(crate) scene: Scene,
+    pub(crate) selection: BTreeSet<u32>,
+    pub(crate) state: CanvasInput,
+    pub(crate) now: Instant,
+    pub(crate) zoom: f32,
+    pub(crate) view: Rect,
     /// The level shown, and the patch, as the host numbers them.
-    level: u64,
-    frame: u64,
+    pub(crate) level: u64,
+    pub(crate) frame: u64,
 }
 
 impl Pane {
     /// A pane in `view`, at `zoom`.
-    fn new(view: Rect, zoom: f32) -> Self {
+    pub(crate) fn new(view: Rect, zoom: f32) -> Self {
         let mut pane = Self {
             scene: Scene::panel(tile()),
             selection: BTreeSet::from([TILE]),
@@ -98,7 +98,7 @@ impl Pane {
     }
 
     /// Sends one event with the pointer at `at` in the window.
-    fn send(&mut self, event: &Event, at: Option<Point>) -> Reaction {
+    pub(crate) fn send(&mut self, event: &Event, at: Option<Point>) -> Reaction {
         let model = CanvasModel::new(&self.scene, &self.selection)
             .panel_zoom(self.zoom)
             .level(self.level, None)
@@ -115,15 +115,23 @@ impl Pane {
         out
     }
 
+    /// The part of the panel that shows, beside its scrollbars.
+    pub(crate) fn seen(&self) -> Rect {
+        let gutter = loom_style::DARK.scroll_gutter();
+        self.state
+            .camera
+            .visible(Size::new(self.view.width - gutter, self.view.height - gutter))
+    }
+
     /// Where the middle of a widget is in the window.
-    fn at(&self, widget: usize) -> Point {
+    pub(crate) fn at(&self, widget: usize) -> Point {
         let rect = self.scene.modules()[0].widget_bounds(widget).expect("a widget");
         let at = self.state.camera.to_screen(rect.center());
         Point::new(self.view.x + at.x, self.view.y + at.y)
     }
 
     /// A press of a key with no pointer in the window.
-    fn key(&mut self, key: Key, modifiers: Modifiers) -> Reaction {
+    pub(crate) fn key(&mut self, key: Key, modifiers: Modifiers) -> Reaction {
         let event = Event::Key(KeyEvent::Pressed {
             key,
             modifiers,
@@ -135,7 +143,7 @@ impl Pane {
     }
 
     /// A press and release of a button at `at`.
-    fn click(&mut self, button: PointerButton, at: Point) -> Vec<CanvasEvent> {
+    pub(crate) fn click(&mut self, button: PointerButton, at: Point) -> Vec<CanvasEvent> {
         self.send(&Event::Pointer(PointerEvent::Moved), Some(at));
         let mut events = self
             .send(&Event::Pointer(PointerEvent::Pressed(button)), Some(at))
@@ -148,14 +156,14 @@ impl Pane {
     }
 
     /// A turn of the wheel or a move of the trackpad, over the pane.
-    fn scroll(&mut self, delta: ScrollDelta) -> Reaction {
+    pub(crate) fn scroll(&mut self, delta: ScrollDelta) -> Reaction {
         let at = self.view.center();
         self.send(&Event::Pointer(PointerEvent::Scrolled(delta)), Some(at))
     }
 }
 
 /// A view with room for the whole panel.
-const ROOMY: Rect = Rect {
+pub(crate) const ROOMY: Rect = Rect {
     x: 40.0,
     y: 20.0,
     width: 800.0,
@@ -216,7 +224,7 @@ fn scrolling_stops_at_the_panels_edges() {
     pane.scroll(ScrollDelta::Lines { x: 0.0, y: -1.0 });
     assert!(pane.state.camera.origin.y > area.y + 10.0);
     pane.scroll(ScrollDelta::Pixels { x: -9999.0, y: -9999.0 });
-    let end = pane.state.camera.visible(VIEW.size());
+    let end = pane.seen();
     assert_eq!(end.x + end.width, area.x + area.width);
     assert_eq!(end.y + end.height, area.y + area.height);
     pane.scroll(ScrollDelta::Pixels { x: 9999.0, y: 9999.0 });
@@ -487,7 +495,7 @@ fn the_focused_control_scrolls_into_view() {
         pane.key(Key::Tab, Modifiers::NONE);
         pane.send(&Event::Redraw, None);
         let rect = pane.scene.modules()[0].widget_bounds(widget).expect("a control");
-        let seen = pane.state.camera.visible(VIEW.size());
+        let seen = pane.seen();
         assert!(
             seen.x <= rect.x && rect.x + rect.width <= seen.x + seen.width,
             "control {widget}: {rect:?} in {seen:?}"
