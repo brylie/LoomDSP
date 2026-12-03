@@ -1666,6 +1666,10 @@ pub fn build_with_clock(
     };
     let place = |id: ModuleId| positions.get(&id.0).map_or(Point::ORIGIN, |&(x, y)| Point::new(x, y));
     for (id, tile) in hierarchy.structural_tiles(level) {
+        // A slot that holds a sub-patch shows its surface on the slot's tile.
+        if hidden.contains(id) {
+            continue;
+        }
         let lid = hierarchy.path_of(id).last();
         let view = match tile {
             Tile::Instance(_) => {

@@ -1307,3 +1307,15 @@ fn a_slots_tile_shows_its_parts_light() {
     let light = tile.widgets.iter().find(|w| w.kind == "light").expect("its light");
     assert!(light.position > 0.5, "the gate is held: {}", light.position);
 }
+
+/// A slot that holds a sub-patch is one tile: the part has none of its own,
+/// and the sub-patch tile above does not count it (sub-patches.md, Slots).
+#[test]
+fn a_slots_sub_patch_part_has_no_tile_of_its_own() {
+    let mut app = app_with(COMB_SLOT);
+    let structure = app.session.patch_map.structure.tiles.values();
+    let kinds: Vec<&str> = structure.map(|tile| tile.kind.as_str()).collect();
+    assert!(kinds.contains(&"Sub-patch, 3 modules inside"), "{kinds:?}");
+    app.show_level(&ModulePath::top(2));
+    assert_eq!(titles(&app), ["in", "out", "Filter"]);
+}

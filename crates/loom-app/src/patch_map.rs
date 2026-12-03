@@ -210,10 +210,9 @@ impl PatchMap {
                                 .nodes()
                                 .filter(|(id, _)| hierarchy.level_of(*id) == inside && !hierarchy.is_hidden(*id))
                                 .count();
-                            format!(
-                                "Sub-patch, {} modules inside",
-                                modules + hierarchy.structural_tiles(&inside).len()
-                            )
+                            let tiles = hierarchy.structural_tiles(&inside);
+                            let tiles = tiles.iter().filter(|(id, _)| !hierarchy.is_hidden(*id)).count();
+                            format!("Sub-patch, {} modules inside", modules + tiles)
                         },
                     ),
                     instance,
