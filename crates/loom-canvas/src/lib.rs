@@ -72,9 +72,10 @@ pub use input::{
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
-    CableView, CableWidth, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, MIN_COLUMNS, ModulationView, ModuleView,
-    PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET, TILE_WIDTH,
-    TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width, tile_size,
+    CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS, LabelView, MIN_COLUMNS,
+    ModulationView, ModuleView, PORT_HIT_RADIUS, PanelView, PartText, PortRef, PortShape, PortView, ROW, Scene, TARGET,
+    TILE_WIDTH, TransportSignal, WidgetView, WidgetViewKind, at_least_target, fit_label, grip_target, snap, text_width,
+    tile_size,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

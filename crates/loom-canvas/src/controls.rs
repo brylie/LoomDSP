@@ -414,6 +414,16 @@ impl ControlGeometry {
             .iter()
             .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
         {
+            // A group is a border, under its widgets (panels.md, Groups).
+            for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
+                shapes.push(Shape::new(
+                    rect,
+                    style.canvas.controls.display_radius,
+                    Color::TRANSPARENT,
+                    style.surfaces.tile_edge,
+                    style.canvas.controls.body_edge,
+                ));
+            }
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;

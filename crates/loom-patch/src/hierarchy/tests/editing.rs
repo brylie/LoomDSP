@@ -767,3 +767,51 @@ fn exposed_ranges_overlap_outer_then_inner() {
         Some((20.0, 20000.0))
     );
 }
+
+/// Two filters and an envelope in a Voice that exposes nothing.
+const TWINS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Twins"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.filter.svf@1"),
+                PatchModule(id: 2, kind: "loom.filter.svf@1"),
+                PatchModule(id: 3, kind: "loom.env.envelope@1"),
+                PatchModule(id: 4, kind: "loom.filter.svf@1"),
+                PatchModule(id: 5, kind: "loom.struct.subpatch@1", subpatch: Some("part")),
+            ],
+        ),
+        "part": SubPatch(
+            metadata: Metadata(name: "Part"),
+            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("voice"))],
+)"#;
+
+/// An exposed name that is taken gets the tile's name in front: the type's
+/// name and its number where the level shows more than one, or a nested
+/// sub-patch's own name. The first item keeps its name. A number follows
+/// where that is taken too (sub-patches.md, Exposing).
+#[test]
+fn an_exposed_name_that_is_taken_gets_the_tiles_name_in_front() {
+    let (controller, mut hierarchy) = load(&Patch::from_ron(TWINS).unwrap());
+    let graph = controller.graph();
+    let voice = ModulePath::root().child(1);
+    let mut expose = |member, name: &str| hierarchy.expose(graph, &voice, member, &ItemRef::param(name)).unwrap();
+    assert_eq!(expose(1, "cutoff"), "Cutoff");
+    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff");
+    assert_eq!(expose(5, "Cutoff"), "Part Cutoff");
+    assert_eq!(expose(3, "attack"), "Attack", "a free name has no module name");
+    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff", "already there");
+    let definition = hierarchy.definitions.get_mut("voice").unwrap();
+    definition.exposed[1].name = "Other".to_string();
+    definition.exposed[2].name = "SVF 4 Cutoff".to_string();
+    assert_eq!(
+        hierarchy.expose(graph, &voice, 4, &ItemRef::param("cutoff")),
+        Ok("SVF 4 Cutoff 2".to_string())
+    );
+}

@@ -97,6 +97,8 @@ pub(crate) struct WidgetIds {
     details: BTreeMap<(u32, usize), Detail>,
     /// The ports, by their stable identity.
     pub(crate) ports: BTreeMap<(u32, bool, usize), PortNode>,
+    /// The ID each tile's widgets sit in.
+    under: BTreeMap<u32, UiId>,
     /// The neighbours of each tile in the level.
     pub(crate) neighbours: BTreeMap<u32, String>,
     /// Bounds of the map image, when it is visible.
@@ -268,6 +270,12 @@ impl WidgetIds {
             ids.push(id);
         }
         self.ids.insert(module, ids);
+        self.under.insert(module, under.clone());
+    }
+
+    /// The ID the widgets of a tile sit in: its own, or its part's.
+    pub(crate) fn under(&self, module: u32) -> UiId {
+        self.under.get(&module).cloned().unwrap_or_else(|| tile_id(module))
     }
 
     /// The ID of one widget, if it has one.

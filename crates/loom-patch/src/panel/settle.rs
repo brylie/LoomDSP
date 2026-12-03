@@ -65,8 +65,8 @@ impl fmt::Display for PanelRepair {
 
 impl DesignedPanel {
     /// Makes the panel match `items`, what its surface exposes, in order,
-    /// and returns what that changed. A panel that matches is left as it
-    /// is, so a second call changes nothing.
+    /// and returns what that changed. A panel that matches keeps everything
+    /// it holds, listed in reading order, so a second call changes nothing.
     ///
     /// Every item has exactly one widget, of a kind it can have, and no two
     /// widgets overlap. A widget in its place stays there; one that cannot
@@ -92,6 +92,7 @@ impl DesignedPanel {
         if self.size != saved && (self.size.0 < saved.0 || repairs.is_empty()) {
             repairs.push(PanelRepair::PanelSize);
         }
+        self.sort(&facts);
         repairs
     }
 
@@ -279,7 +280,7 @@ impl DesignedPanel {
     }
 
     /// The rectangle of every widget.
-    fn areas(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
+    pub(super) fn areas(&self, facts: &BTreeMap<&str, &ItemFacts>) -> Vec<Area> {
         self.widgets
             .iter()
             .filter_map(|w| Some(Area::new(w.at, w.size_of(facts.get(w.bind.as_str())?))))

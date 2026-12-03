@@ -19,6 +19,7 @@ fn widget(kind: WidgetViewKind, x: u8, y: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -67,6 +68,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
                 widget(WidgetViewKind::Knob { steps: 0 }, 3, 6),
                 widget(WidgetViewKind::Knob { steps: 0 }, 6, 6),
             ],
+            ..PanelView::default()
         },
     }
 }
@@ -987,6 +989,7 @@ fn an_unchanged_frame_rebuilds_no_controls_at_any_step() {
                 width: 9,
                 height: 3,
                 widgets: vec![widget(WidgetViewKind::Knob { steps: 0 }, 0, 0)],
+                ..PanelView::default()
             },
             ..face_module(Vec::new())
         }],

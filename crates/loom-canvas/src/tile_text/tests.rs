@@ -22,6 +22,7 @@ fn widget(kind: WidgetViewKind, x: u8, y: u8, label: &str) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -63,6 +64,7 @@ fn module() -> ModuleView {
                     "Out",
                 ),
             ],
+            ..PanelView::default()
         },
     }
 }
@@ -178,6 +180,7 @@ fn long_radio_options_are_cut_to_fit() {
             0,
             "Colour",
         )],
+        ..PanelView::default()
     };
     let rect = module.widget_bounds(0).unwrap();
     let options: Vec<_> = items(&module)
@@ -414,4 +417,60 @@ fn every_tile_text_takes_its_token_size() {
         }
     }
     assert_eq!(text.label, loom_style::DARK.type_scale.small);
+}
+
+/// A designed panel's labels and the titles of its frames are cut to their
+/// room, a title in its frame's top row, and no caption grows over either.
+/// A frame with no title has no text.
+#[test]
+fn a_designed_panels_labels_and_titles_have_their_room() {
+    let mut module = module();
+    let label = |text: &str, x, y, width| crate::scene::LabelView {
+        x,
+        y,
+        width,
+        text: text.into(),
+        before: 0,
+        frame: None,
+    };
+    let frame = |title: &str, y| crate::scene::FrameView {
+        x: 0,
+        y,
+        width: 6,
+        height: 3,
+        title: title.into(),
+        widgets: 0..0,
+    };
+    module.panel.height = 20;
+    module.panel.labels = vec![label("Mix", 0, 18, 2), label("A long label here", 3, 18, 4)];
+    module.panel.frames = vec![frame("Filter", 10), frame("", 14)];
+    let found = items(&module);
+    let text = |kind| found.iter().find(|item| item.kind == kind);
+    let mix = text(TextKind::Label(0)).expect("the label");
+    assert_eq!(mix.content, "Mix");
+    let room = module.label_bounds(0).unwrap();
+    assert!(room.contains(mix.bounds().center()));
+    assert_ne!(
+        text(TextKind::Label(1)).expect("the long label").content,
+        "A long label here"
+    );
+    let title = text(TextKind::FrameTitle(0)).expect("the title");
+    assert_eq!(title.content, "Filter");
+    let border = module.frame_bounds(0).unwrap();
+    assert!((title.bounds().center().y - (border.y + GRID * 0.5)).abs() < 1e-3);
+    assert!(text(TextKind::FrameTitle(1)).is_none());
+
+    // Resonance's caption is wider than its knob and moves toward the space
+    // beside it, until a label takes that space.
+    let wide = |module: &ModuleView| {
+        items(module)
+            .into_iter()
+            .find(|item| item.kind == TextKind::Caption(1))
+            .expect("the Resonance caption")
+            .bounds()
+    };
+    module.panel.labels = vec![label("Beside", 6, 2, 3)];
+    let taken = module.label_bounds(0).unwrap();
+    let caption = wide(&module);
+    assert!(caption.x + caption.width <= taken.x + 1e-3, "{caption:?} {taken:?}");
 }

@@ -154,7 +154,12 @@ const THREE: &str = r#"Patch(
 
 /// [`THREE`] loaded, with its hierarchy and the tiles' positions.
 fn three() -> (loom_core::Controller, Hierarchy, BTreeMap<u32, (f32, f32)>) {
-    let patch = Patch::from_ron(THREE).unwrap();
+    load(THREE)
+}
+
+/// A patch loaded, with its hierarchy and the tiles' positions.
+fn load(text: &str) -> (loom_core::Controller, Hierarchy, BTreeMap<u32, (f32, f32)>) {
+    let patch = Patch::from_ron(text).unwrap();
     let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
     let mut ids = loom_patch::FlatIds::new();
     patch.load_with_ids(&mut controller, &mut ids).unwrap();
@@ -233,6 +238,7 @@ fn a_surface_wraps_at_twelve_units() {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     let panel = flow_layout((0..5).map(|i| knob(&i.to_string())).collect());
     let places: Vec<(u8, u8)> = panel.widgets.iter().map(|w| (w.x, w.y)).collect();
@@ -355,7 +361,7 @@ fn voices_app() -> App {
 
 /// A structural count exposed from a selected source module kind.
 fn voices_app_kind(kind: &str) -> App {
-    let patch = Patch::from_ron(
+    app_of(
         &r#"Patch(version: 1,
         subpatches: {"v": SubPatch(
             modules: [(id: 1, kind: "test.voices@1")],
@@ -363,7 +369,11 @@ fn voices_app_kind(kind: &str) -> App {
         modules: [(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"), position: Some((200.0, 0.0)))])"#
             .replace("test.voices", kind),
     )
-    .unwrap();
+}
+
+/// The app with a patch open.
+fn app_of(text: &str) -> App {
+    let patch = Patch::from_ron(text).unwrap();
     let loaded = crate::Loaded::read(
         EngineConfig::default(),
         false,
@@ -546,11 +556,10 @@ fn widgets_and_items_lead_to_each_other() {
     assert_eq!(widgets_of(&hierarchy, tile, "nothing").count(), 0);
 }
 
-/// An exposed display draws nothing yet, and does not move the widgets of
-/// the parameters around it: the widget at 0 is the first parameter, whatever
-/// displays come before it.
+/// An exposed display has a widget among the controls, in the order exposed.
+/// It is no control, and each control still moves its own parameter.
 #[test]
-fn an_exposed_display_draws_nothing_and_moves_no_other_widget() {
+fn an_exposed_display_has_a_widget_among_the_controls() {
     let text = THREE
         .replace(
             "exposed: [",
@@ -560,18 +569,100 @@ fn an_exposed_display_draws_nothing_and_moves_no_other_widget() {
             "Exposed(name: \"Cutoff\"",
             "Exposed(name: \"Low\", module: 2, output: \"lowpass\"),\n                Exposed(name: \"Cutoff\"",
         );
-    let patch = Patch::from_ron(&text).unwrap();
-    let EngineParts { mut controller, .. } = create_engine(loom_modules::registry(), EngineConfig::default());
-    let mut ids = loom_patch::FlatIds::new();
-    patch.load_with_ids(&mut controller, &mut ids).unwrap();
-    let hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
+    let (controller, hierarchy, _) = load(&text);
+    let graph = controller.graph();
+    let panel = surface_panel(graph, &hierarchy, ModuleId(1));
+    let names: Vec<String> = (0..5).filter_map(|w| widget_name(graph, &hierarchy, 1, w)).collect();
+    assert_eq!(names, ["Out", "Resonance", "Level 1", "Low", "Cutoff"]);
+    assert!(matches!(
+        panel.widgets[0].kind,
+        WidgetViewKind::Meter { clips: true, .. }
+    ));
+    let note = panel.widgets[0].hover.note.clone().unwrap_or_default();
+    assert_eq!(note, "Shows Mixer › Out");
+    for (widget, name) in [(1, "resonance"), (2, "level1"), (4, "cutoff")] {
+        let target = control_target(graph, &hierarchy, 1, WidgetIndex(widget), ControlPart::Main).unwrap();
+        assert_eq!(target.spec.name, name);
+        assert!(is_control(graph, &hierarchy, 1, widget));
+    }
+    for widget in [0, 3, 5] {
+        assert!(!is_control(graph, &hierarchy, 1, widget));
+        assert!(control_target(graph, &hierarchy, 1, WidgetIndex(widget), ControlPart::Main).is_none());
+    }
+}
+
+/// [`THREE`] with a designed panel: the cutoff as a fader in a frame, the
+/// other two beside it, a caption, and a label.
+fn designed() -> String {
+    THREE.replace(
+        "            exposed: [",
+        r#"            panel: Some(Panel(
+                size: (14, 9),
+                widgets: [
+                    Widget(kind: Fader, at: (0, 1), bind: "Cutoff"),
+                    Widget(kind: Knob, at: (2, 1), bind: "Resonance", caption: Some("Res")),
+                    Widget(kind: Number, at: (8, 0), bind: "Level 1"),
+                ],
+                labels: [Label(at: (8, 4), text: "Mix")],
+                frames: [Frame(at: (0, 0), size: (6, 8), title: Some("Filter"))],
+            )),
+            exposed: ["#,
+    )
+}
+
+/// A designed panel decides what the tile shows: each widget's kind, place,
+/// and caption, the labels, the frames, and the tile's size.
+#[test]
+fn a_tile_shows_the_designed_panel() {
+    let (controller, hierarchy, positions) = load(&designed());
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = scene.module(1).expect("the Mix tile");
+    let panel = &tile.panel;
+    assert_eq!((panel.width, panel.height), (14, 9));
+    let shown: Vec<(&str, u8, u8)> = panel.widgets.iter().map(|w| (w.label.as_str(), w.x, w.y)).collect();
+    assert_eq!(shown, [("Cutoff", 0, 1), ("Res", 2, 1), ("Level 1", 8, 0)]);
+    assert!(matches!(
+        panel.widgets[0].kind,
+        WidgetViewKind::Fader { vertical: true, .. }
+    ));
+    assert!(matches!(panel.widgets[2].kind, WidgetViewKind::Number { .. }));
+    assert_eq!(
+        panel.frames,
+        [FrameView {
+            x: 0,
+            y: 0,
+            width: 6,
+            height: 8,
+            title: "Filter".to_string(),
+            widgets: 0..2,
+        }]
+    );
+    let label = &panel.labels[0];
+    assert_eq!((label.text.as_str(), label.before, label.frame), ("Mix", 3, None));
+    assert!(tile.bounds().contains(tile.frame_bounds(0).unwrap().center()));
+}
+
+/// A caption changes what is drawn, never the name that finds a widget: a
+/// control keeps its exposed name in its UI ID and for the control channel.
+/// A screen reader says what the panel shows.
+#[test]
+fn a_caption_is_not_a_name() {
+    let (controller, hierarchy, _) = load(&designed());
+    let graph = controller.graph();
+    assert_eq!(widget_name(graph, &hierarchy, 1, 1), Some("Resonance".to_string()));
+    assert_eq!(find_control(graph, &hierarchy, 1, "Resonance"), Some(1));
+    assert_eq!(find_control(graph, &hierarchy, 1, "Res"), None);
+}
+
+/// Every widget leads to its item and back on a designed panel too, where
+/// the widgets are not in the order exposed.
+#[test]
+fn designed_widgets_and_items_lead_to_each_other() {
+    let (controller, hierarchy, _) = load(&designed());
     let tile = ModuleId(1);
-    let panel = surface_panel(controller.graph(), &hierarchy, tile);
-    let labels: Vec<&str> = panel.widgets.iter().map(|w| w.label.as_str()).collect();
-    assert_eq!(labels, ["Resonance", "Level 1", "Cutoff"]);
     let items: Vec<(usize, usize)> = surface_widgets(&hierarchy, tile).map(|(w, i)| (w.0, i.0)).collect();
-    assert_eq!(items, [(0, 1), (1, 2), (2, 4)]);
-    for (widget, name) in [(0, "resonance"), (1, "level1"), (2, "cutoff")] {
+    assert_eq!(items, [(0, 2), (1, 0), (2, 1)]);
+    for (widget, name) in [(0, "cutoff"), (1, "resonance"), (2, "level1")] {
         let target = control_target(
             controller.graph(),
             &hierarchy,
@@ -581,8 +672,168 @@ fn an_exposed_display_draws_nothing_and_moves_no_other_widget() {
         )
         .unwrap();
         assert_eq!(target.spec.name, name);
-        assert!(is_control(controller.graph(), &hierarchy, 1, widget));
     }
-    assert_eq!(find_control(controller.graph(), &hierarchy, 1, "Low"), None);
-    assert!(!is_control(controller.graph(), &hierarchy, 1, 3));
+}
+
+/// A designed panel sets its tile's size: the tile has no resize grip, even
+/// with a display on it that could grow. A display the panel made larger is
+/// drawn that large.
+#[test]
+fn a_designed_panel_sets_the_tiles_size() {
+    let text = THREE
+        .replace(
+            "exposed: [",
+            "exposed: [\n                Exposed(name: \"Out\", module: 1, output: \"out\"),",
+        )
+        .replace(
+            "            exposed: [",
+            r#"            panel: Some(Panel(size: (16, 16), widgets: [
+                Widget(kind: Scope, at: (0, 0), bind: "Out", size: Some((12, 9))),
+                Widget(kind: Knob, at: (0, 10), bind: "Resonance"),
+                Widget(kind: Knob, at: (3, 10), bind: "Cutoff"),
+                Widget(kind: Number, at: (6, 10), bind: "Level 1"),
+            ])),
+            exposed: ["#,
+        );
+    let (controller, hierarchy, positions) = load(&text);
+    let sizes = BTreeMap::from([(1, (40, 40))]);
+    let scene = crate::scene::build(&controller, &hierarchy, &ModulePath::root(), &positions, &sizes);
+    let tile = scene.module(1).expect("the Mix tile");
+    assert!(!tile.is_growable());
+    assert_eq!(tile.width(), tile.minimum_size().width, "a saved size changes nothing");
+    let scope = tile.widget_bounds(0).unwrap();
+    let grid = loom_canvas::GRID;
+    assert_eq!((scope.width, scope.height), (12.0 * grid, 9.0 * grid));
+}
+
+/// Every kind a surface can show is drawn in the room the panel's layout
+/// keeps for it, so a drawn widget never covers its neighbour.
+#[test]
+fn a_drawn_widget_is_as_large_as_its_place() {
+    let names = ["a", "b", "c", "d"];
+    let spec = || ParamSpec {
+        name: "p",
+        label: "P",
+        description: "A test parameter.",
+        min: 0.0,
+        max: 3.0,
+        default: 0.0,
+        unit: "",
+        options: loom_core::ParamOptions::DEFAULT,
+    };
+    for kind in [
+        WidgetKind::Knob,
+        WidgetKind::Fader { vertical: true },
+        WidgetKind::Fader { vertical: false },
+        WidgetKind::Number,
+        WidgetKind::Toggle,
+        WidgetKind::Radio,
+        WidgetKind::Select,
+        WidgetKind::segmented(names.len()),
+        WidgetKind::Button {
+            mode: "mode",
+            hold: "hold",
+        },
+    ] {
+        let spec = spec().choices(&["a", "b", "c", "d"]);
+        let view = WidgetView {
+            kind: view_kind(kind, Some(&spec)),
+            x: 0,
+            y: 0,
+            label: String::new(),
+            hover: HoverText::default(),
+            hidden: false,
+            exposed: false,
+            inert: false,
+            given_size: None,
+        };
+        assert_eq!(view.size(), kind.size(names.len()), "{kind:?}");
+    }
+    for (kind, view) in [
+        (WidgetKind::Light, WidgetViewKind::Light),
+        (WidgetKind::Readout { width: 3 }, WidgetViewKind::Readout { width: 3 }),
+        (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
+        (WidgetKind::Scope, WidgetViewKind::Scope),
+    ] {
+        let view = WidgetView {
+            kind: view,
+            x: 0,
+            y: 0,
+            label: String::new(),
+            hover: HoverText::default(),
+            hidden: false,
+            exposed: false,
+            inert: false,
+            given_size: None,
+        };
+        assert_eq!(view.size(), kind.size(0), "{kind:?}");
+    }
+}
+
+/// A surface with nothing on it says so, on the tile and as a node a screen
+/// reader can reach.
+#[test]
+fn an_empty_surface_says_nothing_is_exposed() {
+    let start = THREE.find("            exposed: [").unwrap();
+    let end = THREE[start..].find("            ],\n").unwrap() + start + "            ],\n".len();
+    let mut text = THREE.to_string();
+    text.replace_range(start..end, "");
+    let text = text.replace(
+        "PatchModulation(source: (3, \"out\"), target: (1, \"Cutoff\"), depth: 0.2),",
+        "",
+    );
+    let (controller, hierarchy, _) = load(&text);
+    let panel = surface_panel(controller.graph(), &hierarchy, ModuleId(1));
+    assert!(panel.widgets.is_empty());
+    assert_eq!(panel.labels[0].text, NOTHING_EXPOSED);
+    let tree = app_of(&text).canvas_test_update(&mut loom_ui_core::IdTable::new());
+    let said = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.value() == Some(NOTHING_EXPOSED));
+    assert_eq!(said.map(|(_, node)| node.role()), Some(accesskit::Role::Label));
+}
+
+/// Tab visits a designed panel as it is read, with a frame's widgets
+/// together, and so does a screen reader: the frame is a group named by its
+/// title that holds its own widgets, and a label is read before the widget
+/// that follows it (panels.md, Focus order and Groups).
+#[test]
+fn focus_and_a_screen_reader_follow_the_panel() {
+    let mut app = app_of(&designed());
+    app.session.selection = [1].into_iter().collect();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = ui.redraw();
+    // The frame and its two widgets, then the one beside it that starts
+    // higher on the panel.
+    ui.app_mut().a11y.request_control(Some((1, 0)));
+    let _ = ui.redraw();
+    let name = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().focused().name().unwrap_or_default().to_string();
+    let mut visited = vec![name(&mut ui)];
+    for _ in 0..2 {
+        let _ = ui.tap(loom_ui_core::Key::Tab, loom_ui_core::Modifiers::NONE);
+        visited.push(name(&mut ui));
+    }
+    assert_eq!(visited, ["Cutoff", "Res", "Level 1"]);
+
+    let tree = ui.a11y_tree();
+    let tile = tree.node_by_id(&crate::a11y::tree::tile_id(1));
+    let parts: Vec<String> = tile
+        .children()
+        .iter()
+        .filter_map(|node| Some(node.ui_id()?.to_string()))
+        .filter(|id| !id.contains("/in/") && !id.contains("/out/"))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            "canvas/1/frame/Filter",
+            "canvas/1/exposed/Level 1",
+            "canvas/1/label/Mix"
+        ]
+    );
+    let group = tile.node("Filter");
+    assert_eq!(group.role(), accesskit::Role::Group);
+    let held: Vec<_> = group.children().iter().filter_map(|node| node.name()).collect();
+    assert_eq!(held, ["Cutoff", "Res"]);
 }

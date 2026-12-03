@@ -283,6 +283,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
+                given_size: None,
             }
         })
         .collect();
@@ -290,6 +291,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         width: d.panel.width,
         height: d.panel.height,
         widgets,
+        ..PanelView::default()
     }
 }
 
@@ -1608,6 +1610,7 @@ pub fn build_with_clock(
                         width: 10,
                         height: 4,
                         widgets: Vec::new(),
+                        ..PanelView::default()
                     }
                 } else {
                     let mut panel = panel_for(d, &node.params);
@@ -1766,6 +1769,7 @@ pub fn build_with_clock(
                             width: 10,
                             height: 2,
                             widgets: Vec::new(),
+                            ..PanelView::default()
                         },
                         |d| panel_for(d, &[]),
                     ),
@@ -1832,8 +1836,10 @@ pub fn build_with_clock(
                                     hidden: false,
                                     exposed: false,
                                     inert: false,
+                                    given_size: None,
                                 })
                                 .collect(),
+                            ..PanelView::default()
                         }
                     }
                 };

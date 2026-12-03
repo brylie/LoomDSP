@@ -186,7 +186,14 @@ impl Hierarchy {
                     .and_then(|n| n.descriptor.params.get(assignment.param))
                     .map_or(inner_param.clone(), |spec| spec.label.to_string());
                 let (lid, param) = self.slot_end_for_param(&instance_path, member.last(), &inner_param);
-                self.expose_on(&key, lid, &ItemRef::param(param), &label, None, stored);
+                let tile = self.member_text(graph, &instance_path, lid);
+                let wanted = Exposed {
+                    name: label,
+                    module: lid,
+                    item: ItemRef::param(param),
+                    range: None,
+                };
+                self.expose_on(&key, wanted, tile, stored);
             } else if source_inside && !target_inside && self.level_of(assignment.target) == *level {
                 let source_path = self.path_of(assignment.source.module);
                 let member = instance_path.child(source_path.0[instance_path.0.len()]);
@@ -217,7 +224,8 @@ impl Hierarchy {
                     .and_then(|key| outer.defaults.get(key))
                     .cloned()
                     .unwrap_or_default();
-                let name = self.expose_on(&key, entry.module, &entry.item, &entry.name, entry.range, stored);
+                let tile = self.member_text(graph, &instance_path, entry.module);
+                let name = self.expose_on(&key, entry.clone(), tile, stored);
                 let outer = self.definitions.get_mut(&outer_key).expect("the enclosing definition");
                 if let Some(e) = outer.exposed.iter_mut().find(|e| e.name == entry.name) {
                     e.module = ilid;
@@ -314,33 +322,30 @@ impl Hierarchy {
         Ok(port)
     }
 
-    /// Exposes `item` of the member `lid` on the definition `key`, or
-    /// finds it already exposed, and returns the exposed name: `label` made
-    /// unique among the definition's names. `stored` is the member's own
-    /// value and range, kept for the file when the item is a parameter.
-    pub(super) fn expose_on(
-        &mut self,
-        key: &str,
-        lid: u32,
-        item: &ItemRef,
-        label: &str,
-        range: Option<(f32, f32)>,
-        stored: Stored,
-    ) -> String {
+    /// Exposes `wanted` on the definition `key`, or finds its item already
+    /// exposed, and returns the exposed name: the one wanted, with `tile`,
+    /// the member's name, in front when that is taken, made unique among the
+    /// definition's names. `stored` is the member's own value and range,
+    /// kept for the file when the item is a parameter.
+    pub(super) fn expose_on(&mut self, key: &str, wanted: Exposed, tile: Option<String>, stored: Stored) -> String {
         let definition = self.definitions.get_mut(key).expect("the definition exists");
-        if let Some(entry) = definition.exposed.iter().find(|e| e.module == lid && e.item == *item) {
+        let same = |e: &&Exposed| e.module == wanted.module && e.item == wanted.item;
+        if let Some(entry) = definition.exposed.iter().find(same) {
             return entry.name.clone();
         }
-        let name = unique_name(label, |name| definition.exposed.iter().any(|e| e.name == name));
+        let label = wanted.name.as_str();
+        let taken = |name: &str| definition.exposed.iter().any(|e| e.name == name);
+        let name = match tile {
+            Some(tile) if taken(label) => unique_name(&format!("{tile} {label}"), taken),
+            _ => unique_name(label, taken),
+        };
+        if let Some(param) = wanted.item.as_param() {
+            definition.defaults.insert((wanted.module, param.to_string()), stored);
+        }
         definition.exposed.push(Exposed {
             name: name.clone(),
-            module: lid,
-            item: item.clone(),
-            range,
+            ..wanted
         });
-        if let Some(param) = item.as_param() {
-            definition.defaults.insert((lid, param.to_string()), stored);
-        }
         name
     }
 

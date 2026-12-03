@@ -1044,3 +1044,34 @@ fn a_held_live_part_goes_out_by_the_deadline_alone() {
         "the deadline sent it"
     );
 }
+
+/// A part can be held by a group its path is not under: it keeps its ID and
+/// its place in the order, and the group lists it. A group nothing added
+/// leaves the part where its own path says.
+#[test]
+fn a_part_can_be_held_by_a_group_beside_it() {
+    let mut nodes = CustomNodes::default();
+    let place = Rect::new(Point::ORIGIN, Size::new(10.0, 10.0));
+    nodes.add(["tile"], Access::new(Role::Group, "Tile"), place);
+    nodes.add(["tile", "frame"], Access::new(Role::Group, "Filter"), place);
+    nodes
+        .add(["tile", "knob"], Access::new(Role::Button, "Cutoff"), place)
+        .held_in(["tile", "frame"]);
+    nodes
+        .add(["tile", "other"], Access::new(Role::Button, "Level"), place)
+        .held_in(["tile", "gone"]);
+    let mut table = IdTable::new();
+    let (built, tops) = nodes.kit_nodes(&grid(), &mut table, 1.0);
+    let id = |table: &mut IdTable, path: &[&str]| {
+        let path = path.iter().fold(grid(), |id, key| id.with(*key));
+        NodeId(table.number(&path))
+    };
+    let tile = id(&mut table, &["tile"]);
+    let frame = id(&mut table, &["tile", "frame"]);
+    let knob = id(&mut table, &["tile", "knob"]);
+    let other = id(&mut table, &["tile", "other"]);
+    let children = |node: NodeId| built.iter().find(|(id, _)| *id == node).unwrap().1.children().to_vec();
+    assert_eq!(tops, [tile]);
+    assert_eq!(children(tile), [frame, other]);
+    assert_eq!(children(frame), [knob]);
+}

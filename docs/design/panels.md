@@ -181,13 +181,14 @@ panel: Some(Panel(
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
 - `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
-- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel. `slot` is the controller slot, on the front panel only. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
+- The file lists widgets in [reading order](#focus-order), and labels and frames by their row and then their column. A file in another order is read, and saved in this one. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
+- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot, on the front panel only. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
 - Built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
 
 **Every exposed item has exactly one widget on a designed panel.** *Why:* Expose always shows its result, and one item has one place, one caption, and one clip light.
 
-**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches is not touched.
+**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches keeps everything on it.
 
 | What is wrong | What happens |
 |---|---|

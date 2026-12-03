@@ -14,9 +14,11 @@
 
 use crate::App;
 use crate::modulation::Reach;
-use loom_canvas::{ControlPart, HoverText, PanelValues, PanelView, WidgetValue, WidgetView, WidgetViewKind};
-use loom_core::{Controller, Graph, ModuleId, ModuleNames, ParamRange, ParamSpec, WidgetKind};
-use loom_patch::{Exposed, Hierarchy, ItemIndex, ItemRef, ModulePath};
+use loom_canvas::{
+    ControlPart, FrameView, HoverText, LabelView, PanelValues, PanelView, WidgetValue, WidgetView, WidgetViewKind,
+};
+use loom_core::{Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, WidgetKind};
+use loom_patch::{DesignedPanel, Exposed, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem};
 use std::collections::BTreeMap;
 
 /// The place of a widget on its tile's panel, as the canvas counts them. On
@@ -28,15 +30,21 @@ pub struct WidgetIndex(pub usize);
 
 /// Every widget on the surface of the sub-patch tile `instance`, with the
 /// item each shows. The one place that says which widget shows which item.
-/// Until a surface has a designed panel, each exposed parameter has one
-/// widget, in the order the items were exposed. An exposed display has none
-/// yet.
+/// A designed panel lists its widgets in focus order
+/// ([`loom_patch::DesignedPanel`]); a surface that lays itself out has one
+/// for each exposed item, in the order exposed.
 pub fn surface_widgets(hierarchy: &Hierarchy, instance: ModuleId) -> impl Iterator<Item = (WidgetIndex, ItemIndex)> {
-    hierarchy
-        .exposed_items(instance)
-        .filter(|(_, exposed)| exposed.param().is_some())
+    let panel = hierarchy.panel_of(instance);
+    let designed = panel
+        .into_iter()
+        .flat_map(|panel| &panel.widgets)
         .enumerate()
-        .map(|(widget, (item, _))| (WidgetIndex(widget), item))
+        .filter_map(move |(widget, w)| Some((WidgetIndex(widget), hierarchy.exposed_index(instance, &w.bind)?)));
+    let derived = hierarchy
+        .exposed_items(instance)
+        .filter(move |_| panel.is_none())
+        .map(|(item, _)| (WidgetIndex(item.0), item));
+    designed.chain(derived)
 }
 
 /// The item the widget `widget` of the sub-patch tile `instance` shows.
@@ -221,15 +229,19 @@ pub fn part_tile(hierarchy: &Hierarchy, tile: u32) -> u32 {
     hierarchy.part_of_slot(ModuleId(tile)).map_or(tile, |part| part.0)
 }
 
-/// The widget an item has on the surface of `instance` while the surface
-/// lays itself out ([`Hierarchy::item_facts`]): the one the inner tile shows
-/// for it (panels.md, The same widget on both sides). A member that cannot
-/// be found gets a knob; its control then moves nothing.
+/// The widget an item has on the surface of `instance`: the one its
+/// designed panel gives it, or the one the inner tile shows for it
+/// ([`Hierarchy::item_facts`]; panels.md, The same widget on both sides). A
+/// member that cannot be found gets a knob; its control then moves nothing.
 pub fn surface_kind(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> WidgetKind {
     let Some(exposed) = hierarchy.exposed_item(instance, item) else {
         return WidgetKind::Knob;
     };
-    hierarchy.item_facts(graph, &hierarchy.path_of(instance), exposed).own
+    let facts = hierarchy.item_facts(graph, &hierarchy.path_of(instance), exposed);
+    hierarchy
+        .panel_of(instance)
+        .and_then(|panel| panel.widget(&exposed.name))
+        .map_or(facts.own, |widget| widget.shown(&facts))
 }
 
 impl App {
@@ -245,14 +257,12 @@ impl App {
     }
 }
 
-/// The surface of the sub-patch tile `instance`: one widget per exposed
-/// item, in the order the items were exposed, each the widget the item has
-/// inside ([`surface_kind`]), labelled with its surface name, and with
-/// hover text that names the inner module and parameter it controls
-/// (panels.md, Exposed controls in a sub-patch). Widgets flow left to
-/// right on the panel grid and wrap at 12 units; each row is as tall as
-/// its tallest widget (panels.md, Default panels, Layout). With nothing
-/// exposed the panel is empty.
+/// The surface of the sub-patch tile `instance`: its designed panel, or one
+/// widget per exposed item in the order exposed, flowing left to right on
+/// the panel grid and wrapping at 12 units (panels.md, Default panels,
+/// Layout). Each widget has its surface name or its caption, and hover text
+/// that names the inner module and parameter it controls (panels.md, Exposed
+/// controls in a sub-patch). With nothing exposed the panel says so.
 pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -> PanelView {
     if hierarchy.definition_of(instance).is_none() {
         return empty_surface();
@@ -260,49 +270,101 @@ pub fn surface_panel(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -
     let path = hierarchy.path_of(instance);
     let widgets: Vec<WidgetView> = surface_widgets(hierarchy, instance)
         .filter_map(|(_, item)| Some((item, hierarchy.exposed_item(instance, item)?)))
-        .map(|(item, exposed)| {
-            let target = item_target(graph, hierarchy, instance, item);
-            let kind = surface_kind(graph, hierarchy, instance, item);
-            let (description, controls) = inner_text(graph, hierarchy, &path, exposed);
-            // A surface item the enclosing sub-patch exposes again is an
-            // exposed control too, with the mark and the note.
-            let further = hierarchy
-                .exposure_of(instance, &exposed.outward())
-                .map(|(_, name)| name);
-            let note = match &further {
-                Some(name) => format!("Controls {controls}. Exposed as {name}"),
-                None => format!("Controls {controls}"),
-            };
-            // Bound to an empty slot's role parameter: it says why it does
-            // nothing (sub-patches.md, Empty slots).
-            let empty = hierarchy
-                .exposed_empty_slot(instance, item)
-                .and_then(|id| hierarchy.slot(id));
-            let (description, note) = match empty {
-                Some(slot) => (
-                    format!("{} has no part. Swap one in from the tile's menu.", slot.name()),
-                    None,
-                ),
-                None => (description, Some(note)),
-            };
-            WidgetView {
-                kind: view_kind(kind, target.as_ref().map(|t| &t.spec)),
-                x: 0,
-                y: 0,
-                label: exposed.name.clone(),
-                hover: HoverText {
-                    description,
-                    name: None,
-                    note,
-                    connection: None,
-                },
-                hidden: false,
-                exposed: further.is_some(),
-                inert: empty.is_some(),
-            }
-        })
+        .map(|(item, exposed)| surface_widget(graph, hierarchy, instance, &path, item, exposed))
         .collect();
-    flow_layout(widgets)
+    match hierarchy.panel_of(instance) {
+        Some(panel) => designed_layout(panel, hierarchy.item_facts_at(graph, &path), widgets),
+        None => flow_layout(widgets),
+    }
+}
+
+/// The widget that shows `exposed`, the item `item` of `instance`, with no
+/// place yet.
+fn surface_widget(
+    graph: &Graph,
+    hierarchy: &Hierarchy,
+    instance: ModuleId,
+    path: &ModulePath,
+    item: ItemIndex,
+    exposed: &Exposed,
+) -> WidgetView {
+    let kind = surface_kind(graph, hierarchy, instance, item);
+    let (description, inner) = inner_text(graph, hierarchy, path, instance, item, exposed);
+    let does = match exposed.param() {
+        Some(_) => "Controls",
+        None => "Shows",
+    };
+    // A surface item the enclosing sub-patch exposes again is exposed too,
+    // with the mark and the note.
+    let further = hierarchy
+        .exposure_of(instance, &exposed.outward())
+        .map(|(_, name)| name);
+    let note = match &further {
+        Some(name) => format!("{does} {inner}. Exposed as {name}"),
+        None => format!("{does} {inner}"),
+    };
+    // Bound to an empty slot's role parameter: it says why it does
+    // nothing (sub-patches.md, Empty slots).
+    let empty = hierarchy
+        .exposed_empty_slot(instance, item)
+        .and_then(|id| hierarchy.slot(id));
+    let (description, note) = match empty {
+        Some(slot) => (
+            format!("{} has no part. Swap one in from the tile's menu.", slot.name()),
+            None,
+        ),
+        None => (description, Some(note)),
+    };
+    let display = display_value(graph, hierarchy, instance, item);
+    let kind = match kind {
+        WidgetKind::Light => WidgetViewKind::Light,
+        WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
+        WidgetKind::Scope => WidgetViewKind::Scope,
+        WidgetKind::Meter => WidgetViewKind::Meter {
+            zero: display.map_or(0.0, |display| display.range.zero()),
+            clips: exposed.item.kind == ItemKind::Output,
+        },
+        kind => {
+            let target = item_target(graph, hierarchy, instance, item);
+            view_kind(kind, target.as_ref().map(|t| &t.spec))
+        }
+    };
+    WidgetView {
+        // The peak hold readout of a meter on an output takes its caption's
+        // row, and a scope's frame fills the widget, as on the inner tile.
+        label: match kind {
+            WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope => String::new(),
+            _ => exposed.name.clone(),
+        },
+        kind,
+        x: 0,
+        y: 0,
+        hover: HoverText {
+            description,
+            name: None,
+            note,
+            connection: None,
+        },
+        hidden: false,
+        exposed: further.is_some(),
+        inert: empty.is_some(),
+        given_size: None,
+    }
+}
+
+/// The display value the item `item` of `instance` shows, or `None` for an
+/// output, a parameter, and a module this build does not have.
+fn display_value<'a>(
+    graph: &'a Graph,
+    hierarchy: &Hierarchy,
+    instance: ModuleId,
+    item: ItemIndex,
+) -> Option<&'a loom_core::DisplaySpec> {
+    let (module, shown) = hierarchy.exposed_display(instance, item)?;
+    let descriptor = graph.node(module)?.descriptor;
+    (shown.kind == ItemKind::Display)
+        .then(|| descriptor.displays.iter().find(|d| d.name == shown.name))
+        .flatten()
 }
 
 /// True when widget `widget` of the sub-patch tile `tile` is a surface
@@ -315,12 +377,84 @@ pub fn is_inert(hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
         .is_some_and(|item| hierarchy.exposed_empty_slot(instance, item).is_some())
 }
 
-/// A surface with nothing on it: the tile shows its name and ports.
+/// What a surface with nothing on it says, on the tile and to a screen
+/// reader.
+pub const NOTHING_EXPOSED: &str = "Nothing exposed";
+
+/// The size of a surface with nothing on it, and the least of any.
+const LEAST: (u8, u8) = (10, 2);
+
+/// A surface with nothing on it: the tile says so.
 fn empty_surface() -> PanelView {
     PanelView {
-        width: 10,
-        height: 2,
-        widgets: Vec::new(),
+        width: LEAST.0,
+        height: LEAST.1,
+        labels: vec![LabelView {
+            x: 0,
+            y: 0,
+            width: LEAST.0,
+            text: NOTHING_EXPOSED.to_string(),
+            before: 0,
+            frame: None,
+        }],
+        ..PanelView::default()
+    }
+}
+
+/// Places `widgets` as the designed panel `panel` does, with its labels and
+/// frames. `items` is what the surface exposes. The tile is at least as
+/// large as an empty surface, so its name and ports fit.
+fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Vec<WidgetView>) -> PanelView {
+    if panel.widgets.is_empty() && panel.labels.is_empty() && panel.frames.is_empty() {
+        return empty_surface();
+    }
+    let reading = panel.reading(&items);
+    let unit = |n: i64| u8::try_from(n).unwrap_or(u8::MAX);
+    for ((view, saved), area) in widgets.iter_mut().zip(&panel.widgets).zip(&reading.widgets) {
+        (view.x, view.y) = (unit(area.x), unit(area.y));
+        let size = (unit(area.w), unit(area.h));
+        if view.size() != size {
+            view.given_size = Some(size);
+        }
+        if let Some(caption) = saved.caption.as_ref().filter(|text| !text.is_empty())
+            && !view.label.is_empty()
+        {
+            view.label.clone_from(caption);
+        }
+    }
+    let labels = panel
+        .labels
+        .iter()
+        .zip(reading.labels)
+        .map(|(label, (before, frame))| LabelView {
+            x: unit(label.at.0),
+            y: unit(label.at.1),
+            width: label.size().0,
+            text: label.text.clone(),
+            before,
+            frame,
+        })
+        .collect();
+    let frames = panel
+        .frames
+        .iter()
+        .zip(reading.frames)
+        .map(|(frame, widgets)| FrameView {
+            x: unit(frame.at.0),
+            y: unit(frame.at.1),
+            width: unit(frame.size.0),
+            height: unit(frame.size.1),
+            title: frame.title.clone().unwrap_or_default(),
+            widgets,
+        })
+        .collect();
+    PanelView {
+        width: unit(panel.size.0).max(LEAST.0),
+        height: unit(panel.size.1).max(LEAST.1),
+        widgets,
+        labels,
+        frames,
+        designed: true,
     }
 }
 
@@ -329,6 +463,9 @@ fn empty_surface() -> PanelView {
 /// and the panel is as wide as its widest row, at least as wide as an
 /// empty surface (panels.md, Default panels, Layout).
 fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
+    if widgets.is_empty() {
+        return empty_surface();
+    }
     let (mut x, mut y, mut row_height, mut width) = (0u8, 0u8, 0u8, 0u8);
     for widget in &mut widgets {
         let (w, h) = widget.size();
@@ -343,15 +480,11 @@ fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
         row_height = row_height.max(h);
         width = width.max(x);
     }
-    let empty = empty_surface();
     PanelView {
-        width: width.max(empty.width),
-        height: if widgets.is_empty() {
-            empty.height
-        } else {
-            y + row_height
-        },
+        width: width.max(LEAST.0),
+        height: y + row_height,
         widgets,
+        ..PanelView::default()
     }
 }
 
@@ -396,38 +529,60 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
     }
 }
 
-/// The description a surface control shows, and what it controls: the
-/// member's name and the parameter's label, such as "Filter › Cutoff",
-/// naming the nested sub-patch and its surface item when the member is
-/// one.
-fn inner_text(graph: &Graph, hierarchy: &Hierarchy, instance: &ModulePath, exposed: &Exposed) -> (String, String) {
-    let member = instance.child(exposed.module);
-    let member_id = hierarchy.ids().get(&member);
-    let description = hierarchy
-        .resolve_exposed(instance, exposed)
-        .and_then(|(id, param)| {
-            let node = graph.node(id)?;
-            let index = node.parameter_index(&param)?;
-            Some(node.descriptor.params[index].description.to_string())
-        })
+/// The description a surface widget shows, and what it stands for: the
+/// member's name and the label of its parameter, display value, or output,
+/// such as "Filter › Cutoff", naming the nested sub-patch and its surface
+/// item when the member is one.
+fn inner_text(
+    graph: &Graph,
+    hierarchy: &Hierarchy,
+    path: &ModulePath,
+    instance: ModuleId,
+    item: ItemIndex,
+    exposed: &Exposed,
+) -> (String, String) {
+    let behind = match exposed.param() {
+        Some(_) => hierarchy
+            .resolve_exposed(path, exposed)
+            .map(|(id, param)| (id, ItemRef::param(param))),
+        None => hierarchy.exposed_display(instance, item),
+    };
+    let description = behind
+        .and_then(|(id, item)| Some(item_text(graph.node(id)?.descriptor, &item)?.1))
         .unwrap_or_default();
-    let (member_name, param_label) = match member_id {
+    let unnamed = || (format!("module {}", exposed.module), exposed.item.name.clone());
+    let (member, label) = match hierarchy.ids().get(&path.child(exposed.module)) {
         Some(id) if hierarchy.definition_of(id).is_some() => {
             (hierarchy.tile_name(id).unwrap_or_default(), exposed.item.name.clone())
         }
-        Some(id) => match graph.node(id) {
-            Some(node) => (
-                node.descriptor.name.to_string(),
-                node.parameter_index(&exposed.item.name)
-                    .map_or(exposed.item.name.clone(), |i| {
-                        node.descriptor.params[i].label.to_string()
-                    }),
-            ),
-            None => (format!("module {}", exposed.module), exposed.item.name.clone()),
-        },
-        None => (format!("module {}", exposed.module), exposed.item.name.clone()),
+        Some(id) => graph.node(id).map_or_else(unnamed, |node| {
+            let label =
+                item_text(node.descriptor, &exposed.item).map_or(exposed.item.name.as_str(), |(label, _)| label);
+            (node.descriptor.name.to_string(), label.to_string())
+        }),
+        None => unnamed(),
     };
-    (description, format!("{member_name} › {param_label}"))
+    (description.to_string(), format!("{member} › {label}"))
+}
+
+/// The label and description of a module's parameter, display value, or
+/// output.
+fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'static str, &'static str)> {
+    match item.kind {
+        ItemKind::Param => descriptor
+            .param_index(&item.name)
+            .map(|i| (descriptor.params[i].label, descriptor.params[i].description)),
+        ItemKind::Display => descriptor
+            .displays
+            .iter()
+            .find(|d| d.name == item.name)
+            .map(|d| (d.label, d.description)),
+        ItemKind::Output => descriptor
+            .outputs
+            .iter()
+            .find(|port| port.name == item.name)
+            .map(|port| (port.label, port.description)),
+    }
 }
 
 /// Fills the values of every surface control from the inner parameter it

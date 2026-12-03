@@ -321,12 +321,18 @@ pub struct WidgetView {
     /// control, so Tab, the arrow keys, and the pointer pass it by
     /// (sub-patches.md, Empty slots).
     pub inert: bool,
+    /// The size a designed panel gave a widget that can grow, in grid
+    /// units, or `None` for its kind's own.
+    pub given_size: Option<(u8, u8)>,
 }
 
 impl WidgetView {
     /// Width and height in grid units. Must match `Widget::size` in
     /// `loom-core`.
     pub fn size(&self) -> (u8, u8) {
+        if let Some(size) = self.given_size {
+            return size;
+        }
         match &self.kind {
             WidgetViewKind::Knob { .. } => (3, 3),
             WidgetViewKind::Fader { vertical: true, .. } | WidgetViewKind::Range { vertical: true, .. } => (2, 6),
@@ -451,6 +457,48 @@ pub struct PanelView {
     pub height: u8,
     /// Widgets, in keyboard focus order.
     pub widgets: Vec<WidgetView>,
+    /// Static text a designed panel places (panels.md, The panel editor).
+    pub labels: Vec<LabelView>,
+    /// The groups of a designed panel: a border with an optional title.
+    pub frames: Vec<FrameView>,
+    /// True for a designed panel, whose size is the tile's size: the tile
+    /// has no resize grip, and its displays keep the size they were given.
+    pub designed: bool,
+}
+
+/// Static text on a designed panel, in grid units from the panel's corner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LabelView {
+    /// Column of its left end.
+    pub x: u8,
+    /// Its row.
+    pub y: u8,
+    /// Its room, in grid units.
+    pub width: u8,
+    /// What it says.
+    pub text: String,
+    /// The widget it is read before, by index, or past the last widget.
+    pub before: usize,
+    /// The frame it is inside, by index.
+    pub frame: Option<usize>,
+}
+
+/// A group on a designed panel: a border around its widgets. Its title sits
+/// in its top row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FrameView {
+    /// Column of its top-left corner.
+    pub x: u8,
+    /// Row of its top-left corner.
+    pub y: u8,
+    /// Width in grid units.
+    pub width: u8,
+    /// Height in grid units.
+    pub height: u8,
+    /// What the group is called, or empty.
+    pub title: String,
+    /// The widgets it holds, by index, in focus order.
+    pub widgets: std::ops::Range<usize>,
 }
 
 /// Size of a tile in world units, for layout code that places tiles before
@@ -513,9 +561,10 @@ struct DisplayEdges {
 }
 
 impl ModuleView {
-    /// Whether the panel contains a display that can grow.
+    /// Whether the tile can be resized: its panel holds a display that can
+    /// grow, and its size is not a designed panel's own.
     pub fn is_growable(&self) -> bool {
-        self.panel.widgets.iter().any(|w| !w.hidden && w.kind.is_growable())
+        !self.panel.designed && self.panel.widgets.iter().any(|w| !w.hidden && w.kind.is_growable())
     }
 
     /// The panel's minimum tile size in world units.
@@ -670,6 +719,28 @@ impl ModuleView {
             ),
             Size::new(f32::from(w) * GRID + extra.width, f32::from(h) * GRID + extra.height),
         ))
+    }
+
+    /// The world bounds of the rectangle at (`x`, `y`) of the panel, in grid
+    /// units.
+    fn panel_rect(&self, x: u8, y: u8, width: u8, height: u8) -> Rect {
+        let origin = self.panel_origin();
+        Rect::new(
+            Point::new(origin.x + f32::from(x) * GRID, origin.y + f32::from(y) * GRID),
+            Size::new(f32::from(width) * GRID, f32::from(height) * GRID),
+        )
+    }
+
+    /// The world bounds of the panel's frame `index`: the border of a group.
+    pub fn frame_bounds(&self, index: usize) -> Option<Rect> {
+        let frame = self.panel.frames.get(index)?;
+        Some(self.panel_rect(frame.x, frame.y, frame.width, frame.height))
+    }
+
+    /// The world bounds of the panel's label `index`: the room of its text.
+    pub fn label_bounds(&self, index: usize) -> Option<Rect> {
+        let label = self.panel.labels.get(index)?;
+        Some(self.panel_rect(label.x, label.y, label.width, 1))
     }
 
     /// The far edges of the shown trace displays, in grid units as declared:

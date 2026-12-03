@@ -17,10 +17,12 @@ use std::fmt;
 
 mod grid;
 pub mod kinds;
+mod order;
 mod settle;
 
 pub use grid::Area;
 pub use kinds::ItemFacts;
+pub use order::Reading;
 pub use settle::{PanelItem, PanelRepair};
 
 /// The largest panel an edit can make, in grid units each way. A panel only

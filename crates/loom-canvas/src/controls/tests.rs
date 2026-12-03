@@ -26,6 +26,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     };
     Scene::new(
         vec![ModuleView {
@@ -43,6 +44,7 @@ fn scene_with(widgets: Vec<(WidgetViewKind, u8)>) -> Scene {
                 width: 9,
                 height: 4,
                 widgets: widgets.into_iter().map(widget).collect(),
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -405,7 +407,9 @@ fn the_peak_line_is_never_below_the_bar() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    given_size: None,
                 }],
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -462,7 +466,9 @@ fn stereo_meter_draws_two_tracks() {
                     hidden: false,
                     exposed: false,
                     inert: false,
+                    given_size: None,
                 }],
+                ..PanelView::default()
             },
         }],
         Vec::new(),
@@ -515,7 +521,9 @@ fn a_result_preview_is_one_joined_line() {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![module], Vec::new());
     let mut values = PanelValues::new();
@@ -574,7 +582,9 @@ fn a_preview_line_takes_its_outputs_signal_colour() {
             hidden: false,
             exposed: false,
             inert: false,
+            given_size: None,
         }],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![module], Vec::new());
     let mut values = PanelValues::new();
@@ -1176,4 +1186,31 @@ fn an_unchanged_band_moves_no_generation() {
     assert_eq!(values.band(4, 0, "cutoff"), Some([0.2, 0.5]));
     values.set_band(4, 0, "cutoff", None);
     assert_eq!(values.band(4, 0, "cutoff"), None);
+}
+
+/// A frame of a designed panel is a border drawn under its widgets, and is
+/// not drawn at the step that shows only a tile's header and jacks.
+#[test]
+fn a_frame_is_drawn_under_its_widgets() {
+    let plain = scene();
+    let mut tile = plain.modules()[0].clone();
+    tile.panel.frames.push(crate::scene::FrameView {
+        x: 0,
+        y: 0,
+        width: 9,
+        height: 4,
+        title: "Filter".into(),
+        widgets: 0..3,
+    });
+    let framed = Scene::new(vec![tile], Vec::new());
+    let style = loom_style::DARK;
+    let build = |scene: &Scene, zoom| {
+        let steps = crate::Steps { zoom, full: None };
+        ControlGeometry::build(scene, &PanelValues::new(), steps, &style)
+    };
+    let full = crate::Detail::Full;
+    let (before, after) = (build(&plain, full), build(&framed, full));
+    assert_eq!(after.shapes.len(), before.shapes.len() + 1);
+    assert_eq!(build(&framed, crate::Detail::HeaderAndJacks).shapes.len(), 0);
+    assert_eq!(after.shapes[0].fill(), packed(Color::TRANSPARENT), "only a border");
 }

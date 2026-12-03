@@ -203,3 +203,35 @@ fn polarity_follows_the_source_unless_overridden() {
     controller.set_assignment_enabled(id, false).unwrap();
     assert_eq!(reaches(controller.graph())[&(filter, cutoff)], vec![off(0.25, Bipolar)]);
 }
+
+/// The name a module shows on its tile and the name put in front of an
+/// exposed name that is taken are one name, with and without a number, and
+/// for a module this build does not have.
+#[test]
+fn an_exposed_name_uses_the_name_the_tile_shows() {
+    use loom_core::{EngineConfig, create_engine};
+
+    let text = r#"Patch(
+        version: 1,
+        modules: [
+            PatchModule(id: 1, kind: "loom.filter.svf@1"),
+            PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            PatchModule(id: 3, kind: "loom.env.envelope@1"),
+            PatchModule(id: 4, kind: "other.thing@1"),
+            PatchModule(id: 5, kind: "other.thing@1"),
+            PatchModule(id: 6, kind: "other.single@1", label: Some("Mine")),
+        ],
+    )"#;
+    let patch = loom_patch::Patch::from_ron(text).unwrap();
+    let mut controller = create_engine(loom_modules::registry(), EngineConfig::default()).controller;
+    let mut ids = loom_patch::FlatIds::new();
+    patch.load_with_ids(&mut controller, &mut ids).unwrap();
+    let graph = controller.graph();
+    let hierarchy = loom_patch::Hierarchy::from_patch(&patch, graph, ids, controller.registry()).unwrap();
+    let names = Names::new(graph, &hierarchy);
+    let hidden = hierarchy.hidden();
+    assert_eq!(names.module(ModuleId(2)), "SVF 2");
+    for (module, _) in graph.nodes() {
+        assert_eq!(hierarchy.module_text(graph, module, &hidden), names.module(module));
+    }
+}

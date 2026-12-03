@@ -82,6 +82,7 @@ fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
         hidden: false,
         exposed: false,
         inert: false,
+        given_size: None,
     }
 }
 
@@ -95,6 +96,7 @@ fn panel() -> PanelView {
             widget(WidgetViewKind::Light, 3),
             widget(WidgetViewKind::Toggle, 6),
         ],
+        ..PanelView::default()
     }
 }
 
@@ -458,6 +460,7 @@ fn a_light_shows_its_description_and_value() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     meter.panel.widgets[0].hover = HoverText::new("Out", "The signal.", "out");
     let mut values = PanelValues::new();
@@ -717,6 +720,7 @@ fn button_module() -> ModuleView {
         width: 6,
         height: 3,
         widgets: vec![widget(WidgetViewKind::Button, 0)],
+        ..PanelView::default()
     };
     module
 }
@@ -759,6 +763,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![view], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -839,6 +844,7 @@ fn select_popup_keyboard_choices_are_explicit() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![view], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -889,6 +895,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
         width: 6,
         height: 2,
         widgets: vec![select],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![view], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -997,6 +1004,7 @@ fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
         width: 12,
         height: 2,
         widgets: vec![widget(select(), 0), widget(select(), 6)],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![view], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -1052,6 +1060,7 @@ fn long_list(count: usize) -> Scene {
             },
             0,
         )],
+        ..PanelView::default()
     };
     Scene::new(vec![view], Vec::new())
 }
@@ -1221,6 +1230,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![view], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -1258,6 +1268,7 @@ fn fader_scene(vertical: bool) -> (Scene, PanelValues) {
         width: 6,
         height: 6,
         widgets: vec![widget(WidgetViewKind::Fader { vertical, steps: 0 }, 0)],
+        ..PanelView::default()
     };
     let mut values = PanelValues::new();
     values.set(
@@ -1398,6 +1409,7 @@ fn typed_scene() -> (Scene, PanelValues) {
         width: 3,
         height: 3,
         widgets: vec![widget(WidgetViewKind::Knob { steps: 0 }, 0)],
+        ..PanelView::default()
     };
     let mut values = PanelValues::new();
     values.set(
@@ -3825,6 +3837,7 @@ fn hover_text_follows_the_part_under_the_pointer() {
         width: 6,
         height: 6,
         widgets: vec![widget(WidgetViewKind::XyPad { parts: parts() }, 0)],
+        ..PanelView::default()
     };
     let mut range = module(2, 600.0);
     range.panel = PanelView {
@@ -3837,6 +3850,7 @@ fn hover_text_follows_the_part_under_the_pointer() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![pad, range], Vec::new());
     let mut values = PanelValues::new();
@@ -3899,6 +3913,7 @@ fn hiding_a_range_ends_the_inside() {
             width: 6,
             height: 2,
             widgets: vec![range],
+            ..PanelView::default()
         };
         Scene::new(vec![view], Vec::new())
     };
@@ -3945,6 +3960,7 @@ fn a_focused_xy_pad_does_not_use_space() {
         width: 6,
         height: 6,
         widgets: vec![widget(WidgetViewKind::XyPad { parts: Box::default() }, 0)],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![pad], Vec::new());
     let selected = BTreeSet::from([1]);
@@ -4472,6 +4488,7 @@ fn an_arrow_on_a_focused_control_is_taken() {
             widget(WidgetViewKind::Knob { steps: 0 }, 0),
             widget(WidgetViewKind::Button, 3),
         ],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![tile], Vec::new());
     let selected = BTreeSet::from([2]);
@@ -4617,6 +4634,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
             },
             0,
         )],
+        ..PanelView::default()
     };
     let mut first = module(2, 0.0);
     first.panel = choice();
@@ -5431,6 +5449,7 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
                 ..widget(WidgetViewKind::Toggle, 6)
             },
         ],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![tile], Vec::new());
     let none = BTreeSet::new();
@@ -5473,6 +5492,7 @@ fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
                 ..widget(WidgetViewKind::Toggle, 6)
             },
         ],
+        ..PanelView::default()
     };
     let scene = Scene::new(vec![tile], Vec::new());
     let none = BTreeSet::new();

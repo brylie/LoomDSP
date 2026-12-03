@@ -40,6 +40,12 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
     }
 }
 
+/// A module's type ID, also for one this build does not have.
+fn node_kind(node: &loom_core::Node) -> &str {
+    let unknown = node.unknown.as_ref().map(|unknown| unknown.kind.as_str());
+    unknown.unwrap_or(node.descriptor.id)
+}
+
 impl Hierarchy {
     /// Every item the tile `instance` exposes, in the order exposed. Empty
     /// for a tile that is not an instance.
@@ -194,6 +200,25 @@ impl Hierarchy {
         })
     }
 
+    /// The flat module the display `index` of the instance tile `instance`
+    /// reads, through any depth of nesting, and which of its display values
+    /// or outputs that is. `None` for a parameter, and when the module is
+    /// gone. In a stack it is copy 0, as for every display (ADR-0040).
+    pub fn exposed_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
+        let mut path = self.ids.path_of(instance)?.clone();
+        let mut exposed = self.definition_at(&path)?.exposed.get(index.0)?;
+        if exposed.param().is_some() {
+            return None;
+        }
+        loop {
+            path = path.child(exposed.module);
+            let Some(definition) = self.definition_at(&path) else {
+                return Some((self.ids.get(&path)?, exposed.item.clone()));
+            };
+            exposed = definition.exposed.iter().find(|e| e.outward() == exposed.item)?;
+        }
+    }
+
     /// The instance tile one level up that exposes `item` of the tile
     /// `member` (a module's, or a nested instance's by its exposed name),
     /// and the name it has on that surface. `None` at the top level or when
@@ -250,7 +275,8 @@ impl Hierarchy {
     /// Exposes `item` of the member `member` of the definition at `level`
     /// on that definition's surface (sub-patches.md, Exposing). The member
     /// is a module, or a nested instance, whose exposed names are its
-    /// items. Returns the surface name: the item's label, made unique. An
+    /// items. Returns the surface name: the item's label, with the member's
+    /// name in front when that is taken, made unique. An
     /// item already exposed keeps its name and nothing changes. Refused at
     /// the top level, for a port, for a transient parameter, for a display
     /// inside a slot or with no widget, and for a name the member does not
@@ -262,7 +288,14 @@ impl Hierarchy {
         let Some(param) = item.as_param() else {
             let label = self.display_label(graph, level, member, item)?;
             self.check_room(graph, level, member, item)?;
-            return Ok(self.expose_on(&key, member, item, &label, None, Stored::default()));
+            let tile = self.member_text(graph, level, member);
+            let wanted = Exposed {
+                name: label,
+                module: member,
+                item: item.clone(),
+                range: None,
+            };
+            return Ok(self.expose_on(&key, wanted, tile, Stored::default()));
         };
         // A slot's part is exposed through the slot, by the role's name;
         // a parameter only the part has is refused (sub-patches.md, Slots).
@@ -359,7 +392,45 @@ impl Hierarchy {
         };
         let item = ItemRef::param(param);
         self.check_room(graph, level, member, &item)?;
-        Ok(self.expose_on(&key, member, &item, &label, None, stored))
+        let tile = self.member_text(graph, level, member);
+        let wanted = Exposed {
+            name: label,
+            module: member,
+            item,
+            range: None,
+        };
+        Ok(self.expose_on(&key, wanted, tile, stored))
+    }
+
+    /// The name the tile of the member `member` of `level` shows, which goes
+    /// in front of an exposed name that is taken: "SVF 2" where the level
+    /// shows more than one SVF.
+    pub(super) fn member_text(&self, graph: &Graph, level: &ModulePath, member: u32) -> Option<String> {
+        let id = self.ids.get(&level.child(member))?;
+        self.tile_name(id)
+            .or_else(|| Some(self.module_text(graph, id, &self.hidden())))
+    }
+
+    /// The name a module's tile shows: its type's, and its number on the
+    /// level where more than one of the type shows there. `hidden` is
+    /// [`Hierarchy::hidden`].
+    pub fn module_text(&self, graph: &Graph, module: ModuleId, hidden: &Hidden<'_>) -> String {
+        let Some(node) = graph.node(module) else {
+            return module.0.to_string();
+        };
+        let kind = node_kind(node);
+        let level = self.level_of(module);
+        let another = graph.nodes().any(|(id, other)| {
+            id != module && node_kind(other) == kind && !hidden.contains(id) && self.level_of(id) == level
+        });
+        let name = node.unknown.as_ref().map_or(node.descriptor.name, |unknown| {
+            node.label.as_deref().unwrap_or(&unknown.kind)
+        });
+        if another {
+            format!("{name} {}", self.path_of(module).last())
+        } else {
+            name.to_string()
+        }
     }
 
     /// Refuses one more item on a designed panel that is full. An item that

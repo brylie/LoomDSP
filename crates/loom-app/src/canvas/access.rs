@@ -106,7 +106,9 @@ pub(crate) fn canvas_nodes(
             };
             add(nodes, &port.id, access, window(world)).focusable();
         }
+        let mut designed = Designed::new(tile, ids.under(tile.id));
         for (index, widget) in tile.widgets.iter().enumerate() {
+            designed.add_before(index, nodes, &window);
             // A note's text is the tile's description, read once there.
             if widget.hidden || widget.kind == "note" {
                 continue;
@@ -128,15 +130,18 @@ pub(crate) fn canvas_nodes(
                     .value(Value::Text(typed.text.clone()))
                     .action(Action::SetTextSelection)
                     .action(Action::ReplaceSelectedText);
-                add(nodes, &widget_id.clone().with("field"), field, typed.bounds)
+                let built = add(nodes, &widget_id.clone().with("field"), field, typed.bounds);
+                built
                     .text_field(typed.text.clone(), typed.anchor, typed.caret)
-                    .stands_in_for(widget_id.keys()[canvas_id().keys().len()..].iter().cloned());
+                    .stands_in_for(inside(widget_id));
+                designed.hold(index, built);
                 continue;
             }
             // A control with nothing behind it is shown disabled, says why,
             // and offers no actions (sub-patches.md, Empty slots).
             if let Some(reason) = &widget.inert {
-                add(nodes, widget_id, inert(widget, detail, reason), bounds);
+                let built = add(nodes, widget_id, inert(widget, detail, reason), bounds);
+                designed.hold(index, built);
                 continue;
             }
             // A control can take keyboard focus, and so can each of its
@@ -148,6 +153,7 @@ pub(crate) fn canvas_nodes(
             if control {
                 built.focusable();
             }
+            designed.hold(index, built);
             let Some(detail) = detail else { continue };
             for piece in pieces(&detail.kind) {
                 // A handle's axis is where its handle is: its target.
@@ -191,6 +197,7 @@ pub(crate) fn canvas_nodes(
                 }
             }
         }
+        designed.add_before(tile.widgets.len(), nodes, &window);
     }
     if let Some(map) = ids.map {
         let image = Access::new(Role::Image, "Patch map")
@@ -202,8 +209,94 @@ pub(crate) fn canvas_nodes(
 /// Adds the node of the part with UI ID `id`, under the canvas's, and
 /// gives it for more settings.
 fn add<'a>(nodes: &'a mut CustomNodes, id: &UiId, access: Access, bounds: Rect) -> &'a mut loom_ui::CustomNode {
-    let inside = canvas_id().keys().len();
-    nodes.add(id.keys()[inside..].iter().cloned(), access, bounds)
+    nodes.add(inside(id), access, bounds)
+}
+
+/// The path of the part `id` under the canvas's UI ID.
+fn inside(id: &UiId) -> Vec<loom_ui_core::IdKey> {
+    id.keys()[canvas_id().keys().len()..].to_vec()
+}
+
+/// The parts of a tile's designed panel that are no widgets: its frames and
+/// labels, in reading order with the widgets (panels.md, Groups and Focus
+/// order).
+struct Designed<'a> {
+    tile: &'a crate::snapshot::Tile,
+    /// The ID the tile's widgets sit in.
+    under: UiId,
+    /// Each frame's group, by index. A frame with no title has none.
+    groups: Vec<Option<UiId>>,
+    /// The ID of each group and label so far, to count those that say the
+    /// same.
+    taken: std::collections::BTreeMap<UiId, u64>,
+}
+
+impl<'a> Designed<'a> {
+    /// Nothing added yet.
+    fn new(tile: &'a crate::snapshot::Tile, under: UiId) -> Self {
+        Self {
+            tile,
+            under,
+            groups: vec![None; tile.frames.len()],
+            taken: Default::default(),
+        }
+    }
+
+    /// The ID of the part of kind `kind` that says `text`. A later one that
+    /// says the same is counted, from 2.
+    fn id(&mut self, kind: &'static str, text: &str) -> UiId {
+        let id = self.under.clone().with(kind).with(text);
+        let count = self.taken.entry(id.clone()).or_default();
+        *count += 1;
+        if *count == 1 { id } else { id.with(*count) }
+    }
+
+    /// Adds what is read before widget `index`: the labels left over from
+    /// the part before, then each group that starts here with its labels.
+    fn add_before(&mut self, index: usize, nodes: &mut CustomNodes, window: &dyn Fn(WorldRect) -> Rect) {
+        let tile = self.tile;
+        let starts = |frame: usize| tile.frames[frame].widgets.0 == index;
+        let labels = || tile.labels.iter().filter(|label| label.before == index);
+        for label in labels().filter(|label| !label.frame.is_some_and(starts)) {
+            self.add_label(label, nodes, window);
+        }
+        for (at, frame) in tile.frames.iter().enumerate().filter(|(at, _)| starts(*at)) {
+            if !frame.title.trim().is_empty() {
+                let id = self.id("frame", &frame.title);
+                let group = Access::new(Role::Group, frame.title.clone());
+                add(nodes, &id, group, window(frame.bounds));
+                self.groups[at] = Some(id);
+            }
+            for label in labels().filter(|label| label.frame == Some(at)) {
+                self.add_label(label, nodes, window);
+            }
+        }
+    }
+
+    /// Adds the node of one label, in its frame's group.
+    fn add_label(
+        &mut self,
+        label: &crate::snapshot::LabelShown,
+        nodes: &mut CustomNodes,
+        window: &dyn Fn(WorldRect) -> Rect,
+    ) {
+        if label.text.trim().is_empty() {
+            return;
+        }
+        let id = self.id("label", &label.text);
+        let built = add(nodes, &id, Access::label(label.text.clone()), window(label.bounds));
+        if let Some(group) = label.frame.and_then(|frame| self.groups[frame].as_ref()) {
+            built.held_in(inside(group));
+        }
+    }
+
+    /// Puts the node of widget `index` in its frame's group.
+    fn hold(&self, index: usize, node: &mut loom_ui::CustomNode) {
+        let frame = (self.tile.frames.iter()).position(|f| (f.widgets.0..f.widgets.1).contains(&index));
+        if let Some(group) = frame.and_then(|frame| self.groups[frame].as_ref()) {
+            node.held_in(inside(group));
+        }
+    }
 }
 
 /// The number, range, and step of a slider on the parameter `spec`, at

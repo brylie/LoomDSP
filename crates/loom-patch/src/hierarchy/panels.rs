@@ -2,8 +2,8 @@
 //! panel matched to its surface (`docs/design/panels.md`, The panel editor).
 
 use super::*;
-use crate::ItemFacts;
 use crate::panel::kinds::{Behind, ItemKinds, facts, named_facts};
+use crate::{ItemFacts, PanelItem};
 
 /// Why an item cannot be exposed on a designed panel with no room left.
 pub const PANEL_FULL: &str = "The panel is full";
@@ -45,6 +45,19 @@ impl Hierarchy {
     pub fn item_facts(&self, graph: &Graph, level: &ModulePath, exposed: &Exposed) -> ItemFacts {
         let kinds = LiveKinds { hierarchy: self, graph };
         facts(&kinds, level, exposed)
+    }
+
+    /// Every item on the surface of `level`, in the order exposed, by its
+    /// name, and what is known of it.
+    pub fn item_facts_at(&self, graph: &Graph, level: &ModulePath) -> Vec<PanelItem> {
+        let kinds = LiveKinds { hierarchy: self, graph };
+        named_facts(&kinds, level, self.surface_items(level))
+    }
+
+    /// The designed panel of the tile `instance`, or `None` for a surface
+    /// that lays itself out and for a tile that is no instance.
+    pub fn panel_of(&self, instance: ModuleId) -> Option<&DesignedPanel> {
+        self.definition_of(instance)?.panel.as_ref()
     }
 
     /// The items on the surface of `level`, in the order exposed: a

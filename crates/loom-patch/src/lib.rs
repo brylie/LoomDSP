@@ -46,7 +46,9 @@ pub use resolve::{Layout, ResolveError, ResolveOptions, ResolvedModule};
 pub mod subpatch;
 pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
 pub mod panel;
-pub use panel::{DesignedPanel, ItemFacts, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair, PanelWidget};
+pub use panel::{
+    DesignedPanel, ItemFacts, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair, PanelWidget, Reading,
+};
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
 pub mod slot;
