@@ -224,6 +224,12 @@ description = "Regenerate the module help pages in docs/modules from the descrip
 # out of date. Notes below each page's marker line are kept.
 run = "cargo run -p loom-cli -- modules --markdown docs/modules"
 
+[tasks.module-sheets]
+description = "Draw every module's states as one PNG file each, in target/module-sheets (needs a GPU)"
+# For people, never compared (docs/design/visual-system.md, One module at a
+# time). The app does not know its commit, so this gives it to the header.
+run = 'LOOM_SHEET_COMMIT="$(git describe --always --dirty --exclude=*)" cargo run --release -p loom-app -- --module all --module-sheet target/module-sheets'
+
 [tasks.check]
 description = "The local check: the quick checks through prek (fmt, clippy, typos, the file rules), and the tests the change can reach, with no coverage build"
 # The quick checks first, through prek (`quick-checks`), then the tests
