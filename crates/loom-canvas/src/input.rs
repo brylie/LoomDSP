@@ -1680,7 +1680,8 @@ impl CanvasInput {
     }
 
     /// The open choice list for the accessibility tree, in a canvas at
-    /// `canvas` in the window.
+    /// `canvas` in the window. On a panel it is beside the scrollbars, as it
+    /// is drawn and clicked.
     pub fn open_list(&self, model: &CanvasModel<'_>, canvas: Rect) -> Option<CanvasList> {
         let popup = self.focus.popup()?;
         let control = self.focus.control()?;

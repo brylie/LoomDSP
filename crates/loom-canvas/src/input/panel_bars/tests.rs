@@ -284,6 +284,35 @@ fn a_typed_field_is_reported_beside_the_gutters() {
     assert_eq!(field.position(), pane.view.position());
 }
 
+/// An open list is reported where it is drawn, beside the gutters, also in a
+/// view so narrow and low that the list is moved to stay in it.
+#[test]
+fn a_list_is_reported_beside_the_gutters() {
+    use loom_ui::paint::testing::{Painted, Recorder};
+    let mut pane = with_select();
+    let at = pane.at(SELECT);
+    pane.click(PointerButton::Left, at);
+    let roomy = list(&pane).expect("a list");
+    // The list's end and its right edge would be in the gutters.
+    pane.view.height = roomy.y + roomy.height - pane.view.y + DARK.scroll_gutter() / 2.0;
+    pane.view.width = roomy.x + roomy.width - pane.view.x + DARK.scroll_gutter() / 2.0;
+    pane.send(&Event::Redraw, None);
+    let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(pane.zoom);
+    let reported = pane.state.open_list(&model, pane.view).expect("still open").bounds;
+    assert_eq!(Some(reported), list(&pane), "where it is clicked");
+    assert!(
+        reported.x < roomy.x && reported.y < roomy.y,
+        "it moved: {reported:?} {roomy:?}"
+    );
+    let shown = model.panel_view(pane.view);
+    assert!(reported.x + reported.width <= pane.view.x + shown.width);
+    assert!(reported.y + reported.height <= pane.view.y + shown.height);
+    let mut painter = Recorder::default();
+    pane.state.paint(&model, pane.view, &mut painter);
+    let drawn = |part: &Painted| matches!(part, Painted::Quad(quad) if quad.rect == reported);
+    assert!(painter.painted.iter().any(drawn), "where it is drawn");
+}
+
 /// A press in a gutter, and a wheel step over one, close an open typed field
 /// or list, and change no value.
 #[test]

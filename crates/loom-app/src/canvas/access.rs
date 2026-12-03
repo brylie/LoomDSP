@@ -574,8 +574,9 @@ fn select_access(access: Access, id: &UiId, open: Option<&CanvasList>) -> Access
 }
 
 /// Adds the open list of the select `id`, named `name`: a list box beside
-/// the select in its tile or in the pane, as the pattern places it, and its options, each
-/// named by its choice. Widget `index` of the tile is the select.
+/// the select in its tile or in the pane, as the pattern places it, and its
+/// options, each named by its choice. Widget `index` of the tile is the
+/// select.
 fn add_list(
     id: &UiId,
     name: &str,
@@ -588,10 +589,12 @@ fn add_list(
     let list = list_id(id);
     let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(options.len());
     let built = add(nodes, &list, access, open.bounds);
-    // The pane's tile has no node: there the list is in the pane itself.
+    // The pane's tile has no node: there the list is in the pane itself. On
+    // the canvas it is in the tile, also when a slot's part is what `id` is
+    // under: a part has no node of its own.
     let holder = match View::of(id) {
         Some(View::Pane) => Vec::new(),
-        _ => inside(&designed.under),
+        _ => inside(&tile_id(designed.tile.id)),
     };
     built.held_in(holder);
     designed.hold(index, built);
