@@ -187,6 +187,7 @@ impl CanvasModel<'_> {
                 }
                 let new_level = state.level_key != Some(self.level_key);
                 if (new_frame || new_level) && bounds.width > 0.0 {
+                    self.leave_panel(state, new_frame, out);
                     // A new patch frames as always. A new level takes the
                     // camera it had, and frames on its first visit.
                     match self.level_camera.filter(|_| !new_frame) {

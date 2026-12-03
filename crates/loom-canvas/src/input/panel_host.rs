@@ -53,6 +53,27 @@ impl CanvasModel<'_> {
         };
     }
 
+    /// Ends what is held on a panel when another takes its place. On
+    /// another level of the patch, a held button, a drag, and an arrow key's
+    /// group end, and the host hears it. In another patch the old panel's
+    /// modules are gone, so they are only forgotten. It does nothing on a
+    /// patch's canvas.
+    pub(super) fn leave_panel(&self, state: &mut CanvasInput, another_patch: bool, out: &mut Reaction) {
+        if !self.is_panel() || state.level_key.is_none() {
+            return;
+        }
+        if another_patch {
+            state.key_holds = Default::default();
+        } else {
+            self.release_pointer_hold(state, out);
+            self.release_every_key_hold(state, out);
+            self.end_gestures(state, out);
+            self.end_edit_group(out, true);
+        }
+        state.interaction = Interaction::Idle;
+        state.hover = None;
+    }
+
     /// Scrolls the panel by a wheel or a trackpad.
     pub(super) fn scroll_panel(
         &self,

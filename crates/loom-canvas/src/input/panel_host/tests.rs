@@ -75,6 +75,9 @@ struct Pane {
     now: Instant,
     zoom: f32,
     view: Rect,
+    /// The level shown, and the patch, as the host numbers them.
+    level: u64,
+    frame: u64,
 }
 
 impl Pane {
@@ -87,6 +90,8 @@ impl Pane {
             now: Instant::now(),
             zoom,
             view,
+            level: 0,
+            frame: 0,
         };
         pane.send(&Event::Redraw, None);
         pane
@@ -94,7 +99,10 @@ impl Pane {
 
     /// Sends one event with the pointer at `at` in the window.
     fn send(&mut self, event: &Event, at: Option<Point>) -> Reaction {
-        let model = CanvasModel::new(&self.scene, &self.selection).panel_zoom(self.zoom);
+        let model = CanvasModel::new(&self.scene, &self.selection)
+            .panel_zoom(self.zoom)
+            .level(self.level, None)
+            .frame_key(self.frame);
         let moment = Moment {
             pointer: at,
             bounds: self.view,
@@ -520,4 +528,53 @@ fn the_panel_shows_the_plain_pointer() {
     let model = CanvasModel::new(&pane.scene, &pane.selection).panel_zoom(1.0);
     assert_eq!(pane.state.hover, Some(Hit::Module(TILE)));
     assert_eq!(pane.state.cursor(&model, true), loom_ui_core::Cursor::default());
+}
+
+/// Another level's panel ends what was held on this one, and the host hears
+/// it: a knob being turned, and a button held by the pointer.
+#[test]
+fn another_level_ends_what_is_held() {
+    let mut pane = Pane::new(Rect::new(Point::ORIGIN, Size::new(600.0, 400.0)), 1.0);
+    let knob = pane.at(0);
+    pane.send(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), Some(knob));
+    pane.send(
+        &Event::Pointer(PointerEvent::Moved),
+        Some(knob + Vector::new(0.0, -40.0)),
+    );
+    pane.level += 1;
+    let moved = pane.send(&Event::Redraw, None);
+    assert!(moved.events.contains(&CanvasEvent::GestureEnd), "{:?}", moved.events);
+    let after = pane.send(&Event::Pointer(PointerEvent::Released(PointerButton::Left)), Some(knob));
+    assert!(!after.events.contains(&CanvasEvent::GestureEnd), "it ended once");
+
+    let button = pane.at(2);
+    pane.send(
+        &Event::Pointer(PointerEvent::Pressed(PointerButton::Left)),
+        Some(button),
+    );
+    pane.level += 1;
+    let moved = pane.send(&Event::Redraw, None);
+    let released = CanvasEvent::ButtonReleased {
+        module: TILE,
+        widget: 2,
+    };
+    assert!(moved.events.contains(&released), "{:?}", moved.events);
+}
+
+/// Another patch's panel drops what was held on this one: the old patch's
+/// modules are gone, and their numbers may name others now.
+#[test]
+fn another_patch_drops_what_is_held() {
+    let mut pane = Pane::new(Rect::new(Point::ORIGIN, Size::new(600.0, 400.0)), 1.0);
+    let knob = pane.at(0);
+    pane.send(&Event::Pointer(PointerEvent::Pressed(PointerButton::Left)), Some(knob));
+    pane.send(
+        &Event::Pointer(PointerEvent::Moved),
+        Some(knob + Vector::new(0.0, -40.0)),
+    );
+    pane.frame += 1;
+    let moved = pane.send(&Event::Redraw, None);
+    assert!(!moved.events.contains(&CanvasEvent::GestureEnd), "{:?}", moved.events);
+    let after = pane.send(&Event::Pointer(PointerEvent::Released(PointerButton::Left)), Some(knob));
+    assert!(after.events.is_empty(), "{:?}", after.events);
 }
