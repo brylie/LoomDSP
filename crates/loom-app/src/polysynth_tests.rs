@@ -100,7 +100,8 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     assert_eq!(amount.number(), Some(0.0003));
     assert_eq!(amount.numeric_step(), Some(0.0002));
     assert_eq!(shown_text(&ui, SPREAD, "amount"), "0.0003");
-    assert_eq!(amount.description(), Some("0.0003"));
+    let limit = "The front panel limits it to 0.0000 to 0.0030";
+    assert_eq!(amount.description(), Some(format!("0.0003. {limit}").as_str()));
     assert!(amount.offers(Action::Increment));
     assert_eq!(
         options(tile_control(&tree, SPREAD, "Mode")),
@@ -129,7 +130,7 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     let tree = ui.a11y_tree();
     assert_eq!(
         tile_control(&tree, SPREAD, "Amount").description(),
-        Some(shown.as_str())
+        Some(format!("{shown}. {limit}").as_str())
     );
 }
 
