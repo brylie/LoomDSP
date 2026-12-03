@@ -106,3 +106,34 @@ fn a_test_cannot_save_over_an_example() {
     let patch = loom_patch::Patch::from_ron(r#"Patch(version: 1, metadata: Metadata(name: "Guard"))"#).unwrap();
     let _ = save(&patch, &path);
 }
+
+/// A patch that is too large to open again is not written, as a save or as a
+/// recovery copy, and the file that was there stays. One that just fits is
+/// written, and opens.
+#[test]
+fn what_could_not_be_opened_again_is_not_saved() {
+    let dir = TempDir::new("app-patch-large");
+    let path = dir.join("p.ron");
+    let large = |length: usize| {
+        let mut module = loom_patch::PatchModule::new(1, "future.thing@1");
+        let raw = loom_core::RawData {
+            text: format!("Later(/*{}*/)", "x".repeat(length)),
+            ..Default::default()
+        };
+        module.data.insert("x".into(), loom_patch::PatchData::Raw(raw));
+        let mut patch = Patch::new("Large");
+        patch.modules.push(module);
+        patch
+    };
+    let room = MAX_PATCH_BYTES as usize - large(0).to_ron().unwrap().len();
+    let (fits, large) = (large(room), large(room + 1));
+    save(&fits, &path).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), MAX_PATCH_BYTES);
+    assert!(matches!(save(&large, &path), Err(PatchFileError::TooLarge { .. })));
+    assert!(matches!(
+        save_recovery(&large, &path),
+        Err(PatchFileError::TooLarge { .. })
+    ));
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), MAX_PATCH_BYTES);
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temporary file is left");
+}

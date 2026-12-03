@@ -1,6 +1,7 @@
 //! Writing patch files on disk. Reading is shared with the CLI.
 
 use loom_host_desktop::durable;
+use loom_host_desktop::patch_file::MAX_PATCH_BYTES;
 pub use loom_host_desktop::patch_file::{FolderLibrary, PatchFileError, load};
 use loom_patch::Patch;
 use std::path::Path;
@@ -14,7 +15,8 @@ use std::path::Path;
 /// one of the two whole patches: the caller may then delete audio that only the old one
 /// names. The temporary name is unique to this process and is never an existing file, so another
 /// save or a backup is never overwritten. A read-only target is refused,
-/// and the target keeps its permissions.
+/// and the target keeps its permissions. A patch that would be too large to open
+/// again is refused, too.
 pub fn save(patch: &Patch, path: impl AsRef<Path>) -> Result<(), PatchFileError> {
     write(patch, path.as_ref(), true)
 }
@@ -29,6 +31,11 @@ pub fn save_recovery(patch: &Patch, path: &Path) -> Result<(), PatchFileError> {
 fn write(patch: &Patch, path: &Path, durable: bool) -> Result<(), PatchFileError> {
     use std::io::Write;
     let text = patch.to_ron()?;
+    if text.len() as u64 > MAX_PATCH_BYTES {
+        return Err(PatchFileError::TooLarge {
+            path: path.display().to_string(),
+        });
+    }
     // Write through a symlink to its target, as a plain write would. A
     // rename over the link would replace the link itself.
     let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());

@@ -32,8 +32,9 @@ pub enum PatchFileError {
     },
 }
 
-/// Largest patch file that is read. Audio is in files of its own, so a patch is
-/// text only, and no patch made in the app comes near this.
+/// Largest patch file that is read, and so the largest that is saved. Audio is in
+/// files of its own, so a patch is text only. About 500 clips of notes that are
+/// full, at 1,024 notes each, reach it.
 pub const MAX_PATCH_BYTES: u64 = 64 << 20;
 
 impl fmt::Display for PatchFileError {
