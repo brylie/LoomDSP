@@ -59,6 +59,14 @@ It defaults to `examples/patches/subtractive.ron` and module 4. `MODULE` is the 
 
 **Open and look at the images you will judge.** Capturing them is not the review.
 
+When the review is about a module's look, also draw its sheet, for each module in scope. Use a folder outside the repository, as above:
+
+```sh
+cargo run --release -p loom-app -- --module loom.filter.svf --module-sheet OUT_DIR/loom.filter.svf.png
+```
+
+One picture shows the module close up, at each zoom, with focus and hover text, at its lowest and highest values, modulated, with test signals, with reduced motion, and in three kinds of colour vision. It needs a GPU and opens no window. [Looking at one module](../../../docs/dev/module-view.md) says what to look for, and what only the live app shows. A sheet is large, so crop a cell to judge its text.
+
 For anything the tour misses, drive the app yourself through the [control channel](../../../docs/design/control-channel.md): write a JSON-lines script and pass it with `--control-script`, or use `--control SOCKET`. Always pass `--fake-audio`, `--no-recovery`, and `--preferences FILE`, so the run touches no real device, autosave copy, or setting. For close-ups, use `--screenshot FILE --zoom 2 --scale 2 --focus MODULE:PARAM`, with `--hover-text` for hover text, or `--wire` and `--pointer` for a cable being dragged. AGENTS.md lists more. A `screenshot` with `rect` or `target` saves one area, which costs far less to read than a whole window. A montage saves more, but is too small to judge text.
 
 Do not use desktop automation to fill a gap unless the user asks, because it runs on their screen. Report the gap in Limits.
