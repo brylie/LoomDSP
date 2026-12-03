@@ -33,7 +33,7 @@ use crate::{
 };
 use behind::{InputStep, Step};
 use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 mod modes;
 pub use modes::{MEMBER_LID, PlayingMember};

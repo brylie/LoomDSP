@@ -332,10 +332,10 @@ impl fmt::Display for LoadWarning {
                 write!(f, "{}", listed.join(" "))?;
                 match moved.len().saturating_sub(LISTED_REPAIRS) {
                     0 => Ok(()),
-                    1 => write!(f, " 1 more value was outside its range and was set to an end of it."),
+                    1 => write!(f, " 1 more value was outside its range and was set to the nearest end."),
                     more => write!(
                         f,
-                        " {more} more values were outside their ranges and were set to an end of them."
+                        " {more} more values were outside their ranges and were set to the nearest end."
                     ),
                 }
             }

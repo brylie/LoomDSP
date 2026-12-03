@@ -53,9 +53,10 @@ impl Hierarchy {
         hierarchy.refresh_member_entries();
         hierarchy.adopt(graph);
         // What stands for nothing has no widget. The loader says so.
-        let stands = |e: &&Exposed| hierarchy.stands(graph, e, &BTreeSet::new());
         let mut front = Front::clone(&hierarchy.top);
-        front.exposed = front.exposed.iter().filter(stands).cloned().collect();
+        let skip = BTreeSet::new();
+        let standing = hierarchy.standing(graph, &front.exposed, &skip);
+        front.exposed.retain(|exposed| standing.has(exposed));
         if let Some(panel) = &mut front.panel {
             let names: HashSet<&str> = front.exposed.iter().map(|e| e.name.as_str()).collect();
             panel.widgets.retain(|w| names.contains(w.bind.as_str()));

@@ -261,7 +261,7 @@ fn what_was_put_right_on_the_front_panel_is_saved_only_by_the_player() {
     let status = app.alerts.status().to_string();
     for note in [
         "\"Gone\" stands for nothing in the patch, so it was left out",
-        "the second \"Cutoff\" is now \"Cutoff 2\"",
+        "another \"Cutoff\" is now \"Cutoff 2\"",
         "Cutoff was 90000 Hz, above its range, set to 20000 Hz.",
     ] {
         assert!(status.contains(note), "{status}");
@@ -318,4 +318,54 @@ fn unexpose_takes_off_the_item_it_stands_beside() {
     assert_eq!(names(ui.app()), ["Cutoff"]);
     let target = ui.app().session.hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0));
     assert_eq!(target.expect("a target").module, ModuleId(2));
+}
+
+/// A select that becomes a layer loses its Member control on the front
+/// panel. Undo brings both back, and redo takes the control off again.
+#[test]
+fn undo_brings_a_member_control_back() {
+    let mut app = app_of(
+        r#"Patch(version: 1, metadata: Metadata(name: "Front"), subpatches: {
+            "one": SubPatch(metadata: Metadata(name: "One"),
+                modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")]),
+            "pick": SubPatch(metadata: Metadata(name: "Pick"), mode: Select, members: [1],
+                modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("one"))]),
+        },
+        modules: [PatchModule(id: 7, kind: "loom.struct.subpatch@1", subpatch: Some("pick"))],
+        exposed: [Exposed(name: "Pick", module: 7, param: "member")])"#,
+    );
+    let mode = loom_patch::Mode::Layer;
+    let _ = app.send(Message::Mode(crate::modes::Message::SetMode { tile: 7, mode }));
+    assert!(names(&app).is_empty());
+    let _ = app.send(Message::Undo);
+    assert_eq!(names(&app), ["Pick"]);
+    let _ = app.send(Message::Redo);
+    assert!(names(&app).is_empty());
+}
+
+/// Undo of a collapse that holds an unknown module leaves its front panel
+/// item as the file had it, and so does redo and undo again.
+#[test]
+fn undo_of_a_collapse_keeps_an_unknown_modules_item() {
+    let mut app = app_of(
+        r#"Patch(version: 1, metadata: Metadata(name: "Front"), modules: [
+            PatchModule(id: 3, kind: "future.shimmer@1", position: Some((0.0, 0.0))),
+            PatchModule(id: 4, kind: "loom.filter.svf@1", position: Some((300.0, 0.0))),
+        ], exposed: [Exposed(name: "Drive", module: 3, param: "drive")])"#,
+    );
+    let behind = |app: &App| {
+        let target = app.session.hierarchy.exposed_target(FRONT_PANEL, ItemIndex(0));
+        let target = target.expect("a target");
+        (target.module, target.param)
+    };
+    let before = behind(&app);
+    let _ = app.send(Message::Canvas(CanvasEvent::Select(vec![3, 4])));
+    let _ = app.send(Message::MakeSubPatch(3));
+    assert_eq!(names(&app), ["Drive"]);
+    for _ in 0..2 {
+        let _ = app.send(Message::Undo);
+        assert_eq!((names(&app), behind(&app)), (vec!["Drive".to_string()], before.clone()));
+        let _ = app.send(Message::Redo);
+        assert_eq!(names(&app), ["Drive"]);
+    }
 }

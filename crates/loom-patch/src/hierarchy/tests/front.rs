@@ -193,7 +193,7 @@ fn many_values_that_moved_are_counted() {
         notes[0].to_string(),
         "C1 was 90000 Hz, above its range, set to 20000 Hz. C2 was 90000 Hz, above its range, set to 20000 Hz. \
          C3 was 90000 Hz, above its range, set to 20000 Hz. \
-         2 more values were outside their ranges and were set to an end of them."
+         2 more values were outside their ranges and were set to the nearest end."
     );
 }
 
@@ -292,6 +292,50 @@ fn an_unknown_modules_items_are_kept() {
     hierarchy.sync(&mut controller).unwrap();
     let dissolved = written(&hierarchy, &controller, &file.metadata);
     assert_eq!((&dissolved.exposed, &dissolved.panel), (&file.exposed, &file.panel));
+}
+
+/// A file can put every item of a large sub-patch on the front panel: what
+/// the sub-patch has is gathered once, at open and at save, and an item it
+/// does not have is left out.
+#[test]
+fn many_items_of_one_sub_patch_are_looked_up_once() {
+    const MANY: u32 = 5_000;
+    let mut file = flat("", "");
+    let mut inner = flat("", "");
+    inner.modules.truncate(1);
+    inner.exposed = (0..MANY)
+        .map(|n| Exposed {
+            name: format!("Cutoff {n}"),
+            module: 1,
+            item: ItemRef::param("cutoff"),
+            range: None,
+        })
+        .collect();
+    let (definition, _) = SubPatch::from_patch(&inner, &loom_modules::registry(), None);
+    file.subpatches.insert("many".into(), definition);
+    let mut tile = PatchModule::new(9, SUBPATCH_KIND);
+    tile.subpatch = Some("many".into());
+    file.modules.push(tile);
+    file.exposed = (0..=MANY)
+        .map(|n| Exposed {
+            name: format!("Item {n}"),
+            module: 9,
+            item: ItemRef::param(format!("Cutoff {n}")),
+            range: None,
+        })
+        .collect();
+    let (controller, hierarchy) = load(&file);
+    let skip = BTreeSet::new();
+    let standing = hierarchy.standing(controller.graph(), &file.exposed, &skip);
+    assert_eq!(
+        file.exposed.iter().filter(|item| standing.has(item)).count(),
+        MANY as usize
+    );
+    assert_eq!(names(&hierarchy).len(), MANY as usize);
+    assert_eq!(
+        written(&hierarchy, &controller, &file.metadata).exposed.len(),
+        MANY as usize
+    );
 }
 
 /// Make slot at the top takes the module's displays off the front panel and

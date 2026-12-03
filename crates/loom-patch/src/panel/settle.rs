@@ -65,8 +65,8 @@ impl fmt::Display for PanelRepair {
         };
         match self {
             Self::Nothing(name) => write!(f, "\"{name}\" stands for nothing in the patch, so it was left out"),
-            Self::Renamed(was, name) => write!(f, "the second \"{was}\" is now \"{name}\""),
-            Self::Range(name) => write!(f, "the range of \"{name}\" was not a range, so it was cleared"),
+            Self::Renamed(was, name) => write!(f, "another \"{was}\" is now \"{name}\""),
+            Self::Range(name) => write!(f, "\"{name}\" had no valid range, so its range was cleared"),
             Self::Gone(name) => write!(f, "\"{name}\" is not exposed, so its widget was removed"),
             Self::Twice(name) => write!(f, "the second widget of \"{name}\" was removed"),
             Self::Added(name) => write!(f, "\"{name}\" was added"),

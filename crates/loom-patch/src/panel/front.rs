@@ -6,8 +6,9 @@ use super::PanelRepair;
 use super::kinds::surface_items;
 use crate::flatten::descriptor_has;
 use crate::hierarchy::is_span;
+use crate::level::known_module;
 use crate::{Exposed, ItemRef, Patch, PatchModule};
-use loom_core::Registry;
+use loom_core::{ModuleKind, Registry};
 use std::collections::{HashMap, HashSet};
 
 impl Patch {
@@ -117,9 +118,10 @@ impl<'a> Behind<'a> {
                 .param()
                 .is_some_and(|param| role.is_ok_and(|role| role.param(param).is_some()));
         }
-        self.registry
-            .resolve(&module.kind)
-            .map_or(true, |descriptor| descriptor_has(descriptor, &item.item))
+        ModuleKind::parse(&module.kind)
+            .ok()
+            .and_then(|kind| known_module(self.registry, &kind))
+            .is_none_or(|descriptor| descriptor_has(descriptor, &item.item))
     }
 }
 

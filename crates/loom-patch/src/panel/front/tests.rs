@@ -67,6 +67,24 @@ fn what_stands_for_something_stays() {
     assert!(!flat.warnings.iter().any(LoadWarning::is_repair), "{:?}", flat.warnings);
 }
 
+/// A module of an older version is one this build does not know, as the
+/// loader says: its items stay, with no repair, and are saved.
+#[test]
+fn the_items_of_an_older_module_stay() {
+    let mut patch = file(r#"exposed: [Exposed(name: "Drive", module: 5, param: "drive")]"#);
+    let mut older = patch.modules[0].clone();
+    older.id = 5;
+    older.kind = "loom.filter.svf@0".into();
+    patch.modules.push(older);
+    assert_eq!(settle(&mut patch), []);
+    assert_eq!(names(&patch), ["Drive"]);
+    let registry = loom_modules::registry();
+    let flat = patch.flatten(&registry, &mut FlatIds::new()).unwrap();
+    assert!(!flat.warnings.iter().any(LoadWarning::is_repair), "{:?}", flat.warnings);
+    let saved = Patch::from_ron(&patch.to_ron().unwrap()).unwrap();
+    assert_eq!(names(&saved), ["Drive"]);
+}
+
 /// What stands for nothing is left out before the panel is settled: no widget
 /// comes for it, none of its own stays, and the panel keeps its size. The
 /// flattener has nothing more to say.
@@ -159,7 +177,7 @@ fn every_item_has_a_name_of_its_own() {
             PanelRepair::Renamed("Cutoff".into(), "Cutoff 4".into()),
         ]
     );
-    assert_eq!(repairs[0].to_string(), "the second \"Cutoff\" is now \"Cutoff 3\"");
+    assert_eq!(repairs[0].to_string(), "another \"Cutoff\" is now \"Cutoff 3\"");
     let panel = patch.panel.as_ref().unwrap();
     assert_eq!(panel.widgets.len(), 4);
     assert_eq!(panel.widget("Cutoff").unwrap().kind, PanelKind::Fader);
