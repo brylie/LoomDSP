@@ -3,7 +3,7 @@
 How modules keep data beyond parameters (curves, patterns, notes, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built ([#50](https://github.com/brylie/LoomDSP/issues/50)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors. Notes and the Chords lane were settled with the maintainer on 2026-11-06 and 2026-12-03 and extend ADR-0024's three kinds.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler).
@@ -322,7 +322,7 @@ Audio from files:
 Curves, patterns, chords, notes, and the clipboard:
 
 - [x] Curves, patterns, and notes round-trip through the patch file, and slots at their default are not written (`loom-patch`, `data/inline/tests.rs`: `curves_and_patterns_survive_the_file`, `notes_survive_the_file`, `defaults_are_not_written`, `numbers_are_exact`).
-- [x] A pattern with more steps than its slot holds, and a clip with more than 1,024 notes, are cut on load with a message (`data_is_cut_to_its_slot_with_a_message`, `notes_are_cut_with_a_message`), also in a sub-patch and in a part that a slot holds (`held_parts_and_sub_patches_are_cut_too`). One message names three at most (`many_issues_are_one_message`). A paste, a library item, and a library part are cut and told too (`audio_data/tests/clipboard.rs`: `every_cut_is_said`), and a linked item once (`refresh_cuts_an_item_once`).
+- [x] A pattern with more steps than its slot holds, and a clip with more than 1,024 notes, are cut on load with a message (`data_is_cut_to_its_slot_with_a_message`, `notes_are_cut_with_a_message`), also in a sub-patch and in a part that a slot holds (`held_parts_and_sub_patches_are_cut_too`). One message names three at most (`many_issues_are_one_message`). A paste, a library item, and a library part are cut and told too (`audio_data/tests/clipboard.rs`: `every_cut_is_said`), and a linked item once (`refresh_cuts_an_item_once`, `refresh_says_once_that_data_became_the_default`).
 - [x] A curve cut to its slot keeps its markers on their points and a jump in the centre, an odd curve is not changed, and a curve of fewer than 2 points becomes the slot's default (`loom-core`, `data/curve/tests.rs`: `markers_move_with_their_points`, `a_jump_in_the_centre_stays`, `an_odd_curve_is_not_changed`; `data/tests.rs`: `a_short_curve_becomes_the_default`).
 - [x] Data that a slot cannot show, and chords this build does not know, are told when the patch opens (`data_that_cannot_be_shown_is_told`).
 - [x] The values of a patch take no more memory than their room (`values_take_no_more_than_their_room`, `a_patch_past_the_room_for_values_opens_whole`).
@@ -338,7 +338,7 @@ Curves, patterns, chords, notes, and the clipboard:
 
 Recording:
 
-- [ ] A module that records into a buffer during playback saves what it recorded; recording is not an undo step (test, with [#50](https://github.com/brylie/LoomDSP/issues/50)).
+- [ ] A module that records into a buffer during playback saves what it recorded; recording is not an undo step (test, with [#311](https://github.com/brylie/LoomDSP/issues/311)).
 
 ## Out of scope
 
