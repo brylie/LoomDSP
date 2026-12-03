@@ -206,6 +206,21 @@ impl Question {
         &self.kind
     }
 
+    /// The target of the save that the answer allows.
+    pub(crate) fn target_mut(&mut self) -> Option<&mut Target> {
+        match &mut self.kind {
+            Kind::Replace { target, .. } | Kind::ReplaceLibrary { target, .. } => Some(target),
+            _ => None,
+        }
+    }
+
+    /// Asks about quitting while another sub-patch is saved, when that is the question.
+    pub(crate) fn still_saving(&mut self, now: String) {
+        if let Kind::QuitAnyway { name } = &mut self.kind {
+            *name = now;
+        }
+    }
+
     /// What is being asked, which is then the caller's to act on.
     pub fn into_kind(self) -> Kind {
         self.kind

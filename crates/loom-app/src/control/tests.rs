@@ -1213,6 +1213,20 @@ fn the_save_command_answers_when_the_save_has_ended() {
     assert!(!app.run_held_work(0));
 }
 
+/// At most 16 commands wait for one save. One more fails, and the others are answered.
+#[test]
+fn at_most_sixteen_commands_wait_for_a_save() {
+    let dir = TempDir::new("control-save-many");
+    let (mut app, _held, line) = app_with_audio(&dir);
+    let calls: Vec<_> = (0..16).map(|_| start(&mut app, &line)).collect();
+    let refused = start(&mut app, &line);
+    let why = "16 commands wait for this save already".to_string();
+    assert_eq!(refused.try_recv(), Ok(Err(why)));
+    assert!(app.run_held_work(0));
+    show_frames(&mut app);
+    assert!(calls.iter().all(|call| call.try_recv().unwrap().is_ok()));
+}
+
 /// `save` fails at once during a drag, which a script can then release.
 #[test]
 fn the_save_command_fails_during_a_drag() {

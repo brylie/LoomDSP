@@ -858,3 +858,275 @@ fn a_library_save_that_fails_stops_quit() {
     assert!(said.ends_with("LoomDSP did not quit."), "{said}");
     assert!(!ui.exited() && !dir.join("First.ron").exists());
 }
+
+/// The sub-patch of a window, as a library file.
+fn library_file(ui: &Ui) -> Patch {
+    let session = &ui.app().session;
+    let hierarchy = &session.hierarchy;
+    hierarchy
+        .definition_file(session.controller.graph(), ui.app().layout_fn(), ModuleId(2))
+        .unwrap()
+}
+
+/// Loads that end one by one during a Save As of a patch that was just opened do not
+/// count as changes: there are only so many.
+#[test]
+fn loads_of_the_opened_patch_do_not_count() {
+    let dir = TempDir::new("wait-loads");
+    let path = dir.join("Song.ron");
+    let (mut app, first) = app_with_module();
+    let ids = [first, first, first, first].map(|_| app.session.controller.add_module("test.data").unwrap());
+    app.commit();
+    for (index, id) in ids.into_iter().enumerate() {
+        let wav = dir.join(format!("{index}.wav"));
+        write_wav(&wav, 1, 48_000, 480, 0.1 + 0.13 * index as f32);
+        load(&mut app, id, 0, &wav);
+    }
+    assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    let files = names(&dir.join("Song.audio"));
+    assert_eq!(files.len(), 4);
+
+    let folder = dir.join("Song.audio");
+    let whole: Vec<Vec<u8>> = files
+        .iter()
+        .map(|file| std::fs::read(folder.join(file)).unwrap())
+        .collect();
+
+    let mut ui = Ui::with_app(app);
+    let held = hold_work();
+    assert!(ui.app_mut().open_path(&path));
+    ui.send(Message::Tick);
+    assert_eq!(held.len(), 1, "one load at a time");
+    let copy = dir.join("Copy.ron");
+    save_as(&mut ui, Some(copy.clone()));
+    for (index, file) in files.iter().enumerate() {
+        // Not what the first round copies, so its audio is made too.
+        std::fs::write(folder.join(file), &whole[(index + 1) % whole.len()]).unwrap();
+        assert!(ui.run_held_work(0), "a load");
+        std::fs::write(folder.join(file), &whole[index]).unwrap();
+        assert!(ui.run_held_work(0), "a round");
+        assert!(ui.app().saves.patch_waits(), "{}", status(&ui));
+    }
+    finish(&mut ui);
+    assert_eq!(status(&ui), format!("saved {}", copy.display()));
+    assert_eq!(names(&dir.join("Copy.audio")).len(), 4);
+}
+
+/// A Save As to the library's names: a save that waits for a name keeps it. The next
+/// dialog suggests another, one that is picked anyway is asked about, and then both
+/// are written, the later one last.
+#[test]
+fn two_saves_to_one_library_name() {
+    let dir = TempDir::new("wait-library-twice");
+    let path = dir.join("Sampler.ron");
+    for picked in ["Sampler.ron", "sampler.ron", "sampler"] {
+        let (mut ui, held) = with_subpatch(&dir);
+        let _ = fake::asked();
+        to_library(&mut ui, path.clone());
+        let module = sampler(ui.app());
+        load_held(&mut ui, &held, &dir, module, 0.5);
+        to_library(&mut ui, dir.join(picked));
+        let start = |name: &str| fake::Asked::Save(Some(dir.join(name)));
+        assert_eq!(
+            fake::asked(),
+            [start("Sampler.ron"), start("Sampler 2.ron")],
+            "{picked}"
+        );
+        let title = ui.app().overlays.question.as_ref().unwrap().model().title;
+        assert!(title.starts_with("Replace \""), "{title}");
+        answer(&mut ui, Answer::Replace);
+        finish(&mut ui);
+        assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
+        let samples = {
+            let folder = dir.join("Sampler.audio");
+            let files = names(&folder);
+            std::fs::metadata(folder.join(files.last().unwrap())).unwrap().len()
+        };
+        assert!(samples < 1_000, "the later one: {samples}");
+        drop(held);
+        for name in ["Sampler.ron", "sampler.ron"] {
+            let _ = std::fs::remove_file(dir.join(name));
+        }
+        for name in ["Sampler.audio", "sampler.audio"] {
+            let _ = std::fs::remove_dir_all(dir.join(name));
+        }
+    }
+}
+
+/// Save As asks before a name that a save to the library will write, and the save of
+/// the patch leaves a file of another program between the two.
+#[test]
+fn a_save_as_to_a_library_name_asks() {
+    for changed in [false, true] {
+        let dir = TempDir::new("wait-library-name");
+        let path = dir.join("Voice.ron");
+        let (mut ui, _held) = with_subpatch(&dir);
+        to_library(&mut ui, path.clone());
+        save_as(&mut ui, Some(path.clone()));
+        answer(&mut ui, Answer::Replace);
+        assert_eq!(file(&ui), Some(&*dir.join("Host.ron")));
+        assert!(ui.run_held_work(0), "the library's");
+        assert!(path.is_file());
+        if changed {
+            std::fs::write(&path, "of another program").unwrap();
+        }
+        finish(&mut ui);
+        if changed {
+            let why = failed(&mut ui);
+            assert!(why.ends_with("it changed on the disk meanwhile. Save again."), "{why}");
+            assert_eq!(std::fs::read(&path).unwrap(), b"of another program");
+        } else {
+            assert_eq!(file(&ui), Some(&*path), "{}", status(&ui));
+        }
+    }
+}
+
+/// A question that is open while the file is written knows it too.
+#[test]
+fn a_question_knows_the_file_that_was_written() {
+    let dir = TempDir::new("wait-library-asked");
+    let path = dir.join("Voice.ron");
+    let (mut ui, held) = with_subpatch(&dir);
+    to_library(&mut ui, path.clone());
+    let module = sampler(ui.app());
+    load_held(&mut ui, &held, &dir, module, 0.5);
+    to_library(&mut ui, path.clone());
+    assert!(ui.run_held_work(0));
+    assert!(path.is_file());
+    answer(&mut ui, Answer::Replace);
+    finish(&mut ui);
+    assert!(status(&ui).starts_with("saved Sampler to "), "{}", status(&ui));
+}
+
+/// At most 16 saves to the library wait, and one more is refused. The same sub-patch
+/// to the same file again is one save.
+#[test]
+fn at_most_sixteen_saves_to_the_library_wait() {
+    let dir = TempDir::new("wait-library-most");
+    let (mut ui, _held) = with_subpatch(&dir);
+    let file = library_file(&ui);
+    let to = |ui: &mut Ui, name: &str| {
+        let target = Target::chosen(dir.join(name));
+        ui.app_mut()
+            .save_library_file(file.clone(), target, "Sampler".to_string())
+    };
+    for index in 0..MOST_WAIT {
+        assert!(to(&mut ui, &format!("{index}.ron")));
+    }
+    assert!(to(&mut ui, "3.ron"), "one save");
+    assert_eq!(ui.app().saves.library.len(), MOST_WAIT);
+    assert!(!to(&mut ui, "one more.ron"));
+    let expected = format!(
+        "Could not save Sampler to \"{}\": 16 saves to the library wait already. Save again later.",
+        dir.join("one more.ron").display()
+    );
+    assert_eq!(failed(&mut ui), expected);
+    finish(&mut ui);
+    assert!(dir.join("15.ron").is_file() && !dir.join("one more.ron").exists());
+}
+
+/// A new patch, or one that is opened, takes back a Quit that waits for the library.
+#[test]
+fn another_patch_takes_back_a_waiting_quit() {
+    for opens in [false, true] {
+        let dir = TempDir::new("wait-quit-taken");
+        std::fs::write(dir.join("Choir.ron"), "Patch(version: 1)").unwrap();
+        let (mut ui, _held) = with_subpatch(&dir);
+        save_as(&mut ui, Some(dir.join("Song.ron")));
+        finish(&mut ui);
+        to_library(&mut ui, dir.join("First.ron"));
+        close(&mut ui);
+        if opens {
+            open(&mut ui, &dir.join("Choir.ron"));
+        } else {
+            ui.send(Message::File(FileAction::New));
+        }
+        finish(&mut ui);
+        assert!(dir.join("First.ron").is_file());
+        assert!(!ui.exited() && ui.app().overlays.question.is_none());
+        assert_eq!(
+            status(&ui),
+            format!("saved Sampler to {}", dir.join("First.ron").display())
+        );
+    }
+}
+
+/// The question whether to quit anyway names what is saved now, and goes when Quit is
+/// taken back.
+#[test]
+fn the_question_names_what_is_saved() {
+    for fails in [false, true] {
+        let dir = TempDir::new("wait-question-name");
+        let (mut ui, _held) = with_subpatch(&dir);
+        save_as(&mut ui, Some(dir.join("Song.ron")));
+        finish(&mut ui);
+        let file = library_file(&ui);
+        for name in ["First", "Second"] {
+            let target = Target::chosen(dir.join(format!("{name}.ron")));
+            ui.app_mut().save_library_file(file.clone(), target, name.to_string());
+        }
+        ui.send(Message::Tick);
+        close(&mut ui);
+        close(&mut ui);
+        let text = |ui: &Ui| ui.app().overlays.question.as_ref().unwrap().model().text;
+        assert_eq!(text(&ui), "\"First\" is still being saved to the library.");
+        if fails {
+            std::fs::write(dir.join("First.audio"), "in the way").unwrap();
+        }
+        assert!(ui.run_held_work(0));
+        if fails {
+            assert!(failed(&mut ui).ends_with("LoomDSP did not quit."));
+            assert!(ui.app().overlays.question.is_none());
+            finish(&mut ui);
+            assert!(dir.join("Second.ron").is_file() && !ui.exited());
+        } else {
+            assert_eq!(text(&ui), "\"Second\" is still being saved to the library.");
+            finish(&mut ui);
+            assert!(ui.exited());
+        }
+    }
+}
+
+/// A file picked in the Open dialog does not stop a save that waits: the question
+/// comes first.
+#[test]
+fn a_file_picked_during_a_save_asks() {
+    use crate::dialogs::{DialogAnswer, Waiting};
+    let dir = TempDir::new("wait-open-dialog");
+    let choir = dir.join("Choir.ron");
+    std::fs::write(&choir, "Patch(version: 1)").unwrap();
+    let (mut ui, _, _held) = song(&dir);
+    save_as(&mut ui, Some(dir.join("Song.ron")));
+    // Its dialog was open before the save.
+    ui.app_mut()
+        .ask_file(Waiting::Open, crate::files::open_request(None, None));
+    let _ = std::mem::take(&mut ui.app_mut().effects);
+    ui.send(Message::Dialog(DialogAnswer::File(Some(choir.clone()))));
+    assert!(ui.app().saves.patch_waits());
+    answer(&mut ui, Answer::Save);
+    assert_eq!(status(&ui), "Saving Song.ron, then opening \"Choir.ron\"");
+    finish(&mut ui);
+    assert!(dir.join("Song.ron").is_file());
+    assert_eq!(file(&ui), Some(&*choir));
+}
+
+/// A bug in the work fails the save, and the next save works.
+#[test]
+fn work_that_panics_fails_the_save() {
+    let dir = TempDir::new("wait-panic");
+    let path = dir.join("Song.ron");
+    let (mut ui, _, _held) = song(&dir);
+    ui.app_mut().saves.panics = true;
+    save_as(&mut ui, Some(path.clone()));
+    finish(&mut ui);
+    assert_eq!(
+        failed(&mut ui),
+        "Could not save \"Song.ron\": could not save audio to Song.audio: LoomDSP could not make the file. \
+         Your changes are not saved."
+    );
+    ui.app_mut().saves.panics = false;
+    save_as(&mut ui, Some(path.clone()));
+    finish(&mut ui);
+    assert_eq!(status(&ui), format!("saved {}", path.display()));
+    assert!(path.is_file());
+}

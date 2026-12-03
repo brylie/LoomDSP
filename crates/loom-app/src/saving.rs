@@ -26,9 +26,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// How often the work goes round again for audio that the patch got meanwhile.
+/// Audio of files that it named before does not count.
 const MOST_ROUNDS: u8 = 2;
 /// How long Quit waits for work that it stopped.
 const STOP_WAIT: Duration = Duration::from_secs(2);
+/// How many saves to the library wait at most, and commands for one save.
+const MOST_WAIT: usize = 16;
 /// What a bug in the work is logged as.
 const WORK: &str = "a save";
 /// Why a Save As stops when the file it was to replace is another one.
@@ -76,10 +79,26 @@ impl Target {
         }
     }
 
+    /// Notes the file that this app wrote at `path`, when that is this one.
+    fn wrote(&mut self, path: &Path) {
+        let now = Stamp::at(&self.path);
+        if let Some(there) = &mut self.chosen
+            && may_be_same(&self.path, path)
+            && now == Stamp::at(path)
+        {
+            *there = now;
+        }
+    }
+
     /// Whether it is another file now, or one came up there.
     fn changed(&self) -> bool {
         self.chosen.is_some_and(|there| Stamp::at(&self.path) != there)
     }
+}
+
+/// Whether two paths may be one file. Disks differ in what they make of capitals.
+fn may_be_same(a: &Path, b: &Path) -> bool {
+    a == b || a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
 /// What a round of work gave, on its way to the UI thread.
@@ -123,6 +142,8 @@ struct PatchSave {
     dragged: bool,
     /// Which save of the patch it is. One that takes its place has the same.
     slot: u64,
+    /// When it was asked for, among all saves.
+    order: u64,
 }
 
 /// A save to the library that waits.
@@ -134,12 +155,13 @@ struct LibrarySave {
     after: Option<u64>,
     /// Its work, once it has started.
     round: Option<Round>,
+    /// When it was asked for, among all saves.
+    order: u64,
 }
 
 /// A Quit that waits for the library.
 struct Quit {
-    /// The patch as it was then: another one is asked about.
-    session: u64,
+    /// The patch as it was then: one that was edited is asked about.
     edits: Edits,
 }
 
@@ -155,18 +177,40 @@ pub(crate) struct Saves {
     /// Rounds of work, and saves of the patch, that were started.
     rounds: u64,
     slots: u64,
+    /// Saves that were asked for.
+    orders: u64,
     /// Work that was told to stop and has not ended.
     stopped: BTreeSet<u64>,
     /// When Quit waits no longer for that.
     quit_by: Option<Instant>,
     /// What the status bar says of a save.
     said: String,
+    /// Makes work panic.
+    #[cfg(test)]
+    panics: bool,
 }
 
 impl Saves {
     /// Whether a save of the patch waits.
     pub(crate) fn patch_waits(&self) -> bool {
         self.patch.is_some()
+    }
+
+    /// Whether a save to the library that waits will write the file at `path`.
+    pub(crate) fn library_writes(&self, path: &Path) -> bool {
+        self.library.iter().any(|save| may_be_same(&save.target.path, path))
+    }
+
+    /// Whether a save that waits will write the file at `path`.
+    pub(crate) fn writes(&self, path: &Path) -> bool {
+        let patch = self.patch.iter().any(|save| may_be_same(&save.target.path, path));
+        patch || self.library_writes(path)
+    }
+
+    /// The number of a save that is asked for now.
+    fn next_order(&mut self) -> u64 {
+        self.orders += 1;
+        self.orders
     }
 
     /// Tells work to stop, when it still runs. What it made goes.
@@ -201,7 +245,8 @@ impl Saves {
     /// Keeps `call` until the save of the patch has ended.
     pub(crate) fn hold(&mut self, call: Call) {
         match &mut self.patch {
-            Some(save) => save.calls.push(call),
+            Some(save) if save.calls.len() < MOST_WAIT => save.calls.push(call),
+            Some(_) => call.answer(Err(format!("{MOST_WAIT} commands wait for this save already"))),
             None => call.answer(Err("the save was stopped".to_string())),
         }
     }
@@ -309,6 +354,7 @@ impl App {
             next,
             calls,
             slot,
+            order: self.saves.next_order(),
             before: None,
         };
         self.go_on_saving(goes, Ready::default())
@@ -359,7 +405,7 @@ impl App {
 
     /// The player does not want what waited for a save any more. The save goes on.
     pub(crate) fn forget_after_save(&mut self) {
-        if self.saves.quit.take().is_some() {
+        if self.take_back_quit() {
             self.say_library();
         }
         if let Some(save) = &mut self.saves.patch
@@ -385,8 +431,14 @@ impl App {
         let stop = Arc::new(AtomicBool::new(false));
         let asked = Arc::clone(&stop);
         let folder = work.folder_name().to_string();
+        #[cfg(test)]
+        let panics = self.saves.panics;
         self.effect(Effects::work(move || {
-            let made = audio_file::guarded(WORK, || Ok(work.run(&|| asked.load(Ordering::Relaxed))));
+            let made = audio_file::guarded(WORK, || {
+                #[cfg(test)]
+                assert!(!panics, "a bug");
+                Ok(work.run(&|| asked.load(Ordering::Relaxed)))
+            });
             let made = made.unwrap_or_else(|_| {
                 let reason = AudioProblem::Failed;
                 Err(WorkError::Failed(PatchFileError::Audio { folder, reason }))
@@ -447,6 +499,7 @@ impl App {
             next: save.next,
             calls: save.calls,
             slot: save.slot,
+            order: save.order,
             before: Some(save.round.before),
         };
         match save.round.made {
@@ -482,7 +535,7 @@ impl App {
         let store = &mut self.session.audio.store;
         match store.plan(patch.clone(), &goes.target.path, ready) {
             Plan::Work(work) => {
-                let before = goes.before.map_or(0, |before| before + 1);
+                let before = goes.before.map_or(0, |before| before + u8::from(work.counts()));
                 if before > MOST_ROUNDS {
                     return self.save_failed(goes, "its audio changed while it was being saved. Save again.");
                 }
@@ -494,6 +547,7 @@ impl App {
                     calls: goes.calls,
                     dragged: false,
                     slot: goes.slot,
+                    order: goes.order,
                 });
                 self.say_saving();
                 Written::Waits
@@ -514,6 +568,7 @@ impl App {
             Err(error) => return self.save_failed(goes, &format!("{error}. Your changes are not saved.")),
         };
         self.checks.saved();
+        self.wrote(&path, goes.order);
         self.alerts.clear(alerts::Cause::File);
         self.run_files.left_behind(&saved.left_behind);
         let short = format!("Saved {}", file_name(&path));
@@ -530,6 +585,22 @@ impl App {
             self.proceed(next);
         }
         Written::Done
+    }
+
+    /// The save with the number `order` wrote `path`: those after it know the file.
+    fn wrote(&mut self, path: &Path, order: u64) {
+        let patch = self.saves.patch.iter_mut().filter(|save| save.order > order);
+        let library = self.saves.library.iter_mut().filter(|save| save.order > order);
+        let waiting = patch
+            .map(|save| &mut save.target)
+            .chain(library.map(|save| &mut save.target));
+        waiting.for_each(|target| target.wrote(path));
+        // What is asked about is a save that is still to come.
+        let question = self.overlays.question.as_mut().and_then(Question::target_mut);
+        question.into_iter().for_each(|target| target.wrote(path));
+        if let Some(target) = self.asked_target() {
+            target.wrote(path);
+        }
     }
 
     /// Says why the patch was not saved, and what did not go on then.
@@ -579,8 +650,21 @@ impl App {
     }
 
     /// Writes `file`, the sub-patch `name`, to the library, after the saves that wait
-    /// already. False when it could not be.
+    /// already. False when it could not be. The same sub-patch to the same file again
+    /// is one save.
     pub(crate) fn save_library_file(&mut self, file: Patch, target: Target, name: String) -> bool {
+        let mut to_it = self.saves.library.iter_mut().rev();
+        if let Some(last) = to_it.find(|save| save.target.path == target.path)
+            && last.file == file
+        {
+            last.target = target;
+            self.say_library();
+            return true;
+        }
+        if self.saves.library.len() >= MOST_WAIT {
+            let why = format!("{MOST_WAIT} saves to the library wait already. Save again later.");
+            return self.library_failed(&name, &target.path, &why);
+        }
         if let Some(folder) = target.path.parent()
             && let Err(error) = std::fs::create_dir_all(folder)
         {
@@ -593,6 +677,7 @@ impl App {
             file,
             after: self.saves.patch.as_ref().map(|save| save.slot),
             round: None,
+            order: self.saves.next_order(),
         };
         let waits = save.after.is_some() || !self.saves.library.is_empty();
         if waits {
@@ -653,6 +738,9 @@ impl App {
             if self.saves.quit.is_some() {
                 self.say_library();
             }
+            if let (Some(save), Some(question)) = (self.saves.library.front(), self.overlays.question.as_mut()) {
+                question.still_saving(name::shown(&save.name));
+            }
         }
     }
 
@@ -669,7 +757,7 @@ impl App {
         } else {
             match store.plan(save.file.clone(), &path, ready) {
                 Plan::Work(work) => {
-                    let before = before.map_or(0, |before| before + 1);
+                    let before = before.map_or(0, |before| before + u8::from(work.counts()));
                     if before <= MOST_ROUNDS {
                         self.saves.library_store = store;
                         save.round = Some(self.start_round(work, before));
@@ -686,6 +774,7 @@ impl App {
                         Ok(saved) => {
                             self.saves.library_store = store;
                             self.checks.saved();
+                            self.wrote(&path, save.order);
                             self.alerts.clear(alerts::Cause::File);
                             let short = format!("Saved {}", name::shown(&save.name));
                             let name = name::shown(&save.name);
@@ -709,9 +798,8 @@ impl App {
     fn library_failed(&mut self, name: &str, path: &Path, why: &str) -> bool {
         let name = name::shown(name);
         let mut message = visible(&format!("Could not save {name} to \"{}\": {why}", path.display()));
-        if self.saves.quit.take().is_some() {
+        if self.take_back_quit() {
             message = format!("{message} {}", not_done(&AfterDiscard::Close));
-            self.drop_quit_question();
         }
         self.show_error(&message);
         self.alerts.error(alerts::Cause::File, message);
@@ -730,21 +818,29 @@ impl App {
             return;
         }
         self.saves.quit = Some(Quit {
-            session: self.session.id,
             edits: self.edits_now(),
         });
         self.say_library();
     }
 
-    /// Closes the question whether to quit anyway, when nothing is saved any more.
+    /// Closes the question whether to quit anyway.
     fn drop_quit_question(&mut self) {
         let is_open = matches!(
             self.overlays.question.as_ref().map(Question::kind),
             Some(Kind::QuitAnyway { .. })
         );
-        if is_open && self.saves.library.is_empty() {
+        if is_open {
             self.overlays.question = None;
         }
+    }
+
+    /// A Quit that waits does not go on. Whether there was one.
+    pub(crate) fn take_back_quit(&mut self) -> bool {
+        let waited = self.saves.quit.take().is_some();
+        if waited {
+            self.drop_quit_question();
+        }
+        waited
     }
 
     /// Quits once the library has all of its files.
@@ -758,7 +854,7 @@ impl App {
         }
         let Some(quit) = self.saves.quit.take() else { return };
         self.finish_edits();
-        if quit.session == self.session.id && quit.edits == self.edits_now() && !self.saves.patch_waits() {
+        if quit.edits == self.edits_now() && !self.saves.patch_waits() {
             self.quit = true;
         } else {
             self.after_discard(AfterDiscard::Close);
@@ -816,6 +912,7 @@ struct Goes {
     next: Option<AfterDiscard>,
     calls: Vec<Call>,
     slot: u64,
+    order: u64,
     /// How many rounds came before the last one, when there was one.
     before: Option<u8>,
 }

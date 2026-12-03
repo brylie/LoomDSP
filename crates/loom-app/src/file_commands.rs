@@ -218,7 +218,9 @@ impl App {
                     || self.session.document.name().to_string(),
                     |stem| stem.to_string_lossy().into_owned(),
                 );
-                self.dialog_folder().map(|dir| files::free_path(&dir, &name)).or(hint)
+                let folder = self.dialog_folder();
+                let taken = |path: &Path| self.saves.library_writes(path);
+                folder.map(|dir| files::free_path(&dir, &name, taken)).or(hint)
             }
         };
         // The answer comes on a later turn (`dialogs.rs`).
@@ -231,6 +233,10 @@ impl App {
     pub(crate) fn save_as_chosen(&mut self, saving: files::Saving, next: Option<AfterDiscard>) -> bool {
         match saving {
             files::Saving::Cancelled => false,
+            // The dialog did not ask about a file that is still to come.
+            files::Saving::Chosen(path) if !path.exists() && self.saves.library_writes(&path) => {
+                self.save_as_chosen(files::Saving::Confirm(path), next)
+            }
             files::Saving::Chosen(path) => {
                 self.used_folder_of(&path);
                 self.write_then(Target::chosen(path), next)
@@ -489,6 +495,7 @@ impl App {
         self.generation = generation;
         self.checks.stop();
         self.stop_save();
+        self.take_back_quit();
         self.alerts.begin_patch(status);
         // Goes last, as the threads of the old engine's watchers end with it.
         let old = std::mem::replace(&mut self.session, session);
@@ -815,7 +822,10 @@ impl App {
                         .warn("Save to library opens a file dialog, which a script cannot answer.".to_string());
                     return false;
                 }
-                let start = folder.as_ref().map(|folder| files::free_path(&folder.root, &name));
+                let taken = |path: &Path| self.saves.writes(path);
+                let start = folder
+                    .as_ref()
+                    .map(|folder| files::free_path(&folder.root, &name, taken));
                 // The answer comes on a later turn (`dialogs.rs`).
                 let waiting = Waiting::SaveToLibrary {
                     file: Box::new(file),
@@ -834,6 +844,10 @@ impl App {
     pub(crate) fn library_target_chosen(&mut self, file: Patch, name: String, saving: files::Saving) -> bool {
         match saving {
             files::Saving::Cancelled => false,
+            // The dialog did not ask about a file that is still to come.
+            files::Saving::Chosen(path) if !path.exists() && self.saves.writes(&path) => {
+                self.library_target_chosen(file, name, files::Saving::Confirm(path))
+            }
             files::Saving::Chosen(path) => self.library_target(file, name, Target::chosen(path)),
             // A name typed without its extension that another file has:
             // ask, as Save As does.

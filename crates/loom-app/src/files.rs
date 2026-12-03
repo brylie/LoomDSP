@@ -57,11 +57,12 @@ pub fn file_stem(name: &str) -> String {
 /// A patch file in `dir` named after `name` that does not exist yet:
 /// `Name.ron`, else `Name 2.ron`, `Name 3.ron`, and so on. Save As
 /// suggests it, so a second new patch does not meet the replace question.
-pub fn free_path(dir: &Path, name: &str) -> PathBuf {
+/// `taken` says which names a save that waits will use.
+pub fn free_path(dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> PathBuf {
     let stem = file_stem(name);
     let mut path = dir.join(format!("{stem}.{EXTENSION}"));
     let mut n = 2;
-    while path.exists() {
+    while path.exists() || taken(&path) {
         path = dir.join(format!("{stem} {n}.{EXTENSION}"));
         n += 1;
     }

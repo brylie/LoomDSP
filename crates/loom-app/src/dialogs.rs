@@ -210,11 +210,11 @@ impl App {
             (Waiting::Open, DialogAnswer::File(path)) => {
                 if let Some(path) = path {
                     self.used_folder_of(&path);
-                    if session == self.session.id {
+                    if session == self.session.id && !self.saves.patch_waits() {
                         self.open_path(&path);
                     } else {
-                        // Another patch came while the dialog was open: its
-                        // unsaved changes are asked about first.
+                        // Another patch came while the dialog was open, or a
+                        // save that waits: it is asked about first.
                         self.after_discard(AfterDiscard::OpenPath(path));
                     }
                 }
@@ -239,6 +239,14 @@ impl App {
             (waiting, answer) => {
                 debug_assert!(false, "{answer:?} does not answer {waiting:?}");
             }
+        }
+    }
+
+    /// The target of a save that waits for a native question.
+    pub(crate) fn asked_target(&mut self) -> Option<&mut crate::saving::Target> {
+        match &mut self.waiting.as_mut()?.waiting {
+            Waiting::Credit { target, .. } => Some(target),
+            _ => None,
         }
     }
 
