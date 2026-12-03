@@ -98,12 +98,12 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
-        12,
-        5,
+        9,
+        4,
         &[
-            Widget::segmented(0, 0, 12, "mode"),
-            Widget::number(0, 2, "voices"),
-            Widget::light(9, 2, "gate"),
+            Widget::select(0, 0, "mode"),
+            Widget::number(0, 2, "voices").wide(6),
+            Widget::light(6, 0, "gate"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -113,6 +113,7 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -543,6 +544,7 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

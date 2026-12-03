@@ -111,6 +111,7 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
             format: DisplayFormat::Number { decimals: 0 },
         },
     }],
+    data: &[],
     roles: &[],
 };
 

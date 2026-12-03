@@ -92,6 +92,7 @@ class ClassifyTests(unittest.TestCase):
             ".config/nextest.toml",
             "examples/patches/sine.ron",
             "docs/modules/loom.osc.sine.md",
+            "docs/design/audio-codecs.md",
         ]:
             self.assertEqual(test_run.classify(path, MEMBERS), ("all", None), path)
 

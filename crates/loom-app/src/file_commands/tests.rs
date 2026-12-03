@@ -211,8 +211,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         lights,
         face_ranges,
         band_rings,
-        // A step boundary: whichever patch, the next dot steps on time.
-        live_step: _,
+        // Positions of one engine, forgotten with it.
+        held_positions: _,
         meter_levels,
         clip_holds,
         count_resets,
@@ -228,6 +228,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         visible_displays,
         shown_triggers,
         visible_controls,
+        audio,
         engine,
     } = session;
     let EngineLink {
@@ -272,6 +273,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(*full_traces);
     assert!(visible_displays.is_empty() && shown_triggers.is_empty());
     assert!(visible_controls.is_none());
+    assert!(audio.is_idle() && !audio.stopped());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);
     assert_eq!(*generation, 2, "one engine more");

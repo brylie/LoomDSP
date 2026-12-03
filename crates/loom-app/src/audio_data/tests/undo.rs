@@ -1,0 +1,550 @@
+//! Audio in the undo history (undo.md, Memory).
+
+use super::*;
+use crate::ui_test::Ui;
+
+/// The bytes of [`kick`]'s audio.
+const KICK: usize = 57_600 * 2 * 4;
+
+/// Applies a limit of `limit` bytes to the undo history's audio.
+fn limit(app: &mut App, limit: usize) {
+    app.session.audio.limited = None;
+    app.limit_undo_audio(limit);
+}
+
+/// Deletes a module, as a step.
+fn delete(app: &mut App, module: ModuleId) {
+    app.edit(|app| {
+        app.delete_modules(&[module.0]);
+    });
+}
+
+/// Only what the history alone holds counts, so audio that still plays is
+/// free. The audio last needed longest ago goes first, and Undo says what it
+/// cannot bring back and undoes the rest.
+#[test]
+fn the_oldest_audio_goes_first() {
+    let dir = TempDir::new("undo-oldest");
+    let (mut app, module) = app_with_module();
+    let mut loads = Vec::new();
+    for _ in 0..3 {
+        load(&mut app, module, 0, &kick(&dir));
+        loads.push(buffer(&app, module, 0).unwrap());
+    }
+    // The history alone holds two of the three.
+    limit(&mut app, 2 * KICK);
+    assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
+    limit(&mut app, 2 * KICK - 1);
+    let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
+    assert!(app.alerts.status().ends_with(sentence), "{}", app.alerts.status());
+    // The newest step needs the second load, which is there.
+    assert_eq!(
+        app.undo_hint().unwrap(),
+        "Undo: load audio file into Test Data",
+        "this one can be undone"
+    );
+    app.undo();
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &loads[1]));
+    // The step before needs the first, which is gone: the audio stays.
+    assert_eq!(
+        app.undo_hint().unwrap(),
+        format!("Undo: load audio file into Test Data. {sentence}")
+    );
+    app.undo();
+    assert_eq!(app.alerts.status(), sentence);
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &loads[1]));
+    // The first step takes it back to no audio, as it was.
+    app.undo();
+    assert_eq!(buffer(&app, module, 0), None);
+    assert!(app.unsaved(), "a lost step was crossed");
+    // Redo brings back what is still there.
+    app.redo();
+    assert_eq!(buffer(&app, module, 0), None, "the first load is gone");
+    app.redo();
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &loads[1]));
+    app.redo();
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &loads[2]));
+}
+
+/// The app keeps the history within 256 MB by itself, after each message. With
+/// a smaller limit, the load that passes it says what Undo lost.
+#[test]
+fn the_app_applies_the_limit() {
+    let dir = TempDir::new("undo-limit");
+    let (mut app, module) = app_with_module();
+    assert_eq!(app.session.audio.undo_limit, 256 << 20);
+    app.session.audio.undo_limit = 2 * KICK - 1;
+    for _ in 0..2 {
+        load(&mut app, module, 0, &kick(&dir));
+        assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
+    }
+    load(&mut app, module, 0, &kick(&dir));
+    let sentence = "Undo memory is full: \"load audio file into Test Data\" can no longer be undone";
+    assert_eq!(
+        app.alerts.status(),
+        format!("Loaded kick.wav into Test Data: 1.20 s, stereo. {sentence}")
+    );
+    app.undo();
+    let second = buffer(&app, module, 0).unwrap();
+    app.undo();
+    assert!(
+        Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &second),
+        "the first is gone"
+    );
+}
+
+/// The newest step with audio keeps it, whatever its size.
+#[test]
+fn the_newest_audio_stays() {
+    let dir = TempDir::new("undo-newest");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    delete(&mut app, module);
+    limit(&mut app, 0);
+    app.undo();
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &audio));
+}
+
+/// A deleted module comes back without audio that was dropped and is in no
+/// file, and Undo says so.
+#[test]
+fn a_deleted_module_comes_back_silent() {
+    let dir = TempDir::new("undo-silent");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    delete(&mut app, module);
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    let sentence = "Undo memory is full: undoing \"delete Test Data\" will not bring back its audio";
+    assert!(app.alerts.status().ends_with(sentence), "{}", app.alerts.status());
+    app.undo();
+    app.undo();
+    app.undo();
+    assert_eq!(app.alerts.status(), sentence);
+    assert!(app.session.controller.graph().node(module).is_some());
+    assert_eq!(rows(&mut app, module)[0].0, "No audio");
+}
+
+/// Dropped audio that a file holds is loaded from it again: the step keeps
+/// the name, a save in between leaves the file, and the name survives a save
+/// before the audio is back.
+#[test]
+fn dropped_audio_comes_back_from_its_file() {
+    let dir = TempDir::new("undo-file");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    delete(&mut app, ModuleId(6));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
+    assert!(app.save());
+    let file = dir.join("Song.audio/a-6-audio.1.wav");
+    assert!(file.is_file(), "Undo still needs it");
+    for _ in 0..3 {
+        app.undo();
+    }
+    assert!(app.save(), "before the audio is back");
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(buffer(&app, ModuleId(6), 0).unwrap().frames(), 57_600);
+}
+
+/// A file that went meanwhile: the module comes back with the name it had.
+#[test]
+fn a_dropped_step_whose_file_is_gone_keeps_the_name() {
+    let dir = TempDir::new("undo-gone");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let _ = app.send(AppMessage::Tick);
+    delete(&mut app, ModuleId(6));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    std::fs::remove_file(dir.join("Song.audio/a-6-audio.1.wav")).unwrap();
+    for _ in 0..3 {
+        app.undo();
+    }
+    let _ = app.send(AppMessage::Tick);
+    assert_eq!(rows(&mut app, ModuleId(6))[0].0, "Missing: a-6-audio.1.wav");
+    assert!(app.save());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("Song.audio/a-6-audio.1.wav"), "{text}");
+}
+
+/// The same audio in 30 steps counts once, and is dropped at once from all of
+/// them. Only the step that needs it says so.
+#[test]
+fn thirty_steps_count_shared_audio_once() {
+    let dir = TempDir::new("undo-shared");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    for index in 0..30 {
+        app.edit(|app| {
+            let _ = app.session.controller.set_label(module, Some(format!("take {index}")));
+            app.commit();
+        });
+    }
+    limit(&mut app, 0);
+    assert!(!app.alerts.status().contains("Undo memory"), "it still plays");
+    delete(&mut app, module);
+    limit(&mut app, KICK);
+    assert!(!app.alerts.status().contains("Undo memory"), "{}", app.alerts.status());
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    let lost = app.alerts.status().matches("Undo memory").count();
+    assert_eq!(lost, 1, "{}", app.alerts.status());
+    let audio = app.session.edits.history.holds_audio();
+    assert!(audio, "the newest stays");
+}
+
+/// Undo of a load needs room for a command. With none it changes nothing,
+/// keeps the step, and does not run by itself later.
+#[test]
+fn undo_waits_for_room_in_the_command_queue() {
+    let dir = TempDir::new("undo-queue");
+    let (mut app, module, tape) = stepped_app(4);
+    load(&mut app, module, 0, &kick(&dir));
+    tape.step(64);
+    let audio = buffer(&app, module, 0).unwrap();
+    while app.session.controller.set_running(false).is_ok() {}
+    let name = undo_name(&app);
+    app.undo();
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot undo load audio file into Test Data: the audio engine is still busy with earlier edits. Try again"
+    );
+    assert_eq!(undo_name(&app), name);
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &audio));
+    tape.step(64);
+    let _ = app.send(AppMessage::Tick);
+    assert!(Arc::ptr_eq(&buffer(&app, module, 0).unwrap(), &audio), "no retry");
+    app.undo();
+    assert_eq!(buffer(&app, module, 0), None);
+}
+
+/// Undo in a stack also needs room for the copies. With too little it changes
+/// nothing in any copy, and the history stays.
+#[test]
+fn undo_in_a_stack_needs_room_for_the_copies() {
+    let dir = TempDir::new("undo-queue-stack");
+    let mut app = app_with_library(&sampler_host(false, 4), &dir.0);
+    let module = sampler(&app);
+    load(&mut app, module, 0, &kick(&dir));
+    let audio = buffer(&app, module, 0).unwrap();
+    let name = undo_name(&app);
+    app.process(64);
+    while app.session.controller.free_commands() > 1 {
+        app.session.controller.set_running(false).unwrap();
+    }
+    app.undo();
+    let busy = "the audio engine is still busy with earlier edits. Try again";
+    assert!(app.alerts.status().ends_with(busy), "{}", app.alerts.status());
+    assert_eq!(undo_name(&app), name);
+    let copies = app.session.hierarchy.copies_of(module).to_vec();
+    for id in copies.iter().map(|(id, _)| *id).chain([module]) {
+        assert!(Arc::ptr_eq(&buffer(&app, id, 0).unwrap(), &audio));
+    }
+    app.process(64);
+    app.undo();
+    assert_eq!(buffer(&app, module, 0), None);
+}
+
+/// A value in a stack counts once for each copy.
+#[test]
+fn undo_of_a_value_in_a_stack_needs_room_for_the_copies() {
+    let dir = TempDir::new("undo-queue-value");
+    let output = "PatchModule(id: 2, kind: \"loom.struct.output@1\"";
+    let filter = format!("PatchModule(id: 3, kind: \"loom.filter.svf@1\", position: Some((0.0, 9.0))), {output}");
+    let host = sampler_host(false, 4).replacen(output, &filter, 1);
+    let mut app = app_with_library(&host, &dir.0);
+    let inside = app.session.hierarchy.path_of(ModuleId(2));
+    let module = app.session.hierarchy.id_at(&inside, 3).unwrap();
+    assert_eq!(app.session.hierarchy.copies_of(module).len(), 3);
+    let node = app.session.controller.graph().node(module).unwrap();
+    let index = node.descriptor.param_index("cutoff").unwrap();
+    let cutoff = |app: &App| app.session.controller.graph().node(module).unwrap().params[index];
+    let before = cutoff(&app);
+    app.edit(|app| {
+        app.session.controller.set_param(module, index, 300.0).unwrap();
+        app.commit();
+    });
+    let name = undo_name(&app);
+    for (free, undone) in [(3, false), (4, true)] {
+        app.process(64);
+        while app.session.controller.free_commands() > free {
+            app.session.controller.set_running(false).unwrap();
+        }
+        app.undo();
+        assert_eq!(cutoff(&app) == before, undone, "{}", app.alerts.status());
+        assert_eq!(undo_name(&app) != name, undone);
+    }
+}
+
+/// The toolbar's hover text says what Undo will not bring back.
+#[test]
+fn the_toolbar_names_a_lost_step() {
+    let dir = TempDir::new("undo-toolbar");
+    let (mut app, module) = app_with_module();
+    for _ in 0..3 {
+        load(&mut app, module, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    app.undo();
+    let mut ui = Ui::with_app(app);
+    ui.redraw();
+    let hint = ui.app().undo_hint().unwrap();
+    assert!(hint.contains("can no longer be undone"), "{hint}");
+}
+
+/// A part that a slot holds and does not play keeps its audio with the patch.
+/// Once the slot is deleted it counts for the history like the rest, and Undo
+/// says when the part comes back without it.
+#[test]
+fn a_held_part_counts_once_its_slot_is_gone() {
+    let dir = TempDir::new("undo-held");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(module).unwrap();
+    let swap = |app: &mut App, kind: &str| {
+        let _ = app.send(AppMessage::SwapSlot {
+            slot: slot.0,
+            to: crate::slots::SwapTarget::Module(kind.to_string()),
+        });
+        app.finish_all_fades();
+    };
+    swap(&mut app, "loom.osc.sine@1");
+    limit(&mut app, 0);
+    assert!(!app.alerts.status().contains("Undo memory"), "the patch holds it");
+    delete(&mut app, slot);
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for _ in 0..2 {
+        load(&mut app, other, 0, &kick(&dir));
+    }
+    limit(&mut app, KICK);
+    for _ in 0..3 {
+        app.undo();
+    }
+    let said = app.alerts.status();
+    assert!(said.contains("will not bring back its audio"), "{said}");
+    swap(&mut app, "test.data@1");
+    let part = app.session.hierarchy.part_of_slot(slot).unwrap();
+    assert_eq!(buffer(&app, part, 0), None);
+}
+
+/// Sets how much audio the patch may hold.
+fn hold_at_most(app: &mut App, seconds: f64, bytes: usize) {
+    app.session.audio.most = Room { seconds, bytes };
+}
+
+/// A redo that would leave more audio than a patch may hold is refused whole,
+/// and says why. This happens when the step before could not take audio away.
+#[test]
+fn a_step_never_fills_the_patch_past_its_limit() {
+    let dir = TempDir::new("undo-full");
+    let (mut app, module) = app_with_module();
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, module, 0, &kick(&dir));
+    app.session.edits.history.clear();
+    let short = dir.join("short.wav");
+    write_wav(&short, 2, 48_000, 9_600, 0.25);
+    load(&mut app, module, 0, &short);
+    load(&mut app, other, 0, &kick(&dir));
+    app.undo();
+    app.undo();
+    // The short file is in no file of the patch, so it is gone.
+    limit(&mut app, 0);
+    app.redo();
+    assert!(
+        app.alerts.status().contains("can no longer be redone"),
+        "{}",
+        app.alerts.status()
+    );
+    let held = buffer(&app, module, 0).unwrap();
+    assert_eq!(held.frames(), 57_600, "it keeps the long one");
+
+    let step = "Cannot redo load audio file into Test Data 3";
+    hold_at_most(&mut app, 2.0, usize::MAX);
+    for _ in 0..2 {
+        app.redo();
+        let full = format!("{step}: the patch would hold more than 30 minutes of audio");
+        assert_eq!(app.alerts.status(), full);
+        assert_eq!(buffer(&app, other, 0), None);
+        assert!(app.session.edits.history.redo_step().is_some(), "the step stays");
+    }
+    hold_at_most(&mut app, 10.0, 2 * KICK - 1);
+    app.redo();
+    let full = format!("{step}: the patch would hold more than 1 GB of audio");
+    assert_eq!(app.alerts.status(), full);
+    assert_eq!(buffer(&app, other, 0), None);
+    // With room it goes through, and a step back is never refused, as it
+    // leaves less.
+    hold_at_most(&mut app, 2.4, 2 * KICK);
+    app.redo();
+    assert!(Arc::ptr_eq(buffer(&app, module, 0).as_ref().unwrap(), &held));
+    assert_eq!(buffer(&app, other, 0).unwrap().frames(), 57_600);
+    hold_at_most(&mut app, 0.1, 1);
+    app.undo();
+    assert_eq!(buffer(&app, other, 0), None);
+}
+
+/// Audio that came in after a delete may take the room the deleted module had,
+/// with no step of its own. Undo of the delete is then refused.
+#[test]
+fn undo_is_refused_when_a_file_took_the_room() {
+    let dir = TempDir::new("undo-room-taken");
+    let path = saved_song(&dir, "Song.ron");
+    let mut app = app();
+    app.replace(Source::File(&path));
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    app.session.edits.history.clear();
+    let held = buffer(&app, ModuleId(6), 0).unwrap();
+    delete(&mut app, ModuleId(6));
+    hold_at_most(&mut app, 2.0, usize::MAX);
+    // As a named file arrives: no edit.
+    app.session
+        .controller
+        .set_data(other, 0, SlotData::Buffer(Arc::clone(&held)))
+        .unwrap();
+    app.undo();
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot undo delete Test Data: the patch would hold more than 30 minutes of audio"
+    );
+    assert!(app.session.controller.graph().node(ModuleId(6)).is_none());
+    assert!(undo_name(&app).is_some(), "the step stays");
+}
+
+/// An undo may fill the patch while a file loads. The file is then refused
+/// when it arrives.
+#[test]
+fn a_file_is_refused_when_an_undo_took_its_room() {
+    let dir = TempDir::new("undo-while-loading");
+    let (mut app, module) = app_with_module();
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    load(&mut app, module, 0, &kick(&dir));
+    delete(&mut app, module);
+    hold_at_most(&mut app, 2.0, usize::MAX);
+    let jobs = start_load(&mut app, other, 0, &kick(&dir));
+    app.undo();
+    run(&mut app, jobs);
+    assert_eq!(
+        app.alerts.status(),
+        "Could not load kick.wav: the patch would hold more than 30 minutes of audio"
+    );
+    assert_eq!(buffer(&app, other, 0), None);
+    assert!(buffer(&app, module, 0).is_some());
+}
+
+/// Undoes (`forward` false) or redoes a step, and checks that the audio it
+/// leaves is what [`undo::Step::each_audio_after`] said before.
+fn step_as_said(app: &mut App, forward: bool) {
+    app.finish_all_fades();
+    let history = &app.session.edits.history;
+    let step = if forward {
+        history.redo_step()
+    } else {
+        history.undo_step()
+    };
+    let step = step.unwrap().clone();
+    let mut said = Usage::default();
+    let session = &app.session;
+    step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
+        said.add(audio)
+    });
+    if forward {
+        app.redo();
+    } else {
+        app.undo();
+    }
+    app.finish_all_fades();
+    let is = Usage::of(app.current_patch());
+    assert_eq!(said.audio, is.audio, "{} {forward}", step.name());
+    assert!((said.seconds - is.seconds).abs() < 1e-9, "{} {forward}", step.name());
+}
+
+/// Undoes and redoes all the steps, twice, with what each leaves known before.
+fn all_as_said(app: &mut App) {
+    for _ in 0..2 {
+        while app.session.edits.history.undo_step().is_some() {
+            step_as_said(app, false);
+        }
+        while app.session.edits.history.redo_step().is_some() {
+            step_as_said(app, true);
+        }
+    }
+}
+
+/// The audio a step leaves is known before it runs: for loads, deleted
+/// modules, held parts, and slots swapped and deleted, with and without audio
+/// that was dropped for memory.
+#[test]
+fn what_a_step_leaves_is_known_before() {
+    let dir = TempDir::new("undo-said");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    let _ = app.send(AppMessage::MakeSlot {
+        module: module.0,
+        role: "loom.role.source".to_string(),
+    });
+    let slot = app.session.hierarchy.slot_of_part(module).unwrap();
+    for kind in ["loom.osc.sine@1", "test.data@1", "loom.osc.sine@1"] {
+        let _ = app.send(AppMessage::SwapSlot {
+            slot: slot.0,
+            to: crate::slots::SwapTarget::Module(kind.to_string()),
+        });
+        app.finish_all_fades();
+    }
+    let other = app.session.controller.add_module("test.data").unwrap();
+    app.commit();
+    for index in [0, 1, 0] {
+        load(&mut app, other, index, &kick(&dir));
+    }
+    delete(&mut app, slot);
+    delete(&mut app, other);
+    all_as_said(&mut app);
+    limit(&mut app, KICK);
+    all_as_said(&mut app);
+}
+
+/// The same for a stack, whose copies are one place, and whose delete takes a
+/// whole sub-patch.
+#[test]
+fn what_a_step_leaves_of_a_stack_is_known_before() {
+    let dir = TempDir::new("undo-said-stack");
+    let mut app = app_with_library(&sampler_host(false, 4), &dir.0);
+    let module = sampler(&app);
+    load(&mut app, module, 0, &kick(&dir));
+    load(&mut app, module, 0, &kick(&dir));
+    assert!((Usage::of(app.current_patch()).seconds - 1.2).abs() < 1e-9, "one place");
+    delete(&mut app, ModuleId(2));
+    all_as_said(&mut app);
+}

@@ -172,6 +172,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-analysis` | Measurements on recorded audio, for `loom analyze` and audio QA tests, and reading and writing WAV files. |
 | `crates/loom-test` | The module test harness, for tests only. |
 | `crates/loom-midi` | Short MIDI messages and MIDI clock timing, with no device I/O. |
+| `crates/loom-codecs` | Audio file formats, FLAC first: readers and writers in safe Rust with no dependencies ([ADR-0061](docs/adr/0061-our-own-audio-codecs.md)). |
 | `crates/loom-host-desktop` | Audio (cpal) and MIDI (midir) host for desktop. |
 | `crates/loom-cli` | The `loom` command-line tool. |
 | `crates/loom-ui-core` | Plain geometry, colour, input event, text measuring, and UI ID types for the UI layer, with no toolkit behind them ([ADR-0041](docs/adr/0041-own-ui-layer.md)). |

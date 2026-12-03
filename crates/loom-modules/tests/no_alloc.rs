@@ -39,6 +39,7 @@ fn unknown_module_never_allocates() {
             kind: "future.effect@1".into(),
             params: Default::default(),
             ranges: Default::default(),
+            data: Default::default(),
             inputs: vec!["in".into()],
             outputs: vec!["out".into()],
             parameters: vec![],
@@ -1201,4 +1202,47 @@ fn divide_counting_never_allocates() {
     };
     assert_eq!(count(guarding, 0), 1.0, "one guard event");
     assert_eq!(count(clipping, 1), 1.0, "one clip");
+}
+
+/// Swapping data in, dropping the last control-side handle to it, and removing
+/// the module never free on the audio thread: the engine's copy of the old
+/// audio is the last one, and it goes back to the control thread.
+#[test]
+fn module_data_never_allocates() {
+    use loom_core::{Buffer, SlotData};
+    let mut registry = loom_core::Registry::new();
+    loom_modules::register_all(&mut registry).unwrap();
+    loom_modules::test_modules::register(&mut registry).unwrap();
+    let mut parts = create_engine(std::sync::Arc::new(registry), EngineConfig::default());
+    let c = &mut parts.controller;
+    let reader = c.add_module("test.data").unwrap();
+    let voices = c.add_module("test.voices").unwrap();
+    let out = c.add_module("loom.io.audio-out").unwrap();
+    c.set_param_named(voices, "voices", 8.0).unwrap();
+    c.connect_named(voices, "out", reader, "position").unwrap();
+    c.connect_named(reader, "out", out, "in").unwrap();
+    c.commit().unwrap();
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    let mut run = |parts: &mut loom_core::EngineParts| {
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    };
+    run(&mut parts);
+    for _ in 0..4 {
+        // The graph holds the only handle outside the engine, and drops it
+        // at the next change.
+        for (index, channels) in [(0, 2), (2, 1)] {
+            let audio = Buffer::new(vec![vec![0.5; 100]; channels], 48_000.0);
+            let data = SlotData::Buffer(std::sync::Arc::new(audio));
+            parts.controller.set_data(reader, index, data).unwrap();
+        }
+        run(&mut parts);
+    }
+    parts.controller.set_data(reader, 0, SlotData::Empty).unwrap();
+    run(&mut parts);
+    parts.controller.remove_module(reader).unwrap();
+    parts.controller.commit().unwrap();
+    run(&mut parts);
+    run(&mut parts);
+    parts.controller.collect_garbage();
 }

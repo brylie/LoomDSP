@@ -69,7 +69,9 @@ impl CanvasModel<'_> {
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
-                for (index, curve) in value.curves.iter().enumerate() {
+                let mut thicker = false;
+                // As in the picture, the first output's curve on top.
+                for (index, curve) in value.curves.iter().enumerate().rev() {
                     let on_row = ports
                         .iter()
                         .flatten()
@@ -77,7 +79,14 @@ impl CanvasModel<'_> {
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
                     if on_row || (has_focus && handles_sit_here) {
                         overlay.shapes.extend(crate::face::emphasis(&layout, curve, self.style));
+                        thicker = true;
                     }
+                }
+                // The handle stays over every curve (H3).
+                if thicker {
+                    overlay
+                        .shapes
+                        .extend(crate::face::handle_marks(&layout, value, self.style));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
@@ -469,9 +478,9 @@ impl CanvasModel<'_> {
                     };
                     let colour = p.signal(port.signal);
                     let cable = if from.output {
-                        Cable::new(start, end, colour, colour, false, p)
+                        Cable::new(start, end, colour, false, p)
                     } else {
-                        Cable::new(end, start, colour, colour, false, p)
+                        Cable::new(end, start, colour, false, p)
                     }
                     .focused();
                     overlay.cables.push(cable);
@@ -594,7 +603,7 @@ impl CanvasModel<'_> {
             } else {
                 p.assignment_off()
             };
-            let mut line = Cable::new(start, end, colour, colour, true, p).thin().focused();
+            let mut line = Cable::new(start, end, colour, true, p).thin().focused();
             if !m.enabled {
                 line = line.half_width();
             }

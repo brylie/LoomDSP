@@ -121,6 +121,7 @@ pub static MIXER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -327,14 +328,12 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         })
     }),
     panel: Panel::new(
-        11,
+        6,
         4,
-        &[
-            Widget::segmented(0, 0, 11, "law"),
-            Widget::fader_horizontal(2, 2, "mix"),
-        ],
+        &[Widget::select(0, 0, "law"), Widget::fader_horizontal(0, 2, "mix")],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -438,6 +437,7 @@ pub static JOIN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Join)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -482,6 +482,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Split)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

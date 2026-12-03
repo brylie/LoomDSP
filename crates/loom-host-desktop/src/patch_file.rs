@@ -1,5 +1,7 @@
 //! Reading patches and linked sub-patches from disk.
 
+use crate::audio_file::has_audio;
+use crate::audio_folder::{AudioProblem, folder_of};
 use loom_patch::{Library, LibraryError, Patch, PatchError};
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -16,13 +18,31 @@ pub enum PatchFileError {
     },
     /// The text is not a patch this build can use.
     Patch(PatchError),
+    /// The file is larger than [`MAX_PATCH_BYTES`].
+    TooLarge {
+        /// The path as the caller gave it.
+        path: String,
+    },
+    /// The patch's audio could not be written.
+    Audio {
+        /// The name of the audio folder.
+        folder: String,
+        /// Why.
+        reason: AudioProblem,
+    },
 }
+
+/// Largest patch file that is read. Audio is in files of its own, so a patch is
+/// text only, and no patch made in the app comes near this.
+pub const MAX_PATCH_BYTES: u64 = 64 << 20;
 
 impl fmt::Display for PatchFileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io { path, source } => write!(f, "{path}: {source}"),
             Self::Patch(error) => error.fmt(f),
+            Self::TooLarge { path } => write!(f, "{path}: the file is larger than 64 MB"),
+            Self::Audio { folder, reason } => write!(f, "could not save audio to {folder}: {reason}"),
         }
     }
 }
@@ -32,6 +52,7 @@ impl std::error::Error for PatchFileError {
         match self {
             Self::Io { source, .. } => Some(source),
             Self::Patch(error) => Some(error),
+            Self::TooLarge { .. } | Self::Audio { .. } => None,
         }
     }
 }
@@ -42,14 +63,24 @@ impl From<PatchError> for PatchFileError {
     }
 }
 
-/// Reads a patch file.
+/// Reads a patch file. The audio it names is not read; each name is kept with
+/// the folder it counts from.
 pub fn load(path: impl AsRef<Path>) -> Result<Patch, PatchFileError> {
+    use std::io::Read;
     let path = path.as_ref();
-    let text = std::fs::read_to_string(path).map_err(|source| PatchFileError::Io {
-        path: path.display().to_string(),
-        source,
-    })?;
-    Ok(Patch::from_ron(&text)?)
+    let shown = || path.display().to_string();
+    let io = |source| PatchFileError::Io { path: shown(), source };
+    let file = std::fs::File::open(path).map_err(io)?;
+    let mut text = String::new();
+    file.take(MAX_PATCH_BYTES + 1).read_to_string(&mut text).map_err(io)?;
+    if text.len() as u64 > MAX_PATCH_BYTES {
+        return Err(PatchFileError::TooLarge { path: shown() });
+    }
+    let mut patch = Patch::from_ron(&text)?;
+    if patch.has_data() {
+        patch.set_data_base(&folder_of(path));
+    }
+    Ok(patch)
 }
 
 /// The library folder as the loader reads linked sub-patches from it
@@ -100,5 +131,9 @@ impl Library for FolderLibrary {
             }
             Err(error) => Err(LibraryError::Unreadable(error.to_string())),
         }
+    }
+
+    fn has_audio(&self, base: &Path, file: &str) -> bool {
+        has_audio(base, file)
     }
 }

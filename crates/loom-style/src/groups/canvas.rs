@@ -224,7 +224,8 @@ crate::group! {
         /// How far its focus ring reaches left and right of its centre:
         /// just outside the range arc.
         focus_half_width: Size,
-        /// How far its focus ring reaches up from its centre.
+        /// How far its focus ring reaches up from its centre: clear of the
+        /// range arc, and of the letters of a box in the cell above.
         focus_top: Size,
         /// How far its focus ring reaches down: above the caption.
         focus_bottom: Size,
@@ -348,8 +349,15 @@ crate::group! {
         /// The room above an XY pad's square, and under it before its bars.
         xy_inset: Spacing,
         /// A number's and a select's box in its cell: in from each side, and
-        /// down from the caption row. Its bottom is as far up as a side.
+        /// down from the cell's top.
         box_inset: [Spacing; 2],
+        /// The room under that box, in its cell.
+        box_below: Spacing,
+        /// How far above the box's middle its text sits, so letters that
+        /// reach below the line clear the edge.
+        box_text_lift: Spacing,
+        /// How far above the caption row's middle its caption sits.
+        box_caption_lift: Spacing,
         /// A button's body, in from each edge of its cell.
         button_inset: Spacing,
         /// A toggle's track in its cell: in from the left, and down from
@@ -367,9 +375,12 @@ crate::group! {
         /// The focus ring's room around a toggle's track and a button's
         /// body, and its corner radius.
         focus_round: (FocusShape),
-        /// The focus ring's room around a number's or a select's box and a
-        /// segmented control's segments, and its corner radius.
+        /// The focus ring's room around a number's or a select's box, and
+        /// its corner radius.
         focus_box: (FocusShape),
+        /// The focus ring's room around a segmented control's segments, and
+        /// its corner radius.
+        focus_segments: (FocusShape),
         /// The focus ring's room around the radios or a display, and its
         /// corner radius, which a fader's, a range's, and an XY pad's ring
         /// share round what each draws.
@@ -402,6 +413,10 @@ crate::group! {
         exposed_radius: Radius,
         /// The width of a shape preview's line.
         preview_line: Stroke,
+        /// The width of its line at the live modulated values.
+        live_shape_line: Stroke,
+        /// That line's dash and the space after it.
+        live_shape_dash: [Size; 2],
         /// How far an XY pad's modulation bars sit outside its square.
         xy_bar_away: Spacing,
         /// A horizontal range's track centre, below the top of its second

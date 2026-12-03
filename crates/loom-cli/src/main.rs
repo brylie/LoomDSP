@@ -10,10 +10,11 @@ mod capture;
 mod help_pages;
 mod midi_port;
 mod play;
+mod render;
 
 use clap::{Parser, Subcommand};
 use loom_core::ModuleNames;
-use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry, offline};
+use loom_core::{Controller, EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, Registry};
 use loom_host_desktop::patch_file::{FolderLibrary, load};
 use loom_host_desktop::{AudioOptions, AudioOutput, StatsSnapshot};
 use loom_patch::{Library, Patch, PreparedPatch};
@@ -72,7 +73,8 @@ enum Command {
         #[arg(long, default_value_t = 48_000)]
         sample_rate: u32,
         /// Host buffer size used while rendering. The result does not depend
-        /// on it; this option exists to prove that.
+        /// on it; this option exists to prove that. A buffer that more MIDI
+        /// events fall in than the MIDI queue holds is an error.
         #[arg(long, default_value_t = 128)]
         block: usize,
         /// MIDI notes to play one after another (repeat the option).
@@ -208,7 +210,7 @@ fn main() -> ExitCode {
                 output_safety,
                 ..EngineConfig::with_sample_rate(sample_rate as f32)
             };
-            render(&source, &output, seconds, config, block, &notes, note_length)
+            render::run(&source, &output, seconds, config, block, &notes, note_length)
         }
         Command::Play { source, audio, note } => play::run(&source, &audio, note),
         Command::Stress {
@@ -238,7 +240,7 @@ fn main() -> ExitCode {
 /// Prepares the patch for all CLI playback paths and reports the chosen definitions.
 fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Result<PreparedPatch> {
     let library = library.map(|root| FolderLibrary { root: root.to_owned() });
-    let loaded = load(path)?.prepare(
+    let mut loaded = load(path)?.prepare(
         loom_modules::registry(),
         config,
         library.as_ref().map(|folder| folder as &dyn Library),
@@ -249,6 +251,9 @@ fn load_engine(path: &Path, config: EngineConfig, library: Option<&Path>) -> Res
             loom_patch::LoadLevel::Note => "note",
         };
         eprintln!("{level}: {note}");
+    }
+    for text in loom_host_desktop::audio_file::load_all(&mut loaded.parts.controller, loaded.patch.clone()) {
+        eprintln!("warning: {text}");
     }
     Ok(loaded)
 }
@@ -536,61 +541,6 @@ fn check(source: &PatchArgs) -> Result<ExitCode> {
     } else {
         ExitCode::FAILURE
     })
-}
-
-fn render(
-    source: &PatchArgs,
-    output: &Path,
-    seconds: f32,
-    config: EngineConfig,
-    block: usize,
-    notes: &[u8],
-    note_length: f32,
-) -> Result<ExitCode> {
-    let mut parts = load_engine(&source.patch, config, source.library.as_deref())?.parts;
-    let sample_rate = config.sample_rate;
-    let frames = (seconds * sample_rate) as usize;
-    let note_frames = ((note_length * sample_rate) as usize).max(2);
-    // Each note plays for 90% of its slot, so notes retrigger cleanly.
-    let events: Vec<(usize, MidiEvent)> = notes
-        .iter()
-        .enumerate()
-        .flat_map(|(i, &note)| {
-            let on = i * note_frames;
-            let off = on + note_frames * 9 / 10;
-            [
-                (on, MidiEvent::note_on(0, 0, note, 100)),
-                (off, MidiEvent::note_off(0, 0, note)),
-            ]
-        })
-        .collect();
-
-    let mut writer = loom_analysis::WavFile::create(output, sample_rate as u32, 2)?;
-    let mut left = vec![0.0; block.max(1)];
-    let mut right = vec![0.0; block.max(1)];
-    let mut peak = 0.0f32;
-    let started = Instant::now();
-    for (start, n) in offline::blocks(frames, block) {
-        let (left, right) = (&mut left[..n], &mut right[..n]);
-        // A full queue drops the event, as it does in a live engine.
-        let _ = offline::play_block(&mut parts, &events, start, left, right);
-        for (l, r) in left.iter().zip(&*right) {
-            writer.write([*l, *r])?;
-            peak = peak.max(l.abs()).max(r.abs());
-        }
-    }
-    writer.finalize()?;
-    let elapsed = started.elapsed().as_secs_f32();
-    println!(
-        "wrote {} ({seconds} s, peak {:.2}, rendered {:.0}x faster than real time)",
-        output.display(),
-        peak,
-        seconds / elapsed.max(1e-6)
-    );
-    if notes.is_empty() {
-        println!("hint: most example patches need a note to make sound, for example `--note 60`");
-    }
-    Ok(ExitCode::SUCCESS)
 }
 
 struct Live {

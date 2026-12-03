@@ -71,15 +71,15 @@ fn panels_follow_the_spec() {
                 );
                 continue;
             }
-            // The amplifier's response is a segmented control, not a knob.
+            // The amplifier's response is a list, not a knob.
             if descriptor.id == "loom.level.amp" && param.name == "response" {
                 assert!(
-                    matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Segmented { .. })),
+                    matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
                     "amp.response"
                 );
                 continue;
             }
-            // Convert's mode is a radio, not a knob.
+            // Convert's mode is a list, not a knob.
             if descriptor.id == "loom.math.convert" && param.name == "mode" {
                 assert!(
                     matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Select)),
@@ -135,12 +135,7 @@ fn panels_follow_the_spec() {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
-                        Some(
-                            loom_core::WidgetKind::Radio
-                                | loom_core::WidgetKind::Toggle
-                                | loom_core::WidgetKind::Select
-                                | loom_core::WidgetKind::Segmented { .. }
-                        )
+                        Some(loom_core::WidgetKind::Toggle | loom_core::WidgetKind::Select)
                     ),
                     "{}.{}",
                     descriptor.id,
@@ -402,26 +397,47 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
     }
 }
 
-/// Two to four named choices use a segmented control or, for long
-/// names, a select list, never a column of radio buttons (principle 6).
+/// Every named choice a built-in tile shows is a select list, or a toggle
+/// when its names are exactly Off and On. The four knobs are the ones the
+/// spec names, with their reasons (panels.md, Panel layout, principle 6).
 #[test]
-fn short_choice_lists_are_not_radio_columns() {
+fn every_named_choice_is_a_list_or_a_toggle() {
+    use loom_core::WidgetKind as K;
+    let mut knobs = Vec::new();
+    let mut lists = 0;
     for d in crate::registry().iter() {
-        for w in d
-            .panel
-            .widgets
-            .iter()
-            .filter(|w| w.kind == loom_core::WidgetKind::Radio)
-        {
-            let choices = d.params[d.param_index(w.bind()).unwrap()].options.choices.len();
+        for w in d.panel.widgets {
             assert!(
-                choices > 4,
-                "{}: `{}` has {choices} choices as radio buttons",
+                !matches!(w.kind, K::Radio | K::Segmented { .. }),
+                "{}: `{}` shows every choice at once",
                 d.id,
                 w.bind()
             );
+            let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
+                continue;
+            };
+            if !w.is_control() || param.options.choices.is_empty() {
+                continue;
+            }
+            match w.kind {
+                K::Select => lists += 1,
+                K::Toggle => assert!(param.is_off_on(), "{}.{}", d.id, param.name),
+                K::Knob => knobs.push((d.id, param.name)),
+                _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
+            }
         }
     }
+    knobs.sort_unstable();
+    assert_eq!(
+        knobs,
+        [
+            ("loom.clock.clock", "rate"),
+            ("loom.clock.transport", "denominator"),
+            ("loom.gate.shaper", "delay_note"),
+            ("loom.gate.shaper", "length_note"),
+        ]
+    );
+    assert!(lists >= 24, "{lists} lists");
 }
 
 /// No built-in panel is more than one grid unit wider than its widest

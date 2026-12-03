@@ -131,8 +131,9 @@ pub static MERGE: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Sum", "Average", "Last", "Lowest", "Highest"])],
     role: ModuleRole::Dsp(|_| Box::new(Merge::default())),
-    panel: Panel::new(20, 2, &[Widget::segmented(0, 0, 20, "mode")]),
+    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -356,6 +357,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Split { first: 1 })),
     panel: Panel::new(5, 2, &[Widget::number(0, 0, "first")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -491,12 +493,9 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the offsets in Random mode. The same seed gives the same offsets.").shown_when("mode", &[2]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Spread::new(config))),
-    panel: Panel::new(
-        12,
-        5,
-        &[Widget::segmented(0, 0, 12, "mode"), Widget::knob(0, 2, "amount")],
-    ),
+    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::knob(6, 0, "amount")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -817,13 +816,13 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
     panel: Panel::new(
-        12,
+        9,
         6,
         &[
-            Widget::segmented(0, 0, 12, "mode"),
-            Widget::number(0, 2, "voices"),
-            Widget::light(9, 2, "gate"),
-            Widget::number(0, 4, "unison"),
+            Widget::select(0, 0, "mode"),
+            Widget::number(0, 2, "voices").wide(6),
+            Widget::light(6, 0, "gate"),
+            Widget::number(0, 4, "unison").wide(6),
         ],
     ),
     displays: &[DisplaySpec {
@@ -833,6 +832,7 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

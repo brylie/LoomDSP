@@ -3,6 +3,8 @@
 //! dialogs. A dropped app stands in for a crash: it leaves its folder and
 //! frees its lock.
 
+mod audio;
+
 use super::*;
 use crate::recovery::tests::sessions;
 use crate::recovery::{Choice, Orphan, Prompt};

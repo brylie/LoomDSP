@@ -33,9 +33,9 @@ Makes a gate from two signals: high while A is above B, or while A is below B. H
 
 ## Panel
 
-7 by 5 grid units.
+9 by 3 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Knob: **Hysteresis** (`hysteresis`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

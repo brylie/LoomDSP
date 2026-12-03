@@ -530,6 +530,7 @@ fn inserting_a_file_with_a_transport_leaves_it_out() {
         position: None,
         size: None,
         ranges: BTreeMap::new(),
+        data: Default::default(),
     });
     file.cables.push(PatchCable {
         from: (9, "beat".to_string()),

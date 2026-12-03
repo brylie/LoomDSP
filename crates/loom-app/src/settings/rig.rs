@@ -29,6 +29,13 @@ impl loom_patch::Library for RigLibrary {
             Self::None => loom_patch::NoLibrary.read(path),
         }
     }
+
+    fn has_audio(&self, base: &std::path::Path, file: &str) -> bool {
+        match self {
+            Self::Folder(folder) => folder.has_audio(base, file),
+            Self::None => loom_patch::NoLibrary.has_audio(base, file),
+        }
+    }
 }
 
 /// Devices and preferences that survive replacing a patch or engine.

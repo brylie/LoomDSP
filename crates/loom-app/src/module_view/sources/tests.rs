@@ -28,9 +28,11 @@ const QUIET: &[(&str, &str, &str)] = &[
     ("loom.voice.split", "out6", "one voice comes in"),
     ("loom.voice.split", "out7", "one voice comes in"),
     ("loom.voice.split", "out8", "one voice comes in"),
+    ("test.data", "out", "its slot holds no audio"),
     ("test.linear", "out", "a mirror of its parameter, 0 as it comes"),
     ("test.panel", "bi", "it has an output for its polarity alone"),
     ("test.panel", "uni", "it has an output for its polarity alone"),
+    ("test.shape", "out", "it has an output for its colour alone"),
     ("test.smooth", "out", "a mirror of its parameter, 0 as it comes"),
     ("test.steps", "out", "a mirror of its parameter, 0 as it comes"),
 ];

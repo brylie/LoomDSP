@@ -201,7 +201,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             Widget::shape(0, 0, 12, "out", "Curve", |params, x, _| curve_preview(params, x)),
             Widget::meter(12, 0, "reduction"),
             Widget::select(0, 6, "mode"),
-            Widget::segmented(6, 6, 6, "detect"),
+            Widget::select(6, 6, "detect"),
             Widget::toggle(12, 6, "match"),
             Widget::knob(0, 8, "threshold").captioned("Thresh"),
             Widget::knob(3, 8, "ratio"),
@@ -226,6 +226,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             unit: "dB",
         },
     }],
+    data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 

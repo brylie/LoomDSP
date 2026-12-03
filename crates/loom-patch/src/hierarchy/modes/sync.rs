@@ -55,6 +55,7 @@ impl Hierarchy {
             .filter(|id| self.is_implied_module(*id) && !fading.contains(id))
             .collect();
         let mut changes = Vec::new();
+        let mut data = Vec::new();
         for id in &current {
             let Some(module) = desired.get(id) else { continue };
             let node = controller.graph().node(*id).expect("listed above");
@@ -66,6 +67,16 @@ impl Hierarchy {
                     changes.push((*id, index, value, range));
                 }
             }
+            for (index, value) in module.module.data.iter().enumerate() {
+                if node.data(index) != Some(value) {
+                    data.push((*id, index, value.clone()));
+                }
+            }
+        }
+        // Every copy reads the allocation copy 0 has (module-data.md, Copies).
+        // One command for all of them, and nothing has changed if it is refused.
+        if !data.is_empty() {
+            controller.set_data_all(data)?;
         }
         // Flattening has resolved the new modules and their settings, and the
         // slot check admitted them. Admit the live writes before changing membership.

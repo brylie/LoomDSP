@@ -1,5 +1,6 @@
 //! Writing patch files on disk. Reading is shared with the CLI.
 
+use loom_host_desktop::durable;
 pub use loom_host_desktop::patch_file::{FolderLibrary, PatchFileError, load};
 use loom_patch::Patch;
 use std::path::Path;
@@ -8,14 +9,25 @@ use std::path::Path;
 ///
 /// The text goes to a new temporary file in the same folder first, then
 /// replaces the target by a rename. A full disk or a failed write cannot
-/// leave a half-written patch where a good one was. It does not promise
-/// the data survives a power loss. The temporary name is
-/// unique to this process and is never an existing file, so another
+/// leave a half-written patch where a good one was. The text is on the disk
+/// before the rename, and the rename when this returns, so a power loss leaves
+/// one of the two whole patches: the caller may then delete audio that only the old one
+/// names. The temporary name is unique to this process and is never an existing file, so another
 /// save or a backup is never overwritten. A read-only target is refused,
 /// and the target keeps its permissions.
 pub fn save(patch: &Patch, path: impl AsRef<Path>) -> Result<(), PatchFileError> {
+    write(patch, path.as_ref(), true)
+}
+
+/// Writes the patch file of a recovery copy: as [`save`] does, without waiting
+/// for the disk, as a copy is written after every few edits.
+pub fn save_recovery(patch: &Patch, path: &Path) -> Result<(), PatchFileError> {
+    write(patch, path, false)
+}
+
+/// Writes a patch file, and waits until it is on the disk when `durable`.
+fn write(patch: &Patch, path: &Path, durable: bool) -> Result<(), PatchFileError> {
     use std::io::Write;
-    let path = path.as_ref();
     let text = patch.to_ron()?;
     // Write through a symlink to its target, as a plain write would. A
     // rename over the link would replace the link itself.
@@ -43,7 +55,10 @@ pub fn save(patch: &Patch, path: impl AsRef<Path>) -> Result<(), PatchFileError>
         .create_new(true)
         .open(&temp)
         .map_err(io)?;
-    let written = file.write_all(text.as_bytes());
+    let mut written = file.write_all(text.as_bytes());
+    if durable {
+        written = written.and_then(|()| durable::sync(&file));
+    }
     drop(file);
     let written = written
         .and_then(|()| match &existing {
@@ -54,7 +69,11 @@ pub fn save(patch: &Patch, path: impl AsRef<Path>) -> Result<(), PatchFileError>
     written.map_err(|source| {
         let _ = std::fs::remove_file(&temp);
         io(source)
-    })
+    })?;
+    if durable && let Some(folder) = target.parent() {
+        durable::sync_folder(folder);
+    }
+    Ok(())
 }
 
 /// In a test build, panics when `target` is inside the repository's

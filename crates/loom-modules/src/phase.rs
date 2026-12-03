@@ -92,6 +92,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -208,6 +209,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -308,10 +310,11 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
         LINE_ROWS + 2,
         &[
             Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &WRAP_FACE),
-            Widget::segmented(3, LINE_ROWS, 5, "mode"),
+            Widget::select(2, LINE_ROWS, "mode").wide(7),
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -449,6 +452,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -598,6 +602,7 @@ pub static RESET: ModuleDescriptor = ModuleDescriptor {
         &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &RESET_FACE)],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -719,6 +724,7 @@ pub static SHIFT: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -824,6 +830,7 @@ pub static REVERSE: ModuleDescriptor = ModuleDescriptor {
         &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &REVERSE_FACE)],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

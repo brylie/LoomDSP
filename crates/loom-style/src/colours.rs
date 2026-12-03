@@ -176,17 +176,24 @@ impl Style {
         with_alpha(on, on.a * self.canvas.assignment_off_alpha)
     }
 
-    /// A scope's bright trace: light on mixed toward the text.
+    /// A scope's line at the Reduced step, as bright as its signal's
+    /// `level`: from light off (0) to the signal's colour (1).
+    pub fn signal_level(&self, role: SignalRole, level: f32) -> Color {
+        mix(self.roles.light_off, self.signal(role), level)
+    }
+
+    /// A trace display's lighter line, a level history's peak or a
+    /// spectrum's hold: light on mixed toward the text.
     pub fn trace_bright(&self) -> Color {
         mix(self.roles.light_on, self.surfaces.text, self.canvas.trace_bright_mix)
     }
 
-    /// A scope's dim trace: light off mixed toward light on.
+    /// A level history's columns: light off mixed toward light on.
     pub fn trace_dim(&self) -> Color {
         mix(self.roles.light_off, self.roles.light_on, self.canvas.trace_dim_mix)
     }
 
-    /// A scope trace fading with its `age`, from the canvas (0) to light on
+    /// An XY scope's line fading with its `age`, from the canvas (0) to light on
     /// (1).
     pub fn trace_fade(&self, age: f32) -> Color {
         mix(self.surfaces.canvas, self.roles.light_on, age)

@@ -175,7 +175,12 @@ impl App {
         let midi_ports = self.midi_port_watch();
         let bench = self.reporter.clone();
         let generation = self.generation;
-        let commit = self.session.retry_commit.map(|retry| (generation, retry.before));
+        // Audio that waits for room in the queue goes after any message
+        // (`audio_data.rs`), so the same wake-up serves both.
+        let waits_for_room = self.session.retry_commit.map(|retry| retry.before);
+        let commit = waits_for_room
+            .or(self.session.audio.queue_full_at)
+            .map(|before| (generation, before));
         let stats = self.session.controller.stats().clone();
 
         let engine = &mut self.session.engine.watchers;

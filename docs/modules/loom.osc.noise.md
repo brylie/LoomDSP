@@ -31,9 +31,9 @@ None.
 
 ## Panel
 
-9 by 2 grid units.
+6 by 2 grid units.
 
-- Segmented control: **Colour** (`colour`)
+- Select: **Colour** (`colour`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

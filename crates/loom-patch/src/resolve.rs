@@ -12,11 +12,12 @@
 //! Control thread only. Nothing here runs on the audio thread.
 
 use crate::level::LevelRef;
-use crate::{LoadWarning, Patch, PatchError, PatchModule, RangeReason};
+use crate::{LoadWarning, Patch, PatchData, PatchError, PatchModule, RangeReason};
 use loom_core::{
-    Controller, LoomError, ModuleDescriptor, ModuleId, ModuleNames, Node, ParamRange, ParamSpec, Registry,
-    UnknownModule,
+    Controller, LoomError, ModuleDescriptor, ModuleId, ModuleNames, Node, ParamRange, ParamSpec, RawData, Registry,
+    SlotData, UnknownModule,
 };
+use std::collections::BTreeMap;
 
 /// Where a module sits on the canvas. The editor's data, not the engine's.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -70,6 +71,11 @@ pub struct ResolvedModule {
     /// The control range of each parameter, or `None` for one that offers
     /// no ranges.
     pub ranges: Vec<Option<ParamRange>>,
+    /// The data of each slot of the descriptor.
+    pub data: Vec<SlotData>,
+    /// Data the descriptor has no place for, by slot name, kept to be written
+    /// back. Empty for a placeholder, which keeps its data with its names.
+    pub raw_data: BTreeMap<String, RawData>,
     /// Where it sits on the canvas.
     pub layout: Layout,
 }
@@ -132,6 +138,10 @@ impl ResolvedModule {
             label: node.label.clone(),
             params: node.descriptor.saved_values(&node.params),
             ranges: (0..node.params.len()).map(|index| node.range(index)).collect(),
+            data: (0..node.descriptor.data.len())
+                .map(|index| node.data(index).cloned().unwrap_or_default())
+                .collect(),
+            raw_data: node.raw_data.clone(),
             layout,
         }
     }
@@ -173,6 +183,19 @@ impl ResolvedModule {
         if !changes.is_empty() {
             controller.set_params(id, &changes)?;
         }
+        let data: Vec<_> = self
+            .data
+            .iter()
+            .enumerate()
+            .filter(|(_, value)| !value.is_empty())
+            .map(|(index, value)| (id, index, value.clone()))
+            .collect();
+        if !data.is_empty() {
+            controller.set_data_all(data)?;
+        }
+        if !self.raw_data.is_empty() {
+            controller.set_raw_data(id, self.raw_data.clone())?;
+        }
         Ok(())
     }
 
@@ -192,6 +215,7 @@ impl ResolvedModule {
                 position,
                 size,
                 ranges: unknown.ranges.clone(),
+                data: raw_entries(&unknown.data),
             };
         }
         let specs = self.descriptor.params;
@@ -219,8 +243,82 @@ impl ResolvedModule {
                     (Some(range) != spec.default_range()).then(|| (spec.name.to_string(), (range.min, range.max)))
                 })
                 .collect(),
+            data: self.written_data(),
         }
     }
+}
+
+impl ResolvedModule {
+    /// The bytes that the data of this module that this build does not know
+    /// takes in a patch file. Audio it knows takes none here: it is a file name.
+    pub fn raw_data_len(&self) -> usize {
+        let unknown = self.unknown.iter().flat_map(|unknown| unknown.data.values());
+        unknown.chain(self.raw_data.values()).map(|raw| raw.text.len()).sum()
+    }
+
+    /// Takes the module's audio out, as [`crate::drop_audio`] does. Returns
+    /// true when there was any.
+    pub fn drop_audio(&mut self) -> bool {
+        let mut dropped = false;
+        for value in &mut self.data {
+            if matches!(value, SlotData::Buffer(_) | SlotData::File(_)) {
+                *value = SlotData::Empty;
+                dropped = true;
+            }
+        }
+        let unknown = self.unknown.as_mut().map(|unknown| &mut unknown.data);
+        for data in unknown.into_iter().chain([&mut self.raw_data]) {
+            let before = data.len();
+            data.retain(|_, raw| !PatchData::Raw(raw.clone()).is_audio());
+            dropped |= data.len() < before;
+        }
+        dropped
+    }
+
+    /// The data as the patch format writes it: each slot that is not at its
+    /// default, and what this build does not know. Slots that are never saved
+    /// are listed too, for stack copies; a file leaves them out.
+    fn written_data(&self) -> BTreeMap<String, PatchData> {
+        let mut data = raw_entries(&self.raw_data);
+        for (spec, value) in self.descriptor.data.iter().zip(&self.data) {
+            // A slot that is never saved does not replace what was saved for it.
+            let keeps = !spec.saved && data.contains_key(spec.name);
+            if let Some(entry) = PatchData::from_slot(value, spec).filter(|_| !keeps) {
+                data.insert(spec.name.to_string(), entry);
+            }
+        }
+        data
+    }
+}
+
+/// Kept texts as patch entries.
+fn raw_entries(raw: &BTreeMap<String, RawData>) -> BTreeMap<String, PatchData> {
+    raw.iter()
+        .map(|(slot, raw)| (slot.clone(), PatchData::from_kept(raw)))
+        .collect()
+}
+
+/// The value of each data slot of `descriptor` in `entries`, and what it has no
+/// place for. Data that does not fit its slot is kept as it is, and the slot
+/// starts at its default, so a patch always opens.
+pub(crate) fn resolve_data(
+    entries: &BTreeMap<String, PatchData>,
+    descriptor: &ModuleDescriptor,
+) -> (Vec<SlotData>, BTreeMap<String, RawData>) {
+    let mut data = vec![SlotData::Empty; descriptor.data.len()];
+    let mut raw = BTreeMap::new();
+    for (slot, entry) in entries {
+        let index = descriptor.data_index(slot);
+        match index.and_then(|index| entry.slot_value(&descriptor.data[index])) {
+            Some(value) => data[index.expect("found above")] = value,
+            None => {
+                if let Some(text) = entry.to_raw() {
+                    raw.insert(slot.clone(), text);
+                }
+            }
+        }
+    }
+    (data, raw)
 }
 
 impl Patch {
@@ -292,6 +390,8 @@ impl LevelRef<'_> {
                 label: module.label.clone(),
                 params: Vec::new(),
                 ranges: Vec::new(),
+                data: Vec::new(),
+                raw_data: BTreeMap::new(),
                 layout,
             });
         }
@@ -326,6 +426,7 @@ impl LevelRef<'_> {
         let ranges = (0..descriptor.params.len())
             .map(|index| resolve_range(module, descriptor, &params, index, warnings))
             .collect();
+        let (data, raw_data) = resolve_data(&module.data, descriptor);
         Ok(ResolvedModule {
             id: module.id,
             descriptor,
@@ -333,6 +434,8 @@ impl LevelRef<'_> {
             label: module.label.clone(),
             params,
             ranges,
+            data,
+            raw_data,
             layout,
         })
     }

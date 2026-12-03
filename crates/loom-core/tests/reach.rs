@@ -42,6 +42,7 @@ static COUNTER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Counter(0))),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -75,6 +76,7 @@ static PASS: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Pass)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -105,6 +107,7 @@ static OUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::AudioOutput,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -122,6 +125,7 @@ static DELAY: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -175,6 +179,7 @@ fn unknown_module_outputs_silence_at_each_block_size() {
                     kind: "example.missing@1".into(),
                     params: Default::default(),
                     ranges: Default::default(),
+                    data: Default::default(),
                     inputs: vec!["signal".into()],
                     outputs: vec!["result".into()],
                     parameters: vec![],

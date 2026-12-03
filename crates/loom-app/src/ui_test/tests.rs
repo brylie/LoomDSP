@@ -815,6 +815,7 @@ fn placeholder_label_is_editable_and_undoable() {
             kind: "future.effect@1".into(),
             params: Default::default(),
             ranges: Default::default(),
+            data: Default::default(),
             inputs: vec![],
             outputs: vec![],
             parameters: vec![],
@@ -998,43 +999,36 @@ fn dragging_cables_to_unknown_ports_is_refused() {
     assert!(ui.app().session.edits.history.undo_step().is_none());
 }
 
-/// panels.md, Choice names: the inspector shows Button's mode by name,
-/// and a click on the second radio button below the row picks
-/// "Momentary". The row's value text follows.
+/// panels.md, Choice names: the inspector shows Button's mode by name, and
+/// a click on the list and then on "Momentary" picks it. The row's value
+/// text follows.
 #[test]
 fn a_click_on_a_choice_name_in_the_inspector_picks_it() {
+    use crate::inspector::ids::{Kind, part, row};
     let mut ui = Ui::open("subtractive.ron");
     let button = select_new(&mut ui, "loom.ui.button");
-    let mode = ui
-        .app()
-        .session
-        .controller
-        .graph()
-        .node(button)
-        .unwrap()
-        .descriptor
-        .param_index("mode")
-        .unwrap();
+    let mode = |ui: &Ui| {
+        let node = ui.app().session.controller.graph().node(button).unwrap();
+        node.params[node.descriptor.param_index("mode").unwrap()]
+    };
     assert!(ui.text("Toggle").is_some(), "the value is the name");
-    let label = ui.text("Mode").expect("the Mode row");
-    // The radio buttons sit under the row. Walk down until a click
-    // lands on the second one.
-    let mut picked = false;
-    for step in 0..30 {
-        let at = Point::new(label.x + 6.0, label.y + label.height + 2.0 + step as f32 * 2.0);
-        ui.move_to(at);
-        ui.press();
-        ui.release();
-        if ui.app().session.controller.graph().node(button).unwrap().params[mode] == 1.0 {
-            picked = true;
-            break;
-        }
-    }
-    assert!(picked, "a radio button under the Mode row picks Momentary");
+    let select = part(&row(button.0, Kind::Param, "mode"), "value");
+    ui.lay_out_panels();
+    let at = ui.runtime().bounds(&select).expect("the Mode list").center();
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    let option = ui.text("Momentary").expect("the open list's second choice").center();
+    ui.move_to(option);
+    ui.press();
+    ui.release();
+    assert_eq!(mode(&ui), 1.0, "the choice is Momentary");
+    let _ = ui.redraw();
     assert!(ui.text("Momentary").is_some(), "the row's value follows");
 }
 
-/// More than four names get a pick list, and a parameter with ranges a
+/// Named choices get a pick list, and a parameter with ranges a
 /// Range selector. Both draw, and the rows keep their labels and values.
 #[test]
 fn the_inspector_draws_pick_lists_and_range_selectors() {
@@ -1290,9 +1284,9 @@ fn examples_open_readably_and_frame_inside_the_canvas() {
     }
 }
 
-/// On the automatically placed patch, Tab walks the tiles by visual row:
-/// Transport, under the tall MIDI Note, starts the third row. Walking back
-/// visits the same rows.
+/// Tab walks the tiles by visual row: Transport, under the tall MIDI Note,
+/// starts the third row, which Envelope 7, Multiply 8, and Audio Out end.
+/// Walking back visits the same rows.
 /// Past either end, the walk leaves the canvas: Tab for the right column's
 /// tab list, Shift+Tab for the top run's last stop (ui-layer.md, section
 /// 6, rule 1).
@@ -1302,7 +1296,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     let centre = ui.canvas().bounds.center();
     ui.move_to(centre);
     let key = Key::Tab;
-    let expected = [1, 3, 4, 11, 5, 6, 8, 9, 10, 7];
+    let expected = [1, 3, 4, 11, 5, 6, 10, 7, 8, 9];
     for &id in &expected {
         ui.tap(key, Modifiers::NONE);
         assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [id]);
@@ -1321,26 +1315,25 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     assert_eq!(ui.runtime().focused(), ui.app().top_stops().last());
 }
 
-/// A click on Envelope's AD segment picks AD, and the tile hides
-/// Sustain and Release at once (panel-widgets.md, Segmented control;
+/// Picking AD in Envelope's open Mode list with the pointer hides Sustain
+/// and Release on the tile at once (panel-widgets.md, Select list;
 /// ADR-0030).
 #[test]
-fn a_segment_click_changes_the_mode_and_hides_its_controls() {
+fn a_picked_mode_hides_the_controls_it_does_not_use() {
     let mut ui = Ui::open("sine.ron");
-    let env = ui.app_mut().session.controller.add_module("loom.env.envelope").unwrap();
-    ui.app_mut().refresh();
-    ui.step::<crate::ui_test::Input>(&[]);
-    let tile = ui.app().session.scene.module(env.0).unwrap().clone();
-    let mode = loom_modules::env::ENVELOPE
-        .panel
-        .widgets
-        .iter()
-        .position(|w| w.bind() == "mode")
-        .expect("Mode");
-    let rect = tile.widget_bounds(mode).expect("the mode segments");
-    let ad = loom_canvas::segment_centre(rect, 1, 2, crate::canvas::canvas_style());
-    let at = ui.canvas().to_window(ad);
+    let env = select_new(&mut ui, "loom.env.envelope");
+    let at = ui.control(env.0, "mode");
     ui.move_to(at);
+    ui.press();
+    ui.release();
+    let list = crate::a11y::tree::list_id(&crate::a11y::tree::tile_id(env.0).with("param").with("mode"));
+    let tree = ui.a11y_tree();
+    let scale = f64::from(ui.runtime().window().scale);
+    let row = tree.node_by_id(&list).node("AD").bounds().expect("the option's place");
+    ui.move_to(Point::new(
+        ((row.x0 + row.x1) / 2.0 / scale) as f32,
+        ((row.y0 + row.y1) / 2.0 / scale) as f32,
+    ));
     ui.press();
     ui.release();
     let node = ui.app().session.controller.graph().node(env).unwrap();
@@ -1993,6 +1986,7 @@ fn two_value_widgets_do_not_redraw_when_nothing_changes() {
         &session.controller,
         &session.hierarchy,
         crate::scene::LiveScope::All,
+        &mut crate::scene::LiveSource::Now,
     );
     assert_eq!(ui.app().session.values.generation(), generation);
 }

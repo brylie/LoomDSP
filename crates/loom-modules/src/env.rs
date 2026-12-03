@@ -118,7 +118,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             // layout, rule 4).
             Widget::shape(0, 0, 12, "out", "Shape", |params, x, _| envelope_preview(params, x)),
             Widget::light(12, 0, "level"),
-            Widget::segmented(0, 5, 6, "mode"),
+            Widget::select(0, 5, "mode"),
             Widget::knob(0, 7, "attack"),
             Widget::knob(3, 7, "decay"),
             Widget::knob(6, 7, "sustain"),
@@ -133,6 +133,7 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[FillsRole::of(&roles::ENVELOPE)],
 };
 

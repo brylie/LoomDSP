@@ -100,6 +100,11 @@ pub(crate) struct Access {
     pub(crate) typed: Option<loom_canvas::CanvasTyped>,
     /// An edit requested for the canvas's open value field.
     typed_request: (u64, Option<loom_canvas::TypedRequest>),
+    /// The control whose choice list is open on the canvas, as of the last
+    /// update.
+    pub(crate) list: Option<(u32, usize)>,
+    /// A request to open or close a choice list on the canvas.
+    list_request: (u64, Option<loom_canvas::ListRequest>),
 }
 
 /// A control's accessible name: its parameter's `label` when that has the
@@ -128,6 +133,8 @@ impl Access {
         self.handle = None;
         self.typed = None;
         self.typed_request.1 = None;
+        self.list = None;
+        self.list_request.1 = None;
     }
 
     /// Notes which control has keyboard focus on the canvas.
@@ -140,6 +147,19 @@ impl Access {
     pub(crate) fn release_canvas_focus(&mut self) {
         self.focus_request = (self.focus_request.0 + 1, None);
         self.focus = None;
+    }
+
+    /// The request to open or close a choice list, and its key.
+    pub(crate) fn list_request(&self) -> (u64, Option<loom_canvas::ListRequest>) {
+        self.list_request
+    }
+
+    /// Asks the canvas to open or close the choice list of `control`.
+    fn request_list(&mut self, control: (u32, usize), open: bool) {
+        self.list_request = (
+            self.list_request.0 + 1,
+            Some(loom_canvas::ListRequest { control, open }),
+        );
     }
 
     /// Requests focus on a control, or clears the control focus.
@@ -193,7 +213,8 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         let mut nodes = loom_ui::CustomNodes::default();
-        crate::canvas::canvas_nodes(&snapshot, &view, places.typed.as_ref(), &ids, &mut nodes);
+        // An open list's rows are not located: a script picks by `set`.
+        crate::canvas::canvas_nodes(&snapshot, &view, places.typed.as_ref(), None, &ids, &mut nodes);
         let inside = crate::canvas::canvas_id().keys().len();
         id.is_under(&crate::canvas::canvas_id())
             .then(|| nodes.bounds_of(&id.keys()[inside..]))
@@ -698,21 +719,7 @@ impl crate::App {
             // It changes nothing in the patch, and Focus on a tile does
             // nothing (ui-layer.md, section 7, rules 9 and 20).
             if let Some(control) = actions::focus_target(&snapshot, &ids, target) {
-                self.a11y.focus_request = (self.a11y.focus_request.0 + 1, Some(control));
-                self.a11y.focus_handle = actions::focus_handle(&ids, target);
-                self.effect(loom_ui::Effects::redraw());
-                // The keys go with the focus, by the path a press on the
-                // canvas takes: the matrix lets go of them, and a text
-                // field that has them closes, leaving its draft as a press
-                // leaves it (dropped, unsubmitted). A press closes the
-                // field itself; with no press, the app closes it, then
-                // reads focus back as after a press.
-                self.canvas_event(loom_canvas::CanvasEvent::PointerDown);
-                // The runtime's focus goes to the canvas, which then
-                // reports the control as the focused part.
-                if !self.canvas_has_focus() {
-                    self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
-                }
+                self.focus_canvas_control(control, actions::focus_handle(&ids, target));
             }
             return Vec::new();
         }
@@ -725,6 +732,47 @@ impl crate::App {
         let _ = at;
         self.reader_event(ReaderEvent::Close);
         vec![message]
+    }
+
+    /// Moves the canvas's keyboard focus to `control`, and to `handle` inside
+    /// its face, for a screen reader.
+    fn focus_canvas_control(&mut self, control: (u32, usize), handle: Option<usize>) {
+        self.a11y.focus_request = (self.a11y.focus_request.0 + 1, Some(control));
+        self.a11y.focus_handle = handle;
+        self.effect(loom_ui::Effects::redraw());
+        // The keys go with the focus, by the path a press on the canvas
+        // takes: the matrix lets go of them, and a text field that has them
+        // closes, leaving its draft as a press leaves it (dropped,
+        // unsubmitted). A press closes the field itself; with no press, the
+        // app closes it, then reads focus back as after a press.
+        self.canvas_event(loom_canvas::CanvasEvent::PointerDown);
+        // The runtime's focus goes to the canvas, which then reports the
+        // control as the focused part.
+        if !self.canvas_has_focus() {
+            self.effect(loom_ui::Effects::focus(crate::canvas::canvas_id()));
+        }
+    }
+
+    /// Opens or closes a tile's choice list for a screen reader's Expand or
+    /// Collapse on the select `id` (section 7, rule 15). Expand takes the
+    /// focus to the select, as Focus does, since the list is open only while
+    /// its select has the keys.
+    fn expand_canvas_list(
+        &mut self,
+        snapshot: &crate::snapshot::UiSnapshot,
+        ids: &tree::WidgetIds,
+        id: &loom_ui_core::UiId,
+        open: bool,
+    ) {
+        let Some(control) = actions::select_target(snapshot, ids, id) else {
+            return;
+        };
+        self.reader_event(crate::edits::ReaderEvent::Close);
+        if open {
+            self.focus_canvas_control(control, None);
+        }
+        self.a11y.request_list(control, open);
+        self.effect(loom_ui::Effects::redraw());
     }
 
     /// The messages for a screen reader's `request` on the canvas's part
@@ -759,6 +807,10 @@ impl crate::App {
             Asked::Decrement => accesskit::Action::Decrement,
             Asked::SetValue => accesskit::Action::SetValue,
             Asked::ShowContextMenu => accesskit::Action::ShowContextMenu,
+            Asked::Expand | Asked::Collapse => {
+                self.expand_canvas_list(&snapshot, &ids, id, request.action == Asked::Expand);
+                return Vec::new();
+            }
             // The canvas's parts offer none of the rest.
             _ => return Vec::new(),
         };
@@ -782,6 +834,19 @@ impl crate::App {
             };
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
+        }
+        // A Click on an option of the open list picks it and closes the
+        // list, as a press on its row does. With the list closed the node
+        // is gone, and the request does nothing.
+        if action == accesskit::Action::Click
+            && let Some((module, widget, tree::Piece::Option(_))) = ids.find_piece(id)
+            && actions::is_select(&ids, module, widget)
+        {
+            if self.a11y.list != Some((module, widget)) {
+                return Vec::new();
+            }
+            self.a11y.request_list((module, widget), false);
+            self.effect(loom_ui::Effects::redraw());
         }
         let number = match &request.value {
             Some(loom_ui::AccessValue::Number(number)) => Some(*number),

@@ -15,9 +15,10 @@ use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Segments across a result preview: about one world unit per segment
-/// across a wide preview keeps its line smooth at the Full step.
-const SHAPE_SEGMENTS: usize = 128;
+mod live_positions;
+mod live_shape;
+
+pub(crate) use live_positions::{HeldPositions, LiveSource};
 
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
@@ -205,7 +206,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     clips: d.meter_display(w).is_none(),
                 },
                 WidgetKind::Readout { width } => WidgetViewKind::Readout { width },
-                WidgetKind::Scope => WidgetViewKind::Scope,
+                WidgetKind::Scope => WidgetViewKind::Scope {
+                    signal: declared_signal(d, w.bind()),
+                },
                 WidgetKind::LevelHistory => WidgetViewKind::LevelHistory,
                 WidgetKind::Spectrum => WidgetViewKind::Spectrum,
                 WidgetKind::XyScope { .. } => WidgetViewKind::XyScope,
@@ -283,7 +286,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 hidden: false,
                 exposed: false,
                 inert: false,
-                given_size: None,
+                given_size: w.width.map(|width| (width, d.widget_size(w).1)),
             }
         })
         .collect();
@@ -292,6 +295,39 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         height: d.panel.height,
         widgets,
         ..PanelView::default()
+    }
+}
+
+/// The signal a module's output declares, or audio for one it does not have.
+fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
+    d.outputs
+        .iter()
+        .find(|port| port.name == output)
+        .map_or(SignalRole::Audio, |port| signal_role(port.signal))
+}
+
+/// The signal a scope on the output `output` of module `id` shows, on its own
+/// tile and on a sub-patch's surface: on a module that passes its one input on
+/// to its one output, as Scope does, the signal of the output cabled into it,
+/// so the line matches the cable. With nothing cabled in, and on any other
+/// module, the type the output declares (panels.md, Drawing the scope trace).
+pub(crate) fn scope_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> SignalRole {
+    if d.inputs.len() == 1
+        && d.outputs.len() == 1
+        && let Some(from) = graph.source_of(InputRef { module: id, port: 0 })
+        && let Some(port) = (graph.node(from.module)).and_then(|node| node.descriptor.outputs.get(from.port))
+    {
+        return signal_role(port.signal);
+    }
+    declared_signal(d, output)
+}
+
+/// Gives the scopes on the panel of module `id` the signal they show.
+fn show_cabled_signal(graph: &loom_core::Graph, id: ModuleId, d: &ModuleDescriptor, panel: &mut PanelView) {
+    for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
+        if let WidgetViewKind::Scope { signal } = &mut view.kind {
+            *signal = scope_signal(graph, id, d, w.bind());
+        }
     }
 }
 
@@ -444,7 +480,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
 }
 
 /// A control's position for the canvas: the knob position from 0 to 1, the
-/// toggle state, or the radio option index.
+/// toggle state, or the choice's index.
 pub fn control_position(kind: WidgetKind, spec: &ParamSpec, value: f32) -> f32 {
     let value = spec.effective_choice(value);
 
@@ -498,6 +534,7 @@ pub fn update_panel_values(
         None,
         None,
         &crate::faces::FaceReadings::default(),
+        &mut LiveSource::Now,
     );
 }
 
@@ -548,16 +585,19 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
     })
 }
 
-/// Updates only the live dots, for the refresh on every frame: the knobs
-/// bound to a parameter with an enabled assignment, on module tiles and on
-/// the sub-patch surfaces that expose the parameter, in `scope`. Values that
+/// Updates only the live dots and the live shapes, for the refresh on every
+/// frame: the knobs bound to a parameter with an enabled assignment, on
+/// module tiles and on the sub-patch surfaces that expose the parameter, and
+/// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
+/// Live positions come from `source`.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
+    source: &mut LiveSource<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -573,7 +613,7 @@ pub fn update_live_values(
         if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
             continue;
         }
-        let live = controller.modulated(a.target, a.param);
+        let live = source.position(controller, a.target, a.param);
         crate::surface::surface_live_values(values, hierarchy, (a.target, name), live, &scope);
         if !own {
             continue;
@@ -597,6 +637,53 @@ pub fn update_live_values(
                 }
                 values.set_live(a.target.0, index, next);
             }
+        }
+    }
+    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+}
+
+/// Updates the live shape of each shape preview in `scope` whose module has
+/// a parameter in `moved`, those with an enabled assignment: once per module,
+/// however many of its parameters move.
+fn update_live_shapes(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    scope: LiveScope<'_>,
+    source: &mut LiveSource<'_>,
+    moved: &BTreeSet<(ModuleId, usize)>,
+) {
+    // The set is in module order, so a module's parameters are together.
+    let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
+    for params in moved.chunk_by(|a, b| a.0 == b.0) {
+        let id = params[0].0;
+        let Some(node) = controller.graph().node(id) else {
+            continue;
+        };
+        if !scope.takes(id, hierarchy) {
+            continue;
+        }
+        for (index, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            let WidgetKind::Shape { sample, .. } = w.kind else {
+                continue;
+            };
+            let Some(value) = values.get(id.0, index) else {
+                continue;
+            };
+            let moved = params.iter().map(|&(_, param)| param);
+            let live_shape = live_shape::live_samples(controller, (id, node), sample, moved, &value.shape, source);
+            if live_shape == value.live_shape {
+                continue;
+            }
+            // It moves while audio plays: a live value.
+            let next = WidgetValue {
+                live_shape,
+                ..value.clone()
+            };
+            if let Some(slot) = hierarchy.slot_of_part(id) {
+                values.set_live(slot.0, index, next.clone());
+            }
+            values.set_live(id.0, index, next);
         }
     }
 }
@@ -953,6 +1040,7 @@ pub fn update_face_bands(
 /// knob's arc shows only `dragging`, the assignment being changed, so the
 /// user sees what moves (`docs/design/modulation.md`, Arc drag). `reduced`
 /// holds the faces' ranges over the last second while motion is reduced.
+/// Live positions come from `source`.
 #[allow(clippy::too_many_arguments)]
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
@@ -963,6 +1051,7 @@ pub fn update_panel_values_dragging(
     dragging: Option<loom_core::AssignmentId>,
     reduced: Option<&FaceRanges>,
     readings: &crate::faces::FaceReadings,
+    source: &mut LiveSource<'_>,
 ) {
     let reaches = crate::modulation::reaches(controller.graph());
     let sample_rate = controller.config().sample_rate;
@@ -995,13 +1084,13 @@ pub fn update_panel_values_dragging(
                 continue;
             }
             let value = if let WidgetKind::Shape { sample, .. } = w.kind {
+                let shape = live_shape::samples(sample, &node.params, sample_rate);
+                let moved = (0..node.params.len())
+                    .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+                let live_shape = live_shape::live_samples(controller, (id, node), sample, moved, &shape, source);
                 WidgetValue {
-                    shape: (0..=SHAPE_SEGMENTS)
-                        .map(|i| {
-                            let y = sample(&node.params, i as f32 / SHAPE_SEGMENTS as f32, sample_rate);
-                            if y.is_finite() { y.clamp(0.0, 1.0) } else { 0.0 }
-                        })
-                        .collect(),
+                    shape,
+                    live_shape,
                     ..WidgetValue::default()
                 }
             } else {
@@ -1027,7 +1116,7 @@ pub fn update_panel_values_dragging(
                         // and only while an assignment is on (modulation.md,
                         // Live value).
                         let live = (w.kind.has_range() && all.iter().any(|r| r.enabled))
-                            .then(|| controller.modulated(id, p))
+                            .then(|| source.position(controller, id, p))
                             .flatten();
                         // The second value of an XY pad or a range, worked out
                         // the same way from its own parameter.
@@ -1046,7 +1135,7 @@ pub fn update_panel_values_dragging(
                                 live: all
                                     .iter()
                                     .any(|r| r.enabled)
-                                    .then(|| controller.modulated(id, q))
+                                    .then(|| source.position(controller, id, q))
                                     .flatten(),
                             })
                         });
@@ -1086,7 +1175,7 @@ pub fn update_panel_values_dragging(
             let set = if display {
                 PanelValues::set_live
             } else {
-                PanelValues::set
+                PanelValues::refresh
             };
             if let Some(slot) = hierarchy.slot_of_part(id) {
                 set(values, slot.0, index, value.clone());
@@ -1094,7 +1183,16 @@ pub fn update_panel_values_dragging(
             set(values, id.0, index, value);
         }
     }
-    crate::surface::surface_values(values, controller, hierarchy, &reaches, dragged.as_ref(), shown, holds);
+    crate::surface::surface_values(
+        values,
+        controller,
+        hierarchy,
+        &reaches,
+        dragged.as_ref(),
+        shown,
+        holds,
+        source,
+    );
 }
 
 /// What a light, readout, meter, or scope shows, on a module's tile or on a
@@ -1610,6 +1708,7 @@ pub fn build_with_clock(
                     }
                 } else {
                     let mut panel = panel_for(d, &node.params);
+                    show_cabled_signal(graph, id, d, &mut panel);
                     // A control exposed on the sub-patch's surface gets its
                     // mark and says so in its hover text (sub-patches.md,
                     // Exposing).
@@ -1801,6 +1900,7 @@ pub fn build_with_clock(
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {
                         let mut panel = panel_for(node.descriptor, &node.params);
+                        show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         for (w, view) in node.descriptor.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                             crate::surface::mark_exposed(hierarchy, part, node.descriptor, w, view);
                         }
@@ -1915,8 +2015,8 @@ pub fn build_with_clock(
     let cables: Vec<CableView> = level_cables
         .into_iter()
         .filter_map(|cable| {
-            let (from_id, from_index, from_signal) = port_of(&cable.from, false)?;
-            let (to_id, to_index, to_signal) = port_of(&cable.to, true)?;
+            let (from_id, from_index, signal) = port_of(&cable.from, false)?;
+            let (to_id, to_index, _) = port_of(&cable.to, true)?;
             // A unit delay is marked where the engine put it: on a module's
             // input, or on the first inner input behind a port.
             let delayed_at = if graph.node(ModuleId(to_id)).is_some() {
@@ -1935,8 +2035,7 @@ pub fn build_with_clock(
             Some(CableView {
                 from: (from_id, from_index),
                 to: (to_id, to_index),
-                signal_from: signal_role(from_signal),
-                signal_to: signal_role(to_signal),
+                signal: signal_role(signal),
                 width: {
                     let width = width_from(&cable.from);
                     match (width.voices > 1, width.sides == 2) {

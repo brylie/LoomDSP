@@ -23,15 +23,21 @@ The panels spec already lists a widget set ([panels.md, Widgets](panels.md#widge
 
 ## Read-only shape preview
 
-**Status:** Agreed and implemented for Envelope, LFO, Ladder, and Phase Warp. This is the parameter-driven display slice of the Curve widget. It does not edit curve data.
+**Status:** Agreed and Implemented for Envelope, LFO, Dynamics, and Phase Warp, with the live shape ([#282](https://github.com/brylie/LoomDSP/issues/282)). Ladder's response is its [face](#face). This is the parameter-driven display slice of the Curve widget. It does not edit curve data.
 
 - A module can declare a pure sampler on a display widget. The sampler takes its current parameter values and a horizontal position from 0 to 1, and returns a vertical position from 0 to 1. The app samples it on the control thread when panel values change. The canvas draws those values from its separate control buffer. No drawing or allocation runs on the audio thread.
 - The preview is 5 grid units high and sits above the related controls. It uses the width declared by the panel. Modules without a useful result have no preview and no reserved gap. Its bounded surface and caption mark it as a display; orange remains the editable-value colour. No family has a colour, so the line takes the signal colour of the output it describes, as a face's curve does, so Envelope's and LFO's contours are the Modulation colour (designer, 2026-11-29; the visual system's [open point 11](visual-system.md#open-points), settled; Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944), 2026-11-30). A preview bound to no output draws its line in the dim text, `surfaces.text_dim` (navigator, 2026-11-30). It has no handles or editing pointer, and a drag on it moves the tile.
-- Envelope puts the shape first, with the live Level light beside it at the end of its row, then a row with the Mode segmented control, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. The Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape 12 units wide to leave it room. The Mode row holds Mode alone, and no light sits just above a knob (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). *Why:* above the Curve knob, the light and the knob read as one control.
+- Envelope puts the shape first, with the live Level light beside it at the end of its row, then a row with the Mode list, then the five parameter knobs ([Panel layout](panels.md#panel-layout)). In AD mode, Sustain and Release are hidden and the other knobs close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). The shape shows one cycle. Timed stages use their durations with a minimum schematic width of 12 percent of the timed total or 30 ms, whichever is longer, so a short attack remains visible. Its hold segment is one fifth of the timed duration. AD omits hold and release. The view shows the selected bend but cannot predict the gate's release time. The Level light sits beside what it reports, as [panels](panels.md#panel-layout), rule 4, asks: at the right end of the shape's row, beside the contour whose level it shows, with the shape 12 units wide to leave it room. The Mode row holds Mode alone, and no light sits just above a knob (Implemented with [#948](https://github.com/brylie/LoomDSP/issues/948), 2026-11-30; [#495](https://github.com/brylie/LoomDSP/issues/495), Part 3). *Why:* above the Curve knob, the light and the knob read as one control.
 - Phase Warp shows where each place in the cycle goes, from its shape and amount. Two readouts beside it give two of its points as text.
 - LFO shows one cycle of the selected shape. Rate and sync change playback, not the shape of that cycle.
-- Ladder shows its small-signal low-pass response from 20 Hz to 20 kHz (**with M2.5**, [#946](https://github.com/brylie/LoomDSP/issues/946): drawn by its response curve [face](#face) instead, which keeps this model; the preview goes) on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The preview is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
-- By rule 9's steps, the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step. No separate timer runs for these static shapes.
+- Ladder has no preview. Its response curve [face](#face) draws its small-signal low-pass response from 20 Hz to 20 kHz on a logarithmic horizontal axis and -60 to +12 dB vertically. The model uses the selected number of one-pole stages and its feedback gain, including the bass reduction at high resonance. Drive and nonlinear saturation are omitted because they depend on the input signal. The curve is not a measurement of the live audio. See [How a ladder filter sings](../learn/ladder-filter.md).
+- By rule 9's steps, the shape shows with its caption at the Full and Reduced steps and is not drawn at the header-and-jacks step. No separate timer runs for a preview.
+- **The live shape.** The solid line shows the shape at the knobs' values. While an assignment that is on moves one of the module's parameters, a thin dashed line over it shows the shape at the values the module plays now, in the assignment colour (`roles.assignment`, `canvas.controls.live_shape_line`, 1.5, and `canvas.controls.live_shape_dash`, 4 on, 3 off). *Why dashed:* the two lines are equally wide, and differ without colour (NFR-UX-03). Why there are two lines: [Two lines in one picture](../learn/modulation-without-cables.md#two-lines-in-one-picture).
+  - **Its values.** It takes each modulated parameter's live value ([modulation.md, Live value](modulation.md#live-value)), mapped back to the parameter's own unit, and rounded for a whole number or a choice. So a modulated Mode draws the shape of the mode that plays. A parameter with no live value counts at its knob's value. A parameter with no control on the tile counts too.
+  - **No dashed line** while every assignment is off, before the engine has run, when no moved parameter has a live value, or when the line would be nowhere more than a tenth of a pixel from the solid one at 100% zoom. So LFO's Rate, which does not change the shape of a cycle, draws none, and neither does Sustain in AD mode. *Why a tenth:* the two lines are equally wide, so at any distance the dashed one's edge is outside the solid one's. A tenth of a pixel of it is too little to see. A larger limit would hide a difference that shows, and the line would blink as a value moved past it.
+  - **When it moves.** With the live dots: once per drawn frame while the tile is on screen at a step where its controls draw. It is sampled on the control thread, and goes into the control buffer, so it rebuilds no tile, port, or cable. With reduced motion on it moves every 250 ms, also when something else refreshes the panel ([module faces, Reduced motion](module-faces.md#reduced-motion)). The values are held, not the line. So the line follows at once the knob of a parameter that nothing moves. A moved parameter's own knob shows in its dot and in the line with the next step.
+  - **A module in a slot** shows it on the slot's tile too.
+  - **A screen reader** hears nothing more from the preview: each knob already says that it is modulated.
 - Knobs remain the default control for a single ranged parameter on built-in module tiles. A fader needs a specific task, such as comparing mixer levels or a user-arranged performance panel. The [fader](#fader) section does not change that default.
 
 The [larger view](#larger-view), stored-curve editing ([Curve](#curve)), and [faders](#fader) are agreed in their own sections. Handles bound to parameters are deferred ([Open points](#open-points)).
@@ -60,14 +66,14 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Level history | An output | Yes | M2 |
 | | Spectrum | An output | Yes | M2 |
 | Shapes and data | Curve | Curve data, or a shape the module computes from its parameters | Read-only shape preview only | M3 |
-| Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | No | M2.5 |
 | | Step grid | Pattern data. Drawn as rows, a ring, or keys | No | M3 |
 | | Waveform | Buffer data, with markers bound to parameters. Whole, or as the frames of a wavetable | No | M3 |
+| Faces | Face | Parameters through its handles, display values, and the module's own pure functions ([Face](#face)) | Yes | M2.5 |
 | Static | Label | Text written in the panel | On a sub-patch's panel | M3 |
 
 [FR-PANEL-02](../product/requirements.md) lists this set, with these names, since ADR-0024 was accepted. Earlier names: "slider" is now the **fader**, "selector" the **select list**, and "graph" the **curve**. Each widget is still built only once its section here is Agreed.
 
-*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons are the exception: no catalogue entry with a settled list of choices uses them, and they stay because a [default panel](panels.md#default-panels) picks them for five named choices, where a segmented control would be too wide and a select list would hide the names. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
+*Why these and no more:* every widget above is used by at least three catalogue entries (see [Which modules use which widget](#which-modules-use-which-widget)), or by one entry that cannot work without it. Radio buttons and the segmented control are the exceptions: a saved panel can name them, and no catalogue entry uses them. A widget that only one module wants is a sign that the module needs a different control, not a new widget.
 
 ## Bindings
 
@@ -93,12 +99,12 @@ Structured data that a module keeps beyond its parameters comes in three shared 
 |---|---|---|---|
 | Curve | Up to 64 points with a bend per segment, and optional named markers | Curve | Segment envelope, curve reader, drawn transfer curve, drawn LFO shape |
 | Pattern | Up to 8 lanes of up to 64 steps. Each lane holds gates or values. A slot can also give each step attributes: chance (0 to 1), repeat (1 to 4), and accent (on or off). A chord lane is reserved for M3 ([module data](module-data.md#room-for-notes-and-chords)). | Step grid | Multi-lane sequencer, parameter sequencer, matrix, a set of pitch classes (a scale) |
-| Buffer | Audio frames, mono or stereo, up to a maximum length the module declares. Up to 64 slice points. A module can set a frame length, so the buffer holds a table of frames. | Waveform | Buffer, buffer reader, slice map, grain engine, audio cycle |
+| Buffer | Audio frames, mono or stereo, up to a maximum length the module declares. Up to 64 slice points. A module can set a frame length, so the buffer holds a table of frames. It is loaded from a file in the inspector ([module data](module-data.md#loading-audio-into-a-slot)). | Waveform | Buffer, buffer reader, slice map, grain engine, audio cycle |
 | Notes (reserved, M3) | A clip of notes with a pitch, start, length, velocity, and chance. Not a kind yet: the patch format leaves room for it ([module data](module-data.md#room-for-notes-and-chords)), and its editor gets its own specification with the note cycle. | Note editor (not in the baseline, see below) | Note cycle, piano roll |
 
 - A module declares its data slots by name and kind, as it declares parameters. A widget binds to a slot by name. The registry refuses a curve widget on a pattern slot.
-- The limits above are fixed capacities. *Why:* new data is built on the control thread and swapped into the engine whole (ADR-0001), so the audio thread never allocates. A fixed capacity also keeps every editor's layout predictable. The numbers are leanings, to settle with [#50](https://github.com/brylie/LoomDSP/issues/50).
-- **A buffer's length is not one number for every module.** A one-shot sample and a 10-minute recording need very different sizes, so the module declares its maximum, such as a length in seconds. The control thread allocates the buffer at that size when the module is created or the maximum changes, never on the audio thread. A module that records into a buffer writes into that space and stops at its end. Slice points are part of the buffer data, so a slice map's slices travel with its audio when the buffer is copied.
+- The limits above are fixed capacities. *Why:* new data is built on the control thread and swapped into the engine whole (ADR-0001), so the audio thread never allocates. A fixed capacity also keeps every editor's layout predictable. A buffer's frame table (256 frames) and length are built. The numbers for curves and patterns are leanings, to settle with [#50](https://github.com/brylie/LoomDSP/issues/50).
+- **A buffer's length is not one number for every module.** A one-shot sample and a 10-minute recording need very different sizes, so the module declares its maximum, such as a length in seconds. A buffer that is only loaded takes the memory of what it holds (ADR-0060). One that a module records into is allocated at the maximum, on the control thread; the module writes into that space and stops at its end. Slice points are part of the buffer data, so a slice map's slices travel with its audio when the buffer is copied.
 - **A wavetable is a buffer in frames.** A module that reads wavetables sets a frame length, such as 2048 samples. The buffer then holds whole frames only, up to 256 of them. *Why not a fourth data kind:* a wavetable is audio. It loads, stores, and copies like any buffer. Only the way it is read differs, and that belongs to the module.
 - *Why shared kinds:* the catalogue already says the segment envelope and the curve reader "use the shared curve data". If each module kept its own curve format, each would need its own editor, and users would learn a new gesture set per module. One kind also lets a user copy a curve from an envelope and paste it into a shaper.
 
@@ -208,11 +214,11 @@ Toggle, segmented control, radio buttons, and select list are Implemented. All f
 
 ### Choice names
 
-A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a segmented control switched for a select list must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
+A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", "24 dB" for a filter slope. Segmented controls, radio buttons, and select lists show these names. A parameter without names shows its number and unit, such as "4 voices". Choice names live in the `ParamSpec`, so the inspector shows them too ([#160](https://github.com/brylie/LoomDSP/issues/160)). `WidgetKind::Radio` carries no labels of its own: the radio widget reads them from the parameter. *Why:* two places for the same names can disagree, and a panel that switches one choice widget for another must show the same words. This is the "stepped" mapping of FR-PANEL-04 ([#99](https://github.com/brylie/LoomDSP/issues/99)).
 
 ### Select list
 
-**Status:** Implemented. It is for choice lists too long or too wordy for a [segmented control](#segmented-control), such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
+**Status:** Implemented. It is the default for a named choice that is not off and on, such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one, or at the left end of the row of controls it changes. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
 
 The current choice is shown as text. Clicking it shows the other choices in a list.
 
@@ -225,10 +231,14 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 - **Drag on the closed box:** moves the tile, as on toggles and radio buttons (rule 1). *Why not step through the choices:* a select list is a choice control, and choice controls do not change on a drag. A performer sweeps through choices with a MIDI controller or the arrow keys instead.
 - **Double-click:** resets to the default.
 - **Modulation:** a dot, as on radio buttons. The box shows the base choice.
-- **Keyboard:** focused, Up and Down step the choice at once, as with every whole-number control. Space or Enter opens the list. This differs on purpose from toggles and radio buttons, where Space or Enter picks the next option. *Why:* a select list is used when there are many choices, so stepping one at a time with Space is slow, and Up and Down already step. In the list, Up and Down move the highlight, Enter picks, and Escape closes without a change.
+- **Keyboard:** focused, Down and Right step to the next choice at once, and Up and Left to the one before, stopping at the ends: a performer changes a choice with one key. Space or Enter opens the list, unlike toggles. The closed list steps in the order the open list shows, whether the choices are names or numbers. *Why not Up for the next, as on a knob or a number:* a list is read from top to bottom, and the open list moves down with Down. In the list, Up and Down move the highlight, Enter or Space picks, and Escape closes without a change. In the list, Home, End, Page Up, Page Down, and Alt with Up work as in the inspector's list, and Tab picks the highlighted choice, closes the list, and moves on, or back with Shift. The focus stays on the control while the list is open and after it closes. A closed list keeps the canvas's own keys: Home frames the patch, and on a growable tile Alt with an arrow resizes the tile and opens no list. *Why these differ from the [WAI-ARIA select-only combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/):* on a closed list the pattern gives those keys, and Up and Down, to opening it; here they already have a canvas meaning, and Space and Enter open it.
+- **Screen reader:** a combo box that opens and closes its list, with the options inside ([ui-layer](ui-layer.md), section 7, rule 15). An inert list opens for nobody, and its description says why.
+- **MIDI learn mode:** a press, Space or Enter, or a screen reader's Expand on the control arms it and opens no list.
 - **MIDI learn:** a controller sweeps through the choices, as on radio buttons.
 - **Reduced step:** drawn in full, with its text (rule 9).
-- **Size (starting size):** 6 × 2. The caption is above or below the box, as for a knob.
+- **Size:** 6 × 2, or wider where the panel says so. The caption is above the box. The box is tall enough for its text: no letter touches the box's edge, letters that reach below the line included, at 100% and at 200% (test). The focus ring stays inside the control's cell, over the outer part of the box's edge, and covers no letter (test). *Why inside:* a ring with its 2 px gap would need a taller cell, and on an element that touches its neighbours the ring goes inside the bounds ([ui-layer](ui-layer.md), section 6, rule 15).
+
+Wheel scrolling keeps the highlighted row visible. When it would leave the list's visible rows, the highlight moves to the nearest visible row, so Enter always picks a visible option.
 
 ### Segmented control
 
@@ -236,7 +246,7 @@ The current choice is shown as text. Clicking it shows the other choices in a li
 
 A row of joined buttons, one per choice name. The chosen one is filled in the value colour; the others are outlined. All choices are visible, and one click picks any of them.
 
-- **Binds to:** a whole-number parameter with 2 to 5 choice names. The registry refuses one without names, or with more than 5. Five needs a wider row, as Voice merge uses; the usual compact panel uses at most four.
+- **Binds to:** a whole-number parameter with 2 to 5 choice names. The registry refuses one without names, or with more than 5. Five needs a wider row; the usual compact panel uses at most four.
 - **Size:** `width` × 2 grid units, declared on the widget, as for a shape preview. The caption sits in the top row and the segments in the bottom row. Segments share the width equally. The author picks a width that fits the longest name; the cut-label test catches one that does not.
 - **Click:** on a segment picks it: one undo step. **Drag:** moves the tile, as on radio buttons (rule 1). **Double-click:** resets to the default.
 - **Keyboard:** focused, Space or Enter picks the next choice, wrapping round; Up and Right step up, Down and Left step down, as with every whole-number control.
@@ -245,17 +255,13 @@ A row of joined buttons, one per choice name. The chosen one is filled in the va
 - **Reduced step:** drawn in full, with its text (rule 9).
 - *Why a new widget, not radio buttons in a row:* a segment is a button the size of its name, which is easier to hit than a small dot, and the filled segment reads as the current choice from across a room.
 
-Wheel scrolling keeps the highlighted row visible. When it would leave the list's visible rows, move the highlight to the nearest visible row, so Enter always picks a visible option.
-
-### Radio buttons or a select list?
+### Which choice widget?
 
 They bind to the same parameter, so the author or the panel editor can switch one for the other. A [default panel](panels.md#default-panels) applies these rules when the module gives no hint.
 
-- **Segmented control** for 2 to 4 short names ([Panel layout](panels.md#panel-layout), principle 6). *Why:* every choice is visible and one click picks it, in one row.
-- **Radio buttons** for 5 names that must all be visible, when the panel has the height. *Why:* all choices are visible at once, and one click picks any of them. On stage, seeing the options matters.
-- **Select list** when there are more choices, when the names are long, or when the panel is small. Unison voices from 1 to 16, a function choice, a scale, or a musical division such as 1/16 or 2 bars are select lists.
-- **Envelope Mode** uses a segmented control under its result shape, so both modes are visible ([Panel layout](panels.md#panel-layout), principle 2).
-- **Toggle** for exactly two states that read as off and on. Two named states that are not off and on, such as "Linear" and "Equal power", use a segmented control.
+- **Select list** for every named choice that is not off and on, up to 128 names. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
+- **Toggle** for exactly two states that read as off and on. Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
+- **Segmented control** and **radio buttons** are widgets a saved panel can name, and **Show as** offers them on a sub-patch's panel. No built-in module uses them.
 
 ## Action
 
@@ -349,7 +355,7 @@ One signal against another: the first moves the trace left and right, the second
 | Inputs | `x`, `y` (default 0). Each runs per channel |
 | Outputs | `x_out`, `y_out`, each passing its input through bit for bit |
 | Parameters | `range`: a choice, 0 to 2 for ±0.1, ±1, ±10 (default 1). `time`: 0.001 to 0.1 s, logarithmic, default 0.02. `rotate`: toggle, default 0 |
-| Panel | 6 × 11: the XY scope widget on top, then a segmented control for `range`, then a knob for `time` and a toggle for `rotate` |
+| Panel | 6 × 11: the XY scope widget on top, then a select list for `range`, then a knob for `time` and a toggle for `rotate` |
 
 - The app probes the pair `(x_out, y_out)` with a [paired probe](telemetry.md#paired-probes). An unconnected input reads 0 and draws a dot or a line along an axis.
 - **`time`** is how much history the trace shows. The trace draws at most 2048 points. When `time` holds more frames than that, the app keeps every Nth pair, with `N` the frame count divided by 2048, rounded up (at 48 kHz, 0.1 s is 4800 frames, so `N` is 3). *Why:* the knob then changes the length of the trace over its whole range, and the point count never exceeds 2048. Older points fade, so the newest part is brightest.
@@ -442,12 +448,11 @@ One widget draws and edits every curve: envelope shapes, transfer curves, drawn 
 *Why double-click on empty space does not open the larger view, as on a display:* empty space in a curve is part of an editor, not a display. Its first click has already added a point. The curve's larger view opens from its corner mark ([Larger view](#larger-view)).
 
 - **Live position:** a module that reads the curve publishes where it reads, as a display value from 0 to 1. The curve draws a thin vertical line there and a dot where it meets the curve. The line moves with rule 7.
-- **Modulation:** not shown on the data (rule 3). For a shape from parameters, the shape follows the base values. While any of those parameters is modulated, the shape at the live modulated values is drawn as well, as a thin line in the modulation colour, dashed (rule 8). It reads the live value table ([modulation.md, Live value](modulation.md#live-value)) and is sampled on the control thread when the live values change, with rule 7. *Why:* the player sees what the module plays now, and needs no new engine data.
+- **Modulation:** not shown on the data (rule 3). For a shape from parameters, the shape follows the base values. While any of those parameters is modulated, the shape at the live modulated values is drawn as well, as a thin line in the assignment colour, dashed (rule 8), as [Read-only shape preview](#read-only-shape-preview) says. It reads the live value table ([modulation.md, Live value](modulation.md#live-value)) and is sampled on the control thread as that section says, with rule 7. *Why:* the player sees what the module plays now, and needs no new engine data.
 - **Snap:** holding Ctrl (Cmd) while dragging a point snaps its `x` and `y` to a grid. The module declares the grid: 16 divisions by default; a curve that runs over bars snaps `x` to the bar's beats times 4, so it follows the time signature. Releasing the key drags freely again. The grid is drawn faintly only while the key is held.
 - **Keyboard (rule 4):** Enter goes inside and selects the first point. Left and Right move between points and segments. Space or Enter grabs; then arrows move a point, or Up and Down change a segment's bend; Enter or Escape lets go. The plus key adds a point in the middle of the selected segment. Delete removes the selected point.
 - **Screen reader:** each point reads as "point 3 of 7, time 0.25, level 0.8" in the module's units.
 - **Undo:** one step per gesture or key press.
-- **Reduced step:** the curve line only. No points or flags.
 - **Size (starting size):** at least 9 × 6. Editing small curves on a tile is cramped, so the curve also opens in a [larger view](#larger-view).
 
 ### Step grid
@@ -464,7 +469,6 @@ Rows of steps. Each row (lane) holds gates or values. A column shows the playing
   - Double-click a cell resets it to the lane's default.
 - **Keyboard (rule 4):** Enter goes inside. Arrows move between cells. Space flips a gate cell. On a value cell, Space or Enter grabs it, Up and Down change it, and Enter or Escape lets go.
 - **Modulation:** cells are data and are not modulated (rule 3).
-- **Reduced step:** cells as filled or empty shapes, the playing column outlined.
 - **Size (starting size):** one grid unit per step, two per lane, plus a row for the step marker. Lanes longer than the tile scroll sideways, or show in the [larger view](#larger-view).
 - **Layouts.** The panel picks one. Gestures, keyboard, screen reader text, and data are the same in every layout. *Why:* ADR-0024 gives each data kind one editor. A layout changes where the cells are drawn, not how they work.
   - **Rows** (the default): as above.
@@ -487,7 +491,6 @@ A buffer drawn as its outline, with markers for where a module reads.
 - **Pointer:** dragging a marker sets its parameter, relative. Shift for fine. Double-click a marker resets its parameter. The outline itself is a display (rule 1): pressing it selects or moves the tile, and double-clicking it opens the larger view.
 - **Modulation:** each marker shows its reachable range as a band along the time axis, and its live position as a thin line (rule 3).
 - **Keyboard (rule 4):** markers are the parts. Arrows move between them; grab and move as on a curve.
-- **Reduced step:** the outline only.
 - **Size (starting size):** at least 9 × 4, resizable.
 
 ## Faces
@@ -520,9 +523,9 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 |---|---|
 | Fader | MT-MIX-01 levels, MT-MIX-02, MT-UI-02, MT-EQ-01 band gains, MT-ARR-06, MT-SRC-03 group levels |
 | Number | MT-IO-03 voices, MT-VOICE-04 voices and unison, MT-VOICE-02 first voice, MT-CLOCK-01 tempo, MT-CLOCK-03 division, MT-PHASE-02 ratio, MT-PHASE-06, MT-GATE-02 hits, steps, and rotation, MT-LOGIC-04 count, MT-LOGIC-05 steps, MT-PITCH-01 offsets, MT-IO-04 controller number, MT-ARR-01 and MT-ARR-02 length in bars, TR-07 seed |
-| Segmented control | MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes |
-| Radio buttons | MT-LOGIC-01 mode, until its list of choices is settled (two are built, and they are a segmented control). No other entry |
-| Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-02 operation (until its list of choices is settled: three are built, and they are a segmented control), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space (until its list of choices is settled), MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality, MT-LOGIC-04 first trigger, MT-GATE-01 length mode, delay mode, and retrigger, MT-PHASE-05 shape |
+| Segmented control | None |
+| Radio buttons | None |
+| Select list | MT-SRC-08 unison voices, MT-LEVEL-01 unit, MT-MATH-02 function, MT-MATH-03 conversion, MT-LOGIC-01 mode (until its list of choices is settled: two are built), MT-LOGIC-02 operation (until its list of choices is settled: three are built), MT-SHAPE-01 curve, MT-DYN-01 mode, MT-FX-01 space (until its list of choices is settled), MT-SEQ-04 algorithm, MT-PITCH-02 and MT-PITCH-03 scale, MT-IO-03 mode, MT-VOICE-04 mode, MT-VOICE-01 merge mode, MT-VOICE-03 spread mode, MT-FILTER-04 slope, MT-DELAY-04 time change, MT-SRC-02 colour, TR-02 timebase, TR-03 retrigger, MT-MIX-02 law, MT-LEVEL-02 response, MT-PHASE-08 wrap or fold, MT-ROUTE-02 how to choose, MT-ENV-01 mode, MT-GATE-02 source, MT-RAND-01 mode and shape, MT-DYN-01 detect, MT-EQ-01 slopes, TR-01 basic shape, TR-02 musical division, TR-05 character, TR-06 quality, MT-LOGIC-04 first trigger, MT-GATE-01 length mode, delay mode, and retrigger, MT-PHASE-05 shape |
 | Toggle | MT-MIX-01 mute, MT-ENV-01 loop, MT-DELAY-04 ping-pong, MT-SRC-01 sync |
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
@@ -586,7 +589,8 @@ Widget-specific checks:
 | Readout, meter on a display value | Text uses the display value's unit; the meter follows the display value at rule 7's rate. |
 | Level history | A tone that stops shows RMS falling to the floor over the window; a silent input sends the UI nothing; a steady tone stops sending once settled. |
 | Spectrum | A 1 kHz sine peaks in the column holding 1 kHz, within one bin; hold keeps the peak for 2 s; a silent input sends the UI nothing; a steady tone stops sending once settled; one sample that is not finite does not spoil the line. |
-| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint; the live modulated shape appears only while modulated, and with reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion)). |
+| Read-only shape preview | [x] The live modulated shape appears only while modulated (`the_live_shape_is_the_sampler_at_the_played_values`, `a_live_position_maps_back_and_rounds`, `no_line_without_a_live_value`, `a_parameter_the_shape_does_not_use_draws_no_line`, `a_parameter_with_no_cell_keeps_its_knobs_value`, `a_hidden_parameter_draws_no_line`, `a_modulated_mode_draws_the_shape_of_the_played_mode`), dashed (`a_live_shape_is_a_thin_dashed_line_over_the_solid_one`), and not where it would be too close to see (`a_line_too_close_to_see_is_not_drawn`). [x] Dynamics draws it in every mode (`dynamics_draws_its_live_curve_in_every_mode`), and a module in a slot on its slot's tile (`a_part_in_a_slot_shows_its_live_shape_on_the_slots_tile`). [x] A frame samples only what shows, and a still value redraws nothing (`a_preview_out_of_scope_is_not_sampled`, `a_frame_moves_only_the_live_shape`). [x] With reduced motion on it moves only at 250 ms boundaries, showing the shape there ([module faces, Reduced motion](module-faces.md#reduced-motion); `with_reduced_motion_a_live_shape_steps_every_250_ms`, `with_reduced_motion_a_held_line_follows_the_knobs`). |
+| Curve | Click adds, double-click removes, segment drag bends, Ctrl-drag snaps; wrap and odd symmetry hold their constraint. |
 | Step grid | Rows, ring, and keys layouts give the same cell for the same key presses; ring and keys are refused on value lanes; Alt-drag draws values. |
 | Waveform | The outline is built once per buffer change; markers set their parameters; frames draw the strip and the current frame. |
 | Larger view | Opens from the corner mark, Ctrl+Enter, and (waveform) double-click; edits in it show on the tile at once; Escape closes it. |
@@ -605,7 +609,7 @@ Settled with the maintainer on 2026-11-01 ([#278](https://github.com/brylie/Loom
 - **Larger view:** a corner mark opens an overlay editor ([Larger view](#larger-view)).
 - **Typing a value:** on every one-number widget ([Typing a value](#typing-a-value)).
 - **Snap on a curve:** hold Ctrl (Cmd); the module sets the grid, which follows the bar for curves over bars ([Curve](#curve)).
-- **Live shape under modulation:** drawn as a dashed line ([Curve](#curve)).
+- **Live shape under modulation:** drawn as a dashed line ([Read-only shape preview](#read-only-shape-preview), [Curve](#curve)).
 - **Select list type-ahead:** yes, in every open list, so a short list behaves like a long one ([Select list](#select-list)). Corrected on 2026-11-03 from "for lists that scroll".
 - **Keys layout:** cell names are display texts the module publishes; the root is a bar under the key ([Step grid](#step-grid)).
 - **Widget sizes:** the listed sizes are starting sizes, tuned with [#120](https://github.com/brylie/LoomDSP/issues/120).

@@ -66,6 +66,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

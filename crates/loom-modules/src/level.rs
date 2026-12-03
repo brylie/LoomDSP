@@ -81,13 +81,10 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
             exponential: false,
         })
     }),
-    // A knob is 3 by 3 and a two-way radio is 3 by 3, so the tile is 3 by 6.
-    panel: Panel::new(
-        9,
-        5,
-        &[Widget::segmented(0, 0, 9, "response"), Widget::knob(3, 2, "gain")],
-    ),
+    // The list at the left end of the row of the knob it changes.
+    panel: Panel::new(9, 3, &[Widget::select(0, 0, "response"), Widget::knob(6, 0, "gain")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -204,6 +201,7 @@ pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -334,6 +332,7 @@ pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -492,6 +491,7 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -617,6 +617,7 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(6, 3, &[Widget::knob(0, 0, "rise"), Widget::knob(3, 0, "fall")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

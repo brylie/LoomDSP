@@ -69,6 +69,7 @@ Inside it, one `scan.lock` file that instances lock briefly at start (see How th
 |---|---|
 | `lock` | Empty. The session holds an exclusive OS file lock on it for its whole run, through `std::fs::File::try_lock` (Rust 1.89 and later; the workspace needs 1.100). |
 | `patch.ron` | The recovery copy. An ordinary patch file: Open can load it by hand. Present only while there are unsaved changes. |
+| `patch.audio` | The copy's audio files, if it has any. See [Audio in the recovery copy](#audio-in-the-recovery-copy). |
 | `info.ron` | Facts about the copy (below). |
 
 `info.ron`:
@@ -80,6 +81,8 @@ Inside it, one `scan.lock` file that instances lock briefly at start (see How th
     file_modified: Some("2026-10-20T14:02:11Z"),
     file_size: Some(4812),
     written: "2026-10-20T14:31:47Z",
+    complete: true,
+    only_copy: false,
 )
 ```
 
@@ -89,8 +92,21 @@ Inside it, one `scan.lock` file that instances lock briefly at start (see How th
 | `file_modified` | The modification time of the current file when the session last opened or saved it. `None` when there is no current file. |
 | `file_size` | The size in bytes of the current file at that moment. `None` when there is no current file. |
 | `written` | When the copy was written. |
+| `complete` | Whether the copy has all of the patch's audio. |
+| `only_copy` | Whether a Save of the restored patch could not bring along audio that is in this folder. |
 
 *Why one folder per session, not one per patch or one for all:* one window holds one patch, so a session and its patch are the same thing. A folder per session lets two app instances run side by side without overwriting each other's copy, and a patch never saved has no file name to key on. *Why a plain patch file:* if the app itself cannot start, a user can still find `patch.ron` and open it.
+
+#### Audio in the recovery copy
+
+The copy has its own audio, in `patch.audio`, with the names and the order of a [saved patch](module-data.md#buffer-data). All of the patch's saved audio is there, and each buffer is written once: a save deletes the copy and leaves its audio, so the next edit need not write it again. *Why not point at the player's files:* they can be moved, changed, or never have been saved.
+
+- **A copy does without what it cannot have.** When the disk has no room for audio, the patch is still written, and a message says so once: `Autosave could not write all of the audio. Save to keep it.` When the copy already has the same audio in a file for another place in the patch, it names that file, and nothing is missing. Audio that is not in the copy keeps a name: that of the file beside the song that holds it, or `patch.audio/a-<where>-<slot>.0.wav`, which no file has. It gets the second one also when the song is itself named `patch.ron` and the copy has a file of that name, with other audio. So a restore says `Missing audio`, and the next save keeps the name. The copy's unused audio is deleted all the same. *Why:* that may be the room the new audio needs.
+- **Only a whole copy may clean up the song's folder.** After a restore, a save to the song's own file deletes audio files the patch no longer uses only when the copy recorded that it is complete, and every file it names is whole audio. *Why:* what the copy lacks may be in the song's folder and nowhere else.
+- **A file that could not be read as audio** is copied as it is, with the limits of a save. When it cannot be copied: `Autosave could not copy Song.audio/a-6-table.1.wav: <reason>.` What a Save said at the same moment stays in front.
+- **Deleting a copy** deletes `info.ron`, then `patch.ron`, so a patch never names audio that is gone. The audio goes after them on New, Open, Discard, and at a clean exit, and unused audio goes after each write. Only files with names this app makes go, and then the folder if it is empty. The session folder is deleted in the same way: only the names in the table above. *Why:* a player may have put something there.
+- **A copied file stays the copy of its audio.** When audio of a restored copy, which the new copy has byte for byte, is loaded later, no second file is written. *Why:* after a restore the copy is written before the audio is loaded, and a second write could fail.
+- **The comparison with the last copy keeps no audio in memory.**
 
 A command-line flag `--recovery-dir <folder>` uses another folder instead. *Why:* tests must not read or change the real folder, as with `--preferences`.
 
@@ -186,16 +202,16 @@ If `file` no longer exists, the question adds: `"drone.ron" no longer exists.` R
 - Positions come from the copy, as for Open. Selection, pan, and zoom are reset.
 - Restore builds a new engine and controller, as Open does ([files.md](files.md#open-replaces-the-patch)). If the copy does not load (it does not read, or it reads but names a module or parameter the app does not know), the app shows `Could not restore the unsaved changes: <the patch error>. The copy is kept at <path to patch.ron>.` in the window, as a failed Open shows its error, and in the status line, keeps the orphan folder, and stays empty. *Why in the window:* the window is open by the time the answer comes, so a second native box is not needed.
 
-**The orphan is deleted only after the new session has its own copy.** Right after a successful restore, the app writes the new session's recovery copy at once (no 2 second wait), and deletes the orphan folder when that write succeeds. *Why:* if the app crashes again during the restore, the work must still be somewhere.
+**The orphan is deleted only after the new session has its own copy.** Right after a successful restore, the app writes the new session's recovery copy at once (no 2 second wait), and deletes the orphan folder when that write succeeds, with all of the audio. *Why:* if the app crashes again during the restore, the work must still be somewhere. The orphan is also kept while the open patch or its undo history still names an audio file in it, and when a Save could not copy such a file. New and Open leave such a folder as it is, for the next start to offer: a later Save is of another patch, and says nothing about it. At a clean exit it is deleted if the new session had such a copy and no Save left a file behind. When a Save did, the next offer ends with `It has audio that could not be saved anywhere else. Discard deletes that audio.`
 
 ### Writing without stalling the UI
 
 1. On the UI thread, the app builds the patch data with `Patch::from_graph` and the module positions, as Save does. This is a copy of plain data and is fast.
 2. It sends that data to a **recovery writer thread**: one plain `std::thread` that the app starts with the session and stops at exit. The channel holds one pending copy. A newer copy replaces an older one that the writer has not started.
-3. The writer turns the patch into RON text and writes `patch.ron` through `patch_file::save` (a temporary file and a rename, so a crash during the write leaves the old copy whole), then `info.ron` the same way.
+3. The writer turns the patch into RON text and writes `patch.ron` through `patch_file::save_recovery` (a temporary file and a rename, so a crash during the write leaves the old copy whole), then `info.ron` the same way.
 4. The writer sends the result back to the UI thread, which reads it at its next check.
 
-**`patch.ron` and `info.ron` always belong to the same patch.** The writer deletes them together whenever the copy is deleted (a save, New, Open, Don't Save), `info.ron` first, then `patch.ron`. Their content only changes together at those moments: between them, a new write changes `patch.ron` and only the `written` time in `info.ron`. A write whose `info.ron` would name another file than the one on disk (a delete it replaced in the writer's queue never ran) deletes the old pair first. So after a crash the folder holds a matching pair, `patch.ron` alone, or `info.ron` alone. `patch.ron` without `info.ron`, or with an `info.ron` that does not parse, is offered as a patch never saved, with no current file and the time of `patch.ron` itself. `info.ron` without `patch.ron` is an orphan with no copy, and is deleted. *Why:* a crash between the two writes must never pair a new patch with an old file path, because Save would then overwrite the wrong file.
+**`patch.ron` and `info.ron` always belong to the same patch.** The writer deletes them together whenever the copy is deleted (a save, New, Open, Don't Save), `info.ron` first, then `patch.ron`. Their content only changes together at those moments: between them, a new write changes `patch.ron` and only `written` and `complete` in `info.ron`. A write whose `info.ron` would name another file than the one on disk (a delete it replaced in the writer's queue never ran) deletes the old pair first. So after a crash the folder holds a matching pair, `patch.ron` alone, or `info.ron` alone. `patch.ron` without `info.ron`, or with an `info.ron` that does not parse, is offered as a patch never saved, with no current file and the time of `patch.ron` itself. `info.ron` without `patch.ron` is an orphan with no copy, and is deleted. *Why:* a crash between the two writes must never pair a new patch with an old file path, because Save would then overwrite the wrong file.
 
 *Why a thread of its own:* file writes can block for a long time on a slow or network disk, and the UI thread must keep drawing. The audio thread is never involved (hard rule 1). *Why latest wins:* only the newest copy matters. A queue of old copies would only delay it.
 
@@ -218,7 +234,7 @@ If the recovery folder cannot be created or locked at start, or the system refus
 On window close or quit, after any "Save changes?" question ([files.md](files.md#asking-before-losing-work)):
 
 1. the writer thread drops any job it has not started and finishes the one in progress, if any;
-2. it deletes `info.ron`, then `patch.ron`;
+2. it deletes `info.ron`, then `patch.ron`, then the copy's audio;
 3. it closes the `lock` file, which releases the lock, and deletes the session folder.
 
 The app waits up to 2 seconds for all three steps. If they are not done by then, it exits anyway. The session folder stays behind as an orphan. At the next start it is deleted without a question if it holds no `patch.ron`, and offered as usual if it does.
@@ -227,7 +243,7 @@ The app waits up to 2 seconds for all three steps. If they are not done by then,
 
 **Don't Save** counts as a clean exit: the user chose to drop the changes, so the copy goes with them. **Cancel** keeps the app open and changes nothing. If deleting the folder fails, the next start finds an orphan; if it holds a `patch.ron`, the user is asked about it. *Why:* a leftover question is better than lost work.
 
-On New or Open, after the question about unsaved changes, the session's copy (`info.ron`, then `patch.ron`) is deleted, because the new patch starts with no unsaved changes. The session folder and lock stay. *Why:* the session goes on; only its patch changed.
+On New or Open, after the question about unsaved changes, the session's copy (`info.ron`, then `patch.ron`, then its audio) is deleted, because the new patch starts with no unsaved changes. The session folder and lock stay. *Why:* the session goes on; only its patch changed.
 
 ## Rules
 
@@ -288,7 +304,7 @@ Known gaps, accepted to keep the first version simple. Each can be revisited if 
 1. **Up to about 10 seconds of work can be lost.** That is the longest wait between autosaves while changes keep coming.
 2. **Power loss or an OS crash can lose the last copy.** The writer does not force the copy to disk (`fsync`) before the rename. After a power loss, the newest copy may be missing, or on some file systems the renamed file may be empty. An app crash or a forced kill is not affected, because the operating system still writes out what the app wrote. A failed write never leaves a half-written copy in place of a good one: the old copy stays whole until the rename. An empty or broken copy is handled like any copy that does not load: the error shows, the app starts empty, and the folder is kept. *Why accept it:* power loss is rare, and the copy is a safety net, not the user's file.
 3. **Only the newest orphan is offered at each start.** Others wait for later starts. Someone with many orphans must restore or discard them one start at a time.
-4. **Orphans are kept until the user acts.** Not Now keeps a copy for ever. Each is a few kilobytes.
+4. **Orphans are kept until the user acts.** Not Now keeps a copy for ever. Each is a few kilobytes, and its audio.
 5. **The undo history is not restored.**
 6. **A changed file can look unchanged.** The app compares the file's modification time and size, not its content. A file changed to the same size within the timestamp resolution of its file system (2 seconds on FAT), or by a tool that keeps the old modification time, looks unchanged. Restore then keeps the path, and Save writes over that change.
 

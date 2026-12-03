@@ -7,6 +7,8 @@ use crate::question::{AfterDiscard, Answer, Kind, Message as QuestionMessage, Qu
 use crate::session::{PatchSession, Started};
 use crate::{App, Args, FileAction, Loaded, Source, alerts, bench, control, files, settings};
 use loom_core::EngineConfig;
+use loom_host_desktop::audio_folder::{LeftBehind, Purpose};
+use loom_host_desktop::patch_file::PatchFileError;
 use loom_patch::Patch;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -39,10 +41,11 @@ impl App {
     pub(crate) fn write_to(&mut self, path: PathBuf) -> bool {
         self.close_part_authors_edit();
         let patch = self.current_patch();
-        match crate::patch_file::save(&patch, &path) {
-            Ok(()) => {
+        match self.save_with_audio(patch.clone(), &path) {
+            Ok(left_behind) => {
                 self.alerts.clear(alerts::Cause::File);
-                self.alerts.say(format!("saved {}", path.display()));
+                self.run_files.left_behind(&left_behind);
+                self.say_saved(format!("saved {}", path.display()), left_behind);
                 self.session.document.saved(path, patch);
                 self.session.edits.history.mark_saved();
                 self.remember_current();
@@ -62,6 +65,29 @@ impl App {
         }
     }
 
+    /// Writes `patch` to `path` with its audio beside it. Returns the audio
+    /// files that could not be brought along; the patch names each as before.
+    fn save_with_audio(&mut self, patch: Patch, path: &Path) -> Result<Vec<LeftBehind>, PatchFileError> {
+        let write = |patch: &Patch| crate::patch_file::save(patch, path);
+        // Undo may bring back a module whose audio is only on disk.
+        self.session.audio.store.keep(self.session.edits.history.audio_files());
+        let saved = self.session.audio.store.save(patch, path, Purpose::Save, write)?;
+        Ok(saved.left_behind)
+    }
+
+    /// Says what was saved, and which audio was not.
+    fn say_saved(&mut self, saved: String, left_behind: Vec<LeftBehind>) {
+        if left_behind.is_empty() {
+            self.alerts.say(saved);
+            return;
+        }
+        let left = left_behind
+            .iter()
+            .map(|left| format!("{} was not copied: {}", left.file, left.reason));
+        let left: Vec<String> = left.collect();
+        self.alerts.warn(format!("{saved}. {}", left.join("; ")));
+    }
+
     /// The library folder, made if it is missing. `None`, with a status
     /// line, when there is none or it cannot be made: Save As then starts
     /// where the system chooses.
@@ -79,7 +105,7 @@ impl App {
 
     /// Where a dialog starts with no current file: the last folder used in
     /// one, or else the library folder (files.md, The last folder).
-    fn dialog_folder(&mut self) -> Option<PathBuf> {
+    pub(crate) fn dialog_folder(&mut self) -> Option<PathBuf> {
         match self.rig.recent.last_folder() {
             Some(dir) => Some(dir.to_path_buf()),
             None => self.library_folder(),
@@ -493,6 +519,7 @@ impl App {
         self.control_pending = control::end_samples(std::mem::take(&mut self.control_pending));
         self.settle_session(first_midi, true, recording_stopped, fresh, repaired);
         self.run_files.copy_if_example(&mut self.session.document);
+        self.run_files.another_patch();
         // The file that could not be read or written no longer matters.
         self.alerts.clear(alerts::Cause::File);
         // A kept problem with the devices stays only if it is still true.
@@ -808,11 +835,11 @@ impl App {
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
             .map_err(|e| e.to_string())
-            .and_then(|()| crate::patch_file::save(file, target).map_err(|e| e.to_string()));
+            .and_then(|()| self.save_with_audio(file.clone(), target).map_err(|e| e.to_string()));
         match written {
-            Ok(()) => {
+            Ok(left_behind) => {
                 self.alerts.clear(alerts::Cause::File);
-                self.alerts.say(format!("saved {name} to {}", target.display()));
+                self.say_saved(format!("saved {name} to {}", target.display()), left_behind);
                 // A new or changed item shows in the slots' Swap lists.
                 self.refresh_library_items();
                 true

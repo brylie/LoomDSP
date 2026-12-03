@@ -13,16 +13,18 @@
 //! - [`LINEAR`], [`LOG`], [`STEPS`], and [`SMOOTH`] are mirrors: one
 //!   parameter each, and one output that writes what the engine gave that
 //!   parameter, so a test can read it.
+//! - [`DATA`] (`test.data`) reads its data slots, so a test can hear what the
+//!   engine lends a module.
 
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, LoomError, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, Polarity, PortDefault, PortIo, PortSpec, ProcessContext, Registry,
-    SignalType, Widget,
+    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
+    FillsRole, LoomError, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, Polarity,
+    PortDefault, PortIo, PortSpec, ProcessContext, Registry, SignalType, Widget, roles,
 };
 use loom_rt::Smoothed;
 
 /// Every test module.
-pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES];
+pub static ALL: &[&ModuleDescriptor] = &[&PANEL, &READOUT, &LINEAR, &LOG, &STEPS, &SMOOTH, &VOICES, &SHAPE, &DATA];
 
 /// A bundle source and consumer for compiler, harness, and UI tests.
 pub static VOICES: ModuleDescriptor = ModuleDescriptor {
@@ -68,6 +70,7 @@ pub static VOICES: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(VoiceSource { value: 0.01 })),
     panel: Panel::new(5, 5, &[Widget::number(0, 0, "voices"), Widget::knob(0, 2, "value")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -172,6 +175,7 @@ const GLIDE: usize = PANEL.param_index("glide").unwrap();
 /// | `gate` | whole-number, 0 to 1 | button |
 /// | `mode` | whole-number, 0 to 1 | none (the button's mode) |
 /// | `held` | whole-number, 0 to 1, transient | none (the button's hold) |
+/// | `joined` | whole-number, 0 to 2, named `x`, `y`, `z` | segmented control |
 /// | `long` | whole-number, 0 to 15, named | select list that scrolls |
 /// | `voices` | whole-number, 1 to 16, not named | select list of numbers |
 /// | `tall` | logarithmic, 20 to 20 000 Hz | vertical fader |
@@ -216,11 +220,12 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         param("wide", 0.0, 1.0, 0.5, ""),
         param("count", 0.0, 1000.0, 7.0, "").integer(),
         param("tempo", 20.0, 300.0, 120.0, "BPM"),
+        param("joined", 0.0, 2.0, 0.0, "").integer().choices(&["x", "y", "z"]),
     ],
     role: ModuleRole::Dsp(|config| {
         let glide = &PANEL.params[GLIDE];
         Box::new(TestPanel {
-            params: [0.0; 21],
+            params: [0.0; 22],
             lit: 0.0,
             glide: Smoothed::new(glide.default, config.sample_rate, glide.options.smooth_seconds),
         })
@@ -248,6 +253,7 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
             Widget::fader_horizontal(9, 12, "wide"),
             Widget::number(0, 16, "count"),
             Widget::number(5, 16, "tempo"),
+            Widget::segmented(0, 20, 9, "joined"),
             Widget::xy_pad(12, 16, "pad_x", "pad_y", "Position"),
             Widget::range(0, 18, "span_low", "span_high", "Span"),
             Widget::range_vertical(10, 16, "tall_low", "tall_high", "Tall"),
@@ -260,11 +266,12 @@ pub static PANEL: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
 struct TestPanel {
-    params: [f32; 21],
+    params: [f32; 22],
     /// `on` at the last frame of the last block, for the light.
     lit: f32,
     /// The smoothed parameter, which no output shows.
@@ -389,8 +396,71 @@ pub static READOUT: ModuleDescriptor = ModuleDescriptor {
             },
         },
     ],
+    data: &[],
     roles: &[],
 };
+
+/// Index of `cutoff` in [`SHAPE`].
+const SHAPE_CUTOFF: usize = SHAPE.param_index("cutoff").unwrap();
+/// Index of `steps` in [`SHAPE`].
+const SHAPE_STEPS: usize = SHAPE.param_index("steps").unwrap();
+/// Index of `choice` in [`SHAPE`].
+const SHAPE_CHOICE: usize = SHAPE.param_index("choice").unwrap();
+/// Index of `level` in [`SHAPE`].
+const SHAPE_LEVEL: usize = SHAPE.param_index("level").unwrap();
+
+/// `test.shape`: a read-only shape preview of one parameter of each mapping.
+/// Each quarter of the shape, from the left, is flat at one of them:
+/// `cutoff` over 20 000 Hz, `steps` over 10, `choice` over 2, and `level`.
+/// So a test reads what value the shape was drawn from. `choice` has no
+/// control on the tile. The output is silent.
+pub static SHAPE: ModuleDescriptor = ModuleDescriptor {
+    id: "test.shape",
+    version: 1,
+    name: "Test Shape",
+    category: "Test",
+    family: loom_core::Family::Interface,
+    description: "A shape preview of one parameter of each mapping, for tests.",
+    inputs: &[],
+    outputs: &[output("out", Polarity::Unipolar)],
+    params: &[
+        param("cutoff", 20.0, 20_000.0, 1_000.0, "Hz").logarithmic(),
+        param("steps", 0.0, 10.0, 2.0, "").integer(),
+        param("choice", 0.0, 2.0, 0.0, "").integer().choices(&["a", "b", "c"]),
+        param("level", 0.0, 1.0, 0.5, ""),
+    ],
+    role: ModuleRole::Dsp(|_| Box::new(TestShape)),
+    panel: Panel::new(
+        12,
+        8,
+        &[
+            Widget::shape(0, 0, 12, "out", "Shape", shape_sample),
+            Widget::knob(0, 5, "cutoff"),
+            Widget::knob(3, 5, "steps"),
+            Widget::knob(6, 5, "level"),
+        ],
+    ),
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+/// The shape of [`SHAPE`].
+fn shape_sample(params: &[f32], x: f32, _sample_rate: f32) -> f32 {
+    match x {
+        x if x < 0.25 => params[SHAPE_CUTOFF] / 20_000.0,
+        x if x < 0.5 => params[SHAPE_STEPS] / 10.0,
+        x if x < 0.75 => params[SHAPE_CHOICE] / 2.0,
+        _ => params[SHAPE_LEVEL],
+    }
+}
+
+/// [`SHAPE`]'s module: nothing to play.
+struct TestShape;
+
+impl Module for TestShape {
+    fn process(&mut self, _ctx: &ProcessContext<'_>, _io: &mut PortIo<'_>) {}
+}
 
 struct TestReadout {
     values: [f32; 4],
@@ -479,6 +549,7 @@ macro_rules! mirror_module {
             role: ModuleRole::Dsp(|config| mirror(&$name, config)),
             panel: Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
     };
@@ -512,3 +583,105 @@ mirror_module!(
 
 #[cfg(test)]
 mod tests;
+
+/// `test.data`: reads the audio in its data slots.
+///
+/// | Slot | Holds |
+/// |---|---|
+/// | `audio` | mono or stereo audio, up to 2 seconds |
+/// | `table` | mono frames of 4 samples |
+/// | `scratch` | mono audio, up to 1 second, never saved |
+///
+/// `position`, from 0 to 1, picks a frame, and `out` is the sum of that frame
+/// in each slot. A copy on the right channel reads the audio's right channel.
+/// A slot at its default adds silence.
+pub static DATA: ModuleDescriptor = ModuleDescriptor {
+    id: "test.data",
+    version: 1,
+    name: "Test Data",
+    category: "Test",
+    family: loom_core::Family::Sources,
+    description: "Reads its data slots, for tests.",
+    inputs: &[PortSpec {
+        name: "position",
+        label: "Position",
+        description: "Where in the audio to read, from 0 to 1.",
+        signal: SignalType::Modulation,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Span(0.0, 1.0),
+        channels: Channels::PerChannel,
+    }],
+    outputs: &[PortSpec {
+        name: "out",
+        label: "Out",
+        description: "The audio at the position.",
+        signal: SignalType::Audio,
+        default: PortDefault::Value(0.0),
+        range: loom_core::PortRange::Signal,
+        channels: Channels::PerChannel,
+    }],
+    params: &[],
+    role: ModuleRole::Dsp(|_| Box::new(DataReader)),
+    panel: Panel::EMPTY,
+    displays: &[],
+    data: &[
+        buffer_slot("audio", 2, 2.0, None, true),
+        buffer_slot("table", 1, 2.0, Some(4), true),
+        buffer_slot("scratch", 1, 1.0, None, false),
+    ],
+    roles: &[FillsRole::of(&roles::SOURCE)],
+};
+
+/// A buffer slot of [`DATA`].
+const fn buffer_slot(
+    name: &'static str,
+    channels: usize,
+    max_seconds: f32,
+    frame_length: Option<u32>,
+    saved: bool,
+) -> DataSlotSpec {
+    DataSlotSpec {
+        name,
+        label: name,
+        description: "Audio for a test.",
+        kind: DataKind::Buffer(BufferSpec {
+            channels,
+            max_seconds,
+            frame_length,
+        }),
+        saved,
+        default: DataDefault::Empty,
+    }
+}
+
+/// The module behind [`DATA`]. It has no state, so every copy is alike.
+#[derive(Debug, Clone)]
+struct DataReader;
+
+impl DataReader {
+    const POSITION_IN: usize = DATA.input_index("position").unwrap();
+    const OUT: usize = DATA.output_index("out").unwrap();
+    const SLOTS: [usize; 3] = [
+        DATA.data_index("audio").unwrap(),
+        DATA.data_index("table").unwrap(),
+        DATA.data_index("scratch").unwrap(),
+    ];
+}
+
+impl Module for DataReader {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        for frame in 0..io.frames() {
+            let position = io.input(Self::POSITION_IN)[frame].clamp(0.0, 1.0);
+            let mut sum = 0.0;
+            for slot in Self::SLOTS {
+                if let Some(buffer) = io.buffer(slot) {
+                    let samples = buffer.channel(ctx.channel());
+                    // The last sample is at position 1.
+                    let last = samples.len() - 1;
+                    sum += samples[(position * last as f32).round() as usize];
+                }
+            }
+            io.output(Self::OUT)[frame] = sum;
+        }
+    }
+}

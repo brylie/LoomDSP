@@ -33,9 +33,9 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 ## Panel
 
-11 by 4 grid units.
+6 by 4 grid units.
 
-- Segmented control: **Law** (`law`)
+- Select: **Law** (`law`)
 - Fader: **Mix** (`mix`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

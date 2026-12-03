@@ -1,5 +1,6 @@
 //! Static module descriptions.
 
+mod data;
 mod display;
 mod face;
 mod format;
@@ -8,6 +9,7 @@ mod panel;
 mod param;
 mod port;
 
+pub use data::{BufferSpec, DataDefault, DataKind, DataSlotSpec, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_TABLE_FRAMES};
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS};
 pub use face::{
     FaceDraw, FaceKind, FaceSpec, Handle, LineForm, LineValue, Magnitude, RingForm, Ruler, RulerUnit, StepPattern,
@@ -188,6 +190,9 @@ pub struct ModuleDescriptor {
     /// [`MAX_DISPLAYS`]. It writes them in
     /// [`Module::displays`](crate::Module::displays).
     pub displays: &'static [DisplaySpec],
+    /// The data the module keeps beyond its parameters (ADR-0032), at most
+    /// [`MAX_DATA_SLOTS`]. Empty on most modules.
+    pub data: &'static [DataSlotSpec],
     /// The roles this module fills (ADR-0017, sub-patches.md Roles), each
     /// with the role names it maps to its own. Empty on most modules. The
     /// registry checks each one when the module is registered.
@@ -205,7 +210,7 @@ impl ModuleDescriptor {
     /// # static SVF: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
     /// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: loom_core::Family::FiltersAndEffects, description: "",
     /// #     inputs: &[], outputs: &[], params: &[], role: loom_core::ModuleRole::UnitDelay,
-    /// #     panel: loom_core::Panel::EMPTY, displays: &[], roles: &[],
+    /// #     panel: loom_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
     /// # };
     /// # const _: Option<usize> = SVF.input_index("in");
     /// // In a module: const IN: usize = SVF.input_index("in").unwrap();
@@ -226,6 +231,19 @@ impl ModuleDescriptor {
         let mut i = 0;
         while i < self.params.len() {
             if same_name(self.params[i].name, name) {
+                return Some(i);
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// Index of the data slot with this name. A `const fn`, like
+    /// [`input_index`](Self::input_index).
+    pub const fn data_index(&self, name: &str) -> Option<usize> {
+        let mut i = 0;
+        while i < self.data.len() {
+            if same_name(self.data[i].name, name) {
                 return Some(i);
             }
             i += 1;

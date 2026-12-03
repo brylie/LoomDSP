@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: +0.1 doubles the cutoff.
+A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. |
-| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: +0.1 doubles it. |
+| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
 
 ## Outputs
 
@@ -39,7 +39,7 @@ A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass
 11 by 12 grid units.
 
 - Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
-- Segmented control: **Slope** (`slope`)
+- Select: **Slope** (`slope`)
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)
 - Knob: **Drive** (`drive`)

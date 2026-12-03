@@ -136,3 +136,42 @@ fn a_fill_steps_its_base_only_while_it_moves() {
         }
     }
 }
+
+/// With no room to send old data back, the engine leaks it and counts that.
+/// It must never free it on the audio thread.
+#[test]
+fn old_data_is_leaked_not_freed_when_nothing_collects_it() {
+    let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
+    let engine = &mut parts.engine;
+    while engine.garbage.push(Garbage::Data(Box::default())).is_ok() {}
+    let old = Arc::new(crate::Buffer::new(vec![vec![0.5]], 48_000.0));
+    let held = Arc::downgrade(&old);
+    engine.data[0] = Box::new([crate::SlotData::Buffer(old)]);
+    let swap = crate::data::SlotSwap {
+        slot: 0,
+        index: 0,
+        data: crate::SlotData::Empty,
+    };
+    engine.swap_data(Box::new([swap]));
+    assert!(engine.data[0][0].is_empty(), "the new value is in place");
+    assert!(held.upgrade().is_some(), "the old value was not freed");
+    assert_eq!(engine.stats.leaked.load(Ordering::Relaxed), 1);
+}
+
+/// A change for a slot or instance that is gone does nothing, and its value
+/// still goes back to the control thread.
+#[test]
+fn data_for_a_missing_slot_goes_back() {
+    let mut parts = crate::create_engine(Arc::new(crate::Registry::default()), EngineConfig::default());
+    let value = Arc::new(crate::Buffer::new(vec![vec![0.5]], 48_000.0));
+    let held = Arc::downgrade(&value);
+    let swap = crate::data::SlotSwap {
+        slot: 0,
+        index: 0,
+        data: crate::SlotData::Buffer(value),
+    };
+    parts.engine.swap_data(Box::new([swap]));
+    assert!(held.upgrade().is_some());
+    parts.controller.collect_garbage();
+    assert!(held.upgrade().is_none());
+}

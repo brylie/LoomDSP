@@ -97,6 +97,7 @@ fn a_flat_patch_writes_nothing_new() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     let text = patch.to_ron().unwrap();
     assert!(!text.contains("subpatch"), "{text}");

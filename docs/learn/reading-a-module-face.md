@@ -42,9 +42,11 @@ The module publishes the cutoff it used as a display value, about 30 times a sec
 
 With [reduced motion](reduced-motion.md) the band does not sweep. It is the range of the last second and the knob's frequency, as a still shape: every place the moving band reached in that second.
 
-## Names on the curve
+## Which line is which output
 
-SVF has four outputs. The face draws each patched output's response, and names it where it has a feature of its own: a low-pass above its flat pass band, a band-pass above its peak, a notch by its dip. A name never sits on the handle or across its dashed cutoff line: it moves beside the line instead. Every name has a backing in the face's colour, so no name lies on a line, and it sits just off its curve, so the backing hides none of it. When two names would still overlap, they move to a legend in the top right corner. A module with one output, such as Ladder, needs no names.
+SVF has four outputs. The face draws each patched output's response, all in the Audio colour, because they all carry audio. They differ by **line style**: the first output is a solid line, the second is dashes, the third is dots, and the fourth is dashes and dots. An output keeps its style whatever else is patched, so a dotted line on SVF is always the high-pass. Line style also works with no colour at all, so the face reads the same in greyscale and with any colour vision.
+
+Under the graph is a **legend**: a short sample of each line, then its output's name. A name shows only while its curve is drawn, and always in the same place. Nothing is written in the graph itself, so no name hides a curve. The handle is on top of every curve, so you can always see the part you drag. A module with one output, such as Ladder, needs no legend.
 
 ## The number line: adding is walking
 

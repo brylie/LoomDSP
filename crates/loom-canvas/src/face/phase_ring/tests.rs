@@ -9,6 +9,7 @@ fn layout(two: bool) -> FaceLayout {
         height: 5,
         handles: Vec::new(),
         readout_rows: 0,
+        legend: Vec::new(),
         measured: false,
         name: "Phase Scale phase ring".to_string(),
     };
@@ -24,6 +25,7 @@ fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout 
         height,
         handles: Vec::new(),
         readout_rows: 0,
+        legend: Vec::new(),
         measured: false,
         name: "Ring".to_string(),
     };

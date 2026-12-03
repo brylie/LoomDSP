@@ -112,6 +112,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
             "The output where the input is three quarters through its cycle.",
         ),
     ],
+    data: &[],
     roles: &[],
 };
 
@@ -245,6 +246,7 @@ pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
         &[Widget::face(0, 0, LINE_COLUMNS, RING_TWO_ROWS, &MIRROR_FACE)],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

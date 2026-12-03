@@ -33,9 +33,9 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 ## Panel
 
-9 by 5 grid units.
+9 by 3 grid units.
 
-- Segmented control: **Response** (`response`)
+- Select: **Response** (`response`)
 - Knob: **Gain** (`gain`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

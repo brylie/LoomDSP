@@ -126,6 +126,7 @@ fn stereo_cables_through_an_unknown_module_stay_silent() {
             kind: "future.effect@1".into(),
             params: Default::default(),
             ranges: Default::default(),
+            data: Default::default(),
             inputs: vec!["in".into()],
             outputs: vec!["out".into()],
             parameters: Vec::new(),

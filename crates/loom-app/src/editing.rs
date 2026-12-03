@@ -378,7 +378,8 @@ impl App {
             return Ok(format!("Undo: {edit}"));
         }
         let step = self.session.edits.history.undo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Undo: {}", step.name()))
+        let lost = step.lost_text(false).map(|lost| format!(". {lost}"));
+        Ok(format!("Undo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// What toolbar Redo would do, or why it is disabled. An edit that Redo
@@ -392,7 +393,8 @@ impl App {
             return Err(HistoryBlock::Nothing);
         }
         let step = self.session.edits.history.redo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Redo: {}", step.name()))
+        let lost = step.lost_text(true).map(|lost| format!(". {lost}"));
+        Ok(format!("Redo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// The edit in progress that Undo and Redo close before they act, as
@@ -462,6 +464,11 @@ impl App {
                 return;
             }
         };
+        if let Some(why) = self.step_overfills(&step, forward) {
+            self.alerts
+                .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
+            return;
+        }
         // An armed parameter is a mode, not an edit: undo disarms it first.
         self.session.learn.disarm();
         self.session.learn.set_range_draft(None);
@@ -484,6 +491,11 @@ impl App {
                     self.session.edits.history.redone();
                 } else {
                     self.session.edits.history.undone();
+                }
+                let lost = step.lost_text(forward);
+                if lost.is_some() {
+                    // The audio is not what it was at the last save.
+                    self.session.edits.history.forget_saved();
                 }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across
@@ -518,7 +530,10 @@ impl App {
                     .collect();
                 self.session.selection = kept;
                 if self.commit() {
-                    self.alerts.say(format!("{verb}: {}", step.name()));
+                    match lost {
+                        Some(lost) => self.alerts.warn(lost),
+                        None => self.alerts.say(format!("{verb}: {}", step.name())),
+                    }
                 }
             }
             Err(e) => {
@@ -925,7 +940,7 @@ impl App {
     /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
         let group = self.selected_group("copy", false)?;
-        let said = format!("Copied {}", group.describe());
+        let said = group.done("Copied");
         self.begin_write(crate::clipboard_write::Then::Say(said));
         Some(group.to_text())
     }
@@ -947,7 +962,7 @@ impl App {
             revision: self.session.controller.revision(),
             level: self.session.level.clone(),
             step: format!("cut {}", group.describe()),
-            said: format!("Cut {}", group.describe()),
+            said: group.done("Cut"),
         });
         Some(group.to_text())
     }
@@ -999,12 +1014,24 @@ impl App {
         self.add_group(&group, (at.0 + offset, at.1 + offset), "duplicate", "Duplicated");
     }
 
+    /// Why the patch has no room for `adds` more bytes of module data, if it has
+    /// none: what is past the limit would be lost when the patch is opened again
+    /// (module-data.md, In the patch file).
+    pub(crate) fn data_refusal(&self, adds: usize) -> Option<&'static str> {
+        (adds > 0 && self.current_patch().data_len() + adds > loom_patch::MAX_ALL_RAW_DATA)
+            .then_some("the patch would hold more than 4 MB of data that this version does not know")
+    }
+
     /// Adds a group as one step and selects it, or changes nothing and says
     /// why. A sub-patch tile in it gets a definition of its own. Patch-wide
     /// modules the text held are left out, and the status bar says so
     /// (sub-patches.md, rule 8).
     pub(crate) fn add_group(&mut self, group: &clipboard::Group, origin: (f32, f32), verb: &str, done: &str) {
         if let Err(why) = group.check(&self.session.controller) {
+            self.alerts.warn(format!("Cannot {verb}: {why}"));
+            return;
+        }
+        if let Some(why) = self.data_refusal(group.data_len()) {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }
@@ -1034,14 +1061,14 @@ impl App {
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.into_iter().collect();
                     if app.commit() {
-                        let status = format!("{done} {}", group.describe());
+                        let mut status = group.done(done);
                         let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
                         let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
-                        if notes.is_empty() {
-                            app.alerts.say(status);
-                        } else {
-                            app.alerts.warn(format!("{status}. {}", notes.join(" ")));
+                        if !notes.is_empty() {
+                            status.text = format!("{}. {}", status.text, notes.join(" "));
+                            status.warning = true;
                         }
+                        status.say(&mut app.alerts);
                     } else {
                         app.say_notes(&added.notes);
                     }

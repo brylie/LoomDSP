@@ -231,7 +231,7 @@ fn deferred_midi_feedback_wakes_the_app_when_it_plays() {
 }
 
 /// Plays the given engine in 64-frame callbacks with no external device.
-fn start_stepped_engine(app: &mut App, parts: loom_core::EngineParts) -> loom_host_desktop::Tape {
+pub(crate) fn start_stepped_engine(app: &mut App, parts: loom_core::EngineParts) -> loom_host_desktop::Tape {
     let tape = loom_host_desktop::Tape::new();
     let audio = loom_host_desktop::AudioOutput::stepped(48_000, 64, &tape)
         .start(parts.engine)
@@ -409,6 +409,15 @@ fn test_app_opens_no_midi_ports() {
     let app = app();
     assert!(app.rig.midi.ports.is_empty());
     assert!(devices::Host::midi_inputs(&devices::fake::NoMidi).unwrap().is_empty());
+}
+
+/// A `data` map in patch text with a little more than half of the unknown data
+/// a patch may hold.
+pub(crate) fn unknown_data() -> String {
+    let long = format!("Later(\"{}\")", "x".repeat(loom_patch::MAX_RAW_DATA - 16));
+    let count = loom_patch::MAX_ALL_RAW_DATA / long.len() / 2 + 1;
+    let entries: Vec<String> = (0..count).map(|i| format!("\"d{i}\": {long}")).collect();
+    format!("data: {{{}}}", entries.join(", "))
 }
 
 pub(crate) fn app_args() -> Args {
@@ -1705,6 +1714,7 @@ fn session_keeps_saved_tile_dimensions() {
         position: None,
         size: Some((24, 16)),
         ranges: Default::default(),
+        data: Default::default(),
     });
     let loaded = Loaded::read(
         EngineConfig::default(),
@@ -1750,6 +1760,7 @@ fn unknown_module_rejects_new_connections_and_undo_restores_it() {
                 kind: "future.effect@1".into(),
                 params: BTreeMap::from([("amount".into(), 0.5)]),
                 ranges: BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: vec!["amount".into()],
@@ -1894,8 +1905,8 @@ fn inspector_shows_nominal_port_ranges() {
     );
 }
 
-/// Button's mode shows its choice names, "Toggle" and "Momentary", as
-/// radio buttons, and a parameter without names keeps its slider. No
+/// Button's mode shows its choice names, "Toggle" and "Momentary", as a
+/// list, and a parameter without names keeps its slider. No
 /// module is special-cased: the names come from the descriptor
 /// (panels.md, Choice names). A pick is one undo step.
 #[test]
@@ -1920,7 +1931,7 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
     let mode = params.iter().find(|p| p.label == "Mode").unwrap();
     assert_eq!(
         control(mode),
-        inspector::ParamControl::Radio {
+        inspector::ParamControl::PickList {
             choices: vec!["Toggle", "Momentary"],
             selected: 0
         }
@@ -2875,7 +2886,7 @@ fn a_broken_help_example_says_why() {
 
 /// An app on an idle engine built with `config`, so a test can fill its
 /// module table or command queue.
-fn app_with_engine(config: EngineConfig) -> App {
+pub(crate) fn app_with_engine(config: EngineConfig) -> App {
     let mut app = app();
     let parts = create_engine(registry(true), config);
     app.session.controller = parts.controller;

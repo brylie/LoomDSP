@@ -155,8 +155,9 @@ pub(crate) struct Detail {
 }
 
 /// Which node of a widget an ID names. Most widgets are one node. An XY
-/// pad and a range hold one slider per value, and a radio or segmented
-/// control holds one radio button per option.
+/// pad and a range hold one slider per value, a radio or segmented control
+/// holds one radio button per option, and a select's open list holds one
+/// list box option per choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Piece {
     /// The widget's own node.
@@ -165,7 +166,7 @@ pub(crate) enum Piece {
     Main,
     /// The slider of the second value: `y`, or `high`.
     Second,
-    /// The radio button of the option with this index.
+    /// The radio button, or the list box option, with this index.
     Option(usize),
     /// One axis of a face's handle, counted across the face's handles in
     /// order: a slider that moves the axis's knob twin (module-faces.md, A
@@ -208,6 +209,11 @@ pub(crate) fn face_axes(kind: &WidgetViewKind) -> Vec<&loom_canvas::AxisView> {
     }
 }
 
+/// The ID of a select's open list, which its options sit in.
+pub(crate) fn list_id(widget: &UiId) -> UiId {
+    widget.clone().with("list")
+}
+
 /// The ID of one piece of a widget.
 pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> UiId {
     // A handle's axis is keyed by its parameter's name:
@@ -216,6 +222,9 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
         && let Some(axis) = face_axes(kind).get(n)
     {
         return widget.clone().with(axis.param.clone());
+    }
+    if let (WidgetViewKind::Select { .. }, Piece::Option(index)) = (kind, piece) {
+        return list_id(widget).with(index as u64);
     }
     match piece_keys(kind, piece) {
         None => widget.clone(),
@@ -228,9 +237,9 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
 pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
     match kind {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => vec![Piece::Main, Piece::Second],
-        WidgetViewKind::Radio { options } | WidgetViewKind::Segmented { options, .. } => {
-            (0..options.len()).map(Piece::Option).collect()
-        }
+        WidgetViewKind::Radio { options }
+        | WidgetViewKind::Segmented { options, .. }
+        | WidgetViewKind::Select { options } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         _ => Vec::new(),
     }

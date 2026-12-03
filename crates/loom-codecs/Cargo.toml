@@ -1,0 +1,35 @@
+[package]
+name = "loom-codecs"
+description = "Readers and writers for audio file formats, in safe Rust with no dependencies."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+readme = "README.md"
+keywords = ["audio", "flac", "codec"]
+categories = ["multimedia::encoding", "multimedia::audio"]
+# tests/main.rs is one binary with every test but memory.rs, which installs a
+# global allocator (CONTRIBUTING.md, Where tests live).
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/main.rs"
+
+[[test]]
+name = "memory"
+path = "tests/memory.rs"
+
+[[bench]]
+name = "flac"
+harness = false
+
+[dev-dependencies]
+# Reads what we write, in tests only. Its source is never read (ADR-0061).
+claxon.workspace = true
+criterion.workspace = true
+
+[lints]
+workspace = true

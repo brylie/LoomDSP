@@ -171,16 +171,17 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Random::new(config))),
     panel: Panel::new(
         12,
-        7,
+        5,
         &[
-            Widget::segmented(0, 0, 12, "mode"),
-            Widget::segmented(0, 2, 12, "shape"),
-            Widget::range(0, 4, "low", "high", "Range"),
-            Widget::knob(6, 4, "step"),
-            Widget::knob(9, 4, "glide"),
+            Widget::select(0, 0, "mode"),
+            Widget::select(6, 0, "shape"),
+            Widget::range(0, 2, "low", "high", "Range"),
+            Widget::knob(6, 2, "step"),
+            Widget::knob(9, 2, "glide"),
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 
@@ -535,6 +536,7 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -742,8 +744,9 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
             held: 0.0,
         })
     }),
-    panel: Panel::new(7, 2, &[Widget::segmented(0, 0, 7, "mode")]),
+    panel: Panel::new(6, 2, &[Widget::select(0, 0, "mode")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

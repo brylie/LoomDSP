@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/loom-rt",
     "crates/loom-dsp",
+    "crates/loom-codecs",
     "crates/loom-core",
     "crates/loom-midi",
     "crates/loom-modules",
@@ -51,12 +52,15 @@ loom-style = { path = "crates/loom-style", version = "0.1.0" }
 rtrb = "0.4"
 thiserror = "2"
 serde = { version = "1", features = ["derive"] }
-ron = "0.12"
+ron = "0.12.3"
 # SPDX licence expressions in patch files (patch-metadata.md, ADR-0023).
 spdx = "0.13"
 # JSON for `loom-app --dump-ui`.
 serde_json = "1"
 hound = "3.5"
+# Reads the FLAC that loom-codecs writes, in its tests only. Nobody reads its
+# source (ADR-0061).
+claxon = "0.4.3"
 cpal = "0.18"
 midir = "0.11"
 clap = { version = "4.6", features = ["derive"] }
@@ -180,13 +184,16 @@ debug = 1
 [profile.bench]
 debug = 1
 
-# Tests render seconds to hours of audio. Optimise the engine crates in
-# dev and test builds; `debug_assertions` stay on, so the no-allocation
-# tests still run.
+# Tests render seconds to hours of audio. Optimise the engine crates and the
+# codecs in dev and test builds; `debug_assertions` stay on, so the
+# no-allocation tests still run.
 [profile.dev.package.loom-core]
 opt-level = 3
 
 [profile.dev.package.loom-dsp]
+opt-level = 3
+
+[profile.dev.package.loom-codecs]
 opt-level = 3
 
 [profile.dev.package.loom-modules]

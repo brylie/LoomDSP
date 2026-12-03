@@ -2,7 +2,7 @@
 //! kind's minimum size, under which it shows its spoken line as text.
 //!
 //! The well's padding, the handle's size and target, the focus inset, the
-//! readout row, the minimum sizes, and the number line's and the phase
+//! readout row, the legend's sizes, the minimum sizes, and the number line's and the phase
 //! ring's sizes, widths, and ratios are layout: the canvas reads them from
 //! `DARK` at compile time, because hit-testing, placement, and the room a
 //! face keeps for its labels and rings use them. The rest is look, read
@@ -21,6 +21,8 @@ crate::group! {
         focus_inset: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
+        /// The legend under a face with more than one response (H3).
+        legend: (FaceLegend),
         /// The orange line through a handle at its frequency, the face's
         /// height (G9).
         cutoff_line: (CutoffLine),
@@ -74,7 +76,7 @@ crate::group! {
 }
 
 crate::group! {
-    /// A response curve's line (G13).
+    /// A response curve's line (G13, H2).
     pub struct FaceCurve {
         /// Its width.
         width: Stroke,
@@ -82,6 +84,38 @@ crate::group! {
         /// sits on, and for a response whose output's row has focus or the
         /// pointer.
         focus_width: Stroke,
+        /// The line styles that tell a face's responses apart (H2).
+        lines: (CurveLines),
+    }
+}
+
+crate::group! {
+    /// The line styles of a face's second, third, and fourth output: a mark
+    /// and the space after it, in turn, along the curve from the graph's
+    /// left edge. The first output's line is solid. Two marks of one type
+    /// differ by line style, never by a second hue (G24, H2), so they read
+    /// in greyscale.
+    pub struct CurveLines {
+        /// The second output's dashes.
+        dash: [Size; 2],
+        /// The third output's dots: no length of their own, so each is as
+        /// wide as the line.
+        dot: [Size; 2],
+        /// The fourth output's dash and dot.
+        dash_dot: [Size; 4],
+    }
+}
+
+crate::group! {
+    /// The legend under a response curve's graph (H3): a slot for each
+    /// output, two to a row.
+    pub struct FaceLegend {
+        /// A row's height.
+        row: Size,
+        /// The length of a slot's sample of its output's line.
+        sample: Size,
+        /// The room between the sample and the name.
+        gap: Spacing,
     }
 }
 

@@ -31,9 +31,9 @@ None.
 
 ## Panel
 
-9 by 5 grid units.
+10 by 5 grid units.
 
-- Segmented control: **Pair** (`pair`)
+- Select: **Pair** (`pair`)
 - Knob: **Gain** (`gain`)
 - Toggle: **Mute** (`mute`)
 - Light: **Active** (`active`): Lit when the selected input pair carries sound.

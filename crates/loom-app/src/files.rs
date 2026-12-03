@@ -166,6 +166,23 @@ pub fn open_request(current: Option<&Path>, fallback: Option<&Path>) -> FileRequ
     }
 }
 
+/// The Load audio file dialog, starting in `folder`.
+pub fn audio_request(folder: Option<&Path>) -> FileRequest {
+    let folder = start_dir(None, folder);
+    #[cfg(test)]
+    fake::asked_open(folder.clone());
+    FileRequest {
+        action: FileAction::Open,
+        title: "Load audio file".to_string(),
+        filters: vec![FileFilter {
+            name: "WAV audio".to_string(),
+            extensions: vec!["wav".to_string()],
+        }],
+        folder,
+        file_name: None,
+    }
+}
+
 /// The Save dialog, starting at `current`: the current file, or a file
 /// name to suggest. Its answer goes through [`saving`].
 pub fn save_request(current: Option<&Path>) -> FileRequest {

@@ -216,39 +216,28 @@ fn ctrl_tab_from_the_canvas_still_lands_in_the_inspector() {
     assert!(focused.is_under(&crate::inspector::panel::inspector_id()), "{focused}");
 }
 
-/// Ctrl+Tab back into the column gives the focus back to the selected
-/// radio it left, which offers no click and so was in no list of stops
-/// (CodeRabbit on #900, #905).
+/// Ctrl+Tab back into the column gives the focus back to the slider it
+/// left, which offers no click and so was in no list of stops (CodeRabbit on
+/// #900, #905).
 #[test]
-fn ctrl_tab_back_gives_the_focus_to_the_selected_radio() {
+fn ctrl_tab_back_gives_the_focus_to_the_slider_it_left() {
     let mut ui = Ui::open("subtractive.ron");
-    let tiles: Vec<u32> = ui.app().session.patch_map.structure.tiles.keys().copied().collect();
-    let mut radio = None;
-    for tile in tiles {
-        ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![tile])));
-        // A selected radio of the inspector's, as the runtime's tree says.
-        let tree = ui.a11y_update();
-        radio = tree
-            .nodes
-            .iter()
-            .filter(|(_, node)| node.role() == accesskit::Role::RadioButton)
-            .filter(|(_, node)| node.toggled() == Some(accesskit::Toggled::True))
-            .filter_map(|(node, _)| ui.ui_id_of(*node))
-            .find(|id| id.is_under(&crate::inspector::panel::inspector_id()));
-        if radio.is_some() {
-            break;
-        }
-    }
-    let radio = radio.expect("a module of the example shows a selected radio");
+    let filter = the_filter(&ui);
+    ui.send(Message::Canvas(loom_canvas::CanvasEvent::Select(vec![filter])));
     let _ = ui.redraw();
-    ui.focus(&radio);
+    use crate::inspector::ids::{Kind, part, row};
+    let slider = part(&row(filter, Kind::Param, "cutoff"), "value");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&slider).role(), accesskit::Role::Slider);
+    assert!(!tree.node_by_id(&slider).offers(accesskit::Action::Click));
+    ui.focus(&slider);
     let _ = ui.redraw();
-    assert_eq!(ui.runtime().focused(), Some(&radio));
+    assert_eq!(ui.runtime().focused(), Some(&slider));
     ui.tap(Key::Tab, Modifiers::CONTROL);
     let _ = ui.redraw();
     ui.tap(Key::Tab, Modifiers::CONTROL | Modifiers::SHIFT);
     let _ = ui.redraw();
-    assert_eq!(ui.runtime().focused(), Some(&radio), "back on the radio it left");
+    assert_eq!(ui.runtime().focused(), Some(&slider), "back on the slider it left");
 }
 
 /// Each tab's node lies where the runtime laid the tab out, in physical

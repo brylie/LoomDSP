@@ -135,6 +135,24 @@ pub enum LoomError {
     /// A time signature is out of range. The transport did not change.
     #[error("invalid time signature {0} (the top number must be 1 to 32, the bottom 1, 2, 4, 8, or 16)")]
     InvalidTimeSignature(TimeSignature),
+    /// A value does not fit the data slot it was set on. Nothing changed.
+    #[error("module {module}: data slot `{slot}`: {reason}")]
+    DataDoesNotFit {
+        /// The module.
+        module: ModuleId,
+        /// The slot's name.
+        slot: String,
+        /// Why not.
+        reason: &'static str,
+    },
+    /// A module has no data slot of this index.
+    #[error("module {module} has no data slot {index}")]
+    NoSuchData {
+        /// The module.
+        module: ModuleId,
+        /// The index asked for.
+        index: usize,
+    },
     /// The command queue to the audio thread is full. Try again after the
     /// engine has processed a block.
     #[error("the engine command queue is full; is the audio engine running?")]

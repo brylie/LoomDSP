@@ -116,6 +116,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
         },
     ],
+    data: &[],
     roles: &[],
 };
 

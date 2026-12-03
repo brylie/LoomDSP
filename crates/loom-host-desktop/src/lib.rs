@@ -22,7 +22,10 @@
 
 #![warn(missing_docs)]
 
+pub mod audio_file;
+pub mod audio_folder;
 mod capture;
+pub mod durable;
 mod midi_clock;
 mod midi_inputs;
 pub use midi_inputs::InputRegistry;

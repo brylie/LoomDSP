@@ -116,14 +116,15 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         10,
         &[
             Widget::shape(0, 0, 15, "out", "Wave", |params, x, _| lfo_preview(params, x)),
-            Widget::segmented(0, 5, 7, "sync"),
-            Widget::select(9, 5, "shape"),
+            Widget::select(1, 5, "sync"),
+            Widget::select(8, 5, "shape"),
             // One of these shows, by the sync mode (ADR-0030).
             Widget::knob(3, 7, "rate"),
             Widget::knob(9, 7, "cycles"),
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::MODULATOR)],
 };
 

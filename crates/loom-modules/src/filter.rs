@@ -44,6 +44,14 @@ const FACE_ROWS: u8 = 6;
 /// each, as SVF's and Ladder's do at 11 units (G8).
 const TWO_READOUT_ROWS: u8 = FACE_ROWS + 1;
 
+/// The rows of a face with one readout row and one row of legend, as
+/// One-Pole's is with its two outputs (H3).
+const ONE_LEGEND_ROW: u8 = FACE_ROWS + 1;
+
+/// The rows of a face with two readout rows and two rows of legend, as
+/// SVF's and Crossover's are with three or four outputs (H3).
+const TWO_LEGEND_ROWS: u8 = TWO_READOUT_ROWS + 2;
+
 /// A filter face's width: the tile's own minimum, 11 units, so it grows no
 /// tile and has room for its readouts.
 const FACE_COLUMNS: u8 = 11;
@@ -56,7 +64,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     name: "SVF",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -71,7 +79,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -145,14 +153,15 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
     // Resonance caption and the Bandpass and Highpass labels room (#455).
     panel: Panel::new(
         FACE_COLUMNS,
-        TWO_READOUT_ROWS + 3,
+        TWO_LEGEND_ROWS + 3,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &SVF_FACE),
-            Widget::knob(2, TWO_READOUT_ROWS, "cutoff"),
-            Widget::knob(6, TWO_READOUT_ROWS, "resonance"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &SVF_FACE),
+            Widget::knob(2, TWO_LEGEND_ROWS, "cutoff"),
+            Widget::knob(6, TWO_LEGEND_ROWS, "resonance"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
@@ -320,7 +329,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     name: "One-Pole",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -335,7 +344,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -376,13 +385,14 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
         FACE_COLUMNS,
-        FACE_ROWS + 3,
+        ONE_LEGEND_ROW + 3,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, FACE_ROWS, &ONEPOLE_FACE),
-            Widget::knob(4, FACE_ROWS, "cutoff"),
+            Widget::face(0, 0, FACE_COLUMNS, ONE_LEGEND_ROW, &ONEPOLE_FACE),
+            Widget::knob(4, ONE_LEGEND_ROW, "cutoff"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole {
         outputs: &[("out", "lowpass")],
         ..FillsRole::of(&roles::FILTER)
@@ -513,7 +523,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
     name: "Ladder",
     category: "Filter",
     family: loom_core::Family::FiltersAndEffects,
-    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: +0.1 doubles the cutoff.",
+    description: "A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -528,7 +538,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
             name: "cutoff",
             label: "Cutoff",
             signal: SignalType::Pitch,
-            description: "Moves the cutoff as pitch: +0.1 doubles it.",
+            description: "Moves the cutoff as pitch: each +0.1 raises it one octave.",
             default: PortDefault::Value(0.0),
             range: loom_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -597,7 +607,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         TWO_READOUT_ROWS + 5,
         &[
             Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &LADDER_FACE),
-            Widget::segmented(0, TWO_READOUT_ROWS, FACE_COLUMNS, "slope"),
+            Widget::select(2, TWO_READOUT_ROWS, "slope").wide(7),
             // One unit apart, so "Resonance" fits between its neighbours.
             Widget::knob(0, TWO_READOUT_ROWS + 2, "cutoff"),
             Widget::knob(4, TWO_READOUT_ROWS + 2, "resonance"),
@@ -605,6 +615,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
+    data: &[],
     roles: &[FillsRole::of(&roles::FILTER)],
 };
 
@@ -852,15 +863,16 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Crossover::new(config))),
     panel: Panel::new(
         FACE_COLUMNS,
-        TWO_READOUT_ROWS + 5,
+        TWO_LEGEND_ROWS + 5,
         &[
-            Widget::face(0, 0, FACE_COLUMNS, TWO_READOUT_ROWS, &CROSSOVER_FACE),
-            Widget::segmented(2, TWO_READOUT_ROWS, 6, "bands"),
-            Widget::knob(2, TWO_READOUT_ROWS + 2, "low_split"),
-            Widget::knob(6, TWO_READOUT_ROWS + 2, "high_split"),
+            Widget::face(0, 0, FACE_COLUMNS, TWO_LEGEND_ROWS, &CROSSOVER_FACE),
+            Widget::select(2, TWO_LEGEND_ROWS, "bands").wide(7),
+            Widget::knob(2, TWO_LEGEND_ROWS + 2, "low_split"),
+            Widget::knob(6, TWO_LEGEND_ROWS + 2, "high_split"),
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -322,6 +322,9 @@ pub struct ModuleRows {
     /// One row per parameter, in descriptor order. Empty shows "No
     /// parameters."
     pub params: Vec<ParamRow>,
+    /// One row per data slot that holds audio, in descriptor order
+    /// (module-data.md, Loading audio into a slot).
+    pub buffers: Vec<BufferRow>,
     /// **Drives**: one group per output that drives at least one
     /// assignment. Empty shows no **Drives** section.
     pub drives: Vec<DrivesGroup>,
@@ -340,6 +343,24 @@ pub struct ModuleRows {
     /// **Displays**: the module's displays, inside a sub-patch. Empty shows
     /// no **Displays** section.
     pub displays: Vec<DisplayRow>,
+}
+
+/// One audio slot of a module.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BufferRow {
+    /// The slot's place in the descriptor.
+    pub index: usize,
+    /// Its name, which its UI ID is made from.
+    pub name: &'static str,
+    /// Its label.
+    pub label: &'static str,
+    /// What it is for, shown in hover text.
+    pub description: &'static str,
+    /// What it holds, as `1.20 s, stereo`, or what loads.
+    pub text: String,
+    /// True while audio the player picked loads: the button then does
+    /// nothing.
+    pub loading: bool,
 }
 
 /// One port shown in the inspector.
@@ -548,23 +569,18 @@ pub enum ParamMode {
 pub enum ParamControl {
     /// A slider, for a parameter without choice names.
     Slider,
-    /// Radio buttons, one per choice name, for 4 names or fewer.
-    Radio {
-        choices: Vec<&'static str>,
-        /// Index of the current value's name.
-        selected: usize,
+    /// A switch, for the names Off and On.
+    Switch {
+        /// True for On.
+        on: bool,
     },
-    /// A pick list, for more than 4 names.
+    /// A list of the choice names.
     PickList {
         choices: Vec<&'static str>,
         /// Index of the current value's name.
         selected: usize,
     },
 }
-
-/// Most choice names the inspector shows as radio buttons. More get a pick
-/// list, so a long list does not push the other rows down.
-pub const MAX_RADIO_CHOICES: usize = 4;
 
 impl ParamControl {
     /// The control for `spec`, showing `value`.
@@ -574,11 +590,13 @@ impl ParamControl {
             return Self::Slider;
         }
         let selected = (spec.clamp(value) - spec.min).max(0.0) as usize;
-        let choices = choices.to_vec();
-        if choices.len() <= MAX_RADIO_CHOICES {
-            Self::Radio { choices, selected }
+        if spec.is_off_on() {
+            Self::Switch { on: selected == 1 }
         } else {
-            Self::PickList { choices, selected }
+            Self::PickList {
+                choices: choices.to_vec(),
+                selected,
+            }
         }
     }
 }
@@ -1540,9 +1558,32 @@ impl App {
                 })
                 .collect(),
             params,
+            buffers: self.buffer_rows(node, ModuleId(id)),
             drives: self.drives(&names, id),
             add: None,
         })
+    }
+
+    /// The audio slots of a module. A slot that is never saved is the
+    /// module's own, and has no row.
+    fn buffer_rows(&self, node: &loom_core::Node, id: ModuleId) -> Vec<BufferRow> {
+        let slots = node.descriptor.data.iter().enumerate();
+        let rate = self.session.controller.config().sample_rate;
+        slots
+            .filter(|(_, spec)| spec.saved)
+            .filter_map(|(index, spec)| {
+                let loom_core::DataKind::Buffer(limits) = &spec.kind;
+                let (text, loading) = self.session.audio.row(id, index, node.data(index)?, limits, rate);
+                Some(BufferRow {
+                    index,
+                    name: spec.name,
+                    label: spec.label,
+                    description: spec.description,
+                    text,
+                    loading,
+                })
+            })
+            .collect()
     }
 
     /// The assignments on a parameter, in engine order
@@ -1652,17 +1693,6 @@ fn encoding_name(encoding: MidiEncoding) -> &'static str {
         MidiEncoding::Offset64 => "Offset 64",
         MidiEncoding::TwosComplement => "Two's complement",
         MidiEncoding::SignBit => "Sign bit",
-    }
-}
-
-/// Filtered choice names keep their UI identity when the count switches lists.
-fn choice_ui(root: &UiId, spec: &ParamSpec, index: usize, name: &str) -> UiId {
-    let root = root.clone();
-    // A radio group's radios are its direct children (the 4d.2 renames).
-    if spec.options.count_choices.is_some() {
-        root.with(name)
-    } else {
-        root.with(index as u32)
     }
 }
 

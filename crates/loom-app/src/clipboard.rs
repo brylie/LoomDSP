@@ -38,6 +38,10 @@ pub const COULD_NOT_READ: &str = "Couldn't read the clipboard";
 /// A trailing RON comment retains placeholder ports that have no copied link.
 const PORTS_COMMENT: &str = "// LoomDSP placeholder ports: ";
 
+/// A trailing RON comment says that the copied tiles had audio, which the text
+/// does not hold (clipboard.md, Audio).
+const NO_AUDIO_COMMENT: &str = "// LoomDSP: copied without audio";
+
 /// Clipboard-only names kept even when their cables are outside the selection.
 #[derive(Debug, Serialize, Deserialize)]
 struct PlaceholderPorts {
@@ -89,7 +93,7 @@ impl SlotMember {
 enum Member {
     /// A module, in the same resolved form a patch loads with, so the
     /// clipboard holds no name lookups of its own (#651).
-    Module(ResolvedModule),
+    Module(Box<ResolvedModule>),
     /// A sub-patch tile.
     Instance(InstanceMember),
     /// A slot with its backing part, one visible tile.
@@ -167,6 +171,29 @@ pub struct Group {
     /// The patch-wide modules the text held, which a paste leaves out
     /// (sub-patches.md, rule 8), as the player knows them.
     left_out: Vec<String>,
+    /// True when a tile had audio, which the group never holds
+    /// (clipboard.md, Audio).
+    without_audio: bool,
+}
+
+/// What a command did, for the status bar.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Done {
+    /// The words.
+    pub text: String,
+    /// Whether something was left out, so it is a warning.
+    pub warning: bool,
+}
+
+impl Done {
+    /// Puts it on the status line.
+    pub fn say(self, alerts: &mut crate::alerts::Alerts) {
+        if self.warning {
+            alerts.warn(self.text);
+        } else {
+            alerts.say(self.text);
+        }
+    }
 }
 
 /// What [`Group::add`] made.
@@ -255,7 +282,11 @@ impl Group {
         let mut members: Vec<Member> = Vec::new();
         let mut definitions = BTreeMap::new();
         for (id, node) in graph.nodes().filter(|(id, _)| selected.contains(&id.0)) {
-            members.push(Member::Module(ResolvedModule::from_node(id, node, layout(id))));
+            members.push(Member::Module(Box::new(ResolvedModule::from_node(
+                id,
+                node,
+                layout(id),
+            ))));
         }
         for (id, tile) in hierarchy.structural_tiles(level) {
             if !selected.contains(&id.0) {
@@ -340,12 +371,27 @@ impl Group {
                 })
             })
             .collect();
+        let mut without_audio = false;
+        for member in &mut members {
+            without_audio |= match member {
+                Member::Module(module) => module.drop_audio(),
+                Member::Slot(slot) => {
+                    loom_patch::drop_audio(std::slice::from_mut(&mut slot.tile))
+                        | loom_patch::drop_audio(slot.part.as_mut_slice())
+                }
+                Member::Instance(_) => false,
+            };
+        }
+        for definition in definitions.values_mut() {
+            without_audio |= loom_patch::drop_audio(&mut definition.modules);
+        }
         Self {
             members,
             definitions,
             cables,
             modulation,
             left_out: Vec::new(),
+            without_audio,
         }
     }
 
@@ -355,7 +401,7 @@ impl Group {
     /// bar, if the text is not a patch or refers to something that does
     /// not exist.
     pub fn from_text(text: &str, registry: &Registry) -> Result<Self, String> {
-        let patch = match Patch::from_ron(text) {
+        let mut patch = match Patch::from_ron(text) {
             Ok(patch) => patch,
             Err(error @ PatchError::TooNew { .. }) => return Err(format!("Cannot paste: {error}")),
             Err(_) => return Err(NOTHING_TO_PASTE.to_string()),
@@ -370,7 +416,12 @@ impl Group {
             .transpose()
             .map_err(|_| "Cannot paste: invalid placeholder ports".to_string())?
             .unwrap_or_default();
-        Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))
+        // The names in the text are of files next to another patch, or of ones
+        // that another module owns.
+        let had_audio = patch.drop_audio() | text.lines().any(|line| line == NO_AUDIO_COMMENT);
+        let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
+        group.without_audio = had_audio;
+        Ok(group)
     }
 
     fn from_patch(patch: &Patch, registry: &Registry, ports: &BTreeMap<u32, PlaceholderPorts>) -> Result<Self, String> {
@@ -475,7 +526,7 @@ impl Group {
             if member.unknown.as_ref().is_some_and(|unknown| unknown.inputs.len() > 64) {
                 return Err("a placeholder cannot have more than 64 inputs".into());
             }
-            members.push(Member::Module(member));
+            members.push(Member::Module(Box::new(member)));
         }
         members.sort_by_key(Member::id);
         let group = Self {
@@ -484,6 +535,7 @@ impl Group {
             cables: Vec::new(),
             modulation: Vec::new(),
             left_out,
+            without_audio: false,
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
         let output = |(id, name): &(u32, String)| -> Result<Source, String> {
@@ -554,6 +606,7 @@ impl Group {
                     position: instance.layout.position,
                     size: instance.layout.size,
                     ranges: BTreeMap::new(),
+                    data: Default::default(),
                 },
                 Member::Slot(slot) => {
                     patch.modules.extend(slot.part.iter().cloned());
@@ -608,6 +661,10 @@ impl Group {
         if !ports.is_empty() {
             text.push_str(PORTS_COMMENT);
             text.push_str(&serde_json::to_string(&ports).expect("placeholder names serialise"));
+            text.push('\n');
+        }
+        if self.without_audio {
+            text.push_str(NO_AUDIO_COMMENT);
             text.push('\n');
         }
         text
@@ -707,6 +764,21 @@ impl Group {
         }
     }
 
+    /// What a command did with the group, for the status bar: `Copied
+    /// Filter`, or, as a warning, `Copied Wavetable without its audio`.
+    pub fn done(&self, done: &str) -> Done {
+        let what = self.describe();
+        let text = match (self.without_audio, self.members.len()) {
+            (false, _) => format!("{done} {what}"),
+            (true, 1) => format!("{done} {what} without its audio"),
+            (true, _) => format!("{done} {what} without their audio"),
+        };
+        Done {
+            text,
+            warning: self.without_audio,
+        }
+    }
+
     /// The patch-wide modules a paste of this group leaves out, for the
     /// status bar: `The Transport was left out: it lives at the top level.`
     /// Empty when the text had none.
@@ -777,6 +849,20 @@ impl Group {
             ));
         }
         Ok(())
+    }
+
+    /// The bytes of module data that the group adds to a patch file.
+    pub fn data_len(&self) -> usize {
+        let members = self.members.iter().map(|member| match member {
+            Member::Module(module) => module.raw_data_len(),
+            Member::Slot(slot) => {
+                loom_patch::data_len(std::slice::from_ref(&slot.tile)) + loom_patch::data_len(slot.part.as_slice())
+            }
+            Member::Instance(_) => 0,
+        });
+        let definitions = self.definitions.values();
+        let definitions = definitions.map(|definition| loom_patch::data_len(&definition.modules));
+        members.chain(definitions).sum()
     }
 
     /// Adds the group at `level` with new ids, its top-left corner at

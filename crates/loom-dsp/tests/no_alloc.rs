@@ -21,6 +21,7 @@ use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
 use loom_dsp::phase::{fraction, warp};
 use loom_dsp::random::Rng;
+use loom_dsp::resample::Resampler;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 
@@ -207,6 +208,17 @@ fn envelope_and_slew_never_allocate() {
         envelope.reset();
         slew.reset();
     });
+}
+
+/// Converting up and down, past both ends of the input.
+#[test]
+fn resampling_never_allocates() {
+    let input = vec![0.5; FRAMES];
+    let mut output = vec![0.0; FRAMES * 3];
+    for to in [44_100.0, 96_000.0] {
+        let resampler = Resampler::new(f64::from(RATE), to);
+        assert_no_alloc(|| resampler.process(&input, 0, &mut output));
+    }
 }
 
 /// The blends: a member fade through starts, reversals, waits, and cuts,

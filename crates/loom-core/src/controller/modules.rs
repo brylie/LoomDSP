@@ -85,10 +85,13 @@ impl Controller {
             rebuilt.ranges.clone_from(&node.ranges);
             rebuilt.limits.clone_from(&node.limits);
             rebuilt.params = node.descriptor.saved_values(&node.params);
+            rebuilt.data.clone_from(&node.data);
+            rebuilt.raw_data.clone_from(&node.raw_data);
             if let Some(fresh) = rebuilt.slot.and_then(|slot| next.slots.fresh_mut(slot)) {
                 for (index, &value) in rebuilt.params.iter().enumerate() {
                     fresh.module.set_param(index, value);
                 }
+                fresh.data = Self::engine_data(rebuilt, next.config.sample_rate);
             }
         }
         next.graph.cables.clone_from(&self.graph.cables);
@@ -204,6 +207,7 @@ impl Controller {
                         .enumerate()
                         .filter(|(_, d)| d.kind == crate::descriptor::DisplayKind::Trigger)
                         .fold(0, |mask, (i, _)| mask | (1 << i)),
+                    data: vec![crate::SlotData::Empty; descriptor.data.len()].into_boxed_slice(),
                 };
                 self.slots.hold(slot, fresh);
                 Some(slot)
@@ -293,6 +297,11 @@ impl Slots {
     /// Holds a new module in a slot just taken, until the next commit.
     pub(super) fn hold(&mut self, slot: usize, fresh: Fresh) {
         self.fresh.insert(slot, fresh);
+    }
+
+    /// True when the module in `slot` was not sent to the engine yet.
+    pub(super) fn is_fresh(&self, slot: usize) -> bool {
+        self.fresh.contains_key(&slot)
     }
 
     /// The module held in `slot`, if it has not been sent to the engine yet.

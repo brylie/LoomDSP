@@ -49,8 +49,8 @@ fn numbers<T: Pod>(items: &[T]) -> Vec<Vec<f32>> {
 /// A rounded box (`loom_ui::paint::Shape`): its rect, then its fill and
 /// border colours, then its radius and border width, then its soft edge.
 const SHAPE: &[usize] = &[1, 2];
-/// A cable: its ends, then its two colours, then its width and dash.
-const CABLE: &[usize] = &[1, 2];
+/// A cable: its ends, then its colour, then its width and dash.
+const CABLE: &[usize] = &[1];
 /// A knob's arc: its circle, its angles, then its colour.
 const ARC: &[usize] = &[2];
 /// A trace's piece: its ends, then its colour, its clip, and its width.
@@ -58,7 +58,8 @@ const SEGMENT: &[usize] = &[1];
 
 impl CanvasFrame {
     /// The frame as plain data: the scene's shapes and cables, the bar
-    /// ranges it draws, the controls' arcs, shapes, and lines, the traces'
+    /// ranges it draws, the controls' arcs, shapes, lines, and the
+    /// shapes over them, the traces'
     /// segments and fills, the overlay's shapes and cables, and the dot
     /// grid. Nothing is uploaded.
     pub fn record(&self) -> FrameRecord {
@@ -99,6 +100,11 @@ impl CanvasFrame {
                 name: "controls.lines",
                 colours: SEGMENT,
                 items: numbers(&controls.lines),
+            });
+            lists.push(RecordList {
+                name: "controls.over",
+                colours: SHAPE,
+                items: numbers(&controls.over),
             });
         }
         if let Some(traces) = &self.traces {

@@ -186,7 +186,7 @@ impl Hierarchy {
                 key.clone(),
                 Held {
                     params,
-                    ranges: BTreeMap::new(),
+                    ..Held::default()
                 },
             );
             return Some(key);
@@ -200,6 +200,7 @@ impl Hierarchy {
                 held.ranges.insert(spec.name.to_string(), range);
             }
         }
+        held.data = ResolvedModule::from_node(part_id, node, Layout::default()).write().data;
         let key = PartKey::Module(node.descriptor.kind());
         let state = self.slots.get_mut(slot_path)?;
         state.held.insert(key.clone(), held);
@@ -296,6 +297,12 @@ impl Hierarchy {
                     let _ = controller.set_range(new_id, index, ParamRange::new(min, max));
                 }
             }
+            // The new module is not in the engine yet, so its data needs no
+            // room in the queue.
+            let (data, raw) = resolve_data(&held.data, descriptor);
+            let data = data.into_iter().enumerate().filter(|(_, value)| !value.is_empty());
+            controller.set_data_all(data.map(|(index, value)| (new_id, index, value)).collect())?;
+            controller.set_raw_data(new_id, raw)?;
         }
         for (role_name, value) in &old_values {
             let own = fills.own_param(role_name);

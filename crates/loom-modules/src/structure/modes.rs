@@ -127,6 +127,7 @@ pub static SUM: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -198,6 +199,7 @@ pub static SPREAD_SUM: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(SpreadSum::new(config.sample_rate, 1))),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -298,6 +300,7 @@ pub static MEMBER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(MemberValue { member: 1.0 })),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -387,6 +390,7 @@ pub static SELECT: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

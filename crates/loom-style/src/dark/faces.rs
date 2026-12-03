@@ -1,6 +1,8 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
-use crate::{CutoffLine, FaceCurve, FaceHandle, FaceLine, FaceMinimums, FaceRing, FaceWell, Faces};
+use crate::{
+    CurveLines, CutoffLine, FaceCurve, FaceHandle, FaceLegend, FaceLine, FaceMinimums, FaceRing, FaceWell, Faces,
+};
 
 use super::hex;
 
@@ -18,6 +20,16 @@ pub(crate) const FACES: Faces = Faces {
     curve: FaceCurve {
         width: 2.0,
         focus_width: 3.0,
+        lines: CurveLines {
+            dash: [8.0, 4.0],
+            dot: [0.0, 5.0],
+            dash_dot: [8.0, 3.0, 2.0, 3.0],
+        },
+    },
+    legend: FaceLegend {
+        row: 15.0,
+        sample: 16.0,
+        gap: 4.0,
     },
     cutoff_line: CutoffLine {
         width: 1.5,
@@ -50,7 +62,7 @@ pub(crate) const FACES: Faces = Faces {
         output_width: 8.0,
         track: hex(0x3A2F4F),
         hand_width: 2.5,
-        inner: 0.69,
+        inner: 0.60,
         step: 12.0,
         step_now: 16.0,
         fire_mark: 4.0,

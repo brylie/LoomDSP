@@ -59,6 +59,7 @@ fn a_button_writes_the_parameter_its_mode_chooses() {
             &[Widget::button(0, 0, "on", "hold", "mode"), Widget::toggle(6, 0, "mode")],
         ),
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let button = &BUTTONS.panel.widgets[0];
@@ -110,6 +111,7 @@ fn select_and_shape_panel_bindings_are_checked() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: Panel::new(6, 7, widgets),
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let valid = descriptor(&VALID, &PARAMS);

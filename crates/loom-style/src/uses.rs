@@ -163,7 +163,12 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("surfaces.canvas_dot", Use::Decoration, NONE),
     colour("surfaces.control_body", Use::Fill, NONE),
     colour("surfaces.control_track", Use::Fill, NONE),
-    colour("surfaces.control_edge", Use::Mark, ON_TILE),
+    // A box's edge and a list's down mark are read against the box too.
+    colour(
+        "surfaces.control_edge",
+        Use::Mark,
+        &[("surfaces.tile", Floor::Mark), ("surfaces.control_body", Floor::Mark)],
+    ),
     colour(
         "surfaces.text",
         Use::Text,
@@ -176,7 +181,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour(
         "surfaces.text_dim",
         Use::Text,
-        &[("surfaces.tile", Floor::Text), ("surfaces.face_well", Floor::Text)],
+        &[
+            ("surfaces.tile", Floor::Text),
+            ("surfaces.face_well", Floor::Text),
+            ("surfaces.control_body", Floor::Mark),
+        ],
     ),
     colour("canvas.title_bar", Use::Decoration, NONE),
     colour("canvas.text_bar", Use::Decoration, NONE),

@@ -11,7 +11,7 @@ ID `loom.role.filter` · Version 1
 | Port | Signal | Requirement | Description |
 |---|---|---|---|
 | In (`in`) | audio | Required | The audio to filter. |
-| Cutoff (`cutoff`) | pitch | Optional | Moves the cutoff as pitch: +0.1 doubles it. |
+| Cutoff (`cutoff`) | pitch | Optional | Moves the cutoff as pitch: each +0.1 raises it one octave. |
 
 ## Outputs
 

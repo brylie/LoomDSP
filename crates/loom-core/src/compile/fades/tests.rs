@@ -66,6 +66,7 @@ const fn module(
         role: ModuleRole::Dsp(|_| Box::new(Silent)),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     }
 }
@@ -298,6 +299,7 @@ fn an_unknown_module_downstream_switches() {
             kind: "test.gone@1".into(),
             params: BTreeMap::new(),
             ranges: BTreeMap::new(),
+            data: Default::default(),
             inputs: vec!["phase".into(), "in".into()],
             outputs: vec!["out".into()],
             parameters: Vec::new(),
