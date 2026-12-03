@@ -121,8 +121,8 @@ impl EncodedAudio {
 ///
 /// # Errors
 ///
-/// [`LoadError::Stopped`], and [`LoadError::Failed`] for audio that FLAC cannot
-/// hold.
+/// [`LoadError::Stopped`], [`LoadError::Memory`], and [`LoadError::Failed`] for
+/// audio that FLAC cannot hold.
 pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Vec<u8>, LoadError> {
     let scale = source.scale();
     let steps = |sample: &f32| scale.to_steps(*sample);
@@ -137,6 +137,11 @@ pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Vec<u8
         channels: channels.len() as u8,
         bits: if spare { 16 } else { 24 },
     };
+    // Audio that gets no smaller takes this much, and a little more.
+    let most = source.frames() * channels.len() * usize::from(format.bits / 8);
+    Vec::<u8>::new()
+        .try_reserve_exact(most)
+        .map_err(|_| LoadError::Memory)?;
     let shift = 24 - format.bits;
     let mut writer = Writer::new(format).map_err(|_| LoadError::Failed)?;
     for start in (0..source.frames()).step_by(CHUNK_FRAMES) {

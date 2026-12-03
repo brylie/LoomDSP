@@ -8,7 +8,7 @@
 //! that fails at any point leaves the earlier patch with its audio. See
 //! `docs/learn/audio-in-patches.md`.
 
-use crate::audio_file::{CopyError, Digest, LoadError, Stamp, check_folder, copy_same, open_named};
+use crate::audio_file::{Digest, LoadError, Stamp, check_folder, open_named};
 use crate::durable;
 use crate::patch_file::PatchFileError;
 use loom_core::{Buffer, Samples};
@@ -16,8 +16,7 @@ use loom_patch::data::{DataPlace, PatchData, name};
 use loom_patch::{Patch, PatchModule};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{File, OpenOptions};
-use std::hash::{BuildHasher, Hasher};
-use std::io::{self, Read, Write};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
@@ -25,6 +24,9 @@ mod encoded;
 pub use encoded::EncodedAudio;
 use encoded::Holder;
 pub(crate) use encoded::encode;
+mod work;
+use work::{Copied, Cut, Folder, Made, Task, Temp, Unread};
+pub use work::{Ready, Work, WorkError};
 
 /// Largest file copied as it is, because it could not be read as audio.
 const MAX_COPY: u64 = 512 << 20;
@@ -76,9 +78,9 @@ pub struct AudioStore {
     kept: BTreeSet<PathBuf>,
     /// Where audio is in its encoded form, for the whole app.
     encoded: EncodedAudio,
-    /// Makes every new file fail, as a full disk does.
+    /// Makes every new file fail.
     #[cfg(test)]
-    full: bool,
+    fault: Option<AudioProblem>,
 }
 
 /// Audio a save could not bring along. The patch names it as before.
@@ -149,6 +151,20 @@ pub struct Saved {
     /// Audio that could not be written, by its name in the patch. Only a
     /// recovery copy goes on without it.
     pub unwritten: Vec<String>,
+    /// Files in the patch's own folder that another program changed, so that the
+    /// patch has its audio in new files: the names of both.
+    pub changed: Vec<(String, String)>,
+    /// Files that were gone from the patch's own folder, and were written again.
+    pub missing: Vec<String>,
+}
+
+/// What a save of the player's own file still needs.
+#[derive(Debug)]
+pub enum Plan {
+    /// Nothing: [`AudioStore::save_ready`] can go on.
+    Ready(Ready),
+    /// Audio files that are not made yet.
+    Work(Work),
 }
 
 /// One save, while it runs.
@@ -156,16 +172,24 @@ struct Saving<'a> {
     store: &'a mut AudioStore,
     /// The name of the patch's own audio folder.
     own: String,
-    folder: PathBuf,
+    folder: Folder,
     purpose: Purpose,
     /// What is in the folder, once it was looked at.
     there: Option<There>,
-    /// Whether this save made the folder.
-    made_folder: bool,
     /// Files this save wrote.
     wrote: Vec<PathBuf>,
     copied_bytes: u64,
+    /// Files that were made for this save before.
+    ready: Ready,
+    /// Set to find out what there is to make, and to write nothing: the files
+    /// that are not made yet.
+    plan: Option<Vec<Task>>,
     report: Saved,
+}
+
+/// Work that is not stopped.
+fn never() -> bool {
+    false
 }
 
 /// What an audio folder holds.
@@ -364,31 +388,109 @@ impl AudioStore {
     /// fails. The folder then holds what it held before.
     pub fn save(
         &mut self,
-        mut patch: Patch,
+        patch: Patch,
         target: &Path,
         purpose: Purpose,
         write: impl FnOnce(&Patch) -> Result<(), PatchFileError>,
     ) -> Result<Saved, PatchFileError> {
+        self.save_with(patch, target, purpose, Ready::default(), write)
+    }
+
+    /// As [`AudioStore::save`], for the player's own file, with the audio files
+    /// that were made for it. A file that is not `ready` is made now.
+    ///
+    /// # Errors
+    ///
+    /// As [`AudioStore::save`]. What was made is deleted.
+    pub fn save_ready(
+        &mut self,
+        patch: Patch,
+        target: &Path,
+        ready: Ready,
+        write: impl FnOnce(&Patch) -> Result<(), PatchFileError>,
+    ) -> Result<Saved, PatchFileError> {
+        self.save_with(patch, target, Purpose::Save, ready, write)
+    }
+
+    /// What a save of `patch` to `target`, as the player's own file, has to make
+    /// besides what is `ready`. Reads and writes no audio.
+    pub fn plan(&mut self, mut patch: Patch, target: &Path, ready: Ready) -> Plan {
+        let mut saving = self.saving(target, Purpose::Save, ready);
+        saving.plan = Some(Vec::new());
+        // Nothing is written, so nothing fails.
+        let _ = saving.place_all(&mut patch);
+        let Saving {
+            folder,
+            own,
+            ready,
+            plan,
+            store,
+            ..
+        } = saving;
+        match plan {
+            Some(tasks) if !tasks.is_empty() => Plan::Work(Work::new(folder, own, store.encoded.clone(), tasks, ready)),
+            _ => Plan::Ready(ready),
+        }
+    }
+
+    /// Learns which files hold which audio from `other`. It may clean up none of
+    /// those files.
+    pub fn learn(&mut self, other: &Self) {
+        for (audio, files) in other.files.values() {
+            let Some(audio) = audio.upgrade() else { continue };
+            for file in files {
+                let known = self.files.get(&Arc::as_ptr(&audio).addr());
+                if known.is_none_or(|(_, known)| known.iter().all(|own| own.path != file.path)) {
+                    self.remember(&audio, file.path.clone(), file.stamp);
+                }
+            }
+        }
+        for (path, copies) in &other.copies {
+            let known = self.copies.entry(path.clone()).or_default();
+            let new = copies.iter().filter(|copy| !known.contains(copy));
+            let new: Vec<OnDisk> = new.cloned().collect();
+            known.extend(new);
+        }
+    }
+
+    /// A save to `target`, as it starts.
+    fn saving(&mut self, target: &Path, purpose: Purpose, ready: Ready) -> Saving<'_> {
         let parent = folder_of(target);
         let mut own = folder_name(target);
         let folder = as_spelled(&parent.join(&own));
         if let Some(spelled) = folder.file_name().and_then(|n| n.to_str()) {
             own = spelled.to_string();
         }
-        let mut saving = Saving {
+        let folder = Folder::new(folder, purpose == Purpose::Save);
+        #[cfg(test)]
+        let folder = folder.failing(self.fault);
+        Saving {
             folder,
             store: self,
             own,
             purpose,
             there: None,
-            made_folder: false,
             wrote: Vec::new(),
             copied_bytes: 0,
+            ready,
+            plan: None,
             report: Saved::default(),
-        };
+        }
+    }
+
+    /// [`AudioStore::save`], with the audio files that were made before.
+    fn save_with(
+        &mut self,
+        mut patch: Patch,
+        target: &Path,
+        purpose: Purpose,
+        ready: Ready,
+        write: impl FnOnce(&Patch) -> Result<(), PatchFileError>,
+    ) -> Result<Saved, PatchFileError> {
+        let mut saving = self.saving(target, purpose, ready);
         let placed = saving.place_all(&mut patch);
         if purpose == Purpose::Save && !saving.wrote.is_empty() {
-            durable::sync_folder(&saving.folder);
+            durable::sync_folder(saving.folder.path());
         }
         match placed.and_then(|()| write(&patch)) {
             Ok(()) => {
@@ -397,7 +499,7 @@ impl AudioStore {
                 // is in none of its files, and may need the room.
                 let all_written = saving.report.unwritten.is_empty() || purpose == Purpose::Recovery;
                 if saving.report.left_behind.is_empty() && all_written && saving.store.unchecked.is_none() {
-                    saving.clean_up(&parent, &mut patch);
+                    saving.clean_up(&folder_of(target), &mut patch);
                 }
                 Ok(saving.report)
             }
@@ -432,7 +534,7 @@ pub fn delete_all(target: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Whether `name` is one [`write_temp`] fills a file under.
+/// Whether `name` is one that a file is filled under.
 fn is_temp(name: &str) -> bool {
     let middle = name.strip_prefix('.').and_then(|name| name.strip_suffix(".tmp"));
     middle.is_some_and(|middle| middle.len() == 16 && middle.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -465,7 +567,7 @@ impl Saving<'_> {
     fn keep_apart(&self, place: &DataPlace, entry: &mut PatchData) {
         let Some((file, _)) = entry.file() else { return };
         let Ok((folder, name)) = name::split(&file) else { return };
-        if folder.eq_ignore_ascii_case(&self.own) && Stamp::at(&self.folder.join(name)).is_some() {
+        if folder.eq_ignore_ascii_case(&self.own) && Stamp::at(&self.folder.path().join(name)).is_some() {
             entry.set_file(&format!("{}/{}", self.own, name::file_of(place, 0)));
         }
     }
@@ -483,6 +585,10 @@ impl Saving<'_> {
                     .get(&audio.source_id())
                     .map(|(_, files)| files.as_slice());
                 let mut file = self.in_place(place, known.unwrap_or_default());
+                if file.is_none() && self.plan.is_some() {
+                    self.plan_audio(place, audio.source());
+                    return Ok(true);
+                }
                 if file.is_none() {
                     file = self.same_in_place(place, audio.source());
                 }
@@ -520,45 +626,82 @@ impl Saving<'_> {
         let start = format!("a-{}.", name::middle(place));
         let file = known.iter().rev().find(|file| {
             let name = file.path.file_name().and_then(|n| n.to_str());
-            file.path.parent() == Some(&self.folder)
+            file.path.parent() == Some(self.folder.path())
                 && name.is_some_and(|n| n.starts_with(&start) && name::number_in(n).is_some())
                 && file.is_there()
         })?;
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
 
+    /// The file among `known` that this patch had at this place, and that is gone
+    /// or another one by now.
+    fn lost_in_place(&self, place: &DataPlace, source: &Arc<Samples>) -> Option<PathBuf> {
+        let start = format!("a-{}.", name::middle(place));
+        let (_, known) = self.store.files.get(&Arc::as_ptr(source).addr())?;
+        let file = known.iter().rev().find(|file| {
+            let name = file.path.file_name().and_then(|n| n.to_str());
+            file.path.parent() == Some(self.folder.path())
+                && name.is_some_and(|n| n.starts_with(&start))
+                // What a clean-up deleted is not lost.
+                && self.store.owned.contains_key(&file.path)
+        })?;
+        (!file.is_there()).then(|| file.path.clone())
+    }
+
+    /// Notes what there is to make for audio at `place`, when it is not ready.
+    fn plan_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) {
+        let middle = name::middle(place);
+        if self.ready.has_audio(&middle, source) {
+            return;
+        }
+        let holders = self.holders_in_place(place, source);
+        if let Some(tasks) = &mut self.plan {
+            tasks.push(Task::Audio {
+                place: middle,
+                source: Arc::clone(source),
+                holders,
+            });
+        }
+    }
+
+    /// The files at this place that held `source`, whatever time they have now.
+    fn holders_in_place(&self, place: &DataPlace, source: &Arc<Samples>) -> Vec<Holder> {
+        let start = format!("a-{}.", name::middle(place));
+        let mut holders = self.store.encoded.files(source);
+        holders.retain(|Holder { path, .. }| {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+            path.parent() == Some(self.folder.path()) && name.starts_with(&start) && name::number_in(name).is_some()
+        });
+        holders
+    }
+
     /// The file at this place already that got another time, and still has all
     /// its bytes. It is known by its new time from here on.
     fn same_in_place(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Option<String> {
-        let start = format!("a-{}.", name::middle(place));
-        for Holder { path, digest } in self.store.encoded.files(source) {
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default();
-            if path.parent() != Some(&self.folder) || !name.starts_with(&start) || name::number_in(name).is_none() {
-                continue;
+        let middle = name::middle(place);
+        let (path, stamp) = match self.ready.take_audio(&middle, source) {
+            Some(Made::Same(path, stamp)) if Stamp::at(&path) == Some(stamp) => (path, stamp),
+            Some(made) => {
+                self.ready.put_audio(&middle, source, made);
+                return None;
             }
-            let before = Stamp::at(&path);
-            let Ok(mut file) = open_held(&path, &digest) else {
-                continue;
-            };
-            let same = copy_same(&mut file, &mut io::sink(), &digest, &|| false).is_ok();
-            let Some(stamp) = before.filter(|stamp| same && Stamp::at(&path) == Some(*stamp)) else {
-                continue;
-            };
-            let reference = format!("{}/{name}", self.own);
-            if let Some(owned) = self.store.owned.get_mut(&path) {
-                *owned = stamp;
-            }
-            self.store.remember(source, path, stamp);
-            return Some(reference);
+            None => work::same_file(&self.holders_in_place(place, source), &never)?,
+        };
+        let reference = format!("{}/{}", self.own, path.file_name()?.to_str()?);
+        if let Some(owned) = self.store.owned.get_mut(&path) {
+            *owned = stamp;
         }
-        None
+        self.store.remember(source, path, stamp);
+        Some(reference)
     }
 
     /// The file among `known` that is in this folder, at whatever place.
     fn anywhere(&self, known: &[OnDisk]) -> Option<String> {
         let file = known.iter().rev().find(|file| {
             let name = file.path.file_name().and_then(|n| n.to_str());
-            file.path.parent() == Some(&self.folder) && name.and_then(name::number_in).is_some() && file.is_there()
+            file.path.parent() == Some(self.folder.path())
+                && name.and_then(name::number_in).is_some()
+                && file.is_there()
         })?;
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
@@ -579,11 +722,15 @@ impl Saving<'_> {
     /// no room for it: the entry keeps the name of the file that holds it, or
     /// else gets a name no file has, so a restore says that it is missing.
     fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
+        let lost = self.lost_in_place(place, source);
         match self.new_audio(place, source) {
             Ok((reference, written, digest)) => {
                 // A recovery copy can go at any time.
                 if self.purpose == Purpose::Save {
                     self.store.encoded.is_in(source, &written.path, digest);
+                    if let Some(lost) = lost {
+                        self.note_lost(&lost, &written.path);
+                    }
                 }
                 self.store.remember(source, written.path, written.stamp);
                 Ok(Some(reference))
@@ -596,40 +743,33 @@ impl Saving<'_> {
         }
     }
 
-    /// Makes a new file with `source`: from the bytes in memory, or else as a copy
-    /// of a file that holds it, or else encoded.
+    /// Notes that the file `lost` did not have its audio any more, so that it is in
+    /// the file `new`.
+    fn note_lost(&mut self, lost: &Path, new: &Path) {
+        let name = |path: &Path| path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        // Looked at again: a file with the old name may be the new one.
+        if lost != new && std::fs::symlink_metadata(lost).is_ok() {
+            self.report.changed.push((name(lost), name(new)));
+        } else {
+            self.report.missing.push(name(lost));
+        }
+    }
+
+    /// Makes a new file with `source`, unless it is ready.
     fn new_audio(
         &mut self,
         place: &DataPlace,
         source: &Arc<Samples>,
     ) -> Result<(String, OnDisk, Digest), AudioProblem> {
-        let bytes = match self.store.encoded.of(source) {
-            Some(bytes) => bytes,
-            None => {
-                for Holder { path, digest } in self.store.encoded.files(source) {
-                    let Ok(mut from) = open_held(&path, &digest) else {
-                        continue;
-                    };
-                    let mut changed = false;
-                    let copied = self.new_file(place, |to| match copy_same(&mut from, to, &digest, &|| false) {
-                        Ok(()) => Ok(()),
-                        Err(CopyError::Write(error)) => Err(error),
-                        Err(CopyError::Changed | CopyError::Stopped) => {
-                            changed = true;
-                            Err(io::ErrorKind::InvalidData.into())
-                        }
-                    });
-                    match copied {
-                        Ok((reference, written)) => return Ok((reference, written, digest)),
-                        Err(_) if changed => {}
-                        Err(problem) => return Err(problem),
-                    }
-                }
-                Arc::new(encode(source, &|| false).map_err(|_| AudioProblem::System(io::ErrorKind::Other))?)
-            }
+        let (temp, digest) = match self.ready.take_audio(&name::middle(place), source) {
+            Some(Made::New(temp, digest)) => (temp, digest),
+            _ => work::make_audio(&self.folder, &self.store.encoded, source, &never).map_err(|cut| match cut {
+                Cut::Problem(problem) => problem,
+                Cut::Stopped => io::ErrorKind::Interrupted.into(),
+            })?,
         };
-        let (reference, written) = self.new_file(place, |file| file.write_all(&bytes))?;
-        Ok((reference, written, Digest::of(&bytes)))
+        let (reference, written) = self.name_file(place, temp)?;
+        Ok((reference, written, digest))
     }
 
     /// An entry with no audio in memory: [`Saving::copy_unread`], and when that
@@ -664,7 +804,7 @@ impl Saving<'_> {
         };
         let in_folder = as_spelled(&base.join(folder));
         let path = in_folder.join(name);
-        if in_folder == self.folder {
+        if in_folder == self.folder.path() {
             // Named as the disk spells the folder, for a disk that cares.
             if folder != self.own {
                 entry.set_file(&format!("{}/{name}", self.own));
@@ -680,40 +820,43 @@ impl Saving<'_> {
             entry.set_file(&reference);
             return Ok(true);
         }
-        let mut from = match open_named(&base, &file) {
-            Ok((_, from)) => from,
-            Err(reason) if reason.is_missing() => return Ok(false),
-            Err(reason) => {
-                self.leave_behind(path, file, LeftReason::Unreadable(reason));
-                return Ok(false);
-            }
+        let middle = name::middle(place);
+        let unread = Unread {
+            base,
+            file,
+            path,
+            nameable,
         };
-        let size = match from.metadata() {
-            Ok(facts) => facts.len(),
-            Err(error) => {
-                self.leave_behind(path, file, LeftReason::Unreadable(error.into()));
-                return Ok(false);
+        if let Some(tasks) = &mut self.plan {
+            if !self.ready.has_copy(&middle, &unread.path) {
+                tasks.push(Task::Copy { place: middle, unread });
             }
-        };
-        let unnamed = (!nameable).then_some(LeftReason::Unnamed);
-        if let Some(reason) = LeftReason::of_size(size, self.copied_bytes).or(unnamed) {
-            self.leave_behind(path, file, reason);
-            return Ok(false);
+            return Ok(true);
         }
-        let copied = self.new_file(place, |to| {
-            io::copy(&mut Read::by_ref(&mut from).take(size), to).map(|_| ())
-        });
+        let copied = match self.ready.take_copy(&middle, &unread.path) {
+            Some(copied) => copied,
+            // Not stopped, so there is an answer.
+            None => work::make_copy(&self.folder, &unread, self.copied_bytes, &never).unwrap_or(Copied::Missing),
+        };
+        let Unread { file, path, .. } = unread;
         match copied {
-            Ok((reference, written)) => {
-                self.copied_bytes += size;
-                self.store.copies.entry(path).or_default().push(written);
-                entry.set_file(&reference);
-                Ok(true)
-            }
-            Err(problem) => {
-                self.leave_behind(path, file, LeftReason::Unwritten(problem));
+            Copied::Missing => Ok(false),
+            Copied::Left(reason) => {
+                self.leave_behind(path, file, reason);
                 Ok(false)
             }
+            Copied::New(temp, size) => match self.name_file(place, temp) {
+                Ok((reference, written)) => {
+                    self.copied_bytes += size;
+                    self.store.copies.entry(path).or_default().push(written);
+                    entry.set_file(&reference);
+                    Ok(true)
+                }
+                Err(problem) => {
+                    self.leave_behind(path, file, LeftReason::Unwritten(problem));
+                    Ok(false)
+                }
+            },
         }
     }
 
@@ -722,30 +865,14 @@ impl Saving<'_> {
         self.report.left_behind.push(LeftBehind { path, file, reason });
     }
 
-    /// Makes a new file at `place` with what `fill` writes, under a name no
-    /// file in the folder has. Returns its name in the patch. It is filled under
-    /// another name first, so nothing half written ever has the real one.
-    fn new_file(
-        &mut self,
-        place: &DataPlace,
-        fill: impl FnOnce(&mut File) -> io::Result<()>,
-    ) -> Result<(String, OnDisk), AudioProblem> {
-        #[cfg(test)]
-        if self.store.full {
-            return Err(io::ErrorKind::StorageFull.into());
-        }
-        let Self { folder, own, .. } = &*self;
-        let (folder, own) = (folder.clone(), own.clone());
-        let purpose = self.purpose;
-        let there = self.ready_folder()?;
-        let temp = write_temp(&folder, |file| {
-            fill(file)?;
-            if purpose == Purpose::Save {
-                durable::sync(file)?;
-            }
-            Ok(())
-        })?;
-        let named = give_name(&temp, |taken| {
+    /// Gives the file `temp` a name for `place` that no file in the folder has.
+    /// Returns its name in the patch. It was filled under another name first, so
+    /// nothing half written ever has the real one.
+    fn name_file(&mut self, place: &DataPlace, temp: Temp) -> Result<(String, OnDisk), AudioProblem> {
+        let folder = self.folder.path().to_path_buf();
+        let own = self.own.clone();
+        let there = self.look()?;
+        let (path, reference) = give_name(temp.path(), |taken| {
             there.names.extend(taken);
             let (number, file) = there.next(place).ok_or(AudioProblem::Numbers)?;
             // The names this store makes follow the rule; checked as every name is.
@@ -754,9 +881,6 @@ impl Saving<'_> {
             there.last = number;
             there.names.insert(file.to_ascii_lowercase());
             Ok((folder.join(file), reference))
-        });
-        let (path, reference) = named.inspect_err(|_| {
-            let _ = std::fs::remove_file(&temp);
         })?;
         self.wrote.push(path.clone());
         let stamp = Stamp::at(&path).ok_or(io::ErrorKind::NotFound)?;
@@ -764,20 +888,11 @@ impl Saving<'_> {
         Ok((reference, OnDisk { path, stamp }))
     }
 
-    /// Checks the patch's audio folder, or makes it, and looks at what is in it.
-    fn ready_folder(&mut self) -> Result<&mut There, AudioProblem> {
+    /// What is in the patch's audio folder, which is there by now.
+    fn look(&mut self) -> Result<&mut There, AudioProblem> {
         if self.there.is_none() {
-            match check_folder(&self.folder) {
+            match check_folder(self.folder.path()) {
                 Ok(()) => {}
-                Err(error) if error.is_missing() => {
-                    std::fs::create_dir(&self.folder).map_err(|e| e.kind())?;
-                    self.made_folder = true;
-                    if self.purpose == Purpose::Save
-                        && let Some(parent) = self.folder.parent()
-                    {
-                        durable::sync_folder(parent);
-                    }
-                }
                 Err(LoadError::System(kind)) => return Err(kind.into()),
                 Err(_) => return Err(AudioProblem::NotAFolder),
             }
@@ -786,7 +901,7 @@ impl Saving<'_> {
                 last: 0,
                 names: HashSet::new(),
             };
-            for entry in std::fs::read_dir(&self.folder).map_err(|e| e.kind())? {
+            for entry in std::fs::read_dir(self.folder.path()).map_err(|e| e.kind())? {
                 let name = entry.map_err(|e| e.kind())?.file_name();
                 let lower = name.to_string_lossy().to_ascii_lowercase();
                 let number = name::number_in(&lower).filter(|number| *number <= MAX_NUMBER);
@@ -811,9 +926,9 @@ impl Saving<'_> {
             self.store.owned.remove(path);
             let _ = std::fs::remove_file(path);
         }
-        if self.made_folder {
+        if self.folder.was_made() {
             // Goes only when it is empty.
-            let _ = std::fs::remove_dir(&self.folder);
+            let _ = std::fs::remove_dir(self.folder.path());
         }
     }
 
@@ -824,16 +939,16 @@ impl Saving<'_> {
         patch.each_data(|_, _, entry| {
             let file = entry.file().map(|(file, _)| file);
             if let Some((folder, name)) = file.as_deref().and_then(|file| name::split(file).ok())
-                && as_spelled(&parent.join(folder)) == self.folder
+                && as_spelled(&parent.join(folder)) == self.folder.path()
             {
                 used.insert(name.to_ascii_lowercase());
             }
         });
-        let here = |path: &&PathBuf| path.parent() == Some(&self.folder);
+        let here = |path: &&PathBuf| path.parent() == Some(self.folder.path());
         let kept = self.store.kept.iter().filter(here);
         let kept = kept.filter_map(|path| path.file_name()?.to_str());
         used.extend(kept.map(str::to_ascii_lowercase));
-        delete_owned(&mut self.store.owned, &self.folder, |name| {
+        delete_owned(&mut self.store.owned, self.folder.path(), |name| {
             !used.contains(&name.to_ascii_lowercase())
         });
     }
@@ -877,23 +992,6 @@ fn open_held(path: &Path, digest: &Digest) -> Result<File, LoadError> {
         Ok(file)
     } else {
         Err(LoadError::NotAllowed)
-    }
-}
-
-/// Writes what `fill` gives to a new file in `folder`, under a name that is in
-/// nobody's way. Returns its path. It is closed by then.
-fn write_temp(folder: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> Result<PathBuf, AudioProblem> {
-    let random = std::hash::RandomState::new().build_hasher().finish();
-    let temp = folder.join(format!(".{random:016x}.tmp"));
-    let mut file = create_new(&temp).map_err(|e| e.kind())?;
-    let result = fill(&mut file);
-    drop(file);
-    match result {
-        Ok(()) => Ok(temp),
-        Err(error) => {
-            let _ = std::fs::remove_file(&temp);
-            Err(error.kind().into())
-        }
     }
 }
 
@@ -941,6 +1039,8 @@ pub enum AudioProblem {
     Numbers,
     /// The file name is not allowed.
     Name,
+    /// The system gave no more memory.
+    Memory,
     /// The system's reason.
     System(io::ErrorKind),
 }
@@ -957,6 +1057,7 @@ impl std::fmt::Display for AudioProblem {
             Self::NotAFolder => "something that is not a folder has its name",
             Self::Numbers => "its file numbers are used up",
             Self::Name => "its name is not allowed",
+            Self::Memory => "there is not enough memory",
             Self::System(io::ErrorKind::StorageFull) => "the disk is full",
             Self::System(io::ErrorKind::PermissionDenied) => "you do not have permission to write there",
             Self::System(_) => "the system could not write there",

@@ -5,6 +5,12 @@ use loom_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Registry, Sca
 use loom_patch::data::Refusal;
 use loom_test::TempDir;
 use std::fs;
+use std::io::Write;
+
+mod waits;
+
+/// A full disk.
+const FULL: AudioProblem = AudioProblem::System(io::ErrorKind::StorageFull);
 
 /// The built-in modules and the test ones.
 fn registry() -> Arc<Registry> {
@@ -63,9 +69,26 @@ fn write(path: &Path) -> impl FnOnce(&Patch) -> Result<(), PatchFileError> + '_ 
     }
 }
 
-/// Saves, with the store of the open patch.
+/// Saves, with the store of the open patch, as the app does: the audio files are
+/// made first.
 fn save(store: &mut AudioStore, patch: &Patch, path: &Path) -> Saved {
-    store.save(patch.clone(), path, Purpose::Save, write(path)).unwrap()
+    let ready = made(store, patch, path).unwrap();
+    let saved = store.save_ready(patch.clone(), path, ready, write(path)).unwrap();
+    let left = || names(&folder_of(path).join(folder_name(path))).into_iter();
+    assert!(left().all(|name| !is_temp(&name)), "{:?}", left().collect::<Vec<_>>());
+    saved
+}
+
+/// Makes the audio files of a save, and checks that nothing more is to be made.
+fn made(store: &mut AudioStore, patch: &Patch, path: &Path) -> Result<Ready, WorkError> {
+    let ready = match store.plan(patch.clone(), path, Ready::default()) {
+        Plan::Ready(ready) => return Ok(ready),
+        Plan::Work(work) => work.run(&never)?,
+    };
+    match store.plan(patch.clone(), path, ready) {
+        Plan::Ready(ready) => Ok(ready),
+        Plan::Work(work) => panic!("still to make: {work:?}"),
+    }
 }
 
 /// The names in a folder, sorted.
@@ -703,9 +726,10 @@ fn a_name_taken_meanwhile_is_left() {
     let dir = TempDir::new("audio-folder");
     let path = |name: &str| dir.path().join(name);
     fs::write(path("a"), "theirs").unwrap();
-    let temp = write_temp(dir.path(), |file| file.write_all(b"ours")).unwrap();
+    let folder = Folder::new(dir.path().to_path_buf(), false);
+    let temp = folder.temp(|file| file.write_all(b"ours")).unwrap();
     let mut told = Vec::new();
-    let given = give_name(&temp, |taken| {
+    let given = give_name(temp.path(), |taken| {
         told.extend(taken);
         Ok((path(["a", "b"][told.len()]), ()))
     });
@@ -729,8 +753,9 @@ fn a_name_taken_meanwhile_is_left() {
 #[test]
 fn a_failed_write_leaves_nothing() {
     let dir = TempDir::new("audio-folder");
-    let full = write_temp(dir.path(), |_| Err(io::ErrorKind::StorageFull.into()));
-    assert_eq!(full, Err(AudioProblem::System(io::ErrorKind::StorageFull)));
+    let folder = Folder::new(dir.path().to_path_buf(), false);
+    let full = folder.temp(|_| Err(io::ErrorKind::StorageFull.into()));
+    assert_eq!(full.unwrap_err(), FULL);
     assert_eq!(names(dir.path()), [] as [String; 0]);
 }
 
@@ -930,7 +955,7 @@ fn a_full_recovery_folder_names_the_file_it_has() {
         (saved, fs::read_to_string(&path).unwrap())
     };
     copy(&mut store, song(&buffer));
-    store.full = true;
+    store.fault = Some(FULL);
     let moved = patch("modules: [(id: 7, kind: \"test.data@1\")]", &[(7, &buffer)]);
     let (saved, text) = copy(&mut store, moved);
     assert!(saved.unwritten.is_empty() && saved.left_behind.is_empty());
@@ -955,7 +980,7 @@ fn a_full_recovery_folder_names_the_file_it_has() {
         .into_iter()
         .find(|name| name.starts_with("a-8-"))
         .unwrap();
-    store.full = true;
+    store.fault = Some(FULL);
     for gone in [false, true] {
         if gone {
             fs::remove_file(&file).unwrap();
@@ -981,10 +1006,10 @@ fn a_full_recovery_folder_makes_room() {
     copy(&mut store, &audio(0.1));
     assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
     let new = audio(0.2);
-    store.full = true;
+    store.fault = Some(FULL);
     assert_eq!(copy(&mut store, &new).unwritten.len(), 1);
     assert_eq!(names(&folder), [""; 0]);
-    store.full = false;
+    store.fault = None;
     assert!(copy(&mut store, &new).unwritten.is_empty());
     assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
 }

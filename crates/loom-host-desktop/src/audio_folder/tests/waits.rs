@@ -1,0 +1,274 @@
+//! A save whose audio files are made before it (module-data.md, A save that
+//! waits).
+
+use super::*;
+use std::cell::Cell;
+
+/// What is still to be made, which there has to be.
+fn work(store: &mut AudioStore, patch: &Patch, path: &Path, ready: Ready) -> Work {
+    match store.plan(patch.clone(), path, ready) {
+        Plan::Work(work) => work,
+        Plan::Ready(ready) => panic!("nothing to make: {ready:?}"),
+    }
+}
+
+/// Whether a save has nothing to make.
+fn is_ready(store: &mut AudioStore, patch: &Patch, path: &Path) -> bool {
+    matches!(store.plan(patch.clone(), path, Ready::default()), Plan::Ready(_))
+}
+
+/// Asks to stop at the `last`th question.
+fn stop_at(last: usize) -> impl Fn() -> bool {
+    let asked = Cell::new(0);
+    move || {
+        asked.set(asked.get() + 1);
+        asked.get() >= last
+    }
+}
+
+/// Two modules, with audio in each.
+fn duet(six: &Arc<Buffer>, seven: &Arc<Buffer>) -> Patch {
+    let modules = "modules: [(id: 6, kind: \"test.data@1\"), (id: 7, kind: \"test.data@1\")]";
+    patch(modules, &[(6, six), (7, seven)])
+}
+
+/// A plan writes nothing, and work writes only files under temporary names. The
+/// save gives them their real ones.
+#[test]
+fn files_get_their_names_with_the_patch() {
+    let (dir, path) = home("Song.ron");
+    let folder = dir.path().join("Song.audio");
+    let mut store = AudioStore::default();
+    let song = song(&audio(0.1));
+    let work = work(&mut store, &song, &path, Ready::default());
+    assert!(!folder.exists());
+    let ready = work.run(&never).unwrap();
+    assert!(names(&folder).iter().all(|name| is_temp(name)));
+    assert_eq!(names(&folder).len(), 1);
+    assert!(!path.exists());
+    store.save_ready(song.clone(), &path, ready, write(&path)).unwrap();
+    assert_eq!(names(&folder), ["a-6-audio.1.flac"]);
+    // A second one has all of it.
+    assert!(is_ready(&mut store, &song, &path));
+}
+
+/// What was made goes when it is not used, and so does the folder that was made for
+/// it. A folder that was there stays.
+#[test]
+fn files_that_are_not_used_go() {
+    for was_there in [false, true] {
+        let (dir, path) = home("Song.ron");
+        let folder = dir.path().join("Song.audio");
+        if was_there {
+            fs::create_dir(&folder).unwrap();
+        }
+        let mut store = AudioStore::default();
+        let ready = work(&mut store, &song(&audio(0.1)), &path, Ready::default()).run(&never);
+        drop(ready);
+        assert_eq!(folder.exists(), was_there);
+
+        // The audio went while its file was made.
+        let ready = work(&mut store, &song(&audio(0.1)), &path, Ready::default()).run(&never);
+        let empty = patch("modules: []", &[]);
+        store.save_ready(empty, &path, ready.unwrap(), write(&path)).unwrap();
+        assert!(path.is_file());
+        assert_eq!(folder.exists(), was_there);
+        assert_eq!(names(&folder), [""; 0]);
+    }
+}
+
+/// Work that is told to stop, between any two blocks, leaves no file and no folder:
+/// with the bytes in memory, with a file to copy, with audio to encode, and with a
+/// file that could not be read.
+#[test]
+fn work_stops_wherever_it_asks() {
+    let long = Arc::new(Buffer::new(vec![vec![0.1; 40_000]], 48_000.0));
+    let home_of = |case: usize, store: &mut AudioStore| {
+        let (dir, path) = home("Song.ron");
+        let (copy, folder) = (dir.path().join("Copy.ron"), dir.path().join("Copy.audio"));
+        let mut song = song(&long);
+        match case {
+            0 => store
+                .encoded
+                .put(long.source(), Arc::new(encode(long.source(), &never).unwrap())),
+            1 => drop(save(store, &song, &path)),
+            2 => {}
+            _ => {
+                fs::create_dir(dir.path().join("S.audio")).unwrap();
+                fs::write(dir.path().join("S.audio/a.flac"), vec![7; 200_000]).unwrap();
+                let data = "data: {\"audio\": Buffer(file: \"S.audio/a.flac\")}";
+                song = patch(&format!("modules: [(id: 6, kind: \"test.data@1\", {data})]"), &[]);
+                song.set_data_base(dir.path());
+            }
+        }
+        (dir, song, copy, folder)
+    };
+    for case in 0..4 {
+        let mut stops = 0;
+        loop {
+            let mut store = AudioStore::default();
+            let (_dir, song, path, folder) = home_of(case, &mut store);
+            let result = work(&mut store, &song, &path, Ready::default()).run(&stop_at(stops + 1));
+            match result {
+                Err(WorkError::Stopped) => assert!(!folder.exists(), "case {case}, question {stops}"),
+                Err(WorkError::Failed(error)) => panic!("case {case}: {error}"),
+                Ok(_) => break,
+            }
+            stops += 1;
+        }
+        assert!(stops > 1, "case {case} asks only {stops} times");
+    }
+}
+
+/// A full disk and missing memory each fail the work, and nothing of it is left. An
+/// earlier sound of the same save goes too.
+#[test]
+fn work_that_fails_leaves_nothing() {
+    let (dir, path) = home("Song.ron");
+    let folder = dir.path().join("Song.audio");
+    let first = audio(0.1);
+    let mut store = AudioStore::default();
+    let mut ready = work(&mut store, &song(&first), &path, Ready::default())
+        .run(&never)
+        .unwrap();
+    assert_eq!(names(&folder).len(), 1);
+    let both = duet(&first, &audio(0.2));
+    for (fault, reason) in [
+        (FULL, "the disk is full"),
+        (AudioProblem::Memory, "there is not enough memory"),
+    ] {
+        store.fault = Some(fault);
+        let ready = std::mem::take(&mut ready);
+        let failed = work(&mut store, &both, &path, ready).run(&never).unwrap_err();
+        let WorkError::Failed(error) = failed else {
+            panic!("{failed:?}")
+        };
+        let expected = format!("could not save audio to Song.audio: {reason}");
+        assert_eq!(error.to_string(), expected);
+        assert!(!folder.exists());
+    }
+}
+
+/// A patch that cannot be written takes the audio back, and the folder.
+#[test]
+fn a_patch_that_is_not_written_takes_its_audio_back() {
+    let (dir, path) = home("Song.ron");
+    let mut store = AudioStore::default();
+    let song = song(&audio(0.1));
+    let ready = made(&mut store, &song, &path).unwrap();
+    let full = PatchFileError::Audio {
+        folder: String::new(),
+        reason: FULL,
+    };
+    assert!(store.save_ready(song.clone(), &path, ready, |_| Err(full)).is_err());
+    assert!(!dir.path().join("Song.audio").exists());
+    assert!(!is_ready(&mut store, &song, &path));
+}
+
+/// Audio that came during the wait, and a new place of audio, are made in another
+/// round. What was made before is kept.
+#[test]
+fn a_new_place_is_made_next() {
+    let (dir, path) = home("Song.ron");
+    let folder = dir.path().join("Song.audio");
+    let one = audio(0.1);
+    let mut store = AudioStore::default();
+    let ready = work(&mut store, &song(&one), &path, Ready::default()).run(&never);
+    let both = duet(&one, &one);
+    let next = work(&mut store, &both, &path, ready.unwrap());
+    assert_eq!(names(&folder).len(), 1);
+    let ready = next.run(&never).unwrap();
+    assert_eq!(names(&folder).len(), 2);
+    store.save_ready(both, &path, ready, write(&path)).unwrap();
+    assert_eq!(names(&folder), ["a-6-audio.1.flac", "a-7-audio.2.flac"]);
+}
+
+/// A file that only got another time is read by the work, and not by the save. One
+/// that changes after that is not taken for the same.
+#[test]
+fn a_file_with_a_new_time_is_read_by_the_work() {
+    let (_dir, path) = home("Song.ron");
+    let mut store = AudioStore::default();
+    let (opened, file, _) = opened_song(&mut store, &path, &[256, -512, 1024]);
+    let hour = std::time::Duration::from_secs(3600);
+    let old = std::time::SystemTime::now() - hour;
+    let handle = File::options().write(true).open(&file).unwrap();
+    handle.set_modified(old).unwrap();
+    drop(handle);
+    let ready = made(&mut store, &opened, &path).unwrap();
+    assert_eq!(names(file.parent().unwrap()), ["a-6-audio.1.flac"]);
+    odd_file(&file, &[256, -512, 2048]);
+    let again = work(&mut store, &opened, &path, ready).run(&never).unwrap();
+    let saved = store.save_ready(opened, &path, again, write(&path)).unwrap();
+    let both = ("a-6-audio.1.flac".to_string(), "a-6-audio.2.flac".to_string());
+    assert_eq!(saved.changed, [both]);
+}
+
+/// A save says which of its own files were missing or changed. Not a Save As, not
+/// for files of another place, and not for what a clean-up deleted.
+#[test]
+fn lost_files_are_said() {
+    let (dir, path) = home("Song.ron");
+    let file = |number: u32| dir.path().join(format!("Song.audio/a-6-audio.{number}.flac"));
+    let first = audio(0.1);
+    let mut store = AudioStore::default();
+    let saved = save(&mut store, &song(&first), &path);
+    assert!(saved.missing.is_empty() && saved.changed.is_empty());
+
+    fs::remove_file(file(1)).unwrap();
+    let copy = save(&mut store, &song(&first), &dir.path().join("Copy.ron"));
+    assert!(copy.missing.is_empty() && copy.changed.is_empty());
+    let saved = save(&mut store, &song(&first), &path);
+    assert_eq!(saved.missing, ["a-6-audio.1.flac"]);
+    assert!(saved.changed.is_empty());
+
+    fs::write(file(1), "theirs").unwrap();
+    let saved = save(&mut store, &song(&first), &path);
+    assert!(saved.missing.is_empty());
+    assert_eq!(saved.changed.len(), 1);
+    assert_eq!(fs::read(file(1)).unwrap(), b"theirs");
+
+    // The clean-up deletes the second file, and then that audio is back.
+    save(&mut store, &song(&audio(0.2)), &path);
+    assert!(!file(2).exists());
+    let saved = save(&mut store, &song(&first), &path);
+    assert!(saved.missing.is_empty() && saved.changed.is_empty());
+}
+
+/// A file that could not be read is copied by the work, under the same limits.
+#[test]
+fn unread_files_are_copied_by_the_work() {
+    let (dir, path) = home("Song.ron");
+    fs::create_dir(dir.path().join("S.audio")).unwrap();
+    fs::write(dir.path().join("S.audio/a.flac"), "from a later version").unwrap();
+    let large = File::create(dir.path().join("S.audio/b.flac")).unwrap();
+    large.set_len(MAX_COPY + 1).unwrap();
+    let module = |id: u32, file: &str| {
+        format!("(id: {id}, kind: \"test.data@1\", data: {{\"audio\": Buffer(file: \"S.audio/{file}\")}})")
+    };
+    let modules = [(6, "a.flac"), (7, "b.flac"), (8, "gone.flac")].map(|(id, file)| module(id, file));
+    let mut song = patch(&format!("modules: [{}]", modules.join(", ")), &[]);
+    song.set_data_base(dir.path());
+    let saved = save(&mut AudioStore::default(), &song, &path);
+    assert_eq!(names(&dir.path().join("Song.audio")), ["a-6-audio.1.flac"]);
+    assert_eq!(saved.left_behind.len(), 1);
+    assert_eq!(saved.left_behind[0].reason, LeftReason::TooLarge);
+}
+
+/// A store that learns from another finds its files, and may delete none of them.
+#[test]
+fn a_store_learns_files_and_owns_none() {
+    let (dir, path) = home("Song.ron");
+    let one = audio(0.1);
+    let mut store = AudioStore::default();
+    save(&mut store, &song(&one), &path);
+    let mut other = AudioStore::default();
+    assert!(!is_ready(&mut other, &song(&one), &path));
+    other.learn(&store);
+    assert!(is_ready(&mut other, &song(&one), &path));
+    save(&mut other, &song(&audio(0.2)), &path);
+    assert_eq!(
+        names(&dir.path().join("Song.audio")),
+        ["a-6-audio.1.flac", "a-6-audio.2.flac"]
+    );
+}
