@@ -450,12 +450,20 @@ impl App {
         } else {
             self.session.edits.history.undo_step()
         };
-        let Some(step) = step.cloned() else { return };
+        let Some(mut step) = step.cloned() else { return };
         let verb = if forward { "Redo" } else { "Undo" };
         // A fade in progress is finished and committed first, so its
         // modules are free when the step is measured; the step's own swap,
         // if any, fades again (sub-patches.md, Slots and The module limit).
         self.finish_all_fades();
+        let left_out = match self.leave_out_audio(&mut step, forward) {
+            Ok(left_out) => left_out.and_then(|left_out| left_out.text()),
+            Err(why) => {
+                self.alerts
+                    .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
+                return;
+            }
+        };
         let room = match undo::check(&step, forward, &self.session.controller, &self.session.hierarchy) {
             Ok(room) => room,
             Err(why) => {
@@ -464,11 +472,6 @@ impl App {
                 return;
             }
         };
-        if let Some(why) = self.step_overfills(&step, forward) {
-            self.alerts
-                .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
-            return;
-        }
         // An armed parameter is a mode, not an edit: undo disarms it first.
         self.session.learn.disarm();
         self.session.learn.set_range_draft(None);
@@ -492,7 +495,12 @@ impl App {
                 } else {
                     self.session.edits.history.undone();
                 }
-                let lost = step.lost_text(forward);
+                let done = format!("{verb}: {}", step.name());
+                let left_out = left_out.map(|left_out| format!("{done}, {left_out}"));
+                let lost = match (left_out, step.lost_text(forward)) {
+                    (Some(left_out), Some(lost)) => Some(format!("{left_out}. {lost}")),
+                    (left_out, lost) => left_out.or(lost),
+                };
                 if lost.is_some() {
                     // The audio is not what it was at the last save.
                     self.session.edits.history.forget_saved();
@@ -532,7 +540,7 @@ impl App {
                 if self.commit() {
                     match lost {
                         Some(lost) => self.alerts.warn(lost),
-                        None => self.alerts.say(format!("{verb}: {}", step.name())),
+                        None => self.alerts.say(done),
                     }
                 }
             }

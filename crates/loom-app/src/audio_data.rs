@@ -33,6 +33,25 @@ pub(crate) enum Message {
     Arrived(Box<Arrived>),
 }
 
+/// What an undo or a redo does not bring back, for lack of room.
+pub(crate) struct LeftOut {
+    /// The limit that has no room.
+    why: LoadError,
+    /// True when other audio of the step does come back.
+    some: bool,
+    /// True when some of it is in no file.
+    lost: bool,
+}
+
+impl LeftOut {
+    /// What to say after the step's name. Audio that a file holds loads again,
+    /// and says itself that it does not fit.
+    pub(crate) fn text(&self) -> Option<String> {
+        let some = if self.some { "some of its" } else { "its" };
+        self.lost.then(|| format!("without {some} audio ({})", self.why))
+    }
+}
+
 /// The result of one job.
 #[derive(Debug, Clone)]
 pub(crate) struct Arrived {
@@ -464,11 +483,62 @@ impl App {
         }
     }
 
-    /// Why a step cannot be undone, or redone with `forward`: it would leave
-    /// more audio than a patch may hold, and more than it holds now. A step
-    /// usually goes back to a patch that was within the limits, but not when
-    /// other audio could not come back, or came in meanwhile.
-    pub(crate) fn step_overfills(&self, step: &undo::Step, forward: bool) -> Option<LoadError> {
+    /// Takes the audio that the patch has no room for out of a step that is
+    /// about to be undone, or redone with `forward`. The rest comes back. The
+    /// first audio that fits stays. The step in the history keeps all of it,
+    /// so going over it again brings back what there is room for then.
+    ///
+    /// A step usually goes back to a patch that was within the limits, but not
+    /// when other audio could not come back, or came in meanwhile.
+    pub(crate) fn leave_out_audio(&self, step: &mut undo::Step, forward: bool) -> Result<Option<LeftOut>, LoadError> {
+        let Some(why) = self.step_overfills(step, forward) else {
+            return Ok(None);
+        };
+        let session = &self.session;
+        let now = Usage::of(self.current_patch());
+        let mut then = Usage::default();
+        let mut brought: Vec<Arc<Buffer>> = Vec::new();
+        step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
+            then.add(audio);
+            if !brought.iter().any(|known| known.same_source(audio)) {
+                brought.push(Arc::clone(audio));
+            }
+        });
+        brought.retain(|audio| then.places(audio) > now.places(audio));
+        let all = brought.len();
+        let whole = step.clone();
+        let without = |out: &[Arc<Buffer>]| {
+            let mut step = whole.clone();
+            for audio in out {
+                step.leave_out(audio, session.audio.store.file_of(audio).as_ref());
+            }
+            step
+        };
+        let mut out = brought;
+        let mut next = 0;
+        while next < out.len() {
+            let mut fewer = out.clone();
+            fewer.remove(next);
+            if self.step_overfills(&without(&fewer), forward).is_none() {
+                out = fewer;
+            } else {
+                next += 1;
+            }
+        }
+        *step = without(&out);
+        match self.step_overfills(step, forward) {
+            Some(why) => Err(why),
+            None => Ok(Some(LeftOut {
+                why,
+                some: out.len() < all,
+                lost: out.iter().any(|audio| session.audio.store.file_of(audio).is_none()),
+            })),
+        }
+    }
+
+    /// Why a step would leave more audio than a patch may hold, and more than
+    /// it holds now, if it would.
+    fn step_overfills(&self, step: &undo::Step, forward: bool) -> Option<LoadError> {
         if !step.holds_audio() {
             return None;
         }
@@ -1014,6 +1084,11 @@ impl Usage {
             }
             self.seconds -= audio.source().seconds();
         }
+    }
+
+    /// How many places hold `audio`.
+    fn places(&self, audio: &Buffer) -> usize {
+        self.audio.get(&audio.source_id()).map_or(0, |(places, _)| *places)
     }
 
     /// The bytes of memory it takes.

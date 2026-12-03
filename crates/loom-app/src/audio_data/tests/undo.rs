@@ -361,8 +361,9 @@ fn hold_at_most(app: &mut App, seconds: f64, bytes: usize) {
     app.session.audio.most = Room { seconds, bytes };
 }
 
-/// A redo that would leave more audio than a patch may hold is refused whole,
-/// and says why. This happens when the step before could not take audio away.
+/// A redo that would leave more audio than a patch may hold does everything
+/// else, and says what is missing. This happens when the step before could not
+/// take audio away. The step keeps the audio, for when there is room.
 #[test]
 fn a_step_never_fills_the_patch_past_its_limit() {
     let dir = TempDir::new("undo-full");
@@ -388,22 +389,18 @@ fn a_step_never_fills_the_patch_past_its_limit() {
     let held = buffer(&app, module, 0).unwrap();
     assert_eq!(held.frames(), 57_600, "it keeps the long one");
 
-    let step = "Cannot redo load audio file into Test Data 3";
-    hold_at_most(&mut app, 2.0, usize::MAX);
-    for _ in 0..2 {
+    let step = "load audio file into Test Data 3";
+    for (seconds, bytes, limit) in [(2.0, usize::MAX, "30 minutes"), (10.0, 2 * KICK - 1, "1 GB")] {
+        hold_at_most(&mut app, seconds, bytes);
         app.redo();
-        let full = format!("{step}: the patch would hold more than 30 minutes of audio");
+        let full = format!("Redo: {step}, without its audio (the patch would hold more than {limit} of audio)");
         assert_eq!(app.alerts.status(), full);
         assert_eq!(buffer(&app, other, 0), None);
-        assert!(app.session.edits.history.redo_step().is_some(), "the step stays");
+        assert!(app.session.edits.history.redo_step().is_none(), "the step was taken");
+        app.undo();
+        assert_eq!(app.alerts.status(), format!("Undo: {step}"));
     }
-    hold_at_most(&mut app, 10.0, 2 * KICK - 1);
-    app.redo();
-    let full = format!("{step}: the patch would hold more than 1 GB of audio");
-    assert_eq!(app.alerts.status(), full);
-    assert_eq!(buffer(&app, other, 0), None);
-    // With room it goes through, and a step back is never refused, as it
-    // leaves less.
+    // With room all of it comes back, and a step back needs none.
     hold_at_most(&mut app, 2.4, 2 * KICK);
     app.redo();
     assert!(Arc::ptr_eq(buffer(&app, module, 0).as_ref().unwrap(), &held));
@@ -414,9 +411,10 @@ fn a_step_never_fills_the_patch_past_its_limit() {
 }
 
 /// Audio that came in after a delete may take the room the deleted module had,
-/// with no step of its own. Undo of the delete is then refused.
+/// with no step of its own. Undo brings the module back with the name of its
+/// file, which says that it does not fit and loads once there is room.
 #[test]
-fn undo_is_refused_when_a_file_took_the_room() {
+fn undo_brings_a_module_back_when_a_file_took_the_room() {
     let dir = TempDir::new("undo-room-taken");
     let path = saved_song(&dir, "Song.ron");
     let mut app = app();
@@ -434,12 +432,59 @@ fn undo_is_refused_when_a_file_took_the_room() {
         .set_data(other, 0, SlotData::Buffer(Arc::clone(&held)))
         .unwrap();
     app.undo();
+    assert_eq!(app.alerts.status(), "Undo: delete Test Data");
+    assert_eq!(buffer(&app, ModuleId(6), 0), None);
+    let _ = app.send(AppMessage::Tick);
     assert_eq!(
         app.alerts.status(),
-        "Cannot undo delete Test Data: the patch would hold more than 30 minutes of audio"
+        "Undo: delete Test Data. Audio not loaded for \"Test Data 6\": Song.audio/a-6-audio.1.wav \
+         (the patch would hold more than 30 minutes of audio)"
     );
-    assert!(app.session.controller.graph().node(ModuleId(6)).is_none());
-    assert!(undo_name(&app).is_some(), "the step stays");
+    assert_eq!(buffer(&app, other, 0), Some(Arc::clone(&held)));
+    delete(&mut app, other);
+    let _ = app.send(AppMessage::Tick);
+    let back = buffer(&app, ModuleId(6), 0).expect("it loads when there is room");
+    assert_eq!(back.source().frames(), held.source().frames());
+}
+
+/// Of several sounds in one step, the first that fit come back, also after one
+/// that does not. The step keeps the others, and brings them back when it is
+/// gone over again with room.
+#[test]
+fn a_step_brings_back_the_audio_that_fits() {
+    let dir = TempDir::new("undo-some");
+    let (mut app, first) = app_with_module();
+    let others = [0; 2].map(|_| app.session.controller.add_module("test.data").unwrap());
+    app.commit();
+    let short = dir.join("short.wav");
+    write_wav(&short, 2, 48_000, 9_600, 0.25);
+    let modules = [first, others[0], others[1]];
+    for (module, path) in modules.into_iter().zip([kick(&dir), kick(&dir), short]) {
+        load(&mut app, module, 0, &path);
+    }
+    app.session.edits.history.clear();
+    let held = modules.map(|module| buffer(&app, module, 0).unwrap());
+    app.edit(|app| {
+        app.delete_modules(&modules.map(|module| module.0));
+    });
+    // Room for one kick and the short file.
+    hold_at_most(&mut app, 1.5, usize::MAX);
+    app.undo();
+    let status = app.alerts.status().to_string();
+    let why = "without some of its audio (the patch would hold more than 30 minutes of audio)";
+    assert!(status.starts_with("Undo: delete") && status.ends_with(why), "{status}");
+    let now = modules.map(|module| buffer(&app, module, 0));
+    assert_eq!(now, [Some(Arc::clone(&held[0])), None, Some(Arc::clone(&held[2]))]);
+    assert!(app.unsaved(), "it is not the patch that was saved");
+    app.redo();
+    assert!(
+        modules
+            .iter()
+            .all(|&id| app.session.controller.graph().node(id).is_none())
+    );
+    hold_at_most(&mut app, 10.0, usize::MAX);
+    app.undo();
+    assert_eq!(modules.map(|module| buffer(&app, module, 0)), held.map(Some));
 }
 
 /// An undo may fill the patch while a file loads. The file is then refused

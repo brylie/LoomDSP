@@ -223,6 +223,15 @@ impl Step {
         }
     }
 
+    /// Takes `audio` out of the step because the patch has no room for it.
+    /// `file` is where it is on disk, if anywhere. The step says nothing of
+    /// memory then, as [`Self::lost_text`] does of audio dropped for it.
+    pub fn leave_out(&mut self, audio: &Buffer, file: Option<&(Arc<Path>, String)>) {
+        let lost = self.lost;
+        self.drop_audio(audio, file);
+        self.lost = lost;
+    }
+
     /// Why going over the step does not bring everything back, as the status
     /// line and the hover text say it.
     pub fn lost_text(&self, forward: bool) -> Option<String> {
