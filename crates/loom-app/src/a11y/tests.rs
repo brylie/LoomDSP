@@ -735,6 +735,89 @@ fn hidden_widgets_are_left_out() {
     );
 }
 
+/// Gate Shaper's times (p2-modules.md, Gate shaper): the knobs of the other
+/// unit are no nodes and no focus stops, and the shown ones have their whole
+/// names, not the short captions of the tile. When the unit changes from
+/// elsewhere while a knob it hides has the focus, the focus goes to the closest
+/// control that shows, and the later one of two as close (panels.md, Hidden
+/// focus).
+#[test]
+fn gate_shapers_hidden_times_are_not_reached() {
+    let mut app = crate::tests::app();
+    let shaper = app.session.controller.add_module("loom.gate.shaper").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = ui.a11y_update();
+    let index = |bind: &str| {
+        loom_modules::gate::SHAPER
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.bind() == bind)
+            .unwrap()
+    };
+    // The controls a screen reader can focus on the tile, in order.
+    let stops = |ui: &mut crate::ui_test::Ui| -> Vec<String> {
+        let tree = ui.a11y_tree();
+        let tile = tree.node_by_id(&tile_id(shaper.0));
+        let names = ["Length", "Delay", "Note length", "Note delay"];
+        let inside: Vec<_> = tile.children();
+        inside
+            .iter()
+            .filter(|node| node.role() == Role::Slider && node.offers(Action::Focus))
+            .filter_map(|node| node.name())
+            .filter(|name| names.contains(name))
+            .map(str::to_string)
+            .collect()
+    };
+    let focused = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().focused().name().map(str::to_string);
+    let set_unit = |ui: &mut crate::ui_test::Ui, unit: f32| {
+        ui.send(Message::Canvas(CanvasEvent::SetControl {
+            module: shaper.0,
+            widget: index("unit"),
+            part: ControlPart::Main,
+            position: unit,
+        }));
+        let _ = ui.redraw();
+    };
+    let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
+        let node = widget_node(ui, shaper.0, index(bind));
+        let _ = reader(ui, request(Action::Focus, node, None));
+    };
+    assert_eq!(stops(&mut ui), ["Length", "Delay"]);
+    focus(&mut ui, "delay");
+    assert_eq!(focused(&mut ui).as_deref(), Some("Delay"));
+
+    set_unit(&mut ui, 1.0);
+    assert_eq!(stops(&mut ui), ["Note length", "Note delay"]);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note length"), "the closest to Delay");
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note delay"));
+
+    set_unit(&mut ui, 0.0);
+    assert_eq!(stops(&mut ui), ["Length", "Delay"]);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Delay"), "the closest to Note delay");
+}
+
+/// A control with a short caption is named by its whole label when that has the
+/// caption in it, and by the caption when it does not (ui-layer.md, section 7,
+/// rule 18; WCAG 2.2, 2.5.3 Label in Name).
+#[test]
+fn a_short_caption_is_not_a_controls_whole_name() {
+    assert_eq!(whole_name("Thresh".into(), "Threshold"), "Threshold");
+    assert_eq!(whole_name("Length".into(), "Note length"), "Note length");
+    assert_eq!(whole_name("Gate".into(), "On"), "Gate", "not in the label");
+    assert_eq!(whole_name(String::new(), "Mute 1"), "", "no caption at all");
+
+    let mut app = crate::tests::app();
+    app.session.controller.add_module("loom.mix.mixer").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let names = ui.a11y_tree().names();
+    let faders: Vec<_> = names.iter().filter(|name| name.starts_with("Level ")).collect();
+    assert_eq!(faders, ["Level 1", "Level 2", "Level 3", "Level 4"]);
+}
+
 /// A widget with no name has no UI ID, so it gets no node, and the other
 /// widgets of its tile keep theirs.
 #[test]

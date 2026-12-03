@@ -102,6 +102,19 @@ pub(crate) struct Access {
     typed_request: (u64, Option<loom_canvas::TypedRequest>),
 }
 
+/// A control's accessible name: its parameter's `label` when that has the
+/// tile's short `caption` in it, as "Note length" has "Length", and the caption
+/// otherwise (ui-layer.md, section 7, rule 18). A player who speaks a control's
+/// visible text to voice control still finds it.
+fn whole_name(caption: String, label: &str) -> String {
+    let short = caption.to_lowercase();
+    if !short.is_empty() && label.to_lowercase().contains(&short) {
+        label.to_string()
+    } else {
+        caption
+    }
+}
+
 impl Access {
     /// The open patch was replaced. Its tiles are new elements, even where a
     /// module ID repeats, so they must get new node IDs: a screen reader
@@ -334,6 +347,11 @@ impl crate::App {
                 };
                 let main = of(loom_canvas::ControlPart::Main);
                 let second = of(loom_canvas::ControlPart::Second);
+                // A surface's control keeps the name its user gave it.
+                let name = match main {
+                    Some((spec, _)) if on_module => whole_name(name, spec.label),
+                    _ => name,
+                };
                 ids.set_detail(
                     tile.id,
                     index,
