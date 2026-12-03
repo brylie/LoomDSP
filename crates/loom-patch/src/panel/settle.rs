@@ -4,6 +4,7 @@
 use super::grid::{Area, Board, Clear, MOST_ROWS};
 use super::kinds::{FileKinds, ItemFacts, grows, kind_of, named_facts, surface_items};
 use super::{DesignedPanel, FLOW_WIDTH, MAX_SIDE, MOST_MARKS, PanelFrame, PanelLabel, PanelWidget};
+use crate::data::name::shown;
 use crate::{LoadWarning, Patch, SubPatch, reachable_keys};
 use loom_core::{Registry, WidgetKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -64,29 +65,36 @@ impl fmt::Display for PanelRepair {
             write!(f, "{what} changed from {w} by {h} to {} by {}", to.0, to.1)
         };
         match self {
-            Self::Nothing(name) => write!(f, "\"{name}\" stands for nothing in the patch, so it was left out"),
-            Self::Renamed(was, name) => write!(f, "another \"{was}\" is now \"{name}\""),
-            Self::Range(name) => write!(f, "\"{name}\" had no valid range, so its range was cleared"),
-            Self::Gone(name) => write!(f, "\"{name}\" is not exposed, so its widget was removed"),
-            Self::Twice(name) => write!(f, "the second widget of \"{name}\" was removed"),
-            Self::Added(name) => write!(f, "\"{name}\" was added"),
+            Self::Nothing(name) => write!(
+                f,
+                "\"{}\" stands for nothing in the patch, so it was left out",
+                shown(name)
+            ),
+            Self::Renamed(was, name) => write!(f, "another \"{}\" is now \"{}\"", shown(was), shown(name)),
+            Self::Range(name) => write!(f, "\"{}\" had no valid range, so its range was cleared", shown(name)),
+            Self::Gone(name) => write!(f, "\"{}\" is not exposed, so its widget was removed", shown(name)),
+            Self::Twice(name) => write!(f, "the second widget of \"{}\" was removed", shown(name)),
+            Self::Added(name) => write!(f, "\"{}\" was added", shown(name)),
             Self::Kind(name) => {
+                let name = shown(name);
                 write!(f, "\"{name}\" was shown as a widget it cannot be, and was changed")
             }
-            Self::Size(name, from, to) => resized(f, &format!("the size of \"{name}\""), *from, *to),
-            Self::Moved(name) => write!(f, "\"{name}\" moved to a free place"),
-            Self::Slot(name) => write!(f, "\"{name}\" lost its controller slot"),
-            Self::Label(text) => write!(f, "the label \"{text}\" moved"),
-            Self::Frame(title) => write!(f, "the frame \"{title}\" moved"),
-            Self::FrameSize(title, from, to) => resized(f, &format!("the size of the frame \"{title}\""), *from, *to),
-            Self::FrameGone(title) => write!(f, "the frame \"{title}\" was removed"),
+            Self::Size(name, from, to) => resized(f, &format!("the size of \"{}\"", shown(name)), *from, *to),
+            Self::Moved(name) => write!(f, "\"{}\" moved to a free place", shown(name)),
+            Self::Slot(name) => write!(f, "\"{}\" lost its controller slot", shown(name)),
+            Self::Label(text) => write!(f, "the label \"{}\" moved", shown(text)),
+            Self::Frame(title) => write!(f, "the frame \"{}\" moved", shown(title)),
+            Self::FrameSize(title, from, to) => {
+                resized(f, &format!("the size of the frame \"{}\"", shown(title)), *from, *to)
+            }
+            Self::FrameGone(title) => write!(f, "the frame \"{}\" was removed", shown(title)),
             Self::LabelsCut(1) => write!(f, "1 label past the {MOST_MARKS} it can have was removed"),
             Self::LabelsCut(count) => write!(f, "{count} labels past the {MOST_MARKS} it can have were removed"),
             Self::FramesCut(1) => write!(f, "1 frame past the {MOST_MARKS} it can have was removed"),
             Self::FramesCut(count) => write!(f, "{count} frames past the {MOST_MARKS} it can have were removed"),
             Self::PanelSize(from, to) => resized(f, "its size", *from, *to),
             Self::Tall => write!(f, "it is taller than {MAX_SIDE} rows"),
-            Self::NoRoom(name) => write!(f, "there was no room for \"{name}\""),
+            Self::NoRoom(name) => write!(f, "there was no room for \"{}\"", shown(name)),
         }
     }
 }

@@ -441,7 +441,7 @@ fn a_chosen_file_is_encoded_at_once() {
     let loaded = load_chosen(&path, &load).unwrap();
     let folder = dir.path().join("Song.audio");
     fs::create_dir(&folder).unwrap();
-    fs::write(folder.join("a-6-audio.1.flac"), &*loaded.encoded.unwrap()).unwrap();
+    fs::write(folder.join("a-6-audio.1.flac"), &**loaded.encoded.unwrap()).unwrap();
     let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
     file.scale = loaded.buffer.source().scale();
     let again = load_named(&file, &load).unwrap();
@@ -458,7 +458,7 @@ fn a_load_stops_wherever_it_asks() {
     let chosen = load_chosen(&path, &load_for(slot(1, 2.0, None), 48_000.0)).unwrap();
     let bytes = chosen.encoded.as_deref().unwrap();
     std::fs::create_dir(dir.path().join("Song.audio")).unwrap();
-    std::fs::write(dir.path().join("Song.audio/a-6-audio.1.flac"), bytes).unwrap();
+    std::fs::write(dir.path().join("Song.audio/a-6-audio.1.flac"), &**bytes).unwrap();
     let mut file = named(dir.path(), "Song.audio/a-6-audio.1.flac");
     file.scale = chosen.buffer.source().scale();
 

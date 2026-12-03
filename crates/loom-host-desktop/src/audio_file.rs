@@ -6,7 +6,7 @@
 //! through a link; and never more of it than the slot and the patch have room
 //! for. Control or worker thread only.
 
-use crate::audio_folder::encode;
+use crate::audio_folder::{Encoded, encode};
 use loom_codecs::flac;
 use loom_core::{
     AudioFile, Buffer, BufferSpec, Cleaned, Controller, ConvertError, Graph, LoomError, ModuleId, Scale, SlotData,
@@ -292,7 +292,7 @@ pub struct Loaded {
     pub changes: Changes,
     /// The audio as the bytes of its file in a patch, for a file the player
     /// chose. One a patch names is in its file already.
-    pub encoded: Option<Arc<Vec<u8>>>,
+    pub encoded: Option<Arc<Encoded>>,
     /// The digest of that file, for a file a patch names that holds exactly this
     /// audio.
     pub digest: Option<Digest>,
@@ -600,7 +600,11 @@ pub fn missing_text(module: &str, file: &AudioFile, error: LoadError) -> String 
     } else {
         "Missing audio"
     };
-    format!("{what} for \"{}\": {}{reason}", name::shown(module), file.file)
+    format!(
+        "{what} for \"{}\": {}{reason}",
+        name::shown(module),
+        name::shown(&file.file)
+    )
 }
 
 /// How many places of a patch name each file and play it: what a load of the

@@ -194,6 +194,30 @@ fn what_was_found_is_seen_while_the_check_runs() {
     assert_eq!(before.get(dir.path(), "Song.audio/a.flac"), None);
 }
 
+/// Another thread reads the list in the middle of a file: it has the file before,
+/// nothing of this one, and does not wait for the check.
+#[test]
+fn the_list_is_read_in_the_middle_of_a_file() {
+    let dir = folder(&flac(8_000, 8));
+    fs::write(dir.path().join("Song.audio/b.flac"), flac(8_000, 400_000)).unwrap();
+    let found = WholeAudio::default();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (list, base, notes) = (found.clone(), dir.path().to_path_buf(), Arc::clone(&seen));
+    let look = move || {
+        let (list, base) = (list.clone(), base.clone());
+        let get = move || ["a", "b"].map(|name| list.so_far().get(&base, &format!("Song.audio/{name}.flac")));
+        notes.lock().unwrap().push(std::thread::spawn(get).join().unwrap());
+        false
+    };
+    let mut check = AudioCheck::filling(found.clone(), look);
+    assert!(check.is_whole(dir.path(), "Song.audio/a.flac"));
+    seen.lock().unwrap().clear();
+    assert!(check.is_whole(dir.path(), "Song.audio/b.flac"));
+    let seen = seen.lock().unwrap();
+    assert!(seen.len() > 1, "asked between blocks");
+    assert!(seen.iter().all(|now| *now == [Some(true), None]), "{seen:?}");
+}
+
 /// A bug in the reader is an answer, not a crash, and the next file is still
 /// checked.
 #[test]

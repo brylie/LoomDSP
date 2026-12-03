@@ -8,6 +8,7 @@ use crate::whole_audio::{CheckedLibrary, Request};
 use crate::{App, Message, browser};
 use loom_core::{ModuleId, RoleDescriptor};
 use loom_host_desktop::audio_file::WholeAudio;
+use loom_patch::data::name;
 use loom_patch::{LoadWarning, PartKey, Patch, hierarchy};
 use serde::Serialize;
 
@@ -307,6 +308,7 @@ impl App {
         let Some(name) = self.session.hierarchy.tile_name(ModuleId(slot)) else {
             return;
         };
+        let name = name::shown(&name);
         let mut notes = Vec::new();
         let file = match &to {
             SwapTarget::Library(path) => match self.rig.library() {
@@ -331,7 +333,8 @@ impl App {
                             Some(file)
                         }
                         Err(e) => {
-                            self.alerts.warn(format!("Cannot swap {name}: {path} {e:?}"));
+                            self.alerts
+                                .warn(format!("Cannot swap {name}: {} {e:?}", name::shown(path)));
                             return;
                         }
                     }
@@ -364,7 +367,7 @@ impl App {
                 Ok(swapped) => {
                     notes.extend(swapped.notes);
                     if app.commit() {
-                        let done = hierarchy::swapped_text(&name, &swapped.part_name, &swapped.removed);
+                        let done = hierarchy::swapped_text(&name, &name::shown(&swapped.part_name), &swapped.removed);
                         if notes.is_empty() {
                             app.alerts.say(done);
                         } else {

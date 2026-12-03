@@ -846,7 +846,7 @@ fn a_file_has_the_bits_it_needs() {
         for (shift, bits) in [(8, 16), (7, 24)] {
             for sides in [vec![channel(shift, 1)], vec![channel(shift, 1), channel(8, -1)]] {
                 let (source, _) = Samples::with_scale(sides.clone(), 44_100.0, scale);
-                fs::write(&path, encode(&source, &|| false).unwrap()).unwrap();
+                fs::write(&path, &*encode(&source, &|| false).unwrap()).unwrap();
                 let (written, samples) = flac(&path);
                 assert_eq!((written, samples.len()), (bits, sides.len()));
                 for (side, samples) in samples.iter().enumerate() {
@@ -898,7 +898,7 @@ fn every_scale_comes_back() {
 fn save_as_copies_nothing_through_a_link() {
     let (dir, path) = home("Song.ron");
     let secret = dir.path().join("secret.flac");
-    fs::write(&secret, encode(audio(0.5).source(), &|| false).unwrap()).unwrap();
+    fs::write(&secret, &*encode(audio(0.5).source(), &|| false).unwrap()).unwrap();
     fs::create_dir(dir.path().join("Song.audio")).unwrap();
     std::os::unix::fs::symlink(&secret, dir.path().join("Song.audio/x.flac")).unwrap();
     let data = "data: {\"audio\": Buffer(file: \"Song.audio/x.flac\")}";
@@ -1133,9 +1133,9 @@ fn a_save_writes_the_bytes_that_are_held() {
     let (dir, path) = home("Song.ron");
     let loaded = audio(0.5);
     // Not what an encoder would give, so it shows who wrote the file.
-    let bytes = Arc::new(b"from the load".to_vec());
+    let bytes = b"from the load".to_vec();
     let encoded = EncodedAudio::default();
-    encoded.put(loaded.source(), Arc::clone(&bytes));
+    encoded.put(loaded.source(), Arc::new(bytes.clone().into()));
     let mut store = AudioStore::default().with_encoded(encoded.clone());
     let mut recovery = AudioStore::default().with_encoded(encoded.clone());
     let song = song(&loaded);
@@ -1149,7 +1149,7 @@ fn a_save_writes_the_bytes_that_are_held() {
         .unwrap();
     for folder in ["Item.audio", "Song.audio", "Copy.audio"] {
         let file = dir.path().join(folder).join("a-6-audio.1.flac");
-        assert_eq!(fs::read(file).unwrap(), *bytes, "{folder}");
+        assert_eq!(fs::read(file).unwrap(), bytes, "{folder}");
     }
 
     assert_eq!(encoded.size_of(&loaded), bytes.len());

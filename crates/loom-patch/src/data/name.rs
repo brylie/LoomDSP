@@ -101,18 +101,23 @@ pub fn is_hidden(c: char) -> bool {
 /// Text from a file or a dialog as a message shows it: with no hidden
 /// characters, and cut when it is long.
 pub fn shown(text: &str) -> String {
-    const MOST: usize = 80;
-    let mut shown: String = visible(text).chars().take(MOST).collect();
-    if text.chars().count() > MOST {
+    without_hidden(text, 80)
+}
+
+/// As [`shown`], but cut only when it is very long: a path, whose end says which file
+/// it is, or a message of another part.
+pub fn visible(text: &str) -> String {
+    without_hidden(text, 4_096)
+}
+
+/// The first `most` characters of `text` that are not hidden.
+fn without_hidden(text: &str, most: usize) -> String {
+    let mut left = text.chars().filter(|&c| !is_hidden(c));
+    let mut shown: String = left.by_ref().take(most).collect();
+    if left.next().is_some() {
         shown.push('…');
     }
     shown
-}
-
-/// As [`shown`], but whole: a path, whose end says which file it is, or a message
-/// of another part.
-pub fn visible(text: &str) -> String {
-    text.chars().filter(|&c| !is_hidden(c)).collect()
 }
 
 /// Whether Windows keeps this name for a device, whatever follows the dot.

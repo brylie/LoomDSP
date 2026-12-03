@@ -7,6 +7,30 @@ fn audio(seed: f32, frames: usize) -> Buffer {
     Buffer::new(vec![samples], 48_000.0)
 }
 
+/// The bytes of a file.
+fn bytes(bytes: &[u8]) -> Arc<Encoded> {
+    Arc::new(bytes.to_vec().into())
+}
+
+/// Audio that is made after some is gone never inherits its bytes or its files,
+/// though no one has tidied up: the weak handle keeps the identity.
+#[test]
+fn new_audio_inherits_nothing() {
+    let store = EncodedAudio::default();
+    for round in 0..200 {
+        let gone = audio(0.5, 64);
+        store.put(gone.source(), bytes(&[1]));
+        store.is_in(gone.source(), Path::new("a"), Digest::of(b"one"));
+        drop(gone);
+        let new: Vec<Buffer> = (0..8).map(|_| audio(0.5, 64)).collect();
+        for audio in &new {
+            assert!(store.of(audio.source()).is_none(), "round {round}");
+            assert_eq!(store.files(audio.source()), []);
+            assert_eq!(store.size_of(audio), 0);
+        }
+    }
+}
+
 /// The bytes belong to their audio, whatever handle has it, and to no other.
 /// A copy of the store is the same store, and audio that is gone takes its
 /// bytes along.
@@ -14,13 +38,13 @@ fn audio(seed: f32, frames: usize) -> Buffer {
 fn bytes_stay_with_their_audio() {
     let (one, other) = (audio(0.5, 8), audio(0.5, 8));
     let store = EncodedAudio::default();
-    store.clone().put(one.source(), Arc::new(vec![1, 2, 3]));
-    assert_eq!(store.of(one.source()).as_deref(), Some(&vec![1, 2, 3]));
+    store.clone().put(one.source(), bytes(&[1, 2, 3]));
+    assert_eq!(store.of(one.source()).as_deref(), Some(&*bytes(&[1, 2, 3])));
     assert_eq!(store.size_of(&one.with_slices(vec![2])), 3);
     assert!(store.of(other.source()).is_none());
     assert_eq!(store.size_of(&other), 0);
 
-    store.put(other.source(), Arc::new(vec![4]));
+    store.put(other.source(), bytes(&[4]));
     drop(one);
     store.tidy();
     assert_eq!(store.held().len(), 1);
@@ -35,7 +59,7 @@ fn bytes_stay_with_their_audio() {
 fn the_newest_file_is_first() {
     let audio = audio(0.5, 8);
     let store = EncodedAudio::default();
-    store.put(audio.source(), Arc::new(vec![1]));
+    store.put(audio.source(), bytes(&[1]));
     let (one, two) = (Digest::of(b"one"), Digest::of(b"two"));
     for (path, digest) in [("a", one), ("b", one), ("a", two)] {
         store.is_in(audio.source(), Path::new(path), digest);

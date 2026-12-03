@@ -233,4 +233,8 @@ fn a_shown_name_hides_nothing() {
     let long = "x".repeat(100);
     assert_eq!(shown(&long), "x".repeat(80) + "…");
     assert_eq!(visible(&long), long);
+    let very_long = "x".repeat(5_000);
+    assert_eq!(visible(&very_long), "x".repeat(4_096) + "…");
+    // What is hidden does not count.
+    assert_eq!(shown(&("\u{200b}".repeat(100) + "ab")), "ab");
 }

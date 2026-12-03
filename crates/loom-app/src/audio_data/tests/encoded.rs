@@ -3,6 +3,7 @@
 use super::clipboard::{paste, taken};
 use super::*;
 use crate::dialogs::fake::hold_work;
+use loom_host_desktop::audio_folder::Encoded;
 
 /// The files in the audio folder of `Song.ron`, each with what is in it.
 fn files(dir: &Path) -> Vec<Vec<u8>> {
@@ -13,7 +14,7 @@ fn files(dir: &Path) -> Vec<Vec<u8>> {
 }
 
 /// The bytes that are held for the audio in a slot.
-fn bytes(app: &App, module: ModuleId) -> Option<Arc<Vec<u8>>> {
+fn bytes(app: &App, module: ModuleId) -> Option<Arc<Encoded>> {
     let audio = buffer(app, module, 0)?;
     app.session.audio.store.encoded().of(audio.source())
 }
@@ -44,6 +45,46 @@ fn a_save_writes_what_the_load_encoded() {
     assert!(app.run_held_work(0));
     assert_eq!(files(&dir), [bytes_held.to_vec()]);
     assert_eq!(bytes(&app, module), None, "its file has it");
+}
+
+/// A file whose audio the last copy holds stays also when its patch was opened again
+/// since: the copy was made in another session of the same file.
+#[test]
+fn a_file_stays_for_a_copy_of_before() {
+    let dir = TempDir::new("audio-encoded-reopened");
+    let song = dir.join("Song.ron");
+    let (mut app, module) = app_with_module();
+    load(&mut app, module, 0, &kick(&dir));
+    assert!(app.write_to(song.clone()));
+    let first = files(&dir);
+    app.session.selection = [module.0].into();
+    let text = taken(&mut app, App::copy);
+
+    assert!(app.replace_with_empty_patch());
+    assert!(app.open_path(&song));
+    let _ = app.send(crate::Message::Tick);
+    let module = app.session.controller.graph().nodes().find(|(id, _)| *id == module);
+    let module = module.expect("opened again").0;
+    app.edit(|app| {
+        app.delete_modules(&[module.0]);
+    });
+    app.session.edits.history.clear();
+    assert!(app.write_to(song.clone()));
+    assert_eq!(files(&dir), first, "the last copy holds its audio");
+
+    let back = paste(&mut app, &text);
+    assert_eq!(bytes(&app, back), None);
+    assert!(app.write_to(song.clone()));
+    assert_eq!(buffer(&app, back, 0).unwrap().frames(), 57_600);
+
+    // Once the copy is another one, the next save deletes what nothing uses.
+    app.copied.audio = None;
+    app.edit(|app| {
+        app.delete_modules(&[back.0]);
+    });
+    app.session.edits.history.clear();
+    assert!(app.write_to(song));
+    assert_eq!(files(&dir), Vec::<Vec<u8>>::new());
 }
 
 /// A load that is stopped while it waits leaves no audio and no bytes behind.

@@ -21,9 +21,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
 mod encoded;
-pub use encoded::EncodedAudio;
 use encoded::Holder;
 pub(crate) use encoded::encode;
+pub use encoded::{Encoded, EncodedAudio};
 mod work;
 use work::{Copied, Cut, Folder, Made, Task, Temp, Unread};
 pub use work::{Ready, Work, WorkError};
@@ -325,12 +325,14 @@ impl AudioStore {
         }
     }
 
-    /// The files this store knows for `buffer`, also those that are gone or
-    /// changed since.
+    /// The files that are known for `buffer`, also those that are gone or changed
+    /// since. They are those of this store, and those that the app has read or
+    /// written with exactly that audio, also for a patch that was open before.
     pub fn files_of(&self, buffer: &Buffer) -> impl Iterator<Item = PathBuf> {
         let known = self.files.get(&buffer.source_id());
         let files = known.map(|(_, files)| files.as_slice()).unwrap_or_default();
-        files.iter().map(|file| file.path.clone())
+        let holders = self.encoded.files(buffer.source()).into_iter().map(|file| file.path);
+        files.iter().map(|file| file.path.clone()).chain(holders)
     }
 
     /// The file that holds `buffer`: the folder of the patch it belongs to, and

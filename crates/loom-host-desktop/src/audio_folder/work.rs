@@ -205,7 +205,7 @@ pub(super) fn make_audio(
         Ok(())
     });
     match temp {
-        Ok(temp) => Ok((temp, Digest::of(&bytes))),
+        Ok(temp) => Ok((temp, bytes.digest())),
         Err(_) if stop() => Err(Cut::Stopped),
         Err(problem) => Err(problem.into()),
     }

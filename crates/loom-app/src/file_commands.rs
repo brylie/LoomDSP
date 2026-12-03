@@ -11,7 +11,7 @@ use crate::{App, Args, FileAction, Loaded, Source, alerts, bench, control, files
 use loom_core::EngineConfig;
 use loom_host_desktop::audio_file::WholeAudio;
 use loom_patch::Patch;
-use loom_patch::data::name::visible;
+use loom_patch::data::name::{self, visible};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -784,7 +784,9 @@ impl App {
             Some(path) => {
                 let Some(target) = folder.as_ref().and_then(|folder| folder.file(&path)) else {
                     self.alerts.warn(format!(
-                        "Cannot save {name} to the library: no library folder holds \"{path}\"."
+                        "Cannot save {} to the library: no library folder holds \"{}\".",
+                        name::shown(&name),
+                        visible(&path)
                     ));
                     return false;
                 };
@@ -853,7 +855,9 @@ impl App {
             let error = loom_patch::PatchError::SubPatchLoop {
                 path: vec![name.to_string(), nested.metadata.name.clone()],
             };
-            self.alerts.warn(format!("Cannot save {name} to the library: {error}"));
+            let name = name::shown(name);
+            self.alerts
+                .warn(visible(&format!("Cannot save {name} to the library: {error}")));
             return false;
         }
         true

@@ -552,7 +552,7 @@ impl App {
         let left = saved
             .left_behind
             .iter()
-            .map(|left| format!("{} was not copied: {}", visible(&left.file), left.reason));
+            .map(|left| format!("{} was not copied: {}", name::shown(&left.file), left.reason));
         let left = left.collect::<Vec<String>>().join("; ");
         let mut said = if lost.is_empty() {
             long.to_string()
@@ -689,7 +689,8 @@ impl App {
                             self.checks.saved();
                             self.alerts.clear(alerts::Cause::File);
                             let short = format!("Saved {}", name::shown(&save.name));
-                            let long = visible(&format!("saved {} to {}", save.name, path.display()));
+                            let name = name::shown(&save.name);
+                            let long = format!("saved {name} to {}", visible(&path.display().to_string()));
                             self.say_saved(&short, &long, &saved, before.is_some());
                             // A new or changed item shows in the slots' Swap lists.
                             self.refresh_library_items();
@@ -707,6 +708,7 @@ impl App {
 
     /// Says why a sub-patch was not saved. A Quit that waited does not go on.
     fn library_failed(&mut self, name: &str, path: &Path, why: &str) -> bool {
+        let name = name::shown(name);
         let mut message = visible(&format!("Could not save {name} to \"{}\": {why}", path.display()));
         if self.saves.quit.take().is_some() {
             message = format!("{message} {}", not_done(&AfterDiscard::Close));

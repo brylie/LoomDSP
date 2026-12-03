@@ -6,6 +6,7 @@ use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
 use loom_host_desktop::audio_file::WholeAudio;
+use loom_patch::data::name;
 use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
 use std::collections::BTreeSet;
@@ -726,7 +727,8 @@ impl App {
         let mut file = match crate::patch_file::load(&item.path) {
             Ok(file) => file,
             Err(e) => {
-                self.alerts.warn(format!("Cannot insert {}: {e}", item.name));
+                self.alerts
+                    .warn(format!("Cannot insert {}: {e}", name::shown(&item.name)));
                 return;
             }
         };
@@ -780,6 +782,7 @@ impl App {
     ) {
         let level = self.session.level.clone();
         let name = file.metadata.name.clone();
+        let shown = name::shown(shown);
         // The open patch may be a library file itself: a link to it, or a
         // file whose links reach it, would make it contain itself
         // (sub-patches.md, Patch file).
@@ -793,7 +796,8 @@ impl App {
             let error = loom_patch::PatchError::SubPatchLoop {
                 path: vec![self.session.document.name().to_string(), name],
             };
-            self.alerts.warn(format!("Cannot insert {shown}: {error}"));
+            self.alerts
+                .warn(name::visible(&format!("Cannot insert {shown}: {error}")));
             return;
         }
         if let Some(why) = self.data_refusal(file.data_len()) {
@@ -802,6 +806,7 @@ impl App {
         }
         let issues = file.fit_data(self.session.controller.registry());
         notes.extend(loom_patch::LoadWarning::data(issues, false));
+        let name = name::shown(&name);
         self.session.step_name = Some(format!("insert {name}"));
         self.edit(|app| {
             let mut candidate = app.session.hierarchy.clone();
@@ -839,7 +844,7 @@ impl App {
             notes.extend(inserted.left_out.iter().map(|dropped| dropped.warning(&inserted.name)));
             notes.extend(inserted.notes);
             if app.commit_added_tile(inserted.instance, placement) {
-                let done = format!("Inserted {}", inserted.name);
+                let done = format!("Inserted {}", name::shown(&inserted.name));
                 if notes.is_empty() {
                     app.alerts.say(done);
                 } else {

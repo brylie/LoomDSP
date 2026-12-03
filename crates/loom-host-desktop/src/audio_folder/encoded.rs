@@ -29,6 +29,37 @@ pub(super) struct Holder {
     pub digest: Digest,
 }
 
+/// The bytes of a file, with the digest that was worked out as they were made.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Encoded {
+    bytes: Vec<u8>,
+    digest: Digest,
+}
+
+impl Encoded {
+    /// The digest of the bytes.
+    pub(super) fn digest(&self) -> Digest {
+        self.digest
+    }
+}
+
+impl From<Vec<u8>> for Encoded {
+    fn from(bytes: Vec<u8>) -> Self {
+        Self {
+            digest: Digest::of(&bytes),
+            bytes,
+        }
+    }
+}
+
+impl std::ops::Deref for Encoded {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
+
 /// Where audio in memory is in its encoded form.
 #[derive(Debug)]
 struct Entry {
@@ -36,7 +67,7 @@ struct Entry {
     /// audio.
     audio: Weak<Samples>,
     /// The bytes that no save of a patch has written yet.
-    bytes: Option<Arc<Vec<u8>>>,
+    bytes: Option<Arc<Encoded>>,
     /// The files, the newest last.
     files: Vec<Holder>,
 }
@@ -56,7 +87,7 @@ impl EncodedAudio {
     }
 
     /// Keeps `bytes`, the file of `source`.
-    pub fn put(&self, source: &Arc<Samples>, bytes: Arc<Vec<u8>>) {
+    pub fn put(&self, source: &Arc<Samples>, bytes: Arc<Encoded>) {
         Self::entry(&mut self.held(), source).bytes = Some(bytes);
     }
 
@@ -88,7 +119,7 @@ impl EncodedAudio {
     }
 
     /// The bytes of `source`, when they are held.
-    pub fn of(&self, source: &Arc<Samples>) -> Option<Arc<Vec<u8>>> {
+    pub fn of(&self, source: &Arc<Samples>) -> Option<Arc<Encoded>> {
         let held = self.held();
         held.get(&Arc::as_ptr(source).addr())?.bytes.clone()
     }
@@ -123,7 +154,7 @@ impl EncodedAudio {
 ///
 /// [`LoadError::Stopped`], [`LoadError::Memory`], and [`LoadError::Failed`] for
 /// audio that FLAC cannot hold.
-pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Vec<u8>, LoadError> {
+pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Encoded, LoadError> {
     let scale = source.scale();
     let steps = |sample: &f32| scale.to_steps(*sample);
     let channels: Vec<&[f32]> = (0..source.channels()).map(|index| source.channel(index)).collect();
@@ -161,5 +192,6 @@ pub(crate) fn encode(source: &Samples, stop: &dyn Fn() -> bool) -> Result<Vec<u8
         let chunk: Vec<&[i32]> = chunk.iter().map(Vec::as_slice).collect();
         writer.write(&chunk).map_err(|_| LoadError::Failed)?;
     }
-    writer.finish().map_err(|_| LoadError::Failed)
+    let bytes = writer.finish().map_err(|_| LoadError::Failed)?;
+    Ok(bytes.into())
 }

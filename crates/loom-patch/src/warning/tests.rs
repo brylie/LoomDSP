@@ -112,3 +112,76 @@ fn linked_items_are_named_with_no_hidden_character() {
         ]
     );
 }
+
+/// No name from a patch makes a message long: a file can have one of megabytes.
+#[test]
+fn long_names_are_cut() {
+    use crate::panel::PanelRepair;
+    let long = "x".repeat(100_000);
+    let name = || long.clone();
+    let moved = MovedValue {
+        name: name(),
+        saved: "2".to_string(),
+        loaded: "1".to_string(),
+        above: true,
+    };
+    let repairs = vec![
+        PanelRepair::Nothing(name()),
+        PanelRepair::Renamed(name(), name()),
+        PanelRepair::Range(name()),
+        PanelRepair::Gone(name()),
+        PanelRepair::Twice(name()),
+        PanelRepair::Added(name()),
+        PanelRepair::Kind(name()),
+        PanelRepair::Size(name(), (1, 1), (2, 2)),
+        PanelRepair::Moved(name()),
+        PanelRepair::Slot(name()),
+        PanelRepair::Label(name()),
+        PanelRepair::Frame(name()),
+        PanelRepair::FrameSize(name(), (1, 1), (2, 2)),
+        PanelRepair::FrameGone(name()),
+        PanelRepair::NoRoom(name()),
+    ];
+    for repair in &repairs {
+        assert!(repair.to_string().chars().count() < 300, "{repair}");
+    }
+    let warnings = [
+        LoadWarning::UnknownModules { kinds: vec![name()] },
+        LoadWarning::RangeIgnored {
+            module: 1,
+            param: name(),
+        },
+        LoadWarning::SharedRangeNotKept {
+            module: 1,
+            param: name(),
+            partner: name(),
+            loaded: ParamRange::new(-1.0, 1.0),
+        },
+        LoadWarning::InSubPatch {
+            name: name(),
+            warning: Box::new(LoadWarning::LibraryRefreshed { names: vec![name()] }),
+        },
+        LoadWarning::LinkDropped {
+            name: name(),
+            item: name(),
+            what: "cable",
+        },
+        LoadWarning::LibraryLoop {
+            name: name(),
+            path: vec![name()],
+        },
+        LoadWarning::PatchWideLeftOut {
+            name: name(),
+            module: name(),
+            ports: None,
+        },
+        LoadWarning::PanelRepaired {
+            name: Some(name()),
+            repairs: vec![PanelRepair::Added(name())],
+        },
+        LoadWarning::ValuesMoved(vec![moved]),
+    ];
+    for warning in &warnings {
+        assert!(warning.to_string().chars().count() < 500, "{warning}");
+    }
+}

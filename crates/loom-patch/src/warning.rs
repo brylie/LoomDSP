@@ -212,6 +212,7 @@ impl fmt::Display for MovedValue {
         let Self {
             name, saved, loaded, ..
         } = self;
+        let name = shown(name);
         write!(f, "{name} was {saved}, {side} its range, set to {loaded}.")
     }
 }
@@ -266,7 +267,7 @@ impl fmt::Display for Text<'_> {
                 let names = distinct
                     .iter()
                     .take(3)
-                    .map(|kind| format!("`{kind}`"))
+                    .map(|kind| format!("`{}`", shown(kind)))
                     .collect::<Vec<_>>()
                     .join(", ");
                 let more = distinct.len().saturating_sub(3);
@@ -311,7 +312,8 @@ impl fmt::Display for Text<'_> {
             ),
             Warning::RangeIgnored { module, param } => write!(
                 f,
-                "module {module}: parameter `{param}` offers no ranges, so its saved range is ignored"
+                "module {module}: parameter `{}` offers no ranges, so its saved range is ignored",
+                shown(param)
             ),
             Warning::RangeNotKept {
                 module,
@@ -324,6 +326,7 @@ impl fmt::Display for Text<'_> {
                     RangeReason::DoesNotHold { value } => format!("does not hold its value {value}"),
                     RangeReason::NotOffered => "it does not offer".to_string(),
                 };
+                let param = shown(param);
                 write!(
                     f,
                     "module {module}: parameter `{param}` was saved with range {saved}, which {why}; it loads with {loaded}"
@@ -336,9 +339,11 @@ impl fmt::Display for Text<'_> {
                 loaded,
             } => write!(
                 f,
-                "module {module}: parameters `{param}` and `{partner}` share a range, and the saved ranges do not hold both values; they load with {loaded}"
+                "module {module}: parameters `{}` and `{}` share a range, and the saved ranges do not hold both values; they load with {loaded}",
+                shown(param),
+                shown(partner)
             ),
-            Warning::InSubPatch { name, warning } => write!(f, "in sub-patch \"{name}\": {warning}"),
+            Warning::InSubPatch { name, warning } => write!(f, "in sub-patch \"{}\": {warning}", shown(name)),
             Warning::LibraryRefreshed { names } => {
                 let names: Vec<String> = names.iter().map(|name| shown(name)).collect();
                 write!(f, "Updated from the library: {}.", names.join(", "))
@@ -358,6 +363,7 @@ impl fmt::Display for Text<'_> {
                 )
             }
             Warning::LinkDropped { name, item, what } => {
+                let (name, item) = (shown(name), shown(item));
                 write!(
                     f,
                     "{name}: the library file no longer has \"{item}\"; its {what} was removed."
@@ -365,8 +371,9 @@ impl fmt::Display for Text<'_> {
             }
             Warning::LibraryLoop { name, path } => write!(
                 f,
-                "{name}: the library links loop ({}), so its stored copy is used.",
-                path.join(" › ")
+                "{}: the library links loop ({}), so its stored copy is used.",
+                shown(name),
+                path.iter().map(|name| shown(name)).collect::<Vec<_>>().join(" › ")
             ),
             Warning::LibraryNotUsed { reason } => write!(
                 f,
@@ -376,12 +383,15 @@ impl fmt::Display for Text<'_> {
                 name,
                 module,
                 ports: Some(ports),
-            } => write!(f, "{name}: its {module} was left out; connect its {ports} ports."),
+            } => {
+                let (name, module) = (shown(name), shown(module));
+                write!(f, "{name}: its {module} was left out; connect its {ports} ports.")
+            }
             Warning::PatchWideLeftOut {
                 name,
                 module,
                 ports: None,
-            } => write!(f, "{name}: its {module} was left out."),
+            } => write!(f, "{}: its {} was left out.", shown(name), shown(module)),
             Warning::PanelRepaired { name, repairs } => {
                 let listed = repairs
                     .iter()
@@ -394,7 +404,7 @@ impl fmt::Display for Text<'_> {
                     more => format!("; and {more} more"),
                 };
                 match name {
-                    Some(name) => write!(f, "{name}: its panel was put right: {listed}{more}.")?,
+                    Some(name) => write!(f, "{}: its panel was put right: {listed}{more}.", shown(name))?,
                     None => write!(f, "The front panel was put right: {listed}{more}.")?,
                 }
                 Ok(())
