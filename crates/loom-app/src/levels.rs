@@ -720,7 +720,7 @@ impl App {
     /// `shown` is the name a refusal uses.
     fn insert_patch(
         &mut self,
-        file: loom_patch::Patch,
+        mut file: loom_patch::Patch,
         library: Option<String>,
         shown: &str,
         mut notes: Vec<LoadWarning>,
@@ -748,6 +748,8 @@ impl App {
             self.alerts.warn(format!("Cannot insert {shown}: {why}"));
             return;
         }
+        let issues = file.fit_data(self.session.controller.registry());
+        notes.extend(loom_patch::LoadWarning::data(issues, false));
         self.session.step_name = Some(format!("insert {name}"));
         self.edit(|app| {
             let mut candidate = app.session.hierarchy.clone();

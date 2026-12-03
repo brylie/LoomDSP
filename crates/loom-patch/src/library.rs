@@ -20,8 +20,8 @@
 
 use crate::flatten::port_name;
 use crate::{
-    Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData, PatchModule,
-    SubPatch, unique_name,
+    DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
+    PatchModule, SubPatch, unique_name,
 };
 use loom_core::Registry;
 use std::collections::{BTreeMap, BTreeSet};
@@ -499,12 +499,20 @@ fn refresh_table(
             notes.push(LoadWarning::LibraryUnreadable { name, path, reason });
             continue;
         }
+        let cuts = cuts_of(&mut file, registry);
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
         let repaired = fresh.settle_panel(&mut file.subpatches, registry);
         let old = &patch.subpatches[&key];
-        let same = fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches);
+        // Both as they play, or a file with more than its slots hold would be new
+        // at every open.
+        let new = fingerprint(&fresh, &file.subpatches);
+        let stored = fingerprint(old, &patch.subpatches);
+        let same = stored == new || fitted_fingerprint(patch, &key, registry) == new;
+        if stored != new {
+            notes.extend(LoadWarning::data(cuts, false));
+        }
         // Audio has another name in every patch, and the same name can hold
         // other audio, so a copy with audio always takes the item's. Nothing
         // else changes, so there is nothing to say.
@@ -538,6 +546,20 @@ fn refresh_table(
         notes.extend(repaired);
         refreshed.push(fresh_name);
     }
+}
+
+/// Cuts the data of `file` to its slots, and says what was cut.
+fn cuts_of(file: &mut Patch, registry: &Registry) -> Vec<DataIssue> {
+    let mut issues = file.fit_data(registry);
+    issues.retain(DataIssue::is_cut);
+    issues
+}
+
+/// [`fingerprint`] of the definition `key`, with its data cut to its slots.
+fn fitted_fingerprint(patch: &Patch, key: &str, registry: &Registry) -> String {
+    let mut fitted = patch.clone();
+    fitted.fit_data(registry);
+    fingerprint(&fitted.subpatches[key], &fitted.subpatches)
 }
 
 /// The first audio file `file` names that the library has not, or not whole.

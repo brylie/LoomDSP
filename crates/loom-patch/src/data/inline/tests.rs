@@ -35,6 +35,11 @@ fn messages(entries: &str) -> Vec<String> {
     told.map(ToString::to_string).collect()
 }
 
+/// What the player reads when `slot` of the module was cut, and how.
+fn lost(slot: &str, cut: &str) -> String {
+    format!("Test Sequence \"{slot}\": {cut}. Saving the patch loses what did not fit.")
+}
+
 /// The pattern in `test.sequence` that a patch with `entries` gives.
 fn pattern(entries: &str) -> Pattern {
     let (parts, _) = load(&sequence(entries));
@@ -106,7 +111,7 @@ fn defaults_are_not_written() {
     ] {
         let text = written(entries);
         assert!(!text.contains(" data: {"), "{text}");
-        assert_eq!(messages(entries), ["\"shape\" of module 4: 1 curve was too short"]);
+        assert_eq!(messages(entries), [&*lost("shape", "1 curve was too short")]);
     }
     // Steps off are not the default of a slot whose default has some on.
     let text = written("\"scale\": Pattern()");
@@ -139,29 +144,29 @@ fn numbers_are_exact() {
 #[test]
 fn data_is_cut_to_its_slot_with_a_message() {
     let entries = "\"pattern\": Pattern(lanes: [Steps(on: [0, 15, 16, 17, 70], accent: [70])])";
-    assert_eq!(messages(entries), ["\"pattern\" of module 4: 3 steps were left out"]);
+    assert_eq!(messages(entries), [&*lost("pattern", "3 steps were left out")]);
     let text = written(entries);
     assert!(text.contains("Steps(on: [0, 15]),"), "{text}");
     for (entries, message) in [
         (
             "\"curve\": Curve(points: [(0.0, 0.0, 0.0), (0.5, 2.0, 0.0), (0.4, 0.0, -3.0), (1.0, 1.0, 0.0)])",
-            "\"curve\" of module 4: 3 values were limited",
+            &*lost("curve", "3 values were limited"),
         ),
         (
             "\"curve\": Curve(points: [(0.0, NaN, 0.0), (1.0, inf, 0.0)], markers: {\"hold\": 2, \"lost\": 0})",
-            "\"curve\" of module 4: 2 markers were left out, 2 values were limited",
+            &*lost("curve", "2 markers were left out, 2 values were limited"),
         ),
         (
             "\"pattern\": Pattern(lanes: [Steps(values: [1.5], repeat: {0: 900, 1: -1}, chance: {-1: 0.5})])",
-            "\"pattern\" of module 4: 1 step was left out, 3 values were limited",
+            &*lost("pattern", "1 step was left out, 3 values were limited"),
         ),
         (
             "\"pattern\": Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {0: Chord(root: Degree(0), shape: \"major\", inversion: 300)})])",
-            "\"pattern\" of module 4: 2 values were limited",
+            &*lost("pattern", "2 values were limited"),
         ),
         (
             "\"scale\": Pattern(lanes: [Steps(on: [0], accent: [0]), Steps(on: [1]), Steps()])",
-            "\"scale\" of module 4: 1 lane was left out, 1 step was changed",
+            &*lost("scale", "1 lane was left out, 1 step was changed"),
         ),
     ] {
         assert_eq!(messages(entries), [message], "{entries}");
@@ -169,7 +174,7 @@ fn data_is_cut_to_its_slot_with_a_message() {
     // A patch that was cut and saved opens with nothing to say.
     let again = through_the_graph(&sequence(entries));
     let (_, warnings) = load(&Patch::from_ron(&again.to_ron().unwrap()).unwrap());
-    let cut = |warning: &&LoadWarning| matches!(warning, LoadWarning::DataCut { .. });
+    let cut = |warning: &&LoadWarning| matches!(warning, LoadWarning::Data { .. });
     assert_eq!(warnings.iter().filter(cut).count(), 0);
 }
 
@@ -217,7 +222,7 @@ fn notes_are_cut_with_a_message() {
     let entries = |count: usize| format!("\"clip\": Notes(notes: [{wild}{}])", format!(", {note}").repeat(count));
     assert_eq!(
         messages(&entries(1_030)),
-        ["\"clip\" of module 4: 7 notes were left out, 4 values were limited"]
+        [&*lost("clip", "7 notes were left out, 4 values were limited")]
     );
     let text = written(&entries(1));
     assert!(
@@ -310,18 +315,66 @@ fn data_of_another_kind_than_its_slot_is_kept() {
         }
         assert_eq!(patch.modules[0], sequence(&entries).modules[0]);
         assert_eq!(pattern(&entries), Pattern::empty());
-        assert_eq!(messages(&entries), [""; 0]);
+        let told = "Test Sequence \"pattern\": this version cannot show it, and drawing here replaces it";
+        assert_eq!(messages(&entries), [told]);
     }
+    // Where there is no slot for it, nothing replaces it.
+    assert_eq!(
+        messages("\"later\": Curve(points: [(0.0, 0.5, 0.0), (1.0, 0.5, 0.0)])"),
+        [""; 0]
+    );
+}
+
+/// The player is told of data that only a later version can show, once for each
+/// slot, and of audio that only a later version can read.
+#[test]
+fn data_that_cannot_be_shown_is_told() {
+    let lane = "\"pattern\": Pattern(lanes: [Colours(list: [1])])";
+    let told = "Test Sequence \"pattern\": this version cannot show it, and drawing here replaces it";
+    assert_eq!(messages(lane), [told]);
+    let mut patch = Patch::from_ron(
+        "Patch(version: 1, modules: [(id: 4, kind: \"test.data@1\", data: {\"audio\": Buffer(file: \"a.audio/a.wav\", loops: 2)})])",
+    )
+    .unwrap();
+    let issues = patch.fit_data(&registry());
+    assert_eq!(
+        issues[0].to_string(),
+        "Test Data \"audio\": this version cannot read it, and loading audio here replaces it"
+    );
+}
+
+/// One message says the first three and how many more there are. What was cut
+/// comes first. A module is called by the label it was given.
+#[test]
+fn many_issues_are_one_message() {
+    let module = |id: u32, label: &str, entry: &str| {
+        format!("(id: {id}, label: Some(\"{label}\"), kind: \"test.sequence@1\", data: {{\"pattern\": {entry}}})")
+    };
+    let mut modules = vec![module(1, "Odd", "Pattern(lanes: [Colours(list: [1])])")];
+    modules.extend((2..6).map(|id| module(id, &format!("Bass {id}"), "Pattern(lanes: [Steps(on: [16])])")));
+    let patch = Patch::from_ron(&format!("Patch(version: 1, modules: [{}])", modules.join(", "))).unwrap();
+    let (_, warnings) = load(&patch);
+    let told = warnings.iter().find(|w| matches!(w, LoadWarning::Data { .. })).unwrap();
+    assert_eq!(
+        told.to_string(),
+        "Bass 2 \"pattern\": 1 step was left out; Bass 3 \"pattern\": 1 step was left out; \
+         Bass 4 \"pattern\": 1 step was left out; and 2 more. Saving the patch loses what did not fit."
+    );
 }
 
 /// A chord of a name or a shape that this build does not know is silent, and is
-/// written as it was.
+/// written as it was. The player is told.
 #[test]
 fn unknown_chords_stay() {
     let chord = "Chord(root: Name(\"H\"), shape: \"power\", inversion: 9)";
     let entries = format!("\"pattern\": Pattern(lanes: [Steps(), Steps(), Steps(), Chords(chords: {{3: {chord}}})])");
     assert!(written(&entries).contains(chord));
-    assert_eq!(messages(&entries), [""; 0]);
+    assert_eq!(
+        messages(&entries),
+        ["Test Sequence \"pattern\": 1 chord is not known to this version and makes no sound"]
+    );
+    let known = "Chord(root: Name(\"Cb\"), shape: \"scale7\")";
+    assert_eq!(messages(&entries.replace(chord, known)), [""; 0]);
     let chord = pattern(&entries).chord(3, 3).unwrap();
     assert_eq!(chord.shape.notes(), None);
 }
@@ -337,7 +390,7 @@ fn an_unknown_module_keeps_its_text() {
     ))
     .unwrap();
     let (_, warnings) = load(&patch);
-    assert!(!warnings.iter().any(|w| matches!(w, LoadWarning::DataCut { .. })));
+    assert!(!warnings.iter().any(|w| matches!(w, LoadWarning::Data { .. })));
     let mut again = patch.clone();
     for _ in 0..3 {
         again = through_the_graph(&again);
@@ -355,7 +408,7 @@ fn an_unknown_module_keeps_its_text() {
     ))
     .unwrap();
     let (_, warnings) = load(&patch);
-    let said = "\"x\" of module 1: 1 step was left out";
+    let said = "future.thing@2 \"x\": 1 step was left out. Saving the patch loses what did not fit.";
     assert!(warnings.iter().any(|w| w.to_string() == said), "{warnings:?}");
     assert!(through_the_graph(&patch).to_ron().unwrap().contains("Steps(on: [0]),"));
 }
@@ -394,12 +447,10 @@ fn held_parts_and_sub_patches_are_cut_too() {
     let prepared = patch.prepare(registry(), loom_core::EngineConfig::default(), None);
     let prepared = prepared.unwrap();
     let said: Vec<String> = prepared.notes.iter().map(ToString::to_string).collect();
-    for message in [
-        "\"pattern\" of module 7: 1 step was left out",
-        "in sub-patch \"Voice\": \"pattern\" of module 4: 1 step was left out",
-    ] {
-        assert!(said.iter().any(|note| note == message), "{said:?}");
-    }
+    let message = "Test Sequence \"pattern\": 1 step was left out; \
+                   Test Sequence \"pattern\" in sub-patch \"Voice\": 1 step was left out. \
+                   Saving the patch loses what did not fit.";
+    assert!(said.iter().any(|note| note == message), "{said:?}");
     let layout = |_| Default::default();
     let saved = prepared.hierarchy.unflatten(prepared.parts.controller.graph(), layout);
     let saved = saved.to_ron().unwrap();

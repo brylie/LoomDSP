@@ -10,7 +10,7 @@
 //! (`loom-host-desktop`), and goes through [`Patch::each_data`].
 
 use crate::{LoadWarning, PartKey, Patch, PatchModule};
-use loom_core::{AudioFile, Buffer, Cut, DataKind, DataSlotSpec, RawData, Registry, Samples, SlotData};
+use loom_core::{AudioFile, Buffer, Cut, DataKind, DataSlotSpec, RawData, Samples, SlotData};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -18,8 +18,10 @@ use std::fmt;
 use std::path::Path;
 use std::sync::{Arc, Weak};
 
+mod fit;
 pub mod inline;
 pub mod name;
+pub use fit::DataIssue;
 pub use inline::Inline;
 
 /// Longest text of one entry this build does not know, in bytes.
@@ -671,51 +673,6 @@ impl Patch {
             warnings.push(self.in_place(place, warning));
         });
         warnings
-    }
-
-    /// Cuts each entry to what its slot holds, and returns a warning for each
-    /// that lost something. What a slot has no place for, and what a module this
-    /// build does not have holds, stays as it is.
-    pub fn fit_data(&mut self, registry: &Registry) -> Vec<LoadWarning> {
-        if !self.has_data() {
-            return Vec::new();
-        }
-        let mut cuts = Vec::new();
-        self.each_data(|place, module, entry| {
-            let PatchData::Inline(inline) = entry else { return };
-            let kind = place.held.as_ref().unwrap_or(&module.kind);
-            let spec = registry.resolve(kind).ok().and_then(|descriptor| {
-                let index = descriptor.data_index(&place.slot)?;
-                Some(&descriptor.data[index]).filter(|spec| spec.saved)
-            });
-            // Text that is too long to keep is written as what was read of it.
-            let cut = match spec.and_then(|spec| inline.value.fitted(spec)) {
-                Some(fitted) => {
-                    let cut = inline.cut + fitted.cut;
-                    if fitted.value.is_empty() {
-                        // The default, which no file holds.
-                        inline.saved = false;
-                    } else {
-                        inline.value = fitted.value;
-                    }
-                    inline.text = None;
-                    cut
-                }
-                None if inline.text.is_none() => inline.cut,
-                None => return,
-            };
-            inline.cut = Cut::default();
-            if !cut.is_nothing() {
-                let warning = LoadWarning::DataCut {
-                    module: place.module,
-                    slot: place.slot.clone(),
-                    cut,
-                };
-                cuts.push((place.clone(), warning));
-            }
-        });
-        let in_place = |(place, warning): (DataPlace, LoadWarning)| self.in_place(&place, warning);
-        cuts.into_iter().map(in_place).collect()
     }
 
     /// `warning` with the name of the sub-patch that `place` is in.

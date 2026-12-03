@@ -564,7 +564,7 @@ impl Patch {
         };
         let flat = fitted.flatten(controller.registry(), ids)?;
         let mut warnings = flat.apply_to(controller, ids)?;
-        warnings.extend(cuts);
+        warnings.extend(LoadWarning::data(cuts, true));
         Ok(warnings)
     }
 }

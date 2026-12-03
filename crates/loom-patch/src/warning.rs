@@ -4,6 +4,7 @@
 //! them so the app and the command line can tell the user. Callers match on
 //! the variant, never on the text, so the wording can change freely.
 
+use crate::DataIssue;
 use crate::PanelRepair;
 use loom_core::ParamRange;
 use std::fmt;
@@ -60,15 +61,12 @@ pub enum LoadWarning {
         /// Why it is not kept.
         reason: crate::Refusal,
     },
-    /// Data that had more than its slot holds
-    /// (`docs/design/module-data.md`).
-    DataCut {
-        /// The module's ID in the patch.
-        module: u32,
-        /// The data slot's name.
-        slot: String,
-        /// What was left out or limited.
-        cut: loom_core::Cut,
+    /// Data that a module did not get as the file has it, cuts first.
+    Data {
+        /// What each slot did not get.
+        issues: Vec<DataIssue>,
+        /// Whether saving the patch loses what was cut.
+        lost: bool,
     },
     /// A saved range on a parameter that offers no ranges is ignored.
     RangeIgnored {
@@ -187,21 +185,16 @@ pub enum LoadWarning {
 }
 
 impl LoadWarning {
-    /// What was cut, without the number the module has in the file, for a
-    /// module that gets another: `"pattern": 3 steps were left out`. `None` for
-    /// another warning.
-    pub fn cut_text(&self) -> Option<String> {
-        match self {
-            Self::DataCut { slot, cut, .. } => Some(format!("\"{}\": {cut}", crate::data::name::shown(slot))),
-            Self::InSubPatch { warning, .. } => warning.cut_text(),
-            _ => None,
-        }
+    /// The warning about `issues`, if there are any. `lost` when the next save
+    /// loses what was cut, because no other file has it.
+    pub fn data(issues: Vec<DataIssue>, lost: bool) -> Option<Self> {
+        (!issues.is_empty()).then_some(Self::Data { issues, lost })
     }
 
     /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {
-            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::DataCut { .. } => LoadLevel::Warning,
+            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::Data { .. } => LoadLevel::Warning,
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -248,9 +241,18 @@ impl fmt::Display for LoadWarning {
                     "module {module}: its data \"{slot}\" is not kept, because {reason}. Saving the patch loses it."
                 )
             }
-            Self::DataCut { module, slot, cut } => {
-                let slot = crate::data::name::shown(slot);
-                write!(f, "\"{slot}\" of module {module}: {cut}")
+            Self::Data { issues, lost } => {
+                /// Most issues that are said one by one.
+                const MOST: usize = 3;
+                let shown: Vec<String> = issues.iter().take(MOST).map(ToString::to_string).collect();
+                f.write_str(&shown.join("; "))?;
+                if issues.len() > MOST {
+                    write!(f, "; and {} more", issues.len() - MOST)?;
+                }
+                if *lost && issues.iter().any(DataIssue::is_cut) {
+                    f.write_str(". Saving the patch loses what did not fit.")?;
+                }
+                Ok(())
             }
             Self::RangeIgnored { module, param } => write!(
                 f,

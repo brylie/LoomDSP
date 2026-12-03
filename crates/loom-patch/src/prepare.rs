@@ -85,7 +85,7 @@ impl Patch {
         let flat = self.flatten(registry, &mut ids)?;
         let mut parts = create_engine(registry.clone(), config);
         let mut notes = flat.stage(&mut parts.controller, &mut ids)?;
-        notes.extend(cuts);
+        notes.extend(LoadWarning::data(cuts, true));
         parts.commit_initial()?;
         let hierarchy = Hierarchy::from_flat(&self, parts.controller.graph(), ids, registry, &flat)?;
         Ok(PreparedPatch {

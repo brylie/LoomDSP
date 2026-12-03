@@ -351,8 +351,46 @@ fn drawn_data_is_copied() {
     paste(&mut other, long);
     assert_eq!(
         other.alerts.status(),
-        "Pasted Test Sequence. \"pattern\": 1 step was left out"
+        "Pasted Test Sequence. Test Sequence \"pattern\": 1 step was left out"
     );
+}
+
+/// A paste of many modules says which ones were cut, and a library item says what
+/// was cut when it is inserted and when it fills a slot.
+#[test]
+fn every_cut_is_said() {
+    let long = "data: {\"pattern\": Pattern(lanes: [Steps(on: [0, 17])])}";
+    let module = |id: u32| format!("(id: {id}, label: Some(\"Bass {id}\"), kind: \"test.sequence@1\", {long})");
+    let modules: Vec<String> = (1..=5).map(module).collect();
+    let (mut app, _) = app_with_sequence();
+    app.paste(
+        Point::new(0.0, 0.0),
+        ClipboardText::Text(format!("Patch(version: 1, modules: [{}])", modules.join(", "))),
+    );
+    assert_eq!(
+        app.alerts.status(),
+        "Pasted 5 modules. Bass 1 \"pattern\": 1 step was left out; Bass 2 \"pattern\": 1 step was left out; \
+         Bass 3 \"pattern\": 1 step was left out; and 2 more"
+    );
+
+    let dir = TempDir::new("every-cut");
+    let item = format!(
+        "Patch(version: 1, roles: [\"loom.role.source@1\"], metadata: Metadata(name: \"Item\"), modules: [\
+         (id: 1, kind: \"test.sequence@1\", {long}), (id: 2, kind: \"loom.struct.output@1\", label: Some(\"out\"))], \
+         cables: [(from: (1, \"out\"), to: (2, \"in\"))])"
+    );
+    std::fs::write(dir.join("Item.ron"), &item).unwrap();
+    let host = "Patch(version: 1, modules: [(id: 2, kind: \"loom.osc.sine@1\"), \
+                (id: 9, kind: \"loom.struct.slot@1\", slot: Some(Slot(role: \"loom.role.source@1\", part: Some(2))))])";
+    let mut app = app_with_library(host, &dir);
+    let library = crate::browser::library_items(&dir);
+    let item = library.iter().find(|item| item.name == "Item").unwrap();
+    let cut = "Test Sequence \"pattern\": 1 step was left out";
+    app.insert_library_item(item, false, Point::new(0.0, 0.0).into());
+    assert_eq!(app.alerts.status(), format!("Inserted Item. {cut}"));
+    app.swap_slot(9, crate::slots::SwapTarget::Library("Item.ron".to_string()));
+    assert_eq!(app.alerts.status(), format!("Swapped Sound source to Item. {cut}"));
+    assert_eq!(app.current_patch().fit_data(app.session.controller.registry()), []);
 }
 
 /// A paste, a duplicate, and a library item that would give the patch more

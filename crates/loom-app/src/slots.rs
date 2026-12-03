@@ -6,7 +6,7 @@
 
 use crate::{App, Message, browser};
 use loom_core::{ModuleId, RoleDescriptor};
-use loom_patch::{PartKey, Patch, hierarchy};
+use loom_patch::{LoadWarning, PartKey, Patch, hierarchy};
 use serde::Serialize;
 
 /// The inspector's Part choice that empties the slot, and names an empty
@@ -307,6 +307,7 @@ impl App {
                         Ok(mut file) => {
                             let registry = self.session.controller.registry().clone();
                             notes = file.refresh_linked(&folder, &registry);
+                            notes.extend(LoadWarning::data(file.fit_data(&registry), false));
                             Some(file)
                         }
                         Err(e) => {

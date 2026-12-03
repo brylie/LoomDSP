@@ -182,7 +182,7 @@ pub struct Group {
     without_audio: bool,
     /// What the text held that did not fit its data slot, as the player reads
     /// it.
-    cut: Vec<String>,
+    issues: Option<LoadWarning>,
 }
 
 /// What a command did, for the status bar.
@@ -387,7 +387,7 @@ impl Group {
             modulation,
             left_out: Vec::new(),
             without_audio: false,
-            cut: Vec::new(),
+            issues: None,
         };
         group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
         group
@@ -490,10 +490,10 @@ impl Group {
         if let Some(token) = text.lines().find_map(|line| line.strip_prefix(audio::COMMENT)) {
             without_audio |= !copied.is_some_and(|copied| copied.put_into(&mut patch, token));
         }
-        let cut = patch.fit_data(registry);
+        let issues = patch.fit_data(registry);
         let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
         group.without_audio = without_audio;
-        group.cut = cut.iter().filter_map(LoadWarning::cut_text).collect();
+        group.issues = LoadWarning::data(issues, false);
         Ok(group)
     }
 
@@ -609,7 +609,7 @@ impl Group {
             modulation: Vec::new(),
             left_out,
             without_audio: false,
-            cut: Vec::new(),
+            issues: None,
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
         let output = |(id, name): &(u32, String)| -> Result<Source, String> {
@@ -866,7 +866,7 @@ impl Group {
     pub fn notes(&self) -> Vec<String> {
         self.left_out_note()
             .into_iter()
-            .chain(self.cut.iter().cloned())
+            .chain(self.issues.iter().map(ToString::to_string))
             .collect()
     }
 
