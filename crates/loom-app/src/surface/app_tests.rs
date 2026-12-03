@@ -368,6 +368,35 @@ fn a_display_is_exposed_from_its_row() {
     assert_eq!(items(&ui), 5, "taking it off is one undo step");
 }
 
+/// The whole way, in a window: a light exposed inside with the keyboard shows
+/// on the sub-patch's tile one level up, goes out when the inner light does,
+/// and comes on again with it.
+#[test]
+fn an_exposed_light_follows_the_inner_light() {
+    let text = KIT.replace("Exposed(name: \"Level\", module: 2, display: \"level\"),", "");
+    let (mut ui, env) = inside(&text, 2);
+    let (kit, gate) = (at(ui.app(), &[1]), at(ui.app(), &[1, 1]));
+    press(&mut ui, &button(env, "display", "level"));
+    ui.send(Message::OpenLevel(ModulePath::root()));
+    let light = |ui: &mut Ui, value: f32| {
+        let graph = ui.app().session.controller.graph();
+        let descriptor = graph.node(ModuleId(gate)).unwrap().descriptor;
+        let index = descriptor.param_index("value").unwrap();
+        ui.app_mut().set_param(gate, index, value);
+        ui.app_mut().run_engine(4 * 48_000);
+        let _ = ui.redraw();
+        let snapshot = ui.app().ui_snapshot();
+        let tile = snapshot.tiles.iter().find(|tile| tile.id == kit).expect("drawn");
+        let light = tile.widgets.iter().find(|w| w.label == "Level").expect("on the tile");
+        assert_eq!(light.kind, "light");
+        assert!(light.bounds.is_some(), "it is on screen");
+        light.position
+    };
+    assert!(light(&mut ui, 0.75) > 0.5, "the gate is held");
+    assert!(light(&mut ui, 0.0) < 0.01, "the envelope has closed");
+    assert!(light(&mut ui, 0.75) > 0.5, "and it opens again");
+}
+
 /// A sub-patch's own rows: its displays are under **Displays**, not among
 /// its parameters, and inside another sub-patch each can be exposed one level
 /// further out.
