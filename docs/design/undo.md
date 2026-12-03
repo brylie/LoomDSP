@@ -84,6 +84,7 @@ The exact wording can change while building. Each step must have a name.
 | Double-click a control to reset it to its default | The reset, as one step. |
 | Pick a parameter's control range in the inspector ([control ranges](control-ranges.md)) | The new range, and the value it clamped, together. |
 | Pick a choice name in the inspector ([choice names](panels.md#choice-names)) | The pick, as one step. |
+| Expose or unexpose an item ([sub-patches](sub-patches.md#exposing)) | The expose, with the widget it adds to the panel; or the unexpose, with its re-exposures, its widgets, and the assignments that went with it. |
 | Add or remove a modulation assignment | The add or the remove. |
 | Change an assignment's depth, polarity, or on/off | One gesture, like a parameter change. |
 | Map a MIDI control by learning | The new mapping, **and** the parameter value the control change set, together. If the mapping replaced another mapping on the same parameter or the same control, undo brings the old one back. |
