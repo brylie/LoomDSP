@@ -1,5 +1,6 @@
 //! A shape preview at the live modulated values
-//! (panel-widgets.md, Read-only shape preview).
+//! (panel-widgets.md, Read-only shape preview). Why there are two lines:
+//! `docs/learn/modulation-without-cables.md`, Two lines in one picture.
 
 use super::LiveSource;
 use loom_core::{Controller, ModuleId, Node};
@@ -9,10 +10,11 @@ use loom_core::{Controller, ModuleId, Node};
 const SHAPE_SEGMENTS: usize = 128;
 
 /// How far from the solid line, in logical pixels at 100% zoom, the live
-/// shape must be at some place to be drawn. The dashed line is drawn over
-/// the solid one, so it shows as soon as it is off centre: at half a pixel
-/// its edge is already outside the solid line's, and a value moving about
-/// that distance would blink. A tenth of a pixel is too little to see.
+/// shape must be at some place to be drawn. The two lines are equally wide,
+/// so at any distance the dashed one's edge is outside the solid one's. A
+/// tenth of a pixel of it is too little to see. At half a pixel a player
+/// sees it, so a limit there would hide a difference, and the line would
+/// blink as a value moved past it.
 const SEEN: f32 = 0.1;
 
 /// A shape preview's sampler (`WidgetKind::Shape`).

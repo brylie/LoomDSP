@@ -899,6 +899,61 @@ fn with_reduced_motion_a_new_engine_shows_no_held_dot() {
     assert!(new > old, "its own value: {new} after {old}");
 }
 
+/// A new engine that has run before the first refresh, as a device's may
+/// before the app draws again, has a live value at once. So only its number
+/// tells that a held position is another engine's (module-faces.md, Reduced
+/// motion).
+#[test]
+fn with_reduced_motion_a_new_engine_that_ran_first_shows_its_own_dot() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use std::time::Instant;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    let source = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(source, "value", 0.2).unwrap();
+    c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
+    app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let knob = svf_widget(&app, svf, "resonance");
+    app.process(4_800);
+    let _ = app.send(Message::LiveFrame);
+    let dot = |app: &crate::App| app.session.values.get(svf.0, knob).and_then(|v| v.live);
+    let old = dot(&app).expect("a dot");
+
+    // As `App::play` does: the new engine takes its number, and its stream
+    // plays before the refresh. The clock does not move.
+    app.session.controller.set_param_named(source, "value", 0.8).unwrap();
+    let config = *app.session.controller.config();
+    let mut parts = app.session.controller.stage_rebuild(config).unwrap();
+    parts.commit_initial().unwrap();
+    let (mut left, mut right) = ([0.0; 480], [0.0; 480]);
+    for _ in 0..10 {
+        parts.engine.process(&mut left, &mut right);
+    }
+    app.generation += 1;
+    app.session.controller = parts.controller;
+    let rate = app.session.engine.stream.sample_rate();
+    app.session.engine.stream.prepare(rate);
+    app.session.engine.stream.keep_idle(parts.engine);
+    app.refresh_values();
+    let c = &app.session.controller;
+    let param = c
+        .graph()
+        .node(svf)
+        .unwrap()
+        .descriptor
+        .param_index("resonance")
+        .unwrap();
+    let new = dot(&app).expect("a dot");
+    assert_eq!(Some(new), c.modulated(svf, param));
+    assert!(new > old, "its own value: {new} after {old}");
+}
+
 /// The index of the SVF widget bound to `name`.
 fn svf_widget(app: &crate::App, svf: ModuleId, name: &str) -> usize {
     let d = app.session.controller.graph().node(svf).unwrap().descriptor;

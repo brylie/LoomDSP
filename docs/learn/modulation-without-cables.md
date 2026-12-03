@@ -3,9 +3,9 @@
 Why a modulation depth is a share of a knob's range and not of its units, how polarity remaps a source, why a module must not store a modulated value in the field that `set_param` owns, and why the compiler delays an assignment before a cable to break a loop. For players who assign LFOs and envelopes to knobs, and for developers who write modules.
 
 - **Kind:** explainer.
-- **Used by:** [ADR-0014](../adr/0014-modulation-without-cables.md), [modulation specification](../design/modulation.md) (rules 2, 4, 8, and the engine section).
+- **Used by:** [ADR-0014](../adr/0014-modulation-without-cables.md), [modulation specification](../design/modulation.md) (rules 2, 4, 8, and the engine section), [panel widgets, Read-only shape preview](../design/panel-widgets.md#read-only-shape-preview) (Two lines in one picture).
 - **Related:** [Pitch at 0.1 per octave](pitch.md), [Feedback loops and the unit delay](feedback-loops.md), [Block-size invariance](block-size-invariance.md).
-- **Code:** `loom_core::module::Param`, `ParamSpec::normalize`, `ParamSpec::denormalize`, `crates/loom-core/src/compile.rs` (fills planned in `compile/inputs.rs`).
+- **Code:** `loom_core::module::Param`, `ParamSpec::normalize`, `ParamSpec::denormalize`, `crates/loom-core/src/compile.rs` (fills planned in `compile/inputs.rs`), `crates/loom-app/src/scene/live_shape.rs`.
 
 ## What an assignment is
 
@@ -95,7 +95,7 @@ A shape preview, such as Envelope's, has the same problem, for a whole line. It 
 
 So it draws both. The solid line is the knobs. The thin dashed line is what plays now. The first is the shape the player made, and the second is where the modulation took it.
 
-The dashed line has to undo one step first. A live value arrives as a **position**, from 0 to 1 along the knob's travel, because that is what the dot needs. A shape needs seconds, hertz, or a choice. So each position goes back through its own parameter's scale. A logarithmic knob at half its travel is not at half its range, and a choice at 0.8 is the second choice, not eight tenths of it.
+The dashed line has to undo one step first. A live value arrives as a **position**, from 0 to 1 along the knob's travel, because that is what the dot needs. A shape needs seconds, hertz, or a choice. So each position goes back through its own parameter's scale. A logarithmic knob at half its travel is not at half its range, and a choice of two at 0.8 is the second one, not eight tenths of it.
 
 ## Breaking a loop: delay the assignment first
 

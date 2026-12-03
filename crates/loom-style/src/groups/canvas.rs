@@ -403,7 +403,7 @@ crate::group! {
         /// The width of a shape preview's line.
         preview_line: Stroke,
         /// The width of its line at the live modulated values.
-        live_shape_line: Rule,
+        live_shape_line: Stroke,
         /// That line's dash and the space after it.
         live_shape_dash: [Size; 2],
         /// How far an XY pad's modulation bars sit outside its square.

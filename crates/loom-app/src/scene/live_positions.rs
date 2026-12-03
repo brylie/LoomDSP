@@ -6,8 +6,9 @@
 //! every mark that follows a modulated value steps together, whichever
 //! refresh draws it (module-faces.md, Reduced motion).
 //!
-//! The readings are held, not the marks. A mark made from a held reading and
-//! a knob's value still follows the knob at once.
+//! The readings are held, not the marks. So a live shape still follows at once
+//! the knob of a parameter that nothing moves. A moved parameter's own knob
+//! shows in its dot and its line with the next boundary.
 
 use loom_core::{Controller, ModuleId};
 use std::collections::BTreeMap;

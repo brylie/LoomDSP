@@ -160,7 +160,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         exposed_side: 5.0,
         exposed_radius: 1.0,
         preview_line: 1.5,
-        live_shape_line: 1.0,
+        live_shape_line: 1.5,
         live_shape_dash: [4.0, 3.0],
         xy_bar_away: 4.25,
         range_across: 6.0,

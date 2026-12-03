@@ -1212,8 +1212,8 @@ fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
     (Scene::new(vec![module], Vec::new()), values)
 }
 
-/// The live shape is dashed, thinner than the solid line, in the assignment
-/// colour, drawn after it, and inside the plot. The solid line is the same
+/// The live shape is dashed, as wide as a mark, in the assignment colour, and
+/// drawn after it, and inside the plot. The solid line is the same
 /// with it and without (panel-widgets.md, Read-only shape preview).
 #[test]
 fn a_live_shape_is_a_thin_dashed_line_over_the_solid_one() {
@@ -1241,7 +1241,6 @@ fn a_live_shape_is_a_thin_dashed_line_over_the_solid_one() {
     for dash in dashed {
         assert_eq!(dash.colour(), packed(style.roles.assignment));
         assert_eq!(dash.width(), style.canvas.controls.live_shape_line);
-        assert!(dash.width() < solid[0].width());
         let (from, to) = dash.ends();
         assert!(plot.contains(from) && plot.contains(to), "{from:?} to {to:?}");
     }

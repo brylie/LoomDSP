@@ -2038,11 +2038,12 @@
       },
       "live_shape_line": {
         "$type": "dimension",
-        "$value": { "value": 1, "unit": "px" },
+        "$value": { "value": 1.5, "unit": "px" },
         "$description": "The width of its line at the live modulated values.",
         "$extensions": {
           "org.loomdsp": {
-            "kind": "rule"
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },

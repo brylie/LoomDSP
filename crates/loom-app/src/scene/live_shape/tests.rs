@@ -261,16 +261,6 @@ fn a_frame_moves_only_the_live_shape() {
     assert_eq!(p.shown().shape, before.shape);
     assert_ne!(p.values.live_generation(), live);
     assert_eq!(p.values.steady_generation(), steady);
-    // A full refresh that changes only the live shape is a live change too.
-    p.parts.controller.set_param_named(source, "value", 1.0).unwrap();
-    for _ in 0..20 {
-        p.parts.engine.process(&mut left, &mut right);
-    }
-    p.refresh();
-    assert_eq!(p.shown().live_shape, before.live_shape);
-    let moved = p.values.steady_generation();
-    p.refresh();
-    assert_eq!(p.values.steady_generation(), moved);
 }
 
 /// A frame does not touch a preview off screen or at the header-and-jacks
@@ -426,6 +416,36 @@ fn shapes(app: &crate::App, envelope: ModuleId) -> (Vec<f32>, Vec<f32>) {
     (value.shape.clone(), value.live_shape.clone())
 }
 
+/// An Envelope's shape with these parameters at these positions, from 0 to 1,
+/// and the rest at the knobs'.
+fn shape_at_positions(app: &crate::App, envelope: ModuleId, set: &[(&str, f32)]) -> Vec<f32> {
+    let c = &app.session.controller;
+    let node = c.graph().node(envelope).unwrap();
+    let mut params = node.params.clone();
+    for &(name, position) in set {
+        let param = node.descriptor.param_index(name).unwrap();
+        params[param] = node.spec(param).unwrap().denormalize(position);
+    }
+    let sampler = node
+        .descriptor
+        .panel
+        .widgets
+        .iter()
+        .find_map(|w| match w.kind {
+            WidgetKind::Shape { sample, .. } => Some(sample),
+            _ => None,
+        })
+        .unwrap();
+    samples(sampler, &params, c.config().sample_rate)
+}
+
+/// The position the engine plays an Envelope's parameter at.
+fn position(app: &crate::App, envelope: ModuleId, name: &str) -> f32 {
+    let c = &app.session.controller;
+    let param = c.graph().node(envelope).unwrap().descriptor.param_index(name).unwrap();
+    c.modulated(envelope, param).expect("a live value")
+}
+
 /// Lights that arrive, which refresh every value.
 fn lights(app: &mut crate::App) {
     let _ = app.send(crate::Message::Lights(Vec::new().into()));
@@ -452,6 +472,8 @@ fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
         lights(&mut app);
         let (_, live) = shapes(&app, envelope);
         if seen.last().is_none_or(|(_, last)| *last != live) {
+            let played = ["sustain", "decay"].map(|name| (name, position(&app, envelope, name)));
+            assert_eq!(live, shape_at_positions(&app, envelope, &played), "the shape there");
             seen.push((n * 33, live));
         }
         app.clock.advance(Duration::from_millis(33));
@@ -481,39 +503,36 @@ fn with_reduced_motion_a_live_shape_steps_every_250_ms() {
     assert!(moves(&mut app) <= 1, "held again");
 }
 
-/// With reduced motion on, what is held is the reading, not the line. When
-/// audio stops, no frame comes, and an edit to another parameter still moves
-/// both lines.
+/// With reduced motion on, what is held is the reading, not the line. The
+/// engine plays a new Sustain between two boundaries and the player turns
+/// Attack: the line shows the held Sustain and the new Attack, and the new
+/// Sustain with the next boundary.
 #[test]
 fn with_reduced_motion_a_held_line_follows_the_knobs() {
-    let (mut app, envelope, _) = app_with_envelope(true);
+    let (mut app, envelope, source) = app_with_envelope(true);
     app.process(9_600);
     let _ = app.send(crate::Message::LiveFrame);
     let (solid, live) = shapes(&app, envelope);
-    assert!(!live.is_empty());
+    let held = position(&app, envelope, "sustain");
+    assert_eq!(live, shape_at_positions(&app, envelope, &[("sustain", held)]));
+
+    let c = &mut app.session.controller;
+    c.set_param_named(source, "value", 0.9).unwrap();
+    app.process(9_600);
+    let new = position(&app, envelope, "sustain");
+    assert_ne!(new, held, "the engine plays another Sustain");
     let c = &mut app.session.controller;
     c.set_param_named(envelope, "attack", 1.5).unwrap();
     app.refresh_values();
     let (new_solid, new_live) = shapes(&app, envelope);
-    assert_ne!(new_solid, solid);
+    assert_ne!(new_solid, solid, "the solid line follows Attack");
     assert_ne!(new_live, live, "the dashed line follows Attack");
-    let node = app.session.controller.graph().node(envelope).unwrap();
-    let mut params = node.params.clone();
-    let sustain = node.descriptor.param_index("sustain").unwrap();
-    let position = app.session.controller.modulated(envelope, sustain).unwrap();
-    params[sustain] = node.spec(sustain).unwrap().denormalize(position);
-    let sampler = node
-        .descriptor
-        .panel
-        .widgets
-        .iter()
-        .find_map(|w| match w.kind {
-            WidgetKind::Shape { sample, .. } => Some(sample),
-            _ => None,
-        })
-        .unwrap();
-    let rate = app.session.controller.config().sample_rate;
-    assert_eq!(new_live, samples(sampler, &params, rate));
+    assert_eq!(new_live, shape_at_positions(&app, envelope, &[("sustain", held)]));
+
+    app.clock.advance(std::time::Duration::from_millis(250));
+    let _ = app.send(crate::Message::LiveFrame);
+    let stepped = shapes(&app, envelope).1;
+    assert_eq!(stepped, shape_at_positions(&app, envelope, &[("sustain", new)]));
 }
 
 /// Lights that arrive between two frames do not move the steady generation

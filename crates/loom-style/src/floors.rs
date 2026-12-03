@@ -244,7 +244,7 @@ const FOCUS_CUE: &str = "The focus ring is a box with corners and a gap round wh
 /// An assignment beside a modulation jack, cable, or preview line.
 const ASSIGN_MEET: &str = "A modulation badge beside an output's jack; an assignment's line over cables; a preview's live shape over its line";
 /// An assignment is a pill, an arc, a band, or a dashed line.
-const ASSIGN_CUE: &str = "An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip, a preview's own line solid and thicker";
+const ASSIGN_CUE: &str = "An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip, a preview's own line solid";
 /// A warning beside jacks and cables.
 const WARNING_MEET: &str = "A warning on a tile beside its jacks and cables";
 /// A warning has its icon and word.
@@ -255,7 +255,8 @@ const SELECTION_MEET: &str = "A selected cable inside its white edge; a selected
 const SELECTION_CUE: &str = "The selection is an outline on both sides of the cable or round the tile; the cable is the strip inside it, and a jack is a shape of its own on the edge";
 
 /// Every pair of the twelve role colours under [`CLOSE_PAIR`] with the dark
-/// theme's values, each with its cue. A new pair under 1.5:1 joins here, in
+/// theme's values, each with its cue. [`close_pairs`] works out every pair,
+/// so one that is not here is at least 1.5:1 apart. A new pair under 1.5:1 joins here, in
 /// the change that brings it under.
 pub const PAIRS: [Pair; 27] = [
     pair("modulation", "pitch", JACKS_MEET, JACKS_CUE),
