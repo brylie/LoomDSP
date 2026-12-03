@@ -137,12 +137,24 @@ fn the_frame_refresh_touches_only_live_dots() {
     let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
     parts.engine.process(&mut left, &mut right);
     let before = values.get(filter.0, knob).unwrap().clone();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
     let after = values.get(filter.0, knob).unwrap().clone();
     assert!(after.live.is_some());
     assert_eq!(WidgetValue { live: None, ..after }, before, "only the dot changed");
     let generation = values.generation();
-    update_live_values(&mut values, &parts.controller, &Hierarchy::flat(), LiveScope::All);
+    update_live_values(
+        &mut values,
+        &parts.controller,
+        &Hierarchy::flat(),
+        LiveScope::All,
+        &mut LiveSource::Now,
+    );
     assert_eq!(values.generation(), generation, "a still value changes nothing");
 }
 
@@ -177,6 +189,7 @@ fn dragging_an_off_assignment_keeps_the_live_dot() {
         Some(off),
         None,
         &crate::faces::FaceReadings::default(),
+        &mut LiveSource::Now,
     );
     let value = values.get(filter.0, knob).unwrap();
     assert!(value.live.is_some());

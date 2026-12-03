@@ -119,9 +119,9 @@ pub(crate) struct PatchSession {
     /// and Crossover's. A face that reads a display value keeps its ring on
     /// the light thread (`lights.rs`).
     pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
-    /// The next 250 ms boundary at which live dots move, while motion is
-    /// reduced (module-faces.md, Reduced motion).
-    pub(crate) live_step: crate::motion::Gate,
+    /// The live positions taken at the last 250 ms boundary, while motion is
+    /// reduced (module-faces.md, Reduced motion). Empty in full motion.
+    pub(crate) held_positions: scene::HeldPositions,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -315,7 +315,7 @@ impl PatchSession {
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
-            live_step: crate::motion::Gate::default(),
+            held_positions: scene::HeldPositions::default(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             count_resets: BTreeMap::new(),

@@ -816,6 +816,89 @@ fn with_reduced_motion_a_live_dot_and_a_band_step_every_250_ms() {
     );
 }
 
+/// Lights that arrive between two 250 ms boundaries refresh every value,
+/// and a modulated knob's live dot still keeps to the boundaries
+/// (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_lights_between_steps_leave_the_live_dot() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use std::time::{Duration, Instant};
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    let lfo = c.add_module("loom.mod.lfo").unwrap();
+    c.set_param_named(lfo, "rate", 8.0).unwrap();
+    c.add_assignment_named(lfo, "out", svf, "resonance", 0.5).unwrap();
+    app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let knob = svf_widget(&app, svf, "resonance");
+    let mut dots = Vec::new();
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(Message::LiveFrame);
+        let _ = app.send(Message::Lights(Vec::new().into()));
+        let dot = app.session.values.get(svf.0, knob).and_then(|v| v.live);
+        if dots.last().is_none_or(|(_, last)| *last != dot) {
+            dots.push((n * 33, dot));
+        }
+        app.clock.advance(Duration::from_millis(33));
+    }
+    assert!(dots.len() >= 4, "the dot still moves: {dots:?}");
+    for (ms, _) in &dots[1..] {
+        assert!(ms % 250 < 33, "a dot moves only at a boundary, at {ms} ms");
+    }
+}
+
+/// With reduced motion on, a new engine's live dot shows none until that
+/// engine has run, and then its own value, never one held from the engine
+/// before it.
+#[test]
+fn with_reduced_motion_a_new_engine_shows_no_held_dot() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use std::time::Instant;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let c = &mut app.session.controller;
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    let source = c.add_module("loom.math.constant").unwrap();
+    c.set_param_named(source, "value", 0.2).unwrap();
+    c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
+    app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let knob = svf_widget(&app, svf, "resonance");
+    app.process(4_800);
+    let _ = app.send(Message::LiveFrame);
+    let dot = |app: &crate::App| app.session.values.get(svf.0, knob).and_then(|v| v.live);
+    let old = dot(&app).expect("a dot");
+
+    app.session.controller.set_param_named(source, "value", 0.8).unwrap();
+    let rate = app.session.engine.stream.sample_rate();
+    app.session.engine.stream.prepare(rate);
+    app.keep_engine_idle();
+    assert_eq!(dot(&app), None, "this engine has not run");
+    app.process(4_800);
+    let _ = app.send(Message::Lights(Vec::new().into()));
+    let new = dot(&app).expect("a dot again");
+    let param = app
+        .session
+        .controller
+        .graph()
+        .node(svf)
+        .unwrap()
+        .descriptor
+        .param_index("resonance")
+        .unwrap();
+    assert_eq!(Some(new), app.session.controller.modulated(svf, param));
+    assert!(new > old, "its own value: {new} after {old}");
+}
+
 /// The index of the SVF widget bound to `name`.
 fn svf_widget(app: &crate::App, svf: ModuleId, name: &str) -> usize {
     let d = app.session.controller.graph().node(svf).unwrap().descriptor;

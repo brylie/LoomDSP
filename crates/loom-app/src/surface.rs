@@ -452,6 +452,7 @@ pub fn surface_values(
     hierarchy: &Hierarchy,
     reaches: &BTreeMap<(ModuleId, usize), Vec<Reach>>,
     dragged: Option<&((ModuleId, usize), Reach)>,
+    source: &mut crate::scene::LiveSource<'_>,
 ) {
     let graph = controller.graph();
     for (instance, count) in instances(hierarchy) {
@@ -481,7 +482,7 @@ pub fn surface_values(
                 _ => all,
             };
             let live = (target.kind.has_range() && all.iter().any(|r| r.enabled))
-                .then(|| controller.modulated(target.module, target.index))
+                .then(|| source.position(controller, target.module, target.index))
                 .flatten();
             let widget_value = WidgetValue {
                 position: crate::scene::control_position(target.kind, &target.spec, value),

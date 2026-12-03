@@ -15,6 +15,10 @@ use loom_style::SignalRole;
 use loom_ui_core::Point;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod live_positions;
+
+pub(crate) use live_positions::{HeldPositions, LiveSource};
+
 /// Segments across a result preview: about one world unit per segment
 /// across a wide preview keeps its line smooth at the Full step.
 const SHAPE_SEGMENTS: usize = 128;
@@ -491,6 +495,7 @@ pub fn update_panel_values(
         None,
         None,
         &crate::faces::FaceReadings::default(),
+        &mut LiveSource::Now,
     );
 }
 
@@ -546,11 +551,13 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// the sub-patch surfaces that expose the parameter, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
+/// Live positions come from `source`.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
+    source: &mut LiveSource<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -566,7 +573,7 @@ pub fn update_live_values(
         if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
             continue;
         }
-        let live = controller.modulated(a.target, a.param);
+        let live = source.position(controller, a.target, a.param);
         crate::surface::surface_live_values(values, hierarchy, (a.target, name), live, &scope);
         if !own {
             continue;
@@ -945,6 +952,7 @@ pub fn update_face_bands(
 /// knob's arc shows only `dragging`, the assignment being changed, so the
 /// user sees what moves (`docs/design/modulation.md`, Arc drag). `reduced`
 /// holds the faces' ranges over the last second while motion is reduced.
+/// Live positions come from `source`.
 #[allow(clippy::too_many_arguments)]
 pub fn update_panel_values_dragging(
     values: &mut PanelValues,
@@ -955,6 +963,7 @@ pub fn update_panel_values_dragging(
     dragging: Option<loom_core::AssignmentId>,
     reduced: Option<&FaceRanges>,
     readings: &crate::faces::FaceReadings,
+    source: &mut LiveSource<'_>,
 ) {
     let reaches = crate::modulation::reaches(controller.graph());
     let sample_rate = controller.config().sample_rate;
@@ -1019,7 +1028,7 @@ pub fn update_panel_values_dragging(
                         // and only while an assignment is on (modulation.md,
                         // Live value).
                         let live = (w.kind.has_range() && all.iter().any(|r| r.enabled))
-                            .then(|| controller.modulated(id, p))
+                            .then(|| source.position(controller, id, p))
                             .flatten();
                         // The second value of an XY pad or a range, worked out
                         // the same way from its own parameter.
@@ -1038,7 +1047,7 @@ pub fn update_panel_values_dragging(
                                 live: all
                                     .iter()
                                     .any(|r| r.enabled)
-                                    .then(|| controller.modulated(id, q))
+                                    .then(|| source.position(controller, id, q))
                                     .flatten(),
                             })
                         });
@@ -1103,7 +1112,7 @@ pub fn update_panel_values_dragging(
             set(values, id.0, index, value);
         }
     }
-    crate::surface::surface_values(values, controller, hierarchy, &reaches, dragged.as_ref());
+    crate::surface::surface_values(values, controller, hierarchy, &reaches, dragged.as_ref(), source);
 }
 
 /// A control's value as text. A widget that binds two says both, as a screen

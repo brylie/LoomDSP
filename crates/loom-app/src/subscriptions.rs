@@ -163,15 +163,39 @@ impl App {
             }
         }
         // The dots step at 250 ms boundaries; the bands at the ring's.
-        if !reduced || session.live_step.open(now, crate::motion::STEP) {
-            crate::scene::update_live_values(&mut session.values, &session.controller, &session.hierarchy, scope);
-        }
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_live_values(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            scope,
+            &mut source,
+        );
         crate::scene::update_face_bands(
             &mut session.values,
             &session.controller,
             &session.hierarchy,
             scope,
             reduced.then_some(&session.face_ranges),
+        );
+    }
+
+    /// Moves every control's live dot, on screen or not, for a script that
+    /// samples one by name.
+    pub(crate) fn update_every_live_dot(&mut self, now: std::time::Instant) {
+        let reduced = self.motion_reduced();
+        let session = &mut self.session;
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_live_values(
+            &mut session.values,
+            &session.controller,
+            &session.hierarchy,
+            crate::scene::LiveScope::All,
+            &mut source,
         );
     }
 

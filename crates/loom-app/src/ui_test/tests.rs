@@ -1988,6 +1988,7 @@ fn two_value_widgets_do_not_redraw_when_nothing_changes() {
         &session.controller,
         &session.hierarchy,
         crate::scene::LiveScope::All,
+        &mut crate::scene::LiveSource::Now,
     );
     assert_eq!(ui.app().session.values.generation(), generation);
 }
