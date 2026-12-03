@@ -2111,20 +2111,26 @@ fn a_known_value_is_not_rounded_to_the_key_step() {
     assert_eq!(control_value(knob, &tempo, position, &[]), 120.4);
 }
 
-/// No meter and no scope of a built-in module has hover text with an empty
+/// No meter, scope, or face of a built-in module has hover text with an empty
 /// first line, also where it draws no caption.
 #[test]
 fn every_display_has_a_first_line_of_hover_text() {
     let registry = loom_modules::registry();
-    let mut untitled = 0;
+    let (mut untitled, mut faces) = (0, 0);
     for d in registry.browsable() {
         let defaults: Vec<f32> = d.params.iter().map(|param| param.default).collect();
         for (w, view) in d.panel.widgets.iter().zip(panel_for(d, &defaults).widgets) {
-            if w.shows_output() {
+            if w.face_spec().is_some() {
+                faces += 1;
+                assert_eq!(view.hover_title(), d.name, "{}", d.id);
+            } else if w.shows_output() {
                 untitled += usize::from(view.label.is_empty());
                 assert!(!view.hover_title().is_empty(), "{}: {}", d.id, w.bind());
             }
         }
     }
-    assert!(untitled > 0, "a display draws no caption");
+    assert!(
+        untitled > 0 && faces > 0,
+        "a display draws no caption: {untitled} {faces}"
+    );
 }

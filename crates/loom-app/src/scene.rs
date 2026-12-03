@@ -250,7 +250,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     } => crate::faces::RESET_COUNTS_HOW,
                     _ => "",
                 };
-                ("", HoverText::new("", how, ""))
+                ("", HoverText::new("", how, "").titled(d.name))
             } else if w.shows_output() && d.meter_display(w).is_none() {
                 // A display's text is its output's: two texts for one signal
                 // could disagree. A display drawn in a frame has no caption:
