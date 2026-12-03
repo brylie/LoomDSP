@@ -76,7 +76,7 @@ In Gate and Duck, Hold is how long it stays as it is after the signal falls. Tur
 
 Attack and release always describe the signal. Attack is how fast it reacts when the signal rises, and release is how fast it reacts when the signal falls, in every mode. Limit has no Attack knob, because it always reacts at once when the signal rises. Each time is one time constant: the gain covers about 63% of the way, in dB, in that time. Some tools count from 10% to 90% instead, so 10 ms here is about 22 ms by that count. Set it by ear.
 
-Turn on Match to hear the sound of a setting without its change in level. It is slow on purpose, and it is for comparing. Turn it off when you have chosen. It compares loudness with a simple version of the measure in ITU-R BS.1770, so it is not a LUFS reading, and it is not automatic make-up gain.
+Turn on Match to hear the sound of a setting without its change in level. It is slow on purpose, and it is for comparing. Turn it off when you have chosen. It compares loudness with a simple version of the measure in ITU-R BS.1770: it keeps the standard's K-weighting, and averages with a one-pole filter over about 400 ms, where the standard averages blocks. So it is not a LUFS reading. It is not automatic make-up gain either.
 
 Its output is always stereo, because both sides get one gain and the stereo image holds still. Limit has no lookahead, so it adds no delay, and a fast peak is turned down on its own sample, which can add some distortion. It has no true-peak mode either, so the signal between samples can pass the ceiling. Limit is for shaping sound in a patch, and is not a mastering limiter.
 
