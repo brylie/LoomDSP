@@ -679,7 +679,7 @@ impl WidgetKind {
     /// Exposed controls in a sub-patch, A parameter with no control of its
     /// own inside): a toggle for a whole number from 0 to 1 with no choice
     /// names or with exactly Off and On, a select list for any other choice
-    /// names, and a knob for anything else.
+    /// names, up to [`MAX_SELECT_VALUES`], and a knob for anything else.
     pub fn derived(spec: &ParamSpec) -> Self {
         if !spec.options.integer {
             return Self::Knob;
@@ -687,8 +687,8 @@ impl WidgetKind {
         match spec.options.choices {
             _ if spec.is_off_on() => Self::Toggle,
             [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
-            [] => Self::Knob,
-            _ => Self::Select,
+            choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
+            _ => Self::Knob,
         }
     }
 

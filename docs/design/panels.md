@@ -88,7 +88,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 ### Acceptance criteria: panel layout
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
-- [x] Every built-in module shows each named choice on its tile as a select list or a toggle, except Clock's Rate and Transport's Note (test over the registry).
+- [x] Every named choice a built-in tile shows is a select list or a toggle, except Clock's Rate and Transport's Note (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
 - [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
 - [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test). One exception, named in the test: on EQ, a knob's ring can meet a low letter of the caption of the knob right above it (Low gain under Low freq, Mid gain under Mid freq, High gain under High freq, and Mid Q under Mid gain).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
@@ -870,12 +870,12 @@ Each declared item gets one widget, by the first rule that matches:
 |---|---|
 | A parameter with a hint | The widget the hint names, or none for "inspector only" |
 | A whole-number parameter from 0 to 1, with no choice names or with exactly Off and On | Toggle |
-| A whole-number parameter with any other choice names | Select list |
+| A whole-number parameter with any other choice names, up to 128 | Select list |
 | Any other parameter | Knob |
 | A display value | Light |
 | A data slot | Its kind's editor: curve, step grid, or waveform |
 
-- A choice is a select list whatever the number of names, as on a built-in tile ([Which choice widget?](panel-widgets.md#which-choice-widget)). Choice names come from the parameter ([#160](https://github.com/brylie/LoomDSP/issues/160)).
+- A choice is a select list, as on a built-in tile, up to the 128 names a list can hold. One with more names is a knob ([Which choice widget?](panel-widgets.md#which-choice-widget)). Choice names come from the parameter ([#160](https://github.com/brylie/LoomDSP/issues/160)).
 - A widget that binds more than one parameter (button, XY pad) is never derived. *Why:* the rules cannot know which two parameters belong together. A module that wants one writes its panel by hand, as the Button module does today.
 - A widget bound to an output (meter, scope, XY scope, spectrum) is never derived either. *Why:* most outputs carry signals that nobody needs to watch on the tile, so a rule would add displays almost everywhere. A display module writes its panel by hand, as the Level Meter does today.
 - A whole-number parameter without names gets a knob, as in M1. Leaning: the number widget, once it exists ([panel-widgets.md, Number](panel-widgets.md#number)).
@@ -923,7 +923,7 @@ A sub-patch's surface is made of the same widgets as its inside. *Why:* a user w
 
 - **Exposing copies the parameter's spec.** When an inner parameter is exposed (FR-ENCAP-03), the sub-patch's new parameter takes its label, description, unit, mapping, and choice names. The user can give it a new name and a narrower range. The mapping and the kind of value stay. *Why:* a logarithmic cutoff must still turn like a cutoff, and a named choice must still show its names.
 - **The same widget on both sides.** The surface shows the widget the inner tile shows for that parameter: a fader inside is a fader outside. In the panel editor, the user can switch it for another widget in the same group.
-- **A parameter with no control of its own inside** gets a toggle for a whole number from 0 to 1 with no choice names or with exactly Off and On, a select list for any other choice names, and a knob otherwise (Implemented).
+- **A parameter with no control of its own inside** gets a toggle for a whole number from 0 to 1 with no choice names or with exactly Off and On, a select list for any other choice names, up to 128, and a knob otherwise (Implemented).
 - **One parameter, two controls.** Both controls are bound to the same parameter, so they move together, show the same modulation, and an edit on either is one undo step (FR-PANEL-03).
 - **A sub-patch with no designed panel** gets a panel derived from what it exposes. Each exposed item keeps the widget it has inside, and the widgets are placed by the [Default panels layout](#layout-1) rules, in the order the items were exposed. A surface too tall for a tile, which ends at 255 grid units, wraps at two, three, or more times 12 units, the least that makes it fit. Items past the end of the widest tile are not drawn; they keep their inspector rows. When the user opens the panel editor, it starts from that panel.
 - **Exposing a display.** A light, a readout, a meter, or a scope can be exposed when it has a widget on the inner tile. The inspector of a module inside a sub-patch lists them under **Displays**, after its parameters, and each row has the same Expose and Unexpose buttons as a parameter. The surface shows the same widget with the same live value. A sub-patch tile's inspector lists the displays on its surface the same way, with Unexpose for that surface and, inside another sub-patch, Expose for the one outside. *Why the same buttons:* things that act alike are exposed the same way. *Why a list:* a display takes no focus, so a player without a pointer needs a row to act on.

@@ -217,7 +217,7 @@ A whole-number parameter can name its values, such as "6 dB", "12 dB", "18 dB", 
 
 ### Select list
 
-**Status:** Implemented. It is the default for every named choice, such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one, or at the left end of the row of controls it changes. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
+**Status:** Implemented. It is the default for a named choice that is not off and on, such as LFO Shape. The closed selector sits in the choices row, under the module's result view when it has one, or at the left end of the row of controls it changes. The list opens at a readable screen size above or below the box, stays inside the canvas, and marks the current choice. Click, keyboard, drag, reset, modulation, and MIDI learn follow the rules below. Lists longer than 12 choices scroll, and in any open list, typing a character jumps to the next choice that starts with it (type-ahead).
 
 The current choice is shown as text. Clicking it shows the other choices in a list.
 
@@ -258,7 +258,7 @@ A row of joined buttons, one per choice name. The chosen one is filled in the va
 
 They bind to the same parameter, so the author or the panel editor can switch one for the other. A [default panel](panels.md#default-panels) applies these rules when the module gives no hint.
 
-- **Select list** for every named choice. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
+- **Select list** for every named choice that is not off and on, up to 128 names. *Why:* see [Panel layout](panels.md#panel-layout), principle 6.
 - **Toggle** for exactly two states that read as off and on. Two named states that are not off and on, such as "Linear" and "Equal power", are a select list.
 - **Segmented control** and **radio buttons** are widgets a saved panel can name, and **Show as** offers them on a sub-patch's panel. No built-in module uses them.
 

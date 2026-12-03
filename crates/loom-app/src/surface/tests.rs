@@ -87,8 +87,8 @@ fn a_surface_control_resolves_to_the_inner_parameter() {
 }
 
 /// A whole number from 0 to 1 gets a toggle, with no names or with exactly
-/// Off and On; any other named choices get a select list, whatever their
-/// count, and anything else a knob.
+/// Off and On; any other named choices get a select list, up to the most it
+/// takes, and anything else a knob.
 #[test]
 fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
     let spec = |min: f32, max: f32, integer: bool, choices: &'static [&'static str]| {
@@ -125,6 +125,11 @@ fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
             "{choices:?}"
         );
     }
+    static MANY: [&str; loom_core::MAX_SELECT_VALUES + 1] = ["x"; loom_core::MAX_SELECT_VALUES + 1];
+    let derived =
+        |choices: &'static [&'static str]| WidgetKind::derived(&spec(0.0, (choices.len() - 1) as f32, true, choices));
+    assert_eq!(derived(&MANY[1..]), WidgetKind::Select, "the most a list takes");
+    assert_eq!(derived(&MANY), WidgetKind::Knob, "one more");
 }
 
 /// A sub-patch that exposes three parameters of two inner modules, in an
