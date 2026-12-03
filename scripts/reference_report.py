@@ -46,6 +46,12 @@ def report(output):
     return "\n".join(lines), checked
 
 
+def environment(inherited):
+    """The tests' environment: they report, and they never write a reference,
+    whatever the caller's environment says."""
+    return {**inherited, "LOOM_REPORT_REFERENCES": "1", "LOOM_UPDATE_REFERENCES": "0"}
+
+
 def main():
     # The test queue: one test run at a time on the machine (docs/dev/test-runs.md).
     command = [
@@ -69,7 +75,7 @@ def main():
     run = subprocess.run(
         command,
         cwd=ROOT,
-        env={**os.environ, "LOOM_REPORT_REFERENCES": "1"},
+        env=environment(os.environ),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

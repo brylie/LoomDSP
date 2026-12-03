@@ -46,10 +46,15 @@ fn a_writer_that_is_still_running_leaves_no_folder() {
         scope.spawn(|| {
             let until = Instant::now() + Duration::from_millis(100);
             let mut name = 0;
-            while Instant::now() < until {
+            // Once at least, however late the thread runs, or the wait below
+            // never ends.
+            loop {
                 let _ = fs::write(path.join(format!("file-{name}")), "text");
                 wrote.store(true, Ordering::Release);
                 name += 1;
+                if Instant::now() >= until {
+                    break;
+                }
             }
         });
         while !wrote.load(Ordering::Acquire) {

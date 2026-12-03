@@ -127,7 +127,7 @@ fn results_are_always_valid() {
 }
 
 /// A logarithmic mapping stays within 1e-6 of `min * (max / min)^t` in double
-/// precision, over the whole travel and over ranges from a whisker to 24
+/// precision, over the whole travel and over ranges from a whisker to 32
 /// octaves, and never leaves the range. Its ends are exactly the bounds.
 #[test]
 fn a_logarithmic_mapping_is_exact_to_a_millionth() {
@@ -137,6 +137,7 @@ fn a_logarithmic_mapping_is_exact_to_a_millionth() {
         (0.01, 10.0),
         (0.001, 16_777.0),
         (0.0001, 10.0),
+        (2f32.powi(-16), 2f32.powi(16)),
     ] {
         let spec = param("log", min, max, min, "").logarithmic();
         let mapper = spec.mapper();

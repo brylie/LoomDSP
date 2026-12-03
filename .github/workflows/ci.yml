@@ -212,9 +212,10 @@ jobs:
       # GitHub's own coverage, for the "Restrict code coverage" ruleset rule.
       # Uploads on pushes to main (the baseline) and on pull requests. A pull
       # request from a fork gets a read-only token and cannot upload; see
-      # CONTRIBUTING.md, "Coverage gate". Only when every test passed: a
-      # failed test leaves the rest of its code unrun, and on main that lower
-      # total would become the baseline for pull requests.
+      # CONTRIBUTING.md, "Coverage gate". Only when every measured test
+      # passed (doc tests are not measured): a failed test leaves the rest of
+      # its code unrun, and on main that lower total would become the baseline
+      # for pull requests.
       - name: Upload coverage to GitHub
         if: >-
           ${{ !cancelled() && steps.tests.outcome == 'success' && hashFiles('target/cobertura.xml') != '' && (

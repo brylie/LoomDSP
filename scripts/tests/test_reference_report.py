@@ -35,6 +35,11 @@ class Report(unittest.TestCase):
     def test_output_with_no_reference_counts_none(self):
         self.assertEqual(reference_report.report("nothing here\n")[1], 0)
 
+    def test_the_run_never_writes_a_reference(self):
+        env = reference_report.environment({"LOOM_UPDATE_REFERENCES": "1", "PATH": "/bin"})
+        self.assertNotEqual(env["LOOM_UPDATE_REFERENCES"], "1")
+        self.assertEqual((env["LOOM_REPORT_REFERENCES"], env["PATH"]), ("1", "/bin"))
+
 
 if __name__ == "__main__":
     unittest.main()
