@@ -79,11 +79,11 @@ PatchModule(id: 8, kind: "loom.cycle.notes@1", data: {
 - **Audio for a slot that this build never saves** is kept in the same way. The slot starts empty, the patch keeps the name of the file, and the file stays. Audio that a module puts in the slot plays, but does not replace the name, so it is gone after an undo or a change inside its sub-patch. *Why:* that audio is lost with the session anyway, and the file is not.
 - **Data nested too deep** refuses the whole file, as anything else that deep in a patch does. *Why:* the reader of the patch format goes 128 levels deep, counted from the start of the file.
 - A value that does not fit the slot (too many points, a step past the end) is **cut to fit** when loading, and a message says what was left out, limited, or changed. The next save writes what was kept. The sections below say what is kept of each kind. What is not a number becomes 0, then moves into its range. Infinity becomes the nearest limit. *Why:* a patch must always open.
-- **The messages** name the module, as its tile does, and the slot's label: `Drums "Pattern": 3 steps were left out`, and for a sub-patch `Drums "Pattern" in sub-patch "Voice": 3 steps were left out`. `Left out` is said only of what is gone. A step that lost only its value or an attribute was `changed`. A curve of fewer than 2 points `was too short`. One message names three slots at most, those that lost something first, and how many more there are: `; and 9 more`. When no other file has what was cut, it ends with `Saving the patch loses what did not fit.`
+- **The messages** name the module, as its tile does, and the slot's label: `Drums "Pattern": 3 steps were left out`, and for a sub-patch `Drums "Pattern" in sub-patch "Voice": 3 steps were left out`. `Left out` is said only of what is gone. A step that lost only its value or an attribute was `changed`. A curve of fewer than 2 points says `the curve had fewer than 2 points, so the default is used`. One message names three slots at most, those that lost something first, and how many more there are: `; and 9 more`. When no other file has what was cut, it ends with `Saving the patch loses what did not fit.`
 - **Every way in is cut and told:** opening a patch, a paste, a library item, a library part that goes into a slot, and a linked item that is refreshed. A linked item is compared as it was cut, so it is not refreshed again at each open.
-- **Data that the slot cannot show** is kept as text, and one message when the patch opens says so: `Drums "Pattern": this version cannot show it, and drawing here replaces it`. For a slot that holds audio it says `this version cannot read it, and loading audio here replaces it`. The text stays until the player draws there or loads audio. *Why:* otherwise the slot looks empty, and the first stroke would lose the data without a word.
-- A module this build does not have keeps the text of its data as it is, uncut. **One exception:** a curve, a pattern, or notes whose text is longer than 256 KB are cut to the limits of their kind, with the message.
-- **Memory:** a patch keeps data as its text until a slot holds it. It holds the values of patterns up to 64 MB, and past that the text of each, which is read again when a module takes it. The player notices no difference. *Why:* a pattern can take 40 times the memory of its text, and a patch can come from anyone.
+- **Data that the slot cannot show** is kept as text, and one message says so when the patch opens, or when a paste, a library item, or a library part brings it in: `Drums "Pattern": this version cannot show it, and drawing here replaces it`. For a slot that holds audio it says `this version cannot read it, and loading audio here replaces it`. The text stays until the player draws there or loads audio. *Why:* otherwise the slot looks empty, and the first stroke would lose the data without a word.
+- A module this build does not have keeps the text of its data as it is, uncut. So does a slot that has no place for its data. **One exception:** in such a module or slot, a curve, a pattern, or notes whose text is longer than 256 KB are cut to the limits of their kind, with the message.
+- **Memory:** a patch keeps data as its text until a slot holds it. It holds the values of patterns up to 64 MB, and past that the text of each, which is read again when a module takes it. The player notices no difference. Past the 64 MB, stack copies each hold a value of their own, read from that text. A patch with more modules than the engine holds is refused before any of them is built, with the message `too many modules`. Stereo copies and the parts of slots are counted later, when they are added. *Why:* a pattern can take 40 times the memory of its text, and a patch can come from anyone.
 - Each kind is one variant of one tagged enum (`Curve`, `Pattern`, `Buffer`, `Notes`), and each pattern lane is one variant of another (`Steps`, `Chords`). *Why:* a new kind or a new lane kind is then a new variant, which old patches never contain, so adding one is not a format change.
 
 ### Curves
@@ -126,7 +126,7 @@ A `Chords` lane holds at most one chord in each step. The lane stores a symbol. 
 - **`scale3` is three notes of the active scale, every other one, from the root: its 1st, 3rd, and 5th scale note counted from there. `scale7` adds the 7th.** In C major, `Degree(5)` with `scale3` is G, B, and D, and with `scale7` it is G, B, D, and F. The count goes on into the next octave where the scale ends. #679 resolves both, also for a root that is not in the scale.
 - A degree past the end of the active scale is resolved by #679.
 - **An inversion or a spread that is left out follows the Chord module's own setting** while the step plays. A value that is written, 0 too, replaces it. *Why:* a progression can fix the voicing of one step and leave the others to the knob.
-- **A shape or a name this build does not know** makes no sound, and is written back as it was. One message when the patch opens says how many: `Chords "Chords": 2 chords are not known to this version and make no sound`. A name longer than 256 bytes keeps the whole entry as text.
+- **A shape or a name this build does not know** makes no sound, and is written back as it was. One message says how many when the patch opens, or when a paste, a library item, or a library part brings them in: `Chords "Chords": 2 chords are not known to this version and make no sound`. A name longer than 256 bytes keeps the whole entry as text.
 - **Cut to fit:** lanes and steps as in a pattern. Degrees, inversions, and spreads are limited to their range.
 
 ### Notes
@@ -170,7 +170,7 @@ The player of a clip (`NotePlayer` in `loom-core`) follows a position in beats, 
 - **A reset** forgets the notes that sound, with no ends. The module that resets it must have silenced its outputs itself.
 - **A change of the clip or of the loop's length** is heard on the next frame.
 
-How notes are struck while the phase runs backward, restart and join, what happens when play stops, and how chance is drawn are [#52](https://github.com/brylie/LoomDSP/issues/52)'s.
+When a jump of the phase counts as a step or as a jump, where play starts, how notes are struck while the phase runs backward, restart and join, what happens when play stops, and how chance is drawn are [#52](https://github.com/brylie/LoomDSP/issues/52)'s.
 
 ## Buffer data
 
@@ -277,7 +277,7 @@ Rules for implementers, from ADR-0001 and ADR-0032.
 - Drawing on a curve, editing steps or notes, loading a file, and clearing a buffer are undo steps. One gesture is one step ([undo](undo.md)), named after the module and the slot's label: **change Envelope Shape**.
 - Audio a module records live is not an undo step. *Why:* recording is a performance action, like playing a note, and keeping every take would grow memory without limit. A module that wants overdub undo offers it as its own control.
 - Curve, pattern, and notes steps keep the slot before and after.
-- Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that the patch does not hold. [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
+- Buffer steps keep their audio in memory, shared with the patch. The history may hold up to **256 MB** of audio that neither the patch nor the last copy holds. [Undo: Memory](undo.md#memory) says what is dropped past that, and what the player reads.
 
 ## Copies
 

@@ -5,7 +5,7 @@ Why a patch stores notes apart from step patterns, why the end of one note must 
 - **Kind:** explainer.
 - **Used by:** [Module data specification](../design/module-data.md#notes) (notes and chords), [polyphony](../design/polyphony.md) (voices and the Chord module).
 - **Related:** [Voices and polyphony](voices-and-polyphony.md), [Phase and cycles](phase-and-cycles.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `crates/loom-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events), and `crates/loom-core/src/data/pattern/chord.rs` (a chord).
+- **Code:** `crates/loom-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events: `go_to`, and `jump_to` for a jump), and `crates/loom-core/src/data/pattern/chord.rs` (a chord).
 
 ## Steps and notes are two different things
 
@@ -72,11 +72,11 @@ The pitches come out when the patch plays, in the Chord module. That is what mak
 | Change while playing | With pitches | With a symbol |
 |---|---|---|
 | The scale changes from C major to C minor | The chord stays and clashes | A chord written as a scale step follows |
-| The player wants a wider voicing | Every chord must be drawn again | One knob moves them all |
+| The player wants a wider voicing | Every chord must be drawn again | One knob moves every chord that has no voicing of its own |
 | The tuning has 19 notes | The pitches are wrong | The root finds the nearest note |
 
-A name is kept as it was written: B♭ stays B♭ and does not become A♯, because the spelling shows the key.
+A name is kept as it was written: Bb stays Bb and does not become A#, because the spelling shows the key.
 
 ## How other systems do it
 
-A Eurorack sequencer sends a pitch and a gate for each voice, and what is stored is steps. VCV Rack modules mostly do the same. Bitwig Grid reads notes from the host's clips, which are lists of notes as here. A lead sheet, which jazz players read, stores chords as symbols, and each player chooses the voicing.
+A step sequencer in a modular rack stores steps. A piano roll in a workstation stores notes, as here. A lead sheet stores chords as symbols, as here, and each player chooses the voicing.

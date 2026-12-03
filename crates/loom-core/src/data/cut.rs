@@ -6,8 +6,8 @@ use std::fmt;
 /// (`docs/design/module-data.md`, In the patch file).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Cut {
-    /// Curves with fewer than two points, which become the slot's default.
-    pub short: usize,
+    /// The curve had fewer than two points, so it becomes the slot's default.
+    pub short: bool,
     /// Curve points left out.
     pub points: usize,
     /// Curve markers left out.
@@ -49,7 +49,7 @@ impl std::ops::Add for Cut {
 
     fn add(self, other: Self) -> Self {
         Self {
-            short: self.short + other.short,
+            short: self.short || other.short,
             points: self.points + other.points,
             markers: self.markers + other.markers,
             lanes: self.lanes + other.lanes,
@@ -65,7 +65,6 @@ impl std::ops::Add for Cut {
 impl fmt::Display for Cut {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let parts = [
-            (self.short, "curve", "too short"),
             (self.points, "point", "left out"),
             (self.markers, "marker", "left out"),
             (self.lanes, "lane", "left out"),
@@ -75,6 +74,10 @@ impl fmt::Display for Cut {
             (self.limited, "value", "limited"),
         ];
         let mut between = "";
+        if self.short {
+            f.write_str("the curve had fewer than 2 points, so the default is used")?;
+            between = ", ";
+        }
         for (count, what, how) in parts.into_iter().filter(|(count, ..)| *count > 0) {
             let (s, were) = if count == 1 { ("", "was") } else { ("s", "were") };
             write!(f, "{between}{count} {what}{s} {were} {how}")?;

@@ -389,7 +389,8 @@ impl Loaded {
         let mut original_unknown_positions = BTreeMap::new();
         let (parts, mut hierarchy, info, notes) = if let Some((patch, library)) = stored {
             let mut prepared = patch.prepare(registry, config, library).map_err(|e| e.to_string())?;
-            if crate::patch_file::check_size(&prepared.patch).is_err() {
+            let size = crate::patch_file::check_size(&prepared.patch);
+            if matches!(size, Err(crate::patch_file::PatchFileError::TooLargeToSave)) {
                 prepared.notes.push(loom_patch::LoadWarning::TooLargeToSave);
             }
             for (id, layout) in prepared.hierarchy.layouts(&prepared.patch) {

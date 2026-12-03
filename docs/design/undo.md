@@ -144,7 +144,7 @@ The history keeps the last **200 steps**. When a new step would make it longer, 
 
 A step that loads audio, or deletes, adds, or swaps a module with audio, holds that audio. It shares the memory with the patch.
 
-- **The history may hold 256 MB of audio that the patch does not hold.** Undo and redo steps count together. Each block of memory counts once, however many steps and modules hold it. *Why not by step:* 30 steps that hold one loop cost no more than one.
+- **The history may hold 256 MB of audio that neither the patch nor the last copy holds.** Undo and redo steps count together. Each block of memory counts once, however many steps and modules hold it. *Why not by step:* 30 steps that hold one loop cost no more than one.
 - **What goes first.** Past the limit, the audio whose last step is the oldest is dropped, from every step that holds it. The newest step with audio keeps it, whatever its size. *Why:* the player can always take back the load they just made.
 - **Audio that a file holds is not lost.** The step keeps the file's name, and the audio loads again when the step needs it. A save leaves the file in place while the history names it. When the file is gone by then, the module keeps the name and says `Missing audio`.
 - **Audio that no file holds is lost,** and the app says so at once, in the status bar: `Undo memory is full: "load audio file into Wavetable" can no longer be undone`. When the step would bring a module back: `Undo memory is full: undoing "delete Wavetable" will not bring back its audio`. Redo steps say `redone` and `redoing`. When the step is the next one, the hover text of Undo or Redo ends with the same words.

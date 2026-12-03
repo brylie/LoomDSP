@@ -83,6 +83,10 @@ fn unknown_chords(value: &SlotData) -> usize {
 /// the matter with it.
 fn fit(entry: &mut PatchData, spec: Option<&DataSlotSpec>, room: &mut usize) -> Option<Problem> {
     if let PatchData::Inline(inline) = entry {
+        if !inline.saved {
+            // Cut to the default before, or of a slot that no patch saves.
+            return None;
+        }
         let fitted = spec.and_then(|spec| {
             let (value, cut) = inline.value_and_cut();
             Some((value.fitted(spec)?, cut))

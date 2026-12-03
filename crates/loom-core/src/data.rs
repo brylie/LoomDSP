@@ -124,7 +124,7 @@ impl SlotData {
             (Self::Curve(curve), DataKind::Curve(_)) if curve.is_short() => (
                 Self::Empty,
                 Cut {
-                    short: 1,
+                    short: true,
                     ..Cut::default()
                 },
             ),
@@ -185,7 +185,7 @@ impl SlotData {
             (Self::Buffer(buffer), DataKind::Buffer(limits)) => buffer.misfit(&limits),
             _ => match self.fitted(spec) {
                 None => Some("the slot holds another kind of data"),
-                Some(fitted) => (!fitted.cut.is_nothing()).then_some("it has more than the slot holds"),
+                Some(fitted) => (!fitted.cut.is_nothing()).then_some("it does not fit the slot"),
             },
         };
         reason.map_or(Ok(()), |reason| {

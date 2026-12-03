@@ -138,7 +138,7 @@ fn a_value_is_cut_to_its_slot() {
         .unwrap();
     let pattern = SlotData::Pattern(Arc::new(pattern));
     let error = pattern.check(&gates, ModuleId(6)).unwrap_err();
-    assert!(error.to_string().contains("more than the slot holds"), "{error}");
+    assert!(error.to_string().contains("does not fit the slot"), "{error}");
     let fitted = pattern.fitted(&gates).unwrap();
     assert_eq!(fitted.cut.steps, 1);
     assert!(fitted.value.check(&gates, ModuleId(6)).is_ok());
@@ -170,7 +170,8 @@ fn a_short_curve_becomes_the_default() {
         let short = curve(points);
         let fitted = short.fitted(&flat).unwrap();
         assert_eq!(fitted.value, SlotData::Empty);
-        assert_eq!(fitted.cut.to_string(), "1 curve was too short");
+        let said = "the curve had fewer than 2 points, so the default is used";
+        assert_eq!(fitted.cut.to_string(), said);
         assert!(short.check(&flat, ModuleId(6)).is_err());
     }
 }

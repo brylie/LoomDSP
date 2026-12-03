@@ -173,8 +173,11 @@ impl Playing<'_> {
     /// goes on from: it ends every note that sounds, and calls `event` for each.
     /// The next [`Playing::go_to`], on this frame or a later one, starts the notes
     /// from exactly `position` on. So when play starts at a beat between two
-    /// frames, jump to the beat, then go to the frame's position. A position that
-    /// is not finite is ignored. What `event` gives back is not used.
+    /// frames, jump to the beat, then go to the frame's position. Work out the
+    /// beat of a note as the player does, as the number of the loop times the
+    /// loop's length plus the note's start: rounded another way, it can fall just
+    /// after the start, as 2.1 does after 3 loops of 0.7 beats. A position that is
+    /// not finite is ignored. What `event` gives back is not used.
     pub fn jump_to(&mut self, position: f64, mut event: impl FnMut(NoteEvent) -> bool) {
         if !position.is_finite() {
             return;

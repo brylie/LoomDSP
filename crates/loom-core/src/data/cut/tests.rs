@@ -15,13 +15,16 @@ fn a_cut_says_what_it_left_out() {
     };
     assert_eq!((cut + lanes).lanes, 1);
     let others = Cut {
-        short: 1,
+        short: true,
         changed: 2,
         ..Cut::default()
     };
-    assert_eq!(others.to_string(), "1 curve was too short, 2 steps were changed");
+    assert_eq!(
+        others.to_string(),
+        "the curve had fewer than 2 points, so the default is used, 2 steps were changed"
+    );
     assert_eq!((others + others).changed, 4);
-    assert_eq!((others + others).short, 2);
+    assert!((others + lanes).short && (lanes + others).short);
     assert_eq!(lanes.to_string(), "1 lane was left out");
     assert!(Cut::default().is_nothing());
     assert!(!lanes.is_nothing());

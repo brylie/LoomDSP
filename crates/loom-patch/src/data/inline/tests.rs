@@ -116,7 +116,8 @@ fn defaults_are_not_written() {
     ] {
         let text = written(entries);
         assert!(!text.contains(" data: {"), "{text}");
-        assert_eq!(messages(entries), [&*lost("shape", "1 curve was too short")]);
+        let said = "the curve had fewer than 2 points, so the default is used";
+        assert_eq!(messages(entries), [&*lost("shape", said)]);
     }
     // Steps off are not the default of a slot whose default has some on.
     let text = written("\"scale\": Pattern()");
