@@ -89,7 +89,8 @@ impl StartPatch {
         match args.source() {
             Source::Generated(generate) => Self::Generated(generate),
             Source::File(path) => Self::File(path.to_path_buf()),
-            Source::Empty | Source::Recovered(_) => Self::Empty,
+            // The module view keeps no recovery copies, so it never waits.
+            Source::Empty | Source::Recovered(_) | Source::Module(_) => Self::Empty,
         }
     }
 

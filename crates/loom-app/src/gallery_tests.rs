@@ -1176,19 +1176,7 @@ fn capture() {
             panic!("no GPU adapter: the Gallery job needs lavapipe (mesa-vulkan-drivers)");
         };
         for vision in VISIONS {
-            let pixels: Vec<u8> = rgba
-                .chunks(4)
-                .flat_map(|p| {
-                    let c = vision.simulate(Color {
-                        r: f32::from(p[0]) / 255.0,
-                        g: f32::from(p[1]) / 255.0,
-                        b: f32::from(p[2]) / 255.0,
-                        a: f32::from(p[3]) / 255.0,
-                    });
-                    let byte = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-                    [byte(c.r), byte(c.g), byte(c.b), p[3]]
-                })
-                .collect();
+            let pixels = vision.simulate_rgba(&rgba);
             let name = format!("{}-{}.png", view.name, format!("{vision:?}").to_lowercase());
             crate::screenshot::write_png(
                 &folder.join(name),

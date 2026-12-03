@@ -4,7 +4,10 @@
 //! the app a stepped clock that moves only when the harness moves it: a
 //! little on each step, and by a chosen amount on `Clock::advance`. So a
 //! test of a double-click, an undo group, or a hover delay gives the same
-//! result however busy the machine is (AGENTS.md, hard rule 3).
+//! result however busy the machine is (AGENTS.md, hard rule 3). The module
+//! sheet (`module_sheet.rs`) does the same, so its reduced-motion picture
+//! does not depend on the machine's speed. Nothing that runs the window
+//! uses a stepped clock: a test checks it (`module_sheet/tests.rs`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -29,7 +32,6 @@ struct Stepped {
 
 impl Clock {
     /// A stepped clock that starts at `start` and stays there until moved.
-    #[cfg(any(test, feature = "test-ui"))]
     pub(crate) fn stepped(start: Instant) -> Self {
         Self {
             stepped: Some(Arc::new(Stepped {
@@ -49,7 +51,6 @@ impl Clock {
 
     /// Moves a stepped clock on by `by`. The system clock moves by itself,
     /// so this does nothing to it.
-    #[cfg(any(test, feature = "test-ui"))]
     pub(crate) fn advance(&self, by: Duration) {
         if let Some(clock) = &self.stepped {
             let nanos = u64::try_from(by.as_nanos()).unwrap_or(u64::MAX);

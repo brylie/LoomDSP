@@ -470,6 +470,10 @@ impl App {
         // with the one it saw. A new frame key resets pan and zoom to show the
         // whole patch.
         self.frame_key += 1;
+        // The module view's framing is for its own patch only.
+        if matches!(self.opening, Some(loom_canvas::Opening::Fit { .. })) {
+            self.opening = None;
+        }
         self.meter = bench::FrameMeter::default();
         // A part of the old patch's inspector lets go of the focus too, so
         // the runtime does not move it to the new inspector's first stop

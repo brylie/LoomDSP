@@ -1,0 +1,700 @@
+use super::*;
+use crate::Args;
+use clap::Parser;
+use loom_canvas::FrameRecord;
+use loom_core::FaceKind;
+use loom_ui::paint::testing::{Painted, Recorder};
+use loom_ui_core::TextStyle;
+use std::time::Duration;
+
+/// A tenth of a second, for a test that runs many modules.
+const SHORT: usize = 4_800;
+
+/// Every module the player can add, the test modules included.
+fn every_module() -> Vec<&'static ModuleDescriptor> {
+    crate::registry(true).browsable().collect()
+}
+
+/// A module's sheet, with text of a fixed width.
+fn sheet(id: &str, frames: usize) -> Sheet {
+    let module = module_view::find(id, true).unwrap_or_else(|e| panic!("{e}"));
+    Sheet::new(module, frames, &mut Recorder::default()).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+/// What a cell draws: its instance data and its text.
+fn record(sheet: &mut Sheet, cell: &Cell) -> (FrameRecord, Vec<Painted>) {
+    sheet.pose(cell, 2.0, |input, model, bounds| {
+        let mut recorder = Recorder::default();
+        input.paint(model, bounds, &mut recorder);
+        let frame = input.drawing(model, bounds, &FrameCache::default()).frame;
+        (frame.record(), recorder.painted)
+    })
+}
+
+/// The first cell whose label holds `words`.
+fn cell(sheet: &Sheet, words: &str) -> Cell {
+    let found = sheet.cells.iter().find(|cell| cell.label.contains(words));
+    found.unwrap_or_else(|| panic!("no cell \"{words}\"")).clone()
+}
+
+/// The module's values in a cell.
+fn params(sheet: &Sheet, cell: &Cell) -> Vec<f32> {
+    let graph = sheet.patches[cell.patch].session.controller.graph();
+    graph.node(loom_core::ModuleId(MODULE)).unwrap().params.clone()
+}
+
+/// Every module has a sheet: each of its patches opens and runs, and each
+/// cell has a picture that holds the tile.
+#[test]
+fn every_module_has_a_sheet() {
+    for module in every_module() {
+        let mut sheet = sheet(module.id, SHORT);
+        for cell in sheet.cells.clone() {
+            let (frame, _) = record(&mut sheet, &cell);
+            let shapes: usize = frame.lists.iter().map(|list| list.items.len()).sum();
+            assert!(shapes > 0, "{}: {}", module.id, cell.label);
+            let (size, tile) = (sheet.size(&cell), sheet.tile(&cell));
+            assert!(
+                size.width > tile.width * cell.zoom && size.height > tile.height * cell.zoom,
+                "{}: {}",
+                module.id,
+                cell.label
+            );
+        }
+    }
+}
+
+/// A measured face, a number line, and a ring run their whole second, and
+/// their driven cell differs from the plain one.
+#[test]
+fn a_face_of_each_kind_runs_to_the_end() {
+    for (id, kind) in [
+        ("loom.filter.svf", FaceKind::ResponseCurve),
+        ("loom.math.add", FaceKind::NumberLine),
+        ("loom.phase.generator", FaceKind::PhaseRing),
+    ] {
+        let mut sheet = sheet(id, RUN);
+        let faces = sheet.module.panel.widgets.iter().filter_map(|w| w.face_spec());
+        assert!(faces.into_iter().any(|face| face.kind == kind), "{id}: {kind:?}");
+        let (plain, driven) = (cell(&sheet, "100%"), cell(&sheet, "Driven"));
+        assert_ne!(record(&mut sheet, &plain), record(&mut sheet, &driven), "{id}");
+    }
+}
+
+/// The reduced-motion cell is the same each time, however long the
+/// computer takes, and its number line has a dot.
+#[test]
+fn reduced_motion_draws_the_same_each_time() {
+    let add = module_view::find("loom.math.add", false).unwrap();
+    let reduced = |wait: Duration| {
+        let mut slices = 0;
+        let mut sheet = Sheet {
+            module: add,
+            widest: Vec::new(),
+            patches: vec![open(module_view::driven(add), ReducedMotion::On).unwrap()],
+            cells: Vec::new(),
+        };
+        play_reduced(&mut sheet.patches[0], add, RUN, || {
+            slices += 1;
+            if slices == 2 {
+                std::thread::sleep(wait);
+            }
+        });
+        assert_eq!(slices, 5, "four steps and the rest");
+        let face = add.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+        let live = sheet.patches[0].session.values.line_live(MODULE, face).cloned();
+        (record(&mut sheet, &Cell::new("reduced", 0)), live)
+    };
+    let quick = reduced(Duration::ZERO);
+    // Longer than a step, between two slices, so a step that read the real
+    // clock would differ.
+    let slow = reduced(motion::STEP + Duration::from_millis(50));
+    assert_eq!(quick, slow);
+    let live = quick.1.expect("Add's number line runs");
+    assert!(live.marks.iter().any(|mark| mark.main), "{live:?}");
+}
+
+/// Each cell with the keys or the pointer on a part differs from the plain
+/// cell: the hovered control, the focused control, handle, port, and tile.
+#[test]
+fn each_pose_shows() {
+    for id in ["loom.filter.svf", "loom.filter.crossover"] {
+        let mut sheet = sheet(id, SHORT);
+        let plain = cell(&sheet, "100%");
+        let plain = record(&mut sheet, &plain);
+        for words in [
+            " hover text",
+            " focused, widest text",
+            "Face handle focused",
+            " port focused",
+            "Selected and focused",
+        ] {
+            let posed = cell(&sheet, words);
+            assert_ne!(record(&mut sheet, &posed), plain, "{id}: {words}");
+            // The selected tile alone does not explain the difference.
+            if posed.pose.selected {
+                let selected = posed.clone().posed(Pose {
+                    selected: true,
+                    ..Pose::default()
+                });
+                assert_ne!(
+                    record(&mut sheet, &posed),
+                    record(&mut sheet, &selected),
+                    "{id}: {words}"
+                );
+            }
+        }
+    }
+}
+
+/// What one cell must hold: its label, zoom, vision, and the module's values.
+type Held<'a> = (&'a str, f32, Vision, &'a [f32]);
+
+/// Checks every cell of a sheet, in order.
+fn holds(sheet: &Sheet, cells: &[Held<'_>]) {
+    let labels: Vec<&str> = sheet.cells.iter().map(|cell| cell.label.as_str()).collect();
+    let wanted: Vec<&str> = cells.iter().map(|cell| cell.0).collect();
+    assert_eq!(labels, wanted);
+    for (cell, &(label, zoom, vision, values)) in sheet.cells.iter().zip(cells) {
+        assert!((cell.zoom - zoom).abs() < 1e-4, "{label}: zoom {}", cell.zoom);
+        assert_eq!(cell.vision, vision, "{label}");
+        let held = params(sheet, cell);
+        let same = held
+            .iter()
+            .zip(values)
+            .all(|(a, b)| (a - b).abs() < 1e-3 * b.abs().max(1e-3));
+        assert!(same && held.len() == values.len(), "{label}: {held:?}, not {values:?}");
+    }
+}
+
+/// Every cell of two sheets, written out, so a cell that shows other values,
+/// another zoom, or another vision than its label says fails. The SVF has
+/// knobs alone, so it has no widest text cell; Euclid has number boxes.
+#[test]
+fn each_cell_holds_what_its_label_says() {
+    use Vision::{Deuteranopia, Normal, Protanopia, Tritanopia};
+    let (wide, reduced, header) = (9.0 / 11.0, 7.5 / 11.0, 5.625 / 11.0);
+    let plain: &[f32] = &[1_000.0, 0.2];
+    holds(
+        &sheet("loom.filter.svf", SHORT),
+        &[
+            ("Close, 200%", 2.0, Normal, plain),
+            ("100%", 1.0, Normal, plain),
+            ("Default zoom, 82%", wide, Normal, plain),
+            ("Reduced, 68%", reduced, Normal, plain),
+            ("Header and jacks, 51%", header, Normal, plain),
+            ("Cutoff hover text", 1.0, Normal, plain),
+            // The first of the longest texts, where every letter is as wide.
+            ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
+            ("Face handle focused", 1.0, Normal, plain),
+            ("In port focused", 1.0, Normal, plain),
+            ("Selected and focused", 1.0, Normal, plain),
+            ("Every control at minimum", 1.0, Normal, &[20.0, 0.0]),
+            ("Every control at maximum", 1.0, Normal, &[20_000.0, 1.0]),
+            ("Every control modulated", 1.0, Normal, plain),
+            ("Driven", 1.0, Normal, plain),
+            ("Driven, with reduced motion", 1.0, Normal, plain),
+            ("Driven, seen with protanopia", 1.0, Protanopia, plain),
+            ("Driven, seen with deuteranopia", 1.0, Deuteranopia, plain),
+            ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
+        ],
+    );
+    let plain: &[f32] = &[0.0, 16.0, 4.0, 0.0];
+    let widest: &[f32] = &[0.0, 10.0, 10.0, 10.0];
+    holds(
+        &sheet("loom.gate.euclid", SHORT),
+        &[
+            ("Close, 200%", 2.0, Normal, plain),
+            ("100%", 1.0, Normal, plain),
+            ("Default zoom, 82%", wide, Normal, plain),
+            ("Reduced, 68%", reduced, Normal, plain),
+            ("Header and jacks, 51%", header, Normal, plain),
+            ("Source hover text", 1.0, Normal, plain),
+            ("Steps focused, widest text 10", 1.0, Normal, &[0.0, 10.0, 4.0, 0.0]),
+            ("Phase port focused", 1.0, Normal, plain),
+            ("Selected and focused", 1.0, Normal, plain),
+            ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0]),
+            ("Every control at maximum", 1.0, Normal, &[0.0, 32.0, 32.0, 31.0]),
+            ("Source: Phase (default)", 1.0, Normal, plain),
+            ("Source: Clock", 1.0, Normal, &[1.0, 16.0, 4.0, 0.0]),
+            ("Every control at its widest text: Steps 10", 1.0, Normal, widest),
+            ("Every control modulated", 1.0, Normal, plain),
+            ("Driven", 1.0, Normal, plain),
+            ("Driven, with reduced motion", 1.0, Normal, plain),
+            ("Driven, seen with protanopia", 1.0, Protanopia, plain),
+            ("Driven, seen with deuteranopia", 1.0, Deuteranopia, plain),
+            ("Driven, seen with tritanopia", 1.0, Tritanopia, plain),
+        ],
+    );
+}
+
+/// The Modulated and driven cells are played, each in its own motion: they
+/// differ from the same patch before the run, and the reduced cell is the
+/// one that stepped.
+#[test]
+fn the_moving_cells_are_played() {
+    let before = |patch: Patch, module| {
+        let mut sheet = Sheet {
+            module,
+            widest: Vec::new(),
+            patches: vec![open(patch, ReducedMotion::Off).unwrap()],
+            cells: Vec::new(),
+        };
+        record(&mut sheet, &Cell::new("before", 0))
+    };
+    let mut svf = sheet("loom.filter.svf", RUN);
+    let module = svf.module;
+    let shown = cell(&svf, "Every control modulated");
+    assert_ne!(
+        record(&mut svf, &shown),
+        before(modulated(module).expect("it takes modulation"), module)
+    );
+    // An Add's number line has a dot that reduced motion steps.
+    let mut add = sheet("loom.math.add", RUN);
+    let module = add.module;
+    let (full, reduced) = (cell(&add, "Driven"), cell(&add, "Driven, with reduced motion"));
+    assert!(!add.patches[full.patch].motion_reduced());
+    assert!(add.patches[reduced.patch].motion_reduced());
+    let shown = record(&mut add, &full);
+    assert_ne!(shown, before(module_view::driven(module), module));
+    let stepped = record(&mut add, &reduced);
+    assert_ne!(stepped, shown);
+    let mut alone = Sheet {
+        module,
+        widest: Vec::new(),
+        patches: vec![open(module_view::driven(module), ReducedMotion::On).unwrap()],
+        cells: Vec::new(),
+    };
+    play_reduced(&mut alone.patches[0], module, RUN, || ());
+    assert_eq!(stepped, record(&mut alone, &Cell::new("stepped", 0)));
+    for vision in ["protanopia", "deuteranopia", "tritanopia"] {
+        assert_eq!(cell(&add, vision).patch, full.patch, "{vision}");
+    }
+}
+
+/// A face with several handles has the keys on its first one. A face with
+/// one has no inside, so the face itself has the keys.
+#[test]
+fn a_handle_has_the_keys_only_inside_a_face() {
+    let one = sheet("loom.filter.svf", SHORT);
+    assert_eq!(cell(&one, "Face handle focused").pose.handle, None);
+    let mut several = sheet("loom.eq.eq", SHORT);
+    let inside = cell(&several, "Face handle focused");
+    assert_eq!(inside.pose.handle, Some(0));
+    let face = inside.clone().posed(Pose {
+        handle: None,
+        ..inside.pose
+    });
+    assert_ne!(record(&mut several, &inside), record(&mut several, &face));
+}
+
+/// The hovered cell has the whole hover text: the control's name, its
+/// description, and the key that types a value.
+#[test]
+fn the_hovered_cell_has_its_hover_text() {
+    let mut sheet = sheet("loom.filter.svf", SHORT);
+    let hovered = cell(&sheet, " hover text");
+    let texts = |painted: Vec<Painted>| -> Vec<String> {
+        painted.iter().filter_map(|p| p.as_text().map(str::to_owned)).collect()
+    };
+    let plain = hovered.clone().posed(Pose::default());
+    let more = texts(record(&mut sheet, &hovered).1);
+    let without = texts(record(&mut sheet, &plain).1);
+    let cutoff = &sheet.module.params[sheet.module.param_index("cutoff").unwrap()];
+    assert_eq!(
+        more[without.len()..],
+        [cutoff.label, cutoff.description, "Enter to type a value"]
+    );
+    assert_eq!(more[..without.len()], without);
+    let hover = &crate::canvas::canvas_style().canvas.hover;
+    assert!(sheet.size(&hovered).width >= hover.max_width + 2.0 * hover.gap);
+}
+
+/// No cell shows the patch map, though its patch reaches out of view.
+#[test]
+fn no_cell_shows_the_map() {
+    let mut sheet = sheet("loom.filter.svf", SHORT);
+    let close = cell(&sheet, "Driven").at(2.0);
+    let (_, without) = record(&mut sheet, &close);
+    let app = &sheet.patches[close.patch];
+    let map = app.map_view().expect("a saved setting shows the map");
+    let bounds = Rect::new(Point::ORIGIN, sheet.size(&close));
+    let tile = sheet.tile(&close);
+    let still = Still {
+        camera: Camera {
+            origin: Point::new(tile.x, tile.y),
+            zoom: close.zoom,
+        },
+        ..Still::default()
+    };
+    let painted = |map| {
+        let model = app.canvas_model().overview(map).still(still);
+        let mut recorder = Recorder::default();
+        CanvasInput::still(&model, still, app.clock.now()).paint(&model, bounds, &mut recorder);
+        recorder.painted
+    };
+    let quads = |painted: &[Painted]| painted.iter().filter(|p| matches!(p, Painted::Quad(_))).count();
+    assert!(
+        quads(&painted(Some(map))) > quads(&painted(None)),
+        "the map would show in a cell of this size"
+    );
+    assert_eq!(quads(&without), quads(&painted(None)));
+}
+
+/// A measure that counts what it is asked.
+#[derive(Default)]
+struct Counting(usize);
+
+impl TextMeasure for Counting {
+    fn measure(&mut self, text: &str, _: TextStyle, _: Option<f32>) -> Size {
+        self.0 += 1;
+        Size::new(text.len() as f32, 1.0)
+    }
+}
+
+/// A Seed has 65,536 values, and its widest text is found with few
+/// measures. A choice is tried at each of its names.
+#[test]
+fn the_widest_text_is_found_with_few_measures() {
+    let random = module_view::find("loom.rand.random", false).unwrap();
+    let seed = random.param_index("seed").expect("Random has a seed");
+    let mut count = Counting::default();
+    let found = widest(random, seed, &mut count);
+    assert!(count.0 <= 259, "{} measures", count.0);
+    assert_eq!(param::format(&random.params[seed], found.value), found.words);
+    assert_eq!(found.words.len() as f32, found.width);
+    assert!(found.width >= 5.0, "a seed of five digits, not {}", found.words);
+    // A number with few values has few texts, and each is measured once.
+    let euclid = module_view::find("loom.gate.euclid", false).unwrap();
+    let steps = euclid.param_index("steps").expect("Euclid has steps");
+    let mut count = Counting::default();
+    widest(euclid, steps, &mut count);
+    assert_eq!(count.0, choices(&euclid.params[steps]).count());
+
+    let clock = module_view::find("loom.clock.clock", false).unwrap();
+    let choice = clock.param_index("rate").expect("Clock has a rate");
+    let found = widest(clock, choice, &mut Counting::default());
+    let names = clock.params[choice].options.choices;
+    assert!(names.contains(&found.words.as_str()));
+    let longest = names.iter().map(|name| name.len()).max().unwrap();
+    assert_eq!(found.width, longest as f32);
+}
+
+/// The number of cells follows the table in visual-system.md, and never
+/// grows with the number of controls.
+#[test]
+fn the_number_of_cells_follows_the_modes() {
+    for module in every_module() {
+        let sheet = sheet(module.id, 1);
+        let has = |label: &str| sheet.cells.iter().any(|cell| cell.label == label);
+        let chosen: usize = modes(module).iter().map(|&m| choices(&module.params[m]).count()).sum();
+        let controls = sheet.controls().count() > 0;
+        let found = modes(module);
+        let free = module
+            .params
+            .iter()
+            .enumerate()
+            .any(|(index, spec)| !found.contains(&index) && !spec.is_transient());
+        assert_eq!(has("Every control at minimum"), free, "{}", module.id);
+        // Only a number box and a choice box show their text without the keys.
+        let shows_text = sheet.controls().any(|widget| {
+            let widget = &module.panel.widgets[widget];
+            let index = module.param_index(widget.bind()).expect("a control has a parameter");
+            matches!(widget.kind, WidgetKind::Number | WidgetKind::Select)
+                && !found.contains(&index)
+                && !module.params[index].is_transient()
+        });
+        let starts = |words: &str| sheet.cells.iter().filter(|cell| cell.label.starts_with(words)).count();
+        assert_eq!(
+            starts("Every control at its widest text: "),
+            usize::from(shows_text),
+            "{}",
+            module.id
+        );
+        let handle = sheet.face_handle().is_some();
+        let port = sheet.first_port().is_some();
+        let left_out = 2 * usize::from(!controls)
+            + 2 * usize::from(!free)
+            + usize::from(!shows_text)
+            + usize::from(!handle)
+            + usize::from(!port)
+            + usize::from(modulated(module).is_none())
+            + usize::from(!moves(module));
+        assert_eq!(sheet.cells.len(), 19 + chosen - left_out, "{}", module.id);
+        assert_eq!(has("Every control at maximum"), free, "{}", module.id);
+    }
+}
+
+/// A mode is a parameter that decides what else shows, and each of its
+/// choices has a cell.
+#[test]
+fn each_mode_choice_has_a_cell() {
+    let clock = sheet("loom.clock.clock", SHORT);
+    let found = modes(clock.module);
+    assert!(!found.is_empty());
+    for mode in found {
+        let spec = &clock.module.params[mode];
+        for value in choices(spec) {
+            let mut label = format!("{}: {}", spec.label, param::format(spec, value));
+            if value == spec.default {
+                label.push_str(" (default)");
+            }
+            assert_eq!(
+                clock.cells.iter().filter(|cell| cell.label == label).count(),
+                1,
+                "{label}"
+            );
+        }
+    }
+}
+
+/// The minimum, maximum, and widest cells keep every mode at its default.
+#[test]
+fn the_extremes_keep_the_modes() {
+    let euclid = sheet("loom.gate.euclid", SHORT);
+    let found = modes(euclid.module);
+    assert!(!found.is_empty());
+    for label in [
+        "Every control at minimum",
+        "Every control at maximum",
+        "Every control at its widest text",
+    ] {
+        let values = params(&euclid, &cell(&euclid, label));
+        for &mode in &found {
+            assert_eq!(values[mode], euclid.module.params[mode].default, "{label}");
+        }
+        assert_ne!(values, euclid.module.default_params(), "{label}");
+    }
+}
+
+/// The minimum, maximum, and widest cells never press a held button.
+#[test]
+fn a_held_button_is_never_set() {
+    let held = |module: &ModuleDescriptor| module.params.iter().any(|spec| spec.is_transient());
+    let module = every_module().into_iter().find(|m| held(m)).expect("a held button");
+    let sheet = sheet(module.id, SHORT);
+    for cell in &sheet.cells {
+        let values = params(&sheet, cell);
+        for (index, spec) in module.params.iter().enumerate() {
+            if spec.is_transient() {
+                assert_eq!(values[index], spec.default, "{}", spec.name);
+            }
+        }
+    }
+}
+
+/// An LFO reaches every parameter that takes one.
+#[test]
+fn every_control_is_modulated() {
+    let svf = module_view::find("loom.filter.svf", false).unwrap();
+    let patch = modulated(svf).expect("the SVF takes modulation");
+    let targets: BTreeSet<_> = patch.modulation.iter().map(|m| m.target.1.as_str()).collect();
+    assert!(
+        targets.contains("cutoff") && targets.contains("resonance"),
+        "{targets:?}"
+    );
+    assert!(patch.modulation.iter().all(|m| m.enabled && m.depth == DEPTH));
+}
+
+/// The header has the ID with its version, the scale, the commit when there
+/// is one, and the face's spoken line or "none".
+#[test]
+fn the_header_says_what_it_is() {
+    let svf = sheet("loom.filter.svf", SHORT);
+    let lines = svf.header(2.0, None);
+    assert_eq!(lines[0], format!("SVF: {}", svf.module.kind()));
+    assert_eq!(lines[1], "Scale 2");
+    assert!(lines[2].contains("Cutoff 1.0 kHz"), "{lines:?}");
+    assert_eq!(svf.header(1.5, Some("abc1234"))[1], "Scale 1.5, commit abc1234");
+    assert!(lines[2].starts_with("Spoken: "), "{lines:?}");
+    assert_eq!(
+        sheet("loom.mix.mixer", SHORT).header(2.0, None)[2],
+        "Spoken: none",
+        "no face"
+    );
+}
+
+/// The close cell is alone in its row, the others are in rows of at most
+/// three, lined up at the top, and none covers another or the header.
+#[test]
+fn cells_do_not_cover_each_other() {
+    let cells: Vec<Size> = (1..=8_u8)
+        .map(|n| Size::new(f32::from(n) * 10.0, f32::from(n) * 7.0))
+        .collect();
+    let header = Size::new(300.0, 40.0);
+    let (places, whole) = place(header, &cells, 5.0);
+    let rects: Vec<Rect> = places
+        .iter()
+        .zip(&cells)
+        .map(|(&at, &size)| Rect::new(at, size))
+        .collect();
+    assert_eq!(places[1].x, places[0].x, "the second cell starts a row");
+    assert_eq!(
+        places[1].y,
+        places[0].y + cells[0].height + 5.0,
+        "right under the close cell"
+    );
+    assert_eq!(places[1].y, places[3].y);
+    assert!(places[4].y > places[3].y, "a fifth cell starts a row");
+    for (index, a) in rects.iter().enumerate() {
+        assert!(a.y >= 45.0 && a.x + a.width < whole.width && a.y + a.height < whole.height);
+        for b in &rects[index + 1..] {
+            let apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+            assert!(apart, "{a:?} {b:?}");
+        }
+    }
+    assert!(whole.width >= header.width);
+}
+
+/// A scale that makes a cell, a label, or the whole sheet too large is an
+/// error, with no GPU and before anything is drawn. The default is not.
+#[test]
+fn a_huge_scale_is_an_error() {
+    let svf = sheet("loom.filter.svf", 1);
+    let mut text = loom_ui::paint::Typesetter::new();
+    let mut lay_out = |scale: f32| draw::Layout::new(&svf, scale, None, &mut text).map(|_| ());
+    for scale in [1.0, 2.0, 4.0] {
+        assert_eq!(lay_out(scale), Ok(()), "{scale}");
+    }
+    for scale in [16.0, 1e6, f32::MAX] {
+        let part = lay_out(scale).expect_err("a part is too large");
+        assert!(part.contains("8192"), "{part}");
+    }
+    assert!(lay_out(1e-6).is_err(), "a picture has a pixel");
+    // Each part is small enough, and the sheet is not.
+    let mut many = svf;
+    many.cells = many.cells.iter().cycle().take(20 * many.cells.len()).cloned().collect();
+    let mut lay_out = |scale: f32| draw::Layout::new(&many, scale, None, &mut text).map(|_| ());
+    assert_eq!(lay_out(1.0), Ok(()));
+    let whole = lay_out(6.0).expect_err("too many pixels in all");
+    assert!(whole.contains("the sheet has"), "{whole}");
+    // A label alone is too long, in one line.
+    many.cells = vec![Cell::new("long ".repeat(1_000), 0)];
+    let label = draw::Layout::new(&many, 1.0, None, &mut text).map(|_| ());
+    let label = label.expect_err("a label is too long");
+    assert!(label.contains("8192"), "{label}");
+}
+
+/// The sheet takes one module or all of them, and no other picture flag.
+#[test]
+fn flags_that_do_not_go_together_are_refused() {
+    let parse = |flags: &[&str]| Args::try_parse_from([&["loom-app"], flags].concat());
+    let sheet = ["--module", "loom.filter.svf", "--module-sheet", "a.png"];
+    let args = parse(&sheet).expect("one module");
+    assert_eq!(args.view.scale, 2.0, "twice the pixels, unless --scale says");
+    let scaled = parse(&[&sheet[..], &["--scale", "1", "--test-modules"]].concat()).expect("a scale");
+    assert_eq!(scaled.view.scale, 1.0);
+    assert!(parse(&["--module", "all", "--module-sheet", "folder"]).is_ok());
+    for refused in [
+        &["--screenshot", "b.png"][..],
+        &["--screenshot-window", "b.png"],
+        &["--dump-ui"],
+        &["--drive"],
+        &["--control", "loom.sock"],
+        &["--measure", "--bench-seconds", "1"],
+        &["p.ron"],
+    ] {
+        assert!(parse(&[&sheet[..], refused].concat()).is_err(), "{refused:?}");
+    }
+    assert!(parse(&["--module-sheet", "a.png"]).is_err(), "it needs --module");
+    // `all` is for the sheet only.
+    let all = parse(&["--module", "all", "--dump-ui"]).expect("the word parses");
+    assert!(all.module_view.check(&all).is_err());
+    let all = parse(&["--module", "all", "--module-sheet", "folder"]).expect("a folder");
+    assert!(all.module_view.check(&all).is_ok());
+}
+
+/// A sheet's file is named by the module's ID, with no version.
+#[test]
+fn a_sheet_is_named_by_its_module() {
+    let svf = module_view::find("loom.filter.svf", false).unwrap();
+    assert_eq!(file_name(svf), "loom.filter.svf.png");
+}
+
+/// Only the sheet and tests step the clock: the running app always follows
+/// the system's.
+#[test]
+fn only_the_sheet_steps_the_clock() {
+    fn visit(folder: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).expect("a source folder") {
+            let path = entry.expect("an entry").path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if path.is_dir() {
+                if name != "tests" {
+                    visit(&path, found);
+                }
+            } else if name.ends_with(".rs")
+                && !name.ends_with("tests.rs")
+                && std::fs::read_to_string(&path).unwrap().contains("Clock::stepped(")
+            {
+                found.push(name);
+            }
+        }
+    }
+    let mut found = Vec::new();
+    visit(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut found);
+    found.sort();
+    // `ui_test.rs` is the test harness.
+    assert_eq!(found, ["module_sheet.rs", "ui_test.rs"]);
+}
+
+/// With a GPU, each cell of the SVF's sheet draws: it has many colours or
+/// differs from an empty cell, and its tile's own area is not the
+/// background. The whole sheet is a PNG file that opens.
+#[test]
+fn a_sheet_draws() {
+    let Ok(mut pen) = draw::Pen::new(1.0) else {
+        assert!(
+            !std::env::var("LOOM_REQUIRE_GPU").is_ok_and(|value| value == "1"),
+            "coverage requires a GPU adapter"
+        );
+        return;
+    };
+    let mut svf = sheet("loom.filter.svf", SHORT);
+    let background = crate::canvas::canvas_style().surfaces.canvas;
+    let background = [background.r, background.g, background.b].map(|part| (part * 255.0).round() as u8);
+    for index in 0..svf.cells.len() {
+        let cell = svf.cells[index].clone();
+        let picture = pen.cell(&mut svf, index).expect("a picture");
+        let pixel = |x: usize, y: usize| -> [u8; 3] {
+            let at = (y * picture.width + x) * 4;
+            [picture.pixels[at], picture.pixels[at + 1], picture.pixels[at + 2]]
+        };
+        let colours: BTreeSet<[u8; 4]> = picture.pixels.as_chunks::<4>().0.iter().copied().collect();
+        // An empty cell has the background and the grid's dots.
+        assert!(colours.len() > 50, "{}: {} colours", cell.label, colours.len());
+        // The middle of the tile's header, with no text at that place.
+        let tile = svf.tile(&cell);
+        let (size, zoom) = (svf.size(&cell), cell.zoom);
+        let left = (size.width - tile.width * zoom) / 2.0;
+        let top = (size.height - tile.height * zoom) / 2.0;
+        let at = |x: f32, y: f32| {
+            let x = left + tile.width * zoom * x;
+            let y = top + tile.height * zoom * y;
+            pixel(x as usize, y as usize)
+        };
+        let seen = cell
+            .vision
+            .simulate_rgba(&[background[0], background[1], background[2], 255]);
+        let far = |colour: [u8; 3]| {
+            let parts = colour.iter().zip(&seen);
+            parts.map(|(&a, &b)| a.abs_diff(b)).max().unwrap_or_default() > 4
+        };
+        for (x, y) in [(0.5, 0.05), (0.5, 0.3), (0.5, 0.95)] {
+            assert!(far(at(x, y)), "{}: the tile is the background at {x}, {y}", cell.label);
+        }
+        assert!(!far(pixel(1, picture.height / 2)), "{}: the edge is not", cell.label);
+    }
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("svf.png");
+    pen.draw(&mut svf, &path).expect("a sheet");
+    let file = std::fs::File::open(&path).expect("the file");
+    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+        .read_info()
+        .expect("a PNG");
+    let info = reader.info().size();
+    assert!(info.0 > 400 && info.1 > 1_000, "{info:?}");
+    let mut pixels = vec![0; reader.output_buffer_size().expect("a size")];
+    reader.next_frame(&mut pixels).expect("its pixels");
+    assert!(pixels.iter().any(|&part| part > 128), "the labels are drawn");
+}

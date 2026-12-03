@@ -3,12 +3,12 @@
 The shared sizes, button roles, and quiet chrome that every view of the desktop app uses, so the app looks like one instrument and the controls a performer plays stand out.
 
 - **Kind:** living specification.
-- **Status:** Implemented. The M1 visual system (2026-11-01), and the M2.5 design system ([#942](https://github.com/brylie/LoomDSP/issues/942), [#943](https://github.com/brylie/LoomDSP/issues/943), [#944](https://github.com/brylie/LoomDSP/issues/944), [#945](https://github.com/brylie/LoomDSP/issues/945), [#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947), [#948](https://github.com/brylie/LoomDSP/issues/948), [#949](https://github.com/brylie/LoomDSP/issues/949), 2026-12-02): [The style definition](#the-style-definition), [Surfaces](#surfaces), [Signal colours and shapes](#signal-colours-and-shapes), [Jacks](#jacks), [Selection and focus](#selection-and-focus), [Marks on controls](#marks-on-controls), [Knobs](#knobs), [Module anatomy](#module-anatomy), [Level of detail](#level-of-detail), [Default zoom](#default-zoom), [Module families](#module-families) with its family icons, [The inspector](#the-inspector), the window's minimum size under [Toolbar](#toolbar), [Status messages](#status-messages), [Token export and gallery](#token-export-and-gallery), [One reference](#one-reference), and [Checklist for a new module](#checklist-for-a-new-module), each with the technical design beside it. [Module shapes and playing state](#module-shapes-and-playing-state) records the design direction (2026-11-19). The decisions made while it was built, each with who made it, are in the [Decisions](#decisions) table.
+- **Status:** Implemented. The M1 visual system (2026-11-01), and the M2.5 design system ([#942](https://github.com/brylie/LoomDSP/issues/942), [#943](https://github.com/brylie/LoomDSP/issues/943), [#944](https://github.com/brylie/LoomDSP/issues/944), [#945](https://github.com/brylie/LoomDSP/issues/945), [#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947), [#948](https://github.com/brylie/LoomDSP/issues/948), [#949](https://github.com/brylie/LoomDSP/issues/949), 2026-12-02): [The style definition](#the-style-definition), [Surfaces](#surfaces), [Signal colours and shapes](#signal-colours-and-shapes), [Jacks](#jacks), [Selection and focus](#selection-and-focus), [Marks on controls](#marks-on-controls), [Knobs](#knobs), [Module anatomy](#module-anatomy), [Level of detail](#level-of-detail), [Default zoom](#default-zoom), [Module families](#module-families) with its family icons, [The inspector](#the-inspector), the window's minimum size under [Toolbar](#toolbar), [Status messages](#status-messages), [Token export and gallery](#token-export-and-gallery), [One reference](#one-reference), and [Checklist for a new module](#checklist-for-a-new-module), each with the technical design beside it. [One module at a time](#one-module-at-a-time) (2026-12-03). [Module shapes and playing state](#module-shapes-and-playing-state) records the design direction (2026-11-19). The decisions made while it was built, each with who made it, are in the [Decisions](#decisions) table.
 - **Decision behind it:** [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md) (one design language; themes are global), [ADR-0029](../adr/0029-module-families-and-a-shared-palette.md) (module families and a shared palette), [ADR-0052](../adr/0052-signal-colour-and-shape.md) (signal colour and shape; supersedes ADR-0029's family header colours), [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes; the faces are specified in [module faces](module-faces.md)), [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md) (one style definition in its own crate), [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) (a face handle steps as its knob twin), [ADR-0056](../adr/0056-the-header-shows-no-family-word.md) (the header shows no family word), [ADR-0057](../adr/0057-tile-geometry-is-fixed-by-the-dark-style.md) (tile geometry is fixed by the dark style).
 - **Use case and requirements:** FR-PANEL-06 (global themes), FR-SIG-02 (a colour and a shape per signal type), FR-CANVAS-11 (level of detail), NFR-UX-01 (keyboard and focus), NFR-UX-03 (colour is never the only cue), NFR-UX-08 (accessibility floors), NFR-OSS-09 (one style definition), NFR-OSS-10 (token export and gallery).
 - **Background:** the [M1 UX audit](../research/2026-11-p1-ux-audit.md), findings 4, 11, 13, and 17; the [UX audit round 2](../research/2026-11-p1-ux-audit-2.md), whose findings [#495](https://github.com/brylie/LoomDSP/issues/495) gathers. The explainer [Colour roles and colour vision](../learn/colour-roles-and-colour-vision.md): why each signal has a colour and a shape, ΔE, and the colour-vision simulations.
 - **Issues:** [#454](https://github.com/brylie/LoomDSP/issues/454). Category colours and the palette: [#459](https://github.com/brylie/LoomDSP/issues/459). Tabs: [#456](https://github.com/brylie/LoomDSP/issues/456). The M2.5 design system: [#942](https://github.com/brylie/LoomDSP/issues/942) (the style definition), [#943](https://github.com/brylie/LoomDSP/issues/943) (jacks and selection), [#944](https://github.com/brylie/LoomDSP/issues/944) (neutral headers and family icons), [#945](https://github.com/brylie/LoomDSP/issues/945) (tile anatomy and the default zoom), [#948](https://github.com/brylie/LoomDSP/issues/948) (the chrome), [#949](https://github.com/brylie/LoomDSP/issues/949) (the reference, export, and gallery); faces are in [module faces](module-faces.md).
-- **Code:** `crates/loom-style` (the style definition: `DARK` under `src/dark/`, the measures in `measure.rs`, the floors in `floors.rs`), `crates/loom-app/src/style.rs` (the app's names for its tokens, the button roles, and the looks built from them), the literal test in `crates/loom-app/src/style/tests.rs` with its behaviour list `style/tests/behaviour.rs`, the token export `crates/loom-style/src/export.rs` with the uses table `uses.rs` and the motion limits `limits.rs`, written to `docs/design/style-tokens.json`, the gallery `crates/loom-app/src/gallery_tests.rs` with its references in `crates/loom-app/gallery/` and the frame record `crates/loom-canvas/src/record.rs`, `Family` in `crates/loom-core/src/descriptor.rs`, `crates/loom-canvas/src/controls.rs` (knob start cap), `crates/loom-app/src/stats_bar.rs` (the stats bar).
+- **Code:** `crates/loom-style` (the style definition: `DARK` under `src/dark/`, the measures in `measure.rs`, the floors in `floors.rs`), `crates/loom-app/src/style.rs` (the app's names for its tokens, the button roles, and the looks built from them), the literal test in `crates/loom-app/src/style/tests.rs` with its behaviour list `style/tests/behaviour.rs`, the token export `crates/loom-style/src/export.rs` with the uses table `uses.rs` and the motion limits `limits.rs`, written to `docs/design/style-tokens.json`, the module view and sheet `crates/loom-app/src/module_view.rs` and `module_sheet.rs`, the gallery `crates/loom-app/src/gallery_tests.rs` with its references in `crates/loom-app/gallery/` and the frame record `crates/loom-canvas/src/record.rs`, `Family` in `crates/loom-core/src/descriptor.rs`, `crates/loom-canvas/src/controls.rs` (knob start cap), `crates/loom-app/src/stats_bar.rs` (the stats bar).
 
 ## Goal
 
@@ -892,6 +892,120 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
   - role-coloured text takes a text role;
   - a view reads its preferences from its own temporary folder, "Your name" `Gallery`.
 
+### One module at a time
+
+**Status:** Implemented (2026-12-03).
+
+A developer looks at one module alone, in the app or as one picture. *Why:* a new module must look finished, and a full patch hides small faults. How to use it: [Looking at one module](../dev/module-view.md).
+
+Three words are used here. A **hollow** module has no cables. A **driven** module has test signals cabled into it. A **cell** is one picture on the sheet.
+
+#### The module view
+
+`--module loom.filter.svf` opens a new patch with that module.
+
+1. The ID works with or without its version.
+2. The module is number 1, so `--focus 1:cutoff`, `--select`, and control commands have a fixed address. The Transport is number 2. If the module is the Transport, it is number 1 and there is no second one.
+3. The module opens hollow and unselected. `--drive` cables the test signals into it.
+4. The Transport, the sources, and the Scopes stand 4,000 units or more from the module. The opening view does not show them, except on a canvas wider than about 6,500 px, which can. The patch is made before the window has a size, so no distance is enough for every window. Home and F zoom out until everything shows.
+5. The view opens centred on the module, at the largest zoom where the whole tile fits. That zoom is at most 200% and at least the default zoom. `--zoom` and `--center` override it for a picture. Nothing else differs from a normal patch: New, Open, Home, and F frame as they always do. A `--measure` run looks at the middle of the tile, at the default zoom, unless `--zoom` or `--center` says otherwise.
+6. It never offers or keeps a recovery copy. *Why:* a test patch is not work to give back after a crash, and a test run must not ask about a player's copy. The "save changes?" question stays, because a real patch can be opened in that window.
+7. An ID that cannot open ends the app with status 1, before any window opens. The message says why:
+   - unknown: the module browser's matches for the ID's last part, or else the IDs in the same category;
+   - internal: the module never shows on the canvas;
+   - a `test.` ID: it needs `--test-modules`.
+
+#### The module sheet
+
+`--module-sheet` writes one labelled picture of the module's states and exits, with no window, audio, or MIDI. The pictures are for people: nothing compares them.
+
+8. The cells, in order. A cell that does not apply is left out: a module with no control has no hovered or focused control, for example.
+
+   | Group | Cells |
+   |---|---|
+   | Close | the opening zoom, first and largest, alone in its row |
+   | Level of detail | 100%, default zoom, Reduced, header and jacks |
+   | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; one face handle focused; one port focused; selected and focused together |
+   | Values | every control at minimum; at maximum; one cell for each choice of each mode |
+   | Widest text | every control at its widest text, at 100%; left out when no control always shows its text |
+   | Modulated | an LFO on every control that takes modulation, depth 0.25 |
+   | Driven | full motion; reduced motion |
+   | Colour vision | the driven cell in protanopia, deuteranopia, and tritanopia |
+
+   That is at most 19 cells, plus one for each mode choice. The count never grows with the number of controls. A parameter that shapes the graph, such as a voice count, takes no LFO, because no assignment can reach it.
+9. A **mode** is a parameter that decides which controls, choices, or graph show. Its cells change one mode at a time, with the others at default. The choice that is the default says so in its label. The minimum, maximum, and widest text cells keep every mode at default, so they do not show the extremes of a hidden control. A transient parameter (a held button) is never set.
+10. The widest text is measured in the real font. Each parameter is tried at 257 even steps, which include both ends. Named choices are all tried. Each different text is measured once. *Why:* a seed has 65,536 values.
+11. Only a number box and a choice box always show their text, unless they are a mode. A module with neither has no widest text cell. *Why:* on knobs and faders that cell looks like the maximum cell, and nobody can tell why it is there. A knob shows its value only while it has the focus. So the focused cell takes the control whose text can be the widest, at that text. Both cells name the control and the text in their label: "Cutoff focused, widest text 20.0 kHz". The text of a face's handles is no part of this: a face's own tests check that it fits ([module faces](module-faces.md)).
+12. A face with several handles has the keys on its first handle. A face with one handle has no inside to enter, so the face itself has the keys.
+13. The reduced-motion cell is left out when the module has no face, light, meter, or other live display. The sheet turns reduced motion on before the run, plays the run in steps of 250 ms, and moves a clock of its own by the same time. So the marks that step every 250 ms, which are the dots, number lines, and rings, are the same each time, on a fast or a slow computer. Lights do not step here: a level light shows its value at the end of the run, and a trigger light counts the triggers of the last 100 ms. Only the sheet and tests use that clock; the running app always follows the system's.
+14. **Layout.** Each cell is the tile at its zoom, plus the room that rings and jacks need. The hovered cell is wide enough for any hover text. The close cell is alone in the first row. *Why:* beside it, small cells leave a tall hole under them. Every other row has at most three cells. Cells in a row line up at the top, and the label is above the cell. No cell shows the patch map. Cables to the test signals stop at the cell's edge.
+15. **Header.** The name, the ID and version, the scale, and what a screen reader says of the face at default values, or "Spoken: none" when the module has no face. The commit shows only when the variable `LOOM_SHEET_COMMIT` holds one, as `mise run module-sheets` sets it. *Why:* the app does not know its commit, and finding it in a build script would build the app again at every commit.
+
+#### Flags
+
+| Flag | Value | Allowed with | Refused with |
+|---|---|---|---|
+| `--module ID` | an ID | `--drive`, `--fake-audio`, `--test-modules`, `--control`, `--screenshot`, `--screenshot-window`, `--dump-ui` | a patch file, `--generate`, `--recovery-dir`, `--bench-autosave-copy` |
+| `--module all` | the word | `--module-sheet` only | everything else |
+| `--drive` | none | `--module ID`, with no sheet | without `--module`; with `--hold-note` on MIDI Note |
+| `--module-sheet PATH` | a PNG file for one ID, a folder for `all` | `--module`, `--scale` (default 2), `--test-modules` | the other picture flags, `--drive`, `--control`, `--control-script`, `--record`, the measuring flags |
+
+16. With `all`, a missing folder is made, and a path that is a file is refused. With one ID, a path that is a folder is refused. Files are named by ID with no version: `loom.filter.svf.png`. The internal modules have no sheet. A cell, a label, or the header is at most 8,192 pixels on a side, as any picture is, and a sheet has at most 268 million pixels (1 GiB in memory). A larger `--scale` is an error.
+
+#### The test signals
+
+17. Every input gets a source of its own, so two inputs of one kind never get the same signal. `k` counts the inputs of one type on the module, from 1.
+
+    | Input type | Source for input k |
+    |---|---|
+    | Audio | Noise, seed k |
+    | Modulation | LFO, free, sine, k + 0.3 Hz |
+    | Pitch | Random, seed k, from -0.1 to 0.1, triggered by a Clock at 1/8 |
+    | Phase | the Phase output of an LFO at k + 0.3 Hz |
+    | Gate | Clock at 1/8, 1/8 triplet, 1/16, then again, half of each cycle high |
+
+    *Why those gate rates:* each gate rises many times in a 1.1-second run, and no two of them have the same rises. So a module that reads several gates, such as Memory or Chance, shows each of them. With slower rates, some outputs stayed silent.
+
+    Exceptions:
+
+    | Module or input | What it gets | Why |
+    |---|---|---|
+    | an input named `reset`, except the Transport's | no cable | a reset would restart the sequence each time |
+    | Audio Out | a Constant at 0 | a driven view must never play a sound a person did not ask for, and noise would go to the speakers at full scale |
+    | Transport, `run` | no cable | a low gate would stop the Transport, and the Clocks with it |
+    | Transport, `reset` | LFO, 1.3 Hz | a Clock follows the Transport, so it cannot time its reset; the reset makes the position jump, so the Transport restarts during the driven run |
+    | Scope, XY Scope | Sines an octave apart | a wave shows more than noise |
+    | Button, Macro | on, and 0.7 | they have no input |
+    | MIDI Note | the note of `--hold-note` (A3); the two flags together are refused | it reads MIDI |
+    | MIDI Controller | one control change, controller 1 at 100 | it reads MIDI |
+
+    Memory needs no exception. Its Reset wins when both gates rise at once, so its output can be low at the end of the run, but it goes high during it.
+
+18. A Scope hangs on every output, so the engine runs the module. A module that is also a source or a Scope here has a number after its name in the driven cells, such as "Scope 1", as in any patch that holds two.
+19. The run is 1.1 seconds at 120 BPM, so an envelope is in the middle of a note. The same build shows the same states each time.
+
+#### Limits and tests
+
+**Out of scope:** comparing the pictures, a CI gate, a gallery inside the app, and changing how any module looks.
+
+**Acceptance criteria:**
+
+- [x] Every module a player can add opens as number 1, with one Transport (`every_module_opens_as_number_one`).
+- [x] Unknown, internal, and `test.` IDs each give their message and status 1 (`an_id_that_cannot_open_exits_with_1`).
+- [x] The opening view holds the whole tile and no other, up to a 5120 x 2880 window (`the_opening_view_holds_the_tile_alone`).
+- [x] Only the first view differs from a normal patch (`only_the_first_view_is_the_modules`).
+- [x] A measured run and a picture look at the module (`a_measured_run_shows_the_module`, `a_picture_has_the_opening_view`).
+- [x] `--drive` plays the MIDI a module reads, in the window and headless (`drive_plays_the_midi_a_module_reads`).
+- [x] A module view keeps no recovery copy, and an edit still asks to save (`it_keeps_no_copies_and_asks_to_save`).
+- [x] Every driven output carries a signal that changes during the run, except two lists that give a reason for each output (`QUIET` and `STEADY`, `module_view/sources/tests.rs`). No driven patch plays a sound to the audio output (`every_driven_output_carries_a_signal`, `a_driven_audio_out_is_silent`).
+- [x] Every module has a sheet, and one face of each kind runs to the end (`every_module_has_a_sheet`, `a_face_of_each_kind_runs_to_the_end`).
+- [x] Each cell holds the values, zoom, and vision its label says, and the moving cells are played (`each_cell_holds_what_its_label_says`, `the_moving_cells_are_played`).
+- [x] A scale that is too large is an error, with no GPU (`a_huge_scale_is_an_error`).
+- [x] The reduced-motion cell is the same each time (`reduced_motion_draws_the_same_each_time`).
+- [x] Each pose shows (`each_pose_shows`), and no cell shows the map (`no_cell_shows_the_map`).
+- [x] The cell count follows rule 8 (`the_number_of_cells_follows_the_modes`).
+- [x] With a GPU, each cell of one sheet has more colours than an empty cell, and the tile's own area differs from the background (`a_sheet_draws`).
+
 ### One reference
 
 **Status:** Implemented ([#949](https://github.com/brylie/LoomDSP/issues/949)): every rule of the four ADRs below is traced, in #949's pull request, to the section here or in module faces that states it; the one line that had no home, a second theme's role colours, is in [The style definition](#the-style-definition).
@@ -913,6 +1027,8 @@ A new module gets the design system by default if its author answers these befor
 5. **Every handle's keyboard path:** its knob twin and its keys, which are the twin's ([module faces](module-faces.md), rule 1).
 6. **Its reduced-motion form:** what steps, and what becomes a still picture or text ([module faces](module-faces.md), rule 3).
 7. **Its tokens:** the existing tokens it uses, and any new one, by path, with its kind and the floor it meets ([How the definition is built](#how-the-definition-is-built)). No value is written in its code ([The literal rule](#the-literal-rule)).
+
+The [module sheet](#one-module-at-a-time) is the last look before review: it shows whether the answers came true.
 
 *Why:* the spoken line, the keys, and the reduced-motion form are the parts a module most often gets late or never, and each is cheaper to write before the picture than to fit to it after.
 
