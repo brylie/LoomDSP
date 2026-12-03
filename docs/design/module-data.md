@@ -3,7 +3,7 @@
 How modules keep data beyond parameters (curves, patterns, notes, and audio), how it is saved with a patch, how it reaches the audio thread, and how undo treats it.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
+- **Status:** Agreed. Audio that is loaded from a file, curves, patterns, chords, and notes are built: their slots, the patch file, undo, the clipboard, and recovery. No built-in module uses them yet: the first is the Buffer module ([#836](https://github.com/brylie/LoomDSP/issues/836)) or the wavetable reader (FR-LIB-02). How audio files are written, and their sizes, hold for the test module only. [Encoding audio once](#saving), [a save that has to wait](#a-save-that-has-to-wait), and [whole files](#whole-files) off the UI thread are Agreed and not built yet. Recording is not built ([#311](https://github.com/brylie/LoomDSP/issues/311)). The choices marked "Settled" were made with the maintainer on 2026-11-01 and 2026-12-03.
 - **Decision behind it:** [ADR-0032](../adr/0032-module-data-in-typed-slots.md) (typed slots, sidecar audio, swap and return). [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (what a loaded buffer keeps and reserves, and the resampler). [ADR-0063](../adr/0063-audio-in-a-patch-is-flac.md) (FLAC, and the scale). [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md) for the data kinds and their editors. Notes and the Chords lane were settled with the maintainer on 2026-11-06 and 2026-12-03 and extend ADR-0024's three kinds.
 - **Use case and requirements:** FR-LIB-19, FR-LIB-02 (wavetable reader), FR-ENCAP-08. Settles OQ-17.
 - **Builds on:** [Panel widgets: data kinds](panel-widgets.md#data-kinds) (what each kind holds and its limits), [Undo](undo.md), [Open, Save, and Save As](files.md), [Autosave](autosave.md), [Copy, paste, and duplicate](clipboard.md), [Stereo cables](stereo.md), [Pure DSP algorithms](dsp-algorithms.md) (the resampler), [Audio codecs](audio-codecs.md) (FLAC and WAV).
@@ -183,18 +183,22 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 - Everything but ASCII letters and digits is written as `%` and two hexadecimal digits. When `<where>-<slot>` is longer than 120 bytes, its first 60 bytes are kept, then `~` and a hash of 16 hexadecimal digits of the whole (FNV-1a, 64 bits).
 - `<n>` is a whole number from 1 to 1,000,000: one more than the highest in the folder, or else the first whose name is free. A higher number in a name counts for nothing. *Why a number:* changed audio never replaces a file that the saved patch still names. *Why a highest:* a file that a stranger put in a shared folder cannot stop a save.
 - A folder that the disk finds by another letter case, or another Unicode spelling, is the same folder. It keeps its name on disk, and the patch names it that way. *Why:* another system may tell the two apart.
-- Names in the patch are relative to the patch file, so the patch and its folder can move together. A name is one folder that ends in `.audio`, and one file in it that ends in `.flac`. A folder may have any plain name, in any language, with none of `/ \ : * ? " < > |`, and no control or invisible character. It is checked when the patch is read, and again before every read, write, copy, and delete. A name that is not allowed is dropped with a message and never written back. *Why:* a patch can come from anyone, and must not reach other files.
+- Names in the patch are relative to the patch file, so the patch and its folder can move together. A name is one folder that ends in `.audio`, and one file in it that ends in `.flac`. A folder may have any plain name, in any language, with none of `/ \ : * ? " < > |`, and no control or invisible character. Invisible characters include the marks that change the direction of text, and U+FEFF. A folder is never a link, and never has a name that Windows keeps for a device: the folder of such a patch gets a hash, as above. A name is checked when the patch is read, and again before every read, write, copy, and delete. A name that is not allowed is dropped with a message and never written back. *Why:* a patch can come from anyone, and must not reach other files.
+
+**A name in a message** comes from a file or a patch, so it can hold anything. In every message of this specification it has no invisible character and no control character, and is cut after 80 characters. This holds in the window, for a screen reader, in a reply of the control channel, and on a terminal. *Why:* a direction mark can make a name read as another, and an escape character can command a terminal.
 
 *Why `<where>`:* module IDs are unique only inside one definition, and every tile has its own definition, so two copies of a sub-patch must not write the same file. *Why `a-` and the encoding:* the name is never one that a system reserves, and a player's own file is not taken for ours.
 
 ### Saving
 
 - Files are FLAC, mono or stereo as the slot holds, **at the audio's own sample rate**: the rate of the file it was loaded from. They have 16 bits when those hold every sample, and 24 when not. *Why:* a save loses nothing, whatever rate the engine runs at, the files are small, and most audio programs read them.
-- **Audio is written while the patch is saved,** once for each piece of audio. [The scale](#bits-and-scale) stands in the patch.
+- **Audio is encoded once, when it is loaded,** off the UI thread. The encoded bytes stay in memory until a save has written them, or the audio is gone. The app keeps them beside the audio, for the patch, the history, the last copy, and the [recovery copy](autosave.md#audio-in-the-recovery-copy) together. *Why:* to encode 1 GB of audio takes about 10 seconds, and a save must not stop the window that long. [The scale](#bits-and-scale) stands in the patch.
+- **A save that has its bytes writes them at once.** So does one whose audio is already in the patch's own folder. Every other save [waits](#a-save-that-has-to-wait).
+- **Encoded bytes count with their audio** in the 256 MB of the [history](undo.md#memory) and of the [last copy](clipboard.md#audio).
 - **Save** writes every buffer that is not yet in the patch's own folder, and leaves the rest. So the first save of a renamed or copied patch gives it a folder of its own.
 - The order is: new audio, the patch, then the files the patch no longer uses are deleted. Every file is written under a temporary name, then renamed. A save waits until the new audio is on the disk before it writes the patch, and until the patch is before it deletes anything, so a power cut never leaves a patch without its audio. A disk that has no such wait, as some network ones, gives no such promise. A save that fails deletes the audio it wrote, and the earlier patch still has its audio.
 - **Clean-up** deletes a file only when all of these hold: it is a regular file directly in the patch's own folder; its name follows the pattern; this session wrote it, or the patch used it when it was opened; and its size and time are as they were then. The folder goes when it is empty. *Why:* a player's own files in that folder are never deleted. A save that left a file behind deletes nothing: the file that nothing names now may hold the only copy.
-- A file that the undo history needs stays until the history lets it go ([undo](undo.md#memory)).
+- **A file whose audio the undo history or the last copy holds** stays, also when that audio is in memory. A later save cleans it up, when neither holds it any more. *Why:* a save after an undo then finds the file, and encodes nothing.
 - **Save As** writes a new folder for the new name. The old folder is left as it was.
 - **A link or another file in the folder's place** refuses the save before anything is written.
 - **A missing file** keeps its name in the patch. *Why:* a file that was only moved can be put back.
@@ -202,6 +206,38 @@ When a jump of the phase counts as a step or as a jump, where play starts, how n
 - **A crash during a save** may leave audio files that no patch names, and a hidden file whose name is `.`, 16 hexadecimal digits, and `.tmp`. The patch's own temporary file, such as `.Song.ron.<number>.tmp`, may remain too. They are never deleted. *Why:* the next session did not write them and cannot tell them from the player's.
 - **A copy of a patch file, made in the file manager,** shares the first one's folder until its first save.
 - **A recovery copy** has the same folder beside it ([autosave](autosave.md#audio-in-the-recovery-copy)).
+
+#### The same file
+
+A save may use a file in place of audio only when the file holds that audio.
+
+- **In the patch's own folder,** a file is the same when it has the size and time it had when this session loaded it or last wrote it. Such a save reads no audio file. A program that changes a file and puts its size and time back is not noticed.
+- **In another folder, or with another time,** the file is the same when the MD5 of all of its bytes is as it was then (RFC 1321). The load and the save work the MD5 out as they read and write, to the end of the file. So a file that only got a new time, as cloud folders do, is the same.
+- **A file that does not hold exactly the audio** is never the same: one of which the slot keeps only a part, that was mixed to mono, has more than 24 bits, or had samples that were made safe.
+- **The MD5 notices a change, and nothing more.** It is never used to say that two files are the same audio, or who made one. *Why it is enough:* who can swap a file in the player's folder can replace the audio there anyway.
+- *Why not the MD5 in the file's own header:* to check that one, all of the audio has to be decoded.
+
+#### A save that has to wait
+
+A save waits when audio has no bytes in memory, and no file in the patch's own folder that is the same by size and time. Save As is the usual case, as it copies files to a new folder. The rare ones are a file that another program deleted or changed, and audio that a module made or that was pasted from a patch that is gone.
+
+1. **The status bar says `Saving Song.ron`.** The work goes on off the UI thread, one sound at a time. Audio plays, and editing goes on. The mark for unsaved changes stays until the write.
+2. **For each sound,** a file that holds it is copied, through one open handle: never through a link, only a regular file, and the MD5 is worked out on the bytes that are written. When it is not the same, the new file is deleted and the audio is encoded. Both go to a file with a temporary name in the patch's folder, so no memory is taken for them.
+3. **The patch is written as it is at the end of the wait,** as any save writes it. A drag is waited for: `Saving Song.ron when the drag ends`. An edit after the write sets the mark again. *Why as it is then:* a second Save during the wait loses nothing.
+4. **Audio that the patch got during the wait** may have no file or bytes either, as after an undo. Then the work goes round again, at most twice. After that the save fails: `its audio changed while it was being saved`.
+5. **Audio whose load has not ended** is not waited for. The patch keeps the name, or the empty slot, that it has.
+6. **A draft that is typed** during the wait is not in the file, and the patch stays unsaved for it. But when New, Open, or Quit waits for the save, each draft commits at the write, as at any Save. One that cannot commit stops the save and what waits for it, and has the focus ([files](files.md#asking-before-losing-work)).
+7. **A second Save joins the first. A Save As takes its place,** and New, Open, or Quit that waited for the first goes on after it.
+8. **New, Open, and Quit that the player chose with Save** wait: `Saving Song.ron, then quitting`, `Saving Song.ron, then opening "Choir.ron"`, `Saving Song.ron, then opening a new patch`. When the save fails they do not go on, and the message ends with `LoomDSP did not quit.`, `"Choir.ron" was not opened.`, or `No new patch was opened.`
+9. **New, Open, or Quit during the wait** asks about unsaved changes, as always. Save waits for the save that is under way, and then goes on. Don't Save stops the work between two blocks, writes nothing, deletes the temporary files and a folder it made for them, and goes on at once. Cancel goes back to the patch, and the save goes on, without what waited for it.
+10. **A save that fails** leaves the old file and its audio, and the patch unsaved, as any save that fails does. No room on the disk is one reason.
+
+- **A file that another program changed** is never replaced or deleted. This patch's audio gets a file with the next free number: `Saved Song.ron. Another program changed a-6-table.1.flac, so this patch keeps its audio in a-6-table.2.flac.` For several: `Another program changed 2 audio files, so this patch keeps its audio in new files.`
+- **A missing file** is written again: `Saved Song.ron. a-6-table.1.flac was missing, so it was written again.` For several: `2 audio files were missing, so they were written again.` With both, the sentence on changed files is first.
+- **On Save As,** nothing is said of a missing or changed file in the old folder. *Why:* the new folder has all of the audio, and the old one is not touched.
+- **Save to library** waits in the same way, after a save of the patch that waits: `Saving Voice`. It writes the sub-patch as it was at the press. New and Open do not stop it, and Quit waits for it: `Saving Voice, then quitting`. *Why:* it is a file of its own, and must not be lost without a word.
+- **The control channel's** `new`, `open`, and `quit` stop a save that waits, as Don't Save does.
+- `Saving` and `Saved` are [status messages](visual-system.md#status-messages). `Saved` with one of these sentences is a warning, so a screen reader hears it, and it stays in front of plain messages.
 
 ### Limits
 
@@ -254,7 +290,7 @@ Audio in memory has 24 bits, as the files do, so a save and an open change nothi
 - **Audio that is kept whole is checked whole.** Each frame of a FLAC file has a checksum, and the file has one over all samples, at its end. A slot that keeps the start only, or whole frames only, stops reading there. What it keeps is then checked by the checksums of its frames, and not by the one over all samples. *Why:* a file can be much longer than the slot.
 - **A FLAC file that states more frames than its bytes can hold** is refused before memory is taken for them: `the file is incomplete`. The bound is in [audio codecs](audio-codecs.md).
 - Loading replaces the slot's contents. It is one undo step, **load audio file into Wavetable**, for every stack copy of the module together.
-- Reading and converting run off the UI thread, one file at a time. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading kick.wav` again.
+- Reading, converting, and encoding run off the UI thread, one file at a time. They can be stopped between two blocks of samples, and while the blocks before the samples in a FLAC file are passed over. Audio that the player loads goes into its slot once it is encoded, so a stop leaves nothing behind. Audio keeps playing, and every other edit goes on. While a file the player picked loads, the slot's row says `Loading kick.wav`. Its button keeps the focus, and a press opens no dialog and says `Loading kick.wav` again.
 - A file that its slot refuses, or that a bug in the reader stops, is tried once. The rest of the patch's audio still loads.
 - Audio that arrives during a drag waits until the drag ends. When the engine's queue is full, it waits for room.
 - Audio that arrives after its module was deleted is dropped: `kick.wav was not loaded: its module was deleted`. New, Open, and Quit stop the load.
@@ -262,15 +298,22 @@ Audio in memory has 24 bits, as the files do, so a save and an open change nothi
 - **A screen reader hears these messages** without moving there (WCAG 2.2, SC 4.1.3, Status Messages). Progress and plain success are [spoken info](visual-system.md#status-messages). A load that changed the audio, and one that failed, is a warning. When several files were picked, the result of one stays in front of the next, so a failure is not missed.
 - **Stereo into a mono slot** is averaged as it is read, so a load never takes more memory than was counted for it, and the status bar says `mixed to mono`. **Mono into a stereo slot** stays one channel, and plays on both sides.
 - **Slice points** past the end of the audio, or past the 64 a buffer holds, are left out, and the status bar says so: `2 slice points were left out`.
-- **Opening a patch** loads its audio in the same way after the patch plays. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in, unless another message came meanwhile. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.flac`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
+- **Opening a patch** loads its audio in the same way after the patch plays, and encodes nothing, as files hold it. That is no edit: no undo step, and no unsaved mark. A save meanwhile keeps the names of what is not loaded yet. After the opening message the status bar says `Loading audio`, and `Audio loaded` takes its place when all of it is in, unless another message came meanwhile. Otherwise it names what is missing: `Missing audio for "Wavetable": Song.audio/a-6-table.1.flac`. It names three at most, and how many more there are: `; and 9 more`. What the status bar said of the patch before, such as data that a save would lose, stays in front. A tool with no window, such as `loom render`, loads everything before it starts.
 - The waveform widget that draws a buffer is [#288](https://github.com/brylie/LoomDSP/issues/288).
 - The inspector has no button that clears a buffer. Clearing one while the patch plays is the writer's, in [#311](https://github.com/brylie/LoomDSP/issues/311).
 
 ### Whole files
 
-Two places need to know that an audio file is whole: a [restore](autosave.md#audio-in-the-recovery-copy), before a save may clean up, and the comparison of a [linked library item](#library-items).
+A [restore](autosave.md#audio-in-the-recovery-copy) needs to know that an audio file is whole, before a save may clean up. So do [linked library items](#library-items), before a patch that links them opens, a library item that links them is added, or a library part that links them goes into a slot.
 
 - All of the file is read, as only its end tells that it is whole. It is never loaded.
+- **The check runs off the UI thread,** and stops between two blocks, with New, Open, and Quit.
+- **A restore does not wait for it.** The names, sizes, and times of the files are taken at the restore. Until the answer is there, a save cleans up nothing, and the recovered copy stays on disk. *Why at the restore:* a file that another program changes during the check must not count as this app's.
+- **An open, an added item, and a library part wait for it,** only when linked items have audio. The open patch plays and can be edited meanwhile, and the app says `Checking Song.ron`, as spoken info. A newer one takes the place of the one that waits, and so do New and Quit. Escape does not stop it.
+  - **An edit during the wait** means that Open asks about unsaved changes again. Save in that question reads the patch and the items again from the start. *Why:* the player may open the file that the save has just written.
+  - An added item and a part wait for a drag to end. When the slot or the level that they are for is gone, they are dropped, with a message.
+  - A file that the check did not see does not count as whole.
+- **At most four checks** run at a time. When four have not ended, as on a disk that does not answer, no file of a fifth counts as whole.
 - All files of one restore, or of all the library items that one patch links, together have the room of one patch: 30 minutes, and 1 GB of audio in memory. They have 1 GB of bytes on disk too. A file that states more than is left, or more than its bytes can hold, is not read and does not count as whole. *Why:* a patch can come from anyone, and a small file can state hours. *Why one room:* a patch can name many files.
 - Each file is read once, however many places name it.
 - A bug in the reader means that the file does not count as whole. It does not end the app.
@@ -361,6 +404,23 @@ Audio from files:
 - [x] A recovery copy records whether it has all of the audio and whether it has the only copy of some; only a whole copy may clean up the song's folder, and a save that left audio behind deletes nothing (`autosave_tests/audio.rs`: `a_whole_copy_may_clean_up`, `a_copy_without_audio_never_costs_the_song_its_own`, `a_save_that_leaves_audio_behind_deletes_nothing`, `a_save_of_another_patch_keeps_the_only_copy`, `restored_audio_is_copied_once`).
 - [x] Data past 4 MB is not read, and a paste, a duplicate, and a library item that would go past it are refused (`loom-patch`, `data/tests.rs`: `data_past_the_limit_is_not_read`; `audio_data/tests/clipboard.rs`: `data_past_the_limit_is_refused`).
 - [x] No allocation on the audio thread when a buffer is swapped in (`no_alloc.rs` in `loom-modules`).
+
+Saving without stopping the window:
+
+- [ ] A save of audio that was loaded encodes nothing, and the recovery copy gets the same bytes.
+- [ ] A stop during a load, between two blocks and among the blocks before the samples, leaves nothing behind. Picked audio is in its slot only once it is encoded, also when a save comes during the load.
+- [ ] A save to the same file reads no audio file. A file with the same bytes and another time is the same. A file with the same size, time, and header but other samples is not copied by Save As: the new file goes, and the audio is encoded.
+- [ ] A file of which the slot keeps a part is encoded by Save As, and never copied.
+- [ ] A file whose audio the history or the last copy holds is not deleted, and a save after the undo encodes nothing. A later save deletes it.
+- [ ] A save that waits: an edit during it is in the file; the mark stays until the write, and an edit after it sets the mark again; a drag is waited for; a second Save joins it; Save As takes its place, and a waiting Quit goes on after it.
+- [ ] Quit, New, and Open during the wait: Save, Don't Save, Cancel, and Escape do what is said. A save that fails says what did not happen. A draft that cannot commit stops a waiting Quit and has the focus.
+- [ ] A missing file is written again, a changed file is kept, and both are said. An undo during the wait goes round again, and the third round fails the save. No room on the disk fails it, and no temporary file is left.
+- [ ] Opening, restoring, adding a library item, and swapping a library part read whole audio files only off the UI thread.
+- [ ] An edit during the check of an open asks again, and Save there reads the patch again: the same file, and a linked item.
+- [ ] A save before the answer of a restore's check deletes nothing. A file that is changed during the check is never deleted. The recovered copy stays until the check ends.
+- [ ] A fifth check, with four that do not end, finds nothing whole.
+- [ ] A name with a direction mark, a zero-width character, U+2028, U+FEFF, or an escape character has none of it in the window, for a screen reader, in a control reply, and on stderr.
+- [ ] A linked item with a panel and audio: both are refreshed together. An undo that leaves audio out, on a patch with a front panel: the panel comes back whole.
 
 Curves, patterns, chords, notes, and the clipboard:
 

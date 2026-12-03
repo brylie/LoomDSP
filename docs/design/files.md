@@ -124,7 +124,7 @@ Failures show in a message inside the window with the reason and one **OK** butt
 | Save: larger than 64 MB | Could not save "<name>": its file would be larger than 64 MB. Your changes are not saved. The size is checked before any audio is written. Autosave has [its own message](autosave.md#when-a-write-fails). *Why:* what is saved must open again. |
 | Save: cannot write | Could not save "<name>": <system reason>. Your changes are not saved. |
 
-**Audio.** A patch with audio saves it in a folder beside it, before the patch itself ([module data](module-data.md#saving)). When that fails, the save fails: `Could not save "<name>": could not save audio to Song.audio: <reason>.` Nothing of the save is left, and the earlier patch keeps its audio. A file that could not be read and could not be copied along does not fail the save. The status bar says so: `saved /home/ana/Song.ron. Old.audio/a-6-table.1.flac was not copied: <reason>`.
+**Audio.** A patch with audio saves it in a folder beside it, before the patch itself ([module data](module-data.md#saving)). When that fails, the save fails: `Could not save "<name>": could not save audio to Song.audio: <reason>.` Nothing of the save is left, and the earlier patch keeps its audio. A save that has to copy or encode audio goes on while the player plays and edits. [Module data](module-data.md#a-save-that-has-to-wait) says what it does, and what New, Open, and Quit do meanwhile. A file that could not be read and could not be copied along does not fail the save. The status bar says so: `saved /home/ana/Song.ron. Old.audio/a-6-table.1.flac was not copied: <reason>`.
 
 A failed save keeps the unsaved mark. A save writes to a temporary file in the same folder and renames it, so a full disk cannot leave a half-written patch. *Why:* a user's only copy must survive a failed save.
 
@@ -136,7 +136,7 @@ A failed save keeps the unsaved mark. A save writes to a temporary file in the s
 
 1. **Never lose a patch silently.** Every path that would drop unsaved changes asks first. *Why:* work is the user's most expensive thing.
 2. **A failed open changes nothing.** *Why:* a typo in a file must not kill the patch the user is playing.
-3. **A failed save keeps the mark and the old file.** *Why:* see above.
+3. **A failed save keeps the mark and the old file.** This holds also for a save that [has to wait](module-data.md#a-save-that-has-to-wait) for its audio. *Why:* see above.
 4. **The engine parts follow the controller.** Anything that holds the engine's `Telemetry`, display reader, or probes is rebuilt on Open. *Why:* a stale subscription reads the old engine without any error.
 
 ## Acceptance criteria
