@@ -9,6 +9,7 @@
 //! the others do.
 
 use super::{MenuKind, MenuModel};
+use crate::pane::menu::PaneMenu;
 use crate::style;
 use crate::{App, Message};
 use loom_ui::access::{Access, Action, Role};
@@ -104,6 +105,14 @@ impl App {
                 Some((_, at)) => (Some(Placement::At(at)), TILE_MENU_WIDTH),
                 None => return,
             },
+            MenuKind::Pane => match self.overlays.pane_menu() {
+                Some(PaneMenu::More { .. }) => (
+                    Some(Placement::Under(crate::pane::menu::more_id())),
+                    crate::recent::LIST_WIDTH,
+                ),
+                Some(PaneMenu::Meter { at, .. }) => (Some(Placement::At(*at)), TILE_MENU_WIDTH),
+                None => return,
+            },
             // Centred, not anchored: it opens from a tile by a key and
             // lists ports from across the level.
             MenuKind::Cable => (None, CABLE_MENU_WIDTH),
@@ -188,6 +197,7 @@ impl App {
         } else if *root == super::recent_id() {
             Some(Message::Recent(crate::recent::Message::Close))
         } else if *root == crate::cable_picker::cable_id()
+            || *root == crate::pane::menu::menu_id()
             || self
                 .overlays
                 .tile_menu()

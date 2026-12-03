@@ -288,6 +288,11 @@ impl<'a> A11yNode<'a> {
         self.raw().level()
     }
 
+    /// Whether a click on it opens a menu, as a menu button says.
+    pub fn opens_menu(&self) -> bool {
+        self.raw().has_popup() == Some(accesskit::HasPopup::Menu)
+    }
+
     /// True when it says it is open, false when shut, `None` when it
     /// holds nothing to open.
     pub fn expanded(&self) -> Option<bool> {

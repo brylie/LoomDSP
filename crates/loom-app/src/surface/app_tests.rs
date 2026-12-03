@@ -346,7 +346,7 @@ fn a_surface_light_is_watched_while_its_tile_is_on_screen() {
 }
 
 /// Sends a peak over 1 to the meter at `meter`, as the telemetry thread does.
-fn clip(app: &mut App, meter: (u32, usize)) {
+pub(crate) fn clip(app: &mut App, meter: (u32, usize)) {
     let (probe, after) = app.peak_resets()[&meter];
     let news = PeakNews {
         peak: 2.0,
@@ -361,7 +361,7 @@ fn clip(app: &mut App, meter: (u32, usize)) {
 }
 
 /// True when the clip light of the meter at `meter` is lit as drawn.
-fn lit(app: &App, (tile, index): (u32, usize)) -> bool {
+pub(crate) fn lit(app: &App, (tile, index): (u32, usize)) -> bool {
     app.session.values.get(tile, index).is_some_and(|value| value.clip)
 }
 
@@ -392,7 +392,7 @@ fn a_reset_clears_one_meter_and_leaves_the_other() {
 /// A meter on the front panel has a clip light of its own, as a surface's
 /// has: Reset clip on its module leaves it lit. A click clears its light, a
 /// double-click resets both its light and its peak, and neither touches the
-/// module's. No key does either yet.
+/// module's.
 #[test]
 fn a_front_panel_meter_keeps_its_own_clip_light() {
     let mut app = app_of(

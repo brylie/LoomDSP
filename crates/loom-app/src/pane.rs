@@ -13,9 +13,11 @@ use crate::snapshot::PaneShown;
 use crate::{App, Message, style};
 use loom_canvas::{CanvasEvent, Scene};
 use loom_ui::access::{Access, Role};
-use loom_ui::{Effects, Element, Layer, Length, TabStep};
+use loom_ui::{Align, Effects, Element, Layer, Length, TabStep};
 use loom_ui_core::UiId;
 use std::collections::BTreeSet;
+
+pub(crate) mod menu;
 
 /// What an empty panel says inside a sub-patch.
 const EMPTY_INSIDE: &str = "Nothing exposed yet. Select a module and use Expose in the inspector.";
@@ -103,6 +105,8 @@ pub(crate) fn window_message(app: &App, event: &loom_ui::WindowEvent) -> Option<
 #[derive(Debug, Clone, PartialEq)]
 struct Model {
     title: String,
+    /// The header has More, and whether its menu is open.
+    more: Option<bool>,
     empty: Option<&'static str>,
 }
 
@@ -151,6 +155,7 @@ impl App {
             session.pane.scene = Scene::new(Vec::new(), Vec::new());
             session.pane.selection.clear();
             session.pane.names.clear();
+            self.pane_menus_follow();
             return;
         };
         let title = session.hierarchy.tile_name(tile).unwrap_or_default();
@@ -166,6 +171,7 @@ impl App {
             .collect();
         let names = std::mem::replace(&mut session.pane.names, names);
         self.pane_keys_follow(&before, &names);
+        self.pane_menus_follow();
     }
 
     /// Moves the pane's keys with their control after its panel changed from
@@ -274,6 +280,7 @@ impl App {
                 self.session.pane.last = control.or(self.session.pane.last);
                 self.view_event(View::Pane, event);
             }
+            CanvasEvent::MeterMenu { widget, at, .. } => self.open_meter_menu(widget, at),
             CanvasEvent::TabOut { .. }
             | CanvasEvent::ButtonPressed { .. }
             | CanvasEvent::ButtonReleased { .. }
@@ -372,33 +379,58 @@ impl App {
         }
         let model = Model {
             title: self.pane_title(),
+            more: self
+                .more_shown()
+                .then(|| matches!(self.overlays.pane_menu(), Some(menu::PaneMenu::More { .. }))),
             empty: self.pane_empty(),
         };
         view.panel_with(surface_id(), Layer::Panels, model, build);
     }
 
-    /// True while the pane is open and Tab finds a control in it.
+    /// True while the pane is open and Tab finds a stop in it.
     fn pane_takes_tab(&self) -> bool {
-        self.pane_open && !self.session.pane.controls().is_empty()
+        self.pane_open && (self.more_shown() || !self.session.pane.controls().is_empty())
     }
 
-    /// Tab into the pane from a part outside it: on its first control, or
-    /// its last when `back`. `None` when Tab passes it by.
+    /// Tab into the pane from a part outside it: on its first stop, or its
+    /// last when `back`. `None` when Tab passes it by.
     pub(crate) fn tab_to_pane(&self, back: bool) -> Option<TabStep<Message>> {
         self.pane_takes_tab()
             .then_some(TabStep::Send(Message::EnterPane { back }))
     }
 
-    /// Carries out [`Message::EnterPane`]: the pane's first control takes
-    /// the keys, or its last when `back`.
+    /// Carries out [`Message::EnterPane`]: the pane's first stop takes the
+    /// keys, or its last when `back`. More, while the header has it, comes
+    /// before the controls.
     pub(crate) fn enter_pane(&mut self, back: bool) -> bool {
-        let controls = self.session.pane.controls();
-        let control = if back { controls.last() } else { controls.first() };
-        let Some(&control) = control.filter(|_| self.pane_open) else {
+        if !self.pane_takes_tab() {
             return false;
-        };
-        self.focus_pane(Some(control));
+        }
+        let controls = self.session.pane.controls();
+        match controls.last().filter(|_| back) {
+            Some(&last) => self.focus_pane(Some(last)),
+            None if self.more_shown() => self.effect(Effects::focus(menu::more_id())),
+            None => self.focus_pane(controls.first().copied()),
+        }
         true
+    }
+
+    /// The stop before the pane in Tab's order: the canvas's last tile, or
+    /// with none the top run's last stop.
+    fn tab_before_pane(&self) -> TabStep<Message> {
+        let (top, bar) = (self.top_stops(), self.bar_stops());
+        let stop = top.last().or(bar.last()).cloned();
+        self.enter_canvas(true)
+            .or_else(|| stop.map(TabStep::To))
+            .unwrap_or(TabStep::Leave)
+    }
+
+    /// The stop after the pane in Tab's order: the right column's tab list.
+    fn tab_after_pane(&self) -> TabStep<Message> {
+        let (top, bar) = (self.top_stops(), self.bar_stops());
+        let tabs = self.tabs_stops();
+        let stop = tabs.first().or(bar.first()).or(top.first()).cloned();
+        stop.map_or(TabStep::Leave, TabStep::To)
     }
 
     /// Gives the pane the keys: `control`, or with none the pane itself.
@@ -422,9 +454,13 @@ impl App {
     }
 
     /// Tab past the pane's last control, to the right column's tab list, or
-    /// Shift+Tab (`back`) past its first, to the canvas's last tile. With
-    /// no tile, to the top run's last stop.
+    /// Shift+Tab (`back`) past its first, to More. With no More, to the
+    /// canvas's last tile, and with no tile, to the top run's last stop.
     pub(crate) fn tab_out_of_pane(&mut self, back: bool) {
+        if back && self.more_shown() {
+            self.effect(Effects::focus(menu::more_id()));
+            return;
+        }
         if back && let Some(tile) = self.session.scene.reading_order().last().map(|tile| tile.id) {
             self.canvas_event(CanvasEvent::SelectByKey(tile));
             self.effect(Effects::focus(crate::canvas::canvas_id()));
@@ -463,8 +499,14 @@ impl App {
 /// The controls are there also while the panel is empty, so the pane itself
 /// can hold the keys.
 fn build(model: &Model) -> Element {
-    let header = Element::text(model.title.clone(), style::HEADING_TEXT)
+    let title = Element::text(model.title.clone(), style::HEADING_TEXT)
         .wrap()
+        .width(Length::FILL);
+    let mut header = vec![title];
+    header.extend(model.more.map(menu::button));
+    let header = Element::row(header)
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
         .padding(style::PANE_PADDING)
         .width(Length::FILL);
     let mut parts = vec![header];

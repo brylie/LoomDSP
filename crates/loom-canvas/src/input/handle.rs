@@ -476,9 +476,13 @@ impl CanvasModel<'_> {
                 self.end_edit_group(out, false);
                 let world = state.camera.to_world(screen);
                 match button {
-                    // A panel alone has no menu and no drag of the view.
+                    // A panel alone has no drag of the view, and only its
+                    // meters have a menu.
                     PointerButton::Middle | PointerButton::Right if self.is_panel() => {
                         state.interaction = Interaction::Idle;
+                        if *button == PointerButton::Right {
+                            self.open_meter_menu(world, screen, bounds, out);
+                        }
                     }
                     PointerButton::Middle => {
                         state.interaction = Interaction::Panning {

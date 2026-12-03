@@ -446,6 +446,7 @@ impl crate::App {
                         loom_core::ModuleId(tile.id),
                         crate::surface::WidgetIndex(index),
                     ),
+                    resets_clip: self.meter_takes_click(tile.id, view),
                 },
             );
         }
@@ -616,6 +617,9 @@ impl crate::App {
         }
         if id.is_under(&crate::stats_bar::stats_id()) {
             return self.bar_click(id);
+        }
+        if id.is_under(&crate::pane::surface_id()) {
+            return self.more_click(id);
         }
         self.tabs_click(id)
     }
@@ -907,6 +911,15 @@ impl crate::App {
             };
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
+        }
+        // A Click on a meter of the pane clears its lit clip light, as a
+        // click on the light does, and says so.
+        if action == accesskit::Action::Click
+            && let Some((tile, widget, tree::Piece::Whole)) = ids.find_piece(id)
+            && let Some(message) = self.meter_click(tile, widget)
+        {
+            self.reader_event(ReaderEvent::Close);
+            return vec![message];
         }
         // A Click on an option of the open list picks it and closes the
         // list, as a press on its row does. With the list closed the node

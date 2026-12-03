@@ -38,6 +38,8 @@ pub(crate) enum ContextMenu {
     },
     /// The menu on an output.
     Probe(probe_menu::ProbeMenu),
+    /// The Panel pane's More, or the menu of one of its meters.
+    Pane(crate::pane::menu::PaneMenu),
 }
 
 /// The open panel, and what can open over it.
@@ -80,7 +82,9 @@ impl Overlays {
                 Some(Overlay::Browser(_)) => InputOwner::Browser,
                 Some(Overlay::RecentList(_)) => InputOwner::RecentList,
                 Some(Overlay::Menu(ContextMenu::Probe(_))) => InputOwner::ProbeMenu,
-                Some(Overlay::Menu(ContextMenu::Tile { .. } | ContextMenu::Cable { .. })) => InputOwner::TileMenu,
+                Some(Overlay::Menu(ContextMenu::Tile { .. } | ContextMenu::Cable { .. } | ContextMenu::Pane(_))) => {
+                    InputOwner::TileMenu
+                }
                 None => InputOwner::Canvas,
             }
         }
@@ -236,9 +240,18 @@ impl Overlays {
         }
     }
 
-    /// Closes the tile menu, if it is open.
+    /// The open menu of the Panel pane.
+    pub fn pane_menu(&self) -> Option<&crate::pane::menu::PaneMenu> {
+        match &self.panel {
+            Some(Overlay::Menu(ContextMenu::Pane(menu))) => Some(menu),
+            _ => None,
+        }
+    }
+
+    /// Closes the tile menu, the cable picker, or a menu of the Panel pane,
+    /// whichever is open.
     pub fn close_tile_menu(&mut self) {
-        if self.tile_menu().is_some() || self.cable_menu().is_some() {
+        if self.tile_menu().is_some() || self.cable_menu().is_some() || self.pane_menu().is_some() {
             self.panel = None;
         }
     }

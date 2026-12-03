@@ -397,6 +397,8 @@ impl App {
                 let module = crate::surface::part_tile(&self.session.hierarchy, module);
                 self.reset_clip((module, widget), true);
             }
+            // A tile's meter has no menu of its own: the tile has one.
+            CanvasEvent::MeterMenu { .. } => {}
             // Only a face whose archetype gives a double-click acts on it:
             // Divide's resets its counts.
             CanvasEvent::FaceDoubleClicked { module, widget } => {

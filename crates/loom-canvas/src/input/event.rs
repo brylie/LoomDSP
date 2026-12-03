@@ -186,6 +186,16 @@ pub enum CanvasEvent {
         /// Index in the module's panel widgets.
         widget: usize,
     },
+    /// A right press on a meter with a clip light, on a panel alone: open
+    /// its menu (`docs/design/panels.md`, The Panel pane).
+    MeterMenu {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// Menu position in window coordinates.
+        at: Point,
+    },
     /// A button hold ended.
     ///
     /// Pointer up sends this, including after the pointer has left the

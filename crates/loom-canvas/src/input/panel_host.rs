@@ -144,6 +144,22 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A right press on a panel: on a meter with a clip light it asks for the
+    /// meter's menu, and elsewhere it does nothing.
+    pub(super) fn open_meter_menu(&self, world: Point, screen: Point, bounds: Rect, out: &mut Reaction) {
+        let meter = (self.scene.modules().iter()).find_map(|tile| Some((tile.id, tile.clip_meter_at(world)?)));
+        if let Some((module, widget)) = meter {
+            self.emit(
+                out,
+                CanvasEvent::MeterMenu {
+                    module,
+                    widget,
+                    at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
+                },
+            );
+        }
+    }
+
     /// Where Tab goes on a panel from its focused control: the first control
     /// from nothing. Past either end, and back from nothing, it leaves the
     /// panel.

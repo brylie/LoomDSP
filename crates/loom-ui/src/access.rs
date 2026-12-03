@@ -267,6 +267,8 @@ pub struct Access {
     live: bool,
     /// Its words may be ones another status has said.
     relay: bool,
+    /// A click opens a menu.
+    opens_menu: bool,
     /// Words a screen reader hears after a live text's value, and the
     /// screen does not show ([`Access::value_suffix`]).
     suffix: Option<String>,
@@ -334,6 +336,7 @@ impl Access {
             level: None,
             live: false,
             relay: false,
+            opens_menu: false,
             suffix: None,
         }
     }
@@ -457,6 +460,14 @@ impl Access {
     #[must_use]
     pub fn relay(mut self) -> Self {
         self.relay = true;
+        self
+    }
+
+    /// Says that a click opens a menu, as a menu button does: its node has
+    /// the menu popup of the WAI-ARIA menu button pattern (`aria-haspopup`).
+    #[must_use]
+    pub fn opens_menu(mut self) -> Self {
+        self.opens_menu = true;
         self
     }
 
@@ -638,6 +649,9 @@ impl Access {
         }
         if let Some(expanded) = self.states.expanded {
             node.set_expanded(expanded);
+        }
+        if self.opens_menu {
+            node.set_has_popup(accesskit::HasPopup::Menu);
         }
         if self.states.modal {
             node.set_modal();

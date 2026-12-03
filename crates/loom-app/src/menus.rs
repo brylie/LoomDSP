@@ -21,6 +21,8 @@ pub(crate) enum MenuKind {
     Cable,
     /// The menu on an output or a cable.
     Probe,
+    /// The Panel pane's More, or the menu of one of its meters.
+    Pane,
     /// The Recent list.
     Recent,
 }
@@ -171,6 +173,9 @@ impl App {
                 highlight,
             });
         }
+        if let Some(menu) = self.overlays.pane_menu() {
+            return Some(self.pane_menu_model(menu, highlight));
+        }
         if self.overlays.probe_menu().is_some() {
             let id = probe_id();
             let items = [
@@ -257,7 +262,7 @@ impl App {
     /// Closes the open menu of kind `kind`.
     pub(crate) fn close_menu(&mut self, kind: MenuKind) {
         match kind {
-            MenuKind::Tile(_) | MenuKind::Cable => self.overlays.close_tile_menu(),
+            MenuKind::Tile(_) | MenuKind::Cable | MenuKind::Pane => self.overlays.close_tile_menu(),
             MenuKind::Probe => self.overlays.close_probe_menu(),
             MenuKind::Recent => self.overlays.close_recent_list(),
         }

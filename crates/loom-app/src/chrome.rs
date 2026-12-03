@@ -121,10 +121,12 @@ impl App {
 
     /// Tab from a menu, which closed and gave the keys back to what opened
     /// it: on from there, as Tab on it goes (section 6, rule 8). The toolbar
-    /// is one stop; from anything else it is the runtime's next stop.
+    /// is one stop, and the Panel pane has an order of its own; from
+    /// anything else it is the runtime's next stop.
     pub(crate) fn step_from_menu(&mut self, back: bool) {
         use loom_ui::{Effects, TabStep};
-        let from = (self.focus.clone()).filter(|id| self.toolbar_stops().contains(id));
+        let more = crate::pane::menu::more_id();
+        let from = (self.focus.clone()).filter(|id| *id == more || self.toolbar_stops().contains(id));
         let Some(from) = from else {
             return self.effect(Effects::focus_step(back));
         };
@@ -153,6 +155,7 @@ impl App {
         stops.extend(self.menu_stops());
         stops.extend(self.toolbar_stops());
         stops.extend(self.breadcrumb_stops());
+        stops.extend(self.more_stops());
         stops.extend(self.tabs_stops());
         stops.extend(self.inspector_stops());
         stops.extend(self.inspector_tags());
@@ -219,6 +222,9 @@ impl App {
         // it (the WAI-ARIA menu pattern; section 6, rule 8).
         if self.menu_stops().contains(from) {
             return TabStep::Send(Message::MenuTab { back });
+        }
+        if *from == crate::pane::menu::more_id() {
+            return self.tab_from_more(back);
         }
         let (top, bar) = (self.top_stops(), self.bar_stops());
         let to = |stop: Option<&UiId>| stop.map_or(TabStep::Leave, |stop| TabStep::To(stop.clone()));
@@ -333,7 +339,7 @@ impl App {
     /// order, or its last when `back`, as Tab from nothing lands. The tile
     /// is selected on the next turn, and the canvas then takes the focus
     /// (`App::canvas_takes_focus`). `None` with no tile.
-    fn enter_canvas(&self, back: bool) -> Option<loom_ui::TabStep<Message>> {
+    pub(crate) fn enter_canvas(&self, back: bool) -> Option<loom_ui::TabStep<Message>> {
         let order = self.session.scene.reading_order();
         let tile = if back { order.last() } else { order.first() }?;
         Some(loom_ui::TabStep::Send(Message::Canvas(

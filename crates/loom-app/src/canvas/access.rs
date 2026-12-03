@@ -497,7 +497,11 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
                 description =
                     Some(description.map_or_else(|| "clipped".to_string(), |level| format!("{level}, clipped")));
             }
-            let access = Access::new(Role::Meter, detail.name.clone());
+            let mut access = Access::new(Role::Meter, detail.name.clone());
+            // A light that is off has nothing to clear.
+            if widget.clip && detail.resets_clip {
+                access = access.action(Action::Click);
+            }
             match detail.reading.filter(|reading| reading.value.is_finite()) {
                 Some(reading) => access.value(Value::Number {
                     value: f64::from(reading.value),

@@ -586,3 +586,24 @@ fn another_patch_drops_what_is_held() {
     let after = pane.send(&Event::Pointer(PointerEvent::Released(PointerButton::Left)), Some(knob));
     assert!(after.events.is_empty(), "{:?}", after.events);
 }
+
+/// A right press on a meter with a clip light asks for its menu, where the
+/// pointer is in the window. On a control it asks for nothing.
+#[test]
+fn a_right_press_on_a_meter_asks_for_its_menu() {
+    let mut pane = Pane::new(ROOMY, 1.0);
+    let rect = pane.scene.modules()[0].widget_bounds(3).expect("the meter");
+    let at = pane.state.camera.to_screen(rect.center());
+    let at = Point::new(pane.view.x + at.x, pane.view.y + at.y);
+    let events = pane.click(PointerButton::Right, at);
+    assert_eq!(
+        events,
+        [CanvasEvent::MeterMenu {
+            module: TILE,
+            widget: 3,
+            at
+        }]
+    );
+    let knob = pane.at(0);
+    assert_eq!(pane.click(PointerButton::Right, knob), Vec::new());
+}

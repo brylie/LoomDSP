@@ -368,6 +368,8 @@ enum Message {
     },
     /// Escape goes from the Panel pane to the canvas.
     LeavePane,
+    /// The Panel pane's More, and the menus of its meters.
+    PaneMenu(pane::menu::Message),
     /// The runtime has updated the window's scale.
     WindowRescaled,
     /// The system's motion setting changed, as the window's driver read it.
@@ -957,6 +959,7 @@ impl Message {
             | Self::TogglePane
             | Self::EnterPane { .. }
             | Self::LeavePane
+            | Self::PaneMenu(_)
             | Self::CanvasKey(_)
             | Self::EnterFields { .. }
             | Self::ToolbarFocus(_)
@@ -2753,6 +2756,7 @@ impl App {
                 self.enter_pane(back);
             }
             Message::LeavePane => self.leave_pane(),
+            Message::PaneMenu(message) => self.pane_menu_message(message),
             Message::SliderReleased => self.close_slider_gesture(),
             Message::Undo => self.undo(),
             Message::Redo => self.redo(),

@@ -670,7 +670,7 @@ impl App {
     fn cycle_region(&mut self, back: bool) {
         use crate::matrix::Tab;
         let toolbar = self.toolbar_has_focus();
-        let pane = self.view_has_focus(View::Pane);
+        let pane = self.view_has_focus(View::Pane) || self.more_has_focus();
         // A part of the runtime's other than the canvas and the pane: the
         // right column's.
         let part = self.part_focus().is_some();

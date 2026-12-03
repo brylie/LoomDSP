@@ -599,8 +599,10 @@ fn arrow_keys_scroll_the_bare_pane() {
         place > pane.x + pane.width,
         "the meter is past the edge: {place} {pane:?}"
     );
+    // Past More, which the meter's clip light gives the header.
     ui.send(Message::EnterPane { back: false });
     let _ = ui.redraw();
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
     let origin = |ui: &mut Ui| ui.pane().expect("the pane").camera.origin;
     let start = origin(&mut ui);
     let before = value(&ui, 2, "cutoff");
