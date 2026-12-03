@@ -7,7 +7,7 @@ use crate::{Mode, PanelKind};
 
 /// A Voice with a knob, a light, and a scope of its own, and the knob and
 /// the light of a nested Env. Both have a designed panel.
-const DESIGNED: &str = r#"Patch(
+pub(super) const DESIGNED: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Designed"),
     subpatches: {
@@ -84,6 +84,7 @@ fn saved(hierarchy: &Hierarchy, controller: &Controller) -> Patch {
 fn settled(hierarchy: &mut Hierarchy, controller: &mut Controller) -> Patch {
     hierarchy.sync(controller).unwrap();
     controller.commit().unwrap();
+    super::surfaces::check(hierarchy, controller);
     saved(hierarchy, controller)
 }
 

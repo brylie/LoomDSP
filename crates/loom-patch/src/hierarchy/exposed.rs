@@ -20,8 +20,8 @@ impl Binding {
 }
 
 /// The place of an item in its definition's exposed list. It is not the
-/// index of a widget: a designed panel can show the items in another order,
-/// and one item twice (panels.md, The panel editor). The app's widget index
+/// index of a widget: a designed panel can show the items in another order
+/// (panels.md, The panel editor). The app's widget index
 /// is a type of its own, so one cannot be passed for the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ItemIndex(pub usize);
@@ -198,25 +198,6 @@ impl Hierarchy {
             param,
             range: self.exposed_range(path, exposed),
         })
-    }
-
-    /// The flat module the display `index` of the instance tile `instance`
-    /// reads, through any depth of nesting, and which of its display values
-    /// or outputs that is. `None` for a parameter, and when the module is
-    /// gone. In a stack it is copy 0, as for every display (ADR-0040).
-    pub fn exposed_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
-        let mut path = self.ids.path_of(instance)?.clone();
-        let mut exposed = self.definition_at(&path)?.exposed.get(index.0)?;
-        if exposed.param().is_some() {
-            return None;
-        }
-        loop {
-            path = path.child(exposed.module);
-            let Some(definition) = self.definition_at(&path) else {
-                return Some((self.ids.get(&path)?, exposed.item.clone()));
-            };
-            exposed = definition.exposed.iter().find(|e| e.is_outward(&exposed.item))?;
-        }
     }
 
     /// The instance tile one level up that exposes `item` of the tile

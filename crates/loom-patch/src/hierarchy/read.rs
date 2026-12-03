@@ -16,6 +16,7 @@ impl Hierarchy {
             let flat = patch.flatten(registry, &mut scratch)?;
             hierarchy.note_flat(&flat);
         }
+        hierarchy.refresh_surfaces(graph);
         Ok(hierarchy)
     }
 
@@ -29,6 +30,7 @@ impl Hierarchy {
     ) -> Result<Self, PatchError> {
         let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
         hierarchy.note_flat(flat);
+        hierarchy.refresh_surfaces(graph);
         Ok(hierarchy)
     }
 
@@ -223,7 +225,7 @@ impl Hierarchy {
     /// modules, and every definition's through its instance.
     pub fn layouts(&self, patch: &Patch) -> Vec<(ModuleId, Layout)> {
         let mut levels: Vec<(ModulePath, &[PatchModule])> = vec![(ModulePath::root(), &patch.modules)];
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if let Some(definition) = patch.subpatches.get(&instance.key) {
                 levels.push((path.clone(), &definition.modules));
             }

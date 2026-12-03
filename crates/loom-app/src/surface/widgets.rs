@@ -11,36 +11,24 @@ use super::*;
 pub struct WidgetIndex(pub usize);
 
 /// Every widget on the surface of the sub-patch tile `instance`, with the
-/// item each shows. The one place that says which widget shows which item.
-/// A designed panel lists its widgets in focus order
-/// ([`loom_patch::DesignedPanel`]); a surface that lays itself out has one
-/// for each exposed item, in the order exposed.
-pub fn surface_widgets(hierarchy: &Hierarchy, instance: ModuleId) -> impl Iterator<Item = (WidgetIndex, ItemIndex)> {
-    let panel = hierarchy.panel_of(instance);
-    let designed = panel
-        .into_iter()
-        .flat_map(|panel| &panel.widgets)
-        .enumerate()
-        .filter_map(move |(widget, w)| Some((WidgetIndex(widget), hierarchy.exposed_index(instance, &w.bind)?)));
-    let derived = hierarchy
-        .exposed_items(instance)
-        .filter(move |_| panel.is_none())
-        .map(|(item, _)| (WidgetIndex(item.0), item));
-    designed.chain(derived)
+/// item each shows ([`SurfaceMap`](loom_patch::SurfaceMap)).
+pub fn surface_widgets(
+    hierarchy: &Hierarchy,
+    instance: ModuleId,
+) -> impl Iterator<Item = (WidgetIndex, ItemIndex)> + use<> {
+    let map = hierarchy.surface_map(instance);
+    (0..map.len()).filter_map(move |widget| Some((WidgetIndex(widget), map.item(widget)?)))
 }
 
 /// The item the widget `widget` of the sub-patch tile `instance` shows.
 pub fn item_of(hierarchy: &Hierarchy, instance: ModuleId, widget: WidgetIndex) -> Option<ItemIndex> {
-    surface_widgets(hierarchy, instance)
-        .find(|(w, _)| *w == widget)
-        .map(|(_, item)| item)
+    hierarchy.surface_map(instance).item(widget.0)
 }
 
-/// The first widget of the sub-patch tile `instance` that shows `item`.
+/// The widget of the sub-patch tile `instance` that shows `item`. A panel
+/// has exactly one for each item (panels.md, The panel editor).
 pub fn widget_of(hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> Option<WidgetIndex> {
-    surface_widgets(hierarchy, instance)
-        .find(|(_, i)| *i == item)
-        .map(|(widget, _)| widget)
+    hierarchy.surface_map(instance).widget(item).map(WidgetIndex)
 }
 
 /// What a control on a tile moves: a flat module's parameter, and the
@@ -104,7 +92,7 @@ pub fn control_target(
 pub fn item_target(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> Option<ControlTarget> {
     let exposed = hierarchy.exposed_target(instance, item)?;
     let node = graph.node(exposed.module)?;
-    let kind = surface_kind(graph, hierarchy, instance, item);
+    let kind = hierarchy.shown_kind(graph, instance, item);
     let index = match kind {
         WidgetKind::Button { mode, hold }
             if node.descriptor.button_mode_for(mode, &node.params)? == loom_core::ButtonMode::Momentary =>
@@ -149,10 +137,7 @@ pub fn widget_count(graph: &Graph, hierarchy: &Hierarchy, tile: u32) -> usize {
     let tile = ModuleId(part_tile(hierarchy, tile));
     match graph.node(tile) {
         Some(node) => node.descriptor.panel.widgets.len(),
-        None => surface_widgets(hierarchy, tile)
-            .map(|(widget, _)| widget.0 + 1)
-            .max()
-            .unwrap_or(0),
+        None => hierarchy.surface_map(tile).len(),
     }
 }
 
@@ -228,7 +213,7 @@ pub fn display_word(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usi
     let kind = match graph.node(ModuleId(tile)) {
         Some(node) => node.descriptor.panel.widgets.get(widget).map(|w| w.kind),
         None => item_of(hierarchy, ModuleId(tile), WidgetIndex(widget))
-            .map(|item| surface_kind(graph, hierarchy, ModuleId(tile), item)),
+            .map(|item| hierarchy.shown_kind(graph, ModuleId(tile), item)),
     };
     kind.map_or("value", |kind| crate::targets::display_word(&kind))
 }
@@ -246,21 +231,6 @@ pub fn drawn_tile(hierarchy: &Hierarchy, owner: u32) -> u32 {
     hierarchy.slot_of_part(ModuleId(owner)).map_or(owner, |slot| slot.0)
 }
 
-/// The widget an item has on the surface of `instance`: the one its
-/// designed panel gives it, or the one the inner tile shows for it
-/// ([`Hierarchy::item_facts`]; panels.md, The same widget on both sides). A
-/// member that cannot be found gets a knob; its control then moves nothing.
-pub fn surface_kind(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> WidgetKind {
-    let Some(exposed) = hierarchy.exposed_item(instance, item) else {
-        return WidgetKind::Knob;
-    };
-    let facts = hierarchy.item_facts(graph, &hierarchy.path_of(instance), exposed);
-    hierarchy
-        .panel_of(instance)
-        .and_then(|panel| panel.widget(&exposed.name))
-        .map_or(facts.own, |widget| widget.shown(&facts))
-}
-
 /// True when widget `widget` of the sub-patch tile `tile` is a surface
 /// control bound to an empty slot: drawn, but with nothing behind it
 /// (sub-patches.md, Empty slots). It keeps the key of a control, so its UI
@@ -271,17 +241,10 @@ pub fn is_inert(hierarchy: &Hierarchy, tile: u32, widget: usize) -> bool {
         .is_some_and(|item| hierarchy.exposed_empty_slot(instance, item).is_some())
 }
 
-/// Every widget of the sub-patch tile `instance` that shows the item called
+/// The widget of the sub-patch tile `instance` that shows the item called
 /// `name`.
-pub fn widgets_of<'a>(
-    hierarchy: &'a Hierarchy,
-    instance: ModuleId,
-    name: &str,
-) -> impl Iterator<Item = WidgetIndex> + use<'a> {
-    let item = hierarchy.exposed_index(instance, name);
-    surface_widgets(hierarchy, instance)
-        .filter(move |(_, i)| Some(*i) == item)
-        .map(|(widget, _)| widget)
+pub fn widget_named(hierarchy: &Hierarchy, instance: ModuleId, name: &str) -> Option<WidgetIndex> {
+    widget_of(hierarchy, instance, hierarchy.exposed_index(instance, name)?)
 }
 
 /// Every sub-patch tile in the patch, in path order.

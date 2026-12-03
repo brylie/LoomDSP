@@ -6,9 +6,9 @@
 //! telemetry thread, watches the raw readings and reports only what could
 //! change what the UI holds.
 
-use crate::surface::SurfaceMeter;
+use crate::surface::{DisplayWidget, SurfaceDisplays, moves};
 use loom_core::{MeterReading, ProbeId};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 /// The peak at which the light turns on: 1.0 is 0 dB, or 10 V. Cables are
 /// never clipped, so this is what would clip if it reached the output.
@@ -23,7 +23,7 @@ const STEP_RATIO: f32 = 1.011_579_4;
 /// holds are kept by meter, not by probe, so two meters on one output keep
 /// their own (`docs/design/panels.md`, Meter widget, Two meters on one
 /// output).
-pub type MeterWidget = (u32, usize);
+pub type MeterWidget = DisplayWidget;
 
 /// What one meter has seen since its last reset.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -149,9 +149,9 @@ pub struct ClipHolds {
     /// How many times each meter was reset. Kept apart from `holds`, because a
     /// reset removes the hold.
     resets: HashMap<(u32, usize), u64>,
-    /// The meters on sub-patch surfaces, as [`ClipHolds::follow`] last took
+    /// The displays on sub-patch surfaces, as [`ClipHolds::follow`] last took
     /// them.
-    surfaces: BTreeMap<MeterWidget, SurfaceMeter>,
+    surfaces: SurfaceDisplays,
 }
 
 impl ClipHolds {
@@ -187,21 +187,15 @@ impl ClipHolds {
         *self.resets.entry(meter).or_default() += 1;
     }
 
-    /// Takes the meters on sub-patch surfaces now, by what each shows. A
+    /// Takes the displays on sub-patch surfaces now, by what each shows. A
     /// meter whose widget moved takes its state with it, and one that is
-    /// gone is forgotten. A widget's place is no name for it: exposing or
-    /// removing another item moves the ones after it.
-    pub fn follow(&mut self, meters: BTreeMap<MeterWidget, SurfaceMeter>) {
-        if meters == self.surfaces {
-            return;
+    /// gone is forgotten. Returns where each widget went, when any changed,
+    /// for what else is kept by widget.
+    pub fn follow(&mut self, now: SurfaceDisplays) -> Option<impl Fn(MeterWidget) -> Option<MeterWidget> + use<>> {
+        if now == self.surfaces {
+            return None;
         }
-        let now: HashMap<(u32, &SurfaceMeter), MeterWidget> =
-            meters.iter().map(|(&meter, shows)| ((meter.0, shows), meter)).collect();
-        // A meter that is on no surface is a module's, and stays.
-        let moved = |meter: MeterWidget| match self.surfaces.get(&meter) {
-            Some(shows) => now.get(&(meter.0, shows)).copied(),
-            None => Some(meter),
-        };
+        let moved = moves(&self.surfaces, &now);
         self.holds = std::mem::take(&mut self.holds)
             .into_iter()
             .filter_map(|(meter, hold)| Some((moved(meter)?, hold)))
@@ -210,7 +204,8 @@ impl ClipHolds {
             .into_iter()
             .filter_map(|(meter, count)| Some((moved(meter)?, count)))
             .collect();
-        self.surfaces = meters;
+        self.surfaces = now;
+        Some(moved)
     }
 
     /// Forgets the meters of modules `keep` returns false for, which are

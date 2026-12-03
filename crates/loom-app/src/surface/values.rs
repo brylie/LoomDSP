@@ -85,10 +85,9 @@ pub fn surface_live_values(
             at = (instance, name);
             continue;
         }
-        for WidgetIndex(index) in widgets_of(hierarchy, instance, &name) {
-            let Some(value) = values.get(instance.0, index).filter(|value| value.live != live) else {
-                continue;
-            };
+        if let Some(WidgetIndex(index)) = widget_named(hierarchy, instance, &name)
+            && let Some(value) = values.get(instance.0, index).filter(|value| value.live != live)
+        {
             // The live dot moves while audio plays: a live value.
             let next = WidgetValue { live, ..value.clone() };
             if let Some(slot) = hierarchy.slot_of_part(instance) {

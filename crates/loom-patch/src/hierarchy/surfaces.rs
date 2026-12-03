@@ -1,0 +1,279 @@
+//! What each sub-patch tile's surface shows, worked out once for each edit.
+//!
+//! The canvas asks which widget shows which item, as what, and which module
+//! is behind it, for every widget and at every telemetry message. Finding
+//! that in the definitions takes a search for each widget, so the answers
+//! are kept for the whole patch. Every sync renews them
+//! ([`Hierarchy::refresh_surfaces`]).
+//!
+//! The answers say which hierarchy they are the answers of ([`Stamp`]). When
+//! the hierarchy has changed since, they are not used, and a question is
+//! answered from the definitions instead. So a kept answer is never wrong.
+
+use super::panels::LiveKinds;
+use super::*;
+use crate::panel::kinds::named_facts;
+use loom_core::WidgetKind;
+use std::collections::HashMap;
+use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Names one state of a value: two values with one stamp are equal, because
+/// a copy keeps the stamp and a change takes a new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Stamp(u64);
+
+impl Stamp {
+    /// A stamp no value has.
+    fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+/// A value that takes a new stamp whenever it is borrowed to change. Two are
+/// equal when their values are.
+#[derive(Debug, Clone)]
+pub(super) struct Stamped<T> {
+    value: T,
+    stamp: Stamp,
+}
+
+impl<T> Stamped<T> {
+    /// `value`, with a stamp of its own.
+    pub fn new(value: T) -> Self {
+        Self {
+            value,
+            stamp: Stamp::new(),
+        }
+    }
+}
+
+impl<T: PartialEq> PartialEq for Stamped<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
+    }
+}
+
+impl<T> Deref for Stamped<T> {
+    type Target = T;
+
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T> DerefMut for Stamped<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        self.stamp = Stamp::new();
+        &mut self.value
+    }
+}
+
+/// Which widget shows which item, on the surface of one definition.
+#[derive(Debug, Default, PartialEq)]
+pub struct SurfaceMap {
+    /// The item of each widget, in the panel's order. `None` for a widget
+    /// with no item, which a settled panel never has.
+    items: Vec<Option<ItemIndex>>,
+    /// The widget of each item, in the order exposed.
+    widgets: Vec<Option<usize>>,
+}
+
+impl SurfaceMap {
+    /// The map of `definition`. A designed panel lists its widgets in focus
+    /// order ([`DesignedPanel`]); a surface that lays itself out has one for
+    /// each exposed item, in the order exposed.
+    fn new(definition: &Definition) -> Self {
+        let exposed = &definition.exposed;
+        let items: Vec<Option<ItemIndex>> = match &definition.panel {
+            Some(panel) => {
+                let mut names = HashMap::new();
+                for (index, item) in exposed.iter().enumerate() {
+                    names.entry(item.name.as_str()).or_insert(ItemIndex(index));
+                }
+                let bound = |w: &crate::PanelWidget| names.get(w.bind.as_str()).copied();
+                panel.widgets.iter().map(bound).collect()
+            }
+            None => (0..exposed.len()).map(|index| Some(ItemIndex(index))).collect(),
+        };
+        let mut widgets = vec![None; exposed.len()];
+        for (widget, item) in items.iter().enumerate() {
+            if let Some(item) = item {
+                widgets[item.0].get_or_insert(widget);
+            }
+        }
+        Self { items, widgets }
+    }
+
+    /// How many widgets the surface has.
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    /// True for a surface with no widgets.
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// The item the widget at `widget` shows.
+    pub fn item(&self, widget: usize) -> Option<ItemIndex> {
+        self.items.get(widget).copied().flatten()
+    }
+
+    /// The widget that shows `item`.
+    pub fn widget(&self, item: ItemIndex) -> Option<usize> {
+        self.widgets.get(item.0).copied().flatten()
+    }
+}
+
+/// What the surface of one sub-patch tile shows.
+#[derive(Debug)]
+struct Surface {
+    map: Arc<SurfaceMap>,
+    /// What each item is shown as, in the order exposed.
+    kinds: Vec<WidgetKind>,
+    /// What each display reads, in the order exposed. `None` for a control.
+    displays: Vec<Option<(ModuleId, ItemRef)>>,
+}
+
+/// The surfaces of a whole patch, and the hierarchy they were read from.
+#[derive(Debug)]
+struct Read {
+    of: [Stamp; 3],
+    surfaces: BTreeMap<ModuleId, Surface>,
+}
+
+/// The surfaces read at the last sync. Bookkeeping, not state: two
+/// hierarchies are equal whatever they have read.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Surfaces(Option<Arc<Read>>);
+
+impl PartialEq for Surfaces {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Hierarchy {
+    /// The stamps of what a surface is read from.
+    fn surface_stamps(&self) -> [Stamp; 3] {
+        [self.ids.stamp, self.definitions.stamp, self.instances.stamp]
+    }
+
+    /// True when every surface is as last read.
+    pub(super) fn surfaces_are_read(&self) -> bool {
+        self.surfaces
+            .0
+            .as_ref()
+            .is_some_and(|read| read.of == self.surface_stamps())
+    }
+
+    /// Reads every surface again, if the hierarchy has changed since the
+    /// last time.
+    pub fn refresh_surfaces(&mut self, graph: &Graph) {
+        if self.surfaces_are_read() {
+            return;
+        }
+        let kinds = LiveKinds::new(self, graph);
+        let mut maps: BTreeMap<&str, Arc<SurfaceMap>> = BTreeMap::new();
+        let mut surfaces = BTreeMap::new();
+        for (path, instance) in self.instances.iter() {
+            let (Some(id), Some(definition)) = (self.ids.get(path), self.definitions.get(&instance.key)) else {
+                continue;
+            };
+            let map = maps
+                .entry(&instance.key)
+                .or_insert_with(|| Arc::new(SurfaceMap::new(definition)));
+            let facts = named_facts(&kinds, path, &definition.exposed);
+            let mut shown = vec![None; facts.len()];
+            for (item, widget) in map.widgets.iter().enumerate() {
+                let panel = definition.panel.as_ref();
+                shown[item] = panel.zip(*widget).map(|(panel, widget)| &panel.widgets[widget]);
+            }
+            let surface = Surface {
+                map: Arc::clone(map),
+                kinds: facts
+                    .iter()
+                    .zip(shown)
+                    .map(|((_, facts), widget)| widget.map_or(facts.own, |w| w.shown(facts)))
+                    .collect(),
+                displays: (0..definition.exposed.len())
+                    .map(|item| self.find_display(id, ItemIndex(item)))
+                    .collect(),
+            };
+            surfaces.insert(id, surface);
+        }
+        self.surfaces = Surfaces(Some(Arc::new(Read {
+            of: self.surface_stamps(),
+            surfaces,
+        })));
+    }
+
+    /// The surface of `instance` as last read, if it is as the hierarchy is
+    /// now.
+    fn read_surface(&self, instance: ModuleId) -> Option<&Surface> {
+        if !self.surfaces_are_read() {
+            return None;
+        }
+        self.surfaces.0.as_ref()?.surfaces.get(&instance)
+    }
+
+    /// Which widget shows which item on the sub-patch tile `instance`.
+    pub fn surface_map(&self, instance: ModuleId) -> Arc<SurfaceMap> {
+        match self.read_surface(instance) {
+            Some(surface) => Arc::clone(&surface.map),
+            None => Arc::new(self.definition_of(instance).map(SurfaceMap::new).unwrap_or_default()),
+        }
+    }
+
+    /// The widget `item` has on the surface of `instance`: the one its
+    /// designed panel gives it, or the one the inner tile shows for it
+    /// (panels.md, The same widget on both sides). A member that cannot be
+    /// found gets a knob; its control then moves nothing.
+    pub fn shown_kind(&self, graph: &Graph, instance: ModuleId, item: ItemIndex) -> WidgetKind {
+        if let Some(surface) = self.read_surface(instance) {
+            return surface.kinds.get(item.0).copied().unwrap_or(WidgetKind::Knob);
+        }
+        self.find_kind(graph, instance, item)
+    }
+
+    /// [`Hierarchy::shown_kind`], from the definitions.
+    pub(super) fn find_kind(&self, graph: &Graph, instance: ModuleId, item: ItemIndex) -> WidgetKind {
+        let Some(exposed) = self.exposed_item(instance, item) else {
+            return WidgetKind::Knob;
+        };
+        let facts = self.item_facts(graph, &self.path_of(instance), exposed);
+        self.panel_of(instance)
+            .and_then(|panel| panel.widget(&exposed.name))
+            .map_or(facts.own, |widget| widget.shown(&facts))
+    }
+
+    /// The flat module the display `index` of the instance tile `instance`
+    /// reads, through any depth of nesting, and which of its display values
+    /// or outputs that is. `None` for a parameter, and when the module is
+    /// gone. In a stack it is copy 0, as for every display (ADR-0040).
+    pub fn exposed_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
+        match self.read_surface(instance) {
+            Some(surface) => surface.displays.get(index.0)?.clone(),
+            None => self.find_display(instance, index),
+        }
+    }
+
+    /// [`Hierarchy::exposed_display`], from the definitions.
+    pub(super) fn find_display(&self, instance: ModuleId, index: ItemIndex) -> Option<(ModuleId, ItemRef)> {
+        let mut path = self.ids.path_of(instance)?.clone();
+        let mut exposed = self.definition_at(&path)?.exposed.get(index.0)?;
+        if exposed.param().is_some() {
+            return None;
+        }
+        loop {
+            path = path.child(exposed.module);
+            let Some(definition) = self.definition_at(&path) else {
+                return Some((self.ids.get(&path)?, exposed.item.clone()));
+            };
+            exposed = definition.exposed.iter().find(|e| e.is_outward(&exposed.item))?;
+        }
+    }
+}

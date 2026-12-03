@@ -130,44 +130,45 @@ pub fn display_description(graph: &Graph, hierarchy: &Hierarchy, instance: Modul
     let Some(d) = graph.node(module).map(|node| node.descriptor) else {
         return String::new();
     };
-    display_texts(d, &shown).map_or_else(String::new, |(_, description)| description.to_string())
+    item_text(d, &shown).map_or_else(String::new, |(_, description)| description.to_string())
 }
 
-/// The label and the description of the display value or the output `item`
-/// of a module.
-pub fn display_texts(d: &ModuleDescriptor, item: &ItemRef) -> Option<(&'static str, &'static str)> {
-    match item.kind {
-        ItemKind::Display => {
-            let value = d.displays.iter().find(|v| v.name == item.name)?;
-            Some((value.label, value.description))
-        }
-        ItemKind::Output => {
-            let port = d.outputs.iter().find(|p| p.name == item.name)?;
-            Some((port.label, port.description))
-        }
-        ItemKind::Param => None,
-    }
-}
+/// A display widget, by its tile and its place there.
+pub type DisplayWidget = (u32, usize);
 
-/// What a meter on a sub-patch's surface shows, for the clip lights that
-/// follow it: the member it names inside its sub-patch, and the item.
-pub type SurfaceMeter = (u32, ItemRef);
+/// What each display widget on a sub-patch's surface shows: the member it
+/// names inside its sub-patch, and the item.
+pub type SurfaceDisplays = BTreeMap<DisplayWidget, (u32, ItemRef)>;
 
-/// The meters on outputs on every sub-patch's surface, by sub-patch tile and
-/// widget.
-pub fn surface_meters(graph: &Graph, hierarchy: &Hierarchy) -> BTreeMap<(u32, usize), SurfaceMeter> {
-    let mut meters = BTreeMap::new();
+/// Every display on every sub-patch's surface.
+pub fn surface_displays(graph: &Graph, hierarchy: &Hierarchy) -> SurfaceDisplays {
+    let mut displays = BTreeMap::new();
     for instance in instances(hierarchy) {
         for (index, item) in surface_widgets(hierarchy, instance) {
-            let shown = surface_display(graph, hierarchy, instance, index, item);
-            if shown.is_some_and(|d| d.widget.kind == WidgetKind::Meter && d.output().is_some())
+            if let Some(display) = surface_display(graph, hierarchy, instance, index, item)
                 && let Some(exposed) = hierarchy.exposed_item(instance, item)
             {
-                meters.insert((instance.0, index.0), (exposed.module, exposed.item.clone()));
+                displays.insert(display.key, (exposed.module, exposed.item.clone()));
             }
         }
     }
-    meters
+    displays
+}
+
+/// Where each display widget of the surfaces `before` is on the surfaces
+/// `now`. A widget's place is no name for it: exposing or removing another
+/// item moves the ones after it. `None` for one that is gone. One that is on
+/// no surface is a module's, and stays.
+pub fn moves(
+    before: &SurfaceDisplays,
+    now: &SurfaceDisplays,
+) -> impl Fn(DisplayWidget) -> Option<DisplayWidget> + use<> {
+    let places: BTreeMap<_, _> = now.iter().map(|(&widget, shows)| ((widget.0, shows), widget)).collect();
+    let moved: BTreeMap<_, _> = before
+        .iter()
+        .map(|(&widget, shows)| (widget, places.get(&(widget.0, shows)).copied()))
+        .collect();
+    move |widget| moved.get(&widget).copied().unwrap_or(Some(widget))
 }
 
 /// The display widget `index` of the sub-patch tile `instance` shows `item`
@@ -187,7 +188,7 @@ pub fn surface_display<'a>(
         ItemKind::Output => d.outputs.iter().map(|p| p.name).find(|name| *name == shown.name)?,
         ItemKind::Param => return None,
     };
-    let widget = match surface_kind(graph, hierarchy, instance, item) {
+    let widget = match hierarchy.shown_kind(graph, instance, item) {
         WidgetKind::Light => Widget::light(0, 0, name),
         WidgetKind::Readout { width } => Widget::readout(0, 0, width, name),
         WidgetKind::Meter => Widget::meter(0, 0, name),

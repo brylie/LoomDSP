@@ -1066,7 +1066,7 @@ impl App {
             .into_iter()
             .filter_map(|item| {
                 let exposure = self.item_exposure(id, 0, &item)?;
-                let (label, description) = crate::surface::display_texts(d, &item)?;
+                let (label, description) = crate::surface::item_text(d, &item)?;
                 let kind = match item.kind {
                     ItemKind::Output => "output",
                     _ => "display",

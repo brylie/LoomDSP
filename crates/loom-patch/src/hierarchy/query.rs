@@ -117,7 +117,7 @@ impl Hierarchy {
     /// what it is.
     pub fn structural_tiles(&self, level: &ModulePath) -> Vec<(ModuleId, Tile)> {
         let mut tiles: Vec<(u32, ModuleId, Tile)> = Vec::new();
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if path.parent().as_ref() == Some(level)
                 && let Some(id) = self.ids.get(path)
             {

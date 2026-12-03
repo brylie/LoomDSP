@@ -46,7 +46,7 @@ fn surface_widget(
     item: ItemIndex,
     exposed: &Exposed,
 ) -> WidgetView {
-    let kind = surface_kind(graph, hierarchy, instance, item);
+    let kind = hierarchy.shown_kind(graph, instance, item);
     let (description, inner) = inner_text(graph, hierarchy, path, instance, item, exposed);
     let does = match exposed.param() {
         Some(_) => "Controls",
@@ -334,7 +334,7 @@ fn inner_text(
 
 /// The label and description of a module's parameter, display value, or
 /// output.
-fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'static str, &'static str)> {
+pub fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'static str, &'static str)> {
     match item.kind {
         ItemKind::Param => descriptor
             .param_index(&item.name)

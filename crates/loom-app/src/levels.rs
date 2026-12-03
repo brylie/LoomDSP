@@ -557,7 +557,7 @@ impl App {
         let id = ModuleId(tile);
         let (level, member) = (hierarchy.level_of(id), hierarchy.path_of(id).last());
         let node = self.session.controller.graph().node(id);
-        let label = node.and_then(|node| crate::surface::display_texts(node.descriptor, item));
+        let label = node.and_then(|node| crate::surface::item_text(node.descriptor, item));
         let label = label.map_or(item.name.clone(), |(label, _)| label.to_string());
         self.expose_item(&level, member, item, &label);
     }

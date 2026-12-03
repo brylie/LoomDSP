@@ -111,7 +111,7 @@ impl Hierarchy {
         }
         // Instances, with their exposed values. One that is leaving a slot
         // is not written; its definition is stored whole instead.
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             let Some(level) = path.parent() else { continue };
             if leaving.covers(path) {
                 continue;
@@ -209,7 +209,7 @@ impl Hierarchy {
         patch.cables = top.cables;
         patch.modulation = top.modulation;
         patch.midi = top.midi;
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if leaving.covers(path) {
                 continue;
             }
@@ -239,7 +239,7 @@ impl Hierarchy {
         }
         // Definitions a slot holds but does not play, with what nests in
         // them, rekeyed where a live definition took the key since.
-        for (key, definition) in &self.definitions {
+        for (key, definition) in self.definitions.iter() {
             let Some(stored) = &definition.stored else { continue };
             if patch.subpatches.contains_key(key) {
                 continue;
@@ -442,7 +442,7 @@ impl Hierarchy {
         let mut direct = BTreeSet::new();
         let mut levels: Vec<(ModulePath, &[PatchModule], &[PatchCable])> =
             vec![(ModulePath::root(), &patch.modules, &patch.cables)];
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if let Some(definition) = patch.subpatches.get(&instance.key) {
                 levels.push((path.clone(), &definition.modules, &definition.cables));
             }

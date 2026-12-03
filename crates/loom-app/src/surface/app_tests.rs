@@ -283,6 +283,30 @@ fn a_clip_light_follows_its_meter_on_the_surface() {
     );
 }
 
+/// A light keeps its own reading when the widgets move: it never shows its
+/// neighbour's until the next one arrives.
+#[test]
+fn a_reading_follows_its_light_on_the_surface() {
+    let mut app = app_of(KIT);
+    let kit = at(&app, &[1]);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![kit])));
+    let place = |app: &App, name: &str| (kit, widget(app, kit, name), 0);
+    let shown = |app: &App, name: &str| app.session.lights.get(&place(app, name)).copied();
+    let (level, fired) = (place(&app, "Level"), place(&app, "Fired"));
+    app.session.lights.extend([(level, 0.75), (fired, 0.25)]);
+    let item = app.session.hierarchy.exposed_index(ModuleId(kit), "Level").unwrap();
+    let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+        module: kit,
+        index: item.0,
+    }));
+    assert_ne!(place(&app, "Fired"), fired, "the widget moved");
+    assert_eq!(app.session.lights.values().copied().collect::<Vec<_>>(), [0.25]);
+    assert_eq!(shown(&app, "Fired"), Some(0.25));
+    let _ = app.send(Message::Undo);
+    assert_eq!((place(&app, "Fired"), shown(&app, "Fired")), (fired, Some(0.25)));
+    assert_eq!(shown(&app, "Level"), None, "a new light waits for its reading");
+}
+
 /// Collapsing tiles into a sub-patch, around a tile with a lit clip light,
 /// leaves that light lit.
 #[test]

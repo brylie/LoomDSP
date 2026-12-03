@@ -596,11 +596,11 @@ fn widgets_and_items_lead_to_each_other() {
         assert_eq!(widget_of(&hierarchy, tile, item), Some(widget));
         let name = hierarchy.exposed_item(tile, item).unwrap().name.clone();
         assert_eq!(hierarchy.exposed_index(tile, &name), Some(item));
-        assert_eq!(widgets_of(&hierarchy, tile, &name).collect::<Vec<_>>(), [widget]);
+        assert_eq!(widget_named(&hierarchy, tile, &name), Some(widget));
     }
     assert_eq!(item_of(&hierarchy, tile, WidgetIndex(3)), None);
     assert_eq!(widget_of(&hierarchy, tile, ItemIndex(3)), None);
-    assert_eq!(widgets_of(&hierarchy, tile, "nothing").count(), 0);
+    assert_eq!(widget_named(&hierarchy, tile, "nothing"), None);
 }
 
 /// An exposed display has a widget among the controls, in the order exposed.

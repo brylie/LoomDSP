@@ -644,7 +644,7 @@ pub fn set_ghosts(
                 && let Some(target) = crate::surface::item_target(graph, hierarchy, instance, item)
             {
                 let position = control_position(target.kind, &target.spec, value);
-                for widget in crate::surface::widgets_of(hierarchy, instance, &name) {
+                if let Some(widget) = crate::surface::widget_named(hierarchy, instance, &name) {
                     mark(values, instance.0, widget.0, target.kind, position);
                 }
             }

@@ -1439,10 +1439,23 @@ impl App {
     fn sync_live(&mut self) {
         let graph = self.session.controller.graph();
         // A surface's widgets move as items come and go, so a clip light
-        // follows its meter before the ones that are gone are forgotten.
-        self.session
-            .clip_holds
-            .follow(surface::surface_meters(graph, &self.session.hierarchy));
+        // follows its meter before the ones that are gone are forgotten, and
+        // each reading its light.
+        let displays = surface::surface_displays(graph, &self.session.hierarchy);
+        if let Some(moved) = self.session.clip_holds.follow(displays) {
+            let moved = |(tile, widget, read): lights::Light| {
+                let (tile, widget) = moved((tile, widget))?;
+                Some((tile, widget, read))
+            };
+            self.session.lights = std::mem::take(&mut self.session.lights)
+                .into_iter()
+                .filter_map(|(light, value)| Some((moved(light)?, value)))
+                .collect();
+            self.session.shown_triggers = std::mem::take(&mut self.session.shown_triggers)
+                .into_iter()
+                .filter_map(moved)
+                .collect();
+        }
         self.session
             .clip_holds
             .retain(|module| graph.node(ModuleId(module)).is_some());

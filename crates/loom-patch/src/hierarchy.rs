@@ -48,6 +48,7 @@ pub use panels::PANEL_FULL;
 mod query;
 mod read;
 mod slots;
+mod surfaces;
 mod sync;
 mod unflatten;
 pub use slots::{
@@ -55,6 +56,8 @@ pub use slots::{
     expose_role_only_text, fade_law, fade_law_value, made_slot_text, make_slot_label, no_part_text, removed_part_text,
     swapped_text, too_many_modules_text,
 };
+pub use surfaces::SurfaceMap;
+use surfaces::{Stamped, Surfaces};
 
 /// The name a new sub-patch gets when it is made, made unique with a
 /// number ("Sub-patch 2").
@@ -284,9 +287,11 @@ pub const DISPLAY_IN_SLOT: &str = "Displays inside a slot can't be exposed yet";
 /// The hierarchy of the open patch.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hierarchy {
-    ids: FlatIds,
-    definitions: BTreeMap<String, Definition>,
-    instances: BTreeMap<ModulePath, Instance>,
+    ids: Stamped<FlatIds>,
+    definitions: Stamped<BTreeMap<String, Definition>>,
+    instances: Stamped<BTreeMap<ModulePath, Instance>>,
+    /// What every surface shows, as last read from the three above.
+    surfaces: Surfaces,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -337,9 +342,10 @@ impl Hierarchy {
     /// modules.
     pub fn with_ids(ids: FlatIds) -> Self {
         Self {
-            ids,
-            definitions: BTreeMap::new(),
-            instances: BTreeMap::new(),
+            ids: Stamped::new(ids),
+            definitions: Stamped::new(BTreeMap::new()),
+            instances: Stamped::new(BTreeMap::new()),
+            surfaces: Surfaces::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

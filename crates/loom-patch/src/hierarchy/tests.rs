@@ -145,3 +145,4 @@ mod displays;
 mod editing;
 mod files;
 mod panels;
+mod surfaces;

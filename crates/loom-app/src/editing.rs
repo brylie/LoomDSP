@@ -707,6 +707,8 @@ impl App {
         // Stack copies and the modules a mode adds follow an edit made
         // straight on the graph (ADR-0040).
         self.sync_modes();
+        let session = &mut self.session;
+        session.hierarchy.refresh_surfaces(session.controller.graph());
         self.keep_run_state();
         // Probes follow the graph: a removed module loses its probes.
         self.sync_live();

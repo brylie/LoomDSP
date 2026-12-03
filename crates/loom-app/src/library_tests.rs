@@ -1225,7 +1225,8 @@ fn inserting_a_file_with_a_bad_panel_says_what_was_put_right() {
     let tile = insert(&mut ui, "Voice", false);
     let status = ui.app().alerts.status().to_string();
     assert!(
-        status.contains("Voice: its panel was put right: \"gain\" was added; its size changed."),
+        status
+            .contains("Voice: its panel was put right: \"gain\" was added; its size changed from 300 by 4 to 64 by 4."),
         "{status}"
     );
     let path = ui.app().session.hierarchy.path_of(ModuleId(tile));

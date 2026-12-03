@@ -9,7 +9,7 @@ use crate::{ItemFacts, PanelItem};
 pub const PANEL_FULL: &str = "The panel is full";
 
 /// The live patch, as [`ItemKinds`].
-struct LiveKinds<'a> {
+pub(super) struct LiveKinds<'a> {
     hierarchy: &'a Hierarchy,
     graph: &'a Graph,
     indexes: Indexes<'a>,
@@ -17,7 +17,7 @@ struct LiveKinds<'a> {
 
 impl<'a> LiveKinds<'a> {
     /// The patch `hierarchy` of the modules in `graph`.
-    fn new(hierarchy: &'a Hierarchy, graph: &'a Graph) -> Self {
+    pub(super) fn new(hierarchy: &'a Hierarchy, graph: &'a Graph) -> Self {
         Self {
             hierarchy,
             graph,

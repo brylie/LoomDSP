@@ -196,6 +196,7 @@ impl Hierarchy {
         self.pulled.clear();
         self.note_flat(&flat);
         self.settle_panels(controller.graph());
+        self.refresh_surfaces(controller.graph());
         self.synced_revision = SyncMark(Some(controller.revision()));
         Ok(renamed)
     }

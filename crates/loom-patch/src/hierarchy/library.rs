@@ -203,7 +203,7 @@ impl Hierarchy {
             return Err(error);
         }
         let mut layouts = Vec::new();
-        for (path, instance) in &self.instances {
+        for (path, instance) in self.instances.iter() {
             if !path.starts_with(&instance_path) {
                 continue;
             }
