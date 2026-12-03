@@ -1102,5 +1102,7 @@ fn a_panel_is_saved_the_same_each_time() {
     let place = |text: &str, part: &str| text.find(part).expect("it is in the file");
     assert!(place(&text, "\"Empty\"") < place(&text, "\"Filter\""));
     assert!(place(&saved, "\"Filter\"") < place(&saved, "\"Empty\""));
-    assert!(place(&saved, "\"Mix\"") < place(&saved, "\"Foot\""), "{saved}");
+    // Foot is below the Filter frame, and Mix is to the right of both.
+    let label = |text: &str| place(&saved, &format!("text: \"{text}\""));
+    assert!(label("Foot") < label("Mix"), "{saved}");
 }

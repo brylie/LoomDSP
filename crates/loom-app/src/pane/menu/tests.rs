@@ -332,6 +332,30 @@ fn the_keys_go_through_more() {
     assert_eq!(ui.runtime().focused(), Some(&more_id()), "back to More");
 }
 
+/// The keys go from a control on the canvas to More by Tab, and Escape gives
+/// them back to that control.
+#[test]
+fn escape_after_more_goes_back_to_the_canvas_control() {
+    let mut ui = open(true);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));
+    let _ = ui.redraw();
+    let at = ui.control(3, "resonance");
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    let control = ui.app().a11y.focus_in(View::Canvas);
+    assert!(control.is_some_and(|(module, _)| module == 3), "{control:?}");
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    assert_eq!(ui.runtime().focused(), Some(&more_id()));
+    for _ in 0..2 {
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+    }
+    assert!(ui.app().view_has_focus(View::Canvas));
+    assert_eq!(ui.app().a11y.focus_in(View::Canvas), control);
+}
+
 /// On a panel with only meters, Tab stops on More alone, both ways.
 #[test]
 fn tab_stops_on_more_alone_where_there_is_no_control() {
@@ -510,7 +534,14 @@ fn more_is_large_enough_and_whole_beside_a_long_title() {
         let (now, pane) = (more(&ui), ui.pane().expect("the pane").bounds);
         let title = ui.text(&format!("Panel: {long}")).expect("the title");
         assert!(title.height > short, "it wraps: {title:?}");
-        assert_eq!((now.width, now.height), (at_rest.width, at_rest.height), "at {zoom}");
+        // Each edge rounds to a whole pixel, so where it stands can change
+        // its size by one.
+        let same = |a: f32, b: f32| (a - b).abs() <= 1.0;
+        assert!(
+            same(now.width, at_rest.width) && same(now.height, at_rest.height),
+            "at {zoom}: {now:?} {at_rest:?}"
+        );
+        assert!(now.width >= 24.0 && now.height >= 24.0, "at {zoom}: {now:?}");
         assert!(title.x + title.width <= now.x, "{title:?} {now:?}");
         assert!(now.x >= pane.x && now.x + now.width <= pane.x + pane.width, "{now:?}");
         assert!(now.y >= 0.0 && now.y + now.height <= pane.y, "{now:?} {pane:?}");
