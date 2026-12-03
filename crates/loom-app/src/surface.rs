@@ -20,7 +20,7 @@ use loom_canvas::{
 use loom_core::{
     Controller, Graph, ModuleDescriptor, ModuleId, ModuleNames, ParamRange, ParamSpec, Widget, WidgetKind,
 };
-use loom_patch::{DesignedPanel, Exposed, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem};
+use loom_patch::{DesignedPanel, Exposed, FLOW_WIDTH, Hierarchy, ItemIndex, ItemKind, ItemRef, ModulePath, PanelItem};
 use std::collections::BTreeMap;
 
 /// The place of a widget on its tile's panel, as the canvas counts them. On
@@ -695,39 +695,73 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
     }
 }
 
-/// Places `widgets` on the panel grid in order, left to right, wrapping
-/// at [`SURFACE_WIDTH`] units; each row is as tall as its tallest widget,
-/// and the panel is as wide as its widest row, at least as wide as an
-/// empty surface (panels.md, Default panels, Layout).
+/// Places `widgets` on the panel grid in order, left to right, wrapping at
+/// [`FLOW_WIDTH`] units; each row is as tall as its tallest widget, and the
+/// panel is as wide as its widest row, at least as wide as an empty surface
+/// (panels.md, Default panels, Layout).
+///
+/// A surface that would be taller than a tile can be wraps at two, three, or
+/// more times that width, the least that makes it fit. On one that no width
+/// fits, the widgets past the end are not drawn.
 fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
     if widgets.is_empty() {
         return empty_surface();
     }
-    let (mut x, mut y, mut row_height, mut width) = (0u8, 0u8, 0u8, 0u8);
-    for widget in &mut widgets {
-        let (w, h) = widget.size();
-        if x > 0 && x + w > SURFACE_WIDTH {
-            x = 0;
-            y += row_height;
-            row_height = 0;
+    let sizes: Vec<(u16, u16)> = (widgets.iter().map(WidgetView::size))
+        .map(|(w, h)| (u16::from(w), u16::from(h)))
+        .collect();
+    let most = u16::from(u8::MAX);
+    let wraps = (1..=most / u16::from(FLOW_WIDTH)).map(|times| times * u16::from(FLOW_WIDTH));
+    let flows = wraps.map(|wrap| flow(&sizes, wrap));
+    let mut last = None;
+    for places in flows {
+        let fits = places.len() == sizes.len();
+        last = Some(places);
+        if fits {
+            break;
         }
-        widget.x = x;
-        widget.y = y;
-        x += w;
-        row_height = row_height.max(h);
-        width = width.max(x);
+    }
+    let places = last.unwrap_or_default();
+    let (mut width, mut height) = (u16::from(LEAST.0), 0);
+    let unit = |n: u16| u8::try_from(n).unwrap_or(u8::MAX);
+    for (index, widget) in widgets.iter_mut().enumerate() {
+        let Some(&(x, y)) = places.get(index) else {
+            widget.hidden = true;
+            continue;
+        };
+        (widget.x, widget.y) = (unit(x), unit(y));
+        width = width.max(x + sizes[index].0);
+        height = height.max(y + sizes[index].1);
     }
     PanelView {
-        width: width.max(LEAST.0),
-        height: y + row_height,
+        width: unit(width),
+        height: unit(height),
         widgets,
         ..PanelView::default()
     }
 }
 
-/// Where a surface row wraps, in grid units: four knobs wide (panels.md,
-/// Default panels, Layout).
-const SURFACE_WIDTH: u8 = 12;
+/// Where things of these sizes go in rows `wrap` wide, up to the last one
+/// that ends where a tile can.
+fn flow(sizes: &[(u16, u16)], wrap: u16) -> Vec<(u16, u16)> {
+    let most = u16::from(u8::MAX);
+    let (mut x, mut y, mut row_height) = (0, 0, 0);
+    let mut places = Vec::new();
+    for &(w, h) in sizes {
+        if x > 0 && x + w > wrap {
+            x = 0;
+            y += row_height;
+            row_height = 0;
+        }
+        if x + w > most || y + h > most {
+            break;
+        }
+        places.push((x, y));
+        x += w;
+        row_height = row_height.max(h);
+    }
+    places
+}
 
 /// The canvas widget for a surface control of kind `kind` whose parameter
 /// is `spec`: a knob, fader, or number steps through a whole number's

@@ -248,6 +248,53 @@ fn a_surface_wraps_at_twelve_units() {
     assert_eq!((empty.width, empty.height), (10, 2));
 }
 
+/// The surface of a sub-patch that exposes one scope `count` times.
+fn scopes(count: u32) -> PanelView {
+    let exposed: String = (1..=count)
+        .map(|id| format!("Exposed(name: \"S{id}\", module: 1, output: \"out\"),"))
+        .collect();
+    let text = format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "P"), subpatches: {{
+            "v": SubPatch(metadata: Metadata(name: "V"), modules: [PatchModule(id: 1, kind: "loom.display.scope@1")], exposed: [{exposed}]),
+        }}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#
+    );
+    let (controller, hierarchy, positions) = load(&text);
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = hierarchy.id_at(&ModulePath::root(), 1).unwrap();
+    scene.module(tile.0).unwrap().panel.clone()
+}
+
+/// The rectangles of the widgets that show, as x, y, right, and bottom.
+fn drawn(panel: &PanelView) -> Vec<[u16; 4]> {
+    let shown = panel.widgets.iter().filter(|w| !w.hidden);
+    let edges = |w: &WidgetView| {
+        let (x, y, (width, height)) = (u16::from(w.x), u16::from(w.y), w.size());
+        [x, y, x + u16::from(width), y + u16::from(height)]
+    };
+    shown.map(edges).collect()
+}
+
+/// A surface too tall for a tile wraps wider, so every widget has a place of
+/// its own on it. Past the largest tile there is, the rest are not drawn.
+#[test]
+fn a_surface_of_many_widgets_wraps_wider() {
+    for (count, shows) in [(60, 60), (52, 52), (1_500, 1_428)] {
+        let panel = scopes(count);
+        let places = drawn(&panel);
+        assert_eq!(places.len(), shows, "of {count}");
+        assert_eq!(panel.widgets.len(), count as usize, "every item keeps its widget");
+        let end = |edge: usize| places.iter().map(|place| place[edge]).max().unwrap();
+        assert_eq!((u16::from(panel.width), u16::from(panel.height)), (end(2), end(3)));
+        for (index, a) in places.iter().enumerate() {
+            for b in &places[index + 1..] {
+                let apart = a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+                assert!(apart, "{a:?} and {b:?} of {count}");
+            }
+        }
+    }
+    assert_eq!(scopes(51).width, 10, "51 fit in one column");
+}
+
 /// Inside the sub-patch, the exposed controls carry the mark and say what
 /// they are exposed as; a control that is not exposed has neither.
 #[test]

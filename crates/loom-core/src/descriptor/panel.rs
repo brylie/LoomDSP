@@ -644,7 +644,8 @@ impl WidgetKind {
     }
 
     /// The widget a kind of value gets when nothing else says (panels.md,
-    /// Default panels, Which widget): a toggle for a whole number from 0 to
+    /// Exposed controls in a sub-patch, A parameter with no control of its
+    /// own inside): a toggle for a whole number from 0 to
     /// 1 with no choice names, a segmented control for 2 to 4 names, radio
     /// buttons for 5, a select list for more, and a knob for anything else.
     pub fn derived(spec: &ParamSpec) -> Self {
