@@ -4,6 +4,7 @@ use crate::{Loaded, Source};
 use loom_core::{EngineConfig, ModuleNames};
 use loom_patch::{ModulePath, hierarchy};
 
+mod displays;
 mod empty;
 
 /// Noise into a Voice sub-patch, out to the audio output. Inside Voice an
@@ -1266,46 +1267,6 @@ fn a_slots_face_sits_under_its_part_and_a_swap_gives_it_new_ids() {
     let after = (ui.node_of(&ladder), ui.node_of(&ladder.clone().with("cutoff")));
     assert_ne!(after.0, before.0, "the face has a new node ID");
     assert_ne!(after.1, before.1, "and so does its handle");
-}
-
-/// A slot's tile shows its part's displays live: the Envelope's light is
-/// watched when the canvas reports the slot's tile, and its reading shows on
-/// that tile.
-#[test]
-fn a_slots_tile_shows_its_parts_light() {
-    let mut app = app_of(
-        &VOICE
-            .replace(
-                r#"        PatchModule(id: 4, kind: "loom.clock"#,
-                r#"        PatchModule(id: 5, kind: "loom.math.constant@1", params: {"value": 1.0}),
-        PatchModule(id: 6, kind: "loom.env.envelope@1"),
-        PatchModule(id: 4, kind: "loom.clock"#,
-            )
-            .replace(
-                r#"        PatchCable(from: (2, "out"), to: (3, "in")),"#,
-                r#"        PatchCable(from: (2, "out"), to: (3, "in")),
-        PatchCable(from: (5, "out"), to: (6, "gate")),"#,
-            ),
-    );
-    let env = app
-        .session
-        .hierarchy
-        .id_at(&ModulePath::root(), 6)
-        .expect("the envelope");
-    let _ = app.send(Message::MakeSlot {
-        module: env.0,
-        role: "loom.role.envelope".to_string(),
-    });
-    let slot = app.session.hierarchy.slot_of_part(env);
-    let slot = slot.unwrap_or_else(|| panic!("{}", app.alerts.status())).0;
-    let _ = app.send(Message::Canvas(crate::CanvasEvent::VisibleDisplays(vec![slot])));
-    let watch = app.watched_lights().expect("the part's light is on screen");
-    app.process(4_800);
-    let _ = app.send(Message::Lights(watch.read()));
-    let snapshot = app.ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == slot).expect("the slot's tile");
-    let light = tile.widgets.iter().find(|w| w.kind == "light").expect("its light");
-    assert!(light.position > 0.5, "the gate is held: {}", light.position);
 }
 
 /// A slot that holds a sub-patch is one tile: the part has none of its own,

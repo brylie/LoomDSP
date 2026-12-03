@@ -1404,25 +1404,32 @@ impl App {
         modules.chain(instances.into_iter().map(|id| id.0)).collect()
     }
 
+    /// The tiles that own the displays on screen: each tile the canvas
+    /// reports, with a slot's current part for the slot (`part_tile`). It is
+    /// worked out where it is used, because a swap changes a slot's part and
+    /// the canvas, whose tiles stay the same, reports nothing.
+    pub(crate) fn visible_owners(&self) -> Vec<u32> {
+        let hierarchy = &self.session.hierarchy;
+        let tiles = self.session.visible_displays.iter();
+        tiles.map(|&tile| surface::part_tile(hierarchy, tile)).collect()
+    }
+
     /// The outputs of the meters and level histories on screen: each needs a
     /// meter probe.
     fn metered_outputs(&self) -> BTreeSet<OutputRef> {
         scene::meter_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         )
         .into_iter()
         .map(|(_, output)| output)
         .chain(
-            scene::history_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::history_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .map(|history| history.output),
         )
-        .chain(scene::line_outputs(
-            &self.session.controller,
-            &self.session.visible_displays,
-        ))
+        .chain(scene::line_outputs(&self.session.controller, &self.visible_owners()))
         .collect()
     }
 
@@ -1439,10 +1446,11 @@ impl App {
         self.session
             .clip_holds
             .retain(|module| graph.node(ModuleId(module)).is_some());
+        self.darken_new_triggers();
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
         let mut phases = BTreeSet::new();
-        if scene::rings_read_the_bar(&self.session.controller, &self.session.visible_displays) {
+        if scene::rings_read_the_bar(&self.session.controller, &self.visible_owners()) {
             phases.insert(loom_core::ProbeTarget::BarPhase);
         }
         // The beat phase steps the rings the transport drives, only while
@@ -1457,12 +1465,12 @@ impl App {
         let scopes: BTreeSet<OutputRef> = scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         )
         .into_iter()
         .map(|scope| scope.output)
         .chain(
-            scene::spectrum_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::spectrum_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .map(|spectrum| spectrum.output),
         )
@@ -1471,7 +1479,7 @@ impl App {
             .engine
             .live
             .sync_scopes(&mut self.session.controller, &scopes);
-        let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.session.visible_displays)
+        let pairs: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
             .map(|scope| (scope.x, scope.y, scope.y_input))
             .collect();
@@ -1499,7 +1507,7 @@ impl App {
         for scope in scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         ) {
             let Some(probe) = self.session.engine.live.scope_probe(scope.output) else {
                 continue;
@@ -1518,7 +1526,7 @@ impl App {
                 });
         }
         let histories = self.trace_wants(
-            scene::history_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::history_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter_map(|history| {
                     Some((
@@ -1529,7 +1537,7 @@ impl App {
                 }),
         );
         let spectra = self.trace_wants(
-            scene::spectrum_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::spectrum_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter_map(|spectrum| {
                     let settings = monitor::SpectrumWant {
@@ -1544,7 +1552,7 @@ impl App {
                 }),
         );
         let xy = self.trace_wants(
-            scene::xy_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::xy_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter_map(|scope| {
                     let settings = monitor::XyWant {
@@ -1563,7 +1571,7 @@ impl App {
         self.session
             .carrying
             .retain(|output| self.session.engine.live.probe(*output).is_some());
-        let lasts = scene::line_outputs(&self.session.controller, &self.session.visible_displays)
+        let lasts = scene::line_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
             .chain(self.session.engine.live.transport_probes())
@@ -1586,25 +1594,25 @@ impl App {
         let shown: BTreeSet<(u32, usize)> = scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         )
         .into_iter()
         .filter(|scope| self.session.engine.live.scope_probe(scope.output).is_some())
         .map(|scope| scope.widget)
         .chain(
-            scene::history_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::history_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter(|history| self.session.engine.live.probe(history.output).is_some())
                 .map(|history| history.widget),
         )
         .chain(
-            scene::spectrum_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::spectrum_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter(|spectrum| self.session.engine.live.scope_probe(spectrum.output).is_some())
                 .map(|spectrum| spectrum.widget),
         )
         .chain(
-            scene::xy_outputs(&self.session.controller, &self.session.visible_displays)
+            scene::xy_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
                 .filter(|scope| self.session.engine.live.pair_probe(scope.x, scope.y).is_some())
                 .map(|scope| scope.widget),
@@ -1707,7 +1715,7 @@ impl App {
         let shown: Vec<_> = scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         )
         .iter()
         .map(|scope| (scope.widget, self.session.engine.live.scope_probe(scope.output)))
@@ -1723,7 +1731,7 @@ impl App {
         scene::meter_outputs(
             &self.session.controller,
             &self.session.hierarchy,
-            &self.session.visible_displays,
+            &self.visible_owners(),
         )
         .into_iter()
         .filter_map(|(meter, output)| {
@@ -1775,7 +1783,7 @@ impl App {
         if histories.is_empty() {
             return;
         }
-        let shown: Vec<_> = scene::history_outputs(&self.session.controller, &self.session.visible_displays)
+        let shown: Vec<_> = scene::history_outputs(&self.session.controller, &self.visible_owners())
             .iter()
             .map(|history| (history.widget, self.session.engine.live.probe(history.output)))
             .collect();
@@ -1787,7 +1795,7 @@ impl App {
         if traces.is_empty() {
             return;
         }
-        let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.session.visible_displays)
+        let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
             .iter()
             .map(|scope| (scope.widget, self.session.engine.live.pair_probe(scope.x, scope.y)))
             .collect();
@@ -1800,7 +1808,7 @@ impl App {
         if spectra.is_empty() {
             return;
         }
-        let shown: Vec<_> = scene::spectrum_outputs(&self.session.controller, &self.session.visible_displays)
+        let shown: Vec<_> = scene::spectrum_outputs(&self.session.controller, &self.visible_owners())
             .iter()
             .map(|spectrum| (spectrum.widget, self.session.engine.live.scope_probe(spectrum.output)))
             .collect();

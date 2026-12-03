@@ -46,10 +46,9 @@ impl App {
         let hierarchy = &self.session.hierarchy;
         let reduced = self.motion_reduced();
         let lights: Vec<lights::Entry> = self
-            .session
-            .visible_displays
-            .iter()
-            .flat_map(|&id| {
+            .visible_owners()
+            .into_iter()
+            .flat_map(|id| {
                 let Some(node) = graph.node(ModuleId(id)) else {
                     return surface_lights(graph, hierarchy, id);
                 };
@@ -206,21 +205,23 @@ impl App {
         );
     }
 
-    /// Says which modules' displays are on screen, as the canvas reports. A
-    /// trigger light that leaves the screen is set dark, and so is one new
-    /// to the list, so it does not draw lit for a frame when it comes back,
-    /// before its first reading. A level light keeps its last value, the
-    /// best guess until then (`docs/design/panels.md`, Redraw). A slot's
-    /// tile shows its part's displays, which are kept under the part.
+    /// Says which tiles' displays are on screen, as the canvas reports. A
+    /// slot's tile shows its part's displays, which are kept under the part
+    /// ([`App::visible_owners`]).
     pub(crate) fn set_visible_displays(&mut self, ids: Vec<u32>) {
-        let before = self.watched_triggers();
-        let hierarchy = &self.session.hierarchy;
-        self.session.visible_displays = ids
-            .into_iter()
-            .map(|id| crate::surface::part_tile(hierarchy, id))
-            .collect();
+        self.session.visible_displays = ids;
+        self.darken_new_triggers();
+    }
+
+    /// Sets dark each trigger light that left the screen or is new to it,
+    /// so it does not draw lit for a frame when it comes back, before its
+    /// first reading. A level light keeps its last value, the best guess
+    /// until then (`docs/design/panels.md`, Redraw). An edit can do the same
+    /// as a pan does: a swap puts another part's lights on a slot's tile.
+    pub(crate) fn darken_new_triggers(&mut self) {
         let after = self.watched_triggers();
-        for light in before.symmetric_difference(&after) {
+        let before = std::mem::replace(&mut self.session.shown_triggers, after);
+        for light in before.symmetric_difference(&self.session.shown_triggers) {
             self.session.lights.insert(*light, 0.0);
         }
     }

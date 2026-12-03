@@ -226,6 +226,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         carrying,
         full_traces,
         visible_displays,
+        shown_triggers,
         visible_controls,
         engine,
     } = session;
@@ -269,7 +270,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(face_traces.get(added.0, 0).is_none());
     assert!(carrying.is_empty());
     assert!(*full_traces);
-    assert!(visible_displays.is_empty());
+    assert!(visible_displays.is_empty() && shown_triggers.is_empty());
     assert!(visible_controls.is_none());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);

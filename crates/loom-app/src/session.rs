@@ -158,8 +158,13 @@ pub(crate) struct PatchSession {
     /// True while the canvas draws full scope traces (a tile at the Full step), false
     /// when it draws only their level.
     pub(crate) full_traces: bool,
-    /// Modules whose lights or meters are on screen, as the canvas reports.
+    /// Tiles whose lights or meters are on screen, as the canvas reports. A
+    /// slot's tile is its own id here, not its part's
+    /// ([`App::visible_owners`](crate::App::visible_owners)).
     pub(crate) visible_displays: Vec<u32>,
+    /// The trigger lights on screen at the last look
+    /// (`App::darken_new_triggers`).
+    pub(crate) shown_triggers: BTreeSet<crate::lights::Light>,
     /// Modules whose controls are on screen at a zoom where they are drawn,
     /// as the canvas reports: only their live dots move each frame. `None`
     /// until the canvas first reports, so every control's does then.
@@ -332,6 +337,7 @@ impl PatchSession {
             carrying: BTreeSet::new(),
             full_traces: true,
             visible_displays: Vec::new(),
+            shown_triggers: BTreeSet::new(),
             visible_controls: None,
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
