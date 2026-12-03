@@ -1,5 +1,5 @@
 //! Note data: a clip of notes, and which of them start and end on a frame
-//! (`docs/design/module-data.md`, Notes).
+//! (`docs/design/module-data.md`, Notes; `docs/learn/notes-and-chords.md`).
 
 use super::Cut;
 use std::sync::atomic::{AtomicU64, Ordering};

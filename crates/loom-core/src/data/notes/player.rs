@@ -1,4 +1,5 @@
-//! Which notes of a clip start and end on each frame.
+//! Which notes of a clip start and end on each frame. Why in this order:
+//! `docs/learn/notes-and-chords.md`.
 
 use super::{Note, Notes};
 

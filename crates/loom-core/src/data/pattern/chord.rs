@@ -1,5 +1,5 @@
 //! Chord symbols. A module turns them into pitches when the patch plays
-//! (`docs/design/module-data.md`, Chords).
+//! (`docs/design/module-data.md`, Chords; `docs/learn/notes-and-chords.md`).
 
 use crate::data::Cut;
 

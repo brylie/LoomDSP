@@ -227,6 +227,12 @@ The first failure shows in the status bar as a kept warning ([visual system, Sta
 
 The app tries again every 10 seconds while the copy is still out of date, whether or not new changes come. It does not repeat the message while writes keep failing. The warning stays beside later messages until the first write that succeeds, which clears it and says `Autosave works again.` The player can dismiss it with ×. *Why:* a full disk should not interrupt playing, but the player must know their safety net is gone, and a warning that the next message replaced would not tell them.
 
+**A patch that is too large to save** ([files](files.md#when-something-fails)) has no copy that is up to date:
+
+> Autosave failed: the patch is too large to save or autosave, because its file would be larger than 64 MB. Your changes are not protected against a crash.
+
+The size is checked before any audio is written. The app does not try again until the patch changes. The copy of an earlier state of the same file stays. *Why no advice to save:* Save refuses the patch too. *Why no new try:* the same patch fails again.
+
 If the recovery folder cannot be created or locked at start, or the system refuses the writer thread, autosave is off for the session and the status bar keeps the warning `Autosave is off: <system reason>.` until the player dismisses it. The app still starts. *Why:* the app must reach a playing state on stage even when its data folder is broken, as with [preferences](preferences.md#reading-the-file).
 
 ### Clean exit
@@ -275,6 +281,7 @@ Tests point `--recovery-dir` (or the function behind it) at a temporary folder. 
 - [ ] Given an orphan whose `patch.ron` does not parse, when Restore is chosen, then the error appears, the app starts empty, and the orphan folder is unchanged.
 - [ ] Given a recovery folder that cannot be written, when a change is made, then the status bar shows the failure once and the app keeps running.
 - [ ] Given a failed write and no further changes, when the folder becomes writable again, then a copy is written within 10 s and the status bar says autosave works again.
+- [x] Given a patch that is too large to save, when autosave is due, then no audio is written, the status bar says so once, and nothing is tried until the patch changes (`autosave_tests/audio.rs`: `autosave_of_a_patch_that_is_too_large_is_tried_once`; `recovery/tests.rs`: `a_patch_that_is_too_large_is_tried_once`).
 - [ ] Given two instances started at the same moment against one recovery folder, then neither deletes or offers the other's session folder (test with two threads or processes, many runs).
 - [ ] Given an orphan with `patch.ron` and no `info.ron`, when restored, then there is no current file.
 - [ ] Given an orphan whose current file has a modification time earlier than `file_modified`, then the offer carries the "has changed" line, and after Restore there is no current file.

@@ -597,7 +597,7 @@ Widget-specific checks:
 
 - Themes, skins, and custom images (FR-PANEL-06, FR-PANEL-07).
 - The panel editor ([#76](https://github.com/brylie/LoomDSP/issues/76)). It places these widgets; it does not change how they work.
-- The format of module data in the patch file, and how it reaches the engine. That is the [module data](module-data.md) specification ([ADR-0032](../adr/0032-module-data-in-typed-slots.md)). This document only names the three data kinds and their limits.
+- The format of module data in the patch file, and how it reaches the engine. That is the [module data](module-data.md) specification ([ADR-0032](../adr/0032-module-data-in-typed-slots.md)). This document only names the four data kinds (curve, pattern, buffer, and notes) and their limits.
 - Touch gestures.
 
 ## Settled in review
