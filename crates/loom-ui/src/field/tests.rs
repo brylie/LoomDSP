@@ -671,6 +671,8 @@ enum Message {
     Reader(accesskit::Action),
     /// Logs whether a field has focus, as the context says.
     AskField,
+    /// Logs whether the latest input is a held key's repeat.
+    AskRepeat,
 }
 
 /// An app with one field, keyed `form/name`, and a button after it. It
@@ -749,6 +751,7 @@ impl App for Form {
             }
             Message::SetText(text) => self.text = text,
             Message::Reader(action) => self.log.push(format!("reader {action:?}")),
+            Message::AskRepeat => self.log.push(format!("repeat {}", cx.repeated_key())),
             Message::AskField => self.log.push(format!("field focus {}", cx.field_has_focus())),
         }
         Effects::none()
@@ -2307,6 +2310,36 @@ fn an_input_method_event_with_no_field_changes_nothing() {
     harness.lay_out(&mut text);
     harness.step(ime_in(ImeEvent::Commit("y".to_owned())));
     assert_eq!(harness.app().text, "ab");
+}
+
+/// What the input method types ends a held key's repeat, and the input
+/// method turning on does not: nobody typed.
+#[test]
+fn text_from_the_input_method_ends_a_repeat() {
+    let Some((mut harness, _typesetter)) = form("ab", true) else {
+        return;
+    };
+    let held = DriverEvent::Input {
+        event: Event::Key(KeyEvent::Pressed {
+            key: Key::Left,
+            modifiers: Modifiers::NONE,
+            repeat: true,
+            text: None,
+            code: Code::Other,
+        }),
+        pointer: None,
+    };
+    for (event, repeats) in [
+        (ImeEvent::Enabled, true),
+        (preedit("に"), false),
+        (ImeEvent::Commit("日".to_owned()), false),
+    ] {
+        harness.step(held.clone());
+        harness.step(ime_in(event.clone()));
+        harness.send(Message::AskRepeat);
+        let last = harness.app().log.last().map(String::as_str);
+        assert_eq!(last, Some(format!("repeat {repeats}").as_str()), "{event:?}");
+    }
 }
 
 /// Paste reads the clipboard through the driver, and the text goes in on

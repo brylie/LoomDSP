@@ -2439,7 +2439,9 @@ impl<A: App> Runtime<A> {
         // (`Context::repeated_key`).
         match event {
             Event::Key(KeyEvent::Pressed { repeat, .. }) => self.focus.repeat = *repeat,
-            Event::Key(KeyEvent::Released { .. }) | Event::Pointer(loom_ui_core::PointerEvent::Pressed(_)) => {
+            Event::Key(KeyEvent::Released { .. })
+            | Event::Pointer(loom_ui_core::PointerEvent::Pressed(_))
+            | Event::Ime(loom_ui_core::ImeEvent::Preedit { .. } | loom_ui_core::ImeEvent::Commit(_)) => {
                 self.focus.repeat = false;
             }
             _ => {}
