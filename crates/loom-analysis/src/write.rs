@@ -15,20 +15,28 @@ pub struct WavFile<W: Write + Seek> {
     writer: hound::WavWriter<W>,
 }
 
+/// Refuses no channels and a rate of 0: the encoder divides by both.
+fn check_format(sample_rate: u32, channels: u16) -> Result<(), WriteError> {
+    if sample_rate == 0 || channels == 0 {
+        return Err(WriteError::Unsupported);
+    }
+    Ok(())
+}
+
 impl WavFile<BufWriter<File>> {
-    /// Creates the file at `path`, or empties the one there.
+    /// Creates the file at `path`, or empties the one there. A refused rate or
+    /// channel count leaves the one there as it was.
     pub fn create(path: &Path, sample_rate: u32, channels: u16) -> Result<Self, WriteError> {
+        check_format(sample_rate, channels)?;
         Self::new(BufWriter::new(File::create(path)?), sample_rate, channels)
     }
 }
 
 impl<W: Write + Seek> WavFile<W> {
     /// Starts a file in `out`, which must be at offset 0. A file with no channels
-    /// or a rate of 0 is refused: the encoder divides by both.
+    /// or a rate of 0 is refused.
     pub fn new(out: W, sample_rate: u32, channels: u16) -> Result<Self, WriteError> {
-        if sample_rate == 0 || channels == 0 {
-            return Err(WriteError::Unsupported);
-        }
+        check_format(sample_rate, channels)?;
         let spec = hound::WavSpec {
             channels,
             sample_rate,

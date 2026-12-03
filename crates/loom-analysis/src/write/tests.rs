@@ -101,7 +101,15 @@ fn no_channels_and_no_rate_are_errors() {
         sample_rate: 48_000,
         channels: Vec::new(),
     };
+    // A file that is already there keeps its audio.
+    let kept = Audio {
+        sample_rate: 48_000,
+        channels: vec![vec![0.5, -0.5]],
+    };
+    write_wav(&path, &kept).unwrap();
     assert!(write_wav(&path, &none).is_err());
+    assert!(WavFile::create(&path, 0, 1).is_err());
+    assert_eq!(read_wav(&path).unwrap(), kept);
     let empty = Audio {
         sample_rate: 48_000,
         channels: vec![Vec::new()],
