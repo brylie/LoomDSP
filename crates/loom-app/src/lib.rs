@@ -2135,9 +2135,9 @@ impl App {
 
     /// Applies one message at the time given by the runtime.
     fn apply_at(&mut self, message: Message, now: Instant) {
-        self.alerts.background = message.is_background();
+        self.alerts.unasked = message.is_background() || self.window_now.repeat;
         self.apply_message(message, now);
-        self.alerts.background = false;
+        self.alerts.unasked = false;
     }
 
     /// [`App::apply_at`], between marking where the message came from.

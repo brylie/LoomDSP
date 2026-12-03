@@ -196,10 +196,11 @@ pub struct Alerts {
     messages: u64,
     /// The number of the status line's warning or error.
     problem: u64,
-    /// True while the app does what no player asked for: a check on a clock,
-    /// or news from the engine or a device. A problem it raises again while
-    /// it is still on screen is the same message.
-    pub(crate) background: bool,
+    /// True while the app does what no player asked for anew: a check on a
+    /// clock, news from the engine or a device, or a held key's repeat. A
+    /// problem it raises again while it is still on screen is the same
+    /// message.
+    pub(crate) unasked: bool,
     /// The last info that a screen reader speaks, and the number of its node.
     /// It holds while the status line still is that text.
     announced: Option<(String, u64)>,
@@ -297,10 +298,11 @@ impl Alerts {
     /// Puts a problem in the status line. It is a message of its own, also
     /// with the words of the last one, so a player who asks again hears the
     /// answer again (WCAG 2.2, SC 4.1.3). Only what the app does in the
-    /// background may raise a problem that is still on screen without a word.
+    /// background, and a key that is held, may raise a problem that is still
+    /// on screen without a word.
     fn problem(&mut self, severity: Severity, status: String) {
-        let on_screen = self.background && self.severity == severity && self.status == status;
-        let kept = self.kept.iter().filter(|_| self.background);
+        let on_screen = self.unasked && self.severity == severity && self.status == status;
+        let kept = self.kept.iter().filter(|_| self.unasked);
         let kept = kept
             .filter(|kept| kept.severity == severity && kept.text == status)
             .map(|kept| kept.number)
@@ -468,7 +470,7 @@ impl Alerts {
         let next = Self {
             kept: std::mem::take(&mut self.kept),
             messages: self.messages,
-            background: self.background,
+            unasked: self.unasked,
             ..Self::default()
         };
         *self = next;

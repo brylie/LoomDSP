@@ -458,7 +458,8 @@ fn a_menu_closes_when_the_pane_shows_another_level() {
     }
 }
 
-/// Hover text on a meter of the pane has its name.
+/// The first line of hover text on a meter of the pane is its name, which no
+/// other line repeats.
 #[test]
 fn a_meters_hover_text_has_its_name() {
     let mut ui = open(true);
@@ -478,7 +479,8 @@ fn a_meters_hover_text_has_its_name() {
         };
         let panel = ui.app().session.pane.tile().filter(|view| view.id == tile);
         let view = &panel.expect("the pane's").panel.widgets[widget];
-        assert_eq!(view.hover.name.as_deref(), Some(item));
+        assert_eq!((view.label.as_str(), view.hover_title()), ("", item));
+        assert_eq!(view.hover.name, None);
     }
 }
 

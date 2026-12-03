@@ -90,6 +90,9 @@ pub(crate) struct Focus {
     /// The latest input that pressed something was a key, not the pointer:
     /// what [`Effects::focus_as_input`](crate::Effects::focus_as_input) reads.
     pub(crate) by_key: bool,
+    /// The latest input was a key the keyboard repeats while it is held:
+    /// what [`Context::repeated_key`](crate::Context::repeated_key) reads.
+    pub(crate) repeat: bool,
     /// The focus the app was last told of ([`App::focus_moved`](crate::App::focus_moved)).
     pub(crate) reported: Option<UiId>,
     /// How many times the focused element changed: a held Space clicks

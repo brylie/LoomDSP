@@ -532,3 +532,26 @@ fn a_message_heard_before_is_quiet() {
     let (on, off) = (Some(Live::Polite), Some(Live::Off));
     assert_eq!(field, [None, off, off, on, off, on, on, None, off]);
 }
+
+/// Of the messages that were heard, the newest are kept, and one still on
+/// screen however old it is: it stays quiet when its words come back. The
+/// count never goes past those.
+#[test]
+fn only_the_newest_messages_heard_are_kept() {
+    let mut tree = AccessTree::default();
+    tree.activate();
+    let mut ids = IdTable::new();
+    let last = 3 * HEARD as u64;
+    for number in 3..=last {
+        // Message 1 is on the line all the time.
+        let parts = status_parts(&mut ids, Role::Status, "one", (number, "words"), false);
+        *tree.ids.get_mut() = std::mem::take(&mut ids);
+        let _ = tree.send(parts, Instant::now());
+        ids = std::mem::take(tree.ids.get_mut());
+        assert!(tree.heard.len() <= HEARD + 1, "{} after {number}", tree.heard.len());
+        assert!(ids.len() <= 5, "the table keeps no node that is gone");
+    }
+    let mut kept: Vec<u64> = tree.heard.keys().copied().collect();
+    assert_eq!(kept.remove(0), 1, "on screen");
+    assert_eq!(kept, (last + 1 - HEARD as u64..=last).collect::<Vec<_>>());
+}

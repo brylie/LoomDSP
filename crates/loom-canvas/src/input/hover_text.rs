@@ -184,7 +184,8 @@ impl CanvasModel<'_> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
-    /// The label, hover text, value line, and anchor of a hover target.
+    /// The label, hover text, value line, and anchor of a hover target. A
+    /// widget that draws no label has its title in the label's place.
     /// Lights and meters have a value line: their current value, which the
     /// app writes as the widget's text (port-and-parameter-text.md, Display
     /// values). A control's value shows on the control itself, and its line
@@ -237,7 +238,7 @@ impl CanvasModel<'_> {
                     .is_some_and(|trace| trace.invalid)
                 {
                     return Some((
-                        &view.label,
+                        view.hover_title(),
                         &view.hover,
                         Some(crate::Trace::INVALID_LABEL.into()),
                         module.widget_bounds(widget)?,
@@ -247,7 +248,7 @@ impl CanvasModel<'_> {
                 // Reduced motion, The age label says why).
                 if self.reduced_motion && view.is_snapshot() {
                     return Some((
-                        &view.label,
+                        view.hover_title(),
                         &view.hover,
                         Some(crate::Trace::REDUCED_MOTION.into()),
                         module.widget_bounds(widget)?,
@@ -256,7 +257,7 @@ impl CanvasModel<'_> {
                 // A face the frame budget stepped down says so (rule 5).
                 if state.is_simplified(id, widget) {
                     return Some((
-                        &view.label,
+                        view.hover_title(),
                         &view.hover,
                         Some(crate::SIMPLIFIED_WHY.into()),
                         module.widget_bounds(widget)?,
@@ -270,7 +271,7 @@ impl CanvasModel<'_> {
                         None => (!view.is_control()).then_some(Cow::from(text)),
                     }
                 });
-                Some((&view.label, &view.hover, value, module.widget_bounds(widget)?))
+                Some((view.hover_title(), &view.hover, value, module.widget_bounds(widget)?))
             }
             HoverTarget::Handle(id, widget, handle) => {
                 let module = self.scene.module(id)?;

@@ -262,7 +262,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 );
                 let caption = |label| if framed { "" } else { label };
                 output.map_or((caption(w.bind()), HoverText::default()), |p| {
-                    (caption(p.label), HoverText::new(p.label, p.description, p.name))
+                    (
+                        caption(p.label),
+                        HoverText::new(p.label, p.description, p.name).titled(p.label),
+                    )
                 })
             } else {
                 let display = d.displays.iter().find(|v| v.name == w.bind());
@@ -1693,8 +1696,7 @@ pub fn build_with_clock(
                 hover: loom_canvas::HoverText {
                     description: format!("{}. {}", d.family.label(), d.description),
                     name: Some(d.id.to_string()),
-                    note: None,
-                    connection: None,
+                    ..HoverText::default()
                 },
                 position: positions.get(&id.0).map_or(Point::ORIGIN, |&(x, y)| Point::new(x, y)),
                 inputs,
@@ -1788,8 +1790,7 @@ pub fn build_with_clock(
                     hover: HoverText {
                         description: format!("Sub-patch. {name} is a patch inside this one. Double-click to open it."),
                         name: Some(loom_patch::SUBPATCH_KIND.to_string()),
-                        note: None,
-                        connection: None,
+                        ..HoverText::default()
                     },
                     icon: Some(SUB_PATCH_ICON),
                     position: place(id),
@@ -1848,8 +1849,7 @@ pub fn build_with_clock(
                             |d| format!("{}. {}", d.family.label(), d.description),
                         ),
                         name: Some(direction.kind().to_string()),
-                        note: None,
-                        connection: None,
+                        ..HoverText::default()
                     },
                     icon: Some(d.map_or(loom_core::Family::Interface, |d| d.family).icon()),
                     position: place(id),
@@ -1940,8 +1940,7 @@ pub fn build_with_clock(
                             None => format!("Slot for {}. {note}", state.role.name),
                         },
                         name: Some(state.role.kind()),
-                        note: None,
-                        connection: None,
+                        ..HoverText::default()
                     },
                     // A filled slot shows its part's family; an empty one
                     // has none to show.

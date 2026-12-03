@@ -2022,6 +2022,9 @@ impl<A: App> Runtime<A> {
         reported |= changed;
 
         // 2. Route the event.
+        if matches!(event, DriverEvent::Accessibility(_)) {
+            self.focus.repeat = false;
+        }
         match event {
             DriverEvent::Input { event, pointer } => {
                 self.note_modifiers(&event);
@@ -2432,7 +2435,15 @@ impl<A: App> Runtime<A> {
     /// slider's drag (section 5, rule 16).
     fn note_modifiers(&mut self, event: &Event) {
         // What the latest press came from, for a focus effect that follows
-        // it (`Effects::focus_as_input`).
+        // it (`Effects::focus_as_input`), and whether a held key repeats
+        // (`Context::repeated_key`).
+        match event {
+            Event::Key(KeyEvent::Pressed { repeat, .. }) => self.focus.repeat = *repeat,
+            Event::Key(KeyEvent::Released { .. }) | Event::Pointer(loom_ui_core::PointerEvent::Pressed(_)) => {
+                self.focus.repeat = false;
+            }
+            _ => {}
+        }
         match event {
             Event::Key(KeyEvent::Pressed { .. }) => self.focus.by_key = true,
             Event::Pointer(loom_ui_core::PointerEvent::Pressed(_)) => self.focus.by_key = false,
@@ -2672,6 +2683,7 @@ impl<A: App> Runtime<A> {
             ids: Some(&self.access.ids),
             focus_waits: self.focus.wanted.is_some(),
             by_key: self.focus.by_key,
+            repeat: self.focus.repeat,
         };
         let effects = self.app.update(message, &cx);
         let mut redraw = false;

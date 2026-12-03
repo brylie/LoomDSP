@@ -41,6 +41,9 @@ pub(crate) struct WindowNow {
     /// (`Context::focus_by_key`): a focus that reaches the canvas now came
     /// by the keys, so its tile shows the ring.
     pub(crate) by_key: bool,
+    /// The latest input was a held key's repeat (`Context::repeated_key`):
+    /// what comes of it is no new answer to the player.
+    pub(crate) repeat: bool,
     /// The system's motion setting, as the window's driver last read it
     /// (ui-layer.md, section 2, rule 12). `Unknown` with no window.
     pub(crate) motion: loom_ui::Motion,
@@ -66,6 +69,7 @@ impl App {
             stops: cx.focus_stops().to_vec(),
             window,
             by_key: cx.focus_by_key(),
+            repeat: cx.repeated_key(),
             motion,
         };
     }

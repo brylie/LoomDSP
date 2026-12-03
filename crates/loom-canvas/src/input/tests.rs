@@ -348,8 +348,7 @@ fn the_header_hovers_with_the_module_family() {
     m.hover = HoverText {
         description: "Sources. A test module.".into(),
         name: Some("test.module".into()),
-        note: None,
-        connection: None,
+        ..HoverText::default()
     };
     let tile = m.bounds();
     let scene = Scene::new(vec![m], Vec::new());
@@ -2899,6 +2898,31 @@ fn modulated_scene() -> (Scene, PanelValues) {
         },
     );
     (scene, values)
+}
+
+/// The first line of hover text is the label, or the title of a widget that
+/// draws no label, such as a meter with a peak readout.
+#[test]
+fn hover_text_starts_with_the_title_of_what_draws_no_label() {
+    let mut m = module(1, 0.0);
+    let meter = WidgetViewKind::Meter { zero: 0.0, clips: true };
+    m.panel = PanelView {
+        width: 3,
+        height: 6,
+        widgets: vec![widget(meter, 0)],
+        ..PanelView::default()
+    };
+    for (label, first) in [("", "Echo level"), ("Level", "Level")] {
+        m.panel.widgets[0].label = label.to_string();
+        m.panel.widgets[0].hover = HoverText::new("Out", "The signal.", "out").titled("Echo level");
+        let scene = Scene::new(vec![m.clone()], Vec::new());
+        let none = BTreeSet::new();
+        let canvas = CanvasModel::new(&scene, &none);
+        let (line, hover, ..) = canvas
+            .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
+            .unwrap();
+        assert_eq!((line, hover.name.as_deref()), (first, None));
+    }
 }
 
 /// #249: an output's hover text is placed above its badge as well as

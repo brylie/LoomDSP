@@ -81,9 +81,14 @@ impl TransportSignal {
 pub use loom_style::JackShape as PortShape;
 
 /// The extra text that shows when the pointer rests on a port or control
-/// (panels.md, Labels and hover text). Its first line is the label.
+/// (panels.md, Labels and hover text). Its first line is the label, or the
+/// title of what draws none.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct HoverText {
+    /// The first line of something that draws no label, such as a meter
+    /// with a peak readout in its caption's row. Empty for the rest, which
+    /// say their label there.
+    pub title: String,
     /// What it does, in one sentence.
     pub description: String,
     /// The stable name used in patch files, or `None` when it reads the
@@ -109,8 +114,15 @@ impl HoverText {
         Self {
             description: description.to_string(),
             name: (!name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
-            note: None,
-            connection: None,
+            ..Self::default()
+        }
+    }
+
+    /// The same, for something that draws no label.
+    pub fn titled(self, title: &str) -> Self {
+        Self {
+            title: title.to_string(),
+            ..self
         }
     }
 }
@@ -336,6 +348,16 @@ pub struct WidgetView {
 pub(crate) const SHAPE_ROWS: u8 = 5;
 
 impl WidgetView {
+    /// The first line of its hover text: its label, or its title while it
+    /// draws no label.
+    pub fn hover_title(&self) -> &str {
+        if self.label.is_empty() {
+            &self.hover.title
+        } else {
+            &self.label
+        }
+    }
+
     /// Width and height in grid units. Must match `Widget::size` in
     /// `loom-core`.
     pub fn size(&self) -> (u8, u8) {

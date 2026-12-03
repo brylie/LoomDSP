@@ -409,6 +409,8 @@ pub struct Context<'a, M> {
     pub(crate) focus_waits: bool,
     /// The latest input that pressed something was a key, not the pointer.
     pub(crate) by_key: bool,
+    /// The latest input was a held key's repeat.
+    pub(crate) repeat: bool,
 }
 
 impl<'a, M> Context<'a, M> {
@@ -427,6 +429,7 @@ impl<'a, M> Context<'a, M> {
             ids: None,
             focus_waits: false,
             by_key: false,
+            repeat: false,
         }
     }
 
@@ -437,6 +440,14 @@ impl<'a, M> Context<'a, M> {
     /// leaves this as it was. False outside a runtime.
     pub fn focus_by_key(&self) -> bool {
         self.by_key
+    }
+
+    /// True when the latest input was a key the keyboard repeats while it is
+    /// held: what comes of it, on this turn or a later one, the player asked
+    /// for once. Any other input ends it, a screen reader's action too, but
+    /// not a pointer that only moves. False outside a runtime.
+    pub fn repeated_key(&self) -> bool {
+        self.repeat
     }
 
     /// True while a focus effect waits for the next layout to give its

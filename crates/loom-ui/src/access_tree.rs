@@ -62,6 +62,10 @@ struct Saying {
     words: String,
 }
 
+/// How many of the newest messages that were heard are kept. An older one
+/// is kept while a node names it.
+const HEARD: usize = 256;
+
 /// What the runtime keeps for the tree between builds.
 #[derive(Debug, Default)]
 pub(crate) struct AccessTree {
@@ -79,7 +83,8 @@ pub(crate) struct AccessTree {
     /// What a status must not say again: it was covered since it said it,
     /// or its message was heard before (section 7, rule 33).
     said: BTreeMap<NodeId, Saying>,
-    /// The words each message was heard with.
+    /// The words each message was heard with: the newest [`HEARD`] and those
+    /// on screen.
     heard: BTreeMap<u64, String>,
     /// When a change of a live value was last sent.
     live_at: Option<Instant>,
@@ -221,6 +226,11 @@ impl AccessTree {
                 self.heard.insert(message, now.words.clone());
             }
             saying.insert(*id, now);
+        }
+        if let Some(oldest) = self.heard.keys().nth_back(HEARD - 1).copied() {
+            let on_screen: BTreeSet<u64> = messages.values().copied().collect();
+            self.heard
+                .retain(|message, _| *message >= oldest || on_screen.contains(message));
         }
         // A covered status whose new message is a label keeps the words it
         // was saying: `Sent` holds them until it shows (rule 24).

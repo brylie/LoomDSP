@@ -39,6 +39,7 @@ pub const GRIP_TEXT: &str = "Drag to resize.";
 
 /// The resize grip's hover text has no more lines than its one.
 pub(crate) static GRIP_HOVER: crate::scene::HoverText = crate::scene::HoverText {
+    title: String::new(),
     description: String::new(),
     name: None,
     note: None,

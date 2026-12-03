@@ -81,6 +81,39 @@ fn a_refusal_asked_for_twice_is_announced_twice() {
     }
 }
 
+/// A key held down repeats its command, and a refusal it repeats is heard
+/// once. A fresh press is heard again.
+#[test]
+fn a_held_key_is_refused_once() {
+    let (mut ui, mut listener) = listened();
+    let shortcut = Modifiers {
+        shift: true,
+        ..Modifiers::platform_shortcut()
+    };
+    let key = Key::Character('g');
+    for _ in 0..2 {
+        for repeat in [false, true, true] {
+            ui.step(&[crate::ui_test::key_press(key, shortcut, None, repeat)]);
+            let heard = listener.hears(&mut ui);
+            if repeat {
+                assert_eq!(heard, SILENCE);
+            } else {
+                assert_eq!(heard, ["Warning: Select one sub-patch to dissolve"]);
+            }
+        }
+        ui.step(&[crate::ui_test::key_released(key, shortcut)]);
+        let _ = listener.hears(&mut ui);
+    }
+    // A repeat that is refused with other words is heard.
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('c'),
+        Modifiers::platform_shortcut(),
+        None,
+        true,
+    )]);
+    assert_eq!(listener.hears(&mut ui), ["Warning: Nothing selected to copy"]);
+}
+
 /// A problem the engine or a device raises again is announced once while it
 /// is on screen: in the status line, as a warning or an error, and in its
 /// own field after another message. The same problem once it has gone is a
@@ -90,13 +123,13 @@ fn a_problem_found_again_in_the_background_is_announced_once() {
     let (mut ui, mut listener) = listened();
     let raise = |ui: &mut Ui, error: bool| {
         let alerts = &mut ui.app_mut().alerts;
-        alerts.background = true;
+        alerts.unasked = true;
         if error {
             alerts.error(Cause::AudioOutput, "The output is lost");
         } else {
             alerts.warn("MIDI stopped");
         }
-        alerts.background = false;
+        alerts.unasked = false;
     };
     raise(&mut ui, false);
     assert_eq!(listener.hears(&mut ui), ["Warning: MIDI stopped"]);
@@ -137,7 +170,7 @@ fn only_what_no_player_asked_for_is_background() {
     }
     let mut ui = Ui::open("subtractive.ron");
     ui.send(Message::Tick);
-    assert!(!ui.app().alerts.background, "the mark goes with the message");
+    assert!(!ui.app().alerts.unasked, "the mark goes with the message");
 }
 
 /// A kept error that happens again is heard again, though its field still

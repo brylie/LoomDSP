@@ -95,7 +95,7 @@ fn surface_widget(
     };
     // The peak hold readout of a meter on an output takes its caption's row,
     // and a scope's frame fills the widget, as on the inner tile. Hover text
-    // then has the name.
+    // then has the name first.
     let captioned = !matches!(
         kind,
         WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
@@ -106,8 +106,9 @@ fn surface_widget(
         x: 0,
         y: 0,
         hover: HoverText {
+            title: if captioned { String::new() } else { exposed.name.clone() },
             description,
-            name: (!captioned).then(|| exposed.name.clone()),
+            name: None,
             note,
             connection: None,
         },
