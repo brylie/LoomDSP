@@ -46,3 +46,23 @@ fn drive_cables_the_module() {
     let outputs = module["outputs"].as_array().expect("outputs");
     assert!(outputs.iter().any(|o| o["carrying"] == true), "{module}");
 }
+
+/// A sheet's path must fit: a PNG file for one module, a folder for all.
+#[test]
+fn a_sheet_refuses_a_path_of_the_wrong_kind() {
+    let folder = env!("CARGO_TARGET_TMPDIR");
+    let file = std::path::Path::new(folder).join("not-a-folder.txt");
+    std::fs::write(&file, "text").expect("a file");
+    let file = file.to_str().expect("a path");
+    for (id, path, says) in [
+        ("loom.filter.svf", folder, "is a folder"),
+        ("all", file, "is a file"),
+        ("loom.filter.svff", "unused.png", "loom.filter.svf"),
+    ] {
+        let result = run(&["--module", id, "--module-sheet", path]);
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert_eq!(result.status.code(), Some(1), "{id}: {stderr}");
+        assert!(stderr.contains(says), "{id}: {stderr}");
+    }
+    assert_eq!(std::fs::read_to_string(file).expect("the file"), "text");
+}

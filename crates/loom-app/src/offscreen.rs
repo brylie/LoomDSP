@@ -8,7 +8,7 @@
 use crate::App;
 use crate::drawing::{FrameTarget, WindowPainter};
 use loom_canvas::{CanvasDrawing, CanvasRenderer};
-use loom_ui::paint::Typesetter;
+use loom_ui::paint::{PaintList, PaintRenderer, Typesetter};
 use loom_ui_core::{Color, Point, Size};
 use std::cell::RefCell;
 
@@ -93,14 +93,49 @@ impl Offscreen {
             physical: size,
         };
         self.canvas.prepare(&self.device, &self.queue, &drawing.frame, target);
+        self.picture(&texture, &view, extent, background, |pass| self.canvas.draw(pass))
+    }
+
+    /// Draws a paint list, such as a label, filling an image `size` physical
+    /// pixels at `scale`, on `background`. Gives its RGBA pixels.
+    pub(crate) fn list(
+        &mut self,
+        size: (u32, u32),
+        scale: f32,
+        background: Color,
+        list: &PaintList,
+    ) -> Option<Vec<u8>> {
+        let (texture, extent) = self.texture(size);
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let target = loom_ui::paint::Target {
+            size: Size::new(size.0 as f32 / scale, size.1 as f32 / scale),
+            scale,
+            origin: Point::ORIGIN,
+            physical: size,
+        };
+        let mut renderer = PaintRenderer::new(&self.device, FORMAT);
+        let _ = renderer.prepare(&self.device, &self.queue, list, target);
+        self.picture(&texture, &view, extent, background, |pass| renderer.draw(pass))
+    }
+
+    /// Clears `view` to `background`, runs `draw` on it, and reads its
+    /// texture back.
+    fn picture(
+        &self,
+        texture: &wgpu::Texture,
+        view: &wgpu::TextureView,
+        extent: wgpu::Extent3d,
+        background: Color,
+        draw: impl FnOnce(&mut wgpu::RenderPass<'_>),
+    ) -> Option<Vec<u8>> {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-            label: Some("loom-app canvas"),
+            label: Some("loom-app picture"),
         });
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("loom-app canvas"),
+                label: Some("loom-app picture"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -117,10 +152,10 @@ impl Offscreen {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            self.canvas.draw(&mut pass);
+            draw(&mut pass);
         }
         self.queue.submit([encoder.finish()]);
-        read_back(&self.device, &self.queue, &texture, extent)
+        read_back(&self.device, &self.queue, texture, extent)
     }
 
     /// A texture to draw into and read back, `size` physical pixels.

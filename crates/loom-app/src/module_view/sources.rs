@@ -12,9 +12,9 @@ use loom_patch::{Patch, PatchCable, PatchModule};
 /// in grid units, so the opening view does not show them.
 pub(crate) const FAR: f32 = 5_000.0;
 /// The room from one source or Scope to the next, in grid units.
-const APART: f32 = 600.0;
+pub(crate) const APART: f32 = 600.0;
 /// The first source's number, after the module and the Transport.
-const FIRST: u32 = 3;
+pub(crate) const FIRST: u32 = 3;
 /// The Clock rates the gate inputs take in turn: each rises many times in a
 /// short run, and no two always rise together.
 const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];

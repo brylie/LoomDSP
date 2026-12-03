@@ -249,6 +249,9 @@ pub struct Still {
     /// Module ID and widget index of the control with keyboard focus. It
     /// draws as after a Tab press: with the focus ring and its value.
     pub focus: Option<(u32, usize)>,
+    /// With the focus on a face of several handles, the handle the keyboard
+    /// is on, as after Enter.
+    pub handle: Option<usize>,
     /// Where the pointer is, in world coordinates. What is under it draws
     /// as hovered: the port ring, the cables and modulation lines in focus,
     /// and, during a wiring drag, the loose cable end and the drop

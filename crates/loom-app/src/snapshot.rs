@@ -25,6 +25,27 @@ const METER_WINDOW: usize = 4_800;
 /// 48 kHz, the history a trace looks back in for a trigger.
 const SCOPE_WINDOW: usize = 48_000;
 
+/// A run of the idle engine in progress ([`App::start_run`]): what the
+/// meters and the traces have taken so far.
+pub(crate) struct EngineRun {
+    /// How many frames are left.
+    left: usize,
+    /// What was watched when the run started.
+    watch: crate::monitor::WatchList,
+    /// The scopes' traces.
+    scopes: std::collections::HashMap<loom_core::ProbeId, crate::live::ScopeTrace>,
+    /// The level histories.
+    histories: std::collections::HashMap<loom_core::ProbeId, crate::history::LevelHistory>,
+    /// The spectra.
+    spectra: std::collections::HashMap<loom_core::ProbeId, crate::spectrum::SpectrumAnalyser>,
+    /// The XY scopes' traces.
+    xy: std::collections::HashMap<loom_core::ProbeId, crate::xy::XyTrace>,
+    /// The peaks of the whole run.
+    peaks: crate::clip::Peaks,
+    /// The meter readings of the last slice's last 100 ms.
+    readings: Vec<loom_core::MeterReading>,
+}
+
 /// Everything the snapshot holds.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct UiSnapshot {
@@ -527,73 +548,127 @@ impl App {
     /// chunks away. The meters show the end of the run, and the scopes and
     /// XY scopes its last second.
     pub(crate) fn run_engine(&mut self, frames: usize) {
+        let mut run = self.start_run(frames);
+        self.run_slice(&mut run, frames);
+        self.finish_run(run);
+    }
+
+    /// Starts a run of `frames` frames: [`App::run_slice`] then plays it,
+    /// whole or in slices, and [`App::finish_run`] shows where it ended.
+    pub(crate) fn start_run(&mut self, frames: usize) -> EngineRun {
         self.session.visible_displays = self.session.controller.graph().nodes().map(|(id, _)| id.0).collect();
         // Meters and scopes need their probes before the engine runs.
         self.sync_probes();
-        let window = frames.min(SCOPE_WINDOW);
         let watch = self.session.engine.monitor.watched();
         let rate = self.session.engine.monitor.sample_rate();
-        let block = self.session.controller.config().max_block;
-        let mut peaks = crate::clip::Peaks::default();
-        let mut remaining = frames - window;
-        while remaining > 0 {
-            let n = remaining.min(block);
-            self.process(n);
-            let (meters, _) = self.session.engine.monitor.take_telemetry();
-            let _ = self.session.engine.monitor.take_pairs();
-            peaks.note(&watch.peak_resets, &meters);
-            remaining -= n;
+        EngineRun {
+            left: frames,
+            scopes: watch
+                .scopes
+                .keys()
+                .map(|&probe| (probe, crate::live::ScopeTrace::new(rate)))
+                .collect(),
+            histories: watch
+                .histories
+                .iter()
+                .map(|(&probe, want)| (probe, crate::history::LevelHistory::new(want.settings, rate)))
+                .collect(),
+            spectra: watch
+                .spectra
+                .keys()
+                .map(|&probe| (probe, crate::spectrum::SpectrumAnalyser::new(rate)))
+                .collect(),
+            xy: watch
+                .xy
+                .keys()
+                .map(|&probe| (probe, crate::xy::XyTrace::new(rate)))
+                .collect(),
+            peaks: crate::clip::Peaks::default(),
+            readings: Vec::new(),
+            watch,
         }
-        let mut scopes: std::collections::HashMap<loom_core::ProbeId, crate::live::ScopeTrace> = watch
-            .scopes
-            .keys()
-            .map(|&probe| (probe, crate::live::ScopeTrace::new(rate)))
-            .collect();
-        let mut histories: std::collections::HashMap<loom_core::ProbeId, crate::history::LevelHistory> = watch
-            .histories
-            .iter()
-            .map(|(&probe, want)| (probe, crate::history::LevelHistory::new(want.settings, rate)))
-            .collect();
-        let mut spectra: std::collections::HashMap<loom_core::ProbeId, crate::spectrum::SpectrumAnalyser> = watch
-            .spectra
-            .keys()
-            .map(|&probe| (probe, crate::spectrum::SpectrumAnalyser::new(rate)))
-            .collect();
-        let mut xy: std::collections::HashMap<loom_core::ProbeId, crate::xy::XyTrace> = watch
-            .xy
-            .keys()
-            .map(|&probe| (probe, crate::xy::XyTrace::new(rate)))
-            .collect();
-        let mut readings = Vec::new();
-        let mut remaining = window;
+    }
+
+    /// Plays `frames` more frames of the run, or what is left of it. The
+    /// traces take the last second of the whole run, however it is sliced,
+    /// and the meters the last 100 ms of the slice.
+    pub(crate) fn run_slice(&mut self, run: &mut EngineRun, frames: usize) {
+        let block = self.session.controller.config().max_block;
+        let mut remaining = frames.min(run.left);
+        run.readings.clear();
         while remaining > 0 {
-            let n = remaining.min(block);
+            // The traces start at the last second, so a block ends there.
+            let before = run.left.saturating_sub(SCOPE_WINDOW);
+            let n = remaining.min(block).min(if before > 0 { before } else { run.left });
             self.process(n);
             let (meters, chunks) = self.session.engine.monitor.take_telemetry();
-            for chunk in self.session.engine.monitor.take_pairs() {
-                if let Some(trace) = xy.get_mut(&chunk.probe) {
-                    trace.push(&chunk);
+            let pairs = self.session.engine.monitor.take_pairs();
+            run.peaks.note(&run.watch.peak_resets, &meters);
+            if before == 0 {
+                for chunk in pairs {
+                    if let Some(trace) = run.xy.get_mut(&chunk.probe) {
+                        trace.push(&chunk);
+                    }
                 }
-            }
-            peaks.note(&watch.peak_resets, &meters);
-            for reading in &meters {
-                if let Some(history) = histories.get_mut(&reading.probe) {
-                    history.push(reading);
+                for reading in &meters {
+                    if let Some(history) = run.histories.get_mut(&reading.probe) {
+                        history.push(reading);
+                    }
+                }
+                for chunk in &chunks {
+                    if let Some(scope) = run.scopes.get_mut(&chunk.probe) {
+                        scope.push(chunk);
+                    }
+                    if let Some(spectrum) = run.spectra.get_mut(&chunk.probe) {
+                        spectrum.push(chunk);
+                    }
                 }
             }
             if remaining <= METER_WINDOW {
-                readings.extend(meters);
-            }
-            for chunk in &chunks {
-                if let Some(scope) = scopes.get_mut(&chunk.probe) {
-                    scope.push(chunk);
-                }
-                if let Some(spectrum) = spectra.get_mut(&chunk.probe) {
-                    spectrum.push(chunk);
-                }
+                run.readings.extend(meters);
             }
             remaining -= n;
+            run.left -= n;
         }
+    }
+
+    /// Shows the levels, the live values, and the lights where the run
+    /// stands.
+    pub(crate) fn show_run(&mut self, run: &EngineRun) {
+        self.show_levels(run);
+        self.show_live();
+    }
+
+    /// The meters' levels, where the run stands.
+    fn show_levels(&mut self, run: &EngineRun) {
+        // One update, so the levels do not fall with the time the run took.
+        let mut levels = Levels::default();
+        levels.update(&run.readings, std::time::Instant::now());
+        self.apply(crate::Message::Meters(levels.all().collect()));
+    }
+
+    /// The live values and the lights, as the engine left them.
+    fn show_live(&mut self) {
+        self.apply(crate::Message::LiveFrame);
+        if let Some(watch) = self.watched_lights() {
+            self.apply(crate::Message::Lights(watch.read()));
+        }
+    }
+
+    /// Shows where the run ended: the levels, the traces, the activity, the
+    /// live values, and the lights.
+    pub(crate) fn finish_run(&mut self, run: EngineRun) {
+        self.show_levels(&run);
+        let EngineRun {
+            watch,
+            scopes,
+            histories,
+            spectra,
+            xy,
+            peaks,
+            readings,
+            ..
+        } = run;
         let traces = scopes
             .into_iter()
             .map(|(probe, mut scope)| {
@@ -602,10 +677,6 @@ impl App {
                 (probe, scope.canvas_trace(watch.full_traces))
             })
             .collect();
-        // One update, so the levels do not fall with the time the run took.
-        let mut levels = Levels::default();
-        levels.update(&readings, std::time::Instant::now());
-        self.apply(crate::Message::Meters(levels.all().collect()));
         // An output carries a signal if it peaked above -80 dB at the end
         // of the run.
         let activity = watch
@@ -650,10 +721,7 @@ impl App {
             peaks: peaks.news(),
             activity,
         }));
-        self.apply(crate::Message::LiveFrame);
-        if let Some(watch) = self.watched_lights() {
-            self.apply(crate::Message::Lights(watch.read()));
-        }
+        self.show_live();
     }
 
     /// The stats bar's audio numbers. `App::stats_bar` draws them and the

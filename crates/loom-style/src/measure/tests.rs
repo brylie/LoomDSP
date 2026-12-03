@@ -49,3 +49,17 @@ fn the_simulations_lose_the_axis_each_viewer_lacks() {
         "alpha kept"
     );
 }
+
+/// A picture's pixels are each seen as their colour is, with their alpha
+/// kept, and normal vision changes none.
+#[test]
+fn a_picture_is_seen_pixel_by_pixel() {
+    let pixels = [0xD0, 0x50, 0x30, 0xFF, 0x80, 0x80, 0x80, 0x40];
+    assert_eq!(Vision::Normal.simulate_rgba(&pixels), pixels);
+    let seen = Vision::Protanopia.simulate_rgba(&pixels);
+    let colour = Vision::Protanopia.simulate(Color::rgb8(0xD0, 0x50, 0x30));
+    let bytes = [colour.r, colour.g, colour.b].map(|part| (part * 255.0).round() as u8);
+    assert_eq!(seen[..3], bytes);
+    assert_eq!((seen[3], seen[7]), (0xFF, 0x40));
+    assert_eq!(seen.len(), pixels.len());
+}

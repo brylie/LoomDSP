@@ -127,6 +127,21 @@ impl Vision {
         Color::rgba(row(m[0]), row(m[1]), row(m[2]), colour.a)
     }
 
+    /// A picture as this viewer sees it: RGBA bytes, four to a pixel.
+    pub fn simulate_rgba(self, pixels: &[u8]) -> Vec<u8> {
+        let part = |byte: u8| f32::from(byte) / f32::from(u8::MAX);
+        let byte = |part: f32| (part.clamp(0.0, 1.0) * f32::from(u8::MAX)).round() as u8;
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                let c = self.simulate(Color::rgba(part(p[0]), part(p[1]), part(p[2]), part(p[3])));
+                [byte(c.r), byte(c.g), byte(c.b), p[3]]
+            })
+            .collect()
+    }
+
     /// The ΔE between two colours as this viewer sees them.
     pub fn delta_e(self, a: Color, b: Color) -> f32 {
         delta_e(self.simulate(a), self.simulate(b))

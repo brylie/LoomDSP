@@ -19,6 +19,9 @@ impl CanvasModel<'_> {
             pinned: still.pinned,
             ..CanvasInput::default()
         };
+        state
+            .focus
+            .set_face_handle(still.handle.map(|handle| focus::FaceFocus { handle, grab: false }));
         if let Some(world) = still.pointer {
             state.cursor = Some(world);
             state.hover = Some(self.hit(&state, world));

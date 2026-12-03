@@ -65,6 +65,7 @@ mod matrix;
 mod menus;
 mod modes;
 mod modulation;
+mod module_sheet;
 mod module_view;
 mod monitor;
 mod motion;
@@ -193,6 +194,9 @@ struct Args {
     /// One module alone, for developers: --module, --drive.
     #[command(flatten)]
     module_view: module_view::Options,
+    /// A picture of a module's states: --module-sheet.
+    #[command(flatten)]
+    module_sheet: module_sheet::Options,
     /// Print what the UI shows (tiles, inspector, status bar, undo steps,
     /// window title) as JSON and exit, without a window, audio, or MIDI.
     #[arg(long, conflicts_with = "screenshot", groups = ["inspect", "focusable_output"])]
@@ -271,7 +275,10 @@ impl Args {
 /// Runs the program with the command line it was started with.
 pub fn run() -> Result<(), loom_ui::shell::Error> {
     let mut args = Args::parse();
-    if let Err(e) = args.module_view.check(args.test_modules) {
+    if let Err(e) = args
+        .module_view
+        .check(args.test_modules, args.module_sheet.module_sheet.is_some())
+    {
         eprintln!("loom-app: {e}");
         std::process::exit(1);
     }
@@ -285,6 +292,13 @@ pub fn run() -> Result<(), loom_ui::shell::Error> {
                 eprintln!("loom-app: {e}");
                 std::process::exit(1);
             }
+        }
+        return Ok(());
+    }
+    if let Some(path) = &args.module_sheet.module_sheet {
+        if let Err(e) = module_sheet::run(&args, path) {
+            eprintln!("loom-app: {e}");
+            std::process::exit(1);
         }
         return Ok(());
     }

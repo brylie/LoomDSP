@@ -25,7 +25,7 @@ use std::str::FromStr;
 pub const NO_GPU: &str = "no GPU adapter for offscreen drawing";
 
 /// The error when the GPU drew a frame but it could not be read back.
-const NO_READ_BACK: &str = "the GPU could not read the frame back";
+pub(crate) const NO_READ_BACK: &str = "the GPU could not read the frame back";
 
 /// An image's size in physical pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,13 +41,13 @@ pub(crate) struct Physical {
 pub struct Options {
     /// Draw one frame of the canvas to this PNG file and exit, without a
     /// window, audio, or MIDI.
-    #[arg(long, value_name = "PNG", groups = ["image", "focusable_output", "camera"])]
+    #[arg(long, value_name = "PNG", groups = ["image", "scaled", "focusable_output", "camera"])]
     pub screenshot: Option<std::path::PathBuf>,
     /// Draw one frame of the whole window to this PNG file and exit,
     /// without a window, audio, or MIDI. With --select, the inspector shows
     /// the selected modules. The canvas options below apply to the canvas
     /// inside it.
-    #[arg(long, value_name = "PNG", groups = ["image", "inspect", "focusable_output", "camera"])]
+    #[arg(long, value_name = "PNG", groups = ["image", "scaled", "inspect", "focusable_output", "camera"])]
     pub screenshot_window: Option<std::path::PathBuf>,
     /// Image size in logical pixels, as WIDTHxHEIGHT. The default is
     /// 1280x800 for the canvas and the app's window size, 1440x900, for the
@@ -55,8 +55,15 @@ pub struct Options {
     #[arg(long, value_name = "WxH", requires = "image")]
     pub size: Option<ImageSize>,
     /// Physical pixels per logical pixel. 2 draws like a high-density
-    /// screen, with sharper text.
-    #[arg(long, value_name = "FACTOR", default_value_t = 1.0, value_parser = positive, requires = "image")]
+    /// screen, with sharper text. 1 without it, and 2 for --module-sheet.
+    #[arg(
+        long,
+        value_name = "FACTOR",
+        default_value_t = 1.0,
+        default_value_if("module_sheet", clap::builder::ArgPredicate::IsPresent, "2"),
+        value_parser = positive,
+        requires = "scaled"
+    )]
     pub scale: f32,
     /// Zoom, in screen pixels per world unit. Without it, the whole patch
     /// fits in the image. With --measure, the zoom the run opens at, the
@@ -126,7 +133,7 @@ impl Default for Options {
 }
 
 /// The canvas image size without --size.
-const CANVAS: Size = Size::new(1280.0, 800.0);
+pub(crate) const CANVAS: Size = Size::new(1280.0, 800.0);
 
 /// Largest image side in pixels, logical or physical. Larger images are
 /// slow to draw and may not fit in GPU memory.
@@ -303,6 +310,7 @@ fn shown(
     let still = Still {
         camera: camera(&scene, size, args.module_view.opening(&scene), options.zoom, centre),
         focus,
+        handle: None,
         pointer,
         pinned,
         drag: match (wire, depth) {

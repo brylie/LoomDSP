@@ -12,6 +12,8 @@ use loom_patch::{ModulePath, Patch, PatchModule};
 
 pub(crate) mod sources;
 
+/// The ID that means every module, for `--module-sheet`.
+pub(crate) const ALL: &str = "all";
 /// The module's number in the patch, so a command has a fixed address.
 pub(crate) const MODULE: u32 = 1;
 /// The Transport's number in the patch.
@@ -39,8 +41,16 @@ pub struct Options {
 }
 
 impl Options {
-    /// Says why `--module` cannot open, if it cannot.
-    pub fn check(&self, test_modules: bool) -> Result<(), String> {
+    /// Says why `--module` cannot open, if it cannot. Only a `sheet` run
+    /// takes every module.
+    pub fn check(&self, test_modules: bool, sheet: bool) -> Result<(), String> {
+        if self.module.as_deref() == Some(ALL) {
+            return if sheet {
+                Ok(())
+            } else {
+                Err(format!("--module {ALL} needs --module-sheet and a folder"))
+            };
+        }
         self.descriptor(test_modules).map(|_| ())
     }
 
@@ -142,9 +152,13 @@ impl App {
         if !args.module_view.drive {
             return;
         }
-        let Ok(Some(descriptor)) = args.module_view.descriptor(args.test_modules) else {
-            return;
-        };
+        if let Ok(Some(descriptor)) = args.module_view.descriptor(args.test_modules) {
+            self.play_midi_to(descriptor);
+        }
+    }
+
+    /// Sends a module the MIDI message it reads, if it reads MIDI.
+    pub(crate) fn play_midi_to(&self, descriptor: &ModuleDescriptor) {
         if let (Some(event), Some(midi)) = (sources::midi(descriptor), &self.rig.midi.input) {
             loom_host_desktop::send_midi(midi, event);
         }
