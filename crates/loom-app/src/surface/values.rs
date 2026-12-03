@@ -1,0 +1,114 @@
+//! What the controls on a surface show now.
+
+use super::*;
+
+/// Fills the values of every surface control from the inner parameter it
+/// moves: position and text in the exposed range, the modulation mark of
+/// the inner parameter's assignments (only `dragged` while its arc is
+/// dragged), and the live value while an assignment is on, as
+/// `scene::update_panel_values` does for module controls.
+pub fn surface_values(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    reaches: &BTreeMap<(ModuleId, usize), Vec<Reach>>,
+    dragged: Option<&((ModuleId, usize), Reach)>,
+    shown: &crate::scene::ShownValues,
+    holds: &crate::clip::ClipHolds,
+) {
+    let graph = controller.graph();
+    for instance in instances(hierarchy) {
+        for (WidgetIndex(index), item) in surface_widgets(hierarchy, instance) {
+            let slot = hierarchy.slot_of_part(instance);
+            if let Some(display) = surface_display(graph, hierarchy, instance, WidgetIndex(index), item) {
+                let value = crate::scene::display_value(&display, shown, holds);
+                for tile in slot.into_iter().chain([instance]) {
+                    values.set_live(tile.0, index, value.clone());
+                }
+                continue;
+            }
+            let Some(target) = item_target(graph, hierarchy, instance, item) else {
+                // Bound to an empty slot: drawn dimmed (sub-patches.md,
+                // Empty slots).
+                let nothing = WidgetValue {
+                    dimmed: hierarchy.exposed_empty_slot(instance, item).is_some(),
+                    ..WidgetValue::default()
+                };
+                values.set(instance.0, index, nothing.clone());
+                if let Some(slot) = slot {
+                    values.set(slot.0, index, nothing);
+                }
+                continue;
+            };
+            let Some(node) = graph.node(target.module) else {
+                continue;
+            };
+            let value = node.params[target.index];
+            let key = (target.module, target.index);
+            let all = reaches.get(&key).map_or(&[][..], Vec::as_slice);
+            let assigned = match dragged {
+                Some((dragged_key, reach)) if *dragged_key == key => std::slice::from_ref(reach),
+                _ => all,
+            };
+            let live = (target.kind.has_range() && all.iter().any(|r| r.enabled))
+                .then(|| controller.modulated(target.module, target.index))
+                .flatten();
+            let widget_value = WidgetValue {
+                position: crate::scene::control_position(target.kind, &target.spec, value),
+                text: crate::param::format(&target.spec, value),
+                modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
+                live,
+                ..WidgetValue::default()
+            };
+            // A sub-patch part's surface is drawn on its slot's tile too.
+            if let Some(slot) = slot {
+                values.set(slot.0, index, widget_value.clone());
+            }
+            values.set(instance.0, index, widget_value);
+        }
+    }
+}
+
+/// Updates the live dots of the surface controls that stand for the
+/// parameter `target`, at every level above it, as `scene::update_live_values`
+/// does for module controls.
+pub fn surface_live_values(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    target: (ModuleId, &str),
+    live: Option<f32>,
+    scope: &crate::scene::LiveScope<'_>,
+) {
+    let mut at = (target.0, target.1.to_string());
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
+        if !scope.takes(instance, hierarchy) {
+            at = (instance, name);
+            continue;
+        }
+        for WidgetIndex(index) in widgets_of(hierarchy, instance, &name) {
+            let Some(value) = values.get(instance.0, index).filter(|value| value.live != live) else {
+                continue;
+            };
+            // The live dot moves while audio plays: a live value.
+            let next = WidgetValue { live, ..value.clone() };
+            if let Some(slot) = hierarchy.slot_of_part(instance) {
+                values.set_live(slot.0, index, next.clone());
+            }
+            values.set_live(instance.0, index, next);
+        }
+        at = (instance, name);
+    }
+}
+
+/// True when a surface control that stands for the parameter `target`, at
+/// any level above it, is on a tile in `scope`, so its live dot moves.
+pub fn surface_in_scope(hierarchy: &Hierarchy, target: (ModuleId, &str), scope: &crate::scene::LiveScope<'_>) -> bool {
+    let mut at = (target.0, target.1.to_string());
+    while let Some((instance, name)) = hierarchy.exposure_of(at.0, &ItemRef::param(&at.1)) {
+        if scope.takes(instance, hierarchy) {
+            return true;
+        }
+        at = (instance, name);
+    }
+    false
+}
