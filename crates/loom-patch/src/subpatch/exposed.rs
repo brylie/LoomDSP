@@ -150,8 +150,8 @@ mod plain {
 impl TryFrom<RawExposed> for Exposed {
     type Error = String;
 
-    /// Refuses an entry with no key or with two, and a range on a display,
-    /// naming the item.
+    /// Refuses an entry with no key or with two, and a range on a
+    /// display or an output, naming the item.
     fn try_from(raw: RawExposed) -> Result<Self, Self::Error> {
         let mut keys = [
             raw.param.map(ItemRef::param),
@@ -174,7 +174,7 @@ impl TryFrom<RawExposed> for Exposed {
         }
         if raw.range.is_some() && item.kind != ItemKind::Param {
             return Err(format!(
-                "exposed item `{}` is a display, and only a parameter has a range",
+                "exposed item `{}` is not a parameter, and only a parameter has a range",
                 raw.name
             ));
         }

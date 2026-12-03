@@ -57,11 +57,11 @@ fn a_bad_entry_is_refused_by_name() {
         ),
         (
             r#"(name: "Level", module: 3, display: "level", range: Some((0.0, 1.0)))"#,
-            "exposed item `Level` is a display, and only a parameter has a range",
+            "exposed item `Level` is not a parameter, and only a parameter has a range",
         ),
         (
             r#"(name: "Level", module: 3, output: "out", range: Some((0.0, 1.0)))"#,
-            "exposed item `Level` is a display, and only a parameter has a range",
+            "exposed item `Level` is not a parameter, and only a parameter has a range",
         ),
     ];
     for (text, words) in cases {
