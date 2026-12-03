@@ -422,10 +422,11 @@ impl RingSteps {
             shown: now_inputs.clone(),
             ..Held::default()
         });
-        // The ring's own phase: its input's, or the one ring's.
+        // The ring's own phase: its input's, or the one ring's. A reversed
+        // phase wraps upward, so a wrap is a jump either way.
         let phase = now_inputs.input.map(|(v, _)| wrap(v)).or(now_inputs.output.map(wrap));
         if let (Some(last), Some(phase)) = (held.last, phase)
-            && phase < last - 0.5
+            && (phase - last).abs() > 0.5
         {
             if let Some(wrapped) = held.wrapped {
                 held.cycle = Some(now - wrapped);

@@ -625,19 +625,30 @@ fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
 #[test]
 fn with_reduced_motion_a_ring_after_phase_mirror_steps_every_250_ms() {
     let mut ui = reduced_rings(vec![14]);
-    assert_steps_apart(&mut ui, 14, 220..=280);
+    assert_steps_apart(&mut ui, 14, 0, 220..=280);
+}
+
+/// With motion reduced, a ring after Phase Reverse finds its cycle too, though
+/// its phase falls and wraps upward. On a Clock at 1/4 the cycle is one beat, so
+/// it steps every 250 ms and does not stand still (module-faces.md, Reduced
+/// motion).
+#[test]
+fn with_reduced_motion_a_reversed_ring_finds_its_cycle() {
+    let mut ui = reduced_rings(vec![15]);
+    // Two wraps tell it the cycle's length.
+    assert_steps_apart(&mut ui, 15, 1_200, 220..=280);
 }
 
 /// Plays and checks that the hand of module `ring` moves once per beat.
 fn assert_a_step_per_beat(ui: &mut crate::ui_test::Ui, ring: u32) {
-    assert_steps_apart(ui, ring, 460..=540);
+    assert_steps_apart(ui, ring, 0, 460..=540);
 }
 
 /// Plays at 120 BPM, where a beat takes 500 ms, and checks that the hand of
-/// module `ring` moves each time `gap` ms after it last moved. It reads every
-/// 33 ms of audio for 3 s, each with a second refresh 16 ms later that brings
-/// no reading.
-fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, gap: std::ops::RangeInclusive<u64>) {
+/// module `ring` moves each time `gap` ms after it last moved, once `from` ms
+/// have passed. It reads every 33 ms of audio for 3 s, each with a second
+/// refresh 16 ms later that brings no reading.
+fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, from: u64, gap: std::ops::RangeInclusive<u64>) {
     let start = std::time::Instant::now();
     let mut gate = crate::motion::Gate::default();
     let mut shown = None;
@@ -657,6 +668,7 @@ fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, gap: std::ops::Ran
             }
         }
     }
+    changes.retain(|&ms| ms >= from);
     let gaps: Vec<u64> = changes.windows(2).skip(1).map(|pair| pair[1] - pair[0]).collect();
     assert!(gaps.len() >= 3, "{changes:?}");
     for step in gaps {
