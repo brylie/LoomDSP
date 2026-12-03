@@ -119,6 +119,7 @@ impl App {
                 } else if self.alerts.canvas_hint == Some(CanvasHint::Control) {
                     self.alerts.canvas_hint = None;
                 }
+                self.hint_at_the_pane();
             }
             CanvasEvent::GestureStart => {
                 // An arrow key still held in another view has a step of its

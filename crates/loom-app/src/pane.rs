@@ -7,6 +7,7 @@
 //! session ([`Pane`]); whether it is open is the app's, so a new patch opens
 //! with the pane as it was.
 
+use crate::alerts::CanvasHint;
 use crate::canvas::{CANVAS, View};
 use crate::snapshot::PaneShown;
 use crate::{App, Message, style};
@@ -234,6 +235,8 @@ impl App {
         self.view_event(View::Pane, CanvasEvent::FocusChanged(None));
         self.a11y.view_gone(View::Pane);
         self.pane_open = false;
+        // An index into a panel that may be another one when it opens again.
+        self.session.pane.last = None;
         self.session.seen.pane = None;
         self.refresh_pane();
         self.darken_new_triggers();
@@ -337,6 +340,28 @@ impl App {
         let window = self.window_now.size.width.max(style::WINDOW_MIN.width);
         let beside = window - style::RIGHT_COLUMN_WIDTH - 2.0 * style::RULE - style::CANVAS_MIN;
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
+    }
+
+    /// Says in the status line that the arrow keys scroll the panel, when
+    /// the keys reach the pane itself and there is more panel than fits, and
+    /// takes that back when they leave (panels.md, The Panel pane,
+    /// Scrolling).
+    pub(crate) fn hint_at_the_pane(&mut self) {
+        let bare = self.pane_open && self.view_has_focus(View::Pane) && self.a11y.focus_in(View::Pane).is_none();
+        if bare && self.pane_scrolls() {
+            self.alerts.canvas_hint = Some(CanvasHint::Panel);
+        } else if self.alerts.canvas_hint == Some(CanvasHint::Panel) {
+            self.alerts.canvas_hint = None;
+        }
+    }
+
+    /// True while the panel is larger than the part of the pane it shows in.
+    fn pane_scrolls(&self) -> bool {
+        let (Some(area), Some(pane)) = (self.session.pane.scene.panel_area(), self.window_now.pane) else {
+            return false;
+        };
+        let (zoom, gutter) = (pane.camera.zoom, style::scroll_gutter());
+        area.width * zoom > pane.bounds.width - gutter || area.height * zoom > pane.bounds.height - gutter
     }
 
     /// Adds the pane's panel, while it is open, for its slot in the window's

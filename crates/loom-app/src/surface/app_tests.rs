@@ -252,8 +252,9 @@ fn a_reset_clears_one_meter_and_leaves_the_other() {
 }
 
 /// A meter on the front panel has a clip light of its own, as a surface's
-/// has: Reset clip on its module leaves it lit, and a double-click on it
-/// clears it and leaves the module's lit.
+/// has: Reset clip on its module leaves it lit. A click clears its light, a
+/// double-click resets both its light and its peak, and neither touches the
+/// module's. No key does either yet.
 #[test]
 fn a_front_panel_meter_keeps_its_own_clip_light() {
     let mut app = app_of(
@@ -281,6 +282,21 @@ fn a_front_panel_meter_keeps_its_own_clip_light() {
         widget: meters[1].1,
     }));
     assert!(lit(&app, meters[0]) && !lit(&app, meters[1]));
+    clip(&mut app, meters[1]);
+    assert!(lit(&app, meters[1]));
+    let hold = |app: &App| {
+        app.session
+            .values
+            .get(front, meters[1].1)
+            .map(|value| value.hold.clone())
+    };
+    let held = hold(&app);
+    let _ = app.send(Message::Pane(CanvasEvent::ResetMeter {
+        module: front,
+        widget: meters[1].1,
+    }));
+    assert!(lit(&app, meters[0]) && !lit(&app, meters[1]));
+    assert_ne!(hold(&app), held, "the peak goes too");
 }
 
 /// A lit clip light on a surface follows its meter when the widgets move:

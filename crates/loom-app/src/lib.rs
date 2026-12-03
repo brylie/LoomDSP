@@ -2263,6 +2263,7 @@ impl App {
                     self.session.outline.leave_canvas(control);
                 }
                 self.focus_moved(focus);
+                self.hint_at_the_pane();
                 // Focus leaving a field commits its draft (a value, the
                 // MIDI range, a tag, the authors), and `FocusMoved` keeps
                 // the patch as far as `keeps_patch` knows: autosave looks

@@ -486,6 +486,54 @@ fn the_keys_never_move_to_a_meter() {
     assert_eq!(app.session.pane.last, None);
 }
 
+/// Closing the pane forgets the control it last had the keys on: the panel
+/// may be another one when it opens again, and Ctrl+Tab lands on its first
+/// control.
+#[test]
+fn a_closed_pane_forgets_its_last_control() {
+    let mut ui = open();
+    ui.send(Message::EnterPane { back: false });
+    let _ = ui.redraw();
+    tap(&mut ui, Key::Tab, Modifiers::NONE);
+    assert_eq!(focused(&mut ui), "Resonance");
+    ui.send(Message::TogglePane);
+    let _ = ui.redraw();
+    ui.app_mut().unexpose(FRONT_PANEL.0, 0);
+    ui.send(Message::TogglePane);
+    ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    ui.app_mut().focus_pane_region();
+    let (view, control) = (View::Pane, (FRONT_PANEL.0, 0));
+    assert_eq!(ui.app().a11y.focus_in(view), Some(control), "not the one after it");
+    let names = &ui.app().session.pane.names;
+    assert_eq!(names[0].as_deref(), Some("Resonance"));
+}
+
+/// With the keys on the pane itself, the status line says that the arrow
+/// keys scroll the panel, only where they do, and the hint goes with the
+/// keys.
+#[test]
+fn the_status_line_says_that_arrows_scroll_the_panel() {
+    const HINT: &str = "Arrows scroll the panel, Escape leaves";
+    for larger in [true, false] {
+        let mut ui = open();
+        if larger {
+            // The panel is 69 pixels high at 100%, in a pane of about 120.
+            ui.zoom_canvas(2.0);
+            ui.resize(style::WINDOW_MIN.width, 220.0);
+        }
+        ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
+        ui.send(Message::EnterPane { back: false });
+        let _ = ui.redraw();
+        assert_ne!(ui.app().alerts.status(), HINT, "a control has the keys");
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        assert_eq!(ui.runtime().focused(), Some(&controls_id()));
+        assert_eq!(ui.app().alerts.status() == HINT, larger);
+        tap(&mut ui, Key::Escape, Modifiers::NONE);
+        assert_ne!(ui.app().alerts.status(), HINT, "the canvas has the keys");
+    }
+}
+
 /// On a panel larger than the pane, with no control focused, the arrow keys
 /// scroll it, farther with Shift, and bring a meter past the edge into view.
 /// On a focused control they turn it, and the panel stays.
