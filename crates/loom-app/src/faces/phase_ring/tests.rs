@@ -198,9 +198,9 @@ fn clock_to_phase_reads_whether_it_runs() {
 
 /// The transport drives Transport's and Clock's rings, an unpatched phase
 /// input, and one cabled from Clock or Transport, directly or through
-/// Phase Mirror, Reset, Reverse, Scale, Shift, and Warp; not Phase's own ring, a ring
-/// cabled from another output, nor Euclidean Rhythm in Clock mode
-/// (module-faces.md, Reduced motion).
+/// Phase Reset, Reverse, Scale, and Shift; not Phase's own ring, a ring
+/// after Phase Mirror or Phase Warp, a ring cabled from another output, nor
+/// Euclidean Rhythm in Clock mode (module-faces.md, Reduced motion).
 #[test]
 fn which_rings_the_transport_drives() {
     let mut c = controller();
@@ -217,17 +217,20 @@ fn which_rings_the_transport_drives() {
     c.connect_named(shift, "phase", scale, "phase").unwrap();
     let warp = add(&mut c, "loom.phase.warp", &[]);
     let mirror = add(&mut c, "loom.phase.mirror", &[]);
-    let after = add(&mut c, "loom.phase.reset", &[]);
+    let after_warp = add(&mut c, "loom.phase.reset", &[]);
+    let after_mirror = add(&mut c, "loom.phase.reset", &[]);
     c.connect_named(clock, "phase", warp, "phase").unwrap();
-    c.connect_named(warp, "phase", mirror, "phase").unwrap();
-    c.connect_named(mirror, "phase", after, "phase").unwrap();
+    c.connect_named(warp, "phase", after_warp, "phase").unwrap();
+    c.connect_named(clock, "phase", mirror, "phase").unwrap();
+    c.connect_named(mirror, "phase", after_mirror, "phase").unwrap();
     c.connect_named(lfo, "out", reverse, "phase").unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
     assert!(driven(&c, t) && driven(&c, clock), "Transport and Clock");
     assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
     assert!(driven(&c, shift) && driven(&c, scale), "Clock, through Shift");
-    assert!(driven(&c, mirror), "Clock, through Warp");
-    assert!(driven(&c, after), "Clock, through Warp and Mirror");
+    assert!(driven(&c, mirror), "Mirror's own ring, on Clock");
+    assert!(!driven(&c, after_warp), "a ring after Phase Warp");
+    assert!(!driven(&c, after_mirror), "a ring after Phase Mirror");
     assert!(!driven(&c, phase), "Phase's own ring");
     assert!(!driven(&c, reverse), "a ring cabled from an LFO");
     assert!(!driven(&c, euclid), "Euclidean Rhythm in Clock mode");
@@ -590,20 +593,24 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
     assert_a_step_per_beat(&mut ui, 1);
 }
 
-/// With motion reduced, Phase Mirror's hand steps once per beat too, driven by
-/// the bar phase through Phase Shift, although its output never wraps
-/// (module-faces.md, Reduced motion; #576).
-#[test]
-fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
+/// Opens the ring patch with motion reduced and only `rings` on screen.
+fn reduced_rings(rings: Vec<u32>) -> crate::ui_test::Ui {
     let mut ui = crate::ui_test::Ui::open("../dev/phase-rings.ron");
     ui.app_mut().preferences(crate::settings::Message::ReducedMotion(
         crate::preferences::ReducedMotion::On,
     ));
     let _ = ui
         .app_mut()
-        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(vec![
-            12,
-        ])));
+        .send(crate::Message::Canvas(loom_canvas::CanvasEvent::VisibleDisplays(rings)));
+    ui
+}
+
+/// With motion reduced, Phase Mirror's hand steps once per beat too, driven by
+/// the bar phase through Phase Shift, although its output never wraps
+/// (module-faces.md, Reduced motion; #576).
+#[test]
+fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
+    let mut ui = reduced_rings(vec![12]);
     assert!(
         transport_probe(&ui, loom_core::ProbeTarget::BeatPhase).is_some(),
         "the transport drives it"
@@ -611,10 +618,26 @@ fn with_reduced_motion_phase_mirrors_hand_steps_per_beat() {
     assert_a_step_per_beat(&mut ui, 12);
 }
 
-/// Plays at 120 BPM, where a beat takes 500 ms, and checks that the hand of
-/// module `ring` moves once per beat. It reads every 33 ms of audio for 3 s,
-/// each with a second refresh 16 ms later that brings no reading.
+/// With motion reduced, a ring after Phase Mirror steps every 250 ms. Clock
+/// at 1/4 has a cycle of one beat, so one step per beat would show the ring
+/// standing still, and the mirrored phase has no wrap that would tell the
+/// ring how short its cycle is (module-faces.md, Reduced motion; #576).
+#[test]
+fn with_reduced_motion_a_ring_after_phase_mirror_steps_every_250_ms() {
+    let mut ui = reduced_rings(vec![14]);
+    assert_steps_apart(&mut ui, 14, 220..=280);
+}
+
+/// Plays and checks that the hand of module `ring` moves once per beat.
 fn assert_a_step_per_beat(ui: &mut crate::ui_test::Ui, ring: u32) {
+    assert_steps_apart(ui, ring, 460..=540);
+}
+
+/// Plays at 120 BPM, where a beat takes 500 ms, and checks that the hand of
+/// module `ring` moves each time `gap` ms after it last moved. It reads every
+/// 33 ms of audio for 3 s, each with a second refresh 16 ms later that brings
+/// no reading.
+fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, gap: std::ops::RangeInclusive<u64>) {
     let start = std::time::Instant::now();
     let mut gate = crate::motion::Gate::default();
     let mut shown = None;
@@ -636,7 +659,7 @@ fn assert_a_step_per_beat(ui: &mut crate::ui_test::Ui, ring: u32) {
     }
     let gaps: Vec<u64> = changes.windows(2).skip(1).map(|pair| pair[1] - pair[0]).collect();
     assert!(gaps.len() >= 3, "{changes:?}");
-    for gap in gaps {
-        assert!((460..=540).contains(&gap), "a beat apart: {changes:?}");
+    for step in gaps {
+        assert!(gap.contains(&step), "{gap:?} ms apart: {changes:?}");
     }
 }
