@@ -915,3 +915,24 @@ fn make_slot_names_the_displays_it_takes_off_the_front_panel() {
         "Envelope slot made. Glow was taken off the front panel: displays inside a slot can't be exposed yet."
     );
 }
+
+/// Unexpose on one of two rows of one output leaves the other.
+#[test]
+fn unexpose_takes_one_of_two_names_of_an_output() {
+    let two = KIT.replace(
+        "Exposed(name: \"Attack\"",
+        "Exposed(name: \"Meter B\", module: 3, output: \"out\"),\n Exposed(name: \"Attack\"",
+    );
+    for (gone, left) in [("Meter", "Meter B"), ("Meter B", "Meter")] {
+        let mut app = app_of(&two);
+        let kit = ModuleId(at(&app, &[1]));
+        let item = app.session.hierarchy.exposed_index(kit, gone).unwrap();
+        let _ = app.send(Message::Inspector(crate::inspector::Message::Unexpose {
+            module: kit.0,
+            index: item.0,
+        }));
+        let has = |name: &str| app.session.hierarchy.exposed_index(kit, name).is_some();
+        assert!(!has(gone) && has(left), "{gone}");
+        assert_eq!(app.alerts.status(), format!("{gone} is no longer exposed"));
+    }
+}

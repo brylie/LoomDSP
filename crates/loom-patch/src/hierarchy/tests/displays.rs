@@ -391,3 +391,58 @@ fn a_file_is_refused_a_value_or_a_link_on_a_display() {
         good.load_with_ids(&mut controller, &mut FlatIds::new()).unwrap();
     }
 }
+
+/// A file can expose one item under two names. Taking one name off a surface
+/// keeps the other, its spread, its stored value, and what exposes it again
+/// on the surface above.
+#[test]
+fn unexposing_one_name_keeps_the_other() {
+    let file = r#"Patch(
+        version: 1,
+        subpatches: {
+            "in": SubPatch(
+                metadata: Metadata(name: "Inner"),
+                mode: Stack,
+                copies: 2,
+                modules: [
+                    PatchModule(id: 1, kind: "loom.display.meter@1"),
+                    PatchModule(id: 2, kind: "loom.filter.svf@1"),
+                ],
+                exposed: [
+                    Exposed(name: "Meter A", module: 1, output: "out"),
+                    Exposed(name: "Meter B", module: 1, output: "out"),
+                    Exposed(name: "Cut A", module: 2, param: "cutoff"),
+                    Exposed(name: "Cut B", module: 2, param: "cutoff"),
+                ],
+                spread: {"Cut A": 0.2, "Cut B": 0.4},
+            ),
+            "out": SubPatch(
+                metadata: Metadata(name: "Outer"),
+                modules: [PatchModule(id: 4, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+                exposed: [
+                    Exposed(name: "Top A", module: 4, output: "Meter A"),
+                    Exposed(name: "Top B", module: 4, output: "Meter B"),
+                    Exposed(name: "Top cut B", module: 4, param: "Cut B"),
+                ],
+            ),
+        },
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out"))],
+    )"#;
+    let (mut controller, mut hierarchy) = load_text(file);
+    let inner = voice().child(4);
+    let stored = hierarchy.definition_at(&inner).unwrap().defaults.len();
+    for name in ["Meter A", "Cut A"] {
+        assert!(hierarchy.unexpose_name(&inner, name));
+        assert!(!hierarchy.unexpose_name(&inner, name));
+    }
+    assert_eq!(hierarchy.definition_at(&inner).unwrap().defaults.len(), stored);
+    hierarchy.sync(&mut controller).unwrap();
+    let patch = saved(&hierarchy, &controller);
+    let names = |key: &str| -> Vec<String> { items(&patch, key).into_iter().map(|(name, ..)| name).collect() };
+    assert_eq!(names("in"), ["Meter B", "Cut B"]);
+    assert_eq!(names("out"), ["Top B", "Top cut B"]);
+    let spread: Vec<_> = patch.subpatches["in"].spread.keys().cloned().collect();
+    assert_eq!(spread, ["Cut B"]);
+    assert!(hierarchy.unexpose_name(&inner, "Cut B"));
+    assert_eq!(hierarchy.definition_at(&inner).unwrap().defaults.len(), 0);
+}

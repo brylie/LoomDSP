@@ -606,7 +606,7 @@ impl App {
         self.session.step_name = Some(format!("unexpose {label}"));
         self.edit(|app| {
             if !app.change_hierarchy("unexpose", |h, _| {
-                h.unexpose(&inside, exposed.module, &exposed.item);
+                h.unexpose_name(&inside, &exposed.name);
                 Ok(())
             }) {
                 return;
