@@ -26,21 +26,24 @@ pub(super) fn dashes(points: &[Point], [on, off]: [f32; 2]) -> Vec<(Point, Point
             let t = along / length;
             Point::new(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)
         };
-        let mut along = 0.0;
+        let (mut along, mut still) = (0.0, false);
         while along < length {
             let end = (along + left).min(length);
-            if drawing {
+            let moves = end > along;
+            if drawing && moves {
                 pieces.push((at(along), if end < length { at(end) } else { to }));
             }
             if along + left > length {
-                left -= length - along;
+                left = (left - (length - along)).max(0.0);
             } else {
                 drawing = !drawing;
                 left = if drawing { on } else { off };
             }
-            // A dash too short for the line's numbers to tell apart would
-            // never move on.
-            along = if end > along { end } else { length };
+            // A dash or a space too short for the line's numbers to tell
+            // apart moves nothing, so the other one follows at once. Two in
+            // a row would go on for ever.
+            along = if still && !moves { length } else { end.max(along) };
+            still = !moves;
         }
     }
     pieces

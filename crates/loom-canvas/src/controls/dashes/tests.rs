@@ -67,6 +67,18 @@ fn a_short_line_is_whole_and_a_point_is_nothing() {
     assert!(dashes(&[p(1.0, 1.0), p(1.0, 1.0)], DASH).is_empty());
 }
 
+/// A space too short to move along the line is passed over, and a dash too
+/// short is drawn as nothing. Neither loses the rest of the line.
+#[test]
+fn a_length_too_short_to_move_does_not_lose_the_rest() {
+    let line = [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)];
+    let drawn = |dash| -> f32 { dashes(&line, dash).iter().map(length).sum() };
+    assert!((drawn([4.0, 1e-9]) - 20.0).abs() < 1e-3, "{}", drawn([4.0, 1e-9]));
+    assert!(drawn([1e-9, 3.0]) < 1e-3);
+    let spans = |dash| dashes(&[p(100.0, 0.0), p(110.0, 0.0)], dash).len();
+    assert_eq!(spans([4.0, 1e-9]), 3, "4, 4, and 2");
+}
+
 /// Lengths that cannot be dashes leave the line whole, and always end.
 #[test]
 fn lengths_that_are_no_dash_leave_the_line_whole() {
