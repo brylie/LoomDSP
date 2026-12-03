@@ -493,8 +493,12 @@ const BEAT: usize = 100;
 
 /// The frames on which `test.sequence` has events with `notes`, and the events,
 /// as hexadecimal digits: `1` to `7` for the start of a note, and `9` to `f` for
-/// its end. The output is the same at each block size.
+/// its end, so a clip has 7 notes at most. The output is the same at each block
+/// size.
 fn events(notes: SlotData, beats: usize) -> Vec<(usize, String)> {
+    if let SlotData::Notes(clip) = &notes {
+        assert!(clip.notes().len() <= 7, "an eighth note has the digit of another event");
+    }
     let render = Harness::new(&test_modules::SEQUENCE)
         .frames(beats * BEAT + 1)
         .input("beat", Signal::from_fn(|frame| frame as f32 / BEAT as f32))
