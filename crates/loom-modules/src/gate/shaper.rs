@@ -136,19 +136,19 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     panel: Panel::new(
-        12,
-        9,
+        14,
+        7,
         &[
-            Widget::segmented(0, 0, 12, "length_mode"),
-            Widget::segmented(0, 2, 9, "delay_mode"),
-            Widget::light(9, 2, "gate"),
-            Widget::segmented(0, 4, 9, "retrigger"),
+            Widget::select(1, 0, "length_mode"),
+            Widget::light(8, 0, "gate"),
+            Widget::select(1, 2, "delay_mode"),
+            Widget::select(7, 2, "retrigger"),
             // At most one knob of each pair shows, by its mode (ADR-0030), so
             // the tile can call both of the pair by the same short name.
-            Widget::knob(0, 6, "length"),
-            Widget::knob(3, 6, "length_note").captioned("Length"),
-            Widget::knob(6, 6, "delay"),
-            Widget::knob(9, 6, "delay_note").captioned("Delay"),
+            Widget::knob(1, 4, "length"),
+            Widget::knob(4, 4, "length_note").captioned("Length"),
+            Widget::knob(7, 4, "delay"),
+            Widget::knob(10, 4, "delay_note").captioned("Delay"),
         ],
     ),
     displays: &[DisplaySpec {

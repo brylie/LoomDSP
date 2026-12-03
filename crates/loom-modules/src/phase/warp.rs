@@ -94,7 +94,7 @@ pub static WARP: ModuleDescriptor = ModuleDescriptor {
         10,
         &[
             Widget::shape(0, 0, 12, "phase", "Curve", |params, x, _| warp_preview(params, x)),
-            Widget::segmented(0, 5, 12, "shape"),
+            Widget::select(3, 5, "shape"),
             Widget::knob(0, 7, "amount"),
             Widget::readout(4, 7, 3, "quarter"),
             Widget::readout(8, 7, 3, "three_quarters"),

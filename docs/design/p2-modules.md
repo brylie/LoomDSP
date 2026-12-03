@@ -111,7 +111,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
 | Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
-| Panel | Segmented controls for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A light for the shaped gate. The names "Length mode" and "Delay mode" are the navigator's pick (2026-12-03), because "Length" and "Delay" are the names of the knobs |
+| Panel | Select lists for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A light for the shaped gate. The names "Length mode" and "Delay mode" are the navigator's pick (2026-12-03), because "Length" and "Delay" are the names of the knobs |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
 - **Seconds and Notes:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
@@ -187,7 +187,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Input | `phase` (phase, default **bar phase**) |
 | Output | `phase` |
 | Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
-| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a segmented control for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
+| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
 
 - **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
 - **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.

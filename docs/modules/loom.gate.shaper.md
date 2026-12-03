@@ -40,12 +40,12 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 ## Panel
 
-12 by 9 grid units.
+14 by 7 grid units.
 
-- Segmented control: **Length mode** (`length_mode`)
-- Segmented control: **Delay mode** (`delay_mode`)
+- Select: **Length mode** (`length_mode`)
 - Light: **Gate** (`gate`): Lit while the shaped gate is high.
-- Segmented control: **Retrigger** (`retrigger`)
+- Select: **Delay mode** (`delay_mode`)
+- Select: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
 - Knob: **Note length** (`length_note`)
 - Knob: **Delay** (`delay`)

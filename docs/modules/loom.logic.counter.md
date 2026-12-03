@@ -34,12 +34,12 @@ Moves one step on each trigger and starts again after the last. The phase gives 
 
 ## Panel
 
-11 by 4 grid units.
+9 by 4 grid units.
 
 - Number: **Steps** (`steps`)
 - Readout: **Step** (`step`): The step it is on, counted from 1.
+- Select: **First trigger** (`first`)
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
-- Segmented control: **First trigger** (`first`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

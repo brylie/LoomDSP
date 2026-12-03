@@ -35,7 +35,7 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 12 by 10 grid units.
 
 - Shape preview: **Curve** (`phase`) (read-only)
-- Segmented control: **Shape** (`shape`)
+- Select: **Shape** (`shape`)
 - Knob: **Amount** (`amount`)
 - Readout: **At 0.25** (`quarter`): The output where the input is a quarter through its cycle.
 - Readout: **At 0.75** (`three_quarters`): The output where the input is three quarters through its cycle.

@@ -40,7 +40,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4; `first` ("First trigger"), Moves (default) or Stays |
-| Panel | Number `steps`, readout of the step, wrap light, segmented `first` |
+| Panel | Number `steps`, readout of the step, select list `first`, wrap light |
 
 - **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger.** On Moves, the first trigger after the start or a reset moves to the second step. On Stays, it plays the first step, and the one after it moves. *Why a choice:* a trigger at the end of a loop means "this one is done", and a trigger on a beat means "play one now". The first wants Moves, the second Stays.
