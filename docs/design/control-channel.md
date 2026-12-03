@@ -366,7 +366,7 @@ LOOM_DEVICE="MOTU" LOOM_RATE=96000 LOOM_BUFFER=64 \
 - [ ] With `--control` and `--measure-idle` and no commands, an idle patch counts no extra frames.
 - [ ] `tests/no_alloc.rs` still passes.
 - [ ] On Unix, the socket has mode 0600 right after the bind, whatever the umask (test).
-- [ ] `open` of a patch with large audio replies `opened: false` with the question, edits are refused, and `open-anyway` replies once the patch is open. `cancel` leaves the old patch. Both still wait after 89 s, and end at 90 s (fake clock; test).
+- [ ] `open` of a patch with large audio replies `opened: false` with the question, edits are refused, and `open-anyway` replies once the patch is open. `cancel` leaves the old patch. The wait is a value that a test makes small. With it, both end at their own limit, and other commands keep 60 s (test).
 - [ ] AGENTS.md lists the command, and an example session.
 - [ ] The snapshot's badge, port, widget, and cable places match the scene the canvas draws and hits (`the_snapshot_places_what_the_canvas_draws`).
 
