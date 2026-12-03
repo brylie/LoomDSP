@@ -11,7 +11,7 @@ use super::*;
 pub struct WidgetIndex(pub usize);
 
 /// Every widget on the surface of the sub-patch tile `instance`, with the
-/// item each shows ([`SurfaceMap`](loom_patch::SurfaceMap)).
+/// item each shows ([`SurfaceMap`](loom_patch::hierarchy::SurfaceMap)).
 pub fn surface_widgets(
     hierarchy: &Hierarchy,
     instance: ModuleId,

@@ -91,7 +91,7 @@ impl DesignedPanel {
     /// place.
     ///
     /// A file can hold any number of everything, and a sync settles again,
-    /// so the work is bounded: a [`Board`] finds places, and labels and
+    /// so the work is bounded: a `Board` finds places, and labels and
     /// frames past [`MOST_MARKS`] go.
     pub fn settle(&mut self, items: &[PanelItem]) -> Vec<PanelRepair> {
         self.settle_counted(items).0

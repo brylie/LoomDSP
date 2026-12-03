@@ -2,9 +2,9 @@
 //! (`docs/design/panels.md`, Exposed controls in a sub-patch, The same
 //! widget on both sides; `docs/design/panel-widgets.md`, The baseline set).
 //!
-//! The rule is one function, [`facts`], asked of two things that hold a
+//! The rule is one function, `facts`, asked of two things that hold a
 //! sub-patch in different forms: a file, and the live patch. Each says only
-//! what lies behind an item ([`ItemKinds`]), so the two cannot come to
+//! what lies behind an item (`ItemKinds`), so the two cannot come to
 //! different answers.
 
 use super::{DesignedPanel, PanelKind};
