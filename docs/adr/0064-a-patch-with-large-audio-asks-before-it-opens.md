@@ -44,7 +44,6 @@ Options 3, 3, and 2.
 - **The yes is for what the look found.** A file whose size or header is not the same when it is loaded stays silent, and a reader stops at the stated count.
 - **It asks each time.** No answer is stored.
 - **Adding asks too,** at the same points, once in the time a patch is open. What is added and does not fit, also at this device's rate, is refused.
-- **One count** serves opening, adding, and the open patch, so what the app saves, it opens.
 - **Where nobody can ask,** such as `loom render`, such a patch is refused, unless the person who starts it passes `--large-audio`.
 
 *Why no stored answer:* an answer in the patch could be forged, and one on the machine would go on to say yes after the file changed.
@@ -56,6 +55,5 @@ Options 3, 3, and 2.
 - **A player's own large set asks each time it opens.** The old patch plays until the answer.
 - **"Large" depends on the device,** as converted audio counts. At 192 kHz a patch asks from about 29 MB of 16-bit stereo.
 - **One way to open a patch is left:** the code that swaps a patch in takes a value that only the look makes. A new way in cannot forget the question.
-- **Copies that share memory count in full,** as each has its own file once the patch is saved. A player with many copies of one sound is asked, or refused, earlier than memory alone would need.
 - **Audio too large for a patch has no place in it.** The File streamer (MT-SAMPLE-08) plays such audio from disk.
 - **Opening a patch with audio takes a little longer,** by the time to read the headers.

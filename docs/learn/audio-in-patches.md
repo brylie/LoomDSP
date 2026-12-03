@@ -99,7 +99,7 @@ Silence takes almost no room in FLAC. The file says "4,096 samples, all 0" in a 
 
 Audio at a low rate grows too. One second at 8 kHz is 8,000 samples, and on a device at 192 kHz it becomes 192,000.
 
-So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app does this for each file before it opens a patch, and asks when the sum is large.
+So the size of a file says little. What says it all is at the file's start: how many samples, how many channels, and at what rate. Three multiplications give the memory, and no sample has to be decoded. The app is to do this for each file before it opens a patch, and to ask when the sum is large ([module data](../design/module-data.md#before-a-patch-opens) says what is built).
 
 Could a file lie there? If it states too little, the reader stops at what it states. If it states too much, the app only asks too early. And when the file is changed between the question and the load, what it states is no longer what the player said yes to, so it stays silent.
 

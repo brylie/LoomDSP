@@ -153,6 +153,7 @@ A failed save keeps the unsaved mark. A save writes to a temporary file in the s
 - [ ] Given a clean patch, when a knob turns, then the title shows the mark; when saved, it clears.
 - [ ] Given a saved patch, when an edit is made and undone, then the mark clears.
 - [ ] Given unsaved changes, when New, Open, or window close is chosen, then the question appears; Cancel keeps everything.
+- [ ] Given unsaved changes, when a patch is opened, then the question comes after the file is chosen and names both patches. When the file does not open, no question comes.
 - [ ] Given a file that does not parse, when opened, then the message appears and the current patch is unchanged.
 - [ ] Given a read-only target, when saved, then the message appears and the mark stays.
 - [ ] After Open, undo is disabled, and the lights and meters show the new patch (manual check).
