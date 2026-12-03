@@ -390,7 +390,7 @@ impl Window {
             if record.parent.is_some() {
                 continue;
             }
-            let tops = self.panel_nodes(key, ids, scale, &mut out.nodes, &mut out.live, &mut out.relayed);
+            let tops = self.panel_nodes(key, ids, scale, &mut out.nodes, &mut out.live, &mut out.messages);
             out.roots.push((key.clone(), record.layer, tops));
         }
         // Only a node that was made: a tree whose focus names no node is
@@ -410,8 +410,8 @@ impl Window {
     }
 
     /// Adds the nodes of the panel keyed `key`, and of the panels in its
-    /// slots, to `nodes`, those that show a live value to `live` too and those
-    /// that may relay a status's words to `relayed`, and gives the ones no
+    /// slots, to `nodes`, those that show a live value to `live` too and the
+    /// message each status says to `messages`, and gives the ones no
     /// other of its nodes holds.
     fn panel_nodes(
         &self,
@@ -420,7 +420,7 @@ impl Window {
         scale: f32,
         nodes: &mut Vec<(NodeId, Node)>,
         live: &mut std::collections::BTreeSet<NodeId>,
-        relayed: &mut std::collections::BTreeSet<NodeId>,
+        messages: &mut std::collections::BTreeMap<NodeId, u64>,
     ) -> Vec<NodeId> {
         let record = &self.records[key];
         let elements = record.layout.records();
@@ -528,8 +528,8 @@ impl Window {
                 if access.is_live() {
                     live.insert(node_id);
                 }
-                if access.is_relay() {
-                    relayed.insert(node_id);
+                if let Some(message) = access.said_message() {
+                    messages.insert(node_id, message);
                 }
                 add(node_id, &mut made);
                 node_of[index] = Some(made.len());
@@ -656,7 +656,7 @@ impl Window {
             }
             if let Some(child) = &element.slot {
                 if self.records.get(child).is_some_and(|held| held.held_by(key, slot)) {
-                    for id in self.panel_nodes(child, ids, scale, &mut later, live, relayed) {
+                    for id in self.panel_nodes(child, ids, scale, &mut later, live, messages) {
                         add(id, &mut made);
                     }
                 }

@@ -80,6 +80,9 @@ pub struct KeptError {
     pub text: String,
     /// Whether the bar offers a × for it.
     pub dismissible: bool,
+    /// The number of the message it is.
+    #[serde(skip)]
+    pub number: u64,
 }
 
 /// The text the bar shows for a message: its severity in words as well as in
@@ -187,8 +190,16 @@ pub struct Alerts {
     /// which keys its status node, so each press is a new node a screen
     /// reader speaks (module-faces.md, Reading a face's whole state).
     reading: Option<(Instant, u64)>,
-    /// How many readings were posted, for the next one's number.
-    readings: u64,
+    /// The number of the last message that is spoken: a reading, spoken
+    /// info, a warning, or an error. No two messages have one number in a
+    /// run.
+    messages: u64,
+    /// The number of the status line's warning or error.
+    problem: u64,
+    /// True while the app does what no player asked for: a check on a clock,
+    /// or news from the engine or a device. A problem it raises again while
+    /// it is still on screen is the same message.
+    pub(crate) background: bool,
     /// The last info that a screen reader speaks, and the number of its node.
     /// It holds while the status line still is that text.
     announced: Option<(String, u64)>,
@@ -224,8 +235,7 @@ impl Alerts {
         self.canvas_hint = None;
         self.status = line.into();
         self.severity = Severity::Reading;
-        self.readings += 1;
-        self.reading = Some((now, self.readings));
+        self.reading = Some((now, self.next_message()));
     }
 
     /// The number of the reading the status line shows, if it shows one.
@@ -236,8 +246,11 @@ impl Alerts {
     }
 
     /// The number of the status node for what the status line says, when that
-    /// is a reading or info that is spoken.
+    /// is spoken: a reading, spoken info, or a problem.
     pub fn spoken(&self) -> Option<u64> {
+        if self.severity >= Severity::Warning {
+            return Some(self.problem);
+        }
         let announced = self.announced.as_ref();
         let announced = announced.filter(|(text, _)| self.severity == Severity::Normal && text == self.status());
         self.reading().or(announced.map(|&(_, number)| number))
@@ -272,8 +285,34 @@ impl Alerts {
     /// player waits for (WCAG 2.2, SC 4.1.3).
     pub fn announce(&mut self, status: impl Into<String>) {
         self.say(status);
-        self.readings += 1;
-        self.announced = Some((self.status.clone(), self.readings));
+        self.announced = Some((self.status.clone(), self.next_message()));
+    }
+
+    /// The number of the next message that is spoken.
+    fn next_message(&mut self) -> u64 {
+        self.messages += 1;
+        self.messages
+    }
+
+    /// Puts a problem in the status line. It is a message of its own, also
+    /// with the words of the last one, so a player who asks again hears the
+    /// answer again (WCAG 2.2, SC 4.1.3). Only what the app does in the
+    /// background may raise a problem that is still on screen without a word.
+    fn problem(&mut self, severity: Severity, status: String) {
+        let on_screen = self.background && self.severity == severity && self.status == status;
+        let kept = self.kept.iter().filter(|_| self.background);
+        let kept = kept
+            .filter(|kept| kept.severity == severity && kept.text == status)
+            .map(|kept| kept.number)
+            .next();
+        self.problem = match kept {
+            Some(number) => number,
+            None if on_screen => self.problem,
+            None => self.next_message(),
+        };
+        self.canvas_hint = None;
+        self.status = status;
+        self.severity = severity;
     }
 
     /// What the status line says, when more can follow it: not a problem that
@@ -323,43 +362,40 @@ impl Alerts {
     /// Replaces the status line with a warning: a refused gesture, or a
     /// problem that fixed itself. It is not kept.
     pub fn warn(&mut self, status: impl Into<String>) {
-        self.canvas_hint = None;
-        self.status = status.into();
-        self.severity = Severity::Warning;
+        self.problem(Severity::Warning, status.into());
     }
 
     /// Replaces the status line with an error, and keeps it on screen until
     /// its cause is gone. An error of the same cause gives way to it.
     pub fn error(&mut self, cause: Cause, status: impl Into<String>) {
-        self.canvas_hint = None;
-        self.status = status.into();
-        self.severity = Severity::Alarm;
-        self.keep(cause, Severity::Alarm, self.status.clone());
+        self.problem(Severity::Alarm, status.into());
+        self.keep(cause, Severity::Alarm, self.status.clone(), self.problem);
     }
 
     /// Replaces the status line with a warning that stays on screen until
     /// its cause is gone, as an error does but without its alarm.
     pub fn warn_kept(&mut self, cause: Cause, status: impl Into<String>) {
-        self.canvas_hint = None;
-        self.status = status.into();
-        self.severity = Severity::Warning;
-        self.keep(cause, Severity::Warning, self.status.clone());
+        self.problem(Severity::Warning, status.into());
+        self.keep(cause, Severity::Warning, self.status.clone(), self.problem);
     }
 
     /// Keeps a warning on screen and leaves the status line alone, so a
     /// message already there can still be read.
     pub fn keep_warning(&mut self, cause: Cause, text: impl Into<String>) {
-        self.keep(cause, Severity::Warning, text.into());
+        let number = self.next_message();
+        self.keep(cause, Severity::Warning, text.into(), number);
     }
 
-    /// Keeps a problem, in place of any other of the same cause.
-    fn keep(&mut self, cause: Cause, severity: Severity, text: String) {
+    /// Keeps the problem that is message `number`, in place of any other of
+    /// the same cause.
+    fn keep(&mut self, cause: Cause, severity: Severity, text: String, number: u64) {
         self.kept.retain(|kept| kept.cause != cause);
         self.kept.push(KeptError {
             cause,
             severity,
             text,
             dismissible: !matches!(cause, Cause::AudioOutput | Cause::Graphics),
+            number,
         });
     }
 
@@ -429,9 +465,16 @@ impl Alerts {
     /// nothing if it has none. Only the kept problems stay: they are about the
     /// run, and each goes when its cause is gone.
     pub fn begin_patch(&mut self, notes: String) {
-        let kept = std::mem::take(&mut self.kept);
-        *self = Self::with_notes(notes);
-        self.kept = kept;
+        let next = Self {
+            kept: std::mem::take(&mut self.kept),
+            messages: self.messages,
+            background: self.background,
+            ..Self::default()
+        };
+        *self = next;
+        if !notes.is_empty() {
+            self.warn(notes);
+        }
     }
 
     /// Adds `more` to the end of the status line. If the line is a kept
@@ -453,7 +496,10 @@ impl Alerts {
     /// least a warning.
     pub fn append_warning(&mut self, more: &str) {
         self.append(more);
-        self.severity = self.severity.max(Severity::Warning);
+        if self.severity < Severity::Warning {
+            self.severity = Severity::Warning;
+            self.problem = self.next_message();
+        }
     }
 
     /// Takes the latest dropout count.

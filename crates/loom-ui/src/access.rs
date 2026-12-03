@@ -265,8 +265,8 @@ pub struct Access {
     level: Option<usize>,
     /// It shows a live value, as a meter or a light (section 3, rule 7).
     live: bool,
-    /// Its words may be ones another status has said.
-    relay: bool,
+    /// The message its words say, as a status.
+    message: Option<u64>,
     /// A click opens a menu.
     opens_menu: bool,
     /// Words a screen reader hears after a live text's value, and the
@@ -335,7 +335,7 @@ impl Access {
             size: None,
             level: None,
             live: false,
-            relay: false,
+            message: None,
             opens_menu: false,
             suffix: None,
         }
@@ -453,13 +453,14 @@ impl Access {
         self
     }
 
-    /// Says that a status may show words that another status said first, as
-    /// a problem kept on screen does once the status line goes on to the
-    /// next message. A screen reader that heard them there does not hear
-    /// them again (section 7, rule 33).
+    /// Says which message a status says, by the app's number for it. A
+    /// screen reader that has heard message `number` with these words, here
+    /// or in another status, does not hear it again: a problem that moves
+    /// from the status line to a field of its own is one message
+    /// (section 7, rule 33).
     #[must_use]
-    pub fn relay(mut self) -> Self {
-        self.relay = true;
+    pub fn message(mut self, number: u64) -> Self {
+        self.message = Some(number);
         self
     }
 
@@ -471,9 +472,9 @@ impl Access {
         self
     }
 
-    /// True when it may show words another status said ([`Access::relay`]).
-    pub(crate) fn is_relay(&self) -> bool {
-        self.relay
+    /// The message it says ([`Access::message`]).
+    pub(crate) fn said_message(&self) -> Option<u64> {
+        self.message
     }
 
     /// Words a screen reader hears after the value of a live text, which

@@ -32,6 +32,17 @@ pub(crate) struct Bar {
     pub switch: style::SwitchLook,
 }
 
+/// The node of what the status line says: its own for each message that is
+/// spoken, numbered as `spoken` has it (`Alerts::spoken`).
+#[cfg(test)]
+pub(crate) fn status_node(spoken: Option<u64>) -> UiId {
+    let line = stats_id().with("status");
+    match spoken {
+        Some(number) => line.with("reading").with(number.to_string()),
+        None => line,
+    }
+}
+
 impl App {
     /// Adds the bar's panel to the runtime's view, for its slot in the
     /// window's root panel.
@@ -213,18 +224,10 @@ fn with_icon(icon: &str, colour: Color, text: Element) -> Element {
 
 /// The status or the kept error, keyed `key`: its text cut to its share of
 /// the width, aligned to the end, with all of it in hover text, and a × if
-/// the player may dismiss it. Ordinary status text is a label; a warning
-/// or an error is a status. The kept error may show words the status line
-/// said before it, which are not said again. Empty, it has no node and no hover text.
+/// the player may dismiss it. Ordinary status text is a label; what is
+/// spoken is a status, which names its message, so no message is said twice.
+/// Empty, it has no node and no hover text.
 fn field(field: &Field, key: &str) -> Element {
-    let plain = field.severity == alerts::Severity::Normal;
-    let access = if plain {
-        Access::label(field.shown.clone())
-    } else {
-        Access::new(Role::Status, "")
-            .value(Value::Text(field.shown.clone()))
-            .relay()
-    };
     // A width of 0 at least, so a long message shrinks and is cut, rather
     // than pushing the fixed items out of the bar
     // (a flex item never shrinks below its content by default).
@@ -238,6 +241,30 @@ fn field(field: &Field, key: &str) -> Element {
         .min_width(0.0)
         .align_x(Align::End)
         .clip();
+    let row = |parts: Vec<Element>| {
+        Element::row(parts)
+            .spacing(style::SPACE_SMALL)
+            .align_y(Align::Center)
+            .width(Length::FILL)
+            .min_width(0.0)
+    };
+    let text = Value::Text(field.shown.clone());
+    let (words, access) = match field.spoken.filter(|_| !field.shown.is_empty()) {
+        // What the line says aloud is a status of its own, keyed by its
+        // number under `reading`, so each one is a new node a screen reader
+        // speaks, even with the same words (module-faces.md, Reading a
+        // face's whole state; visual-system.md, Status messages).
+        Some(number) if key == "status" => {
+            let words = row(vec![words])
+                .key(number.to_string())
+                .access(Access::new(Role::Status, "").value(text).message(number))
+                .hover_text(field.hover.clone());
+            let reading = Element::row([words]).width(Length::FILL).min_width(0.0);
+            (reading.key("reading"), None)
+        }
+        Some(number) => (words, Some(Access::new(Role::Status, "").value(text).message(number))),
+        None => (words, Some(Access::label(field.shown.clone()))),
+    };
     let mut parts = vec![words];
     if field.dismiss.is_some() {
         let hover = field.dismiss_hover();
@@ -250,36 +277,11 @@ fn field(field: &Field, key: &str) -> Element {
                 .hover_text(hover),
         );
     }
-    // A face's reading, and info that is spoken, are a status of their own,
-    // keyed by a number under `reading`, so each one is a new node a screen
-    // reader speaks, even with the same words (module-faces.md, Reading a
-    // face's whole state; visual-system.md, Status messages).
-    if let Some(number) = field.spoken.filter(|_| !field.shown.is_empty()) {
-        let words = Element::row(parts)
-            .spacing(style::SPACE_SMALL)
-            .align_y(Align::Center)
-            .width(Length::FILL)
-            .min_width(0.0)
-            .key(number.to_string())
-            .access(Access::new(Role::Status, "").value(Value::Text(field.shown.clone())))
-            .hover_text(field.hover.clone());
-        let reading = Element::row([words]).width(Length::FILL).min_width(0.0).key("reading");
-        return Element::row([reading])
-            .width(Length::FILL)
-            .min_width(0.0)
-            .key(key.to_string());
-    }
-    let row = Element::row(parts)
-        .spacing(style::SPACE_SMALL)
-        .align_y(Align::Center)
-        .width(Length::FILL)
-        .min_width(0.0)
-        .key(key.to_string());
-    // An empty status line has nothing to read or to point at.
-    if field.shown.is_empty() {
-        row
-    } else {
-        row.access(access).hover_text(field.hover.clone())
+    let row = row(parts).key(key.to_string());
+    match access {
+        // An empty status line has nothing to read or to point at.
+        Some(access) if !field.shown.is_empty() => row.access(access).hover_text(field.hover.clone()),
+        _ => row,
     }
 }
 

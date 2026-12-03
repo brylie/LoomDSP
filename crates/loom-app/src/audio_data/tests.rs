@@ -346,10 +346,7 @@ fn the_dialog_starts_in_the_last_audio_folder() {
 fn spoken(ui: &mut Ui) -> Option<(String, u64)> {
     ui.redraw();
     let number = ui.app().alerts.spoken();
-    let mut id = crate::stats_bar::stats_id().with("status");
-    if let Some(number) = number {
-        id = id.with("reading").with(number.to_string());
-    }
+    let id = crate::stats_bar::status_node(number);
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);
     (node.role() == accesskit::Role::Status).then(|| (node.name().unwrap().to_string(), number.unwrap_or_default()))

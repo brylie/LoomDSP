@@ -52,6 +52,16 @@ pub fn tree_nodes() -> (u64, u64) {
     )
 }
 
+/// What a status says: its words, and the message they are, if it names
+/// one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Saying {
+    /// The app's number for the message.
+    message: Option<u64>,
+    /// The words.
+    words: String,
+}
+
 /// What the runtime keeps for the tree between builds.
 #[derive(Debug, Default)]
 pub(crate) struct AccessTree {
@@ -64,11 +74,13 @@ pub(crate) struct AccessTree {
     pub(crate) dirty: bool,
     /// What the screen reader was last sent.
     sent: Sent,
-    /// The words of each status on screen at the last send.
-    saying: BTreeMap<NodeId, String>,
-    /// The words a status must not say again: it was covered since it said
-    /// them, or another status said them first (section 7, rule 33).
-    said: BTreeMap<NodeId, String>,
+    /// What each status on screen said at the last send.
+    saying: BTreeMap<NodeId, Saying>,
+    /// What a status must not say again: it was covered since it said it,
+    /// or its message was heard before (section 7, rule 33).
+    said: BTreeMap<NodeId, Saying>,
+    /// The words each message was heard with.
+    heard: BTreeMap<u64, String>,
     /// When a change of a live value was last sent.
     live_at: Option<Instant>,
     /// When the live changes held back by the cap are next sent.
@@ -97,6 +109,7 @@ impl AccessTree {
         self.sent = Sent::default();
         self.saying.clear();
         self.said.clear();
+        self.heard.clear();
         self.live_at = None;
         self.live_due = None;
     }
@@ -108,6 +121,7 @@ impl AccessTree {
         self.sent = Sent::default();
         self.saying.clear();
         self.said.clear();
+        self.heard.clear();
         self.live_at = None;
         self.live_due = None;
     }
@@ -141,9 +155,9 @@ impl AccessTree {
             .collect();
 
         let mut part_keys = std::mem::take(&mut parts.nodes.part_keys);
-        let relayed = std::mem::take(&mut parts.nodes.relayed);
+        let messages = std::mem::take(&mut parts.nodes.messages);
         let (mut whole, mut held) = self.whole(parts);
-        self.quiet_said(&mut whole, &relayed);
+        self.quiet_said(&mut whole, &messages);
         let moved: Vec<NodeId> = whole
             .nodes
             .iter()
@@ -178,11 +192,9 @@ impl AccessTree {
     /// has already said, so no message is said twice (section 7, rule 33).
     /// An adapter announces a live node that comes back from under an
     /// overlay, and one new to the tree, as if its words were new. So two
-    /// kinds are quiet until their words change: a status covered since it
-    /// said them, and one in `relayed` with the words another status just
-    /// said.
-    fn quiet_said(&mut self, whole: &mut TreeUpdate, relayed: &BTreeSet<NodeId>) {
-        let words = |node: &Node| node.label().unwrap_or_default().to_string();
+    /// kinds are quiet until what they say changes: a status covered since
+    /// it said it, and one whose message, in `messages`, was heard before.
+    fn quiet_said(&mut self, whole: &mut TreeUpdate, messages: &BTreeMap<NodeId, u64>) {
         let mut saying = BTreeMap::new();
         let mut said = BTreeMap::new();
         for (id, node) in &mut whole.nodes {
@@ -196,16 +208,17 @@ impl AccessTree {
                 said.extend(last.cloned().or(quiet).map(|words| (*id, words)));
                 continue;
             }
-            let now = words(node);
-            let moved = last != Some(&now)
-                && relayed.contains(id)
-                && self
-                    .saying
-                    .iter()
-                    .any(|(other, other_words)| other != id && *other_words == now);
-            if moved || quiet.as_ref() == Some(&now) {
+            let now = Saying {
+                message: messages.get(id).copied(),
+                words: node.label().unwrap_or_default().to_string(),
+            };
+            let heard =
+                last != Some(&now) && (now.message).is_some_and(|message| self.heard.get(&message) == Some(&now.words));
+            if heard || quiet.as_ref() == Some(&now) {
                 node.set_live(Live::Off);
                 said.insert(*id, now.clone());
+            } else if let Some(message) = now.message {
+                self.heard.insert(message, now.words.clone());
             }
             saying.insert(*id, now);
         }

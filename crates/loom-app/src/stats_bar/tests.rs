@@ -82,7 +82,7 @@ fn the_bar_reports_its_items_and_the_status() {
 
     ui.app_mut().alerts.warn("The audio device is gone");
     let tree = ui.a11y_tree();
-    let status = tree.node_by_id(&stats_id().with("status"));
+    let status = tree.node_by_id(&status_node(ui.app().alerts.spoken()));
     assert_eq!(status.role(), KitRole::Status);
     assert!(status.name().is_some_and(|text| text.contains("gone")));
     assert_eq!(status.live(), Some(accesskit::Live::Polite), "a role alone is silent");
@@ -183,7 +183,7 @@ fn hover_text_shows_over_the_bar() {
     ui.lay_out_panels();
     assert_eq!(
         ui.runtime().hover_text().map(|(id, _)| id.clone()),
-        Some(stats_id().with("status"))
+        Some(status_node(ui.app().alerts.spoken()))
     );
 }
 

@@ -64,6 +64,124 @@ fn a_warning_is_announced_once() {
     assert_eq!(listener.hears(&mut ui), ["Warning: No room for this"]);
 }
 
+/// A player whose command is refused twice with the same words hears it
+/// twice, also with nothing said between: each answer is a message. What
+/// the app finds again in the background is not one while it is on screen.
+#[test]
+fn a_refusal_asked_for_twice_is_announced_twice() {
+    let (mut ui, mut listener) = listened();
+    for _ in 0..2 {
+        ui.tap(loom_ui_core::Key::Character('c'), Modifiers::platform_shortcut());
+        assert_eq!(listener.hears(&mut ui), ["Warning: Nothing selected to copy"]);
+        assert_eq!(listener.hears(&mut ui), SILENCE);
+    }
+    for _ in 0..2 {
+        ui.app_mut().alerts.error(Cause::File, "Patch not saved");
+        assert_eq!(listener.hears(&mut ui), ["Error: Patch not saved"], "a save that fails");
+    }
+}
+
+/// A problem the engine or a device raises again is announced once while it
+/// is on screen: in the status line, as a warning or an error, and in its
+/// own field after another message. The same problem once it has gone is a
+/// new one.
+#[test]
+fn a_problem_found_again_in_the_background_is_announced_once() {
+    let (mut ui, mut listener) = listened();
+    let raise = |ui: &mut Ui, error: bool| {
+        let alerts = &mut ui.app_mut().alerts;
+        alerts.background = true;
+        if error {
+            alerts.error(Cause::AudioOutput, "The output is lost");
+        } else {
+            alerts.warn("MIDI stopped");
+        }
+        alerts.background = false;
+    };
+    raise(&mut ui, false);
+    assert_eq!(listener.hears(&mut ui), ["Warning: MIDI stopped"]);
+    raise(&mut ui, false);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    raise(&mut ui, true);
+    assert_eq!(listener.hears(&mut ui), ["Error: The output is lost"]);
+    raise(&mut ui, true);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    ui.app_mut().alerts.say("Tap");
+    assert_eq!(listener.hears(&mut ui), SILENCE, "it moved to its own field");
+    raise(&mut ui, true);
+    assert_eq!(listener.hears(&mut ui), SILENCE, "and back to the line");
+    ui.app_mut().alerts.clear(Cause::AudioOutput);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    raise(&mut ui, true);
+    assert_eq!(listener.hears(&mut ui), ["Error: The output is lost"], "lost again");
+}
+
+/// Which messages are the app's own: what a clock, the engine, or a device
+/// sends, and no command of the player's. Each update marks it, and unmarks
+/// it after.
+#[test]
+fn only_what_no_player_asked_for_is_background() {
+    let background = [
+        Message::AudioPoll,
+        Message::MidiPoll,
+        Message::Tick,
+        Message::Autosave,
+        Message::Midi,
+    ];
+    for message in background {
+        assert!(message.is_background(), "{message:?}");
+    }
+    let asked = [Message::Undo, Message::DropsDone, Message::Panic, Message::ReadingDone];
+    for message in asked {
+        assert!(!message.is_background(), "{message:?}");
+    }
+    let mut ui = Ui::open("subtractive.ron");
+    ui.send(Message::Tick);
+    assert!(!ui.app().alerts.background, "the mark goes with the message");
+}
+
+/// A kept error that happens again is heard again, though its field still
+/// showed the same words.
+#[test]
+fn a_kept_error_that_happens_again_is_announced_again() {
+    let (mut ui, mut listener) = listened();
+    for _ in 0..2 {
+        ui.app_mut().alerts.error(Cause::File, "Patch not saved");
+        assert_eq!(listener.hears(&mut ui), ["Error: Patch not saved"]);
+        ui.app_mut().alerts.say("Tap");
+        assert_eq!(listener.hears(&mut ui), SILENCE);
+    }
+}
+
+/// A kept problem that another took the field from comes back to it in
+/// silence, once the other is gone.
+#[test]
+fn a_kept_problem_comes_back_in_silence() {
+    let (mut ui, mut listener) = listened();
+    ui.app_mut().alerts.keep_warning(Cause::Autosave, "Autosave is off");
+    assert_eq!(listener.hears(&mut ui), ["Warning: Autosave is off"]);
+    ui.app_mut().alerts.error(Cause::AudioOutput, "The output is lost");
+    assert_eq!(listener.hears(&mut ui), ["Error: The output is lost"]);
+    ui.app_mut().alerts.say("Tap");
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    ui.app_mut().alerts.clear(Cause::AudioOutput);
+    assert_eq!(listener.hears(&mut ui), SILENCE);
+    let tree = ui.a11y_tree();
+    let kept = tree.node_by_id(&crate::stats_bar::stats_id().with("kept"));
+    assert_eq!(kept.name(), Some("Warning: Autosave is off"), "it is there to be read");
+}
+
+/// A new patch's load notes are announced, though an earlier patch's had
+/// the same words: no number comes twice in a run.
+#[test]
+fn the_notes_of_a_new_patch_are_announced_again() {
+    let (mut ui, mut listener) = listened();
+    for _ in 0..2 {
+        ui.app_mut().alerts.begin_patch("One module is unknown".to_string());
+        assert_eq!(listener.hears(&mut ui), ["Warning: One module is unknown"]);
+    }
+}
+
 /// The result of work the player waits for is announced each time, also
 /// with the same words.
 #[test]

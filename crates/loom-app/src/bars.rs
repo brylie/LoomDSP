@@ -50,8 +50,8 @@ pub(crate) struct Field {
     pub severity: alerts::Severity,
     /// The problem its × dismisses, if it has a ×.
     pub dismiss: Option<alerts::Cause>,
-    /// The number of the reading or the spoken info it shows, which keys its
-    /// node anew for each one.
+    /// The number of the message it says, when it is spoken. In the status
+    /// line it keys the node, so each message has a new one.
     pub spoken: Option<u64>,
 }
 
@@ -280,7 +280,7 @@ impl App {
             hover: self.alerts.kept_hover(),
             severity: kept.severity,
             dismiss: kept.dismissible.then_some(kept.cause),
-            spoken: None,
+            spoken: Some(kept.number),
         });
         let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
         let status = Field {

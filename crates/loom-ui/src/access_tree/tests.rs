@@ -403,10 +403,12 @@ fn a_relation_into_an_overlay_left_out_goes() {
 mod replay;
 
 /// A bar whose line is a node with `role`, saying `words`, with a button in
-/// it, and whose second status, a relay, says `kept` when it has words.
-fn status_parts(ids: &mut IdTable, role: Role, words: &str, kept: &str, covered: bool) -> Parts {
+/// it, and whose second status says the message `kept`, its number and
+/// words, when it has words. The line says message 1 in the word "one", and
+/// 2 in any other.
+fn status_parts(ids: &mut IdTable, role: Role, words: &str, kept: (u64, &str), covered: bool) -> Parts {
     let mut id = |name: &str| NodeId(ids.number(&name.parse().expect("a UI ID")));
-    let (top, line, close, relay) = (id("bar"), id("bar/line"), id("bar/line/close"), id("bar/kept"));
+    let (top, line, close, field) = (id("bar"), id("bar/line"), id("bar/line/close"), id("bar/kept"));
     let mut status = Node::new(role);
     if role == Role::Status {
         status.set_label(words);
@@ -420,13 +422,17 @@ fn status_parts(ids: &mut IdTable, role: Role, words: &str, kept: &str, covered:
     let mut nodes = AccessNodes::default();
     nodes.nodes.push((line, status));
     nodes.nodes.push((close, Node::new(Role::Button)));
+    if role == Role::Status {
+        nodes.messages.insert(line, if words == "one" { 1 } else { 2 });
+    }
+    let (number, kept) = kept;
     if !kept.is_empty() {
         let mut other = Node::new(Role::Status);
         other.set_label(kept);
         other.set_live(Live::Polite);
-        group.set_children(vec![line, relay]);
-        nodes.nodes.push((relay, other));
-        nodes.relayed.insert(relay);
+        group.set_children(vec![line, field]);
+        nodes.nodes.push((field, other));
+        nodes.messages.insert(field, number);
     }
     nodes.nodes.insert(0, (top, group));
     nodes
@@ -443,16 +449,16 @@ fn status_parts(ids: &mut IdTable, role: Role, words: &str, kept: &str, covered:
     }
 }
 
-/// The live settings of the line, its button, and the relay after each of a
-/// run of sends of (role, words, kept words, covered).
-fn settings(steps: &[(Role, &str, &str, bool)]) -> Vec<[Option<Live>; 3]> {
+/// The live settings of the line, its button, and the field after each of a
+/// run of sends of (role, words, kept message, covered).
+fn settings(steps: &[(Role, &str, (u64, &str), bool)]) -> Vec<[Option<Live>; 3]> {
     let mut tree = AccessTree::default();
     tree.activate();
     let mut ids = IdTable::new();
     steps
         .iter()
         .map(|(role, words, kept, covered)| {
-            let parts = status_parts(&mut ids, *role, words, kept, *covered);
+            let parts = status_parts(&mut ids, *role, words, *kept, *covered);
             *tree.ids.get_mut() = std::mem::take(&mut ids);
             let (whole, _) = tree.send(parts, Instant::now());
             ids = std::mem::take(tree.ids.get_mut());
@@ -464,62 +470,65 @@ fn settings(steps: &[(Role, &str, &str, bool)]) -> Vec<[Option<Live>; 3]> {
         .collect()
 }
 
+/// No message in the field.
+const NONE: (u64, &str) = (0, "");
+
 /// A part inside a status is not live, though its parent is.
 #[test]
 fn a_part_inside_a_status_is_not_live() {
-    let sent = settings(&[(Role::Status, "Error: no", "", false)]);
+    let sent = settings(&[(Role::Status, "Error: no", NONE, false)]);
     assert_eq!(sent, [[Some(Live::Polite), Some(Live::Off), None]]);
 }
 
 /// A status that comes back from under an overlay with the words it has
 /// said is quiet until they change. With other words it is live as it comes
-/// back, and so are the same words after a label was there between.
+/// back.
 #[test]
 fn a_status_that_was_covered_is_quiet_until_its_words_change() {
-    let line = |steps: &[(Role, &str, &str, bool)]| {
+    let line = |steps: &[(Role, &str, (u64, &str), bool)]| {
         let sent = settings(steps);
         sent.iter().map(|at| at[0]).collect::<Vec<_>>()
     };
-    let (status, label) = (Role::Status, Role::Label);
+    let status = Role::Status;
     let sent = line(&[
-        (status, "one", "", false),
-        (status, "one", "", true),
-        (status, "two", "", true),
-        (status, "one", "", true),
-        (status, "one", "", false),
-        (status, "one", "", false),
-        (status, "two", "", false),
-        (status, "one", "", false),
+        (status, "one", NONE, false),
+        (status, "one", NONE, true),
+        (status, "two", NONE, true),
+        (status, "one", NONE, true),
+        (status, "one", NONE, false),
+        (status, "one", NONE, false),
+        (status, "two", NONE, false),
     ]);
     let (on, off) = (Some(Live::Polite), Some(Live::Off));
     assert_eq!(sent[0], on);
-    assert_eq!(sent[4..], [off, off, on, on]);
+    assert_eq!(sent[4..], [off, off, on]);
     let sent = line(&[
-        (status, "one", "", false),
-        (status, "one", "", true),
-        (status, "two", "", false),
+        (status, "one", NONE, false),
+        (status, "one", NONE, true),
+        (status, "two", NONE, false),
     ]);
     assert_eq!(sent[2], on);
-    let sent = line(&[
-        (status, "one", "", false),
-        (label, "info", "", true),
-        (label, "info", "", false),
-        (status, "one", "", false),
-    ]);
-    assert_eq!(sent[3], on);
 }
 
-/// A relay with the words the line said in the last send is quiet, and live
-/// with words the line never said.
+/// A field with the message the line said is quiet, also when another
+/// message took its place and it comes back. A new message with the same
+/// words is live, and so is one the line never said, and one whose words
+/// change.
 #[test]
-fn a_relay_is_quiet_with_words_already_said() {
+fn a_message_heard_before_is_quiet() {
+    let label = Role::Label;
     let sent = settings(&[
-        (Role::Status, "one", "", false),
-        (Role::Label, "info", "one", false),
-        (Role::Label, "more info", "one", false),
-        (Role::Label, "more info", "two", false),
+        (Role::Status, "one", NONE, false),
+        (label, "info", (1, "one"), false),
+        (label, "more info", (1, "one"), false),
+        (label, "more info", (3, "three"), false),
+        (label, "more info", (1, "one"), false),
+        (label, "more info", (4, "one"), false),
+        (label, "more info", (4, "one and more"), false),
+        (label, "more info", NONE, false),
+        (label, "more info", (4, "one and more"), false),
     ]);
-    let relay: Vec<_> = sent.iter().map(|at| at[2]).collect();
+    let field: Vec<_> = sent.iter().map(|at| at[2]).collect();
     let (on, off) = (Some(Live::Polite), Some(Live::Off));
-    assert_eq!(relay, [None, off, off, on]);
+    assert_eq!(field, [None, off, off, on, off, on, on, None, off]);
 }

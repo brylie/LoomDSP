@@ -4797,9 +4797,9 @@ fn an_overlay_edit_is_one_undo_step() {
 
 /// Task 6 in Preferences: one change sends the nodes it changed and no
 /// others. Turning activity on changes its check box. The status line
-/// says so too, but it is under Preferences, so a screen reader keeps the
-/// value it was last sent until Preferences closes (rule 7); only its new
-/// place may go, hidden.
+/// says so too, but it is under Preferences, so a screen reader does not get
+/// the new words until Preferences closes (rule 7); only its new place may
+/// go, hidden.
 #[test]
 fn one_change_in_preferences_sends_only_what_changed() {
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
@@ -4824,12 +4824,18 @@ fn one_change_in_preferences_sends_only_what_changed() {
         .map(|(_, node)| node)
         .collect();
     assert!(sent_ids(changes).contains(&activity), "the check box");
-    // The status line that says what changed is under Preferences: it
-    // keeps its last value, and goes only for its new place, hidden.
+    // The status line that says what changed is under Preferences: it goes
+    // only for its new place in the bar, hidden, and nothing of it says the
+    // new words.
+    let now_says = ui.app().alerts.status();
     for node in others {
-        assert_eq!(node.role(), accesskit::Role::Status, "only the status line: {node:?}");
-        assert!(node.is_hidden(), "{node:?}");
-        assert_eq!(node.value(), Some(last_sent.as_str()), "it keeps its last value");
+        assert!(node.is_hidden(), "only what is covered: {node:?}");
+        let bar = node.role() == accesskit::Role::Group && node.label() == Some("Status bar");
+        let line = matches!(node.role(), accesskit::Role::Status | accesskit::Role::Label);
+        assert!(bar || line, "only the status line: {node:?}");
+        for words in [node.label(), node.value()] {
+            assert_ne!(words, Some(now_says), "it waits under cover: {node:?}");
+        }
     }
 }
 
