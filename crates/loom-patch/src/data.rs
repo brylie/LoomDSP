@@ -374,7 +374,7 @@ impl Serialize for PatchData {
 }
 
 /// Keeps the text alone. [`Patch::from_ron`] reads the entries once it knows how
-/// much text the whole patch has ([`Patch::read_data`]).
+/// much text the whole patch has.
 impl<'de> Deserialize<'de> for PatchData {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let raw = Box::<RawValue>::deserialize(deserializer)?;
