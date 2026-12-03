@@ -32,7 +32,7 @@ fn labels_follow_mappings_and_the_armed_control() {
             serial: None,
         }),
     );
-    assert_eq!(view.armed, Some((filter.0, widget_of(resonance))));
+    assert_eq!(view.armed, [(filter.0, widget_of(resonance))].into());
     assert_eq!(view.labels.len(), 1);
     assert_eq!(view.labels[&(filter.0, widget_of(cutoff))], "CC 74");
 }
@@ -99,7 +99,7 @@ fn a_removed_module_disarms_its_parameter() {
         &loom_patch::Hierarchy::flat(),
         &loom_patch::ModulePath::root(),
     );
-    assert!(learn.shown().unwrap().armed.is_some());
+    assert!(!learn.shown().unwrap().armed.is_empty());
 
     controller.remove_module(filter).unwrap();
     learn.refresh(
@@ -108,7 +108,7 @@ fn a_removed_module_disarms_its_parameter() {
         &loom_patch::ModulePath::root(),
     );
     assert!(learn.armed().is_none());
-    assert!(learn.shown().unwrap().armed.is_none());
+    assert!(learn.shown().unwrap().armed.is_empty());
 }
 
 /// A waiting pickup's hardware at `value`, moved `sequence` times.

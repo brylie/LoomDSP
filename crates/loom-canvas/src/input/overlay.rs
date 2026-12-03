@@ -173,7 +173,7 @@ impl CanvasModel<'_> {
                     // token's width on screen (visual-system.md, Marks on
                     // controls).
                     let (ring, radius) = focus_ring(&view.kind, rect, self.style);
-                    let (colour, width) = if learn.armed == Some((module.id, index)) {
+                    let (colour, width) = if learn.armed.contains(&(module.id, index)) {
                         (p.canvas.learn_armed, p.canvas.learn_armed_width)
                     } else {
                         (p.roles.focus, p.canvas.learn_ready_width)

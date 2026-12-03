@@ -46,6 +46,7 @@ mod gallery_tests;
 mod gestures;
 mod help;
 mod history;
+mod holds;
 mod input_owner;
 mod input_session;
 mod input_watch;
@@ -1337,6 +1338,7 @@ impl App {
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
         self.refresh_pane();
+        self.release_lost_holds();
         self.refresh_values();
         self.refresh_learn();
         self.session.matrix.reconcile(self.session.controller.graph());

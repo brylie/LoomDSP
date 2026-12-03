@@ -1241,7 +1241,7 @@ fn midi_learn_on_a_surface_control_maps_the_inner_parameter_within_its_range() {
         &app.session.level,
         app.session.learn.armed(),
     );
-    assert_eq!(view.armed, Some((2, 0)), "the surface control shows as armed");
+    assert!(view.armed.contains(&(2, 0)), "the surface control shows as armed");
 
     let midi = app.rig.midi.input.clone().expect("the idle engine's MIDI input");
     assert!(loom_host_desktop::send_midi(

@@ -11,7 +11,7 @@ use loom_patch::{FRONT_PANEL, ModulePath};
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// Control and Shift held.
-const CONTROL_SHIFT: Modifiers = Modifiers {
+pub(crate) const CONTROL_SHIFT: Modifiers = Modifiers {
     shift: true,
     ..Modifiers::CONTROL
 };
@@ -52,7 +52,7 @@ const PATCH: &str = r#"Patch(
 )"#;
 
 /// [`PATCH`], with no item on the front panel when `bare`.
-fn patch(bare: bool) -> String {
+pub(crate) fn patch(bare: bool) -> String {
     let text = PATCH.replace("EXTRA", "").replace(
         "    subpatches: {",
         "    subpatches: {\n        \"empty\": SubPatch(metadata: Metadata(name: \"Empty\"), modules: []),",
@@ -68,21 +68,21 @@ fn patch(bare: bool) -> String {
 }
 
 /// [`PATCH`] in a window, with the pane closed.
-fn window() -> Ui {
+pub(crate) fn window() -> Ui {
     let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&patch(false)));
     let _ = ui.redraw();
     ui
 }
 
 /// [`PATCH`] in a window, with the pane open and the focus on its button.
-fn open() -> Ui {
+pub(crate) fn open() -> Ui {
     let mut ui = window();
     toggle(&mut ui);
     ui
 }
 
 /// Presses the Panel button with the pointer.
-fn toggle(ui: &mut Ui) {
+pub(crate) fn toggle(ui: &mut Ui) {
     let at = ui.field(&button_id());
     ui.move_to(at);
     ui.press();
@@ -91,23 +91,23 @@ fn toggle(ui: &mut Ui) {
 }
 
 /// Presses `key` and draws the frame it asks for.
-fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
+pub(crate) fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
     let _ = ui.tap(key, modifiers);
     let _ = ui.redraw();
 }
 
 /// What the status line says.
-fn status(ui: &Ui) -> String {
+pub(crate) fn status(ui: &Ui) -> String {
     ui.app().ui_snapshot().status
 }
 
 /// What has the focus, as a screen reader meets it.
-fn focused(ui: &mut Ui) -> String {
+pub(crate) fn focused(ui: &mut Ui) -> String {
     ui.a11y_tree().focused().name().unwrap_or_default().to_string()
 }
 
 /// The value of `param` of module `id`.
-fn value(ui: &Ui, id: u32, param: &str) -> f32 {
+pub(crate) fn value(ui: &Ui, id: u32, param: &str) -> f32 {
     let node = ui
         .app()
         .session
@@ -119,13 +119,13 @@ fn value(ui: &Ui, id: u32, param: &str) -> f32 {
 }
 
 /// Where the pane's control called `name` is named: its tile and widget.
-fn named(app: &App, tile: ModuleId, name: &str) -> (u32, usize) {
+pub(crate) fn named(app: &App, tile: ModuleId, name: &str) -> (u32, usize) {
     let WidgetIndex(widget) = widget_named(&app.session.hierarchy, tile, name).expect("on the panel");
     (tile.0, widget)
 }
 
 /// Opens the level inside the Voice sub-patch.
-fn go_inside(ui: &mut Ui, lid: u32) {
+pub(crate) fn go_inside(ui: &mut Ui, lid: u32) {
     ui.send(Message::OpenLevel(ModulePath::top(lid)));
     let _ = ui.redraw();
 }
@@ -751,7 +751,12 @@ fn the_pane_can_be_used_and_closed_at_its_smallest() {
 fn the_pane_holds_together_at_200_percent() {
     let mut ui = open();
     ui.zoom_canvas(2.0);
-    for width in [style::WINDOW_MIN.width, 1600.0] {
+    ui.resize(style::WINDOW_MIN.width, 760.0);
+    let _ = ui.redraw();
+    ui.send(Message::EnterPane { back: true });
+    let _ = ui.redraw();
+    // The last control stays in view as the window's width changes.
+    for width in [style::WINDOW_MIN.width, 1300.0, 1250.0] {
         ui.resize(width, 760.0);
         let _ = ui.redraw();
         let pane = ui.pane().expect("the pane");
@@ -763,9 +768,6 @@ fn the_pane_holds_together_at_200_percent() {
             pane.bounds
         );
         assert!(ui.canvas().bounds.width >= style::CANVAS_MIN);
-        ui.send(Message::EnterPane { back: true });
-        let _ = ui.redraw();
-        let _ = ui.redraw();
         let pane = ui.pane().expect("the pane").bounds;
         let gate = ui.pane_control("Gate");
         assert!(pane.contains(gate), "{gate:?} is in {pane:?}");
@@ -795,4 +797,100 @@ fn long_words_wrap_in_the_pane() {
             "{text:?} {pane:?}"
         );
     }
+}
+
+/// MIDI learn shows on the pane's controls, at the top and inside a
+/// sub-patch: the armed ring on the pane's control and on the module's, and
+/// after a control change both labels.
+#[test]
+fn midi_learn_marks_the_panes_controls() {
+    let mut ui = open();
+    for (lid, name, param, inner) in [(None, "Cutoff", "cutoff", 2), (Some(1), "Attack", "attack", 2)] {
+        if let Some(lid) = lid {
+            go_inside(&mut ui, lid);
+        }
+        ui.send(Message::Learn(crate::learn::Message::Toggle));
+        let at = ui.pane_control(name);
+        ui.move_to(at);
+        ui.press();
+        ui.release();
+        let _ = ui.redraw();
+        let app = ui.app();
+        let module = lid.map_or(ModuleId(inner), |lid| {
+            let at = app.session.hierarchy.id_at(&ModulePath::top(lid), inner);
+            at.expect("the inner module")
+        });
+        let tile = app.session.hierarchy.surface_tile(&app.session.level).expect("a panel");
+        let node = app.session.controller.graph().node(module).expect("the module");
+        let widget = node.descriptor.panel.widgets.iter().position(|w| w.bind() == param);
+        let both = [named(app, tile, name), (module.0, widget.expect("a control"))];
+        let learn = app.session.learn.shown().expect("learn mode");
+        assert_eq!(learn.armed, both.into(), "{name}");
+        let midi = app.rig.midi.input.clone().expect("the idle engine's MIDI input");
+        let cc = loom_core::MidiEvent::from_bytes(0, &[0xB0, 21, 64]);
+        assert!(loom_host_desktop::send_midi(&midi, cc));
+        ui.app_mut().process(128);
+        ui.send(Message::Midi);
+        let learn = ui.app().session.learn.shown().expect("learn mode");
+        for control in both {
+            assert_eq!(learn.labels.get(&control).map(String::as_str), Some("CC 21"), "{name}");
+        }
+        assert!(learn.armed.is_empty());
+        ui.send(Message::Learn(crate::learn::Message::Toggle));
+    }
+}
+
+/// An arrow key held on a knob of the pane and a drag of a knob on the
+/// canvas are two undo steps, also when the arrow comes up during the drag
+/// and its group's time runs out.
+#[test]
+fn an_arrow_in_the_pane_and_a_drag_on_the_canvas_are_two_steps() {
+    for up_during_the_drag in [false, true] {
+        let mut ui = open();
+        ui.send(Message::EnterPane { back: false });
+        let _ = ui.redraw();
+        let before = ui.app().session.edits.history.len();
+        let _ = ui.key_down(Key::Up, false);
+        let _ = ui.redraw();
+        let (cutoff, resonance) = (value(&ui, 2, "cutoff"), value(&ui, 2, "resonance"));
+        assert!(cutoff > 1000.0);
+        let at = ui.control(2, "resonance");
+        ui.move_to(at);
+        ui.press();
+        ui.move_to(Point::new(at.x, at.y - 10.0));
+        if up_during_the_drag {
+            let _ = ui.key_up(Key::Up);
+            let _ = ui.wake_after(std::time::Duration::from_secs(1));
+            let _ = ui.redraw();
+        }
+        ui.move_to(Point::new(at.x, at.y - 30.0));
+        ui.move_to(Point::new(at.x, at.y - 40.0));
+        ui.release();
+        let _ = ui.key_up(Key::Up);
+        let _ = ui.redraw();
+        assert!(value(&ui, 2, "resonance") > resonance);
+        let steps = ui.app().session.edits.history.len() - before;
+        assert_eq!(steps, 2, "up during the drag: {up_during_the_drag}");
+        ui.send(Message::Undo);
+        assert_eq!(value(&ui, 2, "resonance"), resonance, "the whole drag");
+        assert_eq!(value(&ui, 2, "cutoff"), cutoff, "and not the arrow's");
+    }
+}
+
+/// A click on the Panel button shows no focus ring there, and its hover
+/// text goes as the pointer does. A key press shows the ring.
+#[test]
+fn a_click_on_the_button_shows_no_ring() {
+    let mut ui = window();
+    toggle(&mut ui);
+    assert_eq!(ui.runtime().focused(), Some(&button_id()));
+    assert!(ui.runtime().focus_ring().is_none());
+    let canvas = ui.canvas().bounds;
+    ui.move_to(Point::new(canvas.x + 8.0, canvas.y + 8.0));
+    let _ = ui.wake_after(std::time::Duration::from_secs(2));
+    let _ = ui.redraw();
+    assert!(ui.runtime().hover_text().is_none());
+    tap(&mut ui, Key::Enter, Modifiers::NONE);
+    assert!(ui.pane().is_none());
+    assert_eq!(ui.runtime().focus_ring().map(|(id, _)| id), Some(button_id()));
 }

@@ -120,6 +120,8 @@ pub(crate) struct CanvasElement {
     unfocused: u64,
     /// The app's count of presses outside this view it has been told of.
     pressed_elsewhere: u64,
+    /// The view had the keys at its last sync.
+    had_keys: bool,
     /// The number of the last queued shortcut key it has heard.
     keys_seen: u64,
     /// The moment of the last call, from which a sync is due at once.
@@ -177,6 +179,7 @@ impl CanvasElement {
             drawn: None,
             unfocused: app.unfocused,
             pressed_elsewhere: app.pressed_outside(view),
+            had_keys: app.view_has_keys(view),
             keys_seen: app.canvas_keys.last,
             last_now: None,
             measured: None,
@@ -270,6 +273,11 @@ impl CanvasElement {
         if self.unfocused != app.unfocused {
             self.unfocused = app.unfocused;
             merge(&mut reaction, self.input.handle(model, &Event::WindowUnfocused, moment));
+        }
+        // A key that comes up now goes where the focus went.
+        let has_keys = app.view_has_keys(self.view);
+        if std::mem::replace(&mut self.had_keys, has_keys) && !has_keys {
+            merge(&mut reaction, self.input.keys_left(model));
         }
         if self.pressed_elsewhere != app.pressed_outside(self.view) {
             self.pressed_elsewhere = app.pressed_outside(self.view);

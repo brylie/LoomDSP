@@ -88,8 +88,9 @@ const PORT_MIN_PX: f32 = 7.0;
 /// click on a control arms it instead of changing it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LearnView {
-    /// The armed control: module ID and widget index.
-    pub armed: Option<(u32, usize)>,
+    /// The armed control, by module ID and widget index, wherever it shows:
+    /// on its module's tile, and on each panel that exposes it.
+    pub armed: BTreeSet<(u32, usize)>,
     /// Mapping labels, such as `CC 74`, by module ID and widget index. They
     /// show in place of the control's caption.
     pub labels: BTreeMap<(u32, usize), String>,
@@ -1440,6 +1441,14 @@ impl CanvasInput {
         out
     }
 
+    /// Something else in the window has the keys now: what they were
+    /// holding here lets go, since their releases go there.
+    pub fn keys_left(&mut self, model: &CanvasModel<'_>) -> Reaction {
+        let mut out = Reaction::default();
+        model.release_every_key_hold(self, &mut out);
+        out
+    }
+
     /// The control with keyboard focus: its module ID and the widget's
     /// index in the module's panel.
     pub fn focused_control(&self) -> Option<(u32, usize)> {
@@ -1458,7 +1467,9 @@ impl CanvasInput {
         let size = moment.bounds.size();
         // A placement at the size framed for keeps the framing the canvas's,
         // so a later resize still frames again.
-        if self.fitted.is_some_and(|fitted| fitted != size) && size.width > 0.0 {
+        // A panel is held in view at any size, where it was scrolled to.
+        let fits = !model.is_panel() && size.width > 0.0;
+        if self.fitted.is_some_and(|fitted| fitted != size) && fits {
             model.fit(self, size);
             self.fitted = Some(size);
             out.redraw();

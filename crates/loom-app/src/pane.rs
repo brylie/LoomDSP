@@ -47,8 +47,6 @@ pub(crate) struct Pane {
     /// The scene's one tile, always selected, so its controls take the
     /// keys.
     pub(crate) selection: BTreeSet<u32>,
-    /// The buttons held down in the pane now.
-    held: BTreeSet<(u32, usize)>,
     /// A control of the pane is being turned now.
     gesture: bool,
     /// The control the pane last had the keys on, where Ctrl+Tab returns.
@@ -60,7 +58,6 @@ impl Default for Pane {
         Self {
             scene: Scene::new(Vec::new(), Vec::new()),
             selection: BTreeSet::new(),
-            held: BTreeSet::new(),
             gesture: false,
             last: None,
         }
@@ -162,7 +159,7 @@ impl App {
         } else {
             self.open_pane();
         }
-        self.effect(Effects::focus(button_id()));
+        self.effect(Effects::focus_as_input(button_id()));
     }
 
     /// Opens the pane, and says how many items it has.
@@ -179,9 +176,7 @@ impl App {
     /// Closes the pane. What is held in it ends first, as its element goes
     /// with no word of its own, and what only it showed stops.
     fn close_pane(&mut self) {
-        for (module, widget) in std::mem::take(&mut self.session.pane.held) {
-            self.view_event(View::Pane, CanvasEvent::ButtonReleased { module, widget });
-        }
+        self.release_view(View::Pane);
         if std::mem::take(&mut self.session.pane.gesture) {
             self.view_event(View::Pane, CanvasEvent::GestureEnd);
         }
@@ -216,14 +211,6 @@ impl App {
                     self.effect(Effects::focus_as_input(controls_id()));
                 }
             }
-            CanvasEvent::ButtonPressed { module, widget } => {
-                self.session.pane.held.insert((module, widget));
-                self.view_event(View::Pane, event);
-            }
-            CanvasEvent::ButtonReleased { module, widget } => {
-                self.session.pane.held.remove(&(module, widget));
-                self.view_event(View::Pane, event);
-            }
             CanvasEvent::GestureStart => {
                 self.session.pane.gesture = true;
                 self.view_event(View::Pane, event);
@@ -237,6 +224,8 @@ impl App {
                 self.view_event(View::Pane, event);
             }
             CanvasEvent::TabOut { .. }
+            | CanvasEvent::ButtonPressed { .. }
+            | CanvasEvent::ButtonReleased { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::TypedValue { .. }
@@ -427,4 +416,4 @@ fn build(model: &Model) -> Element {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

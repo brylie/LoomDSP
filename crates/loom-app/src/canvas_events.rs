@@ -121,6 +121,9 @@ impl App {
                 }
             }
             CanvasEvent::GestureStart => {
+                // An arrow key still held in another view has a step of its
+                // own.
+                self.arrow_event(ArrowEvent::End);
                 self.close_slider_gesture();
                 self.session.edits.start_gesture();
                 self.begin_edit();
@@ -302,11 +305,10 @@ impl App {
                 }
             }
             CanvasEvent::ButtonPressed { module, widget } => {
-                self.apply_button(module, widget, loom_core::ButtonMode::press);
+                self.press_button(view, module, widget);
             }
             CanvasEvent::ButtonReleased { module, widget } => {
-                self.apply_button(module, widget, |mode, _current| mode.release());
-                self.release_hold(module, widget);
+                self.release_button(view, module, widget);
             }
             CanvasEvent::ButtonArrow { module, widget, high } => {
                 self.apply_button(module, widget, |mode, current| mode.arrow(current, high));

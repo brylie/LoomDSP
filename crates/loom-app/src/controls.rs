@@ -792,31 +792,6 @@ impl App {
         }
     }
 
-    /// Lets go of a button's transient hold, whatever the mode is now. The
-    /// mode can change during a momentary press (inspector, undo, or a MIDI
-    /// mapping), and the release then resolves to the latch. Without this
-    /// the hold would stay high and come back with Momentary mode.
-    pub(crate) fn release_hold(&mut self, module: u32, widget: usize) {
-        let Some(target) = self.control_target(
-            module,
-            crate::surface::WidgetIndex(widget),
-            loom_canvas::ControlPart::Main,
-        ) else {
-            return;
-        };
-        let loom_core::WidgetKind::Button { hold, .. } = target.kind else {
-            return;
-        };
-        let held = self.session.controller.graph().node(target.module).and_then(|node| {
-            let index = node.descriptor.param_index(hold)?;
-            let default = node.descriptor.params[index].default;
-            (node.params[index] != default).then_some((index, default))
-        });
-        if let Some((index, default)) = held {
-            self.set_param(target.module.0, index, default);
-        }
-    }
-
     /// Assigns an output to a parameter with the default depth, after the
     /// others on that parameter. A drop on a tile control and **Add
     /// modulation** both come here. An output that already drives the

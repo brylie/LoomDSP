@@ -184,7 +184,10 @@ impl App {
             ..plain("midi_learn", "toolbar/midi_learn", "MIDI learn", Group::Setup)
         });
         buttons.push(Button {
-            hover: Some("Show or hide the panel of this level".to_string()),
+            hover: Some(format!(
+                "{} the panel of this level",
+                if self.pane_open { "Hide" } else { "Show" }
+            )),
             on: Some(self.pane_open),
             ..plain("panel", "toolbar/panel", "Panel", Group::Setup)
         });

@@ -102,6 +102,8 @@ pub(crate) struct PatchSession {
     pub(crate) scene: Scene,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
+    /// The buttons held down now.
+    pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
     /// The outline and cable-follow state for the open patch.
     pub(crate) outline: crate::outline::State,
@@ -310,6 +312,7 @@ impl PatchSession {
             run_driven,
             scene,
             pane: crate::pane::Pane::default(),
+            holds: Vec::new(),
             patch_map,
             outline: crate::outline::State::default(),
             mode_key,

@@ -89,6 +89,12 @@ impl App {
         self.focus.as_ref().is_some_and(|id| id.is_under(&view.id()))
     }
 
+    /// True while the keys go to `view`. With nothing focused they go to
+    /// the canvas, the window's home.
+    pub(crate) fn view_has_keys(&self, view: View) -> bool {
+        self.view_has_focus(view) || (view == View::Canvas && self.focus.is_none())
+    }
+
     /// The view that shows `tile` now. The pane's tile is in no level's
     /// scene, so no tile is in two.
     pub(crate) fn view_of_tile(&self, tile: u32) -> View {

@@ -210,6 +210,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         mode_key,
         // Rebuilt while the pane is open (`pane/tests.rs`).
         pane,
+        holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
         lights,
@@ -254,6 +255,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert_eq!(patch_map.structure.tiles.len(), 1);
     assert!(!outline.active && !outline.has_jump());
     assert!(pane.scene.modules().is_empty(), "the pane is closed");
+    assert!(holds.is_empty());
     assert!(retry_commit.is_none());
     assert!(clipboard_write.is_none());
     assert!(!positions.contains_key(&added.0));
