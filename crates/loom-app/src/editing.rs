@@ -502,8 +502,7 @@ impl App {
                     (left_out, lost) => left_out.or(lost),
                 };
                 if lost.is_some() {
-                    // The audio is not what it was at the last save.
-                    self.session.edits.history.forget_saved();
+                    self.session.edits.history.applied_short();
                 }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across
@@ -537,11 +536,12 @@ impl App {
                     .filter(|&id| on_shown_level(&self.session, id))
                     .collect();
                 self.session.selection = kept;
-                if self.commit() {
-                    match lost {
-                        Some(lost) => self.alerts.warn(lost),
-                        None => self.alerts.say(done),
-                    }
+                let committed = self.commit();
+                match lost {
+                    // Said also when the commit waits: nothing says it later.
+                    Some(lost) => self.alerts.warn(lost),
+                    None if committed => self.alerts.say(done),
+                    None => {}
                 }
             }
             Err(e) => {

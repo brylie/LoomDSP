@@ -35,12 +35,10 @@ pub(crate) enum Message {
 
 /// What an undo or a redo does not bring back, for lack of room.
 pub(crate) struct LeftOut {
-    /// The limit that has no room.
-    why: LoadError,
     /// True when other audio of the step does come back.
     some: bool,
-    /// True when some of it is in no file.
-    lost: bool,
+    /// The limit that has no room for the first of it that is in no file.
+    lost: Option<LoadError>,
 }
 
 impl LeftOut {
@@ -48,7 +46,7 @@ impl LeftOut {
     /// and says itself that it does not fit.
     pub(crate) fn text(&self) -> Option<String> {
         let some = if self.some { "some of its" } else { "its" };
-        self.lost.then(|| format!("without {some} audio ({})", self.why))
+        self.lost.map(|why| format!("without {some} audio ({why})"))
     }
 }
 
@@ -485,75 +483,76 @@ impl App {
 
     /// Takes the audio that the patch has no room for out of a step that is
     /// about to be undone, or redone with `forward`. The rest comes back. The
-    /// first audio that fits stays. The step in the history keeps all of it,
-    /// so going over it again brings back what there is room for then.
+    /// first audio that fits stays, and audio in several places comes back to
+    /// all of them or to none. The step in the history keeps all of it, so
+    /// going over it again brings back what there is room for then.
     ///
     /// A step usually goes back to a patch that was within the limits, but not
     /// when other audio could not come back, or came in meanwhile.
     pub(crate) fn leave_out_audio(&self, step: &mut undo::Step, forward: bool) -> Result<Option<LeftOut>, LoadError> {
-        let Some(why) = self.step_overfills(step, forward) else {
+        if !step.holds_audio() {
             return Ok(None);
-        };
+        }
         let session = &self.session;
+        let most = session.audio.most;
         let now = Usage::of(self.current_patch());
-        let mut then = Usage::default();
         let mut brought: Vec<Arc<Buffer>> = Vec::new();
-        step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
-            then.add(audio);
+        let whole = self.usage_after(step, forward, &mut |audio| {
             if !brought.iter().any(|known| known.same_source(audio)) {
                 brought.push(Arc::clone(audio));
             }
         });
-        brought.retain(|audio| then.places(audio) > now.places(audio));
+        if whole.overfills(&now, most).is_none() {
+            return Ok(None);
+        }
+        brought.retain(|audio| whole.places(audio) > now.places(audio));
+        let held = undo::held_places(&session.hierarchy);
+        let file_of = |audio: &Buffer| session.audio.store.file_of(audio);
+        let mut bare = step.clone();
+        for audio in &brought {
+            bare.leave_out(audio, file_of(audio).as_ref(), &held);
+        }
+        // What the step leaves without any of it, and then with each that fits.
+        let mut then = self.usage_after(&bare, forward, &mut |_| ());
+        if let Some(why) = then.overfills(&now, most) {
+            return Err(why);
+        }
         let all = brought.len();
-        let whole = step.clone();
-        let without = |out: &[Arc<Buffer>]| {
-            let mut step = whole.clone();
-            for audio in out {
-                step.leave_out(audio, session.audio.store.file_of(audio).as_ref());
+        let mut out = Vec::new();
+        for audio in brought {
+            let mut more = then.clone();
+            for _ in then.places(&audio)..whole.places(&audio) {
+                more.add(&audio);
             }
-            step
-        };
-        let mut out = brought;
-        let mut next = 0;
-        while next < out.len() {
-            let mut fewer = out.clone();
-            fewer.remove(next);
-            if self.step_overfills(&without(&fewer), forward).is_none() {
-                out = fewer;
-            } else {
-                next += 1;
+            match more.overfills(&now, most) {
+                Some(why) => out.push((audio, why)),
+                None => then = more,
             }
         }
-        *step = without(&out);
-        match self.step_overfills(step, forward) {
-            Some(why) => Err(why),
-            None => Ok(Some(LeftOut {
-                why,
-                some: out.len() < all,
-                lost: out.iter().any(|audio| session.audio.store.file_of(audio).is_none()),
-            })),
+        let mut lost = None;
+        for (audio, why) in &out {
+            let file = file_of(audio);
+            step.leave_out(audio, file.as_ref(), &held);
+            if file.is_none() {
+                lost.get_or_insert(*why);
+            }
         }
+        Ok(Some(LeftOut {
+            some: out.len() < all,
+            lost,
+        }))
     }
 
-    /// Why a step would leave more audio than a patch may hold, and more than
-    /// it holds now, if it would.
-    fn step_overfills(&self, step: &undo::Step, forward: bool) -> Option<LoadError> {
-        if !step.holds_audio() {
-            return None;
-        }
+    /// The audio that a step leaves in the patch. Calls `visit` with that of
+    /// each place.
+    fn usage_after(&self, step: &undo::Step, forward: bool, visit: &mut dyn FnMut(&Arc<Buffer>)) -> Usage {
         let session = &self.session;
-        let now = Usage::of(self.current_patch());
         let mut then = Usage::default();
         step.each_audio_after(forward, session.controller.graph(), &session.hierarchy, &mut |audio| {
             then.add(audio);
+            visit(audio);
         });
-        let most = session.audio.most;
-        if !most.fits_seconds(then.seconds) && then.seconds > now.seconds {
-            return Some(LoadError::PatchFull);
-        }
-        let (bytes, before) = (then.bytes(), now.bytes());
-        (bytes > most.bytes && bytes > before).then_some(LoadError::MemoryFull)
+        then
     }
 
     /// Why the patch has no room for `more` audio, with an entry for each place
@@ -1052,7 +1051,7 @@ pub(crate) fn load_now(loaded: &mut crate::Loaded) {
 
 /// The audio a patch holds in memory, as its file would hold it: stack copies
 /// are one place, and a part a slot holds counts.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Usage {
     seconds: f64,
     /// How many places hold each audio, and its bytes, by identity.
@@ -1098,6 +1097,15 @@ impl Usage {
     /// The bytes of memory it takes.
     fn bytes(&self) -> usize {
         self.audio.values().map(|(_, bytes)| bytes).sum()
+    }
+
+    /// The limit that this is past, if it is also more than `now`.
+    fn overfills(&self, now: &Self, most: Room) -> Option<LoadError> {
+        if !most.fits_seconds(self.seconds) && self.seconds > now.seconds {
+            return Some(LoadError::PatchFull);
+        }
+        let (bytes, before) = (self.bytes(), now.bytes());
+        (bytes > most.bytes && bytes > before).then_some(LoadError::MemoryFull)
     }
 
     /// The room that is left of `most`.

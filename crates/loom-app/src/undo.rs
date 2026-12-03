@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod audio;
 
-pub use audio::AUDIO_LIMIT;
+pub use audio::{AUDIO_LIMIT, held_places};
 
 /// What a mapping is, leaving out its session id: the control and its options.
 type MidiLink = (MidiControl, MidiMappingOptions);
@@ -1077,6 +1077,9 @@ pub struct History {
     position: usize,
     /// The position at the last save, if the history can still reach it.
     saved: Option<usize>,
+    /// True when a step was applied without all its audio. A position may then
+    /// stand for a patch with the audio and for one without it.
+    short: bool,
     /// Counts the changes to the steps and the position.
     changes: u64,
 }
@@ -1115,14 +1118,22 @@ impl History {
 
     /// Moves back over the step undo took back.
     pub fn undone(&mut self) {
-        self.position = self.position.saturating_sub(1);
-        self.changes += 1;
+        self.move_to(self.position.saturating_sub(1));
     }
 
     /// Moves forward over the step redo replayed.
     pub fn redone(&mut self) {
-        self.position = (self.position + 1).min(self.steps.len());
+        self.move_to((self.position + 1).min(self.steps.len()));
+    }
+
+    /// Moves to a position. It tells the saved patch only while every step
+    /// brought back all its audio.
+    fn move_to(&mut self, position: usize) {
+        self.position = position;
         self.changes += 1;
+        if self.short {
+            self.saved = None;
+        }
     }
 
     /// Forgets everything. The saved state is forgotten too: with no steps
@@ -1131,12 +1142,15 @@ impl History {
         self.steps.clear();
         self.position = 0;
         self.saved = None;
+        self.short = false;
     }
 
-    /// Notes that the patch is not the saved one, wherever the history goes:
-    /// audio that was dropped for memory could not come back.
-    pub fn forget_saved(&mut self) {
+    /// Notes that a step was undone or redone without all its audio: the patch
+    /// is not the saved one, and from here on, going over a step leaves the
+    /// saved patch for good.
+    pub fn applied_short(&mut self) {
         self.saved = None;
+        self.short = true;
     }
 
     /// Notes that the patch as it is now is on disk.
