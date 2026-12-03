@@ -1,6 +1,6 @@
 use crate::files::fake;
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers, Point};
 
 /// Opens and chooses a browser row with keys, including with the pointer outside.

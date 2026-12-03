@@ -2,11 +2,11 @@ use super::*;
 use crate::devices::fake::{self, Fake};
 use crate::input_owner::InputOwner;
 use crate::preferences::DeviceChoice;
-use crate::recovery::tests::TempDir;
 use crate::settings::Message;
 use crate::ui_test::Ui;
 use accesskit::{Action, Role as KitRole, Toggled};
 use loom_core::OutputSafety;
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers};
 use std::rc::Rc;
 

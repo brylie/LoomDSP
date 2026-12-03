@@ -5,11 +5,11 @@
 //! machine.
 
 use crate::files::fake::{self, Asked};
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source, browser};
 use loom_core::{EngineConfig, ModuleId, ModuleNames};
 use loom_patch::{ModulePath, Patch};
+use loom_test::TempDir;
 use std::path::{Path, PathBuf};
 
 /// A library item: a pitch port into a sine through a multiply whose gain

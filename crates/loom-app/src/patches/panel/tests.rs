@@ -3,8 +3,8 @@
 
 use super::super::{Message, PatchBrowser, Row, licence_id, part_id, patch_files, patches_id, tag_id};
 use super::tags_id;
-use crate::recovery::tests::TempDir;
 use crate::ui_test::Ui;
+use loom_test::TempDir;
 use loom_ui_core::{Key, Modifiers, Point, UiId};
 use std::path::Path;
 use std::sync::atomic::AtomicBool;

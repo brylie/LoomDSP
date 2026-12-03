@@ -181,11 +181,14 @@ impl App {
             if *id == ids::part(&p.ui, "value") {
                 // Back to a value over the range that placed the slider:
                 // an exposed row's is its surface range, so a position
-                // stores the value the row shows (CodeRabbit on #900).
+                // stores the value the row shows (CodeRabbit on #900). A
+                // known value's place gives that value, so a reset gives the
+                // default exactly (ui-layer.md, section 7, rule 5).
+                let known = self.known_values(loom_core::ModuleId(module), p.index, &p.spec);
                 return Some(Message::Inspector(super::super::Message::Slid {
                     module,
                     index: p.index,
-                    value: p.spec.denormalize(position),
+                    value: crate::param::value_at(&p.spec, position, &known),
                 }));
             }
             if let ParamMode::Edit { assignments, .. } = &p.mode {

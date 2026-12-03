@@ -5,10 +5,15 @@
 //!
 //! - T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for
 //!   Digital Implementation", Proc. ICMC 1996: the loop of identical one-pole
-//!   stages with inverting feedback, and the gain where it starts to oscillate.
-//! - V. Zavalishin, "The Art of VA Filter Design": the trapezoidal one-pole
-//!   stage, the prewarped cutoff, and solving the feedback loop with no unit
-//!   delay in it (zero-delay feedback).
+//!   stages with inverting feedback, and the gain of 4 where four stages start
+//!   to oscillate.
+//! - V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020: the
+//!   trapezoidal one-pole stage and the prewarped cutoff (sections 3.6 to 3.8),
+//!   and solving the feedback loop with no unit delay in it (sections 3.9, 5.2,
+//!   and 5.3).
+//!
+//! The limits for two and three stages, and the line that stands in for the
+//! `tanh`, are from first principles.
 //!
 //! ```
 //! use loom_dsp::filter::ladder::{Coefficients, Ladder, Settings, Slope};
@@ -36,7 +41,8 @@ const STAGES: usize = 4;
 /// For N identical stages `1 / (1 + s)` with feedback `-k`, the loop rings
 /// forever when `(1 + s)^N = -k` has a root on the imaginary axis: `k = 8`
 /// for N = 3 (at `√3` times the cutoff) and `k = 4` for N = 4 (at the
-/// cutoff), as Stilson and Smith show. Two stages never reach it. The 18 and
+/// cutoff). Stilson and Smith show the limit for four stages. The one for
+/// three follows the same way. Two stages never reach it. The 18 and
 /// 24 dB values are 5% above the limit: at the limit itself the loop only
 /// keeps an oscillation that is already there, and the tanh in the feedback
 /// pulls it below, so full resonance would not sing.
@@ -297,7 +303,8 @@ impl Ladder {
 /// The saturation in the loop is left out, so this is the response to a
 /// quiet input, which a louder one bends. Sources: T. Stilson and J. Smith,
 /// "Analyzing the Moog VCF with Considerations for Digital Implementation",
-/// Proc. ICMC 1996; V. Zavalishin, "The Art of VA Filter Design".
+/// Proc. ICMC 1996; V. Zavalishin, "The Art of VA Filter Design", revision
+/// 2.1.2, 2020.
 #[inline]
 pub fn magnitude_db(slope: Slope, settings: Settings, at_hz: f32) -> f32 {
     let w = warped(

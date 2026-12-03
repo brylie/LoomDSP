@@ -190,3 +190,46 @@ fn odd_spans_give_a_short_string() {
     };
     assert_eq!(format(&flat, 0.5), "0.500", "a span of 0 uses today's rules");
 }
+
+/// A position that is exactly a known value's own gives that value, and any
+/// other gives what the mapping gives. The ends give the bounds.
+#[test]
+fn a_known_values_place_gives_that_value() {
+    let spec = ParamSpec {
+        name: "cutoff",
+        label: "Cutoff",
+        description: "A test parameter.",
+        min: 20.0,
+        max: 20_000.0,
+        default: 1_000.0,
+        unit: "Hz",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .logarithmic();
+    for hz in [50.0, 100.0, 800.0, 1_000.0, 12_000.0] {
+        assert_eq!(value_at(&spec, spec.normalize(hz), &[440.0, hz]), hz);
+    }
+    assert_eq!(value_at(&spec, 0.25, &[1_000.0]), spec.denormalize(0.25));
+    // Out of range, so it sits at the end, where the bound wins.
+    assert_eq!(value_at(&spec, 1.0, &[30_000.0]), 20_000.0);
+    assert_eq!(value_at(&spec, 0.0, &[1.0]), 20.0);
+}
+
+/// A gain is told in six digits, so the last bits that a position loses are not
+/// read out.
+#[test]
+fn a_gain_is_told_in_six_digits() {
+    let level = ParamSpec {
+        name: "level",
+        label: "Level",
+        description: "A test parameter.",
+        min: 0.0,
+        max: 2.0,
+        default: 1.0,
+        unit: "",
+        options: loom_core::ParamOptions::DEFAULT,
+    }
+    .decibels();
+    assert_eq!(spoken_value(&level, 0.25f32.next_up()), 0.25);
+    assert_eq!(spoken_value(&level, 0.123_456_7), 0.123_457);
+}

@@ -5,12 +5,14 @@
 //! stream. The pink rows draw from a separate stream, so they never move the
 //! white one.
 //!
-//! Pink noise is the Voss-McCartney method (R. F. Voss and J. Clarke, "1/f
-//! noise in music and speech", Nature 258, 1975; the row-update form is from
-//! M. Gardner, "White and brown music, fractal curves and one-over-f
-//! fluctuations", Scientific American, 1978). Brown noise is a leaky integral of white noise,
-//! so it cannot drift away. xorshift is from G. Marsaglia, "Xorshift RNGs",
-//! Journal of Statistical Software, 2003.
+//! Pink noise is the Voss-McCartney method: rows of random values that change
+//! at halving rates, added up. The rule for which row changes has no source we
+//! could open, so a test checks the result. For pink noise in general, see
+//! R. F. Voss and J. Clarke, "1/f noise in music and speech", Nature 258(5533),
+//! 1975, and M. Gardner, "White and brown music, fractal curves and one-over-f
+//! fluctuations", Scientific American 238(4), 1978. Brown noise is a leaky
+//! integral of white noise, so it cannot drift away. The white stream is
+//! [`crate::random::xorshift32`].
 //!
 //! ```
 //! use loom_dsp::noise::{Colour, Noise};
@@ -25,7 +27,7 @@
 use crate::random::xorshift32;
 use std::f32::consts::TAU;
 
-/// Rows in the pink noise generator. Row `k` changes every `2^k` samples, so
+/// Rows in the pink noise generator. Row `k` changes every `2^(k + 1)` samples, so
 /// 16 rows reach down to well under 1 Hz at audio rates.
 const PINK_ROWS: usize = 16;
 
@@ -140,7 +142,7 @@ impl Noise {
     #[inline]
     fn pink(&mut self, white: f32) -> f32 {
         // Row k changes when bit k is the lowest set bit of the counter, so
-        // it changes every 2^k samples.
+        // it changes every 2^(k + 1) samples.
         self.counter = self.counter.wrapping_add(1);
         let row = self.counter.trailing_zeros() as usize;
         if row < PINK_ROWS {

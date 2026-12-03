@@ -1,7 +1,8 @@
 //! A seeded random stream, for anything that must play the same on every load.
 //!
 //! The stream is xorshift32 (G. Marsaglia, "Xorshift RNGs", Journal of
-//! Statistical Software 8(14), 2003). Xorshift is poor just after a small seed:
+//! Statistical Software 8(14), 2003). Its shifts are 13, 17, and 5, one of the
+//! full-period triples. Xorshift is poor just after a small seed:
 //! seeds 1 and 2 begin with small, similar values. So the start state goes
 //! through the 32-bit finaliser of MurmurHash3 (A. Appleby, public domain),
 //! which spreads similar words apart. Each input bit changes about half of the

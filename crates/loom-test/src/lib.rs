@@ -31,9 +31,11 @@
 
 mod reference;
 mod signal;
+mod temp_dir;
 
 pub use reference::{UPDATE_VAR, check_channels};
 pub use signal::Signal;
+pub use temp_dir::TempDir;
 
 use loom_core::{
     MidiEvent, Module, ModuleConfig, ModuleDescriptor, PortDefault, SignalType, TransportInfo, TransportSettings,

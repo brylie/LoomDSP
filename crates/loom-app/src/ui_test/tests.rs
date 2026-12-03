@@ -1,6 +1,7 @@
 use super::*;
 use loom_canvas::CanvasEvent;
 use loom_core::{InputRef, OutputRef};
+use loom_test::TempDir;
 
 /// Selects one module and finds a parameter label in its inspector.
 fn inspector_row(ui: &mut Ui, module: u32, label: &str) -> Point {
@@ -912,7 +913,7 @@ fn placeholder_label_is_editable_and_undoable() {
 /// Opening and saving placeholders preserves absent and fractional positions.
 #[test]
 fn unknown_positions_round_trip_until_moved() {
-    let dir = crate::recovery::tests::TempDir::new("unknown-positions");
+    let dir = loom_test::TempDir::new("unknown-positions");
     let path = dir.join("patch.ron");
     std::fs::write(
         &path,
@@ -960,7 +961,7 @@ fn unknown_positions_round_trip_until_moved() {
 /// Real cable drags onto and from a placeholder are refused without an undo step.
 #[test]
 fn dragging_cables_to_unknown_ports_is_refused() {
-    let dir = crate::recovery::tests::TempDir::new("unknown-drag");
+    let dir = loom_test::TempDir::new("unknown-drag");
     let path = dir.join("patch.ron");
     std::fs::write(
         &path,
@@ -1428,7 +1429,7 @@ fn a_fader_sets_a_float_value_and_takes_an_assignment() {
     assert_eq!(kind, loom_core::WidgetKind::Fader { vertical: true });
     let position = crate::scene::control_position(kind, &spec, 1_000.0);
     assert!(position > 0.0 && position < 1.0, "through the logarithmic mapping");
-    let value = crate::scene::control_value(kind, &spec, position);
+    let value = crate::scene::control_value(kind, &spec, position, &[]);
     assert!((value - 1_000.0).abs() < 0.5, "{value}");
     assert!(kind.takes_modulation());
     assert!(kind.has_range());
@@ -3242,10 +3243,7 @@ fn copies_live_in_a_folder_of_their_own() {
     );
     // A copy-shaped name straight in the shared temporary folder, removed
     // when the guard drops, even if the assertion fails.
-    let stray = tempfile::Builder::new()
-        .prefix(&format!("loom-app-ui-{}-", std::process::id()))
-        .tempdir_in(std::env::temp_dir())
-        .unwrap();
+    let stray = TempDir::new(&format!("app-ui-{}", std::process::id()));
     assert!(
         !is_copy_folder(stray.path()),
         "a folder in the shared temporary folder is not a copy"

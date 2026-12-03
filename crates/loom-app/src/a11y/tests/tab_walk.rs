@@ -15,7 +15,7 @@ struct View {
     /// The harness, with the view open as a user opens it.
     ui: crate::ui_test::Ui,
     /// A folder the view reads, kept until the walk is done.
-    _folder: Option<crate::recovery::tests::TempDir>,
+    _folder: Option<loom_test::TempDir>,
 }
 
 /// Every view and overlay that Tab walks, each opened through the runtime,
@@ -46,7 +46,7 @@ fn views() -> Vec<View> {
         ui.app_mut().right_tab = tab;
     };
     // Your patches opens on a library folder, which the preferences name.
-    let library = crate::recovery::tests::TempDir::new("tab-walk-library");
+    let library = loom_test::TempDir::new("tab-walk-library");
     let mut patches = open("Your patches", &|_, _| {});
     let mut preferences = patches.ui.app().rig.store.saved().clone();
     preferences.library = Some(library.0.clone());

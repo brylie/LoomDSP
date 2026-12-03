@@ -3,7 +3,10 @@
 use crate::common;
 
 use common::*;
-use loom_core::{EngineConfig, EngineParts, LoomError, ModuleId, OutputRef, ProbeKind};
+use loom_core::{
+    EngineConfig, EngineParts, LoomError, MidiEvent, ModuleId, OutputRef, OutputSafety, ProbeKind, create_engine,
+    offline,
+};
 use std::sync::atomic::Ordering;
 
 #[test]
@@ -853,5 +856,56 @@ fn clock_through_transport_changes_does_not_depend_on_block_size() {
     assert_eq!(reference.0[40_959], 0.0);
     for block in [1, 32] {
         assert_eq!(run(block), reference, "block size {block}");
+    }
+}
+
+/// An offline render puts each event on its frame, at any buffer size: on the
+/// first and last frame of a buffer, and two on one frame in the order given.
+#[test]
+fn offline_events_play_on_their_frames_at_any_block_size() {
+    let on = |frame: usize, note: u8| (frame, MidiEvent::note_on(0, 0, note, 100));
+    let off = |frame: usize, note: u8| (frame, MidiEvent::note_off(0, 0, note));
+    // All after the 480 frames of the start's fade-in. 539 and 1 024 start
+    // buffers, 615 and 1 023 end them. At 1 200 the note ends and starts again on
+    // one frame: the gate falls for that frame. In the other order, at 1 400, the
+    // note plays for one frame.
+    let events = [
+        on(539, 60),
+        off(615, 60),
+        on(1_023, 61),
+        off(1_024, 61),
+        on(1_100, 62),
+        off(1_200, 62),
+        on(1_200, 62),
+        off(1_300, 62),
+        on(1_400, 63),
+        off(1_400, 63),
+    ];
+    let play = |block: usize| {
+        let config = EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        };
+        let mut parts = create_engine(loom_modules::registry(), config);
+        let c = &mut parts.controller;
+        let note = c.add_module("loom.midi.note").unwrap();
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(note, "gate", out, "in").unwrap();
+        c.commit().unwrap();
+        let (mut left, mut right) = (vec![0.0; 1_500], vec![0.0; 1_500]);
+        for (start, n) in offline::blocks(left.len(), block) {
+            let buffer = start..start + n;
+            let (left, right) = (&mut left[buffer.clone()], &mut right[buffer]);
+            assert_eq!(offline::play_block(&mut parts, &events, start, left, right), 0);
+        }
+        left
+    };
+    let reference = play(512);
+    let high: Vec<usize> = (0..reference.len()).filter(|&i| reference[i] > 0.5).collect();
+    let spans = [539..615, 1_023..1_024, 1_100..1_200, 1_201..1_300, 1_400..1_401];
+    let expected: Vec<usize> = spans.into_iter().flatten().collect();
+    assert_eq!(high, expected);
+    for block in [1, 77] {
+        assert_eq!(play(block), reference, "block size {block}");
     }
 }

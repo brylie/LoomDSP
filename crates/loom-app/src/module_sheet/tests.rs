@@ -685,7 +685,7 @@ fn a_sheet_draws() {
         }
         assert!(!far(pixel(1, picture.height / 2)), "{}: the edge is not", cell.label);
     }
-    let folder = tempfile::tempdir().expect("a folder");
+    let folder = loom_test::TempDir::new("module-sheet");
     let path = folder.path().join("svf.png");
     pen.draw(&mut svf, &path).expect("a sheet");
     let file = std::fs::File::open(&path).expect("the file");

@@ -35,7 +35,7 @@
 //! allocates the buffers and resolves every index into a pointer. Steps work
 //! with buffer indices, so only the last one touches memory.
 
-use crate::descriptor::{Channels, ModuleRole, ParamSpec, Polarity, PortDefault};
+use crate::descriptor::{Channels, ModuleRole, ParamMapper, ParamSpec, Polarity, PortDefault};
 use crate::graph::{AssignmentId, Graph, InputRef, ModuleId, Node, OutputRef};
 use crate::midi_map::{MidiMapOp, MidiMappingId};
 use crate::module::RightPtr;
@@ -49,6 +49,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod build;
 mod fades;
 mod inputs;
+mod keys;
 mod midi_maps;
 mod order;
 mod schedule;
@@ -58,40 +59,15 @@ use build::Builder;
 use fades::FadePlan;
 pub(crate) use fades::{FadeKey, Wiring};
 use inputs::{CompiledAssignment, DefaultKey, DownmixSpec, Inputs, compile_assignments};
+pub(crate) use keys::{FillKey, SourceKey, TapKey};
 use midi_maps::compile_midi_maps;
 pub(crate) use order::{partner, partners};
 use order::{reaches_a_root, tarjan};
 pub(crate) use schedule::{
     AssignmentRuntime, AssignmentSettings, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, PairOp, ParamFill,
-    ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, fallback_fill,
+    ProbeOp, Read, Schedule, Step, Tap, TransportBuffers,
 };
 use steps::{Plan, StepSpec, successors};
-
-/// Marks tap keys created by the compiler, so they never clash with user
-/// unit delay keys (which are module IDs).
-const AUTO_TAP: u64 = 1 << 63;
-
-/// [`Tap::source`] of a delay with nothing plugged into it.
-pub(crate) const NO_SOURCE: u64 = u64::MAX;
-
-/// A key for an output port, unique in a graph and sorted by module, then
-/// port.
-fn output_key(output: OutputRef) -> u64 {
-    (u64::from(output.module.0) << 16) | (output.port as u64 & 0xFFFF)
-}
-
-/// Marks a tap inserted on a modulation assignment. Bit 62 keeps these clear
-/// of cable taps, whose keys use the module id shifted by 16 under `AUTO_TAP`.
-const ASSIGN_TAP: u64 = AUTO_TAP | (1 << 62);
-
-/// Marks the right-channel tap of a stereo delay. Bit 61 is clear of user
-/// keys (module IDs), cable taps (module id shifted by 16), and assignment
-/// taps (assignment IDs).
-const RIGHT_TAP: u64 = 1 << 61;
-
-/// Marks the fill of a module's right copy. Bit 31 sits between the module
-/// id (bits 32 and up) and the parameter index (16 bits).
-const RIGHT_FILL: u64 = 1 << 31;
 
 /// A feedback loop found by the compiler.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,12 +138,8 @@ impl CompileReport {
 /// The bounds of fill `j` in `old`'s fill order.
 fn previous_spec(old: &Schedule, j: usize) -> Option<(f32, f32)> {
     let fill = &old.fills[*old.fill_order.get(j)? as usize];
-    Some((fill.spec.min, fill.spec.max))
-}
-
-/// Non-overlapping voice (bits 56 to 59) and stereo side (bit 61) in a tap key.
-fn copy_tap(ch: usize) -> u64 {
-    (if ch % 2 == 1 { RIGHT_TAP } else { 0 }) | ((ch / 2) as u64) << 56
+    let spec = fill.mapper.spec();
+    Some((spec.min, spec.max))
 }
 
 /// Hands out buffer indices in order. The last step allocates them all.

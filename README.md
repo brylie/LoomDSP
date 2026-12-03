@@ -169,7 +169,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. AI-assisted contribution
 | `crates/loom-modules` | Built-in modules, integration tests, and benchmarks. |
 | `crates/loom-patch` | RON patch format: load and save. |
 | `crates/loom-rt` | Small real-time helpers (denormal flushing, smoothing). Reusable outside LoomDSP. |
-| `crates/loom-analysis` | Measurements on recorded audio, for `loom analyze` and audio QA tests. |
+| `crates/loom-analysis` | Measurements on recorded audio, for `loom analyze` and audio QA tests, and reading and writing WAV files. |
 | `crates/loom-test` | The module test harness, for tests only. |
 | `crates/loom-midi` | Short MIDI messages and MIDI clock timing, with no device I/O. |
 | `crates/loom-host-desktop` | Audio (cpal) and MIDI (midir) host for desktop. |

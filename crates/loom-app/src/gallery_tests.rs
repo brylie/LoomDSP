@@ -30,6 +30,7 @@ use crate::{App, Args};
 use loom_canvas::FrameRecord;
 use loom_style::DARK;
 use loom_style::measure::Vision;
+use loom_test::TempDir;
 use loom_ui::paint::TextRun;
 use loom_ui::paint::testing::Painted;
 use loom_ui_core::{Color, Key, Modifiers, Point, UiId};
@@ -84,7 +85,7 @@ struct Gallery {
     /// The window.
     ui: Ui,
     /// The temporary folder that holds the view's preferences file.
-    _prefs: tempfile::TempDir,
+    _prefs: TempDir,
 }
 
 /// What a view drew: its lines for the gate, and its text runs' colours
@@ -107,13 +108,13 @@ fn open(patch: Option<&str>, test_modules: bool, reduced: bool) -> Gallery {
 /// behind the window's typesetter and its text fields' editors when
 /// `monospace`.
 fn open_with(patch: Option<&str>, test_modules: bool, reduced: bool, monospace: bool) -> Gallery {
-    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = TempDir::new("gallery");
     let preferences = Preferences {
         author: "Gallery".into(),
         reduced_motion: if reduced { ReducedMotion::On } else { ReducedMotion::Off },
         ..Preferences::default()
     };
-    let path = dir.path().join("preferences.ron");
+    let path = dir.join("preferences.ron");
     std::fs::write(&path, crate::preferences::to_text(&preferences)).expect("the preferences written");
     let app = App::new(Args {
         patch: patch.map(|patch| root().join("examples/dev").join(patch)),

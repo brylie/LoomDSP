@@ -33,6 +33,7 @@ mod clock_output;
 mod midi_map;
 mod module;
 mod names;
+pub mod offline;
 mod panic;
 mod registry;
 pub mod role;
@@ -49,9 +50,9 @@ pub use controller::{Controller, EngineParts, MidiSender, create_engine};
 pub use descriptor::{
     ButtonMode, Channels, CountChoices, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
     FaceSpec, Family, Handle, LineForm, LineValue, MAX_DISPLAYS, MAX_SELECT_VALUES, Magnitude, MissingText,
-    ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapping, ParamOptions, ParamRange, ParamSpec,
-    Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind, StepPattern,
-    Undocumented, Widget, WidgetKind, assert_documented, number_text,
+    ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapper, ParamMapping, ParamOptions, ParamRange,
+    ParamSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind,
+    StepPattern, Undocumented, Widget, WidgetKind, assert_documented, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

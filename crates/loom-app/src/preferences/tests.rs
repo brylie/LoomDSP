@@ -1,5 +1,5 @@
 use super::*;
-use crate::recovery::tests::TempDir;
+use loom_test::TempDir;
 
 fn temp_dir(name: &str) -> TempDir {
     TempDir::new(&format!("prefs-{name}"))

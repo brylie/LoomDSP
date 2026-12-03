@@ -146,6 +146,9 @@ pub(crate) struct Detail {
     pub main: Option<ParamSpec>,
     /// The second parameter of an XY pad or a range.
     pub second: Option<ParamSpec>,
+    /// The exact values of `main` and `second` now. A place on the control
+    /// rounds, so two values can share one.
+    pub values: [Option<f32>; 2],
     /// A meter's number, from the code that wrote its text. `None` when
     /// the text names no single number, and for other widgets.
     pub reading: Option<Reading>,

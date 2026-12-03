@@ -241,6 +241,7 @@ pub fn is_edit(controller: &Controller, hierarchy: &loom_patch::Hierarchy, event
         | CanvasEvent::DragDepth { .. }
         | CanvasEvent::Delete(_)
         | CanvasEvent::SetControl { .. }
+        | CanvasEvent::SetValue { .. }
         | CanvasEvent::TypedValue { .. }
         | CanvasEvent::ResetControl { .. } => true,
         // Space flips the Transport's Run toggle, an edit like a click.

@@ -163,11 +163,9 @@ impl Inputs {
                 groups.entry((v, assignment.param)).or_default().push(i);
             }
         }
-        let leaving = fades.leaving_params().chain(
-            fades
-                .carried_fills()
-                .map(|fill| (ModuleId((fill >> 32) as u32), (fill & 0xFFFF) as usize)),
-        );
+        let leaving = fades
+            .leaving_params()
+            .chain(fades.carried_fills().map(|fill| (fill.module(), fill.param())));
         for (module, param) in leaving {
             if let Some(&v) = layout.index_of.get(&module)
                 && fillable(v)

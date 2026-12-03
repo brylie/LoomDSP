@@ -5,8 +5,11 @@
 //! stability when its settings move at audio rate. At a gain of 0 dB, the mix
 //! leaves only the input.
 //!
-//! Sources: R. Bristow-Johnson, "Audio EQ Cookbook" (the analogue responses),
-//! and V. Zavalishin, "The Art of VA Filter Design" (the filter).
+//! Sources: R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note,
+//! 2021, edited by R. Toy (the analogue responses). A. Simper, "Solving the
+//! continuous SVF equations using trapezoidal integration and equivalent
+//! currents", Cytomic, 2013 (the filter, and how the bell and the shelves mix
+//! its outputs and move its cutoff).
 //!
 //! ```
 //! use loom_dsp::filter::eq::{Coefficients, Section, Shape};

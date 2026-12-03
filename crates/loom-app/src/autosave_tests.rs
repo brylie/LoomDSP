@@ -4,8 +4,9 @@
 //! frees its lock.
 
 use super::*;
-use crate::recovery::tests::{TempDir, sessions};
+use crate::recovery::tests::sessions;
 use crate::recovery::{Choice, Orphan, Prompt};
+use loom_test::TempDir;
 use std::fs;
 use std::time::Duration;
 
