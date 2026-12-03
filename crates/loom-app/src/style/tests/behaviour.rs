@@ -302,4 +302,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LAST_STEPS",
         "how finely a probe's last sample counts as a change worth sending: measuring",
     ),
+    // #282: the live shape of a modulated preview.
+    behaviour(
+        "crates/loom-app/src/scene/live_shape.rs",
+        "SEEN",
+        "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
+    ),
 ];
