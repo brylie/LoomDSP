@@ -17,7 +17,7 @@ fn folder(name: &str) -> TempDir {
 
 /// Args for a run that plays on the fake devices, with the preferences
 /// file in `dir`.
-fn args(dir: &std::path::Path) -> Args {
+pub(crate) fn args(dir: &std::path::Path) -> Args {
     Args {
         no_audio: false,
         no_recovery: true,
@@ -29,7 +29,7 @@ fn args(dir: &std::path::Path) -> Args {
     }
 }
 
-fn start(args: Args, fake: &Rc<Fake>) -> App {
+pub(crate) fn start(args: Args, fake: &Rc<Fake>) -> App {
     App::boot_with(args, Rc::new(fake::Shared(fake.clone())))
 }
 

@@ -333,11 +333,51 @@ impl App {
         let file_of = |buffer: &Buffer| store.file_of(buffer);
         let texts = self.session.edits.history.limit_audio(&live, limit, &file_of);
         if !texts.is_empty() {
-            self.alerts.append_warning(&format!(". {}", texts.join(". ")));
+            self.warn_after(&texts.join(". "));
         }
     }
 
-    /// All the audio the patch holds, each once.
+    /// Warns of `text` after what the status line says now. An error that
+    /// stays on screen is not changed.
+    fn warn_after(&mut self, text: &str) {
+        let before = self.alerts.status();
+        if before.is_empty() || self.alerts.status_is_kept() {
+            self.alerts.warn(text.to_string());
+        } else {
+            let dot = if before.ends_with('.') { "" } else { "." };
+            self.alerts.append_warning(&format!("{dot} {text}"));
+        }
+    }
+
+    /// Says that audio is converted for `rate`. A warning, such as that the
+    /// output device was lost, stays before it.
+    fn say_converting(&mut self, rate: f32) {
+        let text = converting(rate);
+        if self.alerts.status().ends_with(&text) {
+            return;
+        }
+        if self.alerts.severity() == crate::alerts::Severity::Warning {
+            self.warn_after(&text);
+        } else {
+            self.alerts.say(text);
+        }
+    }
+
+    /// Says that the audio was converted, if that it is being converted is
+    /// what the status line says.
+    fn say_converted(&mut self, rate: f32) {
+        let done = format!("Converted audio for {}", rate_text(rate));
+        match self.alerts.status().strip_suffix(&converting(rate)) {
+            None => {}
+            Some("") => self.alerts.say(done),
+            Some(warning) => {
+                let text = format!("{warning}{done}");
+                self.alerts.warn(text);
+            }
+        }
+    }
+
+    /// All the audio the patch holds.
     fn audio_in_patch(&self) -> Vec<Arc<Buffer>> {
         let graph = self.session.controller.graph();
         let mut audio: Vec<Arc<Buffer>> = graph
@@ -350,7 +390,6 @@ impl App {
                 audio.extend(held.audio.clone());
             }
         });
-        audio.dedup_by(|a, b| Arc::ptr_eq(a, b));
         audio
     }
 
@@ -528,9 +567,7 @@ impl App {
     /// audio was converted.
     fn audio_is_in(&mut self) {
         let rate = self.session.controller.config().sample_rate;
-        if self.alerts.status() == converting(rate) {
-            self.alerts.say(format!("Converted audio for {}", rate_text(rate)));
-        }
+        self.say_converted(rate);
         let notes = std::mem::take(&mut self.session.audio.notes);
         if !notes.is_empty() {
             self.alerts.warn(notes.join("; "));
@@ -560,7 +597,7 @@ impl App {
             limits,
             rate,
         };
-        self.alerts.say(converting(rate));
+        self.say_converting(rate);
         let frames = source.frames() as f64 * f64::from(rate) / f64::from(source.sample_rate());
         let needed = source.bytes() + (frames as usize).saturating_mul(source.channels() * size_of::<f32>());
         let mut usage = Usage::of(self.current_patch());

@@ -1,4 +1,5 @@
 mod clipboard;
+mod rate;
 mod undo;
 
 use super::*;
