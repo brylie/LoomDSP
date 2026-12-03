@@ -70,6 +70,9 @@ pub struct AudioStore {
     owned: BTreeMap<PathBuf, Stamp>,
     /// Files a clean-up leaves for a later one: the undo history names them.
     kept: BTreeSet<PathBuf>,
+    /// Makes every new file fail, as a full disk does.
+    #[cfg(test)]
+    full: bool,
 }
 
 /// Audio a save could not bring along. The patch names it as before.
@@ -329,8 +332,10 @@ impl AudioStore {
         match placed.and_then(|()| write(&patch)) {
             Ok(()) => {
                 // What was not written may be in the files that nothing names
-                // now, and nowhere else.
-                if saving.report.left_behind.is_empty() && saving.report.unwritten.is_empty() {
+                // now, and nowhere else. Audio a recovery copy could not write
+                // is in none of its files, and may need the room.
+                let all_written = saving.report.unwritten.is_empty() || purpose == Purpose::Recovery;
+                if saving.report.left_behind.is_empty() && all_written {
                     saving.clean_up(&parent, &mut patch);
                 }
                 Ok(saving.report)
@@ -418,12 +423,17 @@ impl Saving<'_> {
                     .map(|(_, files)| files.as_slice());
                 let mut file = self.in_place(place, known.unwrap_or_default());
                 if file.is_none() && self.purpose == Purpose::Recovery {
-                    file = self.copy_in_place(place, entry);
+                    file = self.in_place(place, self.copies_of(entry));
                 }
-                let file = match file {
-                    Some(file) => Some(file),
-                    None => self.write_audio(place, audio.source())?,
-                };
+                if file.is_none() {
+                    file = self.write_audio(place, audio.source())?;
+                }
+                if file.is_none() {
+                    // Not written: the same audio may be here for another place.
+                    let known = self.store.files.get(&audio.source_id());
+                    let known = known.map(|(_, files)| files.as_slice()).unwrap_or_default();
+                    file = self.anywhere(known).or_else(|| self.anywhere(self.copies_of(entry)));
+                }
                 let here = file.is_some();
                 let file = file.unwrap_or_else(|| {
                     // A name without a folder of its own is the song's.
@@ -453,13 +463,25 @@ impl Saving<'_> {
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
 
-    /// The copy at this place of the file that `entry` names in another folder,
-    /// made before the audio in that file was loaded.
-    fn copy_in_place(&self, place: &DataPlace, entry: &PatchData) -> Option<String> {
-        let (file, base) = entry.file()?;
-        let (folder, name) = name::split(&file).ok()?;
-        let path = as_spelled(&base?.join(folder)).join(name);
-        self.in_place(place, self.store.copies.get(&path)?)
+    /// The file among `known` that is in this folder, at whatever place.
+    fn anywhere(&self, known: &[OnDisk]) -> Option<String> {
+        let file = known.iter().rev().find(|file| {
+            let name = file.path.file_name().and_then(|n| n.to_str());
+            file.path.parent() == Some(&self.folder) && name.and_then(name::number_in).is_some() && file.is_there()
+        })?;
+        Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
+    }
+
+    /// The copies of the file that `entry` names in another folder, made before
+    /// the audio in that file was loaded.
+    fn copies_of(&self, entry: &PatchData) -> &[OnDisk] {
+        let copies = || {
+            let (file, base) = entry.file()?;
+            let (folder, name) = name::split(&file).ok()?;
+            let path = as_spelled(&base?.join(folder)).join(name);
+            self.store.copies.get(&path)
+        };
+        copies().map(Vec::as_slice).unwrap_or_default()
     }
 
     /// Writes audio to a new file at `place`. `None` when a recovery copy has
@@ -479,11 +501,30 @@ impl Saving<'_> {
         }
     }
 
+    /// An entry with no audio in memory: [`Saving::copy_unread`], and when that
+    /// cannot copy its file, a recovery copy names the one it made for another
+    /// place. Returns what [`Saving::place`] does.
+    fn place_unread(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<bool, PatchFileError> {
+        let left = self.report.left_behind.len();
+        let here = self.copy_unread(place, entry)?;
+        if here || self.purpose != Purpose::Recovery {
+            return Ok(here);
+        }
+        let Some(file) = self.anywhere(self.copies_of(entry)) else {
+            return Ok(false);
+        };
+        if !entry.set_file(&file) {
+            return Ok(false);
+        }
+        self.report.left_behind.truncate(left);
+        Ok(true)
+    }
+
     /// An entry with no audio in memory: its file stays where it is when that
     /// is the patch's own folder, and is copied into it as it is when not. A
     /// file that is missing, or that cannot be copied, keeps its name. Returns
     /// what [`Saving::place`] does.
-    fn place_unread(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<bool, PatchFileError> {
+    fn copy_unread(&mut self, place: &DataPlace, entry: &mut PatchData) -> Result<bool, PatchFileError> {
         let Some((file, Some(base))) = entry.file() else {
             return Ok(false);
         };
@@ -558,6 +599,10 @@ impl Saving<'_> {
         place: &DataPlace,
         fill: impl FnOnce(&mut File) -> io::Result<()>,
     ) -> Result<(String, OnDisk), AudioProblem> {
+        #[cfg(test)]
+        if self.store.full {
+            return Err(io::ErrorKind::StorageFull.into());
+        }
         let Self { folder, own, .. } = &*self;
         let (folder, own) = (folder.clone(), own.clone());
         let purpose = self.purpose;

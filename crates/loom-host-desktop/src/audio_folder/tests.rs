@@ -815,6 +815,78 @@ fn a_file_that_text_has_no_room_to_name_is_left_behind() {
     }
 }
 
+/// A recovery copy that cannot write audio names the file it already has for
+/// it, at another place: audio from memory, and a file it copied as it was.
+#[test]
+fn a_full_recovery_folder_names_the_file_it_has() {
+    let (dir, path) = home("patch.ron");
+    let folder = dir.path().join("patch.audio");
+    let buffer = audio(0.1);
+    let mut store = AudioStore::default();
+    let copy = |store: &mut AudioStore, patch: Patch| {
+        let saved = store.save(patch, &path, Purpose::Recovery, write(&path)).unwrap();
+        (saved, fs::read_to_string(&path).unwrap())
+    };
+    copy(&mut store, song(&buffer));
+    store.full = true;
+    let moved = patch("modules: [(id: 7, kind: \"test.data@1\")]", &[(7, &buffer)]);
+    let (saved, text) = copy(&mut store, moved);
+    assert!(saved.unwritten.is_empty() && saved.left_behind.is_empty());
+    assert!(text.contains("patch.audio/a-6-audio.1.wav"), "{text}");
+    assert_eq!(names(&folder), ["a-6-audio.1.wav"]);
+
+    // The same for a file that is not audio this version reads: even one that
+    // is gone from its own folder.
+    let from = tempfile::tempdir().unwrap();
+    fs::create_dir(from.path().join("S.audio")).unwrap();
+    let file = from.path().join("S.audio/a.wav");
+    fs::write(&file, "from a later version").unwrap();
+    let named = |id: u32| {
+        let data = "data: {\"audio\": Buffer(file: \"S.audio/a.wav\")}";
+        let mut patch = patch(&format!("modules: [(id: {id}, kind: \"test.data@1\", {data})]"), &[]);
+        patch.set_data_base(from.path());
+        patch
+    };
+    let mut store = AudioStore::default();
+    copy(&mut store, named(8));
+    let first = names(&folder)
+        .into_iter()
+        .find(|name| name.starts_with("a-8-"))
+        .unwrap();
+    store.full = true;
+    for gone in [false, true] {
+        if gone {
+            fs::remove_file(&file).unwrap();
+        }
+        let (saved, text) = copy(&mut store, named(9));
+        assert!(saved.left_behind.is_empty());
+        assert!(text.contains(&format!("patch.audio/{first}")), "{text}");
+        assert!(folder.join(&first).is_file());
+    }
+}
+
+/// Audio that a recovery copy could not write keeps no older audio on the disk:
+/// that may be what it needs room for.
+#[test]
+fn a_full_recovery_folder_makes_room() {
+    let (dir, path) = home("patch.ron");
+    let folder = dir.path().join("patch.audio");
+    let mut store = AudioStore::default();
+    let copy = |store: &mut AudioStore, buffer: &Arc<Buffer>| {
+        let patch = song(buffer);
+        store.save(patch, &path, Purpose::Recovery, write(&path)).unwrap()
+    };
+    copy(&mut store, &audio(0.1));
+    assert_eq!(names(&folder), ["a-6-audio.1.wav"]);
+    let new = audio(0.2);
+    store.full = true;
+    assert_eq!(copy(&mut store, &new).unwritten.len(), 1);
+    assert_eq!(names(&folder), [""; 0]);
+    store.full = false;
+    assert!(copy(&mut store, &new).unwritten.is_empty());
+    assert_eq!(names(&folder), ["a-6-audio.1.wav"]);
+}
+
 /// A song named as the recovery copy is has an audio folder of the same name. A
 /// song's file that the copy lacks never gets the name of a file the copy has,
 /// so a restore plays no other audio in its place.
