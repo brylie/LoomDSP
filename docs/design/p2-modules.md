@@ -124,7 +124,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
 - **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
 - **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 2 s delay holds 256 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
-- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 53 µs with one delay for every gate, 75 µs with a random delay, where each gate goes among the others, and 65 µs with a falling delay, where each goes before a full queue. The slowest block took 166 µs, at a load average of 9 on 10 cores. With a longest delay of 10 s, and at a load average of 51, it took 633 µs.
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 63 µs with one delay for every gate, 160 µs with a random delay, where each gate goes among the others, and 78 µs with a falling delay, where each goes before a full queue. The medians were the same in five runs. The load average was 45 to 67 on 10 cores, so other programs held up some blocks. In the two runs with no held-up block, the slowest took 254 µs. In the others, single blocks took up to 45 ms.
 - `length` and `delay` are not smoothed: each is read once per gate.
 - Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
@@ -193,7 +193,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
 - **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
 - **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror has no amount, so it is its own module.
-- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed, and the slowest at one eighth. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
+- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
 - **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
 - **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
 - **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
@@ -201,7 +201,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
 - The curves are in `loom_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
 - Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
-- **Out of scope:** smoothing. It delays the phase, and no use needs it.
+- **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
 `loom.phase.mirror`:
 
@@ -215,7 +215,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - The output is `1 − |2 × phase − 1|`: up in the first half of the cycle, back down in the second, at twice the speed.
 - **It never wraps** while its input moves smoothly. A jump of the input is still a jump. An event per cycle comes from the phase before the mirror ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
 - **Its first 0 fires Phase Trigger,** by the first-frame rule, and no later one does.
-- **Its top is the last value below 1.** Phase Scale at Multiply 2 into Phase Wrap and Fold in Fold mode almost does the same, but Fold reaches 1, which is the place 0.
+- **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
 
 ## Macro (MT-UI-02)
 
@@ -403,7 +403,7 @@ Gate shaper:
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
 - Per-lane rate and direction in the sequencer (M3, FR-LIB-14).
-- Phase warp's smoothing. It delays the phase, and no use needs it.
+- Smoothing the output phase of Phase warp. It delays the phase, and no use needs it. Its amount is smoothed.
 
 ## Open points
 

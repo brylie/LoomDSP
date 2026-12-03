@@ -68,7 +68,7 @@ Set **Length mode** or **Delay mode** to Notes, and that time follows the tempo.
 
 ## When gates meet
 
-- **Restart:** the time of the gate starts again. The output stays high, and the gate lasts its full length from there. An envelope on **Gate** sees no new edge, so it does not play again. To play it again on each one, patch **Start** into the envelope.
+- **Restart:** the time of the gate starts again. The output stays high, and the gate lasts its full length from there. An envelope on **Gate** sees no new edge, so it does not play again. To play it again on each one, patch **Start** into the envelope and set the envelope's **Mode** to AD. **Start** is one sample long, so in ADSR the envelope would let go before its attack ends. Two starts on neighbouring samples count as one, because **Start** does not go low between them.
 - **Ignore:** a new gate is dropped while one plays. This is judged when the gate would start, after the delay.
 
 A gate exactly as long as the time between gates never goes low: one ends on the sample the next starts. **End** and **Start** both fire there, but a module that counts rising edges sees one long gate. Make the gate a little shorter to leave a gap.

@@ -97,6 +97,32 @@ fn a_reset_comes_before_a_trigger_on_its_frame() {
     assert!(frames(&wrap).is_empty());
 }
 
+/// With one step, a trigger on the same frame as a reset wraps on Moves, and
+/// only plays the one step on Stays.
+#[test]
+fn one_step_wraps_with_a_reset_only_on_moves() {
+    for (first, wraps) in [(0.0, &[0, 2][..]), (1.0, &[][..])] {
+        let mut module = Counter::new();
+        module.set_param(Counter::STEPS, 1.0);
+        module.set_param(Counter::FIRST, first);
+        let on = high(4, &[0, 2]);
+        let (phase, wrap) = play(&mut module, &on, &on);
+        assert_eq!(phase, [0.0; 4]);
+        assert_eq!(frames(&wrap), wraps, "First trigger {first}");
+    }
+}
+
+/// On Stays the first wrap comes on trigger N + 1, and the next N triggers later.
+#[test]
+fn on_stays_the_first_wrap_is_one_trigger_later() {
+    let mut module = Counter::new();
+    module.set_param(Counter::FIRST, 1.0);
+    let input = pulses(9);
+    let (_, wrap) = play(&mut module, &input, &vec![0.0; input.len()]);
+    let triggers: Vec<usize> = frames(&wrap).iter().map(|frame| frame / 2 + 1).collect();
+    assert_eq!(triggers, [5, 9]);
+}
+
 /// Turning Steps down past the count shows the last step, and the next trigger
 /// wraps. Turning it up again goes on from the count.
 #[test]

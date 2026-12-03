@@ -139,7 +139,9 @@ fn a_gone_gate_is_not_closed() {
     }
     waiting.add(gate(9_000, 0));
     waiting.close(length);
-    assert!(drain(&mut waiting, 9_000).iter().all(|&(_, mark)| mark == 1), "dropped");
+    let kept = drain(&mut waiting, 9_000);
+    assert_eq!(kept.len(), CAPACITY, "the dropped gate took no other with it");
+    assert!(kept.iter().all(|&(_, mark)| mark == 1), "dropped");
     waiting.add(gate(10, 0));
     waiting.clear();
     waiting.close(length);

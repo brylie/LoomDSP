@@ -44,8 +44,8 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 - **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger.** On Moves, the first trigger after the start or a reset moves to the second step. On Stays, it plays the first step, and the one after it moves. *Why a choice:* a trigger at the end of a loop means "this one is done", and a trigger on a beat means "play one now". The first wants Moves, the second Stays.
-- **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. *Why:* a wrap means N triggers have come, which is what "after N times" counts.
-- **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it: on Moves the count is then 1, on Stays 0. It is the rule of [Clock Divide](clock.md#clock-divide-details).
+- **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. On Moves, the first wrap comes on trigger N, and on Stays on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers on both. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
+- **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it: on Moves the count is then 1, on Stays 0. With one step, Moves has no second step to go to, so the count stays 0 and `wrap` fires. It is the rule of [Clock Divide](clock.md#clock-divide-details).
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
 - **The readout** counts steps from 1. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
@@ -53,7 +53,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
 Acceptance criteria:
 
-- [x] N triggers give the steps in order and one wrap; a reset gives the first step and no wrap (test).
+- [x] On Moves, N triggers give the steps in order and one wrap. On Stays, the first wrap comes on trigger N + 1. After that a wrap comes every N triggers on both. A reset alone gives the first step and no wrap. With one step, a trigger on the same frame as a reset wraps on Moves and not on Stays (test).
 - [x] For N and readers from 1 to 64, a reader of the phase is on the right step (test).
 - [x] On Moves the first trigger moves, on Stays it does not, at the start and after a reset (test).
 - [x] At N = 2, Phase Trigger stays low after its first frame, and Phase Scale counts no wraps (test).

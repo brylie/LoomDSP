@@ -10,8 +10,9 @@
 //!
 //! **Amount.** It runs from -1 to 1, and 0 changes nothing, bit for bit. A
 //! value outside is held at the end, and NaN counts as 0. At the ends the
-//! steepest part runs 8 times as fast as the input, and the flattest 8 times as
-//! slow. So a wrap stays a jump of over half a cycle, which is how a reader
+//! steepest part runs 8 times as fast as the input. The flattest runs 8 times
+//! as slow in a bend and an S-curve, and at 8/15 of the speed in a skew, whose
+//! two lines each cover half of the output. So a wrap stays a jump of over half a cycle, which is how a reader
 //! tells it from a step, while the amount holds still and the input moves less
 //! than 1/16 of a cycle per sample.
 //!

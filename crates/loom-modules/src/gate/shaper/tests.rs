@@ -159,6 +159,20 @@ fn from_input_keeps_the_length() {
     }
 }
 
+/// A gate held for longer than 32 bits of frames, over a day at 48 kHz, still
+/// lasts as long as its input, after its delay.
+#[test]
+fn a_gate_held_for_over_a_day_keeps_its_length() {
+    let mut module = shaper(&[(Shaper::LENGTH_MODE, FROM_INPUT), (Shaper::DELAY, 0.01)]);
+    let start = play_with(&mut module, &spans(20, &[(0, 20)]), &[0.0; 20], 512, &[]);
+    assert_eq!(start.gates, [(10, 20)]);
+    let frames = u64::from(u32::MAX) + 2_000;
+    module.now += frames;
+    let end = play_with(&mut module, &spans(40, &[(0, 5)]), &[0.0; 40], 512, &[]);
+    assert_eq!(end.gates, [(0, 15)], "the delay of 10 frames, after the fall");
+    assert_eq!(end.ends, [15]);
+}
+
 /// Restart takes over the gate that plays, and gives it the new length. Ignore
 /// drops a gate that comes due while another plays.
 #[test]

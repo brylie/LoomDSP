@@ -297,11 +297,17 @@ impl Shaper {
     /// Nothing happens when that gate is gone, dropped or replaced.
     fn close(&mut self) {
         let Some(rise) = self.open.take() else { return };
-        let length = u32::try_from(self.now - rise).unwrap_or(u32::MAX);
-        let length = NonZeroU32::new(length).unwrap_or(NonZeroU32::MIN);
+        let length = (self.now - rise).max(1);
         match &mut self.playing {
-            Some(Playing { start, end: end @ None }) => *end = Some(*start + u64::from(length.get())),
-            _ => self.waiting.close(length),
+            Some(Playing { start, end: end @ None }) => *end = Some(*start + length),
+            // A gate still waits only while less than its delay has passed, so
+            // its length is far below the limit of 32 bits.
+            _ => self.waiting.close(
+                u32::try_from(length)
+                    .ok()
+                    .and_then(NonZeroU32::new)
+                    .unwrap_or(NonZeroU32::MAX),
+            ),
         }
     }
 
