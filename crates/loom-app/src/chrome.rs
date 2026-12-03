@@ -125,6 +125,11 @@ impl App {
     /// anything else it is the runtime's next stop.
     pub(crate) fn step_from_menu(&mut self, back: bool) {
         use loom_ui::{Effects, TabStep};
+        // The pane's controls are no stop of the runtime's, which would
+        // start again from the window's first.
+        if self.view_has_focus(crate::canvas::View::Pane) {
+            return self.tab_in_pane(back);
+        }
         let more = crate::pane::menu::more_id();
         let from = (self.focus.clone()).filter(|id| *id == more || self.toolbar_stops().contains(id));
         let Some(from) = from else {

@@ -453,6 +453,24 @@ impl App {
         self.focus_pane(last.or_else(|| controls.first().copied()));
     }
 
+    /// Tab from what the pane's keys are on, as its own Tab goes: to the next
+    /// control, and past either end out of the pane.
+    pub(crate) fn tab_in_pane(&mut self, back: bool) {
+        let controls = self.session.pane.controls();
+        let focused = self.a11y.focus_in(View::Pane);
+        let at = controls.iter().position(|control| Some(*control) == focused);
+        let next = match (at, back) {
+            (None, false) => controls.first(),
+            (None, true) => None,
+            (Some(at), false) => controls.get(at + 1),
+            (Some(at), true) => at.checked_sub(1).and_then(|at| controls.get(at)),
+        };
+        match next {
+            Some(&control) => self.focus_pane(Some(control)),
+            None => self.tab_out_of_pane(back),
+        }
+    }
+
     /// Tab past the pane's last control, to the right column's tab list, or
     /// Shift+Tab (`back`) past its first, to More. With no More, to the
     /// canvas's last tile, and with no tile, to the top run's last stop.

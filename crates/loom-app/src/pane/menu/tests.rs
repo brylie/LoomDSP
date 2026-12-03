@@ -32,6 +32,31 @@ const PATCH: &str = r#"Patch(
     ],
 )"#;
 
+/// A patch whose front panel and whose sub-patch each have a Level.
+const LEVELS: &str = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Lead"),
+    subpatches: {
+        "voice": SubPatch(
+            metadata: Metadata(name: "Voice"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.display.meter@1"),
+                PatchModule(id: 2, kind: "loom.filter.svf@1"),
+            ],
+            cables: [],
+            exposed: [
+                Exposed(name: "Level", module: 1, output: "out"),
+                Exposed(name: "Cutoff", module: 2, param: "cutoff"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.display.meter@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+    ],
+    exposed: [Exposed(name: "Level", module: 1, output: "out")],
+)"#;
+
 /// [`PATCH`] in a window with the pane open and every meter's clip light
 /// lit, with a knob on the panel or none.
 fn open(knob: bool) -> Ui {
@@ -342,4 +367,63 @@ fn meters_called_the_same_are_told_apart() {
     tell_apart(&mut meters, |meter| Some(modules[meter.widget].to_string()));
     let names = meters.map(|meter| meter.name);
     assert_eq!(names, ["Level, Kick, 1", "Gain", "Level, Snare", "Level, Kick, 2"]);
+}
+
+/// Tab from the menu of a meter goes where Tab in the pane goes from the
+/// control that has the keys, both ways, and from the pane itself.
+#[test]
+fn tab_from_a_meters_menu_goes_as_tab_in_the_pane_goes() {
+    for back in [false, true] {
+        for on in ["Controls", "Cutoff"] {
+            let mut lands = Vec::new();
+            for menu in [false, true] {
+                let mut ui = open(true);
+                tab_to_more(&mut ui);
+                let key = if on == "Cutoff" { Key::Tab } else { Key::Escape };
+                tap(&mut ui, key, Modifiers::NONE);
+                assert_eq!(focused(&mut ui), on);
+                if menu {
+                    press_meter(&mut ui, "Level", PointerButton::Right);
+                    // On its item: Tab under a menu with none does nothing,
+                    // as under a tile's.
+                    tap(&mut ui, Key::Down, Modifiers::NONE);
+                    assert_eq!(focused(&mut ui), "Reset clip");
+                }
+                let keys = if back { Modifiers::SHIFT } else { Modifiers::NONE };
+                tap(&mut ui, Key::Tab, keys);
+                assert!(ui.app().overlays.pane_menu().is_none());
+                lands.push((focused(&mut ui), ui.runtime().focused().cloned()));
+            }
+            assert_eq!(lands[0], lands[1], "from {on}, back: {back}");
+        }
+    }
+}
+
+/// A menu of the pane closes when the pane shows another level's panel,
+/// also where that panel has an item of the same name: the menu would name
+/// another meter. The other meter keeps its light.
+#[test]
+fn a_menu_closes_when_the_pane_shows_another_level() {
+    for more in [false, true] {
+        let mut ui = Ui::with_app(app_of(LEVELS));
+        let _ = ui.redraw();
+        toggle(&mut ui);
+        if more {
+            tab_to_more(&mut ui);
+            tap(&mut ui, Key::Enter, Modifiers::NONE);
+        } else {
+            press_meter(&mut ui, "Level", PointerButton::Right);
+        }
+        assert!(ui.app().overlays.pane_menu().is_some());
+        let inside = ui.app().session.hierarchy.path_of(loom_core::ModuleId(2));
+        ui.send(Message::OpenLevel(inside));
+        let _ = ui.redraw();
+        assert!(ui.app().more_shown(), "it has a Level of its own");
+        assert!(ui.app().overlays.pane_menu().is_none());
+        assert_eq!(
+            ui.runtime().focused() == Some(&more_id()),
+            more,
+            "the keys are where the menu gives them"
+        );
+    }
 }

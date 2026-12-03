@@ -23,6 +23,8 @@ pub(crate) enum PaneMenu {
         /// The keys were on the button, so they go to the pane itself when
         /// the button goes while its menu is open.
         by_key: bool,
+        /// The panel it is about: the pane's tile when it opened.
+        tile: u32,
     },
     /// The menu of the meter that shows `item`, where it was right-clicked.
     Meter {
@@ -30,7 +32,18 @@ pub(crate) enum PaneMenu {
         item: String,
         /// Where the menu opens, in the window.
         at: Point,
+        /// The panel it is on: the pane's tile when it opened.
+        tile: u32,
     },
+}
+
+impl PaneMenu {
+    /// The panel it is about.
+    fn tile(&self) -> u32 {
+        match self {
+            Self::More { tile, .. } | Self::Meter { tile, .. } => *tile,
+        }
+    }
 }
 
 /// What the pane's header and menus ask.
@@ -114,6 +127,11 @@ pub(super) fn button(open: bool) -> Element {
 }
 
 impl App {
+    /// The tile of the panel shown.
+    fn pane_tile(&self) -> Option<u32> {
+        self.session.pane.tile().map(|tile| tile.id)
+    }
+
     /// The pane's meters that have a clip light, in panel order.
     pub(crate) fn pane_meters(&self) -> Vec<Meter> {
         let pane = &self.session.pane;
@@ -198,13 +216,13 @@ impl App {
     /// button pattern has it: the button had the focus, which a press never
     /// gives it (ui-layer.md, section 6, rule 8).
     fn open_more(&mut self) {
-        if !self.more_shown() {
+        let Some(tile) = self.pane_tile().filter(|_| self.more_shown()) else {
             return;
-        }
+        };
         let by_key = self.more_has_focus();
         self.close_slider_gesture();
-        self.overlays
-            .open(Overlay::Menu(ContextMenu::Pane(PaneMenu::More { by_key })));
+        let menu = PaneMenu::More { by_key, tile };
+        self.overlays.open(Overlay::Menu(ContextMenu::Pane(menu)));
         if by_key {
             self.menu_move(0);
         }
@@ -213,9 +231,15 @@ impl App {
     /// Opens the menu of the pane's meter `widget`, right-clicked at `at`.
     pub(super) fn open_meter_menu(&mut self, widget: usize, at: Point) {
         let meter = self.pane_meters().into_iter().find(|meter| meter.widget == widget);
-        let Some(meter) = meter else { return };
+        let (Some(meter), Some(tile)) = (meter, self.pane_tile()) else {
+            return;
+        };
         self.close_slider_gesture();
-        let menu = PaneMenu::Meter { item: meter.item, at };
+        let menu = PaneMenu::Meter {
+            item: meter.item,
+            at,
+            tile,
+        };
         self.overlays.open(Overlay::Menu(ContextMenu::Pane(menu)));
     }
 
@@ -226,8 +250,7 @@ impl App {
     fn reset_pane_clip(&mut self, item: &str) {
         self.overlays.close_tile_menu();
         let meter = self.pane_meters().into_iter().find(|meter| meter.item == item);
-        let tile = self.session.pane.tile().map(|tile| tile.id);
-        let (Some(meter), Some(module)) = (meter, tile) else {
+        let (Some(meter), Some(module)) = (meter, self.pane_tile()) else {
             return;
         };
         self.view_event(
@@ -295,19 +318,22 @@ impl App {
     }
 
     /// Keeps the pane's menus true to its panel, after the panel changed: a
-    /// menu whose meter is gone closes, and the keys that were on a More
-    /// that is gone go to the pane itself.
+    /// menu whose meter is gone closes, and so does every menu when the pane
+    /// shows another panel, where the same item may name another meter. The
+    /// keys that were on a More that is gone go to the pane itself.
     pub(super) fn pane_menus_follow(&mut self) {
-        let stale = match self.overlays.pane_menu() {
+        let open = self.overlays.pane_menu();
+        let elsewhere = open.is_some_and(|menu| Some(menu.tile()) != self.pane_tile());
+        let gone = match open {
             Some(PaneMenu::More { .. }) => !self.more_shown(),
             Some(PaneMenu::Meter { item, .. }) => !self.pane_meters().iter().any(|meter| meter.item == *item),
             None => false,
         };
-        let keys_were_on_more = match self.overlays.pane_menu() {
-            Some(PaneMenu::More { by_key }) => *by_key,
+        let keys_were_on_more = match open {
+            Some(PaneMenu::More { by_key, .. }) => *by_key,
             _ => self.more_has_focus(),
         };
-        if stale {
+        if elsewhere || gone {
             self.overlays.close_tile_menu();
         }
         if self.pane_open && !self.more_shown() && keys_were_on_more {
