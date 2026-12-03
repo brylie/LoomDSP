@@ -53,7 +53,7 @@ AGENTS.md states rules that CI only partly enforces. For each, ask what would br
 ## 4. Boundaries and layering
 
 - **Crate coupling.** For each dependency between workspace crates, ask what it is used for. One constant, one type, or one function is a smell: `loom-analysis` depended on all of `loom-core` for `safety::CEILING`. The script prints the graph; `grep -rn 'loom_core::' crates/X/src | sort | uniq -c` shows how deep a dependency goes.
-- **Engine crates stay UI-free.** `loom-core`, `loom-dsp`, `loom-modules`, `loom-patch`, and `loom-rt` never depend on Iced, cpal, or the app. Check `Cargo.toml` and `use` lines.
+- **Engine crates stay UI-free.** `loom-core`, `loom-dsp`, `loom-codecs`, `loom-modules`, `loom-patch`, and `loom-rt` never depend on Iced, cpal, or the app. Check `Cargo.toml` and `use` lines.
 - **Model and view (ADR-0021).** A view draws from a plain-data model that `ui_snapshot` reports. A view that queries `&Graph` or `&Controller` while building widgets is a finding, because a headless test cannot see what it shows.
 - **Persistence and layout.** Whether two parameters form a pair is a parameter fact; which widget shows them is a panel fact. Look for model rules inferred from the UI description, and judge whether the inference is a shortcut or the design (see section 10).
 - **Desktop concerns in the app.** Device enumeration, hot-plug, and recovery are host concerns. If `loom-cli` and `loom-app` both need them, they belong in `loom-host-desktop`.

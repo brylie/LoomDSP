@@ -1,0 +1,123 @@
+//! Tests for the live positions held between 250 ms boundaries.
+
+use super::*;
+use crate::motion::STEP;
+use loom_core::{EngineConfig, EngineParts};
+
+/// An engine with a Constant on an SVF's resonance, run once, with the
+/// Constant, the SVF, and the parameter.
+fn modulated() -> (EngineParts, ModuleId, ModuleId, usize) {
+    let mut parts = loom_core::create_engine(loom_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let source = c.add_module("loom.math.constant").unwrap();
+    let svf = c.add_module("loom.filter.svf").unwrap();
+    c.add_assignment_named(source, "out", svf, "resonance", 0.5).unwrap();
+    let param = c
+        .graph()
+        .node(svf)
+        .unwrap()
+        .descriptor
+        .param_index("resonance")
+        .unwrap();
+    c.commit().unwrap();
+    run(&mut parts);
+    (parts, source, svf, param)
+}
+
+/// Plays a tenth of a second, so a changed Constant has arrived.
+fn run(parts: &mut EngineParts) {
+    let (mut left, mut right) = ([0.0; 480], [0.0; 480]);
+    for _ in 0..10 {
+        parts.engine.process(&mut left, &mut right);
+    }
+}
+
+/// Sets the Constant, plays, and gives the position the engine then has.
+fn moved_to(parts: &mut EngineParts, source: ModuleId, svf: ModuleId, param: usize, value: f32) -> f32 {
+    parts.controller.set_param_named(source, "value", value).unwrap();
+    run(parts);
+    parts.controller.modulated(svf, param).unwrap()
+}
+
+/// In full motion every read is the engine's, and nothing is kept.
+#[test]
+fn full_motion_reads_the_engine() {
+    let (mut parts, source, svf, param) = modulated();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    for value in [0.2, 0.6] {
+        let position = moved_to(&mut parts, source, svf, param, value);
+        let mut live = held.source(&parts.controller, false, 1, now);
+        assert_eq!(live.position(&parts.controller, svf, param), Some(position));
+    }
+    assert!(held.positions.is_empty());
+}
+
+/// With reduced motion a position stays until the next boundary, and then
+/// is the engine's again.
+#[test]
+fn reduced_motion_holds_a_position_to_the_boundary() {
+    let (mut parts, source, svf, param) = modulated();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    let read = |held: &mut HeldPositions, parts: &EngineParts, at: Instant| {
+        held.source(&parts.controller, true, 1, at)
+            .position(&parts.controller, svf, param)
+    };
+    let first = moved_to(&mut parts, source, svf, param, 0.2);
+    assert_eq!(read(&mut held, &parts, now), Some(first));
+    let second = moved_to(&mut parts, source, svf, param, 0.6);
+    assert_ne!(first, second);
+    let just_before = now + STEP - std::time::Duration::from_millis(1);
+    assert_eq!(read(&mut held, &parts, just_before), Some(first));
+    assert_eq!(read(&mut held, &parts, now + STEP), Some(second));
+}
+
+/// A position never taken is read once, and held from then.
+#[test]
+fn a_missing_position_is_read_once() {
+    let (mut parts, source, svf, param) = modulated();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    let id = parts.controller.graph().assignments().next().unwrap().0;
+    parts.controller.set_assignment_enabled(id, false).unwrap();
+    let _ = held.source(&parts.controller, true, 1, now);
+    parts.controller.set_assignment_enabled(id, true).unwrap();
+    parts.controller.commit().unwrap();
+    let first = moved_to(&mut parts, source, svf, param, 0.2);
+    for value in [0.2, 0.6] {
+        let _ = moved_to(&mut parts, source, svf, param, value);
+        let mut live = held.source(&parts.controller, true, 1, now);
+        assert_eq!(live.position(&parts.controller, svf, param), Some(first));
+    }
+}
+
+/// A parameter whose live value the engine no longer has shows none at
+/// once, not at the next boundary.
+#[test]
+fn a_position_the_engine_dropped_is_dropped_at_once() {
+    let (mut parts, _, svf, param) = modulated();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    let mut live = held.source(&parts.controller, true, 1, now);
+    assert!(live.position(&parts.controller, svf, param).is_some());
+    parts.controller.remove_module(svf).unwrap();
+    parts.controller.commit().unwrap();
+    let mut live = held.source(&parts.controller, true, 1, now);
+    assert_eq!(live.position(&parts.controller, svf, param), None);
+    assert!(held.positions.is_empty());
+}
+
+/// Positions read from one engine never show for another.
+#[test]
+fn another_engine_starts_afresh() {
+    let (mut parts, source, svf, param) = modulated();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    let first = moved_to(&mut parts, source, svf, param, 0.2);
+    let mut live = held.source(&parts.controller, true, 1, now);
+    assert_eq!(live.position(&parts.controller, svf, param), Some(first));
+    let second = moved_to(&mut parts, source, svf, param, 0.6);
+    let mut live = held.source(&parts.controller, true, 2, now);
+    assert_eq!(live.position(&parts.controller, svf, param), Some(second));
+}

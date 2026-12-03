@@ -119,7 +119,9 @@ fn the_exposed_mark_is_over_its_widget() {
         WidgetViewKind::Knob { steps: 0 },
         WidgetViewKind::Light,
         WidgetViewKind::Readout { width: 3 },
-        WidgetViewKind::Scope,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
     ] {
         let mut scene = scene_with(vec![(kind.clone(), 0)]);
         let plain = ControlGeometry::build(&scene, &PanelValues::new(), crate::Steps::default(), &style);
@@ -1045,7 +1047,13 @@ fn an_arrow_step_on_a_control_with_two_values() {
 /// A button and a widget that only shows a value have no arrow step.
 #[test]
 fn no_arrow_step_on_a_button_or_a_display() {
-    for kind in [WidgetViewKind::Button, WidgetViewKind::Light, WidgetViewKind::Scope] {
+    for kind in [
+        WidgetViewKind::Button,
+        WidgetViewKind::Light,
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
+    ] {
         assert_eq!(arrow_step(&kind, ControlPart::Main, 0.5, 0.0, true, false), None);
     }
 }
@@ -1328,4 +1336,145 @@ fn a_value_past_the_end_has_an_arrow_there() {
         let contrast = loom_style::measure::contrast_ratio(style.surfaces.text_dim, behind);
         assert!(contrast >= 3.0, "{contrast}");
     }
+}
+
+/// A scene with one shape preview, and the values that draw `shape` and
+/// `live_shape` in it.
+fn one_preview(shape: Vec<f32>, live_shape: Vec<f32>) -> (Scene, PanelValues) {
+    let mut module = scene().modules()[0].clone();
+    module.panel = PanelView {
+        width: 9,
+        height: 6,
+        widgets: vec![WidgetView {
+            kind: WidgetViewKind::Shape {
+                width: 9,
+                signal: Some(loom_style::SignalRole::Modulation),
+            },
+            x: 0,
+            y: 0,
+            label: "Shape".into(),
+            hover: crate::scene::HoverText::default(),
+            hidden: false,
+            exposed: false,
+            inert: false,
+            given_size: None,
+        }],
+        ..PanelView::default()
+    };
+    let mut values = PanelValues::new();
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            shape,
+            live_shape,
+            ..WidgetValue::default()
+        },
+    );
+    (Scene::new(vec![module], Vec::new()), values)
+}
+
+/// The live shape is dashed, as wide as a mark, in the assignment colour, and
+/// drawn after it, and inside the plot. The solid line is the same
+/// with it and without (panel-widgets.md, Read-only shape preview).
+#[test]
+fn a_live_shape_is_a_thin_dashed_line_over_the_solid_one() {
+    let style = loom_style::DARK;
+    let build = |live: Vec<f32>| {
+        let (scene, values) = one_preview(vec![0.2, 0.8, 0.5], live);
+        ControlGeometry::build(&scene, &values, crate::Steps::default(), &style)
+    };
+    let without = build(Vec::new());
+    let with = build(vec![0.9, 0.9, 0.9]);
+    assert_eq!(without.lines.len(), 2, "no live shape, no dashes");
+    assert_eq!(with.shapes.len(), without.shapes.len());
+    let (solid, dashed) = with.lines.split_at(2);
+    for (a, b) in solid.iter().zip(&without.lines) {
+        assert_eq!((a.ends(), a.colour(), a.width()), (b.ends(), b.colour(), b.width()));
+    }
+    assert!(dashed.len() > 5, "dashes: {}", dashed.len());
+    let [x, y, width, height] = with.shapes[0].rect();
+    let plot = Rect::new(Point::new(x, y), Size::new(width, height));
+    let [on, off] = style.canvas.controls.live_shape_dash;
+    for pair in dashed.windows(2) {
+        assert!((pair[0].ends().1.x - pair[0].ends().0.x - on).abs() < 1e-2);
+        assert!((pair[1].ends().0.x - pair[0].ends().1.x - off).abs() < 1e-2);
+    }
+    for dash in dashed {
+        assert_eq!(dash.colour(), packed(style.roles.assignment));
+        assert_eq!(dash.width(), style.canvas.controls.live_shape_line);
+        let (from, to) = dash.ends();
+        assert!(plot.contains(from) && plot.contains(to), "{from:?} to {to:?}");
+    }
+}
+
+/// How far apart two shapes are is told in world units, from their farthest
+/// two samples.
+#[test]
+fn a_preview_distance_is_in_world_units() {
+    let style = loom_style::DARK;
+    assert_eq!(preview_distance(&[0.5; 3], &[0.5; 3], &style), 0.0);
+    let (scene, values) = one_preview(vec![0.0, 1.0], Vec::new());
+    let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
+    let (from, to) = geometry.lines[0].ends();
+    let whole = preview_distance(&[0.0, 0.3], &[0.0, 1.3], &style);
+    assert!((whole - (from.y - to.y)).abs() < 1e-3, "{whole} against the drawn rise");
+    assert!((preview_distance(&[0.0, 0.5], &[0.5, 0.5], &style) - whole * 0.5).abs() < 1e-3);
+}
+
+/// A refresh that moves only a live dot or a live shape is a live change:
+/// the steady generation, which the accessibility nodes follow, stays. Any
+/// other change moves it, and the same value moves nothing.
+#[test]
+fn a_refresh_of_live_marks_is_a_live_change() {
+    let part = |live| {
+        Some(PartValue {
+            live,
+            ..PartValue::default()
+        })
+    };
+    let base = WidgetValue {
+        position: 0.5,
+        shape: vec![0.1, 0.2],
+        second: part(None),
+        ..WidgetValue::default()
+    };
+    let mut values = PanelValues::new();
+    values.refresh(1, 0, base.clone());
+    let moved = [
+        WidgetValue {
+            live: Some(0.3),
+            ..base.clone()
+        },
+        WidgetValue {
+            live_shape: vec![0.4, 0.5],
+            ..base.clone()
+        },
+        WidgetValue {
+            second: part(Some(0.7)),
+            ..base.clone()
+        },
+        base.clone(),
+    ];
+    for value in moved {
+        let (live, steady) = (values.live_generation(), values.steady_generation());
+        values.refresh(1, 0, value.clone());
+        assert_ne!(values.live_generation(), live, "{value:?}");
+        assert_eq!(values.steady_generation(), steady, "{value:?}");
+        assert_eq!(values.get(1, 0), Some(&value));
+        let generation = values.generation();
+        values.refresh(1, 0, value.clone());
+        assert_eq!(values.generation(), generation, "the same value again");
+    }
+    let steady = values.steady_generation();
+    values.refresh(
+        1,
+        0,
+        WidgetValue {
+            position: 0.6,
+            live: Some(0.1),
+            ..base
+        },
+    );
+    assert_ne!(values.steady_generation(), steady);
 }

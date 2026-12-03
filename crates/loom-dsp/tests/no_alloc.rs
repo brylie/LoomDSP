@@ -19,7 +19,9 @@ use loom_dsp::limiter::{self, Limiter, Mode};
 use loom_dsp::loudness::LevelMatch;
 use loom_dsp::noise::{Colour, Noise};
 use loom_dsp::oscillator::{Pulse, Saw, SlowWave, Triangle};
+use loom_dsp::phase::{fraction, warp};
 use loom_dsp::random::Rng;
+use loom_dsp::resample::Resampler;
 use loom_dsp::slew::Slew;
 use loom_dsp::voice::{Allocator, Mode as VoiceMode, Note, NoteId};
 
@@ -131,6 +133,20 @@ fn shapes_never_allocate() {
     });
 }
 
+/// The phase helpers and every warp shape.
+#[test]
+fn phases_never_allocate() {
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let phase = fraction(i as u64, FRAMES as u64);
+            warp::bend(phase, 0.5);
+            warp::s_curve(phase, -0.5);
+            warp::skew(phase, 1.0);
+            warp::mirror(phase);
+        }
+    });
+}
+
 /// Noise of each colour, with its restarts and state copy.
 #[test]
 fn noise_never_allocates() {
@@ -192,6 +208,17 @@ fn envelope_and_slew_never_allocate() {
         envelope.reset();
         slew.reset();
     });
+}
+
+/// Converting up and down, past both ends of the input.
+#[test]
+fn resampling_never_allocates() {
+    let input = vec![0.5; FRAMES];
+    let mut output = vec![0.0; FRAMES * 3];
+    for to in [44_100.0, 96_000.0] {
+        let resampler = Resampler::new(f64::from(RATE), to);
+        assert_no_alloc(|| resampler.process(&input, 0, &mut output));
+    }
 }
 
 /// The blends: a member fade through starts, reversals, waits, and cuts,

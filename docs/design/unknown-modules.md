@@ -43,7 +43,7 @@ A module is unknown when its `kind` (`"id@version"`) is not in this build's regi
 |---|---|---|
 | Move, select, label | Yes | Change the label in the inspector |
 | Delete | Yes | Its cables, assignments, and MIDI mappings go with it, as for any module. One undo step |
-| Copy, paste, duplicate | Yes | The copy is a placeholder with the same data ([clipboard](clipboard.md)) |
+| Copy, paste, duplicate | Yes | The copy is a placeholder with the same data, without its audio ([clipboard](clipboard.md#audio)) |
 | Remove one of its cables or assignments | Yes | The port stays shown until the patch is saved and opened again, so the tile does not change shape under the pointer |
 | Add a cable or an assignment to or from it | No | The status bar says **Cannot connect to an unknown module** |
 | Change its parameters | No | There are no controls, and the inspector shows them read only |

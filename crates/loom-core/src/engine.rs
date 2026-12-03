@@ -155,11 +155,17 @@ pub(crate) enum Command {
         displays: u8,
         /// Bit `i` set when display value `i` is a trigger.
         triggers: u8,
+        /// One value per data slot of the module's descriptor.
+        data: Box<[crate::SlotData]>,
     },
     RemoveModule {
         slot: usize,
     },
     SwapSchedule(Box<Schedule>),
+    /// Puts new data in module instances. The engine swaps each value in
+    /// place and returns the same box, so the old values are freed on the
+    /// control thread. All of one command's values change in one buffer.
+    SwapData(Box<[crate::data::SlotSwap]>),
     SetParam {
         slot: usize,
         index: usize,
@@ -201,7 +207,11 @@ pub(crate) enum Command {
 }
 
 pub(crate) enum Garbage {
-    Module(#[expect(dead_code, reason = "dropped on the control thread")] Box<dyn Module>),
+    Module(
+        #[expect(dead_code, reason = "dropped on the control thread")] Option<Box<dyn Module>>,
+        #[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::SlotData]>,
+    ),
+    Data(#[expect(dead_code, reason = "dropped on the control thread")] Box<[crate::data::SlotSwap]>),
     Schedule(#[expect(dead_code, reason = "dropped on the control thread")] Box<Schedule>),
     HeldSet(#[expect(dead_code, reason = "dropped on the control thread")] Box<HeldSet>),
     Input(#[expect(dead_code, reason = "dropped on the control thread")] crate::audio_input::InputReader),
@@ -278,6 +288,9 @@ struct MappedControl {
 /// audio callback.
 pub struct Engine {
     slots: Box<[Option<Box<dyn Module>>]>,
+    /// Each instance's data, beside it in the same slot. Empty for a slot
+    /// with no module, or a module with no data.
+    data: Box<[Box<[crate::SlotData]>]>,
     /// Display values per slot (0 for most modules), and where they go.
     display_counts: Box<[u8]>,
     displays: Arc<DisplayTable>,
@@ -367,6 +380,7 @@ impl Engine {
     ) -> Self {
         Self {
             slots: (0..config.max_modules).map(|_| None).collect(),
+            data: (0..config.max_modules).map(|_| Box::default()).collect(),
             display_counts: vec![0; config.max_modules].into_boxed_slice(),
             displays,
             live,
@@ -770,16 +784,21 @@ impl Engine {
                     id,
                     displays,
                     triggers,
+                    data,
                 } => {
-                    if let Some(old) = self.slots[slot].replace(module) {
-                        self.discard(Garbage::Module(old));
+                    let old = self.slots[slot].replace(module);
+                    let old_data = std::mem::replace(&mut self.data[slot], data);
+                    if old.is_some() || !old_data.is_empty() {
+                        self.discard(Garbage::Module(old, old_data));
                     }
                     self.display_counts[slot] = displays;
                     self.displays.claim(slot, id, triggers);
                 }
                 Command::RemoveModule { slot } => {
-                    if let Some(old) = self.slots[slot].take() {
-                        self.discard(Garbage::Module(old));
+                    let old = self.slots[slot].take();
+                    let old_data = std::mem::take(&mut self.data[slot]);
+                    if old.is_some() || !old_data.is_empty() {
+                        self.discard(Garbage::Module(old, old_data));
                     }
                     self.display_counts[slot] = 0;
                     self.displays.release(slot);
@@ -860,6 +879,7 @@ impl Engine {
                     self.seed_midi_maps();
                     self.stats.schedule_swaps.fetch_add(1, Ordering::Relaxed);
                 }
+                Command::SwapData(swaps) => self.swap_data(swaps),
                 Command::SetParam {
                     slot,
                     index,
@@ -971,6 +991,18 @@ impl Engine {
         }
         // After the whole batch, so several changes act as one (rule 9).
         crate::cable_fade::start_setting_ramps(&mut self.schedule, self.frame > 0);
+    }
+
+    /// Puts new data in module instances and hands the old values back.
+    fn swap_data(&mut self, mut swaps: Box<[crate::data::SlotSwap]>) {
+        for swap in &mut swaps {
+            // Both indices were checked when the command was made. A value
+            // for an instance that is gone stays in the box.
+            if let Some(value) = self.data.get_mut(swap.slot).and_then(|data| data.get_mut(swap.index)) {
+                std::mem::swap(value, &mut swap.data);
+            }
+        }
+        self.discard(Garbage::Data(swaps));
     }
 
     /// Hands memory back to the control thread for freeing.
@@ -1259,6 +1291,7 @@ impl Engine {
         let audio_input = &self.input_buffer[..frames];
         let midi = &self.midi[..];
         let slots = &mut self.slots;
+        let data = &self.data;
         let transport = self.transport.info(self.frame);
         let Schedule {
             input_ptrs,
@@ -1338,6 +1371,7 @@ impl Engine {
                         &audio_input[offset..offset + len]
                     },
                     input_channels,
+                    data: &[],
                 };
                 // SAFETY: the compiler gives every output its own buffer of
                 // `max_block` floats. Inputs point at other modules' outputs,
@@ -1357,6 +1391,7 @@ impl Engine {
                         len,
                     )
                     .with_defaults(op.defaulted)
+                    .with_data(&data[op.slot as usize])
                 };
                 module.process(&ctx, &mut io);
             }

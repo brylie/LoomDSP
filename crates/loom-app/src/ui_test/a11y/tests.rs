@@ -162,6 +162,7 @@ fn a_tile_with_no_family_is_named_by_its_title() {
                 kind: "future.effect@1".into(),
                 params: std::collections::BTreeMap::new(),
                 ranges: std::collections::BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: Vec::new(),

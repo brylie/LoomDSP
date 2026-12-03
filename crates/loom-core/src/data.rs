@@ -1,0 +1,237 @@
+//! Module data: the values of data slots (ADR-0032,
+//! `docs/design/module-data.md`).
+//!
+//! Data is built on the control thread and shared by [`Arc`]. The engine
+//! holds it next to each module instance, not inside it, and lends it to the
+//! module through [`PortIo`](crate::PortIo). So the module never owns data
+//! that it could free on the audio thread, and every copy of a module reads
+//! one allocation. A changed value is swapped in at a buffer boundary and the
+//! old one goes back to the control thread to be freed.
+
+use crate::descriptor::{DataDefault, DataKind, DataSlotSpec};
+use crate::error::LoomError;
+use crate::graph::ModuleId;
+use std::path::Path;
+use std::sync::Arc;
+
+mod buffer;
+mod curve;
+mod cut;
+mod notes;
+mod pattern;
+pub use buffer::{Buffer, Cleaned, ConvertError, Samples};
+pub use curve::{Curve, CurvePoint};
+pub use cut::Cut;
+pub use notes::{Note, NoteEvent, NotePlayer, Notes, Playing};
+pub use pattern::{Chord, ChordRoot, ChordShape, Lane, NoteName, Pattern, Step};
+
+/// The value of one data slot.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum SlotData {
+    /// The slot's default ([`DataSlotSpec::default`]).
+    #[default]
+    Empty,
+    /// Audio.
+    Buffer(Arc<Buffer>),
+    /// Audio the patch names that is not in memory: it is still being read,
+    /// or it could not be. Silent. A save writes the name back.
+    File(Arc<AudioFile>),
+    /// A curve.
+    Curve(Arc<Curve>),
+    /// Lanes of steps.
+    Pattern(Arc<Pattern>),
+    /// A clip of notes.
+    Notes(Arc<Notes>),
+}
+
+/// A value made to fit a slot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Fitted {
+    /// The value. It shares the memory of the one it was made from when that
+    /// fitted as it was.
+    pub value: SlotData,
+    /// What did not fit.
+    pub cut: Cut,
+}
+
+/// Audio a patch names by its file.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct AudioFile {
+    /// The file, relative to the patch: one folder name, `/`, one file name.
+    pub file: String,
+    /// The frame length the file was written with, if the slot has one.
+    pub frame_length: Option<u32>,
+    /// Slice points, in the file's frames.
+    pub slices: Vec<usize>,
+    /// The folder `file` is in when it is not the open patch's own, such as
+    /// a library folder. Never saved.
+    pub base: Option<Arc<Path>>,
+}
+
+/// Data in a patch that this build, or its module, does not know, as the
+/// patch's own text.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RawData {
+    /// The text, with nothing around it.
+    pub text: String,
+    /// The folder a file it names is in when that is not the open patch's
+    /// own. Never saved.
+    pub base: Option<Arc<Path>>,
+    /// Whether this build knows the kind, and the module has no place for it.
+    /// Such text is not counted as unknown data.
+    pub known: bool,
+}
+
+impl SlotData {
+    /// True when the slot still holds its default, which no patch writes.
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Self::Empty)
+    }
+
+    /// The audio, when the slot holds some.
+    pub fn buffer(&self) -> Option<&Arc<Buffer>> {
+        match self {
+            Self::Buffer(buffer) => Some(buffer),
+            _ => None,
+        }
+    }
+
+    /// The audio file, when its audio is not in memory.
+    pub fn file(&self) -> Option<&Arc<AudioFile>> {
+        match self {
+            Self::File(file) => Some(file),
+            _ => None,
+        }
+    }
+
+    /// True for audio, in memory or not.
+    pub fn is_audio(&self) -> bool {
+        matches!(self, Self::Buffer(_) | Self::File(_))
+    }
+
+    /// This value as a slot with `spec` holds it: cut to fit, and
+    /// [`SlotData::Empty`] when it is the slot's default. `None` when the slot
+    /// holds another kind, or audio that does not fit. Control thread only, as
+    /// it allocates.
+    pub fn fitted(&self, spec: &DataSlotSpec) -> Option<Fitted> {
+        let (value, cut) = match (self, spec.kind) {
+            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) | (Self::Notes(_), DataKind::Notes) => {
+                (self.clone(), Cut::default())
+            }
+            (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.misfit(&limits).is_none() => {
+                (self.clone(), Cut::default())
+            }
+            (Self::Curve(curve), DataKind::Curve(_)) if curve.is_short() => (
+                Self::Empty,
+                Cut {
+                    short: true,
+                    ..Cut::default()
+                },
+            ),
+            (Self::Curve(curve), DataKind::Curve(options)) => match curve.fitted(&options) {
+                Some((curve, cut)) => (Self::Curve(Arc::new(curve)), cut),
+                None => (self.clone(), Cut::default()),
+            },
+            (Self::Pattern(pattern), DataKind::Pattern(limits)) if pattern.has_lanes_of(&limits) => {
+                match pattern.fitted(&limits) {
+                    Some((pattern, cut)) => (Self::Pattern(Arc::new(pattern)), cut),
+                    None => (self.clone(), Cut::default()),
+                }
+            }
+            _ => return None,
+        };
+        let value = if value == Self::default_of(spec) {
+            Self::Empty
+        } else {
+            value
+        };
+        Some(Fitted { value, cut })
+    }
+
+    /// The default of a slot with `spec`, as a value. [`SlotData::Empty`] for
+    /// silence.
+    fn default_of(spec: &DataSlotSpec) -> Self {
+        match (spec.default, spec.kind) {
+            (DataDefault::Curve(points), _) => Self::Curve(Arc::new(Curve::new(points.to_vec(), []).0)),
+            (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
+            (DataDefault::Empty, DataKind::Curve(_)) => Self::Curve(Arc::default()),
+            (DataDefault::Empty, DataKind::Pattern(_)) => Self::Pattern(Arc::default()),
+            (DataDefault::Empty, DataKind::Notes) => Self::Notes(Arc::default()),
+            (DataDefault::Empty, DataKind::Buffer(_)) => Self::Empty,
+        }
+    }
+
+    /// Why the default of `spec` cannot be registered, if it cannot.
+    pub(crate) fn default_problem(spec: &DataSlotSpec) -> Option<&'static str> {
+        let made = match spec.default {
+            DataDefault::Empty => true,
+            DataDefault::Curve(points) => Curve::new(points.to_vec(), []).1.is_nothing(),
+            DataDefault::Gates(lanes) => {
+                let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);
+                lanes.len() <= Pattern::MAX_LANES && lanes.iter().all(fits)
+            }
+        };
+        let fits = made
+            && Self::default_of(spec)
+                .fitted(spec)
+                .is_some_and(|fitted| fitted.cut.is_nothing());
+        (!fits).then_some("a data slot's default must fit the slot")
+    }
+
+    /// Checks that the value fits `spec`.
+    pub(crate) fn check(&self, spec: &DataSlotSpec, module: ModuleId) -> Result<(), LoomError> {
+        let reason = match (self, spec.kind) {
+            (Self::Empty, _) | (Self::File(_), DataKind::Buffer(_)) => None,
+            (Self::Buffer(buffer), DataKind::Buffer(limits)) => buffer.misfit(&limits),
+            _ => match self.fitted(spec) {
+                None => Some("the slot holds another kind of data"),
+                Some(fitted) => (!fitted.cut.is_nothing()).then_some("it does not fit the slot"),
+            },
+        };
+        reason.map_or(Ok(()), |reason| {
+            Err(LoomError::DataDoesNotFit {
+                module,
+                slot: spec.name.to_string(),
+                reason,
+            })
+        })
+    }
+
+    /// What an engine at `sample_rate` plays for this value: audio when it is
+    /// in memory at that rate, other data of the slot's kind as it is, else the slot's
+    /// default.
+    pub(crate) fn for_engine(&self, spec: &DataSlotSpec, sample_rate: f32) -> Self {
+        match (self, spec.kind) {
+            (Self::Buffer(buffer), DataKind::Buffer(limits)) if buffer.plays_at(&limits, sample_rate) => self.clone(),
+            (Self::Curve(_), DataKind::Curve(_))
+            | (Self::Pattern(_), DataKind::Pattern(_))
+            | (Self::Notes(_), DataKind::Notes) => self.clone(),
+            _ => Self::played_default(spec),
+        }
+    }
+
+    /// What an engine plays for a slot at its default. [`SlotData::Empty`] for
+    /// the kind's own empty value, which the module reads without memory.
+    /// Control thread only, as it allocates.
+    pub fn played_default(spec: &DataSlotSpec) -> Self {
+        match spec.default {
+            DataDefault::Empty => Self::Empty,
+            _ => Self::default_of(spec),
+        }
+    }
+}
+
+/// One slot of one engine instance, to change. The engine swaps the value in
+/// place, so the same allocation carries the old values back.
+#[derive(Debug)]
+pub(crate) struct SlotSwap {
+    /// The engine slot of the instance.
+    pub slot: usize,
+    /// The data slot's index in the module's descriptor.
+    pub index: usize,
+    /// The new value, then the old one.
+    pub data: SlotData,
+}
+
+#[cfg(test)]
+mod tests;

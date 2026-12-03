@@ -18,7 +18,7 @@ WCAG 2.2, the web accessibility guidelines, asks for a way to pause, stop, or hi
 
 | What moves | With full motion | With reduced motion |
 |---|---|---|
-| A knob's live dot, a light's brightness, a face's moving marks | Every frame | Steps every 250 ms, showing the value at each step |
+| A knob's live dot, a preview's dashed live shape, a light's brightness, a face's moving marks | Every frame | Steps every 250 ms, showing the value at each step |
 | A trigger light | Flashes and fades over 120 ms | Lit for 250 ms, then dark, no fade |
 | A face's band | Its edge follows the cutoff | The range of the last second, as a still shape |
 | A scope, a level history, an XY Scope, a spectrum | Moves with the signal | A still snapshot, at most once a second, labelled "1 s ago" |

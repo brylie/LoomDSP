@@ -52,7 +52,7 @@ One module, `loom.phase.wrap`, with a `mode`. *Why one:* both bring any number i
 | Input | `in` (any signal, default 0) |
 | Output | `out` (phase, always in 0 to 1) |
 | Parameter | `mode`: 0 Wrap (default), 1 Fold |
-| Panel | A number line face, a segmented control for `mode` |
+| Panel | A number line face, a select list for `mode` |
 
 - **Wrap:** `out = x - floor(x)`. So 1.25 gives 0.25, -0.25 gives 0.75, and exactly 1 gives 0. If the `f32` result rounds to 1, it becomes 0. *Why:* a phase is always in [0, 1) ([clock.md](clock.md#signals-derived-from-the-transport)).
 - **Fold:** `t = x - 2 × floor(x / 2)` (so `t` is in [0, 2)), then `out = t` if `t <= 1`, else `2 - t`. So 0 gives 0, 1 gives 1, 1.25 gives 0.75, 2 gives 0, and -0.25 gives 0.25. Fold's range is [0, 1], closed. *Why:* a fold has no wrap point, it turns around, so both edges are reachable values.
@@ -70,7 +70,7 @@ Gates are high above 0.5 ([ADR-0007](../adr/0007-polymorphic-signal-model.md)). 
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
 | Parameters | `mode`: 0 Above (default), 1 Below. `hysteresis`: 0 to 1, default 0 |
-| Panel | A segmented control for `mode`, a knob |
+| Panel | A select list for `mode`, a knob |
 
 - Above: `gate` is high while `a > b`. Below: high while `a < b`. Equal gives low in both modes.
 - **Hysteresis** is a dead band around `b`: once high, the gate stays high until `a` falls `hysteresis` below `b` (Above), or rises that far above it (Below). *Why:* a noisy signal near the threshold would otherwise chatter.
@@ -83,7 +83,7 @@ Gates are high above 0.5 ([ADR-0007](../adr/0007-polymorphic-signal-model.md)). 
 | Inputs | `in1` to `in4` (gates, default 0) |
 | Output | `out` |
 | Parameters | `op`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A segmented control for `op`, a toggle |
+| Panel | A select list for `op`, a toggle |
 
 - **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
@@ -135,7 +135,7 @@ What the inputs mean depends on the mode:
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` |
 | Parameters | `mix`: 0 to 1, default 0.5. `law`: 0 Equal power (default), 1 Linear |
-| Panel | A horizontal fader, and a segmented control for `law` |
+| Panel | A horizontal fader, and a select list for `law` |
 
 - `mix` 0 is all `a`, 1 is all `b`. A [modulation assignment](modulation.md) can drive `mix`, so there is no `mix` input.
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
@@ -173,7 +173,7 @@ What the inputs mean depends on the mode:
 | Inputs | `in` (default 0), `trigger` (default 0) |
 | Output | `out` |
 | Parameter | `mode`: 0 Sample (default), 1 Track |
-| Panel | A segmented control |
+| Panel | A select list |
 
 - **The mode is a setting,** not chosen by what is patched. *Why:* `is_connected` reports cables only, and a module that picks its behaviour from the cables would change when a cable is removed, which is hard to see.
 - **Sample:** on a rising edge of `trigger`, `out` takes the value of `in` on the same frame, then holds. **Track:** while `trigger` is high, `out` follows `in`; when it goes low, `out` holds.
@@ -201,7 +201,7 @@ What the inputs mean depends on the mode:
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `out` (bipolar, −1 to 1), `out90` (the same wave a quarter cycle ahead), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square |
-| Panel | A shape preview, a segmented control for `sync`, a select list for `shape`, knobs for `rate` and `cycles` |
+| Panel | A shape preview, a select list for `sync`, a select list for `shape`, knobs for `rate` and `cycles` |
 
 - **Free:** an internal phase moves at `rate` Hz. The `phase` input is ignored, even with a cable on it. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. *Why a mode, not "a cable decides":* the input has a default, so `is_connected` cannot be the switch ([clock.md](clock.md#default-inputs)). A whole `cycles` keeps the wave continuous where the input wraps.
 - With nothing connected in Synced mode, the output follows the transport's bar phase, and holds when the transport stops. Free mode keeps running.
@@ -247,7 +247,7 @@ Both follow `loom.filter.svf`: an `in` port, a `cutoff` input in pitch units add
 | Input | `in`, `cutoff` (pitch, default 0) |
 | Output | `out` |
 | Parameters | `cutoff`: 20 to 20000 Hz, logarithmic, default 1000. `resonance`: 0 to 1, default 0.2. `drive`: 0 to 1, default 0. `slope`: a choice, 0 12 dB, 1 18 dB, 2 24 dB (default) |
-| Panel | A response curve face, a segmented control for `slope`, knobs for the rest |
+| Panel | A response curve face, a select list for `slope`, knobs for the rest |
 
 - **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#one-pole-loomfilteronepole), which has no resonance.
 - Cascaded one-pole low-pass stages with feedback from the last stage of the chosen length back to the input. `out` is that last stage.

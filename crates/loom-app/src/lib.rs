@@ -9,6 +9,7 @@
 
 mod a11y;
 mod alerts;
+mod audio_data;
 mod audio_watch;
 #[cfg(test)]
 mod autosave_tests;
@@ -100,6 +101,8 @@ mod scene;
 mod screenshot;
 mod script_vars;
 mod seen;
+#[cfg(test)]
+mod select_list_tests;
 mod services;
 mod session;
 mod settings;
@@ -112,6 +115,7 @@ mod stream;
 mod style;
 mod subscriptions;
 mod surface;
+mod switch;
 mod tabs;
 mod targets;
 #[cfg(any(test, feature = "test-ui"))]
@@ -655,6 +659,8 @@ enum Message {
     A11y(a11y::Event),
     /// A native dialog's answer, for what waits on it (`dialogs.rs`).
     Dialog(dialogs::DialogAnswer),
+    /// Audio in data slots (`audio_data.rs`).
+    AudioData(audio_data::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
 }
@@ -891,6 +897,8 @@ impl Message {
             // A native dialog's answer: what it was asked for is already
             // decided, as a question's answer is.
             | Self::Dialog(_)
+            // Audio that arrives was asked for already.
+            | Self::AudioData(audio_data::Message::Arrived(_))
             | Self::AskRecovery
             // These say they were ignored, so they must arrive.
             | Self::FileDropped(_)
@@ -909,6 +917,7 @@ impl Message {
             // read meanwhile must not go missing.
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
             Self::Key(_)
+            | Self::AudioData(audio_data::Message::Choose { .. })
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }
@@ -1003,6 +1012,8 @@ struct App {
     session: session::PatchSession,
     /// The recovery folder and the examples folder, for the whole run.
     run_files: document::RunFiles,
+    /// The last copy's audio, which a paste gets back, also in another patch.
+    copied: clipboard::Copied,
     /// Which tab the right panel shows. It stays when the patch changes.
     right_tab: RightTab,
     /// The part with keyboard focus, as `FocusMoved` last said. While a text
@@ -1181,6 +1192,8 @@ struct Loaded {
     /// What loaded differently from the file, such as a saved control
     /// range that was not kept (control-ranges.md, rule 7).
     notes: Vec<loom_patch::LoadWarning>,
+    /// The audio files the patch file names.
+    audio_store: loom_host_desktop::audio_folder::AudioStore,
 }
 
 impl App {
@@ -1222,7 +1235,13 @@ impl App {
             return;
         }
         let current = self.current_patch();
-        for report in self.run_files.autosave(&mut self.session.document, now, current) {
+        let session = &mut self.session;
+        let history = &mut session.edits.history;
+        let store = &session.audio.store;
+        let reports = self
+            .run_files
+            .autosave(&mut session.document, now, current, history, store);
+        for report in reports {
             self.autosave_report(report);
         }
     }
@@ -1237,7 +1256,8 @@ impl App {
                 self.alerts.clear(alerts::Cause::Autosave);
                 self.alerts.say(recovery::AUTOSAVE_WORKS);
             }
-            recovery::Report::Note(line) => self.alerts.warn(line),
+            // After what a Save said at the same moment: that may be a warning.
+            recovery::Report::Note(line) => self.alerts.warn_after(&line),
         }
     }
 
@@ -1404,6 +1424,12 @@ impl App {
             }
             readings.lasts = self.session.line_lasts.clone();
         }
+        // A refresh may be the first call past a boundary, and it draws
+        // every dot, so it takes the step for all of them.
+        let mut source =
+            self.session
+                .held_positions
+                .source(&self.session.controller, reduced, self.generation, self.clock.now());
         scene::update_panel_values_dragging(
             &mut self.session.values,
             &self.session.controller,
@@ -1413,6 +1439,7 @@ impl App {
             dragging,
             reduced.then_some(&self.session.face_ranges),
             &readings,
+            &mut source,
         );
         scene::set_ghosts(
             &mut self.session.values,
@@ -1974,6 +2001,7 @@ impl App {
         // where the tree says the canvas's focus is (`a11y.rs`).
         self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
+        self.a11y.list = crate::canvas::live_list(self, cx).map(|list| list.control);
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
         // live value just rebuilt, so it never reads a layout half made.
@@ -2292,6 +2320,7 @@ impl App {
             Message::AskRecovery => {
                 self.ask_recovery();
             }
+            Message::AudioData(message) => self.audio_data_message(message),
             message if self.clipboard_key(&message).is_some() => {
                 self.pending_shortcut = self.clipboard_key(&message).and_then(shortcut::Shortcut::clipboard);
             }
@@ -2325,6 +2354,11 @@ impl App {
                 .is_some_and(|retry| self.command_drains() != retry.before)
         {
             self.retry_staged_commit();
+            self.drain_idle_engine();
+        }
+        self.pump_audio();
+        while self.session.engine.stream.idle_mut().is_some() && self.audio_can_retry() {
+            self.pump_audio();
             self.drain_idle_engine();
         }
         if self.quit {
@@ -2565,6 +2599,7 @@ impl App {
         match message {
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
+            | Message::AudioData(_)
             | Message::AskRecovery
             | Message::Browser(_)
             | Message::Control(_)
@@ -2983,7 +3018,7 @@ Drag tiles to move them. Shift-click or drag a box to select several. Cmd/Ctrl+A
 Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
-With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter acts on a toggle, radio, or button.\n\
+With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle, radio, or button.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\

@@ -29,6 +29,16 @@ This is a **normalled** input, in Eurorack terms: the jack is wired inside the m
 
 **In Eurorack** a phase is just a ramp or sawtooth voltage. **In Bitwig Grid**, phase is a signal type of its own, with a whole family of modules that change it (the Ø modules: shift, reverse, mirror, bend, and others). LoomDSP follows Grid here: everything is a number on a cable, and phase is one way to read that number.
 
+### Which phase source?
+
+| You want a phase that follows | Use |
+|---|---|
+| A pitch | [Phase](../modules/loom.phase.generator.md) |
+| A slow rate in Hz | The **Phase** output of the [LFO](../modules/loom.mod.lfo.md) |
+| A note length, such as 1/4 | [Clock](../modules/loom.clock.clock.md) |
+| The bar or the beat | [Transport](../modules/loom.clock.transport.md), or no cable: many phase inputs follow the bar by themselves |
+| Triggers from somewhere else | [Clock to Phase](../modules/loom.phase.from-clock.md) |
+
 ## A phase on a cable is a list of samples
 
 The engine does not see a smooth line. It sees one number per sample, 48,000 times a second at 48 kHz. A 440 Hz phase moves about 0.009 per sample, so the numbers around a wrap look like this:
@@ -86,7 +96,7 @@ When a module starts, there is no earlier sample to compare with. LoomDSP fires 
 
 Some phases move smoothly back and forth and never jump:
 
-- **Ping-pong.** The phase goes 0 to 1 to 0 to 1, like Grid's Ø Mirror. A looper set to ping-pong reads its clip this way.
+- **Ping-pong.** The phase goes 0 to 1 to 0 to 1. Phase Mirror makes one. Bitwig Grid has a module for this too, Ø Mirror. A looper set to ping-pong reads its clip this way.
 - **Scrubbing.** An LFO, envelope, or knob moves a read position back and forth over part of a clip, like scratching a record.
 - **Holding.** The phase stops, or drifts slowly.
 
@@ -111,11 +121,57 @@ The answer is to look at what *makes* the ping-pong. A mirror is driven by an or
 
 In a phase-driven patch there is almost always a plain wrapping phase upstream. Take events from it, not from the shaped output.
 
+## Bending a phase
+
+A phase moves at one speed from 0 to 1. Bend it, and the same cycle has a fast part and a slow part. Draw the old phase along the bottom and the new one up the side: a straight line changes nothing, and a curve moves time.
+
+| Shape | What it does to time | Use it to |
+|---|---|---|
+| Bend | One end is slow, the other is fast | Make a pattern rush or drag across a bar |
+| S-curve | The middle is fast and the ends slow, or the other way | Ease a sweep in and out |
+| Skew | The first half is longer than the second, or the other way | Swing two steps |
+| Mirror | Up, then back | Play a pattern or a clip forward, then backward |
+
+Three rules keep a bent phase a phase:
+
+- **It starts at 0 and ends at 1, and only rises.** Then the cycles still line up, and a Phase Trigger after it fires at the same moment. A curve that went down for a moment would play a piece backward. Mirror does that on purpose, so it does not wrap at all.
+- **It never gets too steep.** The wrap rule asks for a jump of more than half a cycle. Where a curve runs 100 times as fast as its input, two samples in the middle of the cycle can be that far apart, and the jump at the end can be shorter than that. So our curves stop at 8 times.
+- **It never reaches 1.** The place 1 is the place 0. A value just below 1 can round up to 1, so a reader would be at the wrong end of the cycle for a sample. Our curves hold the last number below 1 instead.
+
+On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
+
+## A count read back from a phase
+
+A phase can also carry a whole number. The Counter counts triggers and gives *count ÷ steps*. After 7 triggers of 10, that is 0.7. A reader with 10 steps multiplies by 10 and drops the fraction, to get 7 back.
+
+But 0.7 has no exact `f32`. The nearest one is a hair too low, and dropping the fraction then gives 6:
+
+| How 0.7 is rounded | The `f32` (about) | Times 10 | Read back |
+|---|---|---|---|
+| To the nearest | 0.69999999 | 6.9999999 | 6, one step early |
+| Up | 0.70000005 | 7.0000005 | 7 |
+
+So LoomDSP rounds a count **up**, to the smallest `f32` that is not below the true fraction (`loom_dsp::phase::fraction`). The error is far too small to reach the next step. A phase made by counting samples, as in Clock to Phase, is rounded up for the same reason: rounded to the nearest, many hits of a multiplied clock would come one sample late.
+
 ## Who should report the end of a cycle
 
 The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they agree with Phase Trigger.
 
 Phase Trigger is the general tool for every other phase: one you made yourself, bent, scaled, or received from another module.
+
+## From triggers to a phase
+
+A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
+
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, or fire from it with Phase Trigger.
+
+The guess can be wrong, because nobody knows the next gap yet:
+
+- **The trigger is late.** The phase waits just below 1. Wrapping early would make a hit that the clock never asked for.
+- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. If the clock has doubled its speed, the phase goes back from less than 0.5. That jump is too small to be a wrap, so Phase Trigger does not see that one trigger. Catching up slowly instead would leave the two clocks apart for a while.
+- **No trigger comes.** After two gaps the clock counts as stopped.
+
+So it needs a steady clock. Add swing after the phase, not before it.
 
 ## Triggers, in short
 
@@ -130,10 +186,14 @@ The event that marks the end of a cycle is a **trigger**. In LoomDSP a trigger o
 | `loom.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `loom_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
 | `loom.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
+| `loom.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
 | `loom.logic.divide` (Clock Divide) | Passes on every Nth trigger. |
 | `loom_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `loom_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| Phase Scale, fold, reset ([#31](https://github.com/brylie/LoomDSP/issues/31)) | Planned: multiply, mirror, and reset a phase. |
+| `loom.phase.scale`, `loom.phase.wrap`, `loom.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
+| `loom.phase.shift`, `loom.phase.reverse` | Move a phase along its cycle, and run it backward. |
+| `loom.phase.warp` (Phase Warp), `loom.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
+| `loom_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading
 

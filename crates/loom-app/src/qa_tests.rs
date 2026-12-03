@@ -1631,6 +1631,7 @@ static BAD_OUTPUT: loom_core::ModuleDescriptor = loom_core::ModuleDescriptor {
     role: loom_core::ModuleRole::Dsp(|_| Box::<BadOutput>::default()),
     panel: loom_core::Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

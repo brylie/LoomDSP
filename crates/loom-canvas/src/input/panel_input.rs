@@ -745,8 +745,13 @@ impl CanvasModel<'_> {
                     out.take();
                     return true;
                 };
-                let up = matches!(named, Key::Up | Key::Right);
                 let kind = self.widget_kind(module, widget);
+                // A list reads from top to bottom, so Down is its next choice,
+                // open or closed (panel-widgets.md, Select list).
+                let up = match kind {
+                    Some(WidgetViewKind::Select { .. }) => matches!(named, Key::Down | Key::Right),
+                    _ => matches!(named, Key::Up | Key::Right),
+                };
                 if matches!(kind, Some(WidgetViewKind::Button)) {
                     self.emit(
                         out,

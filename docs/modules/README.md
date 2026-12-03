@@ -23,9 +23,9 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Delay Line](loom.time.delay.md) | `loom.time.delay` | Plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
 | [Dynamics](loom.dyn.dynamics.md) | `loom.dyn.dynamics` | Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can come from another signal. |
 | [EQ](loom.eq.eq.md) | `loom.eq.eq` | Shapes the balance of frequencies with two cuts, two shelves, and a mid band. |
-| [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: +0.1 doubles the cutoff. |
-| [One-Pole](loom.filter.onepole.md) | `loom.filter.onepole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: +0.1 doubles the cutoff. |
-| [SVF](loom.filter.svf.md) | `loom.filter.svf` | A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: +0.1 doubles the cutoff. |
+| [Ladder](loom.filter.ladder.md) | `loom.filter.ladder` | A resonant low-pass with a 12, 18, or 24 dB slope; high resonance thins the bass and, at 18 and 24 dB, sings on its own. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [One-Pole](loom.filter.onepole.md) | `loom.filter.onepole` | A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [SVF](loom.filter.svf.md) | `loom.filter.svf` | A resonant filter with low-pass, band-pass, high-pass, and notch outputs. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 
 ## Modulation
 
@@ -43,14 +43,20 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Chance](loom.rand.chance.md) | `loom.rand.chance` | Four lanes that pass each trigger or gate to output A with a set chance, and to output B otherwise. |
 | [Clock](loom.clock.clock.md) | `loom.clock.clock` | A phase, trigger, and gate at a musical rate, locked to the transport's bar 1. |
 | [Clock Divide](loom.logic.divide.md) | `loom.logic.divide` | Fires on every Nth trigger, so a fast clock makes slower rhythms. Offset fires earlier in the count, and Reset starts the count again. |
+| [Clock to Phase](loom.phase.from-clock.md) | `loom.phase.from-clock` | Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale and Phase Trigger after it to multiply the clock. |
+| [Counter](loom.logic.counter.md) | `loom.logic.counter` | Moves one step on each trigger and starts again after the last. The phase gives the step to Step Select, a sequencer, or any module that reads a phase. |
 | [Euclidean Rhythm](loom.gate.euclid.md) | `loom.gate.euclid` | Spreads a number of hits as evenly as possible over a number of steps, driven by a phase or a clock. |
-| [Phase](loom.phase.generator.md) | `loom.phase.generator` | Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs. |
+| [Gate Shaper](loom.gate.shaper.md) | `loom.gate.shaper` | Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends. |
+| [Phase](loom.phase.generator.md) | `loom.phase.generator` | A ramp from 0 to 1 at a pitch, to share between oscillators or to bend. |
+| [Phase Mirror](loom.phase.mirror.md) | `loom.phase.mirror` | Runs a phase forward in the first half of its cycle and backward in the second, at twice the speed. |
 | [Phase Reset](loom.phase.reset.md) | `loom.phase.reset` | Restarts a phase at zero on a trigger. After that, the phase moves at the input's speed. |
 | [Phase Reverse](loom.phase.reverse.md) | `loom.phase.reverse` | Runs a phase backward, at the same speed. An input of 0 stays 0, so the cycles still line up. |
 | [Phase Scale](loom.phase.scale.md) | `loom.phase.scale` | Runs a phase at multiply / divide times its speed, locked to the input. Divide counts the input's wraps from the first cycle or the last reset. |
 | [Phase Shift](loom.phase.shift.md) | `loom.phase.shift` | Moves a phase along its cycle, at the same speed. Put it before a Phase Trigger to fire at a chosen point. |
 | [Phase Trigger](loom.phase.trigger.md) | `loom.phase.trigger` | Fires a trigger each time the phase wraps, forward or backward. |
+| [Phase Warp](loom.phase.warp.md) | `loom.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](loom.phase.wrap.md) | `loom.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
+| [Step Select](loom.logic.step-select.md) | `loom.logic.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |
 | [Transport](loom.clock.transport.md) | `loom.clock.transport` | The patch's tempo, time signature, and play state. Every patch has exactly one. |
 
 ## Notes and pitch

@@ -89,13 +89,13 @@ If the base branch is missing or has no merge base with `HEAD`, every test runs.
 
 Each changed file falls in one of three classes. The first rule that matches wins.
 
-1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, and `docs/modules/`. These run every test.
+1. **Everything.** Files that any crate's build or tests may read, or that change how every crate builds: `Cargo.lock`, the root `Cargo.toml`, each crate's `Cargo.toml` (it can change the features of shared dependencies), `mise.toml`, `rust-toolchain` and `rust-toolchain.toml`, `.config/`, `.cargo/`, `examples/`, `docs/modules/`, and single files that a test reads: `docs/design/style-tokens.json`, `docs/design/audio-codecs.md`, and `.github/ISSUE_TEMPLATE/module.yml`. These run every test.
 2. **One crate.** A file under `crates/NAME/` belongs to that workspace member. It selects that crate and every crate that depends on it, through normal, dev, or build dependencies, as `cargo metadata` lists them.
-3. **Nothing.** Files no Rust test reads: `docs/` (but not `docs/modules/`), `scripts/`, `site/`, `.github/`, `.claude/`, `fuzz/`, the Markdown files at the root, `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
+3. **Nothing.** Files no Rust test reads: `docs/`, `scripts/`, `site/`, `.github/` (but not what class 1 names), `.claude/`, `fuzz/`, the Markdown files at the root, `prek.toml`, `_typos.toml`, `rustfmt.toml`, `deny.toml`, `codecov.yml`, `skills-lock.json`, `.gitignore`, `LICENSE`, and `AI_POLICY.md`. Their own checks (typos, the script tests, the ADR checks) still run in `mise run check`.
 
 Any other file runs everything. The list of files that select nothing is an allow list on purpose: a new kind of file outside `crates/` is tested in full until someone checks that no test reads it and adds it here.
 
-A test that reads another crate's files by path, not through a dependency, would be missed. Today none does: tests outside their own crate read only `examples/` and `docs/modules/`, which are in class 1. A new test that reads across crates must add the folder it reads to class 1.
+A test that reads another crate's files by path, not through a dependency, would be missed. Today none does: tests outside their own crate read only `examples/`, `docs/modules/`, and the single files above, which are in class 1. A new test that reads across crates must add the folder it reads to class 1.
 
 ### What the output says
 

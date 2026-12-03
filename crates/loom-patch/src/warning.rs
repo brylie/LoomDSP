@@ -4,6 +4,7 @@
 //! them so the app and the command line can tell the user. Callers match on
 //! the variant, never on the text, so the wording can change freely.
 
+use crate::DataIssue;
 use crate::PanelRepair;
 use loom_core::ParamRange;
 use std::fmt;
@@ -51,6 +52,26 @@ pub enum LoadWarning {
         /// The new Transport's module ID.
         module: u32,
     },
+    /// Data in the file that is not kept, so a save loses it
+    /// (`docs/design/module-data.md`).
+    DataNotKept {
+        /// The module's ID in the patch.
+        module: u32,
+        /// The data slot's name.
+        slot: String,
+        /// Why it is not kept.
+        reason: crate::Refusal,
+    },
+    /// Data that a module did not get as the file has it, cuts first.
+    Data {
+        /// What each slot did not get.
+        issues: Vec<DataIssue>,
+        /// Whether saving the patch loses what was cut.
+        lost: bool,
+    },
+    /// The patch would make a file too large to open again, so it cannot be saved
+    /// as it is (`docs/design/files.md`).
+    TooLargeToSave,
     /// A saved range on a parameter that offers no ranges is ignored.
     RangeIgnored {
         /// The module's ID in the patch.
@@ -201,10 +222,18 @@ impl LoadWarning {
         matches!(self, Self::PanelRepaired { .. } | Self::ValuesMoved(_))
     }
 
-    /// How serious it is. Only unknown modules change what the patch plays.
+    /// The warning about `issues`, if there are any. `lost` when the next save
+    /// loses what was cut, because no other file has it.
+    pub fn data(issues: Vec<DataIssue>, lost: bool) -> Option<Self> {
+        (!issues.is_empty()).then_some(Self::Data { issues, lost })
+    }
+
+    /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {
-            Self::UnknownModules { .. } => LoadLevel::Warning,
+            Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::Data { .. } | Self::TooLargeToSave => {
+                LoadLevel::Warning
+            }
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -243,6 +272,29 @@ impl fmt::Display for LoadWarning {
             Self::TransportAdded { module } => write!(
                 f,
                 "the patch had no Transport, so one was added as module {module} (120 BPM, 4/4, running)"
+            ),
+            Self::DataNotKept { module, slot, reason } => {
+                let slot = crate::data::name::shown(slot);
+                write!(
+                    f,
+                    "module {module}: its data \"{slot}\" is not kept, because {reason}. Saving the patch loses it."
+                )
+            }
+            Self::Data { issues, lost } => {
+                /// Most issues that are said one by one.
+                const MOST: usize = 3;
+                let shown: Vec<String> = issues.iter().take(MOST).map(ToString::to_string).collect();
+                f.write_str(&shown.join("; "))?;
+                if issues.len() > MOST {
+                    write!(f, "; and {} more", issues.len() - MOST)?;
+                }
+                if *lost && issues.iter().any(DataIssue::is_cut) {
+                    f.write_str(". Saving the patch loses what did not fit.")?;
+                }
+                Ok(())
+            }
+            Self::TooLargeToSave => f.write_str(
+                "the patch is too large to save, because its file would be larger than 64 MB. Make it smaller to save your changes.",
             ),
             Self::RangeIgnored { module, param } => write!(
                 f,

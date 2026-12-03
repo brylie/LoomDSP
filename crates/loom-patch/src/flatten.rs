@@ -28,6 +28,7 @@ use loom_core::{
     Registry, RoleDescriptor, THRU_IN, THRU_OUT,
 };
 use loom_dsp::blend;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -513,6 +514,7 @@ impl Patch {
         };
         let inner = flatten_level(&mut ctx, self.level(), &ModulePath(Vec::new()), None)?;
         let mut warnings = ctx.warnings;
+        warnings.extend(self.refused_data());
         if !ctx.unknown_kinds.is_empty() {
             warnings.push(LoadWarning::UnknownModules {
                 kinds: ctx.unknown_kinds,
@@ -563,8 +565,16 @@ impl Patch {
         controller: &mut Controller,
         ids: &mut FlatIds,
     ) -> Result<Vec<LoadWarning>, PatchError> {
-        let flat = self.flatten(controller.registry(), ids)?;
-        flat.apply_to(controller, ids)
+        let mut fitted = Cow::Borrowed(self);
+        let cuts = if self.has_data() {
+            fitted.to_mut().fit_data(controller.registry())
+        } else {
+            Vec::new()
+        };
+        let flat = fitted.flatten(controller.registry(), ids)?;
+        let mut warnings = flat.apply_to(controller, ids)?;
+        warnings.extend(LoadWarning::data(cuts, true));
+        Ok(warnings)
     }
 }
 

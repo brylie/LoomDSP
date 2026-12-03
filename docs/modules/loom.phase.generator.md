@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs.
+A ramp from 0 to 1 at a pitch, to share between oscillators or to bend.
 
 | | |
 |---|---|
@@ -46,6 +46,14 @@ Ramp from 0 to 1 at the pitch frequency. Drives oscillators and LFOs.
 Use Phase when a phase should be shared or shaped. It makes a ramp from 0 to 1 that repeats at the pitch's frequency. Every oscillator already runs a phase of its own, so a single oscillator does not need one.
 
 Patch Phase into the phase input of several oscillators and they stay exactly in step. Put Phase Shift, Phase Scale, or another phase module between Phase and an oscillator to bend the wave. Tune and Octave shift the pitch, and a rising edge on Reset starts the ramp again.
+
+## Which phase source?
+
+- **A pitch:** Phase, this module.
+- **A slow rate in Hz:** the **Phase** output of [LFO](loom.mod.lfo.md).
+- **A note length, such as 1/4:** [Clock](loom.clock.clock.md).
+- **The bar or the beat:** [Transport](loom.clock.transport.md), or no cable. Many phase inputs follow the bar by themselves.
+- **Triggers from somewhere else:** [Clock to Phase](loom.phase.from-clock.md).
 
 ## Example patch
 

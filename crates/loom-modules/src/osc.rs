@@ -42,6 +42,7 @@ pub static SINE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
@@ -104,6 +105,7 @@ pub static SAW: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
@@ -187,6 +189,7 @@ pub static PULSE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(9, 3, &[TUNING_KNOBS[0], TUNING_KNOBS[1], Widget::knob(6, 0, "width")]),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
@@ -267,6 +270,7 @@ pub static TRIANGLE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(6, 3, &TUNING_KNOBS),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
@@ -346,8 +350,9 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
 .integer()
     .choices(&["White", "Pink", "Brown"])],
     role: ModuleRole::Dsp(|config: &ModuleConfig| Box::new(Noise::new(config.sample_rate))),
-    panel: Panel::new(9, 2, &[Widget::segmented(0, 0, 9, "colour")]),
+    panel: Panel::new(6, 2, &[Widget::select(0, 0, "colour")]),
     displays: &[],
+    data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 

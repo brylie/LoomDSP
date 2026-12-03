@@ -15,7 +15,7 @@ use loom_core::{
 
 /// The rate names, in order from 0. Each length comes straight, dotted, and
 /// triplet, from 4 bars down to 1/32.
-const RATE_NAMES: &[&str] = &[
+pub(crate) const RATE_NAMES: &[&str] = &[
     "4 bars",
     "4 bars dotted",
     "4 bars triplet",
@@ -132,6 +132,7 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -146,6 +147,7 @@ static CLOCK_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
             output: "phase",
             words: "Cycle phase",
             from_transport: true,
+            running: None,
         },
     )
 };
@@ -159,7 +161,7 @@ const WIDTH: usize = CLOCK.param_index("width").unwrap();
 ///
 /// Bar rates follow the time signature; note rates do not, so 1/4 is one
 /// beat in any metre. Dotted is 3/2 of straight, triplet 2/3.
-fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
+pub(crate) fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
     let straight = match index / 3 {
         0 => 4.0 * beats_per_bar,
         1 => 2.0 * beats_per_bar,
@@ -178,7 +180,7 @@ fn rate_beats(index: usize, beats_per_bar: f64) -> f64 {
 }
 
 /// A rate parameter value as an index into [`RATE_NAMES`]. NaN gives 0.
-fn rate_index(value: f32) -> usize {
+pub(crate) fn rate_index(value: f32) -> usize {
     (value.round().max(0.0) as usize).min(RATE_NAMES.len() - 1)
 }
 

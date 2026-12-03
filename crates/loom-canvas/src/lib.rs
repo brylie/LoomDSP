@@ -48,8 +48,8 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    Beyond, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, knob_range_ring,
-    segment_centre, xy_area, xy_edge_point,
+    Beyond, ModulationMark, PanelValues, PartValue, Reading, WidgetValue, fader_bar_point, focus_ring, knob_range_ring,
+    preview_distance, segment_centre, xy_area, xy_edge_point,
 };
 pub use controls::{
     arrow_share, arrow_step, option_bounds, part_bounds, range_bar_point, range_handle_target, range_piece_step,
@@ -60,15 +60,15 @@ pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, Rule
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FaceValue, FaceView, HandlePlace,
-    HandleView, axis_hz, axis_position, name_box, name_places, number_line, octave_lines, phase_ring,
+    HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, number_line, octave_lines, phase_ring,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use hover::{HOVER_DELAY, HoverTarget};
 pub use input::{
-    BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasModel, CanvasPointer, CanvasTyped, CanvasView,
-    ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditGroupView, FrameCache, LearnView, MapGraph, MapLine, MapLineKind,
-    MapView, Moment, Opening, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag, TypedEdit, TypedRequest, ZOOM_STEP,
-    detail,
+    BrowserPlacement, CanvasEvent, CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped,
+    CanvasView, ControlPart, DEFAULT_ZOOM, Detail, DrawKey, EditGroupView, FrameCache, LearnView, ListRequest,
+    MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, PointerDrag, READABLE_ZOOM, Steps, Still, StillDrag,
+    TypedEdit, TypedRequest, ZOOM_STEP, detail,
 };
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

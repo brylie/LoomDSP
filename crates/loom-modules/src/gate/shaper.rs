@@ -1,0 +1,425 @@
+//! Gate Shaper (MT-GATE-01): gives a gate another length, delays it, and fires
+//! at its start and its end (docs/design/p2-modules.md, Gate shaper).
+
+mod waiting;
+
+use crate::clock::{RATE_NAMES, rate_beats, rate_index};
+use loom_core::signal::{EdgeDetector, gate_is_high, trigger};
+use loom_core::{
+    DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortIo, ProcessContext, TransportInfo, TriggerFlag, Widget,
+};
+use std::num::NonZeroU32;
+use waiting::{Gate, Waiting};
+
+/// The names of the delay's note lengths: none, then the Clock's rates.
+const DELAY_NAMES: [&str; RATE_NAMES.len() + 1] = {
+    let mut names = ["None"; RATE_NAMES.len() + 1];
+    let mut i = 0;
+    while i < RATE_NAMES.len() {
+        names[i + 1] = RATE_NAMES[i];
+        i += 1;
+    }
+    names
+};
+
+/// `loom.gate.shaper`: a gate of another length, later, with triggers at its
+/// start and end.
+pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
+    id: "loom.gate.shaper",
+    version: 1,
+    name: "Gate Shaper",
+    category: "Gate",
+    family: loom_core::Family::TimeAndRhythm,
+    description: "Gives each gate a set length, delays it, or both. It also fires when the gate starts and when it ends.",
+    inputs: &[
+        super::gate_input("gate", "Gate", "Each rising edge starts a gate, after the delay."),
+        super::gate_input(
+            "reset",
+            "Reset",
+            "A rising edge ends the gate and drops every gate that waits. The end does not fire.",
+        ),
+    ],
+    outputs: &[
+        super::gate_output("gate", "Gate", "The shaped gate."),
+        super::gate_output("start", "Start", "Fires when a gate starts."),
+        super::gate_output("end", "End", "Fires when a gate ends, on the frame after its last."),
+    ],
+    params: &[
+        ParamSpec {
+            name: "length_mode",
+            label: "Length mode",
+            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's.",
+            min: 0.0,
+            max: 2.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Seconds", "Notes", "From input"]),
+        ParamSpec {
+            name: "delay_mode",
+            label: "Delay mode",
+            description: "Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Seconds", "Notes"]),
+        ParamSpec {
+            name: "retrigger",
+            label: "Retrigger",
+            description: "Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Restart", "Ignore"]),
+        ParamSpec {
+            name: "length",
+            label: "Length",
+            description: "How long each gate lasts.",
+            min: 0.001,
+            max: 10.0,
+            default: 0.01,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .shown_when("length_mode", &[0]),
+        ParamSpec {
+            name: "delay",
+            label: "Delay",
+            description: "How much later each gate starts.",
+            min: 0.0,
+            max: 2.0,
+            default: 0.0,
+            unit: "s",
+            options: ParamOptions::DEFAULT,
+        }
+        .shown_when("delay_mode", &[0]),
+        ParamSpec {
+            name: "length_note",
+            label: "Note length",
+            description: "How long each gate lasts, as a note length at the tempo when the input rises.",
+            min: 0.0,
+            max: (RATE_NAMES.len() - 1) as f32,
+            default: 18.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(RATE_NAMES)
+        .shown_when("length_mode", &[1]),
+        ParamSpec {
+            name: "delay_note",
+            label: "Note delay",
+            description: "How much later each gate starts, as a note length at the tempo when the input rises.",
+            min: 0.0,
+            max: RATE_NAMES.len() as f32,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&DELAY_NAMES)
+        .shown_when("delay_mode", &[1]),
+    ],
+    role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
+    panel: Panel::new(
+        14,
+        9,
+        &[
+            Widget::select(1, 0, "length_mode"),
+            Widget::light(8, 0, "gate"),
+            // One unit below the light, so its caption is clear of "Retrigger".
+            Widget::select(1, 3, "delay_mode"),
+            Widget::select(7, 3, "retrigger"),
+            // At most one knob of each pair shows, by its mode (ADR-0030), so
+            // the tile can call both of the pair by the same short name.
+            Widget::knob(1, 6, "length"),
+            Widget::knob(4, 6, "length_note").captioned("Length"),
+            Widget::knob(7, 6, "delay"),
+            Widget::knob(10, 6, "delay_note").captioned("Delay"),
+        ],
+    ),
+    displays: &[DisplaySpec {
+        name: "gate",
+        label: "Gate",
+        description: "Lit while the shaped gate is high, and for a moment after.",
+        // Latched, as a trigger is: a short gate can start and end inside one
+        // block, where the latest value would never show it.
+        kind: DisplayKind::Trigger,
+        range: DisplayRange::UNIT,
+    }],
+    data: &[],
+    roles: &[],
+};
+
+/// The gate that plays now.
+#[derive(Clone, Copy)]
+struct Playing {
+    start: u64,
+    /// The first frame after it. `None` while its length is not known yet.
+    end: Option<u64>,
+}
+
+/// What sets a gate's length: the choices of `length_mode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LengthMode {
+    Seconds,
+    Notes,
+    FromInput,
+}
+
+impl LengthMode {
+    /// The choice at a value of the `length_mode` parameter.
+    fn from_value(value: f32) -> Self {
+        match value {
+            v if v >= 1.5 => Self::FromInput,
+            v if v >= 0.5 => Self::Notes,
+            _ => Self::Seconds,
+        }
+    }
+}
+
+/// The time settings on the frame of an input's rise.
+struct Times {
+    length_mode: LengthMode,
+    length: f32,
+    length_note: f32,
+    delay_in_notes: bool,
+    delay: f32,
+    delay_note: f32,
+}
+
+/// State for `loom.gate.shaper`. Times are counts of samples, so the output is
+/// the same at any block size.
+#[derive(Clone)]
+struct Shaper {
+    sample_rate: f64,
+    length_mode: LengthMode,
+    delay_in_notes: bool,
+    ignore: bool,
+    length: f32,
+    delay: f32,
+    /// A rate of the Clock.
+    length_note: f32,
+    /// 0 for none, then the Clock's rates from 1.
+    delay_note: f32,
+    /// Samples since the module started.
+    now: u64,
+    was_high: bool,
+    reset_in: EdgeDetector,
+    /// The frame of the last rise whose gate still waits for its fall.
+    open: Option<u64>,
+    playing: Option<Playing>,
+    waiting: Waiting,
+    /// Whether the gate was high since the light last read it.
+    lit: TriggerFlag,
+}
+
+impl Shaper {
+    const LENGTH_MODE: usize = SHAPER.param_index("length_mode").unwrap();
+    const DELAY_MODE: usize = SHAPER.param_index("delay_mode").unwrap();
+    const RETRIGGER: usize = SHAPER.param_index("retrigger").unwrap();
+    const LENGTH: usize = SHAPER.param_index("length").unwrap();
+    const DELAY: usize = SHAPER.param_index("delay").unwrap();
+    const LENGTH_NOTE: usize = SHAPER.param_index("length_note").unwrap();
+    const DELAY_NOTE: usize = SHAPER.param_index("delay_note").unwrap();
+
+    /// At the default settings, with no gate.
+    fn new(config: &ModuleConfig) -> Self {
+        Self {
+            sample_rate: f64::from(config.sample_rate),
+            length_mode: LengthMode::Seconds,
+            delay_in_notes: false,
+            ignore: false,
+            length_note: SHAPER.params[Self::LENGTH_NOTE].default,
+            delay_note: SHAPER.params[Self::DELAY_NOTE].default,
+            length: SHAPER.params[Self::LENGTH].default,
+            delay: SHAPER.params[Self::DELAY].default,
+            now: 0,
+            was_high: false,
+            reset_in: EdgeDetector::new(),
+            open: None,
+            playing: None,
+            waiting: Waiting::new(),
+            lit: TriggerFlag::default(),
+        }
+    }
+
+    /// A time in seconds as whole samples.
+    fn samples(&self, seconds: f64) -> u32 {
+        // A cast from a float to an integer holds at the ends, and NaN gives 0.
+        (seconds * self.sample_rate).round() as u32
+    }
+
+    /// A note length in seconds, at the tempo now. The tempo and not how fast
+    /// the position moves: that is 0 while the transport is stopped, and a gate
+    /// must still have a length then.
+    fn note_seconds(transport: &TransportInfo, rate: usize) -> f64 {
+        rate_beats(rate, transport.beats_per_bar()) * 60.0 / transport.tempo()
+    }
+
+    /// The length of a gate whose input rises now, in samples. `None` when the
+    /// input's fall sets it.
+    fn length(&self, transport: &TransportInfo, now: &Times) -> Option<NonZeroU32> {
+        let seconds = match now.length_mode {
+            LengthMode::Seconds => f64::from(now.length),
+            LengthMode::Notes => Self::note_seconds(transport, rate_index(now.length_note)),
+            LengthMode::FromInput => return None,
+        };
+        Some(NonZeroU32::new(self.samples(seconds)).unwrap_or(NonZeroU32::MIN))
+    }
+
+    /// The delay of a gate whose input rises now, in samples.
+    fn delay(&self, transport: &TransportInfo, now: &Times) -> u32 {
+        let seconds = if !now.delay_in_notes {
+            f64::from(now.delay)
+        } else if now.delay_note < 0.5 {
+            // 0 is no delay, and the rates come after it.
+            0.0
+        } else {
+            Self::note_seconds(transport, rate_index(now.delay_note - 1.0))
+        };
+        self.samples(seconds)
+    }
+
+    /// The gate of the last rise ends: it lasts as long as the input was high.
+    /// Nothing happens when that gate is gone, dropped or replaced.
+    fn close(&mut self) {
+        let Some(rise) = self.open.take() else { return };
+        let length = (self.now - rise).max(1);
+        match &mut self.playing {
+            Some(Playing { start, end: end @ None }) => *end = Some(*start + length),
+            // A gate still waits only while less than its delay has passed, so
+            // its length is far below the limit of 32 bits.
+            _ => self.waiting.close(
+                u32::try_from(length)
+                    .ok()
+                    .and_then(NonZeroU32::new)
+                    .unwrap_or(NonZeroU32::MAX),
+            ),
+        }
+    }
+
+    /// Plays `gate`, whose start is due. True when it starts.
+    fn begin(&mut self, gate: Gate, ignore: bool) -> bool {
+        if ignore && self.playing.is_some() {
+            return false;
+        }
+        self.playing = Some(Playing {
+            start: gate.start,
+            end: gate.length.map(|length| gate.start + u64::from(length.get())),
+        });
+        true
+    }
+}
+
+impl Module for Shaper {
+    /// Takes the running state of another instance (ADR-0022).
+    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
+        loom_core::copy_state(self, other)
+    }
+
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (length_mode, delay_mode) = (io.param(Self::LENGTH_MODE), io.param(Self::DELAY_MODE));
+        let retrigger = io.param(Self::RETRIGGER);
+        let (length, delay) = (io.param(Self::LENGTH), io.param(Self::DELAY));
+        let (length_note, delay_note) = (io.param(Self::LENGTH_NOTE), io.param(Self::DELAY_NOTE));
+        let ([gate_in, reset], [gate_out, start_out, end_out]) = io.split::<2, 3>();
+        for i in 0..gate_in.len() {
+            if self.reset_in.rising(reset[i]) {
+                self.playing = None;
+                self.open = None;
+                self.waiting.clear();
+            }
+            let high = gate_is_high(gate_in[i]);
+            let (rose, fell) = (high && !self.was_high, !high && self.was_high);
+            self.was_high = high;
+            // The fall first: a gate with no delay ends on this frame.
+            if fell {
+                self.close();
+            }
+            let ended = self
+                .playing
+                .and_then(|gate| gate.end)
+                .is_some_and(|end| end <= self.now);
+            if ended {
+                self.playing = None;
+            }
+            let ignore = retrigger.map_or(i, self.ignore, |v| v >= 0.5);
+            let mut started = false;
+            while let Some(gate) = self.waiting.due(self.now) {
+                started |= self.begin(gate, ignore);
+            }
+            if rose {
+                // The gate keeps the settings of its rise, so a knob changes
+                // the next gate and not this one.
+                let times = Times {
+                    length_mode: length_mode.map_or(i, self.length_mode, LengthMode::from_value),
+                    length: length.at_or(i, self.length),
+                    length_note: length_note.at_or(i, self.length_note),
+                    delay_in_notes: delay_mode.map_or(i, self.delay_in_notes, |v| v >= 0.5),
+                    delay: delay.at_or(i, self.delay),
+                    delay_note: delay_note.at_or(i, self.delay_note),
+                };
+                let delay = self.delay(ctx.transport(), &times);
+                let gate = Gate {
+                    start: self.now + u64::from(delay),
+                    length: self.length(ctx.transport(), &times),
+                };
+                self.open = gate.length.is_none().then_some(self.now);
+                if delay == 0 {
+                    started |= self.begin(gate, ignore);
+                } else {
+                    self.waiting.add(gate);
+                }
+            }
+            let on = self.playing.is_some();
+            self.lit.record(on);
+            gate_out[i] = trigger(on);
+            start_out[i] = trigger(started);
+            end_out[i] = trigger(ended);
+            self.now += 1;
+        }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.lit.take();
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        match index {
+            Self::LENGTH_MODE => self.length_mode = LengthMode::from_value(value),
+            Self::DELAY_MODE => self.delay_in_notes = value >= 0.5,
+            Self::RETRIGGER => self.ignore = value >= 0.5,
+            Self::LENGTH => self.length = value,
+            Self::DELAY => self.delay = value,
+            Self::LENGTH_NOTE => self.length_note = value,
+            Self::DELAY_NOTE => self.delay_note = value,
+            _ => {}
+        }
+    }
+
+    fn reset(&mut self) {
+        self.now = 0;
+        self.was_high = false;
+        self.reset_in.reset();
+        self.open = None;
+        self.playing = None;
+        self.waiting.clear();
+        self.lit.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests;

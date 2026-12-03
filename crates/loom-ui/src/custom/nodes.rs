@@ -155,7 +155,8 @@ impl CustomNode {
     /// Says the part at `path`, added earlier, holds this one in the tree,
     /// though its own path is not under it: for a group a part can join
     /// and leave while it keeps its UI ID, as a widget does when it moves
-    /// between the frames of a panel. With no such part, its own path says.
+    /// between the frames of a panel. An empty path is the element itself.
+    /// With no such part, its own path says.
     pub fn held_in(&mut self, path: impl IntoIterator<Item = impl Into<IdKey>>) -> &mut Self {
         self.held_in = Some(path.into_iter().map(Into::into).collect());
         self

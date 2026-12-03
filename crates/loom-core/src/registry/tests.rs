@@ -74,6 +74,7 @@ fn transport_role_validates_its_run_gate() {
         },
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     static WRONG: ModuleDescriptor = ModuleDescriptor {
@@ -108,6 +109,7 @@ fn refuses_input_defaults_that_are_not_finite() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&NAN_DEFAULT).unwrap_err();
@@ -130,6 +132,7 @@ macro_rules! with_ports {
             role: ModuleRole::Dsp(|_| unreachable!("never created")),
             panel: crate::Panel::EMPTY,
             displays: &[],
+            data: &[],
             roles: &[],
         };
         Registry::new().register(&DESCRIPTOR)
@@ -269,6 +272,7 @@ fn registers_undocumented_modules_with_notes() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let mut registry = Registry::new();
@@ -301,6 +305,7 @@ fn notes_undocumented_display_values() {
             kind: crate::DisplayKind::Trigger,
             range: crate::descriptor::DisplayRange::UNIT,
         }],
+        data: &[],
         roles: &[],
     };
     let mut registry = Registry::new();
@@ -337,6 +342,7 @@ fn refuses_bad_ranges() {
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
                 panel: crate::Panel::EMPTY,
                 displays: &[],
+                data: &[],
                 roles: &[],
             };
             Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string())
@@ -406,6 +412,7 @@ fn refuses_bad_choice_names() {
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
                 panel: crate::Panel::EMPTY,
                 displays: &[],
+                data: &[],
                 roles: &[],
             };
             Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string())
@@ -459,6 +466,7 @@ macro_rules! with_params {
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
                 panel: crate::Panel::EMPTY,
                 displays: &[],
+                data: &[],
                 roles: &[],
             };
             &DESCRIPTOR
@@ -567,6 +575,7 @@ macro_rules! with_panel {
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
                 panel: crate::Panel::new($width, $height, &[$($widget),*]),
                 displays: &[display("busy")],
+                data: &[],
                 roles: &[],
             };
             Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string())
@@ -606,6 +615,22 @@ fn refuses_panels_that_do_not_fit() {
         (
             with_panel!(3, 4, [Widget::radio(0, 0, "slope")]),
             "`slope` (Radio): outside the panel",
+        ),
+        (
+            with_panel!(9, 3, [Widget::knob(0, 0, "level").wide(6)]),
+            "only a number or a select list can be given a width",
+        ),
+        (
+            with_panel!(9, 2, [Widget::select(0, 0, "slope").wide(5)]),
+            "a given width is at least its kind's own width",
+        ),
+        (
+            with_panel!(9, 2, [Widget::number(0, 0, "level").wide(4)]),
+            "a given width is at least its kind's own width",
+        ),
+        (
+            with_panel!(6, 2, [Widget::select(0, 0, "slope").wide(7)]),
+            "`slope` (Select): outside the panel",
         ),
         (
             with_panel!(3, 2, [Widget::light(0, 0, "idle")]),
@@ -682,6 +707,7 @@ fn refuses_too_many_display_values() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
         displays: &[display("a"), display("b"), display("c"), display("d"), display("e")],
+        data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
@@ -705,6 +731,7 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     static OUTPUT_TRANSPORT: ModuleDescriptor = ModuleDescriptor {
@@ -723,6 +750,7 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
         role: ModuleRole::AudioOutput,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     for (descriptor, port_name) in [(&DELAY_VALUE, "in"), (&OUTPUT_TRANSPORT, "in")] {
@@ -748,6 +776,7 @@ fn refuses_parameters_and_displays_on_non_dsp_modules() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DELAY_WITH_PARAMS).unwrap_err();
@@ -774,6 +803,7 @@ fn refuses_parameters_and_displays_on_non_dsp_modules() {
         role: ModuleRole::AudioOutput,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&OUTPUT_WITH_PARAMS).unwrap_err();
@@ -797,6 +827,7 @@ fn refuses_parameters_and_displays_on_non_dsp_modules() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[display("level")],
+        data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DELAY_WITH_DISPLAYS).unwrap_err();
@@ -829,6 +860,7 @@ fn refuses_bad_mode_conditions_and_segmented_controls() {
                 role: ModuleRole::Dsp(|_| unreachable!("never created")),
                 panel: crate::Panel::new(9, 5, $widgets),
                 displays: &[],
+                data: &[],
                 roles: &[],
             };
             Registry::new().register(&DESCRIPTOR).map_err(|error| error.to_string())
@@ -964,6 +996,7 @@ fn refuses_a_role_declaration_missing_a_parameter() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[crate::FillsRole::of(&crate::roles::FILTER)],
     };
     static FITS: ModuleDescriptor = ModuleDescriptor {
@@ -979,6 +1012,7 @@ fn refuses_a_role_declaration_missing_a_parameter() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[crate::FillsRole {
             outputs: &[("out", "low")],
             ..crate::FillsRole::of(&crate::roles::FILTER)
@@ -1029,6 +1063,7 @@ fn internal_modules_are_not_browsable() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let mut registry = Registry::new();
@@ -1055,6 +1090,7 @@ fn a_refused_duplicate_registers_no_role() {
         role: ModuleRole::UnitDelay,
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     static SECOND: ModuleDescriptor = ModuleDescriptor {
@@ -1070,6 +1106,7 @@ fn a_refused_duplicate_registers_no_role() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[crate::FillsRole::of(&crate::roles::MODULATOR)],
     };
     let mut registry = Registry::new();
@@ -1105,6 +1142,7 @@ fn two_roles_with_one_id_in_one_descriptor_are_refused() {
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[
             crate::FillsRole::of(&crate::roles::FILTER),
             crate::FillsRole::of(&OTHER_FILTER),
@@ -1114,4 +1152,244 @@ fn two_roles_with_one_id_in_one_descriptor_are_refused() {
     let error = registry.register(&TWICE).unwrap_err().to_string();
     assert!(error.contains("registered twice under one id"), "{error}");
     assert!(registry.role("loom.role.filter").is_none());
+}
+
+/// A DSP module descriptor with these data slots, for the checks below.
+fn with_data(data: &'static [crate::DataSlotSpec]) -> &'static ModuleDescriptor {
+    Box::leak(Box::new(ModuleDescriptor {
+        id: "test.data",
+        version: 1,
+        name: "Data",
+        category: "Test",
+        family: crate::Family::Sources,
+        description: "A test module with data.",
+        inputs: &[],
+        outputs: &[],
+        params: &[],
+        role: crate::graph::UNKNOWN_DESCRIPTOR.role,
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data,
+        roles: &[],
+    }))
+}
+
+/// A buffer slot with these limits.
+const fn buffer(
+    name: &'static str,
+    channels: usize,
+    max_seconds: f32,
+    frame_length: Option<u32>,
+) -> crate::DataSlotSpec {
+    crate::DataSlotSpec {
+        name,
+        label: "Slot",
+        description: "A test slot.",
+        kind: crate::DataKind::Buffer(crate::BufferSpec {
+            channels,
+            max_seconds,
+            frame_length,
+        }),
+        saved: true,
+        default: crate::DataDefault::Empty,
+    }
+}
+
+/// The reason a registration is refused, or `None` when it is accepted.
+fn refused(data: &'static [crate::DataSlotSpec]) -> Option<String> {
+    match Registry::new().register(with_data(data)) {
+        Ok(()) => None,
+        Err(LoomError::InvalidDescriptor { reason, .. }) => Some(reason),
+        Err(other) => panic!("unexpected error: {other}"),
+    }
+}
+
+/// Data slots are found by name, and two of a module's slots never share
+/// one (module-data.md, Data slots).
+#[test]
+fn data_slots_have_unique_names() {
+    static OK: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None), buffer("b", 2, 1800.0, Some(2048))];
+    assert_eq!(refused(OK), None);
+    assert_eq!(with_data(OK).data_index("b"), Some(1));
+    assert_eq!(with_data(OK).data_index("c"), None);
+    static TWICE: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None), buffer("a", 1, 1.0, None)];
+    assert_eq!(refused(TWICE).as_deref(), Some("data slot `a` is declared twice"));
+}
+
+/// A slot's name is a plain ID, since it is in patch files and file names.
+#[test]
+fn a_data_slots_name_is_a_plain_id() {
+    static PLAIN: &[crate::DataSlotSpec] = &[buffer("wave_table2", 1, 1.0, None)];
+    assert_eq!(refused(PLAIN), None);
+    static BLANK: &[crate::DataSlotSpec] = &[buffer(" ", 1, 1.0, None)];
+    assert_eq!(refused(BLANK).as_deref(), Some("a data slot needs a name"));
+    static PATH: &[crate::DataSlotSpec] = &[buffer("my/slot", 1, 1.0, None)];
+    static LINE: &[crate::DataSlotSpec] = &[buffer("slot\n", 1, 1.0, None)];
+    static CASE: &[crate::DataSlotSpec] = &[buffer("Slot", 1, 1.0, None)];
+    static WIDE: &[crate::DataSlotSpec] = &[buffer("ääni", 1, 1.0, None)];
+    for refused_name in [PATH, LINE, CASE, WIDE] {
+        assert_eq!(
+            refused(refused_name).as_deref(),
+            Some("a data slot's name holds only lowercase letters, digits, and _")
+        );
+    }
+}
+
+/// Limits that make no sense are refused, whatever the kind.
+#[test]
+fn data_slots_need_sensible_limits() {
+    static NO_NAME: &[crate::DataSlotSpec] = &[buffer(" ", 1, 1.0, None)];
+    static THREE_CHANNELS: &[crate::DataSlotSpec] = &[buffer("a", 3, 1.0, None)];
+    static NO_LENGTH: &[crate::DataSlotSpec] = &[buffer("a", 1, 0.0, None)];
+    static NAN: &[crate::DataSlotSpec] = &[buffer("a", 1, f32::NAN, None)];
+    static TOO_LONG: &[crate::DataSlotSpec] = &[buffer("a", 1, 1800.1, None)];
+    static FRAME: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, Some(1))];
+    for bad in [NO_NAME, THREE_CHANNELS, NO_LENGTH, NAN, TOO_LONG, FRAME] {
+        assert!(refused(bad).is_some(), "{bad:?}");
+    }
+    static MANY: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None); 9];
+    assert_eq!(refused(MANY).as_deref(), Some("too many data slots"));
+}
+
+/// A slot of `kind` that starts as `default`.
+const fn slot_of(kind: crate::DataKind, default: crate::DataDefault) -> crate::DataSlotSpec {
+    crate::DataSlotSpec {
+        kind,
+        default,
+        ..buffer("a", 1, 1.0, None)
+    }
+}
+
+/// A curve slot's options are checked, and its default must fit them.
+#[test]
+fn curve_slots_need_sensible_limits() {
+    use crate::{CurvePoint, CurveSpec, DataDefault, DataKind};
+    const fn curve(wrap: bool, markers: &'static [&'static str]) -> DataKind {
+        DataKind::Curve(CurveSpec {
+            wrap,
+            odd: false,
+            markers,
+        })
+    }
+    static UP: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.0)];
+    static FLAT: &[CurvePoint] = &[CurvePoint::new(0.0, 0.5), CurvePoint::new(1.0, 0.5)];
+    static OUTSIDE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, 1.5)];
+    static ONE: &[CurvePoint] = &[CurvePoint::new(0.0, 0.0)];
+    static OK: &[crate::DataSlotSpec] = &[slot_of(curve(true, &["hold", "end"]), DataDefault::Curve(FLAT))];
+    assert_eq!(refused(OK), None);
+    static MARKERS: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["m"; 9]), DataDefault::Empty)];
+    assert_eq!(refused(MARKERS).as_deref(), Some("a curve slot has at most 8 markers"));
+    static TWICE: &[crate::DataSlotSpec] = &[slot_of(curve(false, &["a", "a"]), DataDefault::Empty)];
+    static BLANK: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[" "]), DataDefault::Empty)];
+    for bad in [TWICE, BLANK] {
+        let reason = refused(bad);
+        assert_eq!(
+            reason.as_deref(),
+            Some("each marker of a curve slot needs a name of its own")
+        );
+    }
+    static NOT_WRAPPED: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Curve(UP))];
+    // The straight line does not end where it starts.
+    static STRAIGHT: &[crate::DataSlotSpec] = &[slot_of(curve(true, &[]), DataDefault::Empty)];
+    static PAST: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(OUTSIDE))];
+    static SHORT: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Curve(ONE))];
+    static GATES: &[crate::DataSlotSpec] = &[slot_of(curve(false, &[]), DataDefault::Gates(&[&[0]]))];
+    static AUDIO: &[crate::DataSlotSpec] = &[slot_of(buffer("a", 1, 1.0, None).kind, DataDefault::Curve(FLAT))];
+    for bad in [NOT_WRAPPED, STRAIGHT, PAST, SHORT, GATES, AUDIO] {
+        assert_eq!(
+            refused(bad).as_deref(),
+            Some("a data slot's default must fit the slot"),
+            "{bad:?}"
+        );
+    }
+}
+
+/// A pattern slot has 1 to 8 lanes of 1 to 64 steps, and its default has room
+/// in them.
+#[test]
+fn pattern_slots_need_sensible_limits() {
+    use crate::{DataDefault, DataKind, LaneKind, PatternSpec};
+    const fn pattern(lanes: &'static [LaneKind], steps: usize) -> DataKind {
+        DataKind::Pattern(PatternSpec {
+            lanes,
+            steps,
+            attributes: false,
+        })
+    }
+    static OK: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates, LaneKind::Both], 4),
+        DataDefault::Gates(&[&[0, 3], &[1]]),
+    )];
+    assert_eq!(refused(OK), None);
+    static NO_LANE: &[crate::DataSlotSpec] = &[slot_of(pattern(&[], 4), DataDefault::Empty)];
+    static LANES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates; 9], 4), DataDefault::Empty)];
+    static NO_STEP: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 0), DataDefault::Empty)];
+    static STEPS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 65), DataDefault::Empty)];
+    for (bad, reason) in [
+        (NO_LANE, "a pattern slot has 1 to 8 lanes"),
+        (LANES, "a pattern slot has 1 to 8 lanes"),
+        (NO_STEP, "a pattern slot has 1 to 64 steps"),
+        (STEPS, "a pattern slot has 1 to 64 steps"),
+    ] {
+        assert_eq!(refused(bad).as_deref(), Some(reason));
+    }
+    static PAST: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Gates], 4), DataDefault::Gates(&[&[4]]))];
+    static HUGE: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates], 4),
+        DataDefault::Gates(&[&[usize::MAX]]),
+    )];
+    static LANE: &[crate::DataSlotSpec] = &[slot_of(
+        pattern(&[LaneKind::Gates], 4),
+        DataDefault::Gates(&[&[], &[0]]),
+    )];
+    static VALUES: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Values], 4), DataDefault::Gates(&[&[0]]))];
+    static CHORDS: &[crate::DataSlotSpec] = &[slot_of(pattern(&[LaneKind::Chords], 4), DataDefault::Gates(&[&[0]]))];
+    for bad in [PAST, HUGE, LANE, VALUES, CHORDS] {
+        assert_eq!(
+            refused(bad).as_deref(),
+            Some("a data slot's default must fit the slot"),
+            "{bad:?}"
+        );
+    }
+}
+
+/// Only a module with an instance can read data.
+#[test]
+fn only_dsp_modules_have_data_slots() {
+    static SLOT: &[crate::DataSlotSpec] = &[buffer("a", 1, 1.0, None)];
+    static DELAY: ModuleDescriptor = ModuleDescriptor {
+        id: "test.delay-data",
+        version: 1,
+        name: "Delay",
+        category: "Test",
+        family: crate::Family::Sources,
+        description: "A test delay with data.",
+        inputs: &[port("in", crate::SignalType::Audio)],
+        outputs: &[port("out", crate::SignalType::Audio)],
+        params: &[],
+        role: ModuleRole::UnitDelay,
+        panel: crate::Panel::EMPTY,
+        displays: &[],
+        data: SLOT,
+        roles: &[],
+    };
+    let error = Registry::new().register(&DELAY).unwrap_err();
+    assert!(
+        error.to_string().contains("only DSP modules can have data slots"),
+        "{error}"
+    );
+}
+
+/// A slot's longest length follows the sample rate, and a table holds 256
+/// whole frames at any rate.
+#[test]
+fn a_buffer_slot_says_how_many_frames_it_holds() {
+    let spec = |max_seconds, frame_length| crate::BufferSpec {
+        channels: 1,
+        max_seconds,
+        frame_length,
+    };
+    assert_eq!(spec(1.5, None).max_frames(48_000.0), 72_000);
+    assert_eq!(spec(1.5, Some(2048)).max_frames(48_000.0), 256 * 2048);
+    assert_eq!(spec(1.5, Some(2048)).max_frames(44_100.0), 256 * 2048);
 }

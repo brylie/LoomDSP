@@ -143,6 +143,8 @@ pub struct ProcessContext<'a> {
     pub(crate) voices: u8,
     pub(crate) audio_input: &'a [crate::audio_input::InputFrame],
     pub(crate) input_channels: usize,
+    /// Data the isolation helpers give the module under test.
+    pub(crate) data: &'a [crate::SlotData],
 }
 
 impl<'a> ProcessContext<'a> {
@@ -184,6 +186,7 @@ impl<'a> ProcessContext<'a> {
             voices: 1,
             audio_input: &[],
             input_channels: 0,
+            data: &[],
         }
     }
 
@@ -224,6 +227,13 @@ impl<'a> ProcessContext<'a> {
     /// An absent or unavailable stream returns an empty slice and zero.
     pub fn audio_input(&self) -> (&[crate::audio_input::InputFrame], usize) {
         (self.audio_input, self.input_channels)
+    }
+
+    /// Gives the module under test its data, one value per data slot, for
+    /// testing modules in isolation.
+    pub fn with_data(mut self, data: &'a [crate::SlotData]) -> Self {
+        self.data = data;
+        self
     }
 
     /// Replaces the transport, for testing modules in isolation.
@@ -283,6 +293,9 @@ pub struct PortIo<'a> {
     bundles: &'a [BundlePort],
     connected: u64,
     defaulted: u64,
+    /// The module's data, one value per data slot of its descriptor. The
+    /// engine owns it. Empty when the module has none.
+    data: &'a [crate::SlotData],
     offset: usize,
     frames: usize,
     _marker: PhantomData<&'a mut f32>,
@@ -330,6 +343,7 @@ impl<'a> PortIo<'a> {
             bundles,
             connected,
             defaulted: !connected,
+            data: &[],
             offset,
             frames,
             _marker: PhantomData,
@@ -347,6 +361,57 @@ impl<'a> PortIo<'a> {
     pub(crate) fn with_defaults(mut self, defaulted: u64) -> Self {
         self.defaulted = defaulted;
         self
+    }
+
+    /// Lends the module its data for this call.
+    pub(crate) fn with_data(mut self, data: &'a [crate::SlotData]) -> Self {
+        self.data = data;
+        self
+    }
+
+    /// The audio in data slot `index`, or `None` while the slot is at its
+    /// default, which plays as silence. Index a slot with a constant from
+    /// [`ModuleDescriptor::data_index`](crate::ModuleDescriptor::data_index).
+    ///
+    /// The buffer is lent for this call only: a module never keeps it, and it
+    /// never changes while the module runs (module-data.md, Reaching the
+    /// audio thread).
+    #[inline]
+    pub fn buffer(&self, index: usize) -> Option<&'a crate::Buffer> {
+        self.data.get(index)?.buffer().map(|buffer| &**buffer)
+    }
+
+    /// The curve in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default gives that default.
+    #[inline]
+    pub fn curve(&self, index: usize) -> &'a crate::Curve {
+        static STRAIGHT: crate::Curve = crate::Curve::straight();
+        match self.data.get(index) {
+            Some(crate::SlotData::Curve(curve)) => curve,
+            _ => &STRAIGHT,
+        }
+    }
+
+    /// The pattern in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default gives that default.
+    #[inline]
+    pub fn pattern(&self, index: usize) -> &'a crate::Pattern {
+        static EMPTY: crate::Pattern = crate::Pattern::empty();
+        match self.data.get(index) {
+            Some(crate::SlotData::Pattern(pattern)) => pattern,
+            _ => &EMPTY,
+        }
+    }
+
+    /// The notes in data slot `index`, lent as [`Self::buffer`] is. A slot at
+    /// its default has none.
+    #[inline]
+    pub fn notes(&self, index: usize) -> &'a crate::Notes {
+        static EMPTY: crate::Notes = crate::Notes::empty();
+        match self.data.get(index) {
+            Some(crate::SlotData::Notes(notes)) => notes,
+            _ => &EMPTY,
+        }
     }
 
     /// Width of a bundle input. An unconnected input has one mono default voice.
@@ -889,6 +954,7 @@ pub mod testing {
                 0,
                 ctx.frames,
             )
+            .with_data(ctx.data)
         };
         module.process(ctx, &mut io);
     }
@@ -954,7 +1020,8 @@ pub mod testing {
         // that outlive this call; `&mut [&mut [f32]]` guarantees outputs are
         // unique and cannot alias the shared input slices. The separate
         // right buffers are also distinct and outlive the call.
-        let mut io = unsafe { PortIo::new(&input_ptrs, &output_ptrs, &[], &right_ptrs, &[], mask, 0, frames) };
+        let mut io = unsafe { PortIo::new(&input_ptrs, &output_ptrs, &[], &right_ptrs, &[], mask, 0, frames) }
+            .with_data(ctx.data);
         module.process(ctx, &mut io);
     }
 }

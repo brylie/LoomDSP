@@ -37,7 +37,7 @@ Combines up to four gates with And, Or, or Xor; only inputs with a cable count. 
 
 9 by 2 grid units.
 
-- Segmented control: **Operation** (`op`)
+- Select: **Operation** (`op`)
 - Toggle: **Invert** (`invert`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->

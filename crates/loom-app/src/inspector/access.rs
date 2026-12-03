@@ -8,7 +8,7 @@
 
 use super::{
     AssignmentRow, DisplayRow, DrivesGroup, ExposureRow, Inspector, MappingRow, Message, ModuleRows, ParamControl,
-    ParamMode, ParamRow, SubPatchRows, UnknownLink, choice_ui, encoding_of, ids,
+    ParamMode, ParamRow, SubPatchRows, UnknownLink, encoding_of, ids,
 };
 use crate::Message as AppMessage;
 use crate::panel_actions::{Item, SetNumber, SetText};
@@ -180,6 +180,16 @@ fn module(m: &ModuleRows) -> Item {
         parts.push(param_row(m.id, row, None));
     }
     parts.extend(displays(&panel, &m.displays));
+    for row in &m.buffers {
+        let choose = crate::audio_data::Message::Choose {
+            module: m.id,
+            index: row.index,
+        };
+        parts.push(Item::button(
+            ids::load_audio(&panel, row.name),
+            Some(AppMessage::AudioData(choose)),
+        ));
+    }
     if let Some(add) = &m.add {
         parts.extend(super::chooser::items(add));
     }
@@ -408,20 +418,10 @@ fn value_control(module: u32, p: &ParamRow, position: f32, step: f32, control: &
                 ..Item::new(id)
             }
         }
-        ParamControl::Radio { choices, selected } => {
-            let options = choices
-                .iter()
-                .enumerate()
-                .map(|(at, name)| Item {
-                    click: (at != *selected).then(|| choose(at)),
-                    ..Item::new(choice_ui(&id, &p.spec, at, name))
-                })
-                .collect();
-            Item {
-                children: options,
-                ..Item::new(id)
-            }
-        }
+        ParamControl::Switch { on } => Item {
+            click: Some(choose(usize::from(!*on))),
+            ..Item::new(id)
+        },
         ParamControl::PickList { choices, selected } => Item {
             step: (
                 (*selected + 1 < choices.len()).then(|| choose(*selected + 1)),

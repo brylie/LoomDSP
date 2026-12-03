@@ -20,13 +20,75 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 
 | Module | Inputs | Outputs | Behaviour |
 |---|---|---|---|
-| **Note Cycle** | bar phase, play (gate) | pitch, gate, velocity, end (trigger) | Plays a stored note pattern that is *length* bars long. Mono first; the polyphonic version has a voice count and outputs a bundle ([polyphony](polyphony.md#a-note-cycle-with-overlapping-notes-m3)). |
+| **Note Cycle** | bar phase, play (gate) | pitch, gate, velocity, end (trigger) | Plays [stored notes](module-data.md#notes) in a loop that is *length* bars long. Play counts as high when not connected, so a cycle with nothing patched is a plain sequencer. Its editor is a piano roll: one module type, not two ([#681](https://github.com/brylie/LoomDSP/issues/681)). Mono first; the polyphonic version has a voice count and outputs a bundle ([polyphony](polyphony.md#a-note-cycle-with-overlapping-notes-m3)). |
 | **Audio Cycle** | bar phase, play (gate) | left, right, end (trigger) | Plays a stored audio loop that is *length* bars long. Fades over a few milliseconds when play changes, to avoid clicks. Recording follows OQ-15. |
 | **Clock Divide** | trigger, reset | trigger | Fires on every Nth incoming trigger. "Loop twice, then move on." |
 | **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 
+**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The cycles are planned for M3.
+
 Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
+
+### Counter details
+
+**Status:** Implemented ([#175](https://github.com/brylie/LoomDSP/issues/175)). Code: `loom.logic.counter` in `loom-modules/src/logic/counter.rs`.
+
+| | |
+|---|---|
+| ID | `loom.logic.counter` (MT-LOGIC-04) |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Outputs | `phase` (phase), `wrap` (trigger) |
+| Parameters | `steps`, 1 to 64, default 4; `first` ("First trigger"), Moves (default) or Stays |
+| Panel | Number `steps`, readout of the step, select list `first`, wrap light |
+
+- **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
+- **The first trigger.** On Moves, the first trigger after the start or a reset moves to the second step. On Stays, it plays the first step, and the one after it moves. *Why a choice:* a trigger at the end of a loop means "this one is done", and a trigger on a beat means "play one now". The first wants Moves, the second Stays.
+- **Wrap** fires only when a trigger moves from the last step to the first. A reset never fires it. On Moves, the first wrap comes on trigger N, and on Stays on trigger N + 1, because the first trigger only plays the first step. After that, it comes every N triggers on both. *Why:* a wrap means every step has had its turn, which is what "after N times" counts.
+- **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it: on Moves the count is then 1, on Stays 0. With one step, Moves has no second step to go to, so the count stays 0 and `wrap` fires. It is the rule of [Clock Divide](clock.md#clock-divide-details).
+- **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
+- **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
+- **The readout** counts steps from 1. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **No latency.** The outputs change on the frame of the trigger.
+
+Acceptance criteria:
+
+- [x] On Moves, N triggers give the steps in order and one wrap. On Stays, the first wrap comes on trigger N + 1. After that a wrap comes every N triggers on both. A reset alone gives the first step and no wrap. With one step, a trigger on the same frame as a reset wraps on Moves and not on Stays (test).
+- [x] For N and readers from 1 to 64, a reader of the phase is on the right step (test).
+- [x] On Moves the first trigger moves, on Stays it does not, at the start and after a reset (test).
+- [x] At N = 2, Phase Trigger stays low after its first frame, and Phase Scale counts no wraps (test).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
+### Step Select details
+
+**Status:** Implemented ([#49](https://github.com/brylie/LoomDSP/issues/49)). Code: `loom.logic.step-select` in `loom-modules/src/logic/step_select.rs`.
+
+| | |
+|---|---|
+| ID | `loom.logic.step-select` (MT-LOGIC-05) |
+| Inputs | `phase` (default bar phase), `enable` (gate, default high) |
+| Outputs | `gate1` to `gate8` (gates) |
+| Parameters | `steps`, 2 to 8, default 4 |
+| Panel | Number `steps`, readout of the step |
+
+- **The step** is floor(phase × steps), from 0, with the phase wrapped to 0 to 1 first. Step 0 is `gate1`. The product is in `f64`, so a phase just below a step does not round up to it.
+- **Exactly one gate is high** while `enable` is high, and none while it is low. `enable` defaults to 1 on the port, so an unpatched Step Select is enabled. *Why on the port:* unpatched means normalled (ADR-0043).
+- **The step follows the phase while not enabled.** Enabling it again gives the step the phase is on then. *Why:* the phase is the one place that says where a part is. Rule 6 is the Counter's reset.
+- **With no cable on `phase`, a stopped transport leaves one gate high,** because the bar phase holds still. Transport's `playing` gate into `enable` turns the gates off with it.
+- **A bad phase** (NaN or infinity) holds the last step. A held step past the end, after `steps` is turned down, is the last step. *Why:* the gate that is high must always be one of the steps.
+- **Eight gates, and longer selections chain.** Sixteen steps are two Step Selects on a phase at twice the speed, enabled in turn by a third. *Why not more:* eight gates are a tall tile already, and chaining is the arrangement's own idea.
+- **After Phase Reverse,** a count can read one step low. A count is the smallest phase on its step, and reversing puts it on the top edge of the step below.
+- **The readout** counts steps from 1, and shows 0 while not enabled. Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **No latency.** A gate changes on the frame the phase does.
+
+Acceptance criteria:
+
+- [x] At every phase, exactly one gate is high while enabled, the one at floor(phase × steps), and none while not enabled (test).
+- [x] A count k of n, as Counter's phase, is on step k for n from 2 to 8 (test).
+- [x] A bad phase holds the step, and a held step past the end is the last step (test).
+- [x] Three steps follow each other in a loop through Gate Shaper's `end` and a Counter, each on its exact frame (`steps_follow_each_other_in_a_loop`).
+- [x] Two parts of two loops, each loop twice and each part two rounds, take turns: A, B, A, with exactly one gate high on every frame (`two_parts_take_turns`, FR-LIB-22). A bar trigger stands in for a loop's end, until the cycles are built.
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
 
 ## Rules
 
@@ -102,6 +164,5 @@ End → counter → select → play is a cycle in the graph. The compiler insert
 
 ## Open points
 
-- Whether Step Select needs more than 8 outputs, or whether larger selections should chain.
 - Whether Looper Group's "random" rule avoids repeating the same loop twice in a row.
 - How a cycle's view shows its play position and which loop of a group is next.

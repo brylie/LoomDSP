@@ -6,7 +6,9 @@ use super::*;
 /// moves: position and text in the exposed range, the modulation mark of
 /// the inner parameter's assignments (only `dragged` while its arc is
 /// dragged), and the live value while an assignment is on, as
-/// `scene::update_panel_values` does for module controls.
+/// `scene::update_panel_values` does for module controls. Live positions come
+/// from `source`.
+#[allow(clippy::too_many_arguments)]
 pub fn surface_values(
     values: &mut PanelValues,
     controller: &Controller,
@@ -15,6 +17,7 @@ pub fn surface_values(
     dragged: Option<&((ModuleId, usize), Reach)>,
     shown: &crate::scene::ShownValues,
     holds: &crate::clip::ClipHolds,
+    source: &mut crate::scene::LiveSource<'_>,
 ) {
     let graph = controller.graph();
     for instance in instances(hierarchy) {
@@ -51,7 +54,7 @@ pub fn surface_values(
                 _ => all,
             };
             let live = (target.kind.has_range() && all.iter().any(|r| r.enabled))
-                .then(|| controller.modulated(target.module, target.index))
+                .then(|| source.position(controller, target.module, target.index))
                 .flatten();
             let widget_value = WidgetValue {
                 position: crate::scene::control_position(target.kind, &target.spec, value),
@@ -63,9 +66,9 @@ pub fn surface_values(
             };
             // A sub-patch part's surface is drawn on its slot's tile too.
             if let Some(slot) = slot {
-                values.set(slot.0, index, widget_value.clone());
+                values.refresh(slot.0, index, widget_value.clone());
             }
-            values.set(instance.0, index, widget_value);
+            values.refresh(instance.0, index, widget_value);
         }
     }
 }

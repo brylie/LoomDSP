@@ -86,9 +86,9 @@ fn a_surface_control_resolves_to_the_inner_parameter() {
     assert_eq!(widget_name(graph, &hierarchy, 2, 0), Some("cutoff".to_string()));
 }
 
-/// A whole number from 0 to 1 gets a toggle, named choices a segmented
-/// control, radio buttons, or a select list by their count, and anything
-/// else a knob.
+/// A whole number from 0 to 1 gets a toggle, with no names or with exactly
+/// Off and On; any other named choices get a select list, up to the most it
+/// takes, and anything else a knob.
 #[test]
 fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
     let spec = |min: f32, max: f32, integer: bool, choices: &'static [&'static str]| {
@@ -109,17 +109,27 @@ fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
     assert_eq!(WidgetKind::derived(&spec(0.0, 7.0, true, &[])), WidgetKind::Knob);
     assert_eq!(WidgetKind::derived(&spec(0.0, 1.0, false, &[])), WidgetKind::Knob);
     assert_eq!(
-        WidgetKind::derived(&spec(0.0, 2.0, true, &["a", "b", "c"])),
-        WidgetKind::Segmented { width: 9 }
+        WidgetKind::derived(&spec(0.0, 1.0, true, &["Off", "On"])),
+        WidgetKind::Toggle
     );
-    assert_eq!(
-        WidgetKind::derived(&spec(0.0, 4.0, true, &["a", "b", "c", "d", "e"])),
-        WidgetKind::Radio
-    );
-    assert_eq!(
-        WidgetKind::derived(&spec(0.0, 5.0, true, &["a", "b", "c", "d", "e", "f"])),
-        WidgetKind::Select
-    );
+    for choices in [
+        &["On", "Off"][..],
+        &["Off", "12", "24"],
+        &["a", "b", "c", "d", "e"],
+        &["a", "b", "c", "d", "e", "f"],
+    ] {
+        let max = (choices.len() - 1) as f32;
+        assert_eq!(
+            WidgetKind::derived(&spec(0.0, max, true, choices)),
+            WidgetKind::Select,
+            "{choices:?}"
+        );
+    }
+    static MANY: [&str; loom_core::MAX_SELECT_VALUES + 1] = ["x"; loom_core::MAX_SELECT_VALUES + 1];
+    let derived =
+        |choices: &'static [&'static str]| WidgetKind::derived(&spec(0.0, (choices.len() - 1) as f32, true, choices));
+    assert_eq!(derived(&MANY[1..]), WidgetKind::Select, "the most a list takes");
+    assert_eq!(derived(&MANY), WidgetKind::Knob, "one more");
 }
 
 /// A sub-patch that exposes three parameters of two inner modules, in an
@@ -358,6 +368,44 @@ fn surface_values_follow_the_inner_parameter() {
         values.get(1, 0).map(|v| v.modulation),
         Some(loom_canvas::ModulationMark::None)
     );
+}
+
+/// With reduced motion on, a surface control's live dot keeps to the 250 ms
+/// boundaries when lights arrive between them, as the inner knob's does
+/// (module-faces.md, Reduced motion).
+#[test]
+fn with_reduced_motion_a_surface_dot_steps_every_250_ms() {
+    use crate::Message;
+    use crate::preferences::ReducedMotion;
+    use std::time::{Duration, Instant};
+    let mut app = crate::tests::app_with_text(THREE);
+    app.clock = crate::clock::Clock::stepped(Instant::now());
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let inside = ModulePath::top(1);
+    let svf = app.session.hierarchy.id_at(&inside, 2).unwrap();
+    let inner = find_control(app.session.controller.graph(), &app.session.hierarchy, svf.0, "cutoff").unwrap();
+    let mut dots = Vec::new();
+    for n in 0..60_u64 {
+        app.process(1_584);
+        let _ = app.send(Message::LiveFrame);
+        let _ = app.send(Message::Lights(Vec::new().into()));
+        let dot = app.session.values.get(1, 2).and_then(|v| v.live);
+        assert_eq!(
+            dot,
+            app.session.values.get(svf.0, inner).and_then(|v| v.live),
+            "they step together"
+        );
+        if dots.last().is_none_or(|(_, last)| *last != dot) {
+            dots.push((n * 33, dot));
+        }
+        app.clock.advance(Duration::from_millis(33));
+    }
+    assert!(dots.len() >= 4, "the dot still moves: {dots:?}");
+    for (ms, _) in &dots[1..] {
+        assert!(ms % 250 < 33, "a dot moves only at a boundary, at {ms} ms");
+    }
 }
 
 /// The LFO's line to the cutoff ends at the surface control of the Mix
@@ -701,6 +749,54 @@ fn a_caption_is_not_a_name() {
     assert_eq!(find_control(graph, &hierarchy, 1, "Res"), None);
 }
 
+/// A saved panel that names a segmented control or radio buttons opens as it
+/// was saved: the built-in modules show lists, and the panel keeps its own
+/// widgets (panels.md, Panel layout, principle 6).
+#[test]
+fn a_saved_panel_keeps_its_segmented_control_and_radio_buttons() {
+    let text = r#"Patch(
+    version: 1,
+    metadata: Metadata(name: "Saved"),
+    subpatches: {
+        "mix": SubPatch(
+            metadata: Metadata(name: "Mix"),
+            modules: [
+                PatchModule(id: 1, kind: "loom.osc.noise@1", position: Some((0.0, 0.0))),
+                PatchModule(id: 2, kind: "loom.voice.merge@1", position: Some((300.0, 0.0))),
+            ],
+            panel: Some(Panel(size: (16, 12), widgets: [
+                Widget(kind: Segmented, at: (0, 0), bind: "Colour"),
+                Widget(kind: Radio, at: (9, 0), bind: "Mode"),
+            ])),
+            exposed: [
+                Exposed(name: "Colour", module: 1, param: "colour"),
+                Exposed(name: "Mode", module: 2, param: "mode"),
+            ],
+        ),
+    },
+    modules: [
+        PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("mix"), position: Some((200.0, 0.0))),
+    ],
+)"#;
+    let (controller, mut hierarchy, positions) = load(text);
+    assert!(hierarchy.take_panel_notes().is_empty(), "nothing is put right");
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let panel = &scene.module(1).expect("the Mix tile").panel;
+    assert!(
+        matches!(&panel.widgets[0].kind, WidgetViewKind::Segmented { options, .. } if options == &["White", "Pink", "Brown"])
+    );
+    assert!(matches!(&panel.widgets[1].kind, WidgetViewKind::Radio { options } if options.len() == 5));
+    // With no saved panel, both show as the inner tiles do: lists.
+    let start = text.find("            panel:").expect("the saved panel");
+    let end = text.find("            exposed:").expect("what it exposes");
+    let plain = [&text[..start], &text[end..]].concat();
+    let (controller, hierarchy, positions) = load(&plain);
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    for widget in &scene.module(1).expect("the Mix tile").panel.widgets {
+        assert!(matches!(widget.kind, WidgetViewKind::Select { .. }), "{}", widget.label);
+    }
+}
+
 /// Every widget leads to its item and back on a designed panel too, where
 /// the widgets are not in the order exposed.
 #[test]
@@ -800,7 +896,12 @@ fn a_drawn_widget_is_as_large_as_its_place() {
         (WidgetKind::Light, WidgetViewKind::Light),
         (WidgetKind::Readout { width: 3 }, WidgetViewKind::Readout { width: 3 }),
         (WidgetKind::Meter, WidgetViewKind::Meter { zero: 0.0, clips: true }),
-        (WidgetKind::Scope, WidgetViewKind::Scope),
+        (
+            WidgetKind::Scope,
+            WidgetViewKind::Scope {
+                signal: loom_style::SignalRole::Audio,
+            },
+        ),
     ] {
         let view = WidgetView {
             kind: view,

@@ -1075,3 +1075,21 @@ fn a_part_can_be_held_by_a_group_beside_it() {
     assert_eq!(children(tile), [frame, other]);
     assert_eq!(children(frame), [knob]);
 }
+
+/// An empty path holds a part in the element itself, though its own path is
+/// under another part.
+#[test]
+fn a_part_can_be_held_by_the_element_itself() {
+    let mut nodes = CustomNodes::default();
+    let place = Rect::new(Point::ORIGIN, Size::new(10.0, 10.0));
+    nodes.add(["select"], Access::new(Role::Button, "Mode"), place);
+    nodes
+        .add(["select", "list"], Access::new(Role::Group, "Choices"), place)
+        .held_in(Vec::<IdKey>::new());
+    let mut table = IdTable::new();
+    let (built, tops) = nodes.kit_nodes(&grid(), &mut table, 1.0);
+    let select = NodeId(table.number(&grid().with("select")));
+    let list = NodeId(table.number(&grid().with("select").with("list")));
+    assert_eq!(tops, [select, list]);
+    assert!(built.iter().all(|(_, node)| node.children().is_empty()));
+}

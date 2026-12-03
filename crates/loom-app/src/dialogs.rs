@@ -46,6 +46,13 @@ pub(crate) enum Waiting {
         /// What runs after the save.
         next: Option<AfterDiscard>,
     },
+    /// The Load audio file dialog: the audio goes into the slot.
+    LoadAudio {
+        /// The module.
+        module: loom_core::ModuleId,
+        /// Its data slot.
+        index: usize,
+    },
     /// The crash recovery question.
     Recovery(Box<RecoveryOffer>),
 }
@@ -217,6 +224,11 @@ impl App {
             (Waiting::SaveToLibrary { file, name }, DialogAnswer::File(path)) => {
                 self.library_target_chosen(*file, name, files::saving(path));
             }
+            (Waiting::LoadAudio { module, index }, DialogAnswer::File(path)) => {
+                if let Some(path) = path {
+                    self.audio_chosen(module, index, path);
+                }
+            }
             (Waiting::Credit { name, path, next }, DialogAnswer::Choice(choice)) => {
                 self.credit_answered(name, files::author_added(choice), path, next);
             }
@@ -256,7 +268,7 @@ impl App {
 
     /// The answer to the crash recovery question: the copy opens, or the
     /// patch the command line asked for does (autosave.md, Crash recovery).
-    fn recovery_answered(&mut self, offer: RecoveryOffer, choice: recovery::Choice) {
+    pub(crate) fn recovery_answered(&mut self, offer: RecoveryOffer, choice: recovery::Choice) {
         let RecoveryOffer { orphan, start, .. } = offer;
         match choice {
             recovery::Choice::Restore => match orphan.load() {

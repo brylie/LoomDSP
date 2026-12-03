@@ -7,7 +7,7 @@
 
 use super::canvas_id;
 use crate::{App, Message};
-use loom_canvas::{CanvasEvent, CanvasFocusPolicy, CanvasModel, CanvasTyped};
+use loom_canvas::{CanvasEvent, CanvasFocusPolicy, CanvasList, CanvasModel, CanvasTyped};
 use loom_ui_core::{Rect, UiId};
 
 /// One view of the patch.
@@ -129,6 +129,11 @@ pub(crate) struct PressedOutside {
     pub(crate) canvas: u64,
     /// Outside the Panel pane.
     pub(crate) pane: u64,
+}
+
+/// The view's open choice list, as its element holds it.
+pub(super) fn list_in(app: &App, element: &super::CanvasElement, bounds: Rect) -> Option<CanvasList> {
+    element.input.open_list(&app.view_model(element.view), bounds)
 }
 
 /// The view's open typed field, as its element holds it.

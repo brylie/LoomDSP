@@ -67,8 +67,7 @@ fn cable(from: u32, to: u32) -> CableView {
     CableView {
         from: (from, 0),
         to: (to, 0),
-        signal_from: SignalRole::Audio,
-        signal_to: SignalRole::Audio,
+        signal: SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     }
@@ -285,7 +284,7 @@ fn a_selected_cable_has_a_white_edge_at_every_zoom() {
     let model = CanvasModel::new(&scene, &none).selected_cables(&cables);
     for zoom in ZOOMS {
         let overlay = model.overlay(&at(zoom), &LinesCache::default());
-        let colour = |c: &Cable| c.colours().0;
+        let colour = |c: &Cable| c.colour();
         let white = overlay
             .cables
             .iter()
@@ -387,7 +386,14 @@ fn the_picked_part_is_blue_with_a_ring() {
 #[test]
 fn the_grip_and_the_marquee_take_their_marks() {
     // A scope's tile grows, so it has a grip.
-    let scope = tile(1, 0.0, PortShape::Circle, vec![widget(WidgetViewKind::Scope)]);
+    let scope = tile(
+        1,
+        0.0,
+        PortShape::Circle,
+        vec![widget(WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        })],
+    );
     let scene = Scene::new(vec![scope], Vec::new());
     assert!(scene.module(1).unwrap().is_growable());
     let none = BTreeSet::new();

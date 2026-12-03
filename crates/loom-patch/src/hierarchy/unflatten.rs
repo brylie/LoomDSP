@@ -118,6 +118,7 @@ impl Hierarchy {
                 position,
                 size,
                 ranges: BTreeMap::new(),
+                data: Default::default(),
             });
         }
         // Ports.
@@ -137,6 +138,7 @@ impl Hierarchy {
                 position,
                 size,
                 ranges: BTreeMap::new(),
+                data: Default::default(),
             });
         }
         // Instances, with their exposed values. One that is leaving a slot
@@ -157,6 +159,7 @@ impl Hierarchy {
                 position,
                 size,
                 ranges: BTreeMap::new(),
+                data: Default::default(),
             });
         }
         // Cables: the graph's between two modules of one level, unless a

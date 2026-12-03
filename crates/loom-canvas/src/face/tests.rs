@@ -3,6 +3,26 @@
 
 use super::*;
 
+/// A face's picture: the shapes under its curves, its lines, and the shapes
+/// over them.
+fn picture(
+    rect: Rect,
+    face: &FaceView,
+    value: &FaceValue,
+    bands: &[[f32; 2]],
+    full: bool,
+    style: &Style,
+) -> (Vec<Shape>, Vec<Segment>, Vec<Shape>) {
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut lists = Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    build(rect, face, Some(value), bands, full, style, &mut lists);
+    (shapes, lines, over)
+}
+
 /// The axis runs by the logarithm of the frequency from 20 Hz to 20 kHz, and
 /// a frequency outside it sits at its end, as One-Pole's 1 Hz does
 /// (module-faces.md, The frequency axis).
@@ -112,6 +132,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         height: 6,
         handles: vec![HandleView { axes: Vec::new() }],
         readout_rows: 1,
+        legend: Vec::new(),
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -124,10 +145,8 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         ..FaceValue::default()
     };
     let drawn = |style: &Style| {
-        let (mut shapes, mut lines) = (Vec::new(), Vec::new());
-        build(rect, &face, Some(&value), &[], true, style, &mut shapes, &mut lines);
-        shapes
-            .into_iter()
+        let (_, _, over) = picture(rect, &face, &value, &[], true, style);
+        over.into_iter()
             .find(|s| s.fill() == loom_ui::paint::packed(style.roles.value) && s.radius() > 0.0)
             .expect("the handle")
     };
@@ -160,6 +179,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         height: 6,
         handles: Vec::new(),
         readout_rows: 0,
+        legend: Vec::new(),
         measured: false,
         name: "Phase ring".into(),
     };
@@ -183,6 +203,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         height: 3,
         handles: Vec::new(),
         readout_rows: 0,
+        legend: Vec::new(),
         measured: false,
         name: "Number line".into(),
     };
@@ -239,37 +260,259 @@ fn a_small_face_drops_its_line_from_the_end() {
     assert!(tiny.join(" ").contains("SVF"), "the name is never cut: {tiny:?}");
 }
 
-/// Each response's name sits at its feature, and the names stack as a
-/// legend at the right edge, in output order, when two would overlap
-/// (module-faces.md, SVF's responses).
-#[test]
-fn names_stack_as_a_legend_when_they_would_overlap() {
-    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(120.0, 90.0)), 1);
-    let curve = |name: &str, output: usize, label: [f32; 2]| FaceCurve {
-        name: name.into(),
-        output,
-        points: Vec::new(),
-        label,
+/// A legend of `names`, one slot for each output from 0.
+fn legend(names: &[&str]) -> Vec<LegendSlot> {
+    names
+        .iter()
+        .enumerate()
+        .map(|(output, name)| LegendSlot {
+            output,
+            name: (*name).into(),
+        })
+        .collect()
+}
+
+/// SVF's face at its built-in size: four outputs, two readout rows.
+fn svf() -> (Rect, FaceView) {
+    let face = FaceView {
+        archetype: Archetype::ResponseCurve,
+        width: 11,
+        height: 9,
+        handles: vec![HandleView { axes: Vec::new() }],
+        readout_rows: 2,
+        legend: legend(&["Lowpass", "Bandpass", "Highpass", "Notch"]),
+        measured: false,
+        name: "SVF response curve".into(),
     };
-    let apart = [curve("Lowpass", 0, [0.2, 0.7]), curve("Highpass", 2, [0.8, 0.3])];
-    let places = name_places(&layout, &apart, &[]);
-    // Just above its feature, so its backing covers no curve.
-    let feature = layout.at(0.2, 0.7);
-    assert_eq!(places[0].1.x, feature.x);
-    assert!(places[0].1.y < feature.y, "above: {:?} over {feature:?}", places[0].1);
-    assert_eq!(places[0].2, loom_ui::paint::Align::Center);
-    let close = [curve("Lowpass", 0, [0.5, 0.5]), curve("Bandpass", 1, [0.52, 0.5])];
-    let legend = name_places(&layout, &close, &[]);
-    assert!(
-        legend
+    (Rect::new(Point::ORIGIN, Size::new(165.0, 135.0)), face)
+}
+
+/// The flat response of output `output`, at `height` up the axis.
+fn flat(output: usize, height: f32) -> FaceCurve {
+    FaceCurve {
+        name: format!("Output {output}"),
+        output,
+        points: vec![height; 97],
+    }
+}
+
+/// The legend lies under the graph and over the readouts, two fixed slots
+/// to a row in output order, with its rows kept whatever is patched, so
+/// SVF's graph keeps the height it had with no legend (module-faces.md,
+/// H3).
+#[test]
+fn the_legend_has_a_fixed_slot_for_each_output_under_the_graph() {
+    let (rect, face) = svf();
+    let layout = FaceLayout::new(rect, &face);
+    assert_eq!(face.legend_rows(), 2);
+    assert_eq!(layout.plot.height, 53.0, "SVF's graph, as before the legend");
+    let (area, readouts) = (layout.legend.unwrap(), layout.readouts.unwrap());
+    assert!(layout.plot.y + layout.plot.height <= area.y, "under the graph");
+    assert_eq!(area.y + area.height, readouts.y, "over the readouts");
+    let at: Vec<Rect> = (0..4).map(|i| layout.legend_slot(i).unwrap()).collect();
+    assert_eq!((at[0].y, at[2].y), (at[1].y, at[3].y), "two to a row");
+    assert!(at[0].x < at[1].x && at[0].y < at[2].y, "by rows, in output order");
+    assert!(at.iter().all(|slot| slot.height == DARK.faces.legend.row));
+    // Three outputs take two rows, two take one, and a face with one
+    // response has no legend.
+    for (names, rows) in [(3, 2), (2, 1), (0, 0)] {
+        let face = FaceView {
+            legend: legend(&["a", "b", "c"][..names]),
+            ..face.clone()
+        };
+        assert_eq!(face.legend_rows(), rows, "{names} names");
+        assert_eq!(FaceLayout::new(rect, &face).legend.is_some(), rows > 0);
+    }
+}
+
+/// A slot shows only while its output's curve is drawn, and keeps its place
+/// (module-faces.md, H3).
+#[test]
+fn a_legend_slot_shows_only_while_its_curve_is_drawn() {
+    let (rect, face) = svf();
+    let layout = FaceLayout::new(rect, &face);
+    let value = FaceValue {
+        curves: vec![flat(1, 0.5), flat(3, 0.3)],
+        ..FaceValue::default()
+    };
+    let shown: Vec<(usize, &str)> = shown_slots(&face, &value)
+        .map(|(index, slot)| (index, slot.name.as_str()))
+        .collect();
+    assert_eq!(shown, [(1, "Bandpass"), (3, "Notch")]);
+    // Its sample lies inside its own slot, 16 px long, and no sample is in
+    // another's.
+    let (_, lines, _) = picture(rect, &face, &value, &[], true, &DARK);
+    for index in 0..4 {
+        let slot = layout.legend_slot(index).unwrap();
+        let reach = DARK.faces.curve.width * 0.5;
+        let inside: Vec<f32> = lines
             .iter()
-            .all(|(_, _, align)| *align == loom_ui::paint::Align::Right)
+            .map(Segment::ends)
+            .filter(|(from, _)| slot.contains(*from))
+            .flat_map(|(from, to)| [from.x - reach, to.x + reach])
+            .collect();
+        assert_eq!(!inside.is_empty(), [1, 3].contains(&index), "slot {index}");
+        let end = slot.x + DARK.faces.legend.sample;
+        assert!(inside.iter().all(|x| (slot.x..=end + 1e-3).contains(x)), "{inside:?}");
+    }
+}
+
+/// A line's marks along a straight 200 px line, each from where it starts
+/// to show to where it stops: a capsule reaches half its width past its
+/// ends.
+fn marks(output: usize, width: f32) -> Vec<(f32, f32)> {
+    let pieces: Vec<(Point, Point, bool)> = (0..100)
+        .map(|i| {
+            let x = i as f32 * 2.0;
+            (Point::new(x, 0.0), Point::new(x + 2.0, 0.0), true)
+        })
+        .collect();
+    let mut marks: Vec<(f32, f32)> = Vec::new();
+    for (from, to) in cut(&pieces, line_style(output, &DARK), width) {
+        match marks.last_mut() {
+            // The next piece of the same mark.
+            Some(mark) if (mark.1 - from.x).abs() < 1e-3 && from.x != to.x => mark.1 = to.x,
+            _ => marks.push((from.x, to.x)),
+        }
+    }
+    marks
+        .into_iter()
+        .map(|(from, to)| (from - width * 0.5, to + width * 0.5))
+        .collect()
+}
+
+/// Each output has its own line style, by its place in the module's output
+/// list: solid, dashes of 8 with spaces of 4, dots with spaces of 3, and
+/// dash-dot (module-faces.md, H2). The pattern starts at the line's start,
+/// and the thicker line keeps the marks' lengths.
+#[test]
+fn each_output_has_its_own_line_style() {
+    let close = |marks: &[(f32, f32)], expected: &[(f32, f32)]| {
+        for (mark, want) in marks.iter().zip(expected) {
+            assert!(
+                (mark.0 - want.0).abs() < 1e-3 && (mark.1 - want.1).abs() < 1e-3,
+                "{marks:?} starts {expected:?}"
+            );
+        }
+        assert!(marks.len() >= expected.len(), "{marks:?}");
+    };
+    assert_eq!(marks(0, 2.0), [(-1.0, 201.0)], "solid");
+    close(&marks(1, 2.0), &[(0.0, 8.0), (12.0, 20.0), (24.0, 32.0)]);
+    close(&marks(2, 2.0), &[(-1.0, 1.0), (4.0, 6.0), (9.0, 11.0)]);
+    close(&marks(3, 2.0), &[(0.0, 8.0), (11.0, 13.0), (16.0, 24.0), (27.0, 29.0)]);
+    close(&marks(1, 3.0), &[(0.0, 8.0), (12.0, 20.0)]);
+    assert_eq!(marks(2, 2.0).len(), marks(2, 3.0).len(), "the same dots, thicker");
+    // Every style is another, in the light of no colour at all.
+    let styles: Vec<&[f32]> = (0..4).map(|output| line_style(output, &DARK)).collect();
+    for (i, a) in styles.iter().enumerate() {
+        assert!(styles[i + 1..].iter().all(|b| a != b), "{styles:?}");
+    }
+}
+
+/// A pattern runs on through a piece that is not drawn, so a curve that
+/// dips below the axis keeps its pattern's place, and a turn in the line
+/// does not restart it. A pattern with no length is a solid line.
+#[test]
+fn a_pattern_runs_on_through_gaps_and_turns() {
+    let at = |x: f32, y: f32| Point::new(x, y);
+    let pieces = [
+        (at(0.0, 0.0), at(5.0, 0.0), true),
+        (at(5.0, 0.0), at(13.0, 0.0), false),
+        (at(13.0, 0.0), at(13.0, 20.0), true),
+    ];
+    let drawn = cut(&pieces, &[8.0, 4.0], 2.0);
+    // The second dash shows from 12 to 20 along the line, so its capsule
+    // runs from 13, where the last piece starts, to 19; the third from 25.
+    assert_eq!(
+        drawn,
+        [
+            (at(1.0, 0.0), at(5.0, 0.0)),
+            (at(13.0, 0.0), at(13.0, 6.0)),
+            (at(13.0, 12.0), at(13.0, 18.0)),
+        ]
     );
-    assert!(legend[0].1.y < legend[1].1.y, "in output order, down the right edge");
+    for pattern in [&[][..], &[0.0, 0.0], &[f32::NAN, 1.0]] {
+        assert_eq!(cut(&pieces, pattern, 2.0).len(), 2, "solid, its drawn pieces");
+    }
+}
+
+/// A response keeps its output's line style when it is drawn alone, and the
+/// thicker line keeps its pattern (module-faces.md, H2).
+#[test]
+fn a_lone_response_and_the_thicker_line_keep_the_line_style() {
+    let (rect, face) = svf();
+    let layout = FaceLayout::new(rect, &face);
+    let lines_of = |output| {
+        let value = FaceValue {
+            curves: vec![flat(output, 0.5)],
+            ..FaceValue::default()
+        };
+        let (_, lines, _) = picture(rect, &face, &value, &[], true, &DARK);
+        lines
+            .iter()
+            .map(Segment::ends)
+            .filter(|(from, _)| layout.plot.contains(*from))
+            .collect::<Vec<_>>()
+    };
+    let solid = lines_of(0);
+    assert!(solid.windows(2).all(|pair| pair[0].1 == pair[1].0), "one joined line");
+    let dots = lines_of(2);
+    assert!(!dots.is_empty() && dots.iter().all(|(from, to)| from == to), "{dots:?}");
+    assert_eq!(dots[0].0.x, layout.plot.x, "from the graph's left edge");
+    let thick = emphasis(&layout, &flat(2, 0.5), &DARK);
+    assert_eq!(thick.len(), dots.len(), "a thicker dot over each dot");
+    assert!(thick.iter().all(|dot| dot.rect()[2] == DARK.faces.curve.focus_width));
+}
+
+/// A face's parts, bottom to top: the grid, the bands, the curves with the
+/// first output's on top, the cutoff line, and the handle over every curve
+/// (module-faces.md, H3).
+#[test]
+fn the_grid_is_under_the_bands_and_the_handle_over_the_curves() {
+    let (rect, face) = svf();
+    let value = FaceValue {
+        curves: vec![flat(0, 0.8), flat(2, 0.2)],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+        }],
+        ..FaceValue::default()
+    };
+    let (shapes, lines, over) = picture(rect, &face, &value, &[[0.3, 0.6]], true, &DARK);
+    let packed = loom_ui::paint::packed;
+    let last_grid = shapes
+        .iter()
+        .rposition(|s| s.fill() == packed(DARK.faces.grid))
+        .unwrap();
+    let band = shapes
+        .iter()
+        .position(|s| s.fill() == packed(DARK.face_band()))
+        .unwrap();
+    assert!(last_grid < band, "the grid under the band");
+    let value_colour = packed(DARK.roles.value);
+    assert!(
+        shapes.iter().all(|s| s.fill() != value_colour),
+        "no cutoff line or handle under the curves"
+    );
+    let layout = FaceLayout::new(rect, &face);
+    let ys: Vec<f32> = lines
+        .iter()
+        .map(|line| line.ends().0)
+        .filter(|from| layout.plot.contains(*from))
+        .map(|from| from.y)
+        .collect();
+    assert!(
+        ys.first() > ys.last(),
+        "the last output's curve first, so the first's is on top"
+    );
+    assert!(over.len() > 1 && over.iter().all(|s| s.fill() == value_colour));
+    let handle = over.last().unwrap();
+    assert!(handle.radius() > 0.0, "the handle over its cutoff line");
 }
 
 /// At the Reduced step a face draws only its main mark: its well and its
-/// curves, with no grid, band, cutoff line, or handle (panel-widgets.md,
+/// curves, with no grid, band, cutoff line, handle, or legend (panel-widgets.md,
 /// rule 9).
 #[test]
 fn a_face_at_reduced_draws_its_main_mark_only() {
@@ -280,6 +523,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         height: 7,
         handles: vec![HandleView { axes: Vec::new() }],
         readout_rows: 2,
+        legend: Vec::new(),
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -288,7 +532,6 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             name: "Lowpass".into(),
             output: 0,
             points: vec![0.8, 0.8, 0.5, 0.2],
-            label: [0.2, 0.9],
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -298,18 +541,8 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         ..FaceValue::default()
     };
     let draw = |full| {
-        let (mut shapes, mut lines) = (Vec::new(), Vec::new());
-        build(
-            rect,
-            &face,
-            Some(&value),
-            &[[0.3, 0.6]],
-            full,
-            &DARK,
-            &mut shapes,
-            &mut lines,
-        );
-        (shapes.len(), lines.len())
+        let (shapes, lines, over) = picture(rect, &face, &value, &[[0.3, 0.6]], full, &DARK);
+        (shapes.len() + over.len(), lines.len())
     };
     let (full_shapes, full_lines) = draw(true);
     let (reduced_shapes, reduced_lines) = draw(false);
@@ -319,6 +552,31 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         full_shapes > 1 + 9,
         "the grid, the band, the cutoff line, and the handle at Full"
     );
+}
+
+/// At the Reduced step a response curve's graph takes the rows of the
+/// legend and the readouts it does not draw, so it fills the box the face
+/// keeps; a face of another kind keeps its layout (module-faces.md, SVF's
+/// responses).
+#[test]
+fn a_reduced_response_curve_fills_its_box() {
+    let (rect, mut face) = svf();
+    let layout = FaceLayout::reduced(rect, &face);
+    assert!(layout.legend.is_none() && layout.readouts.is_none());
+    assert_eq!(layout.plot, rect.expand(-HANDLE_MARGIN));
+    assert!(layout.plot.height > FaceLayout::new(rect, &face).plot.height);
+    let lowest = |full| {
+        let value = FaceValue {
+            curves: vec![flat(0, 0.1)],
+            ..FaceValue::default()
+        };
+        let (_, lines, _) = picture(rect, &face, &value, &[], full, &DARK);
+        lines[0].ends().0.y
+    };
+    assert_eq!(lowest(false), layout.at(0.0, 0.1).y);
+    assert_eq!(lowest(true), FaceLayout::new(rect, &face).at(0.0, 0.1).y);
+    face.archetype = Archetype::NumberLine;
+    assert_eq!(FaceLayout::reduced(rect, &face), FaceLayout::new(rect, &face));
 }
 
 /// No part of a face is white: white marks a selected module or cable, so
@@ -334,6 +592,7 @@ fn no_part_of_a_face_is_white() {
         height: 7,
         handles: vec![HandleView { axes: Vec::new() }],
         readout_rows: 2,
+        legend: Vec::new(),
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -342,7 +601,6 @@ fn no_part_of_a_face_is_white() {
             name: "Lowpass".into(),
             output: 0,
             points: vec![0.8, 0.8, 0.5, 0.2],
-            label: [0.2, 0.9],
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -351,17 +609,8 @@ fn no_part_of_a_face_is_white() {
         }],
         ..FaceValue::default()
     };
-    let (mut shapes, mut lines) = (Vec::new(), Vec::new());
-    build(
-        rect,
-        &face,
-        Some(&value),
-        &[[0.3, 0.6]],
-        true,
-        &DARK,
-        &mut shapes,
-        &mut lines,
-    );
+    let (mut shapes, lines, over) = picture(rect, &face, &value, &[[0.3, 0.6]], true, &DARK);
+    shapes.extend(over);
     assert!(!shapes.is_empty() && !lines.is_empty());
     for white in [DARK.roles.selection, DARK.surfaces.text] {
         let white = loom_ui::paint::packed(white);

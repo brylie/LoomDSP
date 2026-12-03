@@ -5,6 +5,7 @@
 //! update the files with `LOOM_UPDATE_REFERENCES=1 cargo test -p loom-modules`,
 //! listen to them, and commit them.
 
+use loom_core::signal::trigger;
 use loom_core::{MidiEvent, TransportSettings};
 use loom_modules::{
     ALL, clock, display, dynamics, env, eq, filter, gate, io, level, lfo, logic, math, midi, mix, osc, phase, rand,
@@ -596,6 +597,107 @@ fn phase_reverse() {
         .check(reference!("phase_reverse"));
 }
 
+/// Reference render for `loom.phase.warp` with a bend.
+#[test]
+fn phase_warp() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("amount", 0.6)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp"));
+}
+
+/// Reference render for `loom.phase.warp` with the S-curve.
+#[test]
+fn phase_warp_s_curve() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("shape", 1.0)
+        .param("amount", -0.8)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp_s_curve"));
+}
+
+/// Reference render for `loom.phase.warp` with the skew.
+#[test]
+fn phase_warp_skew() {
+    Harness::new(&phase::WARP)
+        .seconds(0.1)
+        .param("shape", 2.0)
+        .param("amount", 0.3)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_warp_skew"));
+}
+
+/// Reference render for `loom.phase.mirror`: a phase run up and back.
+#[test]
+fn phase_mirror() {
+    Harness::new(&phase::MIRROR)
+        .seconds(0.1)
+        .input("phase", Signal::phase(40.0))
+        .check(reference!("phase_mirror"));
+}
+
+/// Reference render for `loom.phase.from-clock`: a clock that starts, slows
+/// down, stops, and starts again.
+#[test]
+fn from_clock() {
+    const TICKS: [usize; 9] = [100, 1_100, 2_100, 3_100, 4_600, 6_100, 12_000, 12_700, 13_400];
+    Harness::new(&phase::FROM_CLOCK)
+        .frames(14_400)
+        .input(
+            "clock",
+            Signal::from_fn(|frame| trigger(TICKS.iter().any(|&t| (t..t + 50).contains(&frame)))),
+        )
+        .check(reference!("from_clock"));
+}
+
+/// Reference render for `loom.logic.counter`: three steps, with a reset on a
+/// trigger's frame and one between triggers.
+#[test]
+fn counter() {
+    Harness::new(&logic::COUNTER)
+        .frames(2_400)
+        .param("steps", 3.0)
+        .input(
+            "trigger",
+            Signal::from_fn(|frame| trigger(frame >= 100 && frame % 100 < 10)),
+        )
+        .input(
+            "reset",
+            Signal::from_fn(|frame| trigger([1_100, 1_650].contains(&frame))),
+        )
+        .check(reference!("counter"));
+}
+
+/// Reference render for `loom.logic.step-select`: five steps on a phase, with
+/// enable low for a while.
+#[test]
+fn step_select() {
+    Harness::new(&logic::STEP_SELECT)
+        .seconds(0.05)
+        .param("steps", 5.0)
+        .input("phase", Signal::phase(60.0))
+        .input(
+            "enable",
+            Signal::from_fn(|frame| trigger(!(900..1_300).contains(&frame))),
+        )
+        .check(reference!("step_select"));
+}
+
+/// Reference render for `loom.gate.shaper`: a gate of 5 ms, 3 ms after each
+/// rising edge of a square wave, with a reset part way.
+#[test]
+fn gate_shaper() {
+    Harness::new(&gate::SHAPER)
+        .seconds(0.1)
+        .param("length", 0.005)
+        .param("delay", 0.003)
+        .input("gate", Signal::from_fn(|frame| trigger(frame % 600 < 300)))
+        .input("reset", Signal::from_fn(|frame| trigger(frame == 2_700)))
+        .check(reference!("gate_shaper"));
+}
+
 /// Reference render for `loom.ui.macro`: the knob's value on the output, with
 /// no glide from its first frame.
 #[test]
@@ -836,12 +938,18 @@ fn every_dsp_module_has_a_reference_test() {
         &display::METER,
         &display::SCOPE,
         &logic::DIVIDE,
+        &logic::COUNTER,
+        &logic::STEP_SELECT,
         &ui::BUTTON,
         &ui::MACRO,
         &gate::EUCLID,
+        &gate::SHAPER,
         &route::SELECTOR,
         &phase::SHIFT,
         &phase::REVERSE,
+        &phase::WARP,
+        &phase::MIRROR,
+        &phase::FROM_CLOCK,
         &time::DELAY,
         &time::ALLPASS,
         &clock::CLOCK,

@@ -45,6 +45,7 @@ pub static INPUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(PatchInput)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -70,6 +71,7 @@ pub static OUTPUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(PatchOutput)),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -136,6 +138,7 @@ pub static FADE: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

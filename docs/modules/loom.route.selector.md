@@ -45,9 +45,9 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 
 ## Panel
 
-12 by 5 grid units.
+12 by 3 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Knob: **Count** (`count`)
 - Knob: **Fade** (`fade`)
 

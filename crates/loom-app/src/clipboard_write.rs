@@ -7,6 +7,7 @@
 //! modules it was given. The copy or cut waiting is kept on the session:
 //! New and Open replace it, so a late answer never reaches another patch.
 
+use crate::clipboard::{CopiedAudio, Done};
 use crate::{App, Message};
 use loom_patch::ModulePath;
 use loom_ui::ClipboardWritten;
@@ -39,13 +40,15 @@ pub(crate) struct PendingWrite {
     pub(crate) request: WriteRequest,
     /// What it does once the clipboard took the text.
     pub(crate) then: Then,
+    /// The audio that goes with the text.
+    pub(crate) audio: Option<CopiedAudio>,
 }
 
 /// What a copy or cut does once the clipboard took its text.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Then {
     /// Says what was copied, such as "Copied Filter".
-    Say(String),
+    Say(Done),
     /// Deletes the tiles that were copied, as the one undo step `step`
     /// names, if the patch is as it was when the cut was asked for, then
     /// says `said`.
@@ -59,18 +62,18 @@ pub(crate) enum Then {
         /// The undo step's name, such as "cut Filter".
         step: String,
         /// The status line's text, such as "Cut Filter".
-        said: String,
+        said: Done,
     },
 }
 
 impl App {
     /// Starts waiting for the clipboard's answer to a write that does
     /// `then`. A later write replaces this one, so only the latest copy or
-    /// cut acts.
-    pub(crate) fn begin_write(&mut self, then: Then) {
+    /// cut acts. `audio` is what a paste of the text gets back.
+    pub(crate) fn begin_write(&mut self, then: Then, audio: Option<CopiedAudio>) {
         self.session.clipboard_writes += 1;
         let request = self.latest_write();
-        self.session.clipboard_write = Some(PendingWrite { request, then });
+        self.session.clipboard_write = Some(PendingWrite { request, then, audio });
     }
 
     /// The latest write this session asked for.
@@ -111,8 +114,9 @@ impl App {
             return;
         }
         let Some(pending) = pending else { return };
+        self.copied.audio = pending.audio;
         match pending.then {
-            Then::Say(said) => self.alerts.say(said),
+            Then::Say(said) => said.say(&mut self.alerts),
             Then::Cut {
                 ids,
                 revision,
@@ -130,7 +134,7 @@ impl App {
                 self.session.step_name = Some(step);
                 self.edit(|app| {
                     if app.delete_modules(&ids) {
-                        app.alerts.say(said);
+                        said.say(&mut app.alerts);
                     }
                 });
             }

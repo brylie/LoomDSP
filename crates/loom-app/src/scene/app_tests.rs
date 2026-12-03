@@ -58,6 +58,7 @@ static WIDE_SCOPE: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

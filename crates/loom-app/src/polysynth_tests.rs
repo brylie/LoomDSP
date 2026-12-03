@@ -4,7 +4,7 @@
 //! Hover text is not in the accessibility tree yet (ui-layer.md, section 7,
 //! rule 19), so the width check reads the hover text from the scene.
 
-use crate::a11y::tree::tile_id;
+use crate::a11y::tree::{list_id, tile_id};
 use crate::inspector::ids::{Kind, row};
 use crate::ui_test::{A11yNode, A11yTree, Ui};
 use accesskit::{Action, Role};
@@ -44,27 +44,31 @@ fn shown_text(ui: &Ui, module: u32, param: &str) -> String {
         .clone()
 }
 
-/// The names of the options inside a radio group.
-fn options(group: A11yNode<'_>) -> Vec<String> {
-    assert_eq!(group.role(), Role::RadioGroup);
-    group
+/// The names of the choices a select list offers on `module`'s tile, read
+/// with its list open. The list is closed again.
+fn options(ui: &mut Ui, module: u32, label: &str) -> Vec<String> {
+    let tree = ui.a11y_tree();
+    let control = tile_control(&tree, module, label);
+    assert_eq!(control.role(), Role::ComboBox);
+    let id = control.ui_id().expect("the list has a UI ID").clone();
+    ui.a11y_action(&id, Action::Expand);
+    let tree = ui.a11y_tree();
+    let names = tree
+        .node_by_id(&list_id(&id))
         .children()
         .iter()
-        .filter(|child| child.role() == Role::RadioButton)
-        .filter_map(|child| child.name().map(str::to_string))
-        .collect()
-}
-
-/// The name of the one checked option inside a radio group.
-fn checked(group: A11yNode<'_>) -> String {
-    let on: Vec<String> = group
-        .children()
-        .iter()
-        .filter(|child| child.toggled() == Some(accesskit::Toggled::True))
+        .filter(|child| child.role() == Role::ListBoxOption)
         .filter_map(|child| child.name().map(str::to_string))
         .collect();
-    assert_eq!(on.len(), 1, "one option is checked: {on:?}");
-    on[0].clone()
+    ui.a11y_action(&id, Action::Collapse);
+    assert!(!ui.a11y_tree().has_part_under(&list_id(&id)), "the list closed");
+    names
+}
+
+/// The chosen option a select list says it shows.
+fn chosen(control: A11yNode<'_>) -> String {
+    assert_eq!(control.role(), Role::ComboBox);
+    control.value().expect("a select says its choice").to_string()
 }
 
 /// The control for `param` on `module`'s tile.
@@ -88,7 +92,7 @@ fn the_polysynth_shows_its_voice_count() {
 /// over the patch's selected range, -0.01 to 0.01, not the descriptor's -10
 /// to 10. Its description is the tile's text, "0.0003", and an Increment
 /// moves it. The inspector's slider says "0.0003" too. Voice Spread's `mode` is a
-/// radio group of Even, Series, and Random, and Voice Merge's `mode` one of
+/// select list of Even, Series, and Random, and Voice Merge's `mode` one of
 /// its five choices.
 #[test]
 fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
@@ -103,12 +107,9 @@ fn a_screen_reader_finds_the_voice_controls_on_the_polysynth() {
     let limit = "The front panel limits it to 0.0000 to 0.0030";
     assert_eq!(amount.description(), Some(format!("0.0003. {limit}").as_str()));
     assert!(amount.offers(Action::Increment));
+    assert_eq!(options(&mut ui, SPREAD, "Mode"), ["Even", "Series", "Random"]);
     assert_eq!(
-        options(tile_control(&tree, SPREAD, "Mode")),
-        ["Even", "Series", "Random"]
-    );
-    assert_eq!(
-        options(tile_control(&tree, MERGE, "Mode")),
+        options(&mut ui, MERGE, "Mode"),
         ["Sum", "Average", "Last", "Lowest", "Highest"]
     );
 
@@ -145,8 +146,10 @@ fn spreads_seed_row_is_in_use_only_in_random() {
     let seed = row(SPREAD, Kind::Param, "seed");
     assert_eq!(ui.a11y_tree().node_by_id(&seed).name(), Some("Seed"));
 
+    let mode = tile_id(SPREAD).with("param").with("mode");
+    ui.a11y_action(&mode, Action::Expand);
     let tree = ui.a11y_tree();
-    let even = tile_control(&tree, SPREAD, "Mode").node("Even");
+    let even = tree.node_by_id(&list_id(&mode)).node("Even");
     let even = even.ui_id().expect("the option has a UI ID").clone();
     ui.a11y_action(&even, Action::Click);
     let node = ui.app().session.controller.graph().node(ModuleId(SPREAD)).unwrap();
@@ -223,7 +226,7 @@ fn unison_on_tile(ui: &mut Ui, module: u32) -> bool {
 }
 
 /// A screen reader finds Voice assigner's controls by name. At its default
-/// of one voice, Mode is a radio group of Legato and Retrigger, Voices a
+/// of one voice, Mode is a select list of Legato and Retrigger, Voices a
 /// slider from 1 to 16, and the Gate light is on the tile. Unison is hidden,
 /// so the tile has no Unison control, while the inspector row is still read,
 /// named "Unison, Not used in Legato" (panels.md, rule 5). After Voices is set
@@ -233,8 +236,8 @@ fn a_screen_reader_finds_voice_assigners_controls() {
     let mut ui = Ui::open("polysynth.ron");
     let assign = add_assigner(&mut ui);
     let tree = ui.a11y_tree();
-    assert_eq!(options(tile_control(&tree, assign, "Mode")), ["Legato", "Retrigger"]);
-    assert_eq!(checked(tile_control(&tree, assign, "Mode")), "Legato");
+    assert_eq!(options(&mut ui, assign, "Mode"), ["Legato", "Retrigger"]);
+    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Legato");
     let voices = tile_control(&tree, assign, "Voices");
     assert_eq!(voices.role(), Role::Slider);
     assert_eq!(voices.range(), Some((1.0, 16.0)));
@@ -254,8 +257,8 @@ fn a_screen_reader_finds_voice_assigners_controls() {
 
     ui.a11y_set_value(&tile_id(assign).with("param").with("voices"), 8.0);
     let tree = ui.a11y_tree();
-    assert_eq!(options(tile_control(&tree, assign, "Mode")), ["Oldest", "Quietest"]);
-    assert_eq!(checked(tile_control(&tree, assign, "Mode")), "Oldest");
+    assert_eq!(options(&mut ui, assign, "Mode"), ["Oldest", "Quietest"]);
+    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Oldest");
     let control = tile_control(&tree, assign, "Unison");
     assert_eq!(control.role(), Role::Slider);
     assert_eq!(control.range(), Some((1.0, 4.0)));
@@ -274,8 +277,7 @@ fn voice_assigners_unison_follows_the_mode_that_plays() {
     assert!(unison_on_tile(&mut ui, assign));
     // A stored Legato plays Oldest, and Mode says so.
     let tree = ui.a11y_tree();
-    assert_eq!(checked(tile_control(&tree, assign, "Mode")), "Oldest");
-    assert_eq!(tile_control(&tree, assign, "Mode").description(), Some("Oldest"));
+    assert_eq!(chosen(tile_control(&tree, assign, "Mode")), "Oldest");
     store(&mut ui, assign, 8.0, 0.0);
     assert!(unison_on_tile(&mut ui, assign));
     store(&mut ui, assign, 1.0, 0.0);
@@ -308,14 +310,14 @@ fn the_large_reference_patch_opens_and_shows_its_voice_count() {
     assert!(!merged.contains("voices"), "{merged}");
 }
 
-/// MIDI Note's Mode reads the choice it plays as checked, through the same
+/// MIDI Note's Mode says the choice it plays, through the same
 /// tile code as Voice assigner: Oldest at the polysynth's 8 voices, and
 /// Legato on a new MIDI Note at its default of one voice.
 #[test]
-fn midi_notes_mode_reads_its_checked_choice() {
+fn midi_notes_mode_says_the_choice_it_plays() {
     let mut ui = Ui::open("polysynth.ron");
     let tree = ui.a11y_tree();
-    assert_eq!(checked(tile_control(&tree, 1, "Mode")), "Oldest");
+    assert_eq!(chosen(tile_control(&tree, 1, "Mode")), "Oldest");
     let note = ui
         .app_mut()
         .session
@@ -325,7 +327,7 @@ fn midi_notes_mode_reads_its_checked_choice() {
     ui.app_mut().commit();
     ui.redraw();
     let tree = ui.a11y_tree();
-    assert_eq!(checked(tile_control(&tree, note.0, "Mode")), "Legato");
+    assert_eq!(chosen(tile_control(&tree, note.0, "Mode")), "Legato");
 }
 
 /// The front panel's knobs, in order: the name, the module and parameter it

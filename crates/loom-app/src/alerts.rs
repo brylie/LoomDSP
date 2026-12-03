@@ -189,6 +189,9 @@ pub struct Alerts {
     reading: Option<(Instant, u64)>,
     /// How many readings were posted, for the next one's number.
     readings: u64,
+    /// The last info that a screen reader speaks, and the number of its node.
+    /// It holds while the status line still is that text.
+    announced: Option<(String, u64)>,
 }
 
 impl Alerts {
@@ -232,6 +235,14 @@ impl Alerts {
             .map(|(_, number)| number)
     }
 
+    /// The number of the status node for what the status line says, when that
+    /// is a reading or info that is spoken.
+    pub fn spoken(&self) -> Option<u64> {
+        let announced = self.announced.as_ref();
+        let announced = announced.filter(|(text, _)| self.severity == Severity::Normal && text == self.status());
+        self.reading().or(announced.map(|&(_, number)| number))
+    }
+
     /// When the reading on show is due to go.
     pub fn reading_deadline(&self) -> Option<Instant> {
         self.reading
@@ -254,6 +265,59 @@ impl Alerts {
         self.canvas_hint = None;
         self.status = status.into();
         self.severity = Severity::Normal;
+    }
+
+    /// Replaces the status line with info that a screen reader speaks, also
+    /// when it is the same text again: progress and the result of work the
+    /// player waits for (WCAG 2.2, SC 4.1.3).
+    pub fn announce(&mut self, status: impl Into<String>) {
+        self.say(status);
+        self.readings += 1;
+        self.announced = Some((self.status.clone(), self.readings));
+    }
+
+    /// What the status line says, when more can follow it: not a problem that
+    /// stays on screen anyway, and not a face's reading.
+    fn followed_by(&self, text: &str) -> Option<String> {
+        if self.status.is_empty() || self.severity == Severity::Reading || self.status_is_kept() {
+            return None;
+        }
+        let dot = if self.status.ends_with('.') { "" } else { "." };
+        Some(format!("{}{dot} {text}", self.status))
+    }
+
+    /// Warns of `text` after what the status line says now.
+    pub fn warn_after(&mut self, text: &str) {
+        let status = self.followed_by(text).unwrap_or_else(|| text.to_string());
+        self.warn(status);
+    }
+
+    /// Announces `text` after what the status line says now. A warning there
+    /// stays one.
+    pub fn announce_after(&mut self, text: &str) {
+        match self.followed_by(text) {
+            Some(status) if self.severity == Severity::Warning => self.warn(status),
+            Some(status) => self.announce(status),
+            None => self.announce(text),
+        }
+    }
+
+    /// Puts `new` in the place of `old` at the end of the status line, such as
+    /// a result in the place of the progress. Nothing changes when `old` is no
+    /// longer there.
+    pub fn replace_end(&mut self, old: &str, new: &str) {
+        if self.severity == Severity::Reading || self.status_is_kept() {
+            return;
+        }
+        let Some(before) = self.status.strip_suffix(old) else {
+            return;
+        };
+        let status = format!("{before}{new}").trim_end().to_string();
+        if self.severity >= Severity::Warning {
+            self.warn(status);
+        } else {
+            self.announce(status);
+        }
     }
 
     /// Replaces the status line with a warning: a refused gesture, or a

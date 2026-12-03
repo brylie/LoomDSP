@@ -36,6 +36,7 @@ static SOURCE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Source(0))),
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -68,6 +69,7 @@ static OUT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::AudioOutput,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -20,6 +20,8 @@
 //! assert_eq!(loom_dsp::phase::wrap(1.25), 0.25);
 //! ```
 
+pub mod warp;
+
 /// A value as a place in the cycle: `x - floor(x)`, from 0 up to but not
 /// including 1. NaN and infinity give NaN, so a caller that keeps the result in
 /// its state must check first. An oscillator shape need not: it keeps no value
@@ -31,6 +33,46 @@
 pub fn wrap(x: f32) -> f32 {
     let wrapped = x - x.floor();
     if wrapped >= 1.0 { 0.0 } else { wrapped }
+}
+
+/// The last place in the cycle: the largest `f32` below 1. A phase from 0 up to
+/// but not including 1 is held here where rounding would give exactly 1, so a
+/// wave never reads the place past its end.
+pub const LAST: f32 = 1.0f32.next_down();
+
+/// How far `count` is through a cycle of `of` steps, as a phase: the smallest
+/// `f32` that is not below `count / of`, held at [`LAST`]. `of` 0 gives 0.
+///
+/// Rounding to the nearest `f32` is not enough when something then reads the
+/// phase in steps. Three of 7 steps, rounded down, times 7 is a little below 3,
+/// so the reader is still on step 2. Rounded up, `floor(phase * of)` is `count`
+/// again, and a reader that fires at a point fires on that point's frame, not
+/// one late.
+///
+/// It is exact while `of` is below 2^29, over three hours of frames at 48 kHz:
+/// the 24 bits of the `f32` and the 29 bits of `of` fit in an `f64`. Above that
+/// it can be the next `f32` either way. From first principles.
+///
+/// ```
+/// use loom_dsp::phase::{LAST, fraction};
+///
+/// assert_eq!(fraction(1, 4), 0.25);
+/// assert_eq!((fraction(3, 7) * 7.0).floor(), 3.0);
+/// assert_eq!(fraction(4, 4), LAST);
+/// ```
+#[inline]
+pub fn fraction(count: u64, of: u64) -> f32 {
+    if of == 0 {
+        return 0.0;
+    }
+    let (count, of) = (count as f64, of as f64);
+    let near = (count / of) as f32;
+    let up = if f64::from(near) * of < count {
+        near.next_up()
+    } else {
+        near
+    };
+    up.min(LAST)
 }
 
 /// The largest phase step per sample: just under half a cycle, the Nyquist

@@ -744,6 +744,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486"
 
 [[package]]
+name = "claxon"
+version = "0.4.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4bfbf56724aa9eca8afa4fcfadeb479e722935bb2a0900c2d37e0cc477af0688"
+
+[[package]]
 name = "clipboard-win"
 version = "5.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2089,6 +2095,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "loom-codecs"
+version = "0.1.0"
+dependencies = [
+ "claxon",
+ "criterion",
+]
+
+[[package]]
 name = "loom-core"
 version = "0.1.0"
 dependencies = [
@@ -2113,6 +2127,7 @@ version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
  "cpal",
+ "libc",
  "loom-analysis",
  "loom-core",
  "loom-modules",
@@ -3325,12 +3340,11 @@ dependencies = [
 
 [[package]]
 name = "ron"
-version = "0.12.2"
+version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "81116b9531d61eabc41aeb228e4b6b2435bcca3233b98cf3b3077d4e6e9debb3"
+checksum = "97b3fe97c18ff24299ea56f802c5693eb34266fb0bc8317f4e101debc8a3ceaf"
 dependencies = [
  "bitflags 2.13.2",
- "once_cell",
  "serde",
  "serde_derive",
  "typeid",

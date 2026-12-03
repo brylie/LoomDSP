@@ -6,7 +6,8 @@
 //! and reaches them through their methods. Building the patch from the graph, the undo history, dialogs,
 //! and the status bar stay with the app.
 
-use crate::{files, recovery};
+use crate::{files, recovery, undo};
+use loom_host_desktop::audio_folder::{AudioStore, LeftBehind};
 use loom_patch::{Metadata, Patch};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -20,12 +21,24 @@ pub struct RunFiles {
     /// The bundled examples folder, found once at start. A patch opened
     /// from it is an untitled copy (files.md, Defaults for the dialogs).
     examples: Option<PathBuf>,
+    /// The folder the player last picked an audio file in.
+    audio_folder: Option<PathBuf>,
 }
 
 impl RunFiles {
     /// Sets the bundled examples folder.
     pub fn set_examples(&mut self, examples: Option<PathBuf>) {
         self.examples = examples;
+    }
+
+    /// The folder the player last picked an audio file in, in this run.
+    pub fn audio_folder(&self) -> Option<&Path> {
+        self.audio_folder.as_deref()
+    }
+
+    /// Notes the folder of an audio file the player picked.
+    pub fn used_audio_folder_of(&mut self, path: &Path) {
+        self.audio_folder = path.parent().map(Path::to_path_buf);
     }
 
     /// Applies the examples rule to a patch.
@@ -50,16 +63,41 @@ impl RunFiles {
         }
     }
 
+    /// Notes what a Save of the open patch could not bring along: the folder
+    /// of a restored copy stays while it has the only copy of a file.
+    pub fn left_behind(&mut self, left: &[LeftBehind]) {
+        if let Some(session) = &mut self.recovery {
+            session.left_behind(left);
+        }
+    }
+
+    /// Notes that another patch was opened.
+    pub fn another_patch(&mut self) {
+        if let Some(session) = &mut self.recovery {
+            session.another_patch();
+        }
+    }
+
     /// Writes or deletes the recovery copy of `document` when one is due,
-    /// given the patch as it would be saved now. Returns what the player
+    /// given the patch as it would be saved now, and the files that `store`
+    /// knows. Returns what the player
     /// should be told.
-    pub fn autosave(&mut self, document: &mut Document, now: Instant, current: Patch) -> Vec<recovery::Report> {
-        let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
-        let (file, stamp) = (document.file.clone(), document.stamp);
+    pub fn autosave(
+        &mut self,
+        document: &mut Document,
+        now: Instant,
+        current: Patch,
+        history: &mut undo::History,
+        store: &AudioStore,
+    ) -> Vec<recovery::Report> {
         let Some(session) = self.recovery.as_mut() else {
             return Vec::new();
         };
-        let reports = session.tick(now, target, || {
+        session.note_use(&current, history);
+        let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
+        let (file, stamp) = (document.file.clone(), document.stamp);
+        let reports = session.tick(now, target, |copy| {
+            store.name_audio(copy, file.as_deref());
             recovery::Info::new(file.as_deref(), stamp, std::time::SystemTime::now())
         });
         document.settled = session.settled();
@@ -234,7 +272,17 @@ impl Document {
     /// Notes that `patch` is what the file holds now, as after a load.
     pub fn mark_loaded(&mut self, patch: Patch) {
         self.saved_info = patch.metadata.clone();
-        self.saved_content = Some(patch);
+        self.saved_content = Some(patch.let_go_of_audio());
+    }
+
+    /// Notes that audio the patch names came into memory, which made `was`
+    /// into `now`: no change to the patch. What the player changed since it
+    /// was saved stays a change.
+    pub fn audio_loaded(&mut self, was: &Patch, now: Patch) {
+        if self.saved_content.as_ref() == Some(was) {
+            self.saved_content = Some(now.let_go_of_audio());
+        }
+        self.settled = false;
     }
 
     /// Notes that `patch` was saved to `path`, which becomes the current
@@ -245,7 +293,7 @@ impl Document {
         self.shown_name = None;
         self.save_hint = None;
         self.saved_info = patch.metadata.clone();
-        self.saved_content = Some(patch);
+        self.saved_content = Some(patch.let_go_of_audio());
     }
 
     /// Takes the file from a recovery copy (autosave.md, After a restore):
@@ -275,6 +323,13 @@ impl Document {
     /// Tells autosave to look again: something may have changed the patch.
     pub fn may_have_changed(&mut self) {
         self.settled = false;
+    }
+
+    /// True when `patch` is what the file holds, as autosave sees it, for
+    /// tests.
+    #[cfg(test)]
+    pub fn holds(&self, patch: &Patch) -> bool {
+        self.saved_content.as_ref() == Some(patch)
     }
 
     /// Marks the document as autosave leaves it once nothing is due, for

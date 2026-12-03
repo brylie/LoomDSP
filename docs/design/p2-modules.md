@@ -3,12 +3,12 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift and reverse, Macro, Euclidean rhythm, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum. Agreed, M3, for Pitch quantiser and Multi-lane sequencer (2026-11-01). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
-- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md).
+- **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md).
 - **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby).
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/loom-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
@@ -32,7 +32,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `out`, `out2` |
 | Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0. `seed` (rule 1) |
-| Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Segmented controls for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
+| Panel | `low` and `high` on one [range](panel-widgets.md#range) widget. Select lists for `mode` and `shape`. Knobs for `step` and `glide`. `seed` in the inspector only. |
 
 - **Position inside the range.** The module keeps each output's position `u` from 0 to 1, and outputs `low + u × (high − low)`. If `low` is above `high`, the two are swapped. *Why:* a moved or modulated range rescales the output at once, and a walk can never leave it.
 - `low` and `high` have the [control ranges](control-ranges.md) −1 to 1 (default) and −10 to 10, and [share one selected range](control-ranges.md#ranges-on-a-range-widget).
@@ -89,7 +89,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `trigger`, `gate`, `accent` |
 | Parameters | `source`: 0 Phase (default), 1 Clock. `steps`: whole number 1 to 32, default 16. `hits`: whole number 0 to 32, default 4. `rotation`: whole number 0 to 31, default 0 |
-| Panel | A segmented control for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`. A read-only [step grid](panel-widgets.md#step-grid) in the ring layout shows the pattern and the current step, once that widget exists. |
+| Panel | A select list for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`. A read-only [step grid](panel-widgets.md#step-grid) in the ring layout shows the pattern and the current step, once that widget exists. |
 
 - **The pattern.** Step `i` (from 0) of the unrotated pattern is a hit when `(i × hits) mod steps < hits`. `hits` above `steps` counts as `steps`. Rotation moves the pattern later: step `i` plays pattern step `(i − rotation) mod steps`. *Why this rule:* it is a closed form of the Euclidean spread. It gives the published patterns up to rotation (3 in 8 is `x..x..x.`), and it fixes which rotation is 0, so tests are exact.
 - **Source** is a setting, not chosen by a cable. *Why:* the `phase` input has a default, so a cable cannot be the switch, as on the LFO ([M1 modules](p1-modules.md#lfo-mt-mod-01)).
@@ -102,6 +102,33 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - In Phase mode, the first frame counts as entering its step (rule 3), so a pattern that starts on a hit fires at once.
 - [Euclidean rhythms](../learn/euclidean-rhythms.md) explains the spread and the wait.
 
+## Gate shaper (MT-GATE-01)
+
+`loom.gate.shaper`: gives each gate a set length, delays it, or both. It fires when the shaped gate starts and when it ends.
+
+| | |
+|---|---|
+| Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
+| Outputs | `gate`, `start`, `end` |
+| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, linear. In notes: `length_note`, one of the Clock's rates, default 1/16, and `delay_note`, None (default) or one of the Clock's rates |
+| Panel | Select lists for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A [trigger light](panels.md#lights-for-one-sample-triggers) for the shaped gate, since a gate can start and end inside one block. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
+
+- **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
+- **Seconds and Notes:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
+- **Each time has its own mode**, so a length in seconds can go with a delay in notes. *Why:* a length from the input has no unit, so one unit for both times left a setting that did nothing (Brylie, 2026-12-03).
+- **A gate keeps its settings.** The modes, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
+- **Whole samples.** A time is rounded to the nearest sample, once. A length is at least one sample. *Why:* the count is the same at every block size.
+- **Notes** are the Clock's note lengths ([clock](clock.md)) at the tempo and the time signature of the input's rising edge. They come from the tempo, not from the moving position, so they also work while the transport is stopped.
+- **`retrigger`** says what a gate does when its start comes while another plays. Restart: the new one takes over, `start` fires, and the output stays high with no gap, so `end` fires only once, for the new gate. Ignore: the new one is dropped. This is judged when the gate is due, not when its edge came, with the setting of that frame.
+- **`start` fires on a gate's first frame. `end` fires on the frame after its last.** When one gate ends on the frame another starts, both fire, and the output stays high. The next module then sees one long gate. *The cost:* a gate with a set length as long as its period never goes low. A shorter length leaves a gap.
+- **On one frame** the order is: `reset`, the fall of the input, the end of the gate that plays, gates that are due, then the rise of the input.
+- **`reset`** ends the gate that plays and drops every gate that waits. `end` does not fire. *Why:* nothing ended by itself, and a patch that runs something on `end` must be able to stop. An input that is high at the reset must fall and rise again.
+- **Up to 512 gates wait**, in order of their starts. With more, the gate that would start last is dropped, and that can be the new one. When a From input gate is dropped while its input is still high, its fall does nothing. *Why the last:* the gates that play first stay right. A 2 s delay holds 256 gates per second. The longest delay in notes, 6 bars of 4/4 at 20 BPM, is 72 s and holds 7 per second.
+- **Memory and time.** The queue takes 8 KB per voice, and the module about 8.3 KB. Nothing is allocated while it plays. A gate finds its place in at most 10 steps, and moves the gates before it or those after it, whichever are fewer: at most 256, and with a steady delay none. Measured at 48 kHz on an Apple M1 Pro with `cargo bench -p loom-modules --bench engine -- gate-shaper-burst`, 16 voices with about 23,500 gates per second each, which the benchmark checks, in From input mode, per block of 128 samples, which lasts 2,667 µs: a median of 63 µs with one delay for every gate, 160 µs with a random delay, where each gate goes among the others, and 78 µs with a falling delay, where each goes before a full queue. The medians were the same in five runs. The load average was 45 to 67 on 10 cores, so other programs held up some blocks. In the two runs with no held-up block, the slowest took 254 µs. In the others, single blocks took up to 45 ms.
+- `length` and `delay` are not smoothed: each is read once per gate.
+- Its face waits for the Event lanes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- [Triggers and gates](../learn/triggers-and-gates.md#when-a-pulse-must-be-longer) explains why a pulse sometimes must be longer.
+
 ## Selector (MT-ROUTE-01)
 
 `loom.route.selector`: picks one of up to eight inputs.
@@ -111,7 +138,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s. `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
-| Panel | A segmented control for `mode` ([panels](panels.md), rule 6), knobs for `count` and `fade`. `repeats` and `seed` in the inspector only. |
+| Panel | A select list for `mode` ([panels](panels.md), rule 6), knobs for `count` and `fade`. `repeats` and `seed` in the inspector only. |
 
 - **Mode** is a setting, not chosen by which input has a cable ([M1 modules, Sample and hold](p1-modules.md#sample-and-hold-loomrandsample-hold)).
 - **Step:** the module starts on input 1 and passes it through. After start or `reset`, the first `step` stays on input 1, and later ones move to the next input, wrapping after `count`. A `reset` and a `step` on the same frame give input 1. *Why:* a bar clock on `reset` and a beat clock on `step` then start each bar on input 1, as on [Euclidean rhythm](#euclidean-rhythm-mt-gate-02).
@@ -124,7 +151,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 ## Phase shift and Phase reverse (MT-PHASE-05)
 
-Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The rest of Phase warp (bend, S-curve, skew, mirror) comes later.
+Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
 `loom.phase.shift`:
 
@@ -148,6 +175,47 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Panel | empty |
 
 - The output is `fract(1 − phase)`, so an input of 0 gives 0. *Why:* Phase Trigger's first-frame rule (a phase of exactly 0 on the first frame fires) keeps working on a reversed phase.
+
+## Phase warp and Phase mirror (MT-PHASE-05)
+
+Two more forms of the Phase warp type. They move time inside the cycle, and leave the length of the cycle alone. [Phase and cycles](../learn/phase-and-cycles.md#bending-a-phase) explains the idea.
+
+`loom.phase.warp`:
+
+| | |
+|---|---|
+| Input | `phase` (phase, default **bar phase**) |
+| Output | `phase` |
+| Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
+| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
+
+- **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
+- **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
+- **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
+- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror has no amount, so it is its own module.
+- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
+- **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
+- **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
+- **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
+- A non-finite phase gives 0.
+- **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
+- The curves are in `loom_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
+
+`loom.phase.mirror`:
+
+| | |
+|---|---|
+| Input | `phase` (phase, default **bar phase**) |
+| Output | `phase` |
+| Parameters | none |
+| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which) |
+
+- The output is `1 − |2 × phase − 1|`: up in the first half of the cycle, back down in the second, at twice the speed.
+- **It never wraps** while its input moves smoothly. A jump of the input is still a jump. An event per cycle comes from the phase before the mirror ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
+- **Its first 0 fires Phase Trigger,** by the first-frame rule, and no later one does.
+- **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
 
 ## Macro (MT-UI-02)
 
@@ -173,7 +241,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)). `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only) |
-| Panel | Segmented controls for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell. |
+| Panel | Select lists for `mode` and `scale`. With Own, a step grid in the keys layout for the scale, with the playing note as the playing cell. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
 - **Hysteresis:** to move from the current note to a neighbour, `in` must pass the midpoint between them by 10% of the gap. *Why:* a slow or noisy input near a midpoint never flickers between two notes. On the first frame, an exact tie picks the lower note.
@@ -191,7 +259,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 | Outputs | `out1` to `out4`, `accent1` to `accent4` |
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase only). `steps1` to `steps4`: whole number 1 to 64, default 16. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
-| Panel | A step grid (rows layout) for `pattern`, with the attribute picker; a segmented control for `read`; knobs for `division`, `length`, and `steps1` to `steps4`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Panel | A step grid (rows layout) for `pattern`, with the attribute picker; a select list for `read`; knobs for `division`, `length`, and `steps1` to `steps4`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
 **Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate and direction come later in M3.
 
@@ -203,7 +271,7 @@ Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now 
 - In Phase and Select modes, `reset` makes the current frame step 0 in every lane, and the module starts at step 0.
 - A lane **enters a step** when its step number changes. In Phase and Select modes it also enters on the first frame (rule 3). In Clock mode the first entry is the first clock. Edits to the pattern or the parameters apply when a step is entered, never mid-step.
 
-**Lane types:**
+**Lane types:** a lane stores its gates and its values apart ([patterns](module-data.md#patterns)), so changing its type loses nothing.
 
 - **Gate:** a gate cell that plays sets the output high for `length` of the step, then low. In Phase mode the time within a step comes from the phase. In Clock mode the step is the last interval between clocks, in samples; before the second clock, the gate stays high for the whole step. In Select mode a gate cell is high while it is selected.
 - **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). The output is that note's pitch. A key change moves the notes with it. *Why degrees:* a pattern stays in key when the scale changes.
@@ -280,6 +348,17 @@ Phase shift and reverse:
 - [x] Shift by −0.3, then Phase Trigger, fires when a slow phase passes 0.3, rising and falling (test).
 - [x] Reverse turns 0 into 0 and 0.25 into 0.75 (test).
 
+Phase warp and Phase mirror:
+
+- [x] Each shape plays its curve, and amount 0 passes the phase bit for bit (test).
+- [x] The wraps stay on the same samples at every shape, at amounts −1, −0.5, 0.5, and 1, on a rising and a falling phase (test).
+- [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
+- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
+- [x] The amount glides over 5 ms, and the readouts follow it (test).
+- [x] Mirror goes up and back, and Phase Trigger after it fires on the first frame only (test).
+- [x] Mirror's ring says its line, and under reduced motion its hand steps once per beat (test).
+- [x] The outputs are the same at block sizes 1, 77, and 512 (reference tests).
+
 Macro:
 
 - [x] The output equals the knob, and one Macro assigned to three parameters moves all three (test).
@@ -301,13 +380,30 @@ Multi-lane sequencer:
 - [ ] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test).
 - [ ] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md)).
 
+Gate shaper:
+
+- [x] A one-sample trigger becomes a gate of the length, in whole samples, at 44.1, 48, and 96 kHz (test).
+- [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change while a gate waits or plays does not stretch it (test).
+- [x] The length and the delay each have their own unit (`length_and_delay_have_their_own_units`).
+- [x] From input keeps the input's length with a delay, and a gate keeps the length mode of its rise (test).
+- [x] Restart and Ignore do what the rule says, judged when a gate is due (test).
+- [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
+- [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).
+- [x] A full queue drops the gate that starts last, and the fall of a dropped gate does nothing, also while another gate plays (test).
+- [x] `end` drives a loop of steps, each on its exact frame (`steps_follow_each_other_in_a_loop`).
+- [x] Gates put in at every place keep the order of their starts (test).
+- [x] Hidden knobs are no focus stops and no nodes, and the note knobs have their whole names (`gate_shapers_hidden_times_are_not_reached`).
+- [x] The worst burst allocates nothing (test), and its time is measured (benchmark).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+
 ## Out of scope
 
+- Gate shaper: several delayed copies on separate outputs, and a rest time after each gate. They are proposed in the catalogue, with no agreed rules.
 - The Smoothing trait itself (TR-11). Random uses a plain `glide` until it exists.
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
 - Per-lane rate and direction in the sequencer (M3, FR-LIB-14).
-- The rest of Phase warp (bend, S-curve, skew, mirror, smoothing).
+- Smoothing the output phase of Phase warp. It delays the phase, and no use needs it. Its amount is smoothed.
 
 ## Open points
 

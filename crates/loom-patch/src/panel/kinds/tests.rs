@@ -236,8 +236,8 @@ fn every_item_shows_as_its_own_widget() {
 }
 
 /// Named choices show as a segmented control for two to four, as radio
-/// buttons for five, and as a select list for any. A module's own widget is
-/// always offered: Voice merge's row of five stays a segmented control.
+/// buttons for five, and as a select list for any number, whatever the
+/// module's own widget is, so a saved panel that names one of them keeps it.
 #[test]
 fn choices_show_as_the_widgets_their_number_allows() {
     let offered = |facts: &ItemFacts| {
@@ -245,8 +245,7 @@ fn choices_show_as_the_widgets_their_number_allows() {
     };
     let mut facts = module("loom.voice.merge", &ItemRef::param("mode"));
     assert_eq!(facts.choices, 5);
-    assert_eq!(offered(&facts), [true, true, true], "its own row of five stays");
-    facts.own = WidgetKind::Select;
+    assert_eq!(facts.own, WidgetKind::Select);
     for (choices, expected) in [
         (2, [true, false, true]),
         (4, [true, false, true]),
@@ -257,24 +256,6 @@ fn choices_show_as_the_widgets_their_number_allows() {
         facts.values = choices;
         assert_eq!(offered(&facts), expected, "{choices} choices");
     }
-}
-
-/// Voice merge is the one built-in module whose own segmented control has
-/// five choices.
-#[test]
-fn only_voice_merge_has_a_segmented_control_of_five() {
-    let registry = loom_modules::registry();
-    let five: Vec<&str> = registry
-        .iter()
-        .filter(|d| {
-            d.params.iter().any(|p| {
-                let facts = ItemFacts::of(d, &ItemRef::param(p.name));
-                matches!(facts.own, WidgetKind::Segmented { .. }) && facts.choices > 4
-            })
-        })
-        .map(|d| d.id)
-        .collect();
-    assert_eq!(five, ["loom.voice.merge"]);
 }
 
 /// The tile a module id stands for, for the messages above.

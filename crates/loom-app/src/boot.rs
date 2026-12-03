@@ -149,6 +149,14 @@ impl App {
     /// Sets up a patch restored from a recovery copy (autosave.md, After a
     /// restore): marked unsaved, with its file only if that is unchanged.
     pub(crate) fn restored(&mut self, state: recovery::FileState, orphan: recovery::Orphan, asked_for: &Source<'_>) {
+        // A save to the same file may delete what it no longer uses there, when
+        // the copy has all of its audio. What it lacks may be in that file's folder only.
+        if let recovery::FileState::Unchanged(path) = &state
+            && orphan.is_complete()
+            && let Ok(patch) = crate::patch_file::load(path)
+        {
+            self.session.audio.store.opened(&patch, path);
+        }
         self.session.document.restore(state);
         // Nothing on disk holds this patch.
         self.session.edits.history.clear();
@@ -228,6 +236,7 @@ impl App {
         let mut app = Self {
             session,
             run_files: document::RunFiles::default(),
+            copied: crate::clipboard::Copied::default(),
             right_tab: matrix::Tab::default(),
             focus: None,
             updates: 0,
@@ -361,11 +370,14 @@ impl Loaded {
             Source::Generated(generate) => Some(generate),
             _ => None,
         };
+        let mut audio_store = loom_host_desktop::audio_folder::AudioStore::default();
         let (stored, file, stamp) = match source {
             Source::File(path) => {
                 // Stamp before reading, so a later change is detected.
                 let stamp = recovery::Stamp::of(path);
                 let patch = crate::patch_file::load(path).map_err(|e| e.to_string())?;
+                // As the file names them, before a library item changes that.
+                audio_store.opened(&patch, path);
                 (Some((patch, Some(library))), Some(path.to_path_buf()), stamp)
             }
             Source::Recovered(patch) => (Some((*patch, None)), None, None),
@@ -380,7 +392,11 @@ impl Loaded {
         let mut sizes = BTreeMap::new();
         let mut original_unknown_positions = BTreeMap::new();
         let (parts, mut hierarchy, info, notes) = if let Some((patch, library)) = stored {
-            let prepared = patch.prepare(registry, config, library).map_err(|e| e.to_string())?;
+            let mut prepared = patch.prepare(registry, config, library).map_err(|e| e.to_string())?;
+            let size = crate::patch_file::check_size(&prepared.patch);
+            if matches!(size, Err(crate::patch_file::PatchFileError::TooLargeToSave)) {
+                prepared.notes.push(loom_patch::LoadWarning::TooLargeToSave);
+            }
             for (id, layout) in prepared.hierarchy.layouts(&prepared.patch) {
                 if prepared
                     .parts
@@ -463,6 +479,7 @@ impl Loaded {
             file,
             stamp,
             notes,
+            audio_store,
         })
     }
 }

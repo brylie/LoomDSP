@@ -26,6 +26,9 @@ pub(crate) struct RingInputs {
     pub step: Option<f32>,
     /// Phase Trigger's lamp, from 0 to 1, as the light thread holds it.
     pub lamp: Option<f32>,
+    /// Whether the phase it makes runs, from Clock to Phase's `running`
+    /// output.
+    pub running: Option<bool>,
     /// True when the phase input has no cable, so it reads the bar phase,
     /// whether or not a reading has come: Phase Scale counts its meeting
     /// point in bars then.
@@ -67,10 +70,12 @@ pub(crate) fn inputs_now(
             },
         }
     });
-    let output = form.output().and_then(|name| {
+    let own = |name: &str| {
         let port = d.outputs.iter().position(|p| p.name == name)?;
         readings.lasts.get(&loom_core::OutputRef { module: id, port }).copied()
-    });
+    };
+    let output = form.output().and_then(own);
+    let running = form.running().and_then(own).map(loom_core::signal::gate_is_high);
     let face = d.panel.widgets.get(widget).and_then(|w| w.face_spec());
     let read = |name: &str| {
         let index = face?.reads.iter().position(|r| *r == name)?;
@@ -86,6 +91,7 @@ pub(crate) fn inputs_now(
         output,
         step,
         lamp,
+        running,
         from_bar,
     }
 }
@@ -241,7 +247,9 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             .output
             .map(|v| {
                 let from = if from_transport { ", from the transport" } else { "" };
-                vec![format!("{words} {}{from}.", said(wrap(v), 2))]
+                let stopped = (now.running == Some(false)).then(|| "Stopped.".to_string());
+                let phase = format!("{words} {}{from}.", said(wrap(v), 2));
+                stopped.into_iter().chain([phase]).collect()
             })
             .unwrap_or_default(),
         RingForm::Two { .. } => {
@@ -275,8 +283,11 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// Transport's and Clock's rings, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
 /// directly or through a chain of Phase Reset, Reverse, Scale, and Shift,
-/// each of which keeps the transport's timing (module-faces.md, Reduced
-/// motion). Euclidean Rhythm in Clock mode counts a clock, not a phase, so
+/// each of which keeps the transport's timing and the wrap that shows it.
+/// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
+/// wraps, and a bent phase can be near 1 too briefly to be read there, so a
+/// ring after them could not tell how long its cycle is (module-faces.md,
+/// Reduced motion). Euclidean Rhythm in Clock mode counts a clock, not a phase, so
 /// it is never driven. Phase's own ring runs at its own frequency.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
@@ -395,6 +406,7 @@ impl RingSteps {
     /// is judged again at each of its wraps. Phase Trigger's lamp is never
     /// held with the phases: it is the light thread's, which already holds
     /// a firing 250 ms, so a firing mid-beat shows at once.
+    /// Whether the phase runs is never held either: a stop is said at once.
     pub(crate) fn step(
         &mut self,
         key: (u32, usize),
@@ -405,15 +417,16 @@ impl RingSteps {
         now: std::time::Instant,
     ) -> RingInputs {
         let beat_length = self.beat_length;
-        let lamp = now_inputs.lamp;
+        let (lamp, phase_runs) = (now_inputs.lamp, now_inputs.running);
         let held = self.rings.entry(key).or_insert_with(|| Held {
             shown: now_inputs.clone(),
             ..Held::default()
         });
-        // The ring's own phase: its input's, or the one ring's.
+        // The ring's own phase: its input's, or the one ring's. A reversed
+        // phase wraps upward, so a wrap is a jump either way.
         let phase = now_inputs.input.map(|(v, _)| wrap(v)).or(now_inputs.output.map(wrap));
         if let (Some(last), Some(phase)) = (held.last, phase)
-            && phase < last - 0.5
+            && (phase - last).abs() > 0.5
         {
             if let Some(wrapped) = held.wrapped {
                 held.cycle = Some(now - wrapped);
@@ -432,6 +445,7 @@ impl RingSteps {
         }
         RingInputs {
             lamp,
+            running: phase_runs,
             ..held.shown.clone()
         }
     }

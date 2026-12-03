@@ -77,7 +77,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 
 ### Showing the effect
 
-9. **The curve** shows the input level from -60 to 0 dB across and the output level from -60 to 0 dB up. It comes from the static curve function, and it uses the parameters with no modulation. *Why:* this is the shape preview that exists for Envelope, LFO, and Ladder. The live dot belongs to #282.
+9. **The curve** shows the input level from -60 to 0 dB across and the output level from -60 to 0 dB up. It comes from the static curve function. The solid line uses the parameters with no modulation, and the dashed [live shape](panel-widgets.md#read-only-shape-preview) uses the values that play. *Why:* this is the shape preview that Envelope and LFO have.
 10. **The meter** shows `reduction`. It is the [meter on a display value](panel-widgets.md#meter-on-a-display-value), which this work builds. Each call to the module publishes the largest change in that call, so a short hit is seen. Inside a feedback loop a call is one frame, so there it shows the latest frame. It draws down from 0. `DisplaySpec` gains the range that spec already calls for.
 
 ### Level match
@@ -172,7 +172,7 @@ Manual, done: `--screenshot-window`, `--screenshot`, and `--dump-ui --frames` on
 - **Level match on EQ.** The catalogue gives the Mix and output trait to Dynamics only, and two copies of a matcher would each move their own side and shift the image.
 - **EQ presets.** The catalogue names a one-knob tilt and a three-band cut. Modules have no preset system, so these wait for one.
 - **Multiband dynamics** (MT-DYN-03), an abstraction for M4.
-- **A live dot on the curve,** which is [#282](https://github.com/brylie/LoomDSP/issues/282).
+- **A live dot on the curve,** at the input's level now. It belongs to the [transfer curve face](module-faces.md) ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **A Range widget for the two splits.** Crossover keeps two knobs. Its splits have different ranges (20 Hz to 16 kHz, and 40 Hz to 20 kHz), `high_split` hides with the band count while `low_split` does not, and its rule for crossed splits differs from a range's. The [range](panel-widgets.md#range) widget refuses the first two.
 - **Oversampling** (TR-06). Limit's distortion could use it, and it brings latency, so it waits as well.
 

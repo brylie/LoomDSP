@@ -499,9 +499,9 @@ impl Custom<App> for CanvasElement {
         self.input.animating(&app.view_model(self.view))
     }
 
-    /// The tiles, their widgets and ports, the typed value field, and the
-    /// patch map, as a screen reader is given them (`access.rs`). Built
-    /// only while nodes are wanted: a screen reader listens, or a test
+    /// The tiles, their widgets and ports, the typed value field, the open
+    /// choice list, and the patch map, as a screen reader is given them
+    /// (`access.rs`). Built only while nodes are wanted: a screen reader listens, or a test
     /// reads the tree, so the canvas costs nothing otherwise.
     fn access(&self, app: &App, bounds: Rect, nodes: &mut CustomNodes) {
         if !app.a11y.nodes_wanted() {
@@ -509,15 +509,16 @@ impl Custom<App> for CanvasElement {
         }
         let view = self.input.view(bounds);
         let typed = view::typed_in(app, self, bounds);
+        let list = view::list_in(app, self, bounds);
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), &ids, nodes);
+        access::canvas_nodes(self.view, &snapshot, &view, typed.as_ref(), list.as_ref(), &ids, nodes);
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
     /// whether nodes are wanted, the generations of the scene and the patch
-    /// map, where the canvas looks, its open value field, and whether a
-    /// panel covers it. A change builds the nodes at once. A debug build
+    /// map, where the canvas looks, its open value field or choice list, and
+    /// whether a panel covers it. A change builds the nodes at once. A debug build
     /// checks that nodes built with the same numbers are the same
     /// (`loom-ui`'s `build_custom_nodes`).
     fn access_version(&self, app: &App) -> u64 {
@@ -542,6 +543,9 @@ impl Custom<App> for CanvasElement {
                 .hash(&mut hash);
             if let Some(typed) = view::typed_in(app, self, Rect::default()) {
                 (typed.module, typed.widget, &typed.text, typed.caret, typed.anchor).hash(&mut hash);
+            }
+            if let Some(list) = view::list_in(app, self, Rect::default()) {
+                (list.control, list.highlight, list.scroll).hash(&mut hash);
             }
         }
         hash.finish()
@@ -625,8 +629,7 @@ impl CustomGpu<App> for CanvasElement {
         let relative = |point: Point| Point::new(point.x / line.zoom, point.y / line.zoom);
         let style = app.canvas_model().drawn_style();
         let colour = style.signal(line.signal);
-        let cable =
-            loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, colour, false, style).focused();
+        let cable = loom_canvas::Cable::new(relative(line.start), relative(line.at), colour, false, style).focused();
         renderer.prepare_cable(gpu.device, gpu.queue, cable, line.zoom, gpu.target);
     }
 
@@ -717,6 +720,15 @@ pub(crate) fn live_typed<M>(app: &App, cx: &loom_ui::Context<'_, M>) -> Option<l
     })
 }
 
+/// The open choice list of the canvas or of the Panel pane, read from its
+/// element in this turn. One control has the keys, so one list is open.
+pub(crate) fn live_list<M>(app: &App, cx: &loom_ui::Context<'_, M>) -> Option<loom_canvas::CanvasList> {
+    [View::Canvas, View::Pane].into_iter().find_map(|view| {
+        let bounds = cx.bounds(&view.id())?;
+        view::list_in(app, cx.custom::<CanvasElement>(&view.id())?, bounds)
+    })
+}
+
 impl App {
     /// Adds the canvas's panel: one custom element, with no key of its own,
     /// so it takes the panel's UI ID, which is the same at every level.
@@ -786,6 +798,7 @@ impl App {
     ) -> CanvasModel<'a> {
         let (focus_key, focus) = self.a11y.focus_request(view);
         let (typed_key, typed) = self.a11y.typed_request();
+        let (list_key, list) = self.a11y.list_request();
         CanvasModel::new(scene, self.view_selection(view))
             .style(canvas_style())
             .display_scale(self.window_scale)
@@ -801,6 +814,7 @@ impl App {
             .typed_check(|module, widget, text| self.typed_check(module, widget, text))
             .report_typed(self.a11y.is_active())
             .typed_request(typed_key, typed)
+            .list_request(list_key, list)
             .learn(self.session.learn.shown())
     }
 

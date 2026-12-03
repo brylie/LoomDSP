@@ -13,7 +13,7 @@ Where the app puts module tiles that have no saved position, so a loaded patch r
 
 > I open an example patch. I want to see where the sound starts and where it ends, and follow the main signal path without tracing tangled cables.
 
-Every example patch is saved without positions, so this placement is the first thing a learner sees. It only decides where tiles go. A tile's face is drawn the same wherever it sits.
+Most example patches are saved without positions, so this placement is the first thing a learner sees. `subtractive.ron` saves its own, because automatic placement puts a cable behind its filter's tile, where it reads as one of the filter's outputs. It only decides where tiles go. A tile's face is drawn the same wherever it sits.
 
 ## Behaviour
 

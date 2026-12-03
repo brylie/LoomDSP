@@ -10,6 +10,12 @@ use loom_core::{
     ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
 };
 
+mod counter;
+mod step_select;
+
+pub use counter::COUNTER;
+pub use step_select::STEP_SELECT;
+
 /// `loom.logic.divide`: fires on every Nth incoming trigger.
 ///
 /// Counting starts again at each reset. It fires on the triggers numbered
@@ -93,6 +99,7 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 
@@ -248,12 +255,9 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             high: false,
         })
     }),
-    panel: Panel::new(
-        7,
-        5,
-        &[Widget::segmented(0, 0, 7, "mode"), Widget::knob(2, 2, "hysteresis")],
-    ),
+    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::knob(6, 0, "hysteresis")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -368,12 +372,9 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Logic { op: 0, invert: false })),
-    panel: Panel::new(
-        9,
-        2,
-        &[Widget::segmented(0, 0, 6, "op"), Widget::toggle(6, 0, "invert")],
-    ),
+    panel: Panel::new(9, 2, &[Widget::select(0, 0, "op"), Widget::toggle(6, 0, "invert")]),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -485,6 +486,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Level,
         range: DisplayRange::UNIT,
     }],
+    data: &[],
     roles: &[],
 };
 

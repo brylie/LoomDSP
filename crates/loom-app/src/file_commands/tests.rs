@@ -88,6 +88,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         session,
         // `document/tests.rs` and `autosave_tests.rs` cover what it does.
         run_files: _,
+        // The clipboard's, so a copy pastes into the next patch.
+        copied: _,
         right_tab,
         // The window may still focus a field the new patch's views keep, so
         // it stays until the window says otherwise; the app asks it again.
@@ -216,8 +218,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         lights,
         face_ranges,
         band_rings,
-        // A step boundary: whichever patch, the next dot steps on time.
-        live_step: _,
+        // Positions of one engine, forgotten with it.
+        held_positions: _,
         meter_levels,
         clip_holds,
         count_resets,
@@ -231,6 +233,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         carrying,
         seen,
         shown_triggers,
+        audio,
         engine,
     } = session;
     let EngineLink {
@@ -276,6 +279,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(carrying.is_empty());
     assert_eq!(*seen, crate::seen::SeenBy::default());
     assert!(shown_triggers.is_empty());
+    assert!(audio.is_idle() && !audio.stopped());
     assert!(selection.is_empty());
     assert_eq!(document.file(), None);
     assert_eq!(*generation, 2, "one engine more");

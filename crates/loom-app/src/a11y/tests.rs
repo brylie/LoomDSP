@@ -512,6 +512,7 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
         ("toggle", Role::Switch),
         ("button", Role::Button),
         ("radio", Role::RadioGroup),
+        ("segmented", Role::RadioGroup),
         ("select", Role::ComboBox),
         ("xy_pad", Role::Group),
         ("range", Role::Group),
@@ -546,9 +547,11 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
                 assert!(found.value().is_some_and(|option| !option.is_empty()));
                 assert!(found.supports_action(Action::Increment));
                 assert!(found.supports_action(Action::Decrement));
-                assert!(!found.supports_action(Action::Expand), "it does not open until phase 3");
+                assert!(found.supports_action(Action::Expand));
+                assert_eq!(found.is_expanded(), Some(false), "its list is closed");
+                assert!(found.children().is_empty(), "a closed list gives no options");
             }
-            "radio" => {
+            "radio" | "segmented" => {
                 let options = found.children();
                 assert!(options.len() > 1);
                 let chosen = options
@@ -734,6 +737,110 @@ fn hidden_widgets_are_left_out() {
             .iter()
             .all(|(_, n)| n.label() != Some("Cutoff") || n.role() != Role::Slider)
     );
+}
+
+/// Gate Shaper's times (p2-modules.md, Gate shaper): a knob that its mode does
+/// not use is no node and no focus stop, and the shown ones have their whole
+/// names, not the short captions of the tile. When a mode changes from
+/// elsewhere while a knob it hides has the focus, the focus goes to the closest
+/// control that shows, and the later one of two as close (panels.md, Hidden
+/// focus).
+#[test]
+fn gate_shapers_hidden_times_are_not_reached() {
+    let mut app = crate::tests::app();
+    let shaper = app.session.controller.add_module("loom.gate.shaper").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = ui.a11y_update();
+    let index = |bind: &str| {
+        loom_modules::gate::SHAPER
+            .panel
+            .widgets
+            .iter()
+            .position(|w| w.bind() == bind)
+            .unwrap()
+    };
+    // The controls a screen reader can focus on the tile, in order.
+    let stops = |ui: &mut crate::ui_test::Ui| -> Vec<String> {
+        let tree = ui.a11y_tree();
+        let tile = tree.node_by_id(&tile_id(shaper.0));
+        let names = ["Length", "Delay", "Note length", "Note delay"];
+        let inside: Vec<_> = tile.children();
+        inside
+            .iter()
+            .filter(|node| node.role() == Role::Slider && node.offers(Action::Focus))
+            .filter_map(|node| node.name())
+            .filter(|name| names.contains(name))
+            .map(str::to_string)
+            .collect()
+    };
+    let focused = |ui: &mut crate::ui_test::Ui| ui.a11y_tree().focused().name().map(str::to_string);
+    // Picks a choice of a mode. A whole number's position is its value.
+    let pick = |ui: &mut crate::ui_test::Ui, mode: &str, position: f32| {
+        ui.send(Message::Canvas(CanvasEvent::SetControl {
+            module: shaper.0,
+            widget: index(mode),
+            part: ControlPart::Main,
+            position,
+        }));
+        let _ = ui.redraw();
+    };
+    const SECONDS: f32 = 0.0;
+    const NOTES: f32 = 1.0;
+    const FROM_INPUT: f32 = 2.0;
+    let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
+        let node = widget_node(ui, shaper.0, index(bind));
+        let _ = reader(ui, request(Action::Focus, node, None));
+    };
+    assert_eq!(stops(&mut ui), ["Length", "Delay"]);
+    focus(&mut ui, "delay");
+    assert_eq!(focused(&mut ui).as_deref(), Some("Delay"));
+
+    pick(&mut ui, "delay_mode", NOTES);
+    assert_eq!(stops(&mut ui), ["Length", "Note delay"]);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note delay"), "the closest to Delay");
+
+    pick(&mut ui, "length_mode", NOTES);
+    assert_eq!(stops(&mut ui), ["Note length", "Note delay"]);
+    assert_eq!(
+        focused(&mut ui).as_deref(),
+        Some("Note delay"),
+        "its own mode is the same"
+    );
+    let _ = ui.tap(Key::Tab, Modifiers::SHIFT);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Note length"));
+
+    pick(&mut ui, "length_mode", FROM_INPUT);
+    assert_eq!(stops(&mut ui), ["Note delay"], "the input sets the length");
+    assert_eq!(
+        focused(&mut ui).as_deref(),
+        Some("Note delay"),
+        "the closest to Note length"
+    );
+
+    pick(&mut ui, "length_mode", SECONDS);
+    pick(&mut ui, "delay_mode", SECONDS);
+    assert_eq!(stops(&mut ui), ["Length", "Delay"]);
+    assert_eq!(focused(&mut ui).as_deref(), Some("Delay"), "the closest to Note delay");
+}
+
+/// A control with a short caption is named by its whole label when that has the
+/// caption in it, and by the caption when it does not (ui-layer.md, section 7,
+/// rule 18; WCAG 2.2, 2.5.3 Label in Name).
+#[test]
+fn a_short_caption_is_not_a_controls_whole_name() {
+    assert_eq!(whole_name("Thresh".into(), "Threshold"), "Threshold");
+    assert_eq!(whole_name("Length".into(), "Note length"), "Note length");
+    assert_eq!(whole_name("Gate".into(), "On"), "Gate", "not in the label");
+    assert_eq!(whole_name(String::new(), "Mute 1"), "", "no caption at all");
+
+    let mut app = crate::tests::app();
+    app.session.controller.add_module("loom.mix.mixer").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let names = ui.a11y_tree().names();
+    let faders: Vec<_> = names.iter().filter(|name| name.starts_with("Level ")).collect();
+    assert_eq!(faders, ["Level 1", "Level 2", "Level 3", "Level 4"]);
 }
 
 /// A widget with no name has no UI ID, so it gets no node, and the other
@@ -1698,6 +1805,8 @@ fn live_values_wait_for_the_timer() {
 
     // The engine runs: meters and lights move. After a quiet spell the
     // first change goes at once; another inside the quarter second waits.
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+    assert_eq!(sent(&mut ui), Vec::new(), "a quiet spell sends nothing");
     move_live_values_in(&mut ui);
     let first: Vec<NodeId> = sent(&mut ui).iter().flat_map(sent_ids).collect();
     assert!(!live_among(&ui, &first).is_empty(), "the first change goes");
@@ -1714,6 +1823,35 @@ fn live_values_wait_for_the_timer() {
     // interval must not send it again.
     let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
     assert_eq!(sent(&mut ui), Vec::new(), "nothing more once they stop");
+}
+
+/// A modulated knob's live dot is a live value: when it moves with the
+/// lights, the canvas's nodes still wait for the 250 ms, and are built once
+/// (ui-layer.md, section 9, rule 3).
+#[test]
+fn a_moved_live_dot_does_not_build_nodes_sooner() {
+    let mut ui = crate::ui_test::Ui::with_app(app_with_every_widget());
+    ui.reader_starts();
+    let _ = sent(&mut ui);
+    let dots = |ui: &crate::ui_test::Ui| {
+        let snapshot = ui.app().ui_snapshot();
+        let tile = snapshot.tiles.iter().find(|t| t.id == 2).unwrap();
+        tile.widgets.iter().map(|w| w.live).collect::<Vec<_>>()
+    };
+
+    let (builds, rest) = (ui.runtime().counts().custom_node_builds, dots(&ui));
+    move_live_values_in(&mut ui);
+    let _ = sent(&mut ui);
+    assert_ne!(dots(&ui), rest, "the dots move");
+    assert_eq!(ui.runtime().counts().custom_node_builds, builds, "the nodes wait");
+
+    let _ = ui.wake_after(loom_ui::LIVE_INTERVAL);
+    let _ = sent(&mut ui);
+    assert_eq!(
+        ui.runtime().counts().custom_node_builds,
+        builds + 1,
+        "they are built once"
+    );
 }
 
 /// A new scale factor sends every node that has bounds again, and the
@@ -2782,48 +2920,58 @@ fn an_inspector_field_takes_text_and_focus() {
     assert_eq!(ui.a11y_update().focus, field);
 }
 
-/// A row whose choices are shown at once is a set of options, one chosen,
-/// and a Click on another option chooses it.
+/// An inspector row with named choices is a select list: Expand opens it, a
+/// Click on an option chooses it, and the list closes.
 #[test]
 fn an_inspector_option_click_chooses_it() {
-    let app = app_with_every_widget();
-    let modules: Vec<u32> = app.ui_snapshot().tiles.iter().map(|tile| tile.id).collect();
+    use crate::inspector::ids::{Kind, part, row};
+    let mut app = App::new(crate::tests::app_args());
+    let button = app.session.controller.add_module("loom.ui.button").unwrap();
+    app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);
-    // The first module whose inspector shows a choice as options: a radio
-    // group in the runtime's tree, its options inside it.
-    let (module, options) = modules
-        .into_iter()
-        .find_map(|module| {
-            let (_, update, _) = inspector_of(&mut ui, &[module]);
-            let (_, group) = update.nodes.iter().find(|(id, node)| {
-                node.role() == Role::RadioGroup
-                    && ui
-                        .ui_id_of(*id)
-                        .is_some_and(|ui_id| ui_id.is_under(&crate::inspector::panel::inspector_id()))
-            })?;
-            let options: Vec<(NodeId, Option<accesskit::Toggled>)> = group
-                .children()
-                .iter()
-                .map(|child| (*child, node(&update, *child).toggled()))
-                .collect();
-            Some((module, options))
-        })
-        .expect("a module shows a choice as options");
-    let (_, update, _) = inspector_of(&mut ui, &[module]);
-    let chosen = options
-        .iter()
-        .filter(|(_, on)| *on == Some(accesskit::Toggled::True))
-        .count();
-    assert_eq!(chosen, 1);
-    let (target, _) = *options
-        .iter()
-        .find(|(_, on)| *on == Some(accesskit::Toggled::False))
-        .expect("another option");
-    assert_eq!(node(&update, target).role(), Role::RadioButton);
-    let ui_now = ui.now();
-    act_at(&mut ui, request(Action::Click, target, None), ui_now);
-    let (_, update, _) = inspector_of(&mut ui, &[module]);
-    assert_eq!(node(&update, target).toggled(), Some(accesskit::Toggled::True));
+    let _ = inspector_of(&mut ui, &[button.0]);
+    let select = part(&row(button.0, Kind::Param, "mode"), "value");
+    assert_eq!(ui.a11y_tree().node_by_id(&select).value(), Some("Toggle"));
+    ui.a11y_action(&select, Action::Expand);
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&select).expanded(), Some(true));
+    let list = tree.node_by_id(&select).controls()[0].clone();
+    let option = tree.node_by_id(&list).node("Momentary");
+    assert_eq!(option.role(), accesskit::Role::ListBoxOption);
+    let option = option.ui_id().expect("the option has a UI ID").clone();
+    ui.a11y_action(&option, Action::Click);
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&select).value(), Some("Momentary"));
+    assert_eq!(tree.node_by_id(&select).expanded(), Some(false));
+}
+
+/// A parameter whose names are exactly Off and On is a switch in the
+/// inspector, named by its label, and a Click turns it. Names that are only
+/// partly so, such as EQ's Off, 12, and 24, are a select list (panels.md,
+/// Choice names).
+#[test]
+fn an_off_and_on_parameter_is_a_switch_in_the_inspector() {
+    use crate::inspector::ids::{Kind, part, row};
+    let mut app = App::new(crate::tests::app_args());
+    let dynamics = app.session.controller.add_module("loom.dyn.dynamics").unwrap();
+    let eq = app.session.controller.add_module("loom.eq.eq").unwrap();
+    app.commit();
+    let mut ui = crate::ui_test::Ui::with_app(app);
+    let _ = inspector_of(&mut ui, &[dynamics.0]);
+    let switch = part(&row(dynamics.0, Kind::Param, "match"), "value");
+    let before = {
+        let tree = ui.a11y_tree();
+        let node = tree.node_by_id(&switch);
+        assert_eq!(node.role(), accesskit::Role::Switch);
+        assert_eq!(node.name(), Some("Match"));
+        node.toggled()
+    };
+    ui.a11y_action(&switch, Action::Click);
+    let tree = ui.a11y_tree();
+    assert_ne!(tree.node_by_id(&switch).toggled(), before, "a Click turns it");
+    let _ = inspector_of(&mut ui, &[eq.0]);
+    let slope = part(&row(eq.0, Kind::Param, "low_slope"), "value");
+    assert_eq!(ui.a11y_tree().node_by_id(&slope).role(), accesskit::Role::ComboBox);
 }
 
 /// An inspector row keeps its node ID while other modules come and go, and
@@ -3993,6 +4141,7 @@ fn every_inspector_state_is_reported_with_named_parts() {
                 kind: "future.effect@1".into(),
                 params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
                 ranges: std::collections::BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: vec!["amount".into()],
@@ -5313,6 +5462,7 @@ fn a_port_says_its_type_and_whether_it_is_connected() {
                 kind: "future.effect@1".into(),
                 params: std::collections::BTreeMap::new(),
                 ranges: std::collections::BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: Vec::new(),

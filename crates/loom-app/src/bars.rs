@@ -47,9 +47,9 @@ pub(crate) struct Field {
     pub severity: alerts::Severity,
     /// The problem its × dismisses, if it has a ×.
     pub dismiss: Option<alerts::Cause>,
-    /// The number of the face reading it shows, which keys its node anew
-    /// for each press of S.
-    pub reading: Option<u64>,
+    /// The number of the reading or the spoken info it shows, which keys its
+    /// node anew for each one.
+    pub spoken: Option<u64>,
 }
 
 impl Item {
@@ -273,7 +273,7 @@ impl App {
             hover: self.alerts.kept_hover(),
             severity: kept.severity,
             dismiss: kept.dismissible.then_some(kept.cause),
-            reading: None,
+            spoken: None,
         });
         let shown = alerts::labelled(self.alerts.severity(), self.alerts.status());
         let status = Field {
@@ -284,7 +284,7 @@ impl App {
             },
             shown,
             severity: self.alerts.severity(),
-            reading: self.alerts.reading(),
+            spoken: self.alerts.spoken(),
             dismiss: self
                 .alerts
                 .top_kept()

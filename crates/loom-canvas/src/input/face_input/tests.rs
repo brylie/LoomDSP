@@ -45,6 +45,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         height: 6,
         handles,
         readout_rows: 1,
+        legend: Vec::new(),
         measured: false,
         name: "SVF response curve".into(),
     };
@@ -606,27 +607,42 @@ fn a_handle_at_reduced_takes_no_press() {
     assert_eq!(canvas.hit(&state, centre), Hit::Module(1), "at Reduced");
 }
 
-/// Names that would overlap stack as a legend, and each gets a backing in
-/// the well's colour, painted before its text, so no name lies on a curve
-/// (module-faces.md, SVF's responses; SC 1.4.3).
+/// The legend names each drawn response after its line sample, in its own
+/// slot under the graph, in the text colour and with no backing, and leaves
+/// the slot of a response that is not drawn empty (module-faces.md, H3).
 #[test]
-fn a_legend_name_has_a_backing_in_the_well_colour() {
+fn the_legend_names_each_drawn_response_in_its_slot() {
     use loom_ui::paint::testing::{Painted, Recorder};
-    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let mut module = face_module(vec![handle(1, Some(2))]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.width = 11;
+        face.height = 8;
+        face.legend = ["Lowpass", "Bandpass", "Highpass"]
+            .iter()
+            .enumerate()
+            .map(|(output, name)| crate::face::LegendSlot {
+                output,
+                name: (*name).into(),
+            })
+            .collect();
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let module = scene.module(1).unwrap();
+    let face = module.panel.widgets[0].face().unwrap();
+    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face);
     let selected = BTreeSet::from([1]);
     let mut values = values(&[MIDDLE]);
-    let curve = |name: &str, x: f32| crate::face::FaceCurve {
-        name: name.into(),
-        output: 0,
+    let curve = |output: usize| crate::face::FaceCurve {
+        name: String::new(),
+        output,
         points: vec![0.5; 9],
-        label: [x, 0.5],
     };
     values.set(
         1,
         0,
         WidgetValue {
             face: Some(FaceValue {
-                curves: vec![curve("Lowpass", 0.5), curve("Bandpass", 0.52)],
+                curves: vec![curve(0), curve(2)],
                 handles: vec![MIDDLE],
                 ..FaceValue::default()
             }),
@@ -642,18 +658,67 @@ fn a_legend_name_has_a_backing_in_the_well_colour() {
         Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
         &mut recorder,
     );
-    let well = DARK.surfaces.face_well;
-    let painted = &recorder.painted;
-    for name in ["Lowpass", "Bandpass"] {
-        let text = painted
-            .iter()
-            .position(|p| matches!(p, Painted::Text { text, .. } if text == name))
-            .expect(name);
-        assert!(
-            matches!(&painted[text - 1], Painted::Quad(quad) if quad.fill == well),
-            "{name} has its backing just before it"
-        );
+    let named = |name: &str| {
+        recorder.painted.iter().find_map(|p| match p {
+            Painted::Text { text, run } if text == name => Some((run.anchor, run.colour)),
+            _ => None,
+        })
+    };
+    for (slot, name) in [(0, "Lowpass"), (2, "Highpass")] {
+        let (position, colour) = named(name).expect(name);
+        let slot = layout.legend_slot(slot).unwrap();
+        assert!(slot.contains(position), "{name} at {position:?} in {slot:?}");
+        assert!(position.x >= slot.x + DARK.faces.legend.sample + DARK.faces.legend.gap);
+        assert_eq!(colour, DARK.surfaces.text);
     }
+    assert_eq!(named("Bandpass"), None, "its slot is empty");
+    let well = DARK.surfaces.face_well;
+    assert!(
+        recorder
+            .painted
+            .iter()
+            .all(|p| !matches!(p, Painted::Quad(quad) if quad.fill == well)),
+        "no backing hides a curve"
+    );
+}
+
+/// While a response is drawn thicker, the handle is drawn again over it, so
+/// the handle is on top of every curve (module-faces.md, H3).
+#[test]
+fn the_handle_stays_over_a_thicker_curve() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                curves: vec![crate::face::FaceCurve {
+                    name: String::new(),
+                    output: 0,
+                    points: vec![0.5; 9],
+                }],
+                handles: vec![MIDDLE],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let mut state = CanvasInput::default();
+    let overlay = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).shapes;
+    let value = loom_ui::paint::packed(DARK.roles.value);
+    assert!(overlay(&state).iter().all(|s| s.fill() != value), "nothing at rest");
+    state.focus = FocusState::at(1, 0, true, FocusMode::Browse);
+    let shapes = overlay(&state);
+    let audio = loom_ui::paint::packed(DARK.signal(loom_style::SignalRole::Audio));
+    let curve = shapes
+        .iter()
+        .rposition(|s| s.fill() == audio)
+        .expect("the thicker curve");
+    let handle = shapes.iter().rposition(|s| s.fill() == value).expect("the handle");
+    assert!(curve < handle, "the handle over the curve");
 }
 
 /// A press on a handle gives the face the focus with no ring, as a press on

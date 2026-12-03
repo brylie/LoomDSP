@@ -16,6 +16,7 @@ static DOCUMENTED: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -52,6 +53,7 @@ static UNDOCUMENTED: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -90,4 +92,26 @@ fn assert_documented_passes_documented_modules() {
 )]
 fn assert_documented_names_the_first_missing_text() {
     assert_documented(&[&DOCUMENTED, &UNDOCUMENTED]);
+}
+
+/// A data slot needs a label and a description, as a parameter does.
+#[test]
+fn data_slots_are_checked_for_text() {
+    static SLOT: ModuleDescriptor = ModuleDescriptor {
+        data: &[crate::DataSlotSpec {
+            name: "table",
+            label: "Table",
+            description: " ",
+            kind: crate::DataKind::Buffer(crate::BufferSpec {
+                channels: 1,
+                max_seconds: 1.0,
+                frame_length: None,
+            }),
+            saved: true,
+            default: crate::DataDefault::Empty,
+        }],
+        ..DOCUMENTED
+    };
+    let missing: Vec<String> = SLOT.undocumented().iter().map(ToString::to_string).collect();
+    assert_eq!(missing, ["data slot `table` has no description"]);
 }

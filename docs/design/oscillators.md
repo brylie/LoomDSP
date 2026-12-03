@@ -8,7 +8,7 @@ How the oscillators (Sine, Saw, Pulse, Triangle) take a pitch, and how a phase c
 - **Use case and requirements:** UC1, FR-LIB-01, FR-LIB-02. Catalogue entry [MT-SRC-01](../product/module-catalogue.md).
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md) explains what a phase is. [Pitch at 0.1 per octave](../learn/pitch.md) explains the pitch scale.
 - **Prior art:** a Eurorack VCO takes a 1 V per octave input and has its own tuning knobs. The phase input is a **normalled** jack, in Eurorack terms: wired inside to a default source (the own phase), which a cable replaces. Bitwig Grid makes phase a signal type of its own; its manual does not say whether a phase cable replaces or adds to an oscillator's phase (ADR-0042, Prior art). We take the conventions, not their designs.
-- **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763).
+- **Issues:** hard sync and a sub output are [#547](https://github.com/brylie/LoomDSP/issues/547). The phase replug fade is [#763](https://github.com/brylie/LoomDSP/issues/763). What the Phase module is for is [#712](https://github.com/brylie/LoomDSP/issues/712).
 - **Code:** `crates/loom-modules/src/osc.rs`; the shared ports, knobs, `PitchedPhase`, and `split` in `crates/loom-modules/src/own_phase.rs`; `PortDefault::OwnPhase` in `crates/loom-core/src/descriptor/port.rs`. A new module with an own phase follows the checklist in ADR-0042.
 
 ## Goal
@@ -52,6 +52,28 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 8. **The phase input's default is "own phase".** It is a `PortDefault` of its own, so help pages and the inspector say "own phase", not "0". The engine reads it as 0, and the module uses its own phase. The registry refuses it on any input that is not a phase. *Why:* the help text must say what really happens, and the default only means something for a phase.
 9. **The Sound source role has an optional `pitch` input and optional `tune` and `octave` knobs.** *Why:* a slot that swaps a Saw for a Pulse keeps the cable into `pitch`, and the tuning carries across by name ([sub-patches](sub-patches.md)). Noise fills the role too, with none of them.
 
+## The Phase module
+
+**Status:** Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)). `loom.phase.generator` (MT-PHASE-01) makes a phase at a pitch. It is for a phase that is **shared** between shapes, or **bent** before one reads it. A single oscillator does not need one (rule 1).
+
+| | |
+|---|---|
+| Inputs | `pitch` (pitch, default 0, middle C), `reset` (trigger, default 0) |
+| Output | `phase` |
+| Parameters | `tune` and `octave`, as on an oscillator |
+
+1. **It keeps its pitch input, with `tune` and `octave`.** *Why:* what it shares it shares between oscillators, and they are tuned by pitch. One cable from a note then tunes every shape that reads it. Nothing needs to be patched: it runs at middle C with no cable, so it is a phase source as [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) describes one, which needs no input.
+2. **It has no rate in Hz.** *Why:* a mode would give one module two sets of controls, and the LFO already has one in Hz.
+3. **The LFO's free phase stays the LFO's.** *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
+
+| To get a phase at | Use |
+|---|---|
+| a pitch | Phase |
+| a slow rate in Hz | the LFO's `phase` output |
+| a note length | Clock |
+| the bar or the beat | Transport, or no cable at all on an input that follows the bar |
+| the speed of triggers from elsewhere | Clock to Phase |
+
 ## Acceptance criteria
 
 - [x] Given no phase cable, when an oscillator plays a gliding pitch with tune 7 and octave -1, then its output is the same, bit for bit, as a Phase module with those knobs in front of it. Checked for all four (`osc/own_phase_tests.rs`).
@@ -65,6 +87,7 @@ Pulse also keeps its `width` knob. Its panel shows Tune, Octave, and Width, in t
 - [x] The registry refuses `PortDefault::OwnPhase` on an input that is not a phase.
 - [x] The help pages show `own phase` as the phase input's default, and Tune and Octave on each oscillator.
 - [x] Every example patch where a Phase module fed only one oscillator now patches the pitch into the oscillator, and its reference render does not change.
+- [x] The Phase module's description and help page say when to use it, and which module to use instead for each other kind of phase ([The Phase module](#the-phase-module)).
 - [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets the `is_connected` branch fails.
 
 ## Out of scope

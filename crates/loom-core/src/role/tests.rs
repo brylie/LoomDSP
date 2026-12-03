@@ -43,6 +43,7 @@ static LOWPASS: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::UnitDelay,
     panel: Panel::EMPTY,
     displays: &[],
+    data: &[],
     roles: &[],
 };
 
@@ -198,6 +199,7 @@ fn a_map_onto_another_role_names_own_name_is_refused() {
         role: ModuleRole::UnitDelay,
         panel: Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let fills = FillsRole {

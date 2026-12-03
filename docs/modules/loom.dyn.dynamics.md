@@ -50,7 +50,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 - Shape preview: **Curve** (`out`) (read-only)
 - Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Mode** (`mode`)
-- Segmented control: **Detect** (`detect`)
+- Select: **Detect** (`detect`)
 - Toggle: **Match** (`match`)
 - Knob: **Threshold** (`threshold`)
 - Knob: **Ratio** (`ratio`)

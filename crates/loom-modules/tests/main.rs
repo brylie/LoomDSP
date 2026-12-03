@@ -12,6 +12,7 @@ mod common;
 
 mod audio_input;
 mod cable_fade;
+mod clock_logic;
 mod copy_state;
 mod dynamics_eq_crossover;
 mod effect_chain;
@@ -26,6 +27,7 @@ mod midi_learn;
 mod modes;
 mod modulated_choices;
 mod modulation;
+mod module_data;
 mod non_finite;
 mod normals;
 mod output_safety;

@@ -15,11 +15,12 @@ The conventions of `loom-dsp`, the crate of pure algorithms that modules wrap.
 |---|---|---|
 | `tick` | Processes one sample. | A feedback loop needs one sample at a time, and block size cannot change a result that has no blocks. |
 | `reset` | Returns to the state of `new`, with no allocation. `Noise` has `restart` instead, because it needs a seed. `Ladder::reset` and `Pulse::reset` take the value to start from. | A reset object must equal a new one, so tests can say so. |
+| Whole-buffer work | An algorithm that needs all of its input at once, such as `Resampler`, has `process` with the caller's output buffer, not `tick`. Any split of the output gives the same samples. | The caller can stop part way, and the algorithm allocates nothing. |
 | Coefficients | A small `Copy` type, computed apart from `tick`. | The caller decides how often to pay for a tangent. |
 | Several settings of one type | A struct with named fields, as in `envelope::Settings`, `limiter::Settings`, and `ladder::Settings`. | Four `f32` values in a row are easy to swap, and the compiler cannot see it. |
 | A choice | An enum, as in `Colour`, `Slope`, and `limiter::Mode`. | A bad value cannot compile. A `usize` slope could panic at run time. |
 | Units | Plain `f32` with the unit in the name, such as `cutoff_hz`. No newtypes yet. | Nobody needs them yet. |
-| Samples | `f32`. An algorithm may use `f64` inside. | It is what cables carry. `Phasor`, `Slew`, and `Dynamics` need `f64`: a small step on a large value rounds away in `f32`, and the state stalls. |
+| Samples | `f32`. An algorithm may use `f64` inside. | It is what cables carry. `Phasor`, `Slew`, and `Dynamics` need `f64`: a small step on a large value rounds away in `f32`, and the state stalls. The phase shapes in `phase::warp` need it too: in `f32` a rising phase gave results that step back by a rounding error. |
 | `new` | The only method that allocates. | The audio thread must never allocate. |
 | `copy_from` | An algorithm with heap memory has one. It returns false, with nothing changed, if the two have different room. It never allocates. | Stereo copies take state on the audio thread (ADR-0022), and a derived `clone_from` allocates. |
 
@@ -98,7 +99,8 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `prewarp`, `warped` | Zavalishin, as above | Read | Sections 3.7 and 3.8 |
 | `Ladder` | T. Stilson and J. Smith, "Analyzing the Moog VCF with Considerations for Digital Implementation", ICMC 1996 | Read | The loop of one-pole stages, and oscillation at `k = 4` for four stages. The paper does not give `k = 8` for three stages: that is from first principles, and a test checks that 8.4 sings |
 | `Ladder` | Zavalishin, as above | Read | Sections 3.6 to 3.9, 5.2, and 5.3: the stages, the loop with no unit delay (equation 5.8), and `k = 4`. The line that stands in for the `tanh` in the loop is from first principles |
-| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap` | None | First principles | Not applicable |
+| `DcBlocker`, `Envelope`, `Slew`, `Phasor`, `phase::wrap`, `phase::fraction`, `warp::skew`, `warp::mirror` | None | First principles | Not applicable |
+| `warp::bend`, `warp::s_curve` | C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", in *Graphics Gems IV*, Academic Press, 1994, pages 401 to 403 | Record | Publisher record, DOI 10.1016/b978-0-12-336156-1.50050-1, ISBN 9780123361561. It gives the series name, *Graphics Gems*, and Open Library gives the volume for that ISBN. We found no open copy of the text. Tests check the curves' values, and that the opposite amount undoes them |
 | `saw`, `pulse`, `triangle` (two-sample step) | V. Välimäki and A. Huovilainen, "Antialiasing Oscillators in Subtractive Synthesis", IEEE Signal Processing Magazine 24(2), 2007, pages 116 to 125 | Record | Publisher record, DOI 10.1109/msp.2007.323276. We found no open copy of the text. Tests check the aliasing |
 | `triangle` (ramp, `poly_blamp`) | None | First principles | Half the integral of `poly_blep`, with time counted in samples |
 | `SlowWave`, `sine` | None | First principles | Not applicable |
@@ -123,3 +125,5 @@ Where a text and the code differ, the row says how. No difference calls for a ch
 | `blend::unison_gain` | A. Papoulis and S. U. Pillai, *Probability, Random Variables and Stochastic Processes*, 4th ed., McGraw-Hill, 2002 (variance of a sum of independent variables) | Record | Open Library record. A printed book. A test checks N seeded noise sources at 1/√N keep the power of one |
 | `KWeighting` | ITU-R BS.1770-5, 2023 | Read | Tables 1 and 2, the coefficients at 48 kHz. Our filter is a fit to them: at nine frequencies from 20 Hz to 20 kHz, a test finds it within 0.02 dB. The test first takes out about 0.04 dB, the gain at the top of the standard's high-pass, which ours does not have |
 | `LevelMatch` | ITU-R BS.1770-5, 2023 | Read | The standard averages 400 ms blocks and gates them. The code uses a one-pole filter of 400 ms and no block gating, so it is not a LUFS reading. Below a power of 1e-7, about -70 dB, it holds its gain |
+| `Resampler` | J. O. Smith and P. Gossett, "A Flexible Sampling-Rate Conversion Method", ICASSP 1984, pages 112 to 115 | Record | Publisher record, DOI 10.1109/icassp.1984.1172555. OpenAlex lists no open copy of the text. Tests check the pass band, stop band, length, and delay against theory |
+| `Resampler` (window) | J. F. Kaiser, "Nonrecursive Digital Filter Design Using the I0-Sinh Window Function", ISCAS 1974 | No citation | The details come from our earlier citation. We found no record of this paper in Crossref or OpenAlex, and no text that we could open. A test checks the window's stop band |

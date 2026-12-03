@@ -55,9 +55,19 @@ pub struct Widget {
     /// one of these choices. `None` always shows. A control follows its
     /// parameter's `shown_when` instead. Set with [`Widget::shown_when`].
     pub shown_when: Option<ShownWhen>,
+    /// How wide it is, in grid units, when it is not its kind's own width.
+    /// Set with [`Widget::wide`].
+    pub width: Option<u8>,
 }
 
 impl Widget {
+    /// This widget, `width` grid units wide: a number or a select list as
+    /// wide as what it lines up with.
+    pub const fn wide(mut self, width: u8) -> Self {
+        self.width = Some(width);
+        self
+    }
+
     /// The name this widget shows first: its parameter, or `x` on an XY pad
     /// and `low` on a range; a display value; or an output.
     pub const fn bind(&self) -> &'static str {
@@ -118,6 +128,7 @@ impl Widget {
             bind: x_output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -131,6 +142,7 @@ impl Widget {
             bind: output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -145,6 +157,7 @@ impl Widget {
             bind: output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -159,6 +172,7 @@ impl Widget {
             bind: horizontal,
             caption: Some(caption),
             shown_when: None,
+            width: None,
         }
     }
 
@@ -173,6 +187,7 @@ impl Widget {
             bind: low,
             caption: Some(caption),
             shown_when: None,
+            width: None,
         }
     }
 
@@ -185,6 +200,7 @@ impl Widget {
             bind: low,
             caption: Some(caption),
             shown_when: None,
+            width: None,
         }
     }
 
@@ -197,6 +213,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -210,6 +227,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -222,6 +240,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -235,6 +254,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -247,6 +267,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -262,6 +283,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -275,6 +297,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -287,6 +310,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -299,6 +323,7 @@ impl Widget {
             bind: display,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -313,6 +338,7 @@ impl Widget {
             bind: display,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -325,6 +351,7 @@ impl Widget {
             bind: output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -338,6 +365,7 @@ impl Widget {
             bind: output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -361,6 +389,7 @@ impl Widget {
             bind: output,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -381,6 +410,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -395,6 +425,7 @@ impl Widget {
             bind: param,
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -411,6 +442,7 @@ impl Widget {
             bind: "",
             caption: None,
             shown_when: None,
+            width: None,
         }
     }
 
@@ -645,20 +677,18 @@ impl WidgetKind {
 
     /// The widget a kind of value gets when nothing else says (panels.md,
     /// Exposed controls in a sub-patch, A parameter with no control of its
-    /// own inside): a toggle for a whole number from 0 to
-    /// 1 with no choice names, a segmented control for 2 to 4 names, radio
-    /// buttons for 5, a select list for more, and a knob for anything else.
+    /// own inside): a toggle for a whole number from 0 to 1 with no choice
+    /// names or with exactly Off and On, a select list for any other choice
+    /// names, up to [`MAX_SELECT_VALUES`], and a knob for anything else.
     pub fn derived(spec: &ParamSpec) -> Self {
         if !spec.options.integer {
             return Self::Knob;
         }
-        let choices = spec.options.choices.len();
-        match choices {
-            0 if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
-            0 => Self::Knob,
-            2..=4 => Self::segmented(choices),
-            5 => Self::Radio,
-            _ => Self::Select,
+        match spec.options.choices {
+            _ if spec.is_off_on() => Self::Toggle,
+            [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
+            choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
+            _ => Self::Knob,
         }
     }
 
@@ -792,7 +822,8 @@ impl ModuleDescriptor {
         let choices = self
             .param_index(widget.bind)
             .map_or(0, |index| self.params[index].options.choices.len());
-        widget.kind.size(choices)
+        let (width, height) = widget.kind.size(choices);
+        (widget.width.unwrap_or(width), height)
     }
 
     /// True when `widget` shows for these parameter values: a control while
@@ -1081,6 +1112,14 @@ impl ModuleDescriptor {
             } else if self.display_index(widget.bind).is_none() {
                 return Err(name("no such display value"));
             }
+            if let Some(width) = widget.width {
+                if !matches!(widget.kind, WidgetKind::Number | WidgetKind::Select) {
+                    return Err(name("only a number or a select list can be given a width"));
+                }
+                if width < widget.kind.size(0).0 {
+                    return Err(name("a given width is at least its kind's own width"));
+                }
+            }
             let (w, h) = self.widget_size(widget);
             if u16::from(widget.x) + u16::from(w) > u16::from(panel.width)
                 || u16::from(widget.y) + u16::from(h) > u16::from(panel.height)
@@ -1185,6 +1224,9 @@ impl ModuleDescriptor {
                 }
                 if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
                     return Err(format!("ring on output `{output}`: no such output"));
+                }
+                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
+                    return Err(format!("ring that runs with `{gate}`: no such output"));
                 }
                 if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
                     return Err(format!(

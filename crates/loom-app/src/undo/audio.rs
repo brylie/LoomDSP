@@ -1,0 +1,365 @@
+//! How much audio the undo history may keep in memory (undo.md, Memory).
+//!
+//! The history and the patch share their audio, so what counts is the audio
+//! that only the history holds, each block of memory once. The table of it is
+//! made from the steps each time, so a step that holds the same audio on both
+//! sides, or 30 steps that hold it, count it once.
+
+use super::{History, ModuleState, Pair, Step};
+use loom_core::{AudioFile, Buffer, Graph, ModuleDescriptor, ModuleId, SlotData};
+use loom_patch::Hierarchy;
+use loom_patch::data::PatchData;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// The most audio, in bytes, that only the history holds.
+pub const AUDIO_LIMIT: usize = 256 << 20;
+
+/// A file with the audio of a buffer: the folder its patch is in, and its name
+/// in that patch.
+pub type FileOf<'a> = &'a dyn Fn(&Buffer) -> Option<(Arc<Path>, String)>;
+
+/// What a step lost when audio was dropped for memory and no file has it.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Lost {
+    /// Undo would need it.
+    undo: Option<Need>,
+    /// Redo would need it.
+    redo: Option<Need>,
+}
+
+/// What a step needs the audio for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Need {
+    /// To change what a module plays.
+    Change,
+    /// For a module that comes back without it.
+    Return,
+}
+
+/// Calls `visit` with each data slot of a module.
+fn each_slot(
+    state: &mut ModuleState,
+    mut visit: impl FnMut(&'static ModuleDescriptor, usize, &mut SlotData, &mut BTreeSet<usize>),
+) {
+    for (index, value) in state.data.iter_mut().enumerate() {
+        visit(state.descriptor, index, value, &mut state.dropped);
+    }
+}
+
+/// Both sides of a pair, where there is one.
+fn both<T>(pair: &mut Pair<T>) -> impl Iterator<Item = &mut T> {
+    pair.0.iter_mut().chain(pair.1.iter_mut())
+}
+
+impl Step {
+    /// Notes the audio the step holds, once it is complete.
+    pub(super) fn note_audio(&mut self) {
+        let mut audio: Vec<Arc<Buffer>> = Vec::new();
+        self.each_buffer(&mut |buffer| {
+            if !audio.contains(buffer) {
+                audio.push(Arc::clone(buffer));
+            }
+        });
+        self.audio = audio;
+    }
+
+    /// Calls `visit` with all the audio the step holds, on both sides.
+    fn each_buffer(&mut self, visit: &mut dyn FnMut(&mut Arc<Buffer>)) {
+        for pair in self.modules.values_mut() {
+            for state in both(pair) {
+                each_slot(state, |_, _, value, _| {
+                    if let SlotData::Buffer(buffer) = value {
+                        visit(buffer);
+                    }
+                });
+            }
+        }
+        if let Some((before, after)) = &mut self.hierarchy {
+            for side in [before, after] {
+                side.each_held_data(&mut |_, entry| {
+                    if let PatchData::Buffer(held) = entry
+                        && let Some(buffer) = &mut held.audio
+                    {
+                        visit(buffer);
+                    }
+                });
+            }
+        }
+    }
+
+    /// True when the step holds audio in memory.
+    pub fn holds_audio(&self) -> bool {
+        !self.audio.is_empty()
+    }
+
+    /// Calls `visit` with the audio of the patch as the step will leave it:
+    /// once for each place a file would be written for. `graph` and
+    /// `hierarchy` are the patch now. This is what [`super::apply_fills`],
+    /// [`super::apply_removals`], and [`super::apply_rest`] do to it.
+    pub fn each_audio_after(
+        &self,
+        forward: bool,
+        graph: &Graph,
+        hierarchy: &Hierarchy,
+        visit: &mut dyn FnMut(&Arc<Buffer>),
+    ) {
+        let swapped = super::swapped_ids(self, forward);
+        let mut after = match &self.hierarchy {
+            Some((old, new)) => if forward { new } else { old }.clone(),
+            None => hierarchy.clone(),
+        };
+        // Stack copies follow their first copy and are no place of their own.
+        let mut skip = hierarchy.undo_skip_ids();
+        skip.extend(after.undo_skip_ids());
+        for (id, node) in graph.nodes().filter(|(id, _)| !skip.contains(id)) {
+            let (have, want) = match self.modules.get(&id.0) {
+                Some(pair) => super::sides(pair, forward),
+                None => (&None, &None),
+            };
+            if have.is_some() && want.is_none() {
+                continue;
+            }
+            for (index, live) in super::data_of(node).iter().enumerate() {
+                // A slot the step does not change stays as it is.
+                let value = match (have, want) {
+                    (Some(have), Some(want)) if !swapped.contains(&id.0) && !want.changes_data(have, index) => live,
+                    (_, Some(want)) => want.data.get(index).unwrap_or(live),
+                    (_, None) => live,
+                };
+                value.buffer().into_iter().for_each(&mut *visit);
+            }
+        }
+        // The modules that come back.
+        for (&id, pair) in &self.modules {
+            if graph.node(ModuleId(id)).is_none()
+                && let (_, Some(want)) = super::sides(pair, forward)
+            {
+                want.data.iter().filter_map(SlotData::buffer).for_each(&mut *visit);
+            }
+        }
+        after.each_held_data(&mut |_, entry| {
+            if let PatchData::Buffer(held) = entry {
+                held.audio.iter().for_each(&mut *visit);
+            }
+        });
+    }
+
+    /// Takes `audio` out of the step. `file` is where it still is on disk, if
+    /// anywhere: then the step names it, and it loads again when it is needed.
+    fn drop_audio(&mut self, audio: &Buffer, file: Option<&(Arc<Path>, String)>) {
+        let is_it = |value: Option<&SlotData>| {
+            value
+                .and_then(SlotData::buffer)
+                .is_some_and(|buffer| buffer.same_source(audio))
+        };
+        let mut lost = Lost::default();
+        for pair in self.modules.values_mut() {
+            let slots = |state: &Option<ModuleState>| -> BTreeSet<usize> {
+                let state = state.as_ref();
+                let count = state.map_or(0, |state| state.data.len());
+                (0..count)
+                    .filter(|&index| is_it(state.and_then(|state| state.data.get(index))))
+                    .collect()
+            };
+            let (before, after) = (slots(&pair.0), slots(&pair.1));
+            if before.difference(&after).next().is_some() {
+                lost.undo = Some(if pair.1.is_some() { Need::Change } else { Need::Return });
+            }
+            if after.difference(&before).next().is_some() {
+                lost.redo = Some(if pair.0.is_some() { Need::Change } else { Need::Return });
+            }
+            for state in both(pair) {
+                each_slot(state, |descriptor, index, value, dropped| {
+                    if !is_it(Some(value)) {
+                        return;
+                    }
+                    let Some(limits) = descriptor.data[index].buffer() else {
+                        return;
+                    };
+                    *value = match file {
+                        Some((base, file)) => SlotData::File(Arc::new(AudioFile {
+                            file: file.clone(),
+                            frame_length: limits.frame_length,
+                            slices: audio.source_slices().to_vec(),
+                            base: Some(Arc::clone(base)),
+                        })),
+                        None => {
+                            dropped.insert(index);
+                            SlotData::Empty
+                        }
+                    };
+                });
+            }
+        }
+        if let Some((before, after)) = &mut self.hierarchy {
+            let mut places = [BTreeSet::new(), BTreeSet::new()];
+            for (side, places) in [before, after].into_iter().zip(&mut places) {
+                side.each_held_data(&mut |place, entry| {
+                    let PatchData::Buffer(held) = entry else { return };
+                    if !held.audio.as_ref().is_some_and(|buffer| buffer.same_source(audio)) {
+                        return;
+                    }
+                    places.insert(place.to_string());
+                    held.audio = None;
+                    if let Some((base, file)) = file {
+                        entry.set_file_in(Arc::clone(base), file);
+                    }
+                });
+            }
+            let [before, after] = places;
+            if !before.is_subset(&after) {
+                lost.undo.get_or_insert(Need::Return);
+            }
+            if !after.is_subset(&before) {
+                lost.redo.get_or_insert(Need::Return);
+            }
+        }
+        self.audio.retain(|held| !held.same_source(audio));
+        if file.is_none() {
+            self.lost.undo = self.lost.undo.or(lost.undo);
+            self.lost.redo = self.lost.redo.or(lost.redo);
+        }
+    }
+
+    /// Why going over the step does not bring everything back, as the status
+    /// line and the hover text say it.
+    pub fn lost_text(&self, forward: bool) -> Option<String> {
+        let (need, verb, done) = if forward {
+            (self.lost.redo?, "redoing", "redone")
+        } else {
+            (self.lost.undo?, "undoing", "undone")
+        };
+        let name = &self.name;
+        Some(match need {
+            Need::Change => format!("Undo memory is full: \"{name}\" can no longer be {done}"),
+            Need::Return => format!("Undo memory is full: {verb} \"{name}\" will not bring back its audio"),
+        })
+    }
+
+    /// The audio files the step names, on both sides.
+    fn each_file(&mut self, visit: &mut dyn FnMut(&Path, &str)) {
+        for pair in self.modules.values_mut() {
+            for state in both(pair) {
+                for file in state.data.iter().filter_map(SlotData::file) {
+                    if let Some(base) = &file.base {
+                        visit(base, &file.file);
+                    }
+                }
+                for raw in state.raw_data.values() {
+                    if let Some((file, Some(base))) = PatchData::from_raw(raw).file() {
+                        visit(&base, &file);
+                    }
+                }
+            }
+        }
+        if let Some((before, after)) = &mut self.hierarchy {
+            for side in [before, after] {
+                side.each_held_data(&mut |_, entry| {
+                    if let Some((file, Some(base))) = entry.file() {
+                        visit(&base, &file);
+                    }
+                });
+            }
+        }
+    }
+}
+
+impl History {
+    /// Counts the changes to the steps and the position, so the audio is
+    /// looked at again only when it may have changed.
+    pub fn changes(&self) -> u64 {
+        self.changes
+    }
+
+    /// True when a step holds audio.
+    pub fn holds_audio(&self) -> bool {
+        self.steps.iter().any(|step| !step.audio.is_empty())
+    }
+
+    /// Drops audio from the steps until what only they hold is at most
+    /// `limit` bytes. `live` is the audio of the patch, and `file_of` finds the
+    /// file that has a buffer's audio. The audio last needed longest ago goes
+    /// first, and that of the newest step with audio stays whatever its size.
+    /// Returns what to say of the steps that lost something.
+    pub fn limit_audio(&mut self, live: &[Arc<Buffer>], limit: usize, file_of: FileOf<'_>) -> Vec<String> {
+        self.share_with(live);
+        let mut texts = Vec::new();
+        while let Some(audio) = self.over(live, limit) {
+            let file = file_of(&audio);
+            for (index, step) in self.steps.iter_mut().enumerate() {
+                if step.audio.iter().any(|held| held.same_source(&audio)) {
+                    let forward = index >= self.position;
+                    let before = step.lost_text(forward);
+                    step.drop_audio(&audio, file.as_ref());
+                    let after = step.lost_text(forward);
+                    if after != before {
+                        texts.extend(after);
+                    }
+                }
+            }
+        }
+        texts
+    }
+
+    /// Makes the steps share the patch's own handle on audio that both hold:
+    /// after a sample rate change theirs is for the old rate.
+    fn share_with(&mut self, live: &[Arc<Buffer>]) {
+        for step in &mut self.steps {
+            let mut changed = false;
+            let stale = |held: &Arc<Buffer>| {
+                live.iter()
+                    .find(|live| live.same_source(held) && !Arc::ptr_eq(live, held))
+                    .filter(|live| live.source_slices() == held.source_slices())
+                    .map(Arc::clone)
+            };
+            if !step.audio.iter().any(|held| stale(held).is_some()) {
+                continue;
+            }
+            step.each_buffer(&mut |held| {
+                if let Some(live) = stale(held) {
+                    *held = live;
+                    changed = true;
+                }
+            });
+            if changed {
+                step.note_audio();
+            }
+        }
+    }
+
+    /// The audio to drop next, if the steps hold more than `limit` bytes that
+    /// `live` does not.
+    fn over(&self, live: &[Arc<Buffer>], limit: usize) -> Option<Arc<Buffer>> {
+        let live: BTreeSet<usize> = live.iter().flat_map(|b| b.blocks()).map(|(id, _)| id).collect();
+        let only_here = |buffer: &Buffer| buffer.blocks().any(|(id, _)| !live.contains(&id));
+        let mut blocks = BTreeMap::new();
+        // Each load that only the history holds, with the last step it is in.
+        let mut last: BTreeMap<usize, (usize, &Arc<Buffer>)> = BTreeMap::new();
+        for (index, step) in self.steps.iter().enumerate() {
+            for buffer in step.audio.iter().filter(|buffer| only_here(buffer)) {
+                blocks.extend(buffer.blocks().filter(|(id, _)| !live.contains(id)));
+                last.insert(buffer.source_id(), (index, buffer));
+            }
+        }
+        if blocks.values().sum::<usize>() <= limit {
+            return None;
+        }
+        let newest = last.values().map(|(index, _)| *index).max()?;
+        let oldest = last.values().min_by_key(|(index, _)| *index)?;
+        (oldest.0 != newest).then(|| Arc::clone(oldest.1))
+    }
+
+    /// The audio files the steps name: a save leaves them in place, so a later
+    /// undo finds them.
+    pub fn audio_files(&mut self) -> BTreeSet<PathBuf> {
+        let mut files = BTreeSet::new();
+        for step in &mut self.steps {
+            step.each_file(&mut |base, file| {
+                files.insert(base.join(file));
+            });
+        }
+        files
+    }
+}

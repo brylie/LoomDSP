@@ -20,6 +20,7 @@ pub mod audio_input;
 pub mod cable_fade;
 mod compile;
 mod controller;
+mod data;
 mod descriptor;
 mod display;
 mod engine;
@@ -47,12 +48,17 @@ mod width;
 
 pub use compile::{CompileReport, FeedbackLoop};
 pub use controller::{Controller, EngineParts, MidiSender, create_engine};
+pub use data::{
+    AudioFile, Buffer, Chord, ChordRoot, ChordShape, Cleaned, ConvertError, Curve, CurvePoint, Cut, Fitted, Lane, Note,
+    NoteEvent, NoteName, NotePlayer, Notes, Pattern, Playing, RawData, Samples, SlotData, Step,
+};
 pub use descriptor::{
-    ButtonMode, Channels, CountChoices, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Family, Handle, LineForm, LineValue, MAX_DISPLAYS, MAX_SELECT_VALUES, Magnitude, MissingText,
-    ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapper, ParamMapping, ParamOptions, ParamRange,
-    ParamSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler, RulerUnit, ShownWhen, SpecKind,
-    StepPattern, Undocumented, Widget, WidgetKind, assert_documented, number_text,
+    BufferSpec, ButtonMode, Channels, CountChoices, CurveSpec, DataDefault, DataKind, DataSlotSpec, DisplayFormat,
+    DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Family, Handle, LaneKind, LineForm,
+    LineValue, MAX_BUFFER_SECONDS, MAX_DATA_SLOTS, MAX_DISPLAYS, MAX_MARKERS, MAX_SELECT_VALUES, MAX_TABLE_FRAMES,
+    Magnitude, MissingText, ModuleConfig, ModuleDescriptor, ModuleRole, NotANumber, Panel, ParamMapper, ParamMapping,
+    ParamOptions, ParamRange, ParamSpec, PatternSpec, Polarity, PortDefault, PortRange, PortSpec, RingForm, Ruler,
+    RulerUnit, ShownWhen, SpecKind, StepPattern, Undocumented, Widget, WidgetKind, assert_documented, number_text,
 };
 pub use display::{DisplayReader, DisplaySource, TriggerFlag};
 pub use engine::{Engine, EngineConfig, EngineStats, RestartFadeSender};

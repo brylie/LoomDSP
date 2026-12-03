@@ -401,7 +401,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "mark",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.13 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 3.26 }],
           "nearest_role": { "role": "roles.light_off", "delta_e": 6.7, "vision": "tritanopia" }
         }
       }
@@ -427,7 +427,7 @@
         "org.loomdsp": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }],
+          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 5.85 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -1119,8 +1119,8 @@
       },
       "focus_top": {
         "$type": "dimension",
-        "$value": { "value": 18.33, "unit": "px" },
-        "$description": "How far its focus ring reaches up from its centre.",
+        "$value": { "value": 17.65, "unit": "px" },
+        "$description": "How far its focus ring reaches up from its centre: clear of the range arc, and of the letters of a box in the cell above.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "size"
@@ -1751,11 +1751,11 @@
         }
       },
       "box_inset": {
-        "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+        "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
         "0": {
           "$type": "dimension",
-          "$value": { "value": 2.5, "unit": "px" },
-          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "spacing"
@@ -1764,12 +1764,42 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 1.25, "unit": "px" },
-          "$description": "A number's and a select's box in its cell: in from each side, and down from the caption row. Its bottom is as far up as a side.",
+          "$value": { "value": 13.5, "unit": "px" },
+          "$description": "A number's and a select's box in its cell: in from each side, and down from the cell's top.",
           "$extensions": {
             "org.loomdsp": {
               "kind": "spacing"
             }
+          }
+        }
+      },
+      "box_below": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The room under that box, in its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_text_lift": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "How far above the box's middle its text sits, so letters that reach below the line clear the edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_caption_lift": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How far above the caption row's middle its caption sits.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
           }
         }
       },
@@ -1883,7 +1913,30 @@
         }
       },
       "focus_box": {
-        "$description": "The focus ring's room around a number's or a select's box and a segmented control's segments, and its corner radius.",
+        "$description": "The focus ring's room around a number's or a select's box, and its corner radius.",
+        "gap": {
+          "$type": "dimension",
+          "$value": { "value": 1, "unit": "px" },
+          "$description": "The room between the control and the ring.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "radius": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The ring's corner radius.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "radius"
+            }
+          }
+        }
+      },
+      "focus_segments": {
+        "$description": "The focus ring's room around a segmented control's segments, and its corner radius.",
         "gap": {
           "$type": "dimension",
           "$value": { "value": 2.5, "unit": "px" },
@@ -2056,6 +2109,40 @@
           "org.loomdsp": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "live_shape_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of its line at the live modulated values.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "live_shape_dash": {
+        "$description": "That line's dash and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "That line's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "That line's dash and the space after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
           }
         }
       },
@@ -4947,6 +5034,131 @@
             "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
+      },
+      "lines": {
+        "$description": "The line styles that tell a face's responses apart (H2).",
+        "dash": {
+          "$description": "The second output's dashes.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 8, "unit": "px" },
+            "$description": "The second output's dashes.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 4, "unit": "px" },
+            "$description": "The second output's dashes.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        },
+        "dot": {
+          "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 0, "unit": "px" },
+            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 5, "unit": "px" },
+            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        },
+        "dash_dot": {
+          "$description": "The fourth output's dash and dot.",
+          "0": {
+            "$type": "dimension",
+            "$value": { "value": 8, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "1": {
+            "$type": "dimension",
+            "$value": { "value": 3, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "2": {
+            "$type": "dimension",
+            "$value": { "value": 2, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          },
+          "3": {
+            "$type": "dimension",
+            "$value": { "value": 3, "unit": "px" },
+            "$description": "The fourth output's dash and dot.",
+            "$extensions": {
+              "org.loomdsp": {
+                "kind": "size"
+              }
+            }
+          }
+        }
+      }
+    },
+    "legend": {
+      "$description": "The legend under a face with more than one response (H3).",
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 15, "unit": "px" },
+        "$description": "A row's height.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "sample": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The length of a slot's sample of its output's line.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the sample and the name.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "cutoff_line": {
@@ -5278,7 +5490,7 @@
       },
       "inner": {
         "$type": "number",
-        "$value": 0.69,
+        "$value": 0.6,
         "$description": "The inner ring's radius as a share of the outer's: layout.",
         "$extensions": {
           "org.loomdsp": {

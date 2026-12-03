@@ -1,5 +1,6 @@
 use super::*;
-use loom_patch::PatchError;
+use loom_host_desktop::patch_file::MAX_PATCH_BYTES;
+use loom_patch::{MAX_RAW_DATA, PatchData, PatchError};
 use loom_test::TempDir;
 
 /// Saving replaces the file by a rename, leaves no temporary file, and
@@ -105,4 +106,42 @@ fn a_test_cannot_save_over_an_example() {
     let _remove = Remove(path.clone());
     let patch = loom_patch::Patch::from_ron(r#"Patch(version: 1, metadata: Metadata(name: "Guard"))"#).unwrap();
     let _ = save(&patch, &path);
+}
+
+/// A patch that is too large to open again is not written, as a save or as a
+/// recovery copy, and the file that was there stays. One that just fits is
+/// written, and opens with all that it held.
+#[test]
+fn what_could_not_be_opened_again_is_not_saved() {
+    let dir = TempDir::new("app-patch-large");
+    let path = dir.join("p.ron");
+    // Clips of a module this build does not know, as long as their text may be.
+    // `length` makes the last one as long as it has to be.
+    let clip = |length| PatchData::from_text(&format!("Notes({}notes: [])", " ".repeat(length)));
+    let empty = "Notes(notes: [])".len();
+    let full = clip(MAX_RAW_DATA - empty);
+    let clips = |length: usize| {
+        let mut module = loom_patch::PatchModule::new(1, "future.clips@1");
+        for i in 0..255 {
+            module.data.insert(format!("clip-{i}"), full.clone());
+        }
+        module.data.insert("last".into(), clip(length));
+        let mut patch = Patch::new("Large");
+        patch.modules.push(module);
+        patch
+    };
+    let room = MAX_PATCH_BYTES as usize - clips(0).to_ron().unwrap().len();
+    let (fits, large) = (clips(room), clips(room + 1));
+    save(&fits, &path).unwrap();
+    assert_eq!(std::fs::metadata(&path).unwrap().len(), MAX_PATCH_BYTES);
+    assert!(matches!(save(&large, &path), Err(PatchFileError::TooLargeToSave)));
+    assert!(matches!(
+        save_recovery(&large, &path),
+        Err(PatchFileError::TooLargeToSave)
+    ));
+    assert!(check_size(&fits).is_ok());
+    assert!(matches!(check_size(&large), Err(PatchFileError::TooLargeToSave)));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no temporary file is left");
+    let opened = load(&path).unwrap();
+    assert_eq!(opened, fits);
 }

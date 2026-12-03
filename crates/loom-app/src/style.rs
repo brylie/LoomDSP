@@ -346,6 +346,27 @@ pub fn check_look() -> loom_ui::paint::CheckLook {
     }
 }
 
+/// The colours of a switch: its track while on and while off, and its knob.
+/// The off track and the knob on either track stand out at 3:1 or more
+/// (WCAG 2.2, SC 1.4.11; #463).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct SwitchLook {
+    /// The track while it is on.
+    pub on: loom_ui_core::Color,
+    /// The track while it is off.
+    pub off: loom_ui_core::Color,
+    /// The knob.
+    pub knob: loom_ui_core::Color,
+}
+
+/// The switches' look on a panel: the quiet colour for the off track, and a
+/// dark knob, as a check box marks itself.
+pub(crate) const SWITCH_LOOK: SwitchLook = SwitchLook {
+    on: ACCENT,
+    off: CONTROL_EDGE,
+    knob: PANEL_FILL,
+};
+
 /// A check box's size and the room beside it, for `Element::checkbox`.
 pub const CHECK_MARK: loom_ui::MarkSize = loom_ui::MarkSize {
     size: DARK.chrome.check.size,

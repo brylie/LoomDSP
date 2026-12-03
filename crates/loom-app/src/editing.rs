@@ -378,7 +378,8 @@ impl App {
             return Ok(format!("Undo: {edit}"));
         }
         let step = self.session.edits.history.undo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Undo: {}", step.name()))
+        let lost = step.lost_text(false).map(|lost| format!(". {lost}"));
+        Ok(format!("Undo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// What toolbar Redo would do, or why it is disabled. An edit that Redo
@@ -392,7 +393,8 @@ impl App {
             return Err(HistoryBlock::Nothing);
         }
         let step = self.session.edits.history.redo_step().ok_or(HistoryBlock::Nothing)?;
-        Ok(format!("Redo: {}", step.name()))
+        let lost = step.lost_text(true).map(|lost| format!(". {lost}"));
+        Ok(format!("Redo: {}{}", step.name(), lost.unwrap_or_default()))
     }
 
     /// The edit in progress that Undo and Redo close before they act, as
@@ -462,6 +464,11 @@ impl App {
                 return;
             }
         };
+        if let Some(why) = self.step_overfills(&step, forward) {
+            self.alerts
+                .warn(format!("Cannot {} {}: {why}", verb.to_lowercase(), step.name()));
+            return;
+        }
         // An armed parameter is a mode, not an edit: undo disarms it first.
         self.session.learn.disarm();
         self.session.learn.set_range_draft(None);
@@ -484,6 +491,11 @@ impl App {
                     self.session.edits.history.redone();
                 } else {
                     self.session.edits.history.undone();
+                }
+                let lost = step.lost_text(forward);
+                if lost.is_some() {
+                    // The audio is not what it was at the last save.
+                    self.session.edits.history.forget_saved();
                 }
                 // The level the edit was made on is shown first, so the
                 // player sees what was undone (sub-patches.md, Undo across
@@ -518,7 +530,10 @@ impl App {
                     .collect();
                 self.session.selection = kept;
                 if self.commit() {
-                    self.alerts.say(format!("{verb}: {}", step.name()));
+                    match lost {
+                        Some(lost) => self.alerts.warn(lost),
+                        None => self.alerts.say(format!("{verb}: {}", step.name())),
+                    }
                 }
             }
             Err(e) => {
@@ -924,10 +939,11 @@ impl App {
     /// says what it copied once the clipboard took the text
     /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
-        let group = self.selected_group("copy", false)?;
-        let said = format!("Copied {}", group.describe());
-        self.begin_write(crate::clipboard_write::Then::Say(said));
-        Some(group.to_text())
+        let mut group = self.selected_group("copy", false)?;
+        let audio = group.take_audio(self.copied.most);
+        let text = group.to_text(audio.as_ref());
+        self.begin_write(crate::clipboard_write::Then::Say(group.done("Copied")), audio);
+        Some(text)
     }
 
     /// Cut: returns the patch text for the clipboard. Its tiles go, as one
@@ -939,17 +955,20 @@ impl App {
         if self.session.edits.gesture_open() {
             return None;
         }
-        let group = self.selected_group("cut", false)?;
+        let mut group = self.selected_group("cut", false)?;
+        let audio = group.take_audio(self.copied.most);
+        let text = group.to_text(audio.as_ref());
         // Only what the clipboard holds goes: a patch-wide module or a port
         // tile in the selection stays, since it was not copied.
-        self.begin_write(crate::clipboard_write::Then::Cut {
+        let then = crate::clipboard_write::Then::Cut {
             ids: group.ids().collect(),
             revision: self.session.controller.revision(),
             level: self.session.level.clone(),
             step: format!("cut {}", group.describe()),
-            said: format!("Cut {}", group.describe()),
-        });
-        Some(group.to_text())
+            said: group.done("Cut"),
+        };
+        self.begin_write(then, audio);
+        Some(text)
     }
 
     /// Pastes clipboard text with its top-left corner at a world point.
@@ -974,7 +993,11 @@ impl App {
             }
             loom_ui::ClipboardText::Refused => return,
         };
-        match clipboard::Group::from_text(&text, self.session.controller.registry()) {
+        let registry = self.session.controller.registry();
+        if let Some(copied) = &mut self.copied.audio {
+            copied.share_with(self.session.controller.graph(), registry);
+        }
+        match clipboard::Group::from_text(&text, registry, self.copied.audio.as_ref()) {
             Ok(group) => {
                 let at = browser::snap(world);
                 self.add_group(&group, (at.x, at.y), "paste", "Pasted");
@@ -999,12 +1022,28 @@ impl App {
         self.add_group(&group, (at.0 + offset, at.1 + offset), "duplicate", "Duplicated");
     }
 
+    /// Why the patch has no room for `adds` more bytes of module data, if it has
+    /// none: what is past the limit would be lost when the patch is opened again
+    /// (module-data.md, In the patch file).
+    pub(crate) fn data_refusal(&self, adds: usize) -> Option<&'static str> {
+        (adds > 0 && self.current_patch().data_len() + adds > loom_patch::MAX_ALL_RAW_DATA)
+            .then_some("the patch would hold more than 4 MB of data that this version does not know")
+    }
+
     /// Adds a group as one step and selects it, or changes nothing and says
     /// why. A sub-patch tile in it gets a definition of its own. Patch-wide
     /// modules the text held are left out, and the status bar says so
     /// (sub-patches.md, rule 8).
     pub(crate) fn add_group(&mut self, group: &clipboard::Group, origin: (f32, f32), verb: &str, done: &str) {
         if let Err(why) = group.check(&self.session.controller) {
+            self.alerts.warn(format!("Cannot {verb}: {why}"));
+            return;
+        }
+        if let Some(why) = self.data_refusal(group.data_len()) {
+            self.alerts.warn(format!("Cannot {verb}: {why}"));
+            return;
+        }
+        if let Some(why) = self.audio_overfills(&group.audio()) {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }
@@ -1033,17 +1072,17 @@ impl App {
                     app.session.hierarchy = candidate;
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.into_iter().collect();
-                    if app.commit() {
-                        let status = format!("{done} {}", group.describe());
-                        let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
-                        let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
-                        if notes.is_empty() {
-                            app.alerts.say(status);
-                        } else {
-                            app.alerts.warn(format!("{status}. {}", notes.join(" ")));
-                        }
-                    } else {
-                        app.say_notes(&added.notes);
+                    let committed = app.commit();
+                    let mut status = group.done(done);
+                    let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
+                    for note in group.notes().into_iter().chain(panels) {
+                        status.text = format!("{}. {note}", status.text.trim_end_matches('.'));
+                        status.warning = true;
+                    }
+                    // What was left out is said also when the commit waits:
+                    // the tiles are in the patch, and nothing says it later.
+                    if committed || status.warning {
+                        status.say(&mut app.alerts);
                     }
                 }
                 Err(why) => {

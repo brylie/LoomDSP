@@ -123,9 +123,9 @@ pub(crate) struct PatchSession {
     /// and Crossover's. A face that reads a display value keeps its ring on
     /// the light thread (`lights.rs`).
     pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
-    /// The next 250 ms boundary at which live dots move, while motion is
-    /// reduced (module-faces.md, Reduced motion).
-    pub(crate) live_step: crate::motion::Gate,
+    /// The live positions taken at the last 250 ms boundary, while motion is
+    /// reduced (module-faces.md, Reduced motion). Empty in full motion.
+    pub(crate) held_positions: scene::HeldPositions,
     /// Latest level of each meter probe.
     pub(crate) meter_levels: std::collections::HashMap<ProbeId, crate::live::Level>,
     /// Each meter's clip light and peak hold. By widget, not by probe, because
@@ -164,6 +164,8 @@ pub(crate) struct PatchSession {
     /// The trigger lights on screen at the last look
     /// (`App::darken_new_triggers`).
     pub(crate) shown_triggers: BTreeSet<crate::lights::Light>,
+    /// Audio in data slots: what loads, and which files hold it.
+    pub(crate) audio: crate::audio_data::Audio,
     /// The engine that plays this patch, and what reads from it.
     pub(crate) engine: EngineLink,
 }
@@ -242,6 +244,7 @@ impl PatchSession {
             file,
             stamp,
             notes,
+            audio_store,
         } = loaded;
         let repaired = notes.iter().any(loom_patch::LoadWarning::is_repair);
         let mut recording_stopped = None;
@@ -320,7 +323,7 @@ impl PatchSession {
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
-            live_step: crate::motion::Gate::default(),
+            held_positions: scene::HeldPositions::default(),
             meter_levels: std::collections::HashMap::new(),
             clip_holds: clip::ClipHolds::default(),
             count_resets: BTreeMap::new(),
@@ -332,6 +335,7 @@ impl PatchSession {
             carrying: BTreeSet::new(),
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
+            audio: crate::audio_data::Audio::new(audio_store),
             engine: EngineLink {
                 stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),

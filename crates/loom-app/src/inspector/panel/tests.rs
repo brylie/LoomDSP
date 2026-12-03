@@ -504,31 +504,6 @@ fn a_press_on_keyboard_shortcuts_opens_help() {
     assert!(ui.app().overlays.help.is_some(), "the shortcut help opened");
 }
 
-/// A choice's radios are keyed directly under `<row>/value`, by name for a
-/// list whose names switch with a count and by index otherwise (the 4d.2
-/// renames). No two of any registered module's choices share a key, and
-/// the radio group holds nothing else, so none can collide.
-#[test]
-fn no_choice_key_collides_under_its_value() {
-    let mut checked = 0;
-    for descriptor in loom_modules::registry().iter() {
-        for spec in descriptor.params {
-            let names = spec.options.choices;
-            if names.is_empty() {
-                continue;
-            }
-            let keys: std::collections::BTreeSet<String> = names
-                .iter()
-                .enumerate()
-                .map(|(at, name)| format!("{:?}", super::rows::choice_key(spec, at, name)))
-                .collect();
-            assert_eq!(keys.len(), names.len(), "{} {}: {names:?}", descriptor.id, spec.name);
-            checked += 1;
-        }
-    }
-    assert!(checked > 0, "some module has choices");
-}
-
 /// In learn mode, a parameter's Learn button is on its mapping line,
 /// `<row>/midi/line/learn`, with no mapping yet and once mapped, so its ID
 /// does not move when a mapping is made; Options and × join it there.
@@ -811,7 +786,7 @@ fn the_sub_patch_name_and_authors_are_runtime_fields() {
 /// column, as the runtime gives its nodes (plan 3.2, row 4d). For
 /// every variant the column shows, across the example patches, at the top
 /// level and inside each sub-patch: every role is one section 7's table
-/// allows; a check box and a radio say on or off, a select its choice, a
+/// allows; a check box and a switch say on or off, a select its choice, a
 /// slider its number, a field its text; every operable part that is on
 /// offers its action; every part but text and a field's runs has a name;
 /// every part with bounds has a size and lies inside the column; and the
@@ -825,8 +800,7 @@ fn every_inspector_node_is_named_placed_and_acts() {
         Role::Label,
         Role::Button,
         Role::CheckBox,
-        Role::RadioGroup,
-        Role::RadioButton,
+        Role::Switch,
         Role::ComboBox,
         Role::Slider,
         Role::TextInput,
@@ -869,7 +843,7 @@ fn every_inspector_node_is_named_placed_and_acts() {
             let role = node.role();
             assert!(allowed.contains(&role), "{at} {kind}: {id} is a {role:?}");
             match role {
-                Role::CheckBox | Role::RadioButton => {
+                Role::CheckBox | Role::Switch => {
                     assert!(node.toggled().is_some(), "{at}: {id} says on or off");
                 }
                 Role::ComboBox => assert!(node.value().is_some(), "{at}: {id} says its choice"),
@@ -879,7 +853,7 @@ fn every_inspector_node_is_named_placed_and_acts() {
                 }
                 _ => {}
             }
-            let operable = matches!(role, Role::Button | Role::CheckBox | Role::RadioButton);
+            let operable = matches!(role, Role::Button | Role::CheckBox | Role::Switch);
             if operable && !node.is_disabled() {
                 assert!(node.offers(Action::Click), "{at}: {id} can be pressed");
             }
@@ -953,6 +927,7 @@ fn every_inspector_node_is_named_placed_and_acts() {
                 kind: "future.effect@1".into(),
                 params: std::collections::BTreeMap::from([("amount".into(), 0.5)]),
                 ranges: std::collections::BTreeMap::new(),
+                data: Default::default(),
                 inputs: vec!["in".into()],
                 outputs: vec!["out".into()],
                 parameters: vec!["amount".into()],

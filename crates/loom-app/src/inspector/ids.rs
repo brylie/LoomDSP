@@ -84,6 +84,11 @@ pub(crate) fn drives_line(panel: &UiId, output: &str, id: loom_core::AssignmentI
     part(panel, "drives").with(output).with(id.0)
 }
 
+/// The UI ID of the **Load audio file** button of the data slot `name`.
+pub(crate) fn load_audio(panel: &UiId, name: &str) -> UiId {
+    part(panel, "data").with(name).with("load")
+}
+
 /// The UI ID of the patch's own inspector, shown while nothing is
 /// selected.
 pub(crate) fn patch() -> UiId {

@@ -132,14 +132,15 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
     panel: Panel::new(
         12,
-        5,
+        3,
         &[
-            Widget::segmented(0, 0, 12, "mode"),
-            Widget::knob(0, 2, "count"),
-            Widget::knob(3, 2, "fade"),
+            Widget::select(0, 0, "mode"),
+            Widget::knob(6, 0, "count"),
+            Widget::knob(9, 0, "fade"),
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 

@@ -119,6 +119,7 @@ static COUNTED: ModuleDescriptor = ModuleDescriptor {
         ],
     ),
     displays: &[],
+    data: &[],
     roles: &[],
 };
 const COUNTED_MODE: usize = COUNTED.param_index("mode").unwrap();

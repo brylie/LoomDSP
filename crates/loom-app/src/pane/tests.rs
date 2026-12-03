@@ -745,6 +745,138 @@ fn a_screen_reader_meets_the_pane() {
     );
 }
 
+/// [`PATCH`] in a window with a choice list, "Colour", on the front panel
+/// and the pane open, and the list's UI ID.
+fn with_choices() -> (Ui, loom_ui_core::UiId) {
+    let text = patch(false)
+        .replace(
+            "PatchModule(id: 4,",
+            "PatchModule(id: 6, kind: \"loom.osc.noise@1\", position: Some((600.0, 400.0))),
+        PatchModule(id: 4,",
+        )
+        .replace(
+            "Exposed(name: \"Gate\",",
+            "Exposed(name: \"Colour\", module: 6, param: \"colour\"),
+        Exposed(name: \"Gate\",",
+        );
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    let (tile, widget) = named(ui.app(), FRONT_PANEL, "Colour");
+    let snapshot = ui.app().ui_snapshot();
+    let ids = ui.app().a11y_widget_ids(&snapshot);
+    let id = ids.get(tile, widget).expect("a UI ID").clone();
+    (ui, id)
+}
+
+/// A choice list in the pane opens for a screen reader as one on a tile
+/// does: Expand moves the focus to it, its list box is in the pane beside
+/// it, and a Click on an option picks it in one undo step.
+#[test]
+fn a_choice_list_in_the_pane_opens_for_a_screen_reader() {
+    use crate::a11y::tree::list_id;
+    let (mut ui, id) = with_choices();
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!((node.role(), node.name()), (Role::ComboBox, Some("Colour")));
+    assert_eq!((node.value(), node.expanded()), (Some("White"), Some(false)));
+    assert!(node.offers(Action::Expand));
+
+    ui.a11y_action(&id, Action::Expand);
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!(node.expanded(), Some(true));
+    assert!(node.is_focused(), "the control has the focus");
+    assert_eq!(node.controls(), [&list_id(&id)]);
+    assert_eq!(node.active_descendant(), Some(&list_id(&id).with(0_u64)));
+    let list = tree.node_by_id(&list_id(&id));
+    assert_eq!((list.role(), list.name()), (Role::ListBox, Some("Colour")));
+    let in_pane = tree.node_by_id(&controls_id()).children();
+    assert!(
+        in_pane.iter().any(|child| child.ui_id() == Some(&list_id(&id))),
+        "the list is in the pane, beside its control"
+    );
+    let names: Vec<_> = list.children().iter().filter_map(|option| option.name()).collect();
+    assert_eq!(names, ["White", "Pink", "Brown"]);
+
+    ui.a11y_action(&list_id(&id).with(2_u64), Action::Click);
+    assert_eq!(value(&ui, 6, "colour"), 2.0);
+    let tree = ui.a11y_tree();
+    let node = tree.node_by_id(&id);
+    assert_eq!((node.value(), node.expanded()), (Some("Brown"), Some(false)));
+    assert!(node.is_focused(), "the control still has the focus");
+    ui.send(Message::Undo);
+    assert_eq!(value(&ui, 6, "colour"), 0.0, "one undo step");
+}
+
+/// Keys in a choice list of the pane: Space opens it, the arrows move the
+/// highlight a screen reader hears, Escape chooses nothing and keeps the
+/// keys in the pane, and Enter chooses. A press on a row picks it, where
+/// the screen reader finds the row.
+#[test]
+fn a_choice_list_in_the_pane_takes_keys_and_presses() {
+    use crate::a11y::tree::list_id;
+    let (mut ui, id) = with_choices();
+    let open = |ui: &mut Ui| ui.a11y_tree().node_by_id(&id).expanded() == Some(true);
+    ui.a11y_action(&id, Action::Focus);
+    let _ = ui.redraw();
+    for (key, chosen) in [(Key::Escape, 0.0), (Key::Enter, 1.0)] {
+        tap(&mut ui, Key::Space, Modifiers::NONE);
+        assert!(open(&mut ui), "{key:?}");
+        tap(&mut ui, Key::Down, Modifiers::NONE);
+        let tree = ui.a11y_tree();
+        assert_eq!(
+            tree.node_by_id(&id).active_descendant(),
+            Some(&list_id(&id).with(1_u64))
+        );
+        tap(&mut ui, key, Modifiers::NONE);
+        assert!(!open(&mut ui), "{key:?}");
+        assert_eq!(value(&ui, 6, "colour"), chosen, "{key:?}");
+        assert_eq!(focused(&mut ui), "Colour", "{key:?}");
+    }
+    ui.a11y_action(&id, Action::Expand);
+    let bounds = ui
+        .a11y_tree()
+        .node_by_id(&list_id(&id).with(2_u64))
+        .bounds()
+        .expect("a place");
+    let centre = |from: f64, to: f64| ((from + to) / 2.0) as f32;
+    ui.move_to(Point::new(centre(bounds.x0, bounds.x1), centre(bounds.y0, bounds.y1)));
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    assert_eq!(value(&ui, 6, "colour"), 2.0, "the row pressed");
+    assert!(!open(&mut ui));
+}
+
+/// A control in the pane keeps the name its user gave it, also when its
+/// parameter's whole label has that name in it. The module's own tile says the
+/// whole label (ui-layer.md, section 7, rule 18).
+#[test]
+fn a_control_in_the_pane_keeps_the_name_it_was_given() {
+    let text = patch(false)
+        .replace(
+            "PatchModule(id: 4,",
+            "PatchModule(id: 6, kind: \"loom.mix.mixer@1\", position: Some((600.0, 400.0))),
+        PatchModule(id: 4,",
+        )
+        .replace(
+            "Exposed(name: \"Gate\",",
+            "Exposed(name: \"Level\", module: 6, param: \"level1\"),
+        Exposed(name: \"Gate\",",
+        );
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(&text));
+    let _ = ui.redraw();
+    toggle(&mut ui);
+    ui.centre_on(6);
+    let tree = ui.a11y_tree();
+    let in_pane = tree.node_by_id(&controls_id()).all_children();
+    assert!(in_pane.iter().any(|node| node.name() == Some("Level")));
+    assert!(in_pane.iter().all(|node| node.name() != Some("Level 1")));
+    let on_tile = tree.node_by_id(&crate::a11y::tree::tile_id(6)).all_children();
+    assert!(on_tile.iter().any(|node| node.name() == Some("Level 1")));
+}
+
 /// `locate` finds a control of the pane by its UI ID, where the pane draws
 /// it.
 #[test]

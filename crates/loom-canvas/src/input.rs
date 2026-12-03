@@ -160,6 +160,9 @@ pub struct CanvasModel<'a> {
     /// Whether a listener needs changes to the editing field.
     report_typed: bool,
     pub(crate) typed_request: (u64, Option<&'a TypedRequest>),
+    /// A request to open or close a choice list. See
+    /// [`CanvasModel::list_request`].
+    list_request: (u64, Option<ListRequest>),
     pub(crate) map: Option<MapView<'a>>,
     centre_request: (u64, Option<Point>),
     pub(crate) still: Option<Still>,
@@ -211,6 +214,7 @@ pub struct DrawKey {
     edit_group: EditGroupView,
     report_typed: bool,
     typed_request: (u64, Option<TypedRequest>),
+    list_request: (u64, Option<ListRequest>),
     map: Option<(u64, bool, f32)>,
     centre_request: (u64, Option<Point>),
     still: Option<Still>,
@@ -359,6 +363,39 @@ pub struct TypedRequest {
     pub edit: TypedEdit,
 }
 
+/// A request from outside the canvas to open or close a choice list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListRequest {
+    /// The list's control: the module and the widget's index in its panel.
+    pub control: (u32, usize),
+    /// True to open the list, false to close it with no choice.
+    pub open: bool,
+}
+
+/// The open choice list, for the accessibility tree.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CanvasList {
+    /// The list's control: the module and the widget's index in its panel.
+    pub control: (u32, usize),
+    /// The highlighted option.
+    pub highlight: usize,
+    /// The first option in view.
+    pub scroll: usize,
+    /// The list's bounds in the window, in logical pixels.
+    pub bounds: Rect,
+}
+
+impl CanvasList {
+    /// Where the option at `index` is in the window. One scrolled out of
+    /// view has no height, at the list's nearer edge.
+    pub fn option_bounds(&self, index: usize) -> Rect {
+        let (top, bottom) = (self.bounds.y, self.bounds.y + self.bounds.height);
+        let y = top + (index as f32 - self.scroll as f32) * SELECT_ROW_PX;
+        let (from, to) = (y.clamp(top, bottom), (y + SELECT_ROW_PX).clamp(top, bottom));
+        Rect::new(Point::new(self.bounds.x, from), Size::new(self.bounds.width, to - from))
+    }
+}
+
 /// A drag in progress on the canvas. See [`CanvasPointer::drag`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum PointerDrag {
@@ -463,6 +500,7 @@ impl<'a> CanvasModel<'a> {
             typed_check: None,
             report_typed: false,
             typed_request: (0, None),
+            list_request: (0, None),
             map: None,
             centre_request: (0, None),
             still: None,
@@ -508,6 +546,7 @@ impl<'a> CanvasModel<'a> {
             typed_check: _,
             report_typed,
             typed_request,
+            list_request,
             map,
             centre_request,
             still,
@@ -539,6 +578,7 @@ impl<'a> CanvasModel<'a> {
             edit_group: *edit_group,
             report_typed: *report_typed,
             typed_request: (typed_request.0, typed_request.1.cloned()),
+            list_request: *list_request,
             map: map.map(|map| (map.generation, map.auto, map.text_size)),
             centre_request: *centre_request,
             still: *still,
@@ -885,6 +925,18 @@ impl<'a> CanvasModel<'a> {
     /// A screen reader's draft edit, applied when its key changes.
     pub fn typed_request(mut self, key: u64, request: Option<&'a TypedRequest>) -> Self {
         self.typed_request = (key, request);
+        self
+    }
+
+    /// Opens or closes a choice list whenever this key changes, but not
+    /// when the canvas first appears: a screen reader's Expand, its
+    /// Collapse, or its Click on an option. Opening takes the keys to the
+    /// list's control, so it goes with a [`Self::focus_request`] for it.
+    /// Nothing opens when the control is gone, hidden, or inert. While MIDI
+    /// learn is on, a request to open arms the control instead, as a click
+    /// does.
+    pub fn list_request(mut self, key: u64, request: Option<ListRequest>) -> Self {
+        self.list_request = (key, request);
         self
     }
 
@@ -1251,6 +1303,8 @@ pub struct CanvasInput {
     map_artwork: std::cell::RefCell<Option<map::Artwork>>,
     centre_key: Option<u64>,
     typed_key: u64,
+    /// The last list request acted on, `None` before the first.
+    list_key: Option<u64>,
     camera: Camera,
     /// The canvas size at the last event, for key handling that needs it.
     size: Size,
@@ -1623,6 +1677,21 @@ impl CanvasInput {
             pinned: model.pin(self),
             drag: PointerDrag::of(&self.interaction),
         }
+    }
+
+    /// The open choice list for the accessibility tree, in a canvas at
+    /// `canvas` in the window.
+    pub fn open_list(&self, model: &CanvasModel<'_>, canvas: Rect) -> Option<CanvasList> {
+        let popup = self.focus.popup()?;
+        let control = self.focus.control()?;
+        let view = model.panel_view(canvas);
+        let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, view.size()))?;
+        Some(CanvasList {
+            control,
+            highlight: popup.highlight,
+            scroll: popup.scroll,
+            bounds: Rect::new(Point::new(canvas.x + list.x, canvas.y + list.y), list.size()),
+        })
     }
 
     /// The open field for the control channel and the accessibility tree.

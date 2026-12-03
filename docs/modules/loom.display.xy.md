@@ -38,7 +38,7 @@ Shows one signal against another. Passes both inputs through unchanged.
 6 by 11 grid units.
 
 - XY scope: **X** (`x_out`) across, **Y** (`y_out`) up
-- Segmented control: **Range** (`range`)
+- Select: **Range** (`range`)
 - Knob: **Time** (`time`)
 - Toggle: **Rotate** (`rotate`)
 

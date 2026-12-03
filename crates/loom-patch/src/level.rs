@@ -87,6 +87,11 @@ impl LevelRef<'_> {
             kind: module.kind.clone(),
             params: module.params.clone(),
             ranges: module.ranges.clone(),
+            data: module
+                .data
+                .iter()
+                .filter_map(|(slot, entry)| Some((slot.clone(), entry.to_raw()?)))
+                .collect(),
             inputs,
             outputs,
             parameters,

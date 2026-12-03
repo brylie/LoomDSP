@@ -621,8 +621,7 @@ fn cable(from: u32, to: u32) -> CableView {
     CableView {
         from: (from, 0),
         to: (to, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     }
@@ -881,10 +880,15 @@ fn select_popup_keyboard_choices_are_explicit() {
     assert!(drive(&canvas, &mut state, &key_event(Key::Space, true), at).is_empty());
     assert!(state.focus.popup().is_some());
     assert!(drive(&canvas, &mut state, &key_event(Key::Down, true), at).is_empty());
-    for key in [Key::Left, Key::Right, Key::Tab] {
+    for key in [Key::Left, Key::Right] {
         assert!(drive(&canvas, &mut state, &key_event(key, true), at).is_empty());
         assert_eq!(state.focus.control(), Some((1, 0)));
         assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(1));
+    }
+    // Home, End, Page Up, and Page Down go to the ends of a short list.
+    for (key, highlight) in [(Key::Home, 0), (Key::End, 1), (Key::PageUp, 0), (Key::PageDown, 1)] {
+        assert!(drive(&canvas, &mut state, &key_event(key, true), at).is_empty());
+        assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(highlight));
     }
     let chosen = drive(&canvas, &mut state, &key_event(Key::Enter, true), at);
     assert_eq!(
@@ -3477,8 +3481,7 @@ fn a_pulled_cable_dropped_on_a_control_does_not_assign() {
     let cable = CableView {
         from: (1, 0),
         to: (2, 0),
-        signal_from: loom_style::SignalRole::Audio,
-        signal_to: loom_style::SignalRole::Audio,
+        signal: loom_style::SignalRole::Audio,
         width: crate::CableWidth::Mono,
         delayed: false,
     };
@@ -5467,7 +5470,12 @@ fn the_grip_takes_its_corner_but_not_a_control_there() {
         width: 9,
         height: 7,
         widgets: vec![
-            widget(WidgetViewKind::Scope, 0),
+            widget(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+            ),
             WidgetView {
                 y: 5,
                 ..widget(WidgetViewKind::Toggle, 6)
@@ -5510,7 +5518,12 @@ fn a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there() {
         width: 9,
         height: 7,
         widgets: vec![
-            widget(WidgetViewKind::Scope, 0),
+            widget(
+                WidgetViewKind::Scope {
+                    signal: loom_style::SignalRole::Audio,
+                },
+                0,
+            ),
             WidgetView {
                 y: 5,
                 ..widget(WidgetViewKind::Toggle, 6)

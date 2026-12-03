@@ -258,6 +258,22 @@ impl Registry {
         if descriptor.role.factory().is_none() && has_params_or_displays {
             return Err(invalid("only DSP modules can have parameters or display values"));
         }
+        // Data slots (module-data.md): the engine gives a module's data to its
+        // instance, so only a DSP module can have any.
+        if descriptor.role.factory().is_none() && !descriptor.data.is_empty() {
+            return Err(invalid("only DSP modules can have data slots"));
+        }
+        if descriptor.data.len() > crate::MAX_DATA_SLOTS {
+            return Err(invalid("too many data slots"));
+        }
+        for (i, slot) in descriptor.data.iter().enumerate() {
+            if let Some(reason) = slot.problem() {
+                return Err(invalid(reason));
+            }
+            if descriptor.data[..i].iter().any(|other| other.name == slot.name) {
+                return Err(invalid(&format!("data slot `{}` is declared twice", slot.name)));
+            }
+        }
         for (i, fills) in descriptor.roles.iter().enumerate() {
             fills.check(descriptor).map_err(|reason| invalid(&reason))?;
             let same_id_elsewhere = descriptor.roles[..i]

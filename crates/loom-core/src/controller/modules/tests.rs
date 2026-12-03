@@ -14,6 +14,7 @@ fn fresh(id: u32) -> Fresh {
         id,
         displays: 0,
         triggers: 0,
+        data: Box::default(),
     }
 }
 

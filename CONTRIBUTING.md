@@ -225,7 +225,7 @@ Every pull request runs these jobs. All must pass before merging: the main branc
 | Coverage | All tests on Linux (run with [nextest](https://nexte.st)) with line coverage, at least the minimum, then the doc tests and the benchmark build. Sends coverage and test results to Codecov, also after a failed test, and coverage to GitHub when every measured test passed | `mise run coverage` |
 | Docs | API docs build without warnings | `mise run docs` |
 | MSRV | Still builds with Rust 1.100 | `mise run msrv` |
-| WebAssembly | Engine crates and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
+| WebAssembly | Engine crates, the audio codecs, and the style definition build for `wasm32-unknown-unknown` | `mise run wasm` |
 | Licences | Only permissive licences, no banned crates, only crates.io as a source | `mise run deny-policy` |
 | Security advisories | No dependency has a RustSec advisory. On a pull request, only when it changes `Cargo.toml`, `Cargo.lock`, or `deny.toml`; always on `main` and in the weekly run | `mise run deny-advisories` |
 | Spelling | Typos in code and docs | `mise run typos` |

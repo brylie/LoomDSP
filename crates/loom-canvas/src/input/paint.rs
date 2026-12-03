@@ -79,9 +79,8 @@ impl CanvasInput {
 }
 
 impl CanvasModel<'_> {
-    /// Paints a tile's faces' words (module-faces.md): each response's name
-    /// at its feature, or the names as a legend at the right edge when two
-    /// would overlap; the readouts under the curve (G8); and, for a face
+    /// Paints a tile's faces' words (module-faces.md): the legend's
+    /// names under the curve (H3); the readouts under that (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
     #[allow(clippy::too_many_arguments)]
     fn paint_face_text(
@@ -223,24 +222,19 @@ impl CanvasModel<'_> {
                 }
                 continue;
             }
-            for (text, anchor, align) in crate::face::name_places(&layout, &value.curves, &value.handles) {
-                // Every name gets a backing in the well's colour, so it
-                // never lies on a curve and keeps its contrast
-                // (module-faces.md, SVF's responses; SC 1.4.3).
-                let world = crate::face::name_box(text, anchor, align).expand(crate::face::LEGEND_PAD);
-                let at = to_screen(world.position());
-                painter.quad(Quad::filled(
-                    Rect::new(at, world.size() * zoom),
-                    self.style.surfaces.face_well,
-                    self.style.faces.well.radius * zoom * 0.5,
-                ));
+            // The legend's names, each after its line sample, in its output's
+            // own place (module-faces.md, SVF's responses, H3).
+            for (index, slot) in crate::face::shown_slots(face, value) {
+                let Some(at) = layout.legend_slot(index) else { continue };
+                let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
+                let width = (at.width - indent).max(0.0);
                 painter.text(&one_line(
-                    text,
+                    &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
                     label_px,
-                    inner.width * zoom,
-                    align,
-                    to_screen(anchor),
-                    colour,
+                    width * zoom,
+                    Align::Left,
+                    to_screen(Point::new(at.x + indent, at.center_y())),
+                    self.style.surfaces.text,
                     clip,
                 ));
             }
@@ -347,7 +341,7 @@ impl CanvasModel<'_> {
         painter: &mut dyn Painter,
     ) {
         let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
-        let pad = crate::face::LEGEND_PAD;
+        let pad = crate::face::CORNER_PAD;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
             let text = if self.reduced_motion && view.is_snapshot() {
                 crate::Trace::SNAPSHOT_AGE

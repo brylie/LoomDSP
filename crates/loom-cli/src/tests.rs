@@ -245,6 +245,7 @@ fn notes_print_only_when_present() {
         role: ModuleRole::UnitDelay,
         panel: Panel::EMPTY,
         displays: &[],
+        data: &[],
         roles: &[],
     };
     let mut out = Vec::new();

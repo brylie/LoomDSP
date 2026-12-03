@@ -32,9 +32,9 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 
 ## Panel
 
-7 by 2 grid units.
+6 by 2 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

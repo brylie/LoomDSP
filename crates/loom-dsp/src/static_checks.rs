@@ -4,7 +4,8 @@
 //! the build here.
 
 use crate::{
-    blend, delay, dynamics, envelope, euclid, filter, limiter, loudness, noise, oscillator, phase, random, slew, voice,
+    blend, delay, dynamics, envelope, euclid, filter, limiter, loudness, noise, oscillator, phase, random, resample,
+    slew, voice,
 };
 
 const fn is_send<T: Send>() {}
@@ -32,6 +33,7 @@ const _: () = {
     is_send::<oscillator::Triangle>();
     is_send::<phase::Phasor>();
     is_send::<random::Rng>();
+    is_send::<resample::Resampler>();
     is_send::<slew::Slew>();
     is_send::<voice::Allocator>();
 

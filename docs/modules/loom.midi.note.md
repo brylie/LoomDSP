@@ -38,9 +38,9 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 
 ## Panel
 
-12 by 5 grid units.
+9 by 4 grid units.
 
-- Segmented control: **Mode** (`mode`)
+- Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
 - Light: **Gate** (`gate`): Lit while a key is held.
 

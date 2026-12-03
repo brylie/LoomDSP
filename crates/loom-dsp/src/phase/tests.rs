@@ -125,3 +125,48 @@ fn wrap_gives_nan_for_a_non_finite_value() {
         assert!(wrap(x).is_nan(), "{x}");
     }
 }
+
+/// Every step of every count up to 64, read in as many steps, is the step it
+/// came from, and the next `f32` down is not. So it is the smallest value that
+/// reads right.
+#[test]
+fn a_fraction_reads_back_as_its_count() {
+    for of in 1..=64u64 {
+        for count in 0..of {
+            let phase = fraction(count, of);
+            let back = f64::from(phase) * of as f64;
+            assert!(back >= count as f64, "{count} of {of}");
+            if count > 0 {
+                let below = f64::from(phase.next_down()) * of as f64;
+                assert!(below < count as f64, "{count} of {of} is not the smallest");
+            }
+        }
+    }
+}
+
+/// The same for long cycles, up to the size where it stops being exact.
+#[test]
+fn a_fraction_is_rounded_up_in_a_long_cycle() {
+    for of in [1_000u64, 24_000, 999_983, (1 << 29) - 1] {
+        for count in (1..of).step_by((of / 5_000).max(1) as usize) {
+            let phase = fraction(count, of);
+            let exact = |x: f32| f64::from(x) * of as f64;
+            assert!(phase < 1.0);
+            // At the top of the cycle the place just below 1 is the closest
+            // there is.
+            assert!(exact(phase) >= count as f64 || phase == LAST, "{count} of {of}");
+            assert!(exact(phase.next_down()) < count as f64, "{count} of {of}");
+        }
+    }
+}
+
+/// A fraction never reaches 1, also past its end, and no steps give 0.
+#[test]
+fn a_fraction_stays_below_one() {
+    assert_eq!(LAST.next_up(), 1.0);
+    assert_eq!(fraction(4, 4), LAST);
+    assert_eq!(fraction(u64::MAX, 1), LAST);
+    assert_eq!(fraction(u64::MAX - 1, u64::MAX), LAST);
+    assert_eq!(fraction(3, 0), 0.0);
+    assert_eq!(fraction(0, 5), 0.0);
+}

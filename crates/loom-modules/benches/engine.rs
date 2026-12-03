@@ -39,6 +39,7 @@
 //! `level` cable ([`polysynth_share`], polyphony.md, The shipped example).
 //! `polysynth-large` prints the large reference patch's share in a third
 //! line ([`polysynth_large_share`], polyphony.md, The large reference patch).
+//! `gate-shaper-burst` prints the time of a Gate Shaper's worst burst.
 //! The lines report and never fail, since the number depends on the machine.
 //!
 //! Run with: `cargo bench -p loom-modules`, or only the polysynth with
@@ -880,6 +881,118 @@ fn delay_widening() {
     );
 }
 
+/// The notes [`gate_shaper_burst`] holds, one for each voice.
+const BURST_NOTES: [u8; 16] = [60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75];
+
+/// How many gates a second each voice of [`gate_shaper_burst`] gets: the
+/// fewest rising edges of any of the voices that a Voice Split shows.
+fn gate_shaper_edges(rate: f32) -> f64 {
+    let frames = rate as usize / BLOCK * BLOCK;
+    let mut fewest = f64::INFINITY;
+    for voice in ["out1", "out2", "out3", "out4", "out5", "out6", "out7", "out8"] {
+        let mut parts = create_engine(
+            loom_modules::registry(),
+            EngineConfig {
+                output_safety: OutputSafety::Off,
+                ..EngineConfig::with_sample_rate(rate)
+            },
+        );
+        let c = &mut parts.controller;
+        let note = c.add_module("loom.midi.note").unwrap();
+        c.set_param_named(note, "voices", 16.0).unwrap();
+        let edges = c.add_module("loom.phase.generator").unwrap();
+        c.set_param_named(edges, "octave", 10.0).unwrap();
+        c.connect_named(note, "pitch", edges, "pitch").unwrap();
+        let split = c.add_module("loom.voice.split").unwrap();
+        c.connect_named(edges, "phase", split, "in").unwrap();
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(split, voice, out, "in").unwrap();
+        c.commit().unwrap();
+        hold(&mut parts, &BURST_NOTES);
+        let (mut left, mut right) = ([0.0f32; BLOCK], [0.0f32; BLOCK]);
+        // The output fades in first.
+        for _ in 0..20 {
+            parts.engine.process(&mut left, &mut right);
+        }
+        let (mut rises, mut was_high) = (0, false);
+        for _ in 0..frames / BLOCK {
+            parts.engine.process(&mut left, &mut right);
+            for &sample in &left {
+                let high = sample > 0.5;
+                rises += usize::from(high && !was_high);
+                was_high = high;
+            }
+        }
+        fewest = fewest.min(rises as f64 * f64::from(rate) / frames as f64);
+    }
+    fewest
+}
+
+/// The worst load for a Gate Shaper: 16 voices, each with about 23,500 gates a
+/// second (the fastest phase there is, read as a gate), in From input mode. With
+/// one delay for every gate, each goes after the rest. With a random delay, each
+/// goes among the 500 or so that wait. With a falling delay, each goes before a
+/// full queue. Every callback of one second.
+///
+/// All 16 voices play a held note, because an idle voice has a low pitch, and
+/// the octave takes every note past the fastest phase.
+fn gate_shaper_burst() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if !runs("gate-shaper-burst", &args) {
+        return;
+    }
+    const RATE: f32 = 48_000.0;
+    let rate = gate_shaper_edges(RATE);
+    assert!((23_400.0..23_600.0).contains(&rate), "{rate} gates per second");
+    // The module that moves the delay, with a parameter of it and the depth.
+    let cases = [
+        ("one delay", 0.02, None),
+        ("random delay", 0.02, Some(("loom.osc.noise", None, 0.01))),
+        ("falling delay", 1.0, Some(("loom.mod.lfo", Some(("shape", 3.0)), 0.5))),
+    ];
+    for (name, delay, source) in cases {
+        let mut parts = create_engine(loom_modules::registry(), EngineConfig::with_sample_rate(RATE));
+        let c = &mut parts.controller;
+        let note = c.add_module("loom.midi.note").unwrap();
+        c.set_param_named(note, "voices", 16.0).unwrap();
+        let edges = c.add_module("loom.phase.generator").unwrap();
+        c.set_param_named(edges, "octave", 10.0).unwrap();
+        c.connect_named(note, "pitch", edges, "pitch").unwrap();
+        let shaper = c.add_module("loom.gate.shaper").unwrap();
+        c.connect_named(edges, "phase", shaper, "gate").unwrap();
+        c.set_param_named(shaper, "length_mode", 2.0).unwrap();
+        c.set_param_named(shaper, "delay", delay).unwrap();
+        if let Some((kind, param, depth)) = source {
+            let source = c.add_module(kind).unwrap();
+            if let Some((param, value)) = param {
+                c.set_param_named(source, param, value).unwrap();
+            }
+            c.add_assignment_named(source, "out", shaper, "delay", depth).unwrap();
+        }
+        let out = c.add_module("loom.io.audio-out").unwrap();
+        c.connect_named(shaper, "gate", out, "in").unwrap();
+        let shaped = c.output_ref(shaper, "gate").unwrap();
+        let report = c.commit().unwrap();
+        assert_eq!(report.width(shaped).voices, 16, "every voice has a shaper");
+        hold(&mut parts, &BURST_NOTES);
+        let (mut left, mut right) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let mut times = Vec::new();
+        for _ in 0..RATE as usize / BLOCK {
+            let started = Instant::now();
+            parts.engine.process(&mut left, &mut right);
+            times.push(started.elapsed().as_secs_f64() * 1e6);
+        }
+        times.sort_by(f64::total_cmp);
+        println!(
+            "gate-shaper-burst, {name}: 16 voices, {} callbacks at {RATE} Hz, {BLOCK} frames: median {:.1} µs, max {:.1} µs of {:.1} µs",
+            times.len(),
+            times[times.len() / 2],
+            times[times.len() - 1],
+            BLOCK as f64 * 1e6 / f64::from(RATE),
+        );
+    }
+}
+
 /// Run the criterion groups and the measurements that report callback budgets.
 fn main() {
     if fixed_blocks() {
@@ -889,5 +1002,6 @@ fn main() {
     polysynth_share();
     polysynth_large_share();
     delay_widening();
+    gate_shaper_burst();
     Criterion::default().configure_from_args().final_summary();
 }

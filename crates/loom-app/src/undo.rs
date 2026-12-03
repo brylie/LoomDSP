@@ -13,11 +13,15 @@
 
 use loom_canvas::CanvasEvent;
 use loom_core::{
-    Assignment, AssignmentId, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
-    ModuleDescriptor, ModuleId, OutputRef, ParamRange,
+    Assignment, AssignmentId, Buffer, ButtonMode, Controller, InputRef, LoomError, MidiControl, MidiMappingOptions,
+    ModuleDescriptor, ModuleId, Node, OutputRef, ParamRange, RawData, SlotData,
 };
 use loom_patch::{Hierarchy, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
+
+mod audio;
+
+pub use audio::AUDIO_LIMIT;
 
 /// What a mapping is, leaving out its session id: the control and its options.
 type MidiLink = (MidiControl, MidiMappingOptions);
@@ -40,6 +44,13 @@ pub struct ModuleState {
     params: Vec<f32>,
     /// The selected control range of each parameter (control-ranges.md).
     ranges: Vec<Option<ParamRange>>,
+    /// The data of each slot (module-data.md). Audio is shared, not copied.
+    data: Vec<SlotData>,
+    /// The slots whose audio was dropped for memory, and is in no file: what
+    /// they held is not known any more.
+    dropped: BTreeSet<usize>,
+    /// Data this build does not know.
+    raw_data: BTreeMap<String, RawData>,
     position: Option<(f32, f32)>,
     /// Optional tile dimensions in grid units.
     size: Option<(u8, u8)>,
@@ -51,6 +62,17 @@ pub struct ModuleState {
     slots: usize,
 }
 
+impl ModuleState {
+    /// Whether going from `have` to this state, of the same module, changes
+    /// what its data slot `index` holds.
+    fn changes_data(&self, have: &Self, index: usize) -> bool {
+        // Dropped for memory: not known any more, so the slot stays as it is.
+        // After a step that left a slot so, the slot may hold anything.
+        !self.dropped.contains(&index)
+            && (have.dropped.contains(&index) || self.data.get(index) != have.data.get(index))
+    }
+}
+
 impl PartialEq for ModuleState {
     fn eq(&self, other: &Self) -> bool {
         std::ptr::eq(self.descriptor, other.descriptor)
@@ -58,9 +80,18 @@ impl PartialEq for ModuleState {
             && self.label == other.label
             && self.params == other.params
             && self.ranges == other.ranges
+            && self.data == other.data
+            && self.raw_data == other.raw_data
             && self.position == other.position
             && self.size == other.size
     }
+}
+
+/// The data of each slot of `node`.
+fn data_of(node: &Node) -> Vec<SlotData> {
+    (0..node.descriptor.data.len())
+        .filter_map(|index| node.data(index).cloned())
+        .collect()
 }
 
 /// What the patch holds that undo covers.
@@ -143,6 +174,9 @@ impl Snapshot {
                             // (transient-params.md).
                             params: node.descriptor.saved_values(&node.params),
                             ranges: (0..node.params.len()).map(|index| node.range(index)).collect(),
+                            data: data_of(node),
+                            dropped: BTreeSet::new(),
+                            raw_data: node.raw_data.clone(),
                             position: positions.get(&id.0).copied(),
                             size: sizes.get(&id.0).copied(),
                             slots: controller.slots_of(id),
@@ -179,6 +213,16 @@ impl Snapshot {
 
 type Pair<T> = (Option<T>, Option<T>);
 
+/// What a pair goes from and to: new values going forward (redo), old ones
+/// going back (undo).
+fn sides<T>(pair: &Pair<T>, forward: bool) -> (&Option<T>, &Option<T>) {
+    if forward {
+        (&pair.0, &pair.1)
+    } else {
+        (&pair.1, &pair.0)
+    }
+}
+
 /// One undo step: what changed, as (before, after) pairs.
 #[derive(Clone)]
 pub struct Step {
@@ -196,6 +240,10 @@ pub struct Step {
     /// The level the edit was made on, which undo and redo show
     /// (sub-patches.md, Undo across levels).
     level: ModulePath,
+    /// The audio the step holds, each load once.
+    audio: Vec<std::sync::Arc<Buffer>>,
+    /// What was dropped for memory that the step needs.
+    lost: audio::Lost,
 }
 
 impl Step {
@@ -295,6 +343,8 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         layouts: BTreeMap::new(),
         moved: BTreeSet::new(),
         level: before.level.clone(),
+        audio: Vec::new(),
+        lost: audio::Lost::default(),
     };
     for id in before
         .layouts
@@ -480,6 +530,18 @@ fn name(step: &Step, hierarchy: &Hierarchy) -> String {
             );
         }
     }
+    // The first data slot that changed, in the module's own order.
+    for (old, new) in step.modules.values() {
+        if let (Some(old), Some(new)) = (old, new)
+            && let Some(index) = (0..new.data.len()).find(|&index| new.changes_data(old, index))
+        {
+            let (name, spec) = (new.descriptor.name, &new.descriptor.data[index]);
+            return match spec.buffer() {
+                Some(_) => format!("load audio file into {name}"),
+                None => format!("change {name} {}", spec.label),
+            };
+        }
+    }
     let moved: Vec<&ModuleState> = step
         .modules
         .values()
@@ -592,8 +654,8 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
     }
     let swapped = swapped_ids(step, forward);
     let mut needed: usize = 0;
-    for (id, (old, new)) in &step.modules {
-        let (have, want) = if forward { (old, new) } else { (new, old) };
+    for (id, pair) in &step.modules {
+        let (have, want) = sides(pair, forward);
         if let (None, Some(state)) = (have, want) {
             if state.unknown.is_none() && controller.registry().resolve(&state.descriptor.kind()).is_err() {
                 return Err(format!("{} is no longer available", state.descriptor.name));
@@ -606,7 +668,38 @@ pub fn check(step: &Step, forward: bool, controller: &Controller, hierarchy: &Hi
     if needed > controller.free_module_slots() {
         return Err(no_room_text(step, forward, controller, hierarchy));
     }
+    if commands_needed(step, forward, &swapped, hierarchy) > controller.free_commands() {
+        return Err("the audio engine is still busy with earlier edits. Try again".to_string());
+    }
     Ok(needed)
+}
+
+/// The most commands one side of a step sends before it is committed: one for
+/// each value or range it changes in a module that stays, and one for all of
+/// its audio. The stack copies of those modules follow in the sync that comes
+/// after: one more for each value in each copy, and one for all their audio.
+/// Modules that come back take their values with them.
+fn commands_needed(step: &Step, forward: bool, swapped: &BTreeSet<u32>, hierarchy: &Hierarchy) -> usize {
+    let mut values = 0;
+    let (mut data, mut copied_data) = (0, 0);
+    for (id, pair) in &step.modules {
+        let (Some(have), Some(want)) = sides(pair, forward) else {
+            continue;
+        };
+        if swapped.contains(id) {
+            continue;
+        }
+        let changed = |index: &usize| {
+            have.params.get(*index) != want.params.get(*index) || have.ranges.get(*index) != want.ranges.get(*index)
+        };
+        let copies = hierarchy.copies_of(ModuleId(*id)).len();
+        values += (0..want.params.len()).filter(changed).count() * (1 + copies);
+        if (0..want.data.len()).any(|index| want.changes_data(have, index)) {
+            data = 1;
+            copied_data |= usize::from(copies > 0);
+        }
+    }
+    values + data + copied_data
 }
 
 /// Why `step` is refused at the module limit: the limit's text, with the
@@ -716,6 +809,9 @@ pub(crate) fn apply_fills(
                 }
                 let changes: Vec<(usize, f32)> = state.params.iter().copied().enumerate().collect();
                 controller.set_params(id, &changes)?;
+                controller.set_raw_data(id, state.raw_data.clone())?;
+                let data = state.data.iter().cloned().enumerate();
+                controller.set_data_all(data.map(|(index, data)| (id, index, data)).collect())?;
             }
             None => {
                 // A sub-patch part: held whole in the live hierarchy, put
@@ -775,13 +871,6 @@ pub(crate) fn apply_rest(
     swapped: &BTreeSet<u32>,
     mut deferred: Option<&mut Vec<ModuleId>>,
 ) -> Result<(), LoomError> {
-    fn sides<T>(pair: &Pair<T>, forward: bool) -> (&Option<T>, &Option<T>) {
-        if forward {
-            (&pair.0, &pair.1)
-        } else {
-            (&pair.1, &pair.0)
-        }
-    }
     let touches_swapped = |assignment: &Assignment| {
         swapped.contains(&assignment.source.module.0) || swapped.contains(&assignment.target.0)
     };
@@ -857,12 +946,24 @@ pub(crate) fn apply_rest(
             sizes.remove(&id);
         }
     }
+    let mut data = Vec::new();
     for (&id, pair) in &step.modules {
         if swapped.contains(&id) {
             continue;
         }
         let (have, want) = sides(pair, forward);
         let Some(state) = want else { continue };
+        // As for values: only what the step changed, and everything in a
+        // module that comes back.
+        for (index, value) in state.data.iter().enumerate() {
+            let changes = match have {
+                Some(have) => state.changes_data(have, index),
+                None => *value != SlotData::Empty,
+            };
+            if changes {
+                data.push((ModuleId(id), index, value.clone()));
+            }
+        }
         if have.is_none() {
             if let Some(unknown) = &state.unknown {
                 controller.add_unknown_with_id(ModuleId(id), unknown.clone())?;
@@ -900,6 +1001,9 @@ pub(crate) fn apply_rest(
         if !changes.is_empty() {
             controller.set_params(ModuleId(id), &changes)?;
         }
+        if have.as_ref().is_none_or(|have| have.raw_data != state.raw_data) {
+            controller.set_raw_data(ModuleId(id), state.raw_data.clone())?;
+        }
         match state.position {
             Some(position) => positions.insert(id, position),
             None => positions.remove(&id),
@@ -909,6 +1013,8 @@ pub(crate) fn apply_rest(
             None => sizes.remove(&id),
         };
     }
+    // In one command, so it all takes effect in one buffer.
+    controller.set_data_all(data)?;
     for (&input, pair) in &step.cables {
         if swapped.contains(&input.module.0)
             || pair.0.is_some_and(|o| swapped.contains(&o.module.0))
@@ -971,12 +1077,16 @@ pub struct History {
     position: usize,
     /// The position at the last save, if the history can still reach it.
     saved: Option<usize>,
+    /// Counts the changes to the steps and the position.
+    changes: u64,
 }
 
 impl History {
     /// Adds a step after the current one. Steps that could be redone are
     /// dropped (rule 9), and the oldest goes when the history is full.
-    pub fn push(&mut self, step: Step) {
+    pub fn push(&mut self, mut step: Step) {
+        step.note_audio();
+        self.changes += 1;
         // The saved state is lost if it was among the steps that could be
         // redone: they are dropped now.
         if self.saved.is_some_and(|saved| saved > self.position) {
@@ -1006,11 +1116,13 @@ impl History {
     /// Moves back over the step undo took back.
     pub fn undone(&mut self) {
         self.position = self.position.saturating_sub(1);
+        self.changes += 1;
     }
 
     /// Moves forward over the step redo replayed.
     pub fn redone(&mut self) {
         self.position = (self.position + 1).min(self.steps.len());
+        self.changes += 1;
     }
 
     /// Forgets everything. The saved state is forgotten too: with no steps
@@ -1018,6 +1130,12 @@ impl History {
     pub fn clear(&mut self) {
         self.steps.clear();
         self.position = 0;
+        self.saved = None;
+    }
+
+    /// Notes that the patch is not the saved one, wherever the history goes:
+    /// audio that was dropped for memory could not come back.
+    pub fn forget_saved(&mut self) {
         self.saved = None;
     }
 

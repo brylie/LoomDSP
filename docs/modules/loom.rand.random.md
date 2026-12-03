@@ -40,10 +40,10 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 ## Panel
 
-12 by 7 grid units.
+12 by 5 grid units.
 
-- Segmented control: **Mode** (`mode`)
-- Segmented control: **Shape** (`shape`)
+- Select: **Mode** (`mode`)
+- Select: **Shape** (`shape`)
 - Range: **Low** (`low`) to **High** (`high`)
 - Knob: **Step** (`step`)
 - Knob: **Glide** (`glide`)

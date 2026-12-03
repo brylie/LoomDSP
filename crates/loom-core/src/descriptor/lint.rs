@@ -1,15 +1,17 @@
-//! Checks that every port, parameter, and display value has a label and a description.
+//! Checks that every port, parameter, display value, and data slot has a label
+//! and a description.
 
 use super::ModuleDescriptor;
 
-/// A port, parameter, or display value with an empty label or description.
+/// A port, parameter, display value, or data slot with an empty label or description.
 ///
 /// Every built-in module is checked at compile time with
 /// [`assert_documented`]. The `loom-test` harness fails on one, and the
 /// registry loads the module but keeps a note ([`Registry::notes`](crate::Registry::notes)).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Undocumented {
-    /// Whether it is an input, an output, a parameter, or a display value.
+    /// Whether it is an input, an output, a parameter, a display value, or a
+    /// data slot.
     pub kind: SpecKind,
     /// Its stable name.
     pub name: &'static str,
@@ -17,7 +19,8 @@ pub struct Undocumented {
     pub missing: MissingText,
 }
 
-/// Whether a spec is an input, an output, a parameter, or a display value.
+/// Whether a spec is an input, an output, a parameter, a display value, or a
+/// data slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SpecKind {
     /// An input port.
@@ -28,21 +31,24 @@ pub enum SpecKind {
     Parameter,
     /// A display value, for a light.
     Display,
+    /// A data slot.
+    Data,
 }
 
 impl SpecKind {
-    /// "input", "output", "parameter", or "display value".
+    /// "input", "output", "parameter", "display value", or "data slot".
     pub const fn as_str(self) -> &'static str {
         match self {
             SpecKind::Input => "input",
             SpecKind::Output => "output",
             SpecKind::Parameter => "parameter",
             SpecKind::Display => "display value",
+            SpecKind::Data => "data slot",
         }
     }
 }
 
-/// Which text of a port, parameter, or display value is empty.
+/// Which text of a port, parameter, display value, or data slot is empty.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingText {
     /// The `label` field.
@@ -73,16 +79,16 @@ impl std::fmt::Display for Undocumented {
     }
 }
 
-/// One text field of a port, parameter, or display value, for the checks.
+/// One text field of a port, parameter, display value, or data slot, for the checks.
 struct Text {
     undocumented: Undocumented,
     value: &'static str,
 }
 
 impl ModuleDescriptor {
-    /// The first port, parameter, or display value with an empty (or blank)
+    /// The first port, parameter, display value, or data slot with an empty (or blank)
     /// label or description, in the order inputs, outputs, parameters,
-    /// display values.
+    /// display values, data slots.
     pub const fn first_undocumented(&self) -> Option<Undocumented> {
         let mut index = 0;
         while let Some(text) = self.text(index) {
@@ -94,9 +100,9 @@ impl ModuleDescriptor {
         None
     }
 
-    /// Every port, parameter, and display value with an empty (or blank)
+    /// Every port, parameter, display value, and data slot with an empty (or blank)
     /// label or description, in the order inputs, outputs, parameters,
-    /// display values.
+    /// display values, data slots.
     pub fn undocumented(&self) -> Vec<Undocumented> {
         (0..)
             .map_while(|index| self.text(index))
@@ -106,8 +112,8 @@ impl ModuleDescriptor {
     }
 
     /// Text field number `index`, counting the label and then the
-    /// description of each input, output, parameter, and display value. One list for both
-    /// checks above, so they cannot disagree.
+    /// description of each input, output, parameter, display value, and data
+    /// slot. One list for both checks above, so they cannot disagree.
     const fn text(&self, index: usize) -> Option<Text> {
         let (port, field) = (index / 2, index % 2);
         let (kind, name, label, description) = if port < self.inputs.len() {
@@ -122,6 +128,12 @@ impl ModuleDescriptor {
         } else if port < self.inputs.len() + self.outputs.len() + self.params.len() + self.displays.len() {
             let spec = &self.displays[port - self.inputs.len() - self.outputs.len() - self.params.len()];
             (SpecKind::Display, spec.name, spec.label, spec.description)
+        } else if port
+            < self.inputs.len() + self.outputs.len() + self.params.len() + self.displays.len() + self.data.len()
+        {
+            let before = self.inputs.len() + self.outputs.len() + self.params.len() + self.displays.len();
+            let spec = &self.data[port - before];
+            (SpecKind::Data, spec.name, spec.label, spec.description)
         } else {
             return None;
         };
@@ -141,7 +153,7 @@ pub(super) const fn is_blank(text: &str) -> bool {
     text.trim_ascii().is_empty()
 }
 
-/// Panics if any port, parameter, or display value of `modules` has an
+/// Panics if any port, parameter, display value, or data slot of `modules` has an
 /// empty label or description. Call it in a `const` item, so a missing text is a compile
 /// error:
 ///

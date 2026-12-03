@@ -346,6 +346,7 @@ fn paths_keep_their_ids_across_flattens() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     let second = patch.flatten(&registry, &mut ids).unwrap();
     assert_eq!(id(&ids, &[7, 3]), sine);
@@ -372,6 +373,7 @@ fn paths_keep_their_ids_across_flattens() {
         position: None,
         size: None,
         ranges: Default::default(),
+        data: Default::default(),
     });
     patch.flatten(&registry, &mut ids).unwrap();
     assert!(id(&ids, &[7, 13]) > saw);

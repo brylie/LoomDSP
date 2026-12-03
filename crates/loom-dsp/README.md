@@ -1,6 +1,6 @@
 # loom-dsp
 
-Pure DSP algorithms from [LoomDSP](https://github.com/brylie/LoomDSP): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a delay line, an all-pass, and a limiter. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+Pure DSP algorithms from [LoomDSP](https://github.com/brylie/LoomDSP): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a delay line, an all-pass, a limiter, and a sample rate converter. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
 
 `voice::Allocator` gives notes to up to 16 voices. It uses caller-defined
 identities, so MIDI, chord sources, and signal-driven sources share the same

@@ -51,6 +51,17 @@ A held gate counts once, when it starts. That is why a gate works as a trigger: 
 
 There is a minimum gap. Two triggers need at least one low sample between them. Two high samples in a row are one rising edge.
 
+## When a pulse must be longer
+
+A trigger says when something starts, and nothing about how long it lasts. An envelope with a sustain needs to know that, or the note ends as soon as it begins. Gate Shaper gives a trigger a length: each rising edge starts a gate as long as you set, in seconds or in notes, counted in whole samples. It can also start the gate later, and it fires a trigger when the gate ends, so one event can follow another.
+
+Inside a patch that is the only reason to make a pulse longer, because every module looks at every sample. Outside it there is another. At 48 kHz one sample lasts about 21 µs. A hardware module that reads its trigger input once per millisecond can miss it.
+
+Two things to know when you stretch a pulse:
+
+- **The wrong turn above comes back.** If the next trigger arrives while the gate is still high, the two join, and the receiver sees one. Keep the length shorter than the gap between triggers.
+- **A pulse exactly as long as the gap never goes low.** One gate ends on the sample the next one starts, so there is no low sample between them and no second rising edge (rule 3).
+
 ## The first sample
 
 When a module starts, there is no sample before it. LoomDSP counts the one before the first as **low**. An input that is high from the very first sample fires once, on sample 0. *Why:* the transport's bar trigger fires on the first sample of bar 1. If the first sample did not count, a patch that starts at the beginning of a bar would miss bar 1. After `Module::reset` the input counts as low again.

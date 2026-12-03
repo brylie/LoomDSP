@@ -723,7 +723,12 @@ fn the_focused_tile_paints_in_full_at_every_zoom() {
 /// Reduced motion, The age label).
 #[test]
 fn a_snapshot_is_labelled_with_its_age_while_motion_is_reduced() {
-    let scene = scene(vec![widget(WidgetViewKind::Scope, "scope")]);
+    let scene = scene(vec![widget(
+        WidgetViewKind::Scope {
+            signal: loom_style::SignalRole::Audio,
+        },
+        "scope",
+    )]);
     let none = BTreeSet::new();
     let full = CanvasModel::new(&scene, &none);
     let texts = painted(&full, &still(&full, Still::default())).texts().join("|");

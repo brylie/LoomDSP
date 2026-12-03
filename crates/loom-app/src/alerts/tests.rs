@@ -234,3 +234,48 @@ fn messages_are_labelled_in_words() {
     assert_eq!(labelled(Severity::Warning, "refused"), "Warning: refused");
     assert_eq!(labelled(Severity::Alarm, "lost"), "Error: lost");
 }
+
+/// Info that is announced has a number of its own each time, so a screen reader
+/// hears the same words twice. Any other message ends it.
+#[test]
+fn announced_info_is_spoken_each_time() {
+    let mut alerts = Alerts::default();
+    alerts.say("saved");
+    assert_eq!(alerts.spoken(), None, "ordinary info is not");
+    alerts.announce("Loading audio");
+    let first = alerts.spoken().unwrap();
+    alerts.announce("Loading audio");
+    assert_ne!(alerts.spoken().unwrap(), first);
+    assert_eq!(alerts.severity(), Severity::Normal);
+    alerts.say("saved");
+    assert_eq!(alerts.spoken(), None);
+}
+
+/// Progress follows what the line says and its result takes its place. What was
+/// said before stays, and so does its severity.
+#[test]
+fn a_result_takes_the_place_of_progress() {
+    let mut alerts = Alerts::default();
+    alerts.say("opened Song.ron");
+    alerts.announce_after("Loading audio");
+    assert_eq!(alerts.status(), "opened Song.ron. Loading audio");
+    alerts.replace_end("Loading audio", "Audio loaded");
+    assert_eq!(alerts.status(), "opened Song.ron. Audio loaded");
+    assert!(alerts.spoken().is_some());
+    alerts.replace_end("Loading audio", "Audio loaded");
+    assert_eq!(alerts.status(), "opened Song.ron. Audio loaded");
+
+    alerts.warn("one thing was lost.");
+    alerts.announce_after("Loading audio");
+    assert_eq!(alerts.severity(), Severity::Warning);
+    alerts.replace_end("Loading audio", "");
+    assert_eq!(alerts.status(), "one thing was lost.");
+    alerts.warn_after("another too");
+    assert_eq!(alerts.status(), "one thing was lost. another too");
+
+    // A problem that stays on screen keeps its own words.
+    alerts.error(Cause::File, "disk full");
+    alerts.warn_after("more");
+    assert_eq!(alerts.status(), "more");
+    assert_eq!(alerts.kept()[0].text, "disk full");
+}

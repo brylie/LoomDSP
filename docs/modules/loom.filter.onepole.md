@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `loom modules --markdown`. Edit the descriptor, not this part. -->
 
-A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: +0.1 doubles the cutoff.
+A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs smooth control signals. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The signal to filter. |
-| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: +0.1 doubles it. |
+| **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
 
 ## Outputs
 
@@ -34,7 +34,7 @@ A gentle 6 dB per octave filter with low-pass and high-pass outputs; low cutoffs
 
 ## Panel
 
-11 by 9 grid units.
+11 by 10 grid units.
 
 - Response curve face, with handles on **Cutoff** (`cutoff`)
 - Knob: **Cutoff** (`cutoff`)
