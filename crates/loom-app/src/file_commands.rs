@@ -519,6 +519,7 @@ impl App {
         self.control_pending = control::end_samples(std::mem::take(&mut self.control_pending));
         self.settle_session(first_midi, true, recording_stopped, fresh, repaired);
         self.run_files.copy_if_example(&mut self.session.document);
+        self.run_files.another_patch();
         // The file that could not be read or written no longer matters.
         self.alerts.clear(alerts::Cause::File);
         // A kept problem with the devices stays only if it is still true.

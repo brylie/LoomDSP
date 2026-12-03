@@ -147,9 +147,122 @@ fn audio_is_written_once() {
     keep(&mut app);
     assert_eq!(recovery::Stamp::of(&file), Some(first));
     assert_eq!(listing(&dir.join("patch.audio")).len(), 1);
+    // A save leaves it, so the next edit need not write it again.
     assert!(app.write_to(tmp.join("Song.ron")));
     keep(&mut app);
+    assert_eq!(listing(&dir), ["lock", "patch.audio"]);
+    app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    keep(&mut app);
+    assert_eq!(recovery::Stamp::of(&file), Some(first));
+    assert!(dir.join("patch.ron").is_file());
+    // Another patch has no use for it.
+    assert!(app.replace_with_empty_patch());
+    keep(&mut app);
     assert_eq!(listing(&dir), ["lock"]);
+}
+
+/// The audio of an earlier patch goes also when the next one is edited before
+/// a copy was due.
+#[test]
+fn the_next_patch_takes_the_audio_s_place() {
+    let tmp = TempDir::new("recover-next");
+    let mut app = boot(&tmp, None, Choice::NotNow);
+    add_audio(&mut app, &tmp);
+    let dir = keep(&mut app);
+    assert!(app.replace_with_empty_patch());
+    app.session.controller.add_module("loom.filter.svf").unwrap();
+    app.commit();
+    keep(&mut app);
+    assert_eq!(listing(&dir), ["info.ron", "lock", "patch.ron"]);
+}
+
+/// A crashed session whose copy of `path` has no audio of its own, since
+/// something is in the way. `edit` is its last change.
+fn crash_without_audio(tmp: &Path, path: &Path, edit: impl FnOnce(&mut App)) -> PathBuf {
+    let mut app = boot(tmp, Some(path.to_path_buf()), Choice::NotNow);
+    let dir = folder(&app);
+    fs::write(dir.join("patch.audio"), "in the way").unwrap();
+    edit(&mut app);
+    keep(&mut app);
+    let info = fs::read_to_string(dir.join("info.ron")).unwrap();
+    assert!(info.contains("complete: false"), "{info}");
+    dir
+}
+
+/// A copy that could not take the song's audio along names the song's own
+/// file. A restore says that it is missing, and the next Save deletes nothing.
+#[test]
+fn a_copy_without_audio_never_costs_the_song_its_own() {
+    let tmp = TempDir::new("recover-incomplete");
+    let path = song(&tmp);
+    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let samples = fs::read(&file).unwrap();
+    let crashed = crash_without_audio(&tmp, &path, |app| {
+        app.session.controller.add_module("loom.filter.svf").unwrap();
+        app.commit();
+    });
+    let copy = fs::read_to_string(crashed.join("patch.ron")).unwrap();
+    assert!(copy.contains("Song.audio/a-6-audio.1.wav"), "{copy}");
+
+    let mut app = boot(&tmp, None, Choice::Restore);
+    assert_eq!(frames(&app), None);
+    let missing = "Missing audio for \"Test Data\": Song.audio/a-6-audio.1.wav";
+    assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
+    assert!(app.save());
+    assert_eq!(fs::read(&file).unwrap(), samples);
+    app.run_files.finish();
+    // The name is still the song's, so it plays again.
+    let app = boot(&tmp, Some(path), Choice::NotNow);
+    assert_eq!(frames(&app), Some(4800));
+}
+
+/// The same for audio that was never in the song. What the song had stays too.
+#[test]
+fn a_copy_without_new_audio_never_costs_the_song_its_own() {
+    let tmp = TempDir::new("recover-incomplete-new");
+    let path = song(&tmp);
+    let file = tmp.join("Song.audio/a-6-audio.1.wav");
+    let samples = fs::read(&file).unwrap();
+    let other = tmp.join("kick.wav");
+    crash_without_audio(&tmp, &path, |app| {
+        app.audio_chosen(ModuleId(6), 0, other);
+        let _ = app.send(Message::Tick);
+    });
+    let mut app = boot(&tmp, None, Choice::Restore);
+    let missing = "Missing audio for \"Test Data\": patch.audio/a-6-audio.0.wav";
+    assert!(app.alerts.status().contains(missing), "{}", app.alerts.status());
+    assert!(app.save());
+    assert_eq!(fs::read(&file).unwrap(), samples);
+}
+
+/// A copy that has all of its audio may clean up the song's folder, as the
+/// session that crashed could. One whose audio is gone since may not.
+#[test]
+fn a_whole_copy_may_clean_up() {
+    for lost in [false, true] {
+        let tmp = TempDir::new("recover-complete");
+        let path = song(&tmp);
+        let mut app = boot(&tmp, Some(path.clone()), Choice::NotNow);
+        app.session
+            .controller
+            .add_module_with_id(ModuleId(7), "test.data")
+            .unwrap();
+        app.commit();
+        app.audio_chosen(ModuleId(7), 0, kick(&tmp));
+        let _ = app.send(Message::Tick);
+        delete_module(&mut app);
+        let crashed = keep(&mut app);
+        drop(app);
+        if lost {
+            fs::write(crashed.join("patch.audio/a-7-audio.1.wav"), "RIFF").unwrap();
+        }
+        let mut app = boot(&tmp, None, Choice::Restore);
+        assert!(app.save());
+        let names = listing(&tmp.join("Song.audio"));
+        assert_eq!(names.contains(&"a-6-audio.1.wav".to_string()), lost, "{names:?}");
+        app.run_files.finish();
+    }
 }
 
 /// A file this version cannot read is carried as it is: from the crashed
@@ -206,6 +319,18 @@ fn a_file_a_save_left_behind_keeps_its_folder() {
     );
     keep(&mut app);
     app.run_files.finish();
+    assert!(file.is_file());
+    // The next start says what Discard costs.
+    let args = Args {
+        recovery_dir: Some(tmp.join("recovery")),
+        ..tests::app_args()
+    };
+    let mut prompt = Answer::new(Choice::NotNow);
+    let app = App::boot(args, &mut prompt);
+    let (_, text) = &prompt.asked[0];
+    let warning = "It has audio that could not be saved anywhere else. Discard deletes that audio.";
+    assert!(text.ends_with(warning), "{text}");
+    drop(app);
     assert!(file.is_file());
 }
 

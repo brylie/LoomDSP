@@ -12,6 +12,7 @@
 
 use crate::files;
 use crate::undo::History;
+use loom_host_desktop::audio_file;
 use loom_host_desktop::audio_folder::{self, AudioStore, LeftBehind, Purpose, Saved};
 use loom_patch::Patch;
 use serde::{Deserialize, Serialize};
@@ -91,6 +92,12 @@ pub struct Info {
     pub file_size: Option<u64>,
     /// When the copy was written.
     pub written: String,
+    /// Whether the copy has all of the patch's audio.
+    #[serde(default)]
+    pub complete: bool,
+    /// Whether a Save could not bring along audio that is in this folder.
+    #[serde(default)]
+    pub only_copy: bool,
 }
 
 impl Info {
@@ -103,6 +110,8 @@ impl Info {
             file_modified: stamp.and_then(|s| timestamp(s.modified)),
             file_size: stamp.map(|s| s.size),
             written: timestamp(written).unwrap_or_default(),
+            complete: false,
+            only_copy: false,
         }
     }
 
@@ -227,6 +236,9 @@ impl Orphan {
             FileState::Missing(_) => text.push_str(&format!("\n\n\"{name}\" no longer exists.")),
             FileState::NeverSaved | FileState::Unchanged(_) => {}
         }
+        if self.info.as_ref().is_some_and(|info| info.only_copy) {
+            text.push_str("\n\nIt has audio that could not be saved anywhere else. Discard deletes that audio.");
+        }
         (title, text)
     }
 
@@ -242,6 +254,32 @@ impl Orphan {
         // Windows cannot delete a file that is still open.
         self.lock = None;
         remove_session_dir(&self.dir)
+    }
+
+    /// Whether the copy has all of its audio, all of it readable.
+    pub fn is_complete(&self) -> bool {
+        self.info.as_ref().is_some_and(|info| info.complete)
+            && self.load().is_ok_and(|mut patch| {
+                let base = audio_folder::folder_of(&self.patch_path());
+                let mut complete = true;
+                patch.each_data(|_, _, entry| {
+                    if let Some((file, _)) = entry.file() {
+                        complete &= audio_file::has_audio(&base, &file);
+                    }
+                });
+                complete
+            })
+    }
+
+    /// Notes in the folder whether it has the only copy of some audio, so that
+    /// a later start can say so.
+    fn note_only_copy(&mut self, only_copy: bool) {
+        let info = self.info.get_or_insert_with(|| Info::new(None, None, self.written));
+        if info.only_copy != only_copy {
+            info.only_copy = only_copy;
+            // Without it, only the warning is missing.
+            let _ = write_info(&self.dir, info);
+        }
     }
 
     /// Whether `patch` names a file in this folder.
@@ -408,10 +446,21 @@ fn new_session_dir(root: &Path) -> io::Result<PathBuf> {
 /// the two never leaves an `info.ron` that names another patch's file. The
 /// audio goes last, so a patch never names audio that is gone.
 fn remove_copy(dir: &Path) -> io::Result<()> {
-    for name in [INFO, PATCH] {
-        remove_if_there(&dir.join(name))?;
-    }
+    remove_texts(dir)?;
     audio_folder::delete_all(&dir.join(PATCH))
+}
+
+/// Deletes `info.ron`, then `patch.ron`, and leaves the audio.
+fn remove_texts(dir: &Path) -> io::Result<()> {
+    [INFO, PATCH]
+        .iter()
+        .try_for_each(|name| remove_if_there(&dir.join(name)))
+}
+
+/// Writes `info.ron`.
+fn write_info(dir: &Path, info: &Info) -> Result<(), String> {
+    let text = ron::ser::to_string_pretty(info, ron::ser::PrettyConfig::new()).map_err(|e| e.to_string())?;
+    write_atomic(&dir.join(INFO), &text).map_err(|e| e.to_string())
 }
 
 /// Deletes one file. A file that is not there is no error.
@@ -446,7 +495,10 @@ fn remove_session_dir(dir: &Path) -> io::Result<()> {
 #[derive(Debug)]
 pub enum Job {
     Write(Box<Patch>, Info),
+    /// Deletes the copy, and leaves its audio for the next one.
     Delete,
+    /// Deletes the copy and its audio: another patch is open.
+    Clear,
 }
 
 /// Does a job in a session folder, and returns what the player should know
@@ -471,7 +523,7 @@ fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>,
                 .ok()
                 .and_then(|text| ron::from_str::<Info>(&text).ok());
             if old.is_none_or(|old| old.file != info.file) {
-                remove_copy(dir).map_err(|e| e.to_string())?;
+                remove_texts(dir).map_err(|e| e.to_string())?;
             }
             let target = dir.join(PATCH);
             let saved = store
@@ -479,11 +531,16 @@ fn perform(store: &mut AudioStore, dir: &Path, job: &Job) -> Result<Vec<String>,
                     crate::patch_file::save_recovery(patch, &target)
                 })
                 .map_err(|e| e.to_string())?;
-            let text = ron::ser::to_string_pretty(info, ron::ser::PrettyConfig::new()).map_err(|e| e.to_string())?;
-            write_atomic(&dir.join(INFO), &text).map_err(|e| e.to_string())?;
+            let complete = saved.unwritten.is_empty() && saved.left_behind.is_empty();
+            let info = Info {
+                complete,
+                ..info.clone()
+            };
+            write_info(dir, &info)?;
             Ok(missing_audio(&saved))
         }
-        Job::Delete => remove_copy(dir).map(|()| Vec::new()).map_err(|e| e.to_string()),
+        Job::Delete => remove_texts(dir).map(|()| Vec::new()).map_err(|e| e.to_string()),
+        Job::Clear => remove_copy(dir).map(|()| Vec::new()).map_err(|e| e.to_string()),
     }
 }
 
@@ -747,8 +804,13 @@ pub struct Session {
     /// The orphan a restore came from. Deleted once this session's own
     /// copy is on disk and the patch no longer needs a file in it.
     restored_from: Option<Orphan>,
-    /// Whether this session has written or saved what it restored.
+    /// Whether this session has written, with all of its audio, or saved what
+    /// it restored.
     copied: bool,
+    /// The last job sent before the restore. It says nothing about what was restored.
+    adopted_after: u64,
+    /// Whether the audio of an earlier patch is to be deleted.
+    clear: bool,
     /// Whether the open patch or its undo history names a file in the
     /// restored folder.
     orphan_in_use: bool,
@@ -770,6 +832,8 @@ impl Session {
             failing: false,
             restored_from: None,
             copied: false,
+            adopted_after: 0,
+            clear: false,
             orphan_in_use: false,
             keep_orphan: false,
             said: Vec::new(),
@@ -787,6 +851,7 @@ impl Session {
     pub fn adopt(&mut self, orphan: Orphan) {
         self.restored_from = Some(orphan);
         self.copied = false;
+        self.adopted_after = self.writer.next;
         self.keep_orphan = false;
         self.schedule.write_now();
     }
@@ -806,12 +871,23 @@ impl Session {
             .restored_from
             .as_ref()
             .is_some_and(|orphan| orphan.has_one_of(left.iter().map(|left| &left.path)));
+        if let Some(orphan) = &mut self.restored_from {
+            orphan.note_only_copy(self.keep_orphan);
+        }
+    }
+
+    /// Notes that another patch was opened: the audio of the earlier one's
+    /// copy goes.
+    pub fn another_patch(&mut self) {
+        self.clear = true;
     }
 
     /// Reads the writer's reports, then sends a job if one is due. `target`
-    /// is the patch to keep, or `None` when nothing needs keeping. Returns
+    /// is the patch to keep, or `None` when nothing needs keeping. `info` gets the
+    /// copy that is about to be written: it returns the facts for it, and names the files
+    /// that hold its audio, for audio the copy has no room for. Returns
     /// what the player should be told, oldest first.
-    pub fn tick(&mut self, now: Instant, target: Option<Patch>, info: impl FnOnce() -> Info) -> Vec<Report> {
+    pub fn tick(&mut self, now: Instant, target: Option<Patch>, info: impl FnOnce(&mut Patch) -> Info) -> Vec<Report> {
         let mut reports = Vec::new();
         for (id, result) in self.writer.take_done() {
             self.schedule.done(id, result.is_ok(), now);
@@ -823,8 +899,8 @@ impl Session {
                     }
                     let new = lines.iter().filter(|line| !self.said.contains(line));
                     reports.extend(new.cloned().map(Report::Note));
+                    self.copied |= lines.is_empty() && id > self.adopted_after;
                     self.said = lines;
-                    self.copied = true;
                 }
                 Err(e) => {
                     if !self.failing {
@@ -844,11 +920,21 @@ impl Session {
         {
             reports.push(Report::Note(format!("Could not delete the old recovery copy: {e}")));
         }
-        if let Some(action) = self.schedule.tick(now, target.clone()) {
-            let job = match action {
-                Action::Write(patch) => Job::Write(patch, info()),
-                Action::Delete => Job::Delete,
-            };
+        let job = match self.schedule.tick(now, target.clone()) {
+            Some(Action::Write(mut patch)) => {
+                let info = info(&mut patch);
+                // Its clean-up deletes the audio of an earlier patch too.
+                self.clear = false;
+                Some(Job::Write(patch, info))
+            }
+            action if self.clear && target.is_none() => {
+                self.clear = false;
+                action.or(Some(Action::Delete)).map(|_| Job::Clear)
+            }
+            Some(Action::Delete) => Some(Job::Delete),
+            None => None,
+        };
+        if let Some(job) = job {
             let id = self.writer.send(job);
             self.schedule.sent(id, target);
         }
@@ -858,7 +944,7 @@ impl Session {
     /// True when the copy matches the last target and nothing is under way,
     /// so ticks can stop until the patch changes ([`Schedule::settled`]).
     pub fn settled(&self) -> bool {
-        self.schedule.settled()
+        self.schedule.settled() && !self.clear
     }
 
     /// Clean exit: the writer finishes its job in progress and deletes the

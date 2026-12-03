@@ -1209,7 +1209,11 @@ impl App {
         let current = self.current_patch();
         let session = &mut self.session;
         let history = &mut session.edits.history;
-        for report in self.run_files.autosave(&mut session.document, now, current, history) {
+        let store = &session.audio.store;
+        let reports = self
+            .run_files
+            .autosave(&mut session.document, now, current, history, store);
+        for report in reports {
             self.autosave_report(report);
         }
     }

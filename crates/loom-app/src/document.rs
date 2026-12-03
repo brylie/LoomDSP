@@ -7,7 +7,7 @@
 //! and the status bar stay with the app.
 
 use crate::{files, recovery, undo};
-use loom_host_desktop::audio_folder::LeftBehind;
+use loom_host_desktop::audio_folder::{AudioStore, LeftBehind};
 use loom_patch::{Metadata, Patch};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -71,8 +71,16 @@ impl RunFiles {
         }
     }
 
+    /// Notes that another patch was opened.
+    pub fn another_patch(&mut self) {
+        if let Some(session) = &mut self.recovery {
+            session.another_patch();
+        }
+    }
+
     /// Writes or deletes the recovery copy of `document` when one is due,
-    /// given the patch as it would be saved now. Returns what the player
+    /// given the patch as it would be saved now, and the files that `store`
+    /// knows. Returns what the player
     /// should be told.
     pub fn autosave(
         &mut self,
@@ -80,6 +88,7 @@ impl RunFiles {
         now: Instant,
         current: Patch,
         history: &mut undo::History,
+        store: &AudioStore,
     ) -> Vec<recovery::Report> {
         let Some(session) = self.recovery.as_mut() else {
             return Vec::new();
@@ -87,7 +96,10 @@ impl RunFiles {
         session.note_use(&current, history);
         let target = (document.saved_content.as_ref() != Some(&current)).then_some(current);
         let (file, stamp) = (document.file.clone(), document.stamp);
-        let reports = session.tick(now, target, || {
+        let reports = session.tick(now, target, |copy| {
+            if let Some(file) = &file {
+                store.name_audio(copy, file);
+            }
             recovery::Info::new(file.as_deref(), stamp, std::time::SystemTime::now())
         });
         document.settled = session.settled();

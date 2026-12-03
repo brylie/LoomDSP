@@ -248,6 +248,20 @@ impl AudioStore {
         Some((Arc::from(folder.parent()?), reference))
     }
 
+    /// Names, in a copy of the patch at `path`, the file beside that patch that
+    /// holds each audio. Audio in no such file keeps the name it has.
+    pub fn name_audio(&self, patch: &mut Patch, path: &Path) {
+        let parent = folder_of(path);
+        patch.each_data(|_, _, entry| {
+            if let PatchData::Buffer(buffer) = entry
+                && let Some((base, file)) = buffer.audio.as_deref().and_then(|audio| self.file_of(audio))
+                && *base == *parent
+            {
+                buffer.file = file;
+            }
+        });
+    }
+
     /// Notes that `path` holds `source`.
     fn remember(&mut self, source: &Arc<Samples>, path: PathBuf, stamp: Stamp) {
         self.files.retain(|_, (audio, _)| audio.strong_count() > 0);
@@ -363,11 +377,10 @@ impl Saving<'_> {
                     .get(&audio.source_id())
                     .map(|(_, files)| files.as_slice());
                 let file = match self.in_place(place, known.unwrap_or_default()) {
-                    Some(file) => Some(file),
-                    None => self.write_audio(place, audio.source())?,
+                    Some(file) => file,
+                    None => self.write_audio(place, audio.source(), &buffer.file)?,
                 };
-                // Audio a recovery copy had no room for keeps no name.
-                entry.set_file(file.as_deref().unwrap_or_default());
+                entry.set_file(&file);
                 Ok(())
             }
             _ => self.place_unread(place, entry),
@@ -386,17 +399,23 @@ impl Saving<'_> {
         Some(format!("{}/{}", self.own, file.path.file_name()?.to_str()?))
     }
 
-    /// Writes audio to a new file at `place`.
-    fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>) -> Result<Option<String>, PatchFileError> {
+    /// Writes audio to a new file at `place`. Audio a recovery copy has no room
+    /// for keeps `named`, the file that holds it, or else gets a name no file has: so a
+    /// restore says that it is missing.
+    fn write_audio(&mut self, place: &DataPlace, source: &Arc<Samples>, named: &str) -> Result<String, PatchFileError> {
         match self.new_file(place, |file| write_wav(file, source)) {
             Ok((reference, written)) => {
                 self.store.remember(source, written.path, written.stamp);
-                Ok(Some(reference))
+                Ok(reference)
             }
             Err(_) if self.purpose == Purpose::Recovery => {
-                let reference = format!("{}/{}", self.own, name::file_of(place, 0));
-                self.report.unwritten.push(reference);
-                Ok(None)
+                let reference = if name::check(named).is_ok() {
+                    named.to_string()
+                } else {
+                    format!("{}/{}", self.own, name::file_of(place, 0))
+                };
+                self.report.unwritten.push(reference.clone());
+                Ok(reference)
             }
             Err(reason) => Err(PatchFileError::Audio {
                 folder: self.own.clone(),

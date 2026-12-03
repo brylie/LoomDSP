@@ -36,7 +36,7 @@ pub(crate) fn crashed_session(root: &Path, copy: &Patch, info: Option<&Info>) ->
     let t = Instant::now();
     let info = info.cloned();
     session.schedule.write_now();
-    session.tick(t, Some(copy.clone()), || {
+    session.tick(t, Some(copy.clone()), |_| {
         info.clone().unwrap_or_else(|| Info::new(None, None, SystemTime::now()))
     });
     let dir = session.dir.clone();
@@ -248,7 +248,7 @@ fn a_running_session_is_left_alone() {
     let root = TempDir::new("running");
     let Startup { mut session, .. } = start(&root.0).unwrap();
     session.schedule.write_now();
-    session.tick(Instant::now(), Some(patch("live")), || {
+    session.tick(Instant::now(), Some(patch("live")), |_| {
         Info::new(None, None, SystemTime::now())
     });
     let dir = session.dir.clone();
@@ -528,7 +528,7 @@ fn failures_are_reported_once() {
             }
         }),
     );
-    let info = || Info::new(None, None, SystemTime::UNIX_EPOCH);
+    let info = |_: &mut Patch| Info::new(None, None, SystemTime::UNIX_EPOCH);
     let target = Some(patch("a"));
     let t0 = Instant::now();
     let first = t0 + QUIET;
@@ -591,7 +591,7 @@ fn exit_does_not_wait_for_a_stuck_write() {
         }),
     );
     session.schedule.write_now();
-    session.tick(Instant::now(), Some(patch("a")), || {
+    session.tick(Instant::now(), Some(patch("a")), |_| {
         Info::new(None, None, SystemTime::UNIX_EPOCH)
     });
     waiting.recv_timeout(Duration::from_secs(30)).unwrap();
@@ -634,4 +634,40 @@ fn local_time_reads_like_a_date() {
     let (day, rest) = shown.split_once(' ').unwrap();
     assert!(day.parse::<u8>().is_ok(), "{shown}");
     assert!(rest.contains(", ") && rest.contains(':'), "{shown}");
+}
+
+/// A restored folder stays until this session has a copy of all of it. A write
+/// that lacked audio is no such copy, and neither is a job from before the restore.
+#[test]
+fn a_restored_folder_stays_until_a_whole_copy() {
+    let root = TempDir::new("whole");
+    let crashed = crashed_session(&root.0, &patch("work"), None);
+    let mut jobs = 0;
+    let started = start_with(
+        &root.0,
+        Box::new(move |_, _| {
+            jobs += 1;
+            let lacking = jobs == 2;
+            Ok(lacking.then(|| "no room".to_string()).into_iter().collect())
+        }),
+    );
+    let Startup { mut session, orphan } = started.unwrap();
+    let info = |_: &mut Patch| Info::new(None, None, SystemTime::UNIX_EPOCH);
+    let now = Instant::now();
+    // Sent, and not reported, before the restore.
+    session.schedule.write_now();
+    session.tick(now, Some(patch("before")), info);
+    wait_for_write(&session);
+    session.adopt(orphan.unwrap());
+    session.tick(now, Some(patch("work")), info);
+    assert!(crashed.exists(), "written before the restore");
+    wait_for_write(&session);
+    session.tick(now, Some(patch("work")), info);
+    assert!(crashed.exists(), "written without its audio");
+    session.schedule.write_now();
+    session.tick(now, Some(patch("more work")), info);
+    wait_for_write(&session);
+    session.tick(now, Some(patch("more work")), info);
+    assert!(!crashed.exists(), "this session has a whole copy");
+    assert!(session.finish_within(Duration::from_secs(30)));
 }

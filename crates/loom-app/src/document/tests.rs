@@ -93,7 +93,8 @@ fn autosave_off_is_never_due() {
             &mut document,
             Instant::now(),
             Patch::new("Patch"),
-            &mut crate::undo::History::default()
+            &mut crate::undo::History::default(),
+            &AudioStore::default(),
         )
         .is_empty()
     );
