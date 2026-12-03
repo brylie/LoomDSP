@@ -109,3 +109,4 @@ Some older ADRs use `Refines` where a sentence stopped holding, such as ADR-0041
 | [0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) | Tile geometry is fixed by the dark style | Accepted |
 | [0060](0060-loaded-audio-keeps-its-original.md) | Loaded audio keeps its original, and reserves only what it holds | Accepted |
 | [0061](0061-our-own-audio-codecs.md) | Our own audio codecs, in `loom-codecs` | Accepted |
+| [0062](0062-a-port-can-show-the-type-it-carries.md) | A port can show the type of the signal it carries | Accepted |
