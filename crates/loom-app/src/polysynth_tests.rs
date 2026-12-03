@@ -395,7 +395,7 @@ fn the_polysynth_has_a_front_panel_of_six_knobs() {
 /// the others, as one undo step, and the file keeps it.
 #[test]
 fn expose_puts_a_seventh_knob_on_the_designed_panel() {
-    let folder = crate::recovery::tests::TempDir::new("seventh-knob");
+    let folder = loom_test::TempDir::new("seventh-knob");
     let path = folder.0.join("seven.ron");
     let mut ui = panel();
     let design = |ui: &Ui| {
