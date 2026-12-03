@@ -323,6 +323,11 @@ impl App {
             },
             _ => None,
         };
+        let adds = file.as_ref().map_or(0, loom_patch::Patch::data_len);
+        if let Some(why) = self.data_refusal(adds) {
+            self.alerts.warn(format!("Cannot swap {name}: {why}"));
+            return;
+        }
         // A fade in progress is finished on the live session first, so a
         // refused swap leaves nothing half done (sub-patches.md, How a swap
         // crossfades, point 5).

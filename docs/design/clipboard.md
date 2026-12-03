@@ -121,7 +121,7 @@ The clipboard holds no audio, and duplicate copies none. A module with [audio](m
 
 - The copied text ends in a RON comment that says audio was left out, so a paste can say it too.
 - **A paste never takes the name of an audio file.** Text that holds one, such as a whole patch file, loses it. *Why:* the file is beside another patch, or belongs to another module.
-- Other data goes with the module.
+- Other data goes with the module. A paste or a duplicate that would take the patch past the limit of [4 MB](module-data.md#in-the-patch-file) for such data is refused, with a message, and changes nothing.
 
 ### When a paste cannot be done
 

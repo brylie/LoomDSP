@@ -851,6 +851,20 @@ impl Group {
         Ok(())
     }
 
+    /// The bytes of module data that the group adds to a patch file.
+    pub fn data_len(&self) -> usize {
+        let members = self.members.iter().map(|member| match member {
+            Member::Module(module) => module.raw_data_len(),
+            Member::Slot(slot) => {
+                loom_patch::data_len(std::slice::from_ref(&slot.tile)) + loom_patch::data_len(slot.part.as_slice())
+            }
+            Member::Instance(_) => 0,
+        });
+        let definitions = self.definitions.values();
+        let definitions = definitions.map(|definition| loom_patch::data_len(&definition.modules));
+        members.chain(definitions).sum()
+    }
+
     /// Adds the group at `level` with new ids, its top-left corner at
     /// `origin`, and makes the controller's cables follow (a sync). Returns
     /// the new ids. The caller commits. On an error, everything added is

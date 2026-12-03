@@ -744,6 +744,10 @@ impl App {
             self.alerts.warn(format!("Cannot insert {shown}: {error}"));
             return;
         }
+        if let Some(why) = self.data_refusal(file.data_len()) {
+            self.alerts.warn(format!("Cannot insert {shown}: {why}"));
+            return;
+        }
         self.session.step_name = Some(format!("insert {name}"));
         self.edit(|app| {
             let mut candidate = app.session.hierarchy.clone();

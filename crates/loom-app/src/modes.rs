@@ -145,6 +145,15 @@ impl App {
         else {
             return;
         };
+        let nested = file
+            .1
+            .values()
+            .map(|definition| loom_patch::data_len(&definition.modules));
+        let adds = loom_patch::data_len(&file.0.modules) + nested.sum::<usize>();
+        if let Some(why) = self.data_refusal(adds) {
+            self.alerts.warn(format!("Cannot add member: {why}"));
+            return;
+        }
         let level = self.session.hierarchy.path_of(ModuleId(tile));
         self.close_slider_gesture();
         self.session.step_name = Some("add member".to_string());

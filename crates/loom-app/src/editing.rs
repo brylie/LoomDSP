@@ -1014,12 +1014,24 @@ impl App {
         self.add_group(&group, (at.0 + offset, at.1 + offset), "duplicate", "Duplicated");
     }
 
+    /// Why the patch has no room for `adds` more bytes of module data, if it has
+    /// none: what is past the limit would be lost when the patch is opened again
+    /// (module-data.md, In the patch file).
+    pub(crate) fn data_refusal(&self, adds: usize) -> Option<&'static str> {
+        (adds > 0 && self.current_patch().data_len() + adds > loom_patch::MAX_ALL_RAW_DATA)
+            .then_some("the patch would hold more than 4 MB of data that this version does not know")
+    }
+
     /// Adds a group as one step and selects it, or changes nothing and says
     /// why. A sub-patch tile in it gets a definition of its own. Patch-wide
     /// modules the text held are left out, and the status bar says so
     /// (sub-patches.md, rule 8).
     pub(crate) fn add_group(&mut self, group: &clipboard::Group, origin: (f32, f32), verb: &str, done: &str) {
         if let Err(why) = group.check(&self.session.controller) {
+            self.alerts.warn(format!("Cannot {verb}: {why}"));
+            return;
+        }
+        if let Some(why) = self.data_refusal(group.data_len()) {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }
