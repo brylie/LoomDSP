@@ -371,6 +371,7 @@ Patch(
   | `output: "out"` | An output's probe, by port name: a meter or a scope |
 
   A nested instance is named the same way: the value is one of its own exposed names, of the same kind. Only a parameter can have a `range`, a spread, a role, an instance value, an assignment, or a MIDI mapping. A display adds nothing to the flat graph.
+- A `panel` is the designed panel of the definition, or, in the patch's own list of fields, of the front panel ([panels](panels.md#saved-format)). It is omitted when the panel is derived. Collapse makes a sub-patch with no designed panel. Where an outer sub-patch takes an inner one's place, as when a mode is set, the outer one keeps the panel, and a member that copies it gets a copy.
 - A linked definition's `library` is its path relative to the library folder, with `/` between the parts. The definition itself is the stored copy.
 
 A sub-patch with a mode (settled 2026-11-09) carries it in its definition. Every field is omitted at its default:

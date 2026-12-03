@@ -195,6 +195,7 @@ impl Hierarchy {
         self.forget_fade_inputs(&pulled);
         self.pulled.clear();
         self.note_flat(&flat);
+        self.settle_panels(controller.graph());
         self.synced_revision = SyncMark(Some(controller.revision()));
         Ok(renamed)
     }

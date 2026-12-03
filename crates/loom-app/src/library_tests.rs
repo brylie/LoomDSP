@@ -1209,3 +1209,26 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
     assert_eq!(saved.subpatches.len(), 1);
     assert_eq!(saved.subpatches.values().next().unwrap().roles, ["loom.role.filter@1"]);
 }
+
+/// A library file whose panel needs repair is inserted with the panel put
+/// right, and the note names the sub-patch.
+#[test]
+fn inserting_a_file_with_a_bad_panel_says_what_was_put_right() {
+    let dir = TempDir::new("library-panel");
+    let mut voice = Patch::from_ron(VOICE_FILE).unwrap();
+    voice.panel = Some(loom_patch::DesignedPanel {
+        size: (300, 4),
+        ..loom_patch::DesignedPanel::default()
+    });
+    write(&dir.0, "Voices/Voice.ron", &voice.to_ron().unwrap());
+    let mut ui = Ui::with_app(app_with(HOST, &dir.0));
+    let tile = insert(&mut ui, "Voice", false);
+    let status = ui.app().alerts.status().to_string();
+    assert!(
+        status.contains("Voice: its panel was put right: \"gain\" was added; its size changed."),
+        "{status}"
+    );
+    let path = ui.app().session.hierarchy.path_of(ModuleId(tile));
+    let panel = ui.app().session.hierarchy.panel_at(&path).expect("a designed panel");
+    assert_eq!(panel.widgets[0].bind, "gain");
+}

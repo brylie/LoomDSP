@@ -160,6 +160,7 @@ impl SubPatch {
                 .cloned()
                 .collect(),
             exposed: file.exposed.clone(),
+            panel: file.panel.clone(),
             library: library.map(str::to_string),
             roles: file.roles.clone(),
             ..SubPatch::new("")
@@ -389,6 +390,7 @@ impl Patch {
         patch.modulation = definition.modulation.clone();
         patch.midi = definition.midi.clone();
         patch.exposed = definition.exposed.clone();
+        patch.panel = definition.panel.clone();
         patch.roles = definition.roles.clone();
         for key in reachable_keys(definition, table) {
             if let Some(nested) = table.get(&key) {
@@ -483,6 +485,9 @@ fn refresh_table(
         refresh_table(&mut file, library, registry, stack, notes, &mut Vec::new());
         stack.pop();
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
+        // The stored copy was settled when the patch loaded, so the file's is
+        // too before the two are compared.
+        fresh.settle_panel(&mut file.subpatches, registry);
         let old = &patch.subpatches[&key];
         if fingerprint(old, &patch.subpatches) == fingerprint(&fresh, &file.subpatches) {
             continue;

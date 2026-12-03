@@ -261,6 +261,7 @@ impl Hierarchy {
         };
         let Some(param) = item.as_param() else {
             let label = self.display_label(graph, level, member, item)?;
+            self.check_room(graph, level, member, item)?;
             return Ok(self.expose_on(&key, member, item, &label, None, Stored::default()));
         };
         // A slot's part is exposed through the slot, by the role's name;
@@ -356,7 +357,23 @@ impl Hierarchy {
                 }
             }
         };
-        Ok(self.expose_on(&key, member, &ItemRef::param(param), &label, None, stored))
+        let item = ItemRef::param(param);
+        self.check_room(graph, level, member, &item)?;
+        Ok(self.expose_on(&key, member, &item, &label, None, stored))
+    }
+
+    /// Refuses one more item on a designed panel that is full. An item that
+    /// is exposed already takes no more room.
+    fn check_room(&self, graph: &Graph, level: &ModulePath, member: u32, item: &ItemRef) -> Result<(), String> {
+        let exposed = self
+            .surface_items(level)
+            .iter()
+            .any(|e| e.module == member && e.item == *item);
+        if exposed || self.panel_has_room(graph, level, member, item) {
+            Ok(())
+        } else {
+            Err(PANEL_FULL.to_string())
+        }
     }
 
     /// The label of a display of the member `member` of `level`, or why it
@@ -404,6 +421,55 @@ impl Hierarchy {
         }
     }
 
+    /// Renames the item called `from` on the surface of `level` to `to`, and
+    /// everything that names it follows: its spread, its widget, and, one
+    /// level out, the surface that exposes it again with its stored value.
+    /// Assignments and MIDI mappings follow by themselves, since the file
+    /// writes them by the name the surface has. The Member control is not
+    /// renamed. `to` must be free.
+    pub(super) fn rename_item(&mut self, level: &ModulePath, from: &str, to: &str) {
+        let Some(key) = self.instances.get(level).map(|i| i.key.clone()) else {
+            return;
+        };
+        let Some(definition) = self.definitions.get_mut(&key) else {
+            return;
+        };
+        let renamed = definition
+            .exposed
+            .iter_mut()
+            .filter(|e| e.name == from && !Self::is_member_entry(e));
+        for exposed in renamed {
+            exposed.name = to.to_string();
+        }
+        if let Some(amount) = definition.modes.spread.remove(from) {
+            definition.modes.spread.insert(to.to_string(), amount);
+        }
+        if let Some(panel) = &mut definition.panel {
+            panel.rename(from, to);
+        }
+        let Some(parent) = level.parent() else { return };
+        let member = level.last();
+        let follow = |exposed: &mut Vec<Exposed>| {
+            for exposed in exposed.iter_mut().filter(|e| e.module == member && e.item.name == from) {
+                exposed.item.name = to.to_string();
+            }
+        };
+        if parent.is_root() {
+            follow(&mut self.top_exposed);
+            return;
+        }
+        let Some(key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
+            return;
+        };
+        let Some(outer) = self.definitions.get_mut(&key) else {
+            return;
+        };
+        follow(&mut outer.exposed);
+        if let Some(stored) = outer.defaults.remove(&(member, from.to_string())) {
+            outer.defaults.insert((member, to.to_string()), stored);
+        }
+    }
+
     /// Takes `item` of the member `member` off the surface of the
     /// definition at `level`, and off every surface above that re-exposed
     /// it. Exposures below, inside a nested member, stay. Returns whether
@@ -440,6 +506,11 @@ impl Hierarchy {
             return;
         }
         definition.exposed.retain(|e| !goes(e));
+        if let Some(panel) = &mut definition.panel {
+            for item in &gone {
+                panel.drop_item(&item.name);
+            }
+        }
         // A spread names an exposed item, and a file with one that is gone
         // does not load.
         definition

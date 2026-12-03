@@ -4,6 +4,7 @@
 //! them so the app and the command line can tell the user. Callers match on
 //! the variant, never on the text, so the wording can change freely.
 
+use crate::PanelRepair;
 use loom_core::ParamRange;
 use std::fmt;
 
@@ -17,6 +18,9 @@ pub enum LoadLevel {
     /// says `note:`.
     Note,
 }
+
+/// How many of a panel's repairs a note lists before it counts the rest.
+const LISTED_REPAIRS: usize = 3;
 
 /// Why a saved control range was not kept (control-ranges.md, rule 7).
 #[derive(Debug, Clone, PartialEq)]
@@ -150,6 +154,15 @@ pub enum LoadWarning {
         /// `None` when it had no cables, so no port was made.
         ports: Option<&'static str>,
     },
+    /// A saved panel did not match what its surface exposes, so it was put
+    /// right (`docs/design/panels.md`, Saved format). The file keeps its own
+    /// until the patch is saved.
+    PanelRepaired {
+        /// The sub-patch's name, or `None` for the front panel.
+        name: Option<String>,
+        /// What was put right.
+        repairs: Vec<PanelRepair>,
+    },
 }
 
 impl LoadWarning {
@@ -262,6 +275,23 @@ impl fmt::Display for LoadWarning {
                 module,
                 ports: None,
             } => write!(f, "{name}: its {module} was left out."),
+            Self::PanelRepaired { name, repairs } => {
+                let listed = repairs
+                    .iter()
+                    .take(LISTED_REPAIRS)
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                let more = match repairs.len().saturating_sub(LISTED_REPAIRS) {
+                    0 => String::new(),
+                    more => format!("; and {more} more"),
+                };
+                match name {
+                    Some(name) => write!(f, "{name}: its panel was put right: {listed}{more}.")?,
+                    None => write!(f, "The front panel was put right: {listed}{more}.")?,
+                }
+                Ok(())
+            }
         }
     }
 }

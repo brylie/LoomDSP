@@ -105,19 +105,19 @@ fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
         let spec = if integer { spec.integer() } else { spec };
         spec.choices(choices)
     };
-    assert_eq!(derived_kind(&spec(0.0, 1.0, true, &[])), WidgetKind::Toggle);
-    assert_eq!(derived_kind(&spec(0.0, 7.0, true, &[])), WidgetKind::Knob);
-    assert_eq!(derived_kind(&spec(0.0, 1.0, false, &[])), WidgetKind::Knob);
+    assert_eq!(WidgetKind::derived(&spec(0.0, 1.0, true, &[])), WidgetKind::Toggle);
+    assert_eq!(WidgetKind::derived(&spec(0.0, 7.0, true, &[])), WidgetKind::Knob);
+    assert_eq!(WidgetKind::derived(&spec(0.0, 1.0, false, &[])), WidgetKind::Knob);
     assert_eq!(
-        derived_kind(&spec(0.0, 2.0, true, &["a", "b", "c"])),
+        WidgetKind::derived(&spec(0.0, 2.0, true, &["a", "b", "c"])),
         WidgetKind::Segmented { width: 9 }
     );
     assert_eq!(
-        derived_kind(&spec(0.0, 4.0, true, &["a", "b", "c", "d", "e"])),
+        WidgetKind::derived(&spec(0.0, 4.0, true, &["a", "b", "c", "d", "e"])),
         WidgetKind::Radio
     );
     assert_eq!(
-        derived_kind(&spec(0.0, 5.0, true, &["a", "b", "c", "d", "e", "f"])),
+        WidgetKind::derived(&spec(0.0, 5.0, true, &["a", "b", "c", "d", "e", "f"])),
         WidgetKind::Select
     );
 }

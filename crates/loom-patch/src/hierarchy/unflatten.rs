@@ -229,6 +229,7 @@ impl Hierarchy {
                     .filter(|e| !Self::is_member_entry(e))
                     .cloned()
                     .collect(),
+                panel: definition.panel.clone(),
                 library: definition.library.clone(),
                 roles: definition.roles.clone(),
                 ..SubPatch::new("")
@@ -280,6 +281,12 @@ impl Hierarchy {
             })
             .cloned()
             .collect();
+        // The front panel goes with it: no widget for an entry just left out.
+        patch.panel = self.top_panel.clone();
+        if let Some(panel) = &mut patch.panel {
+            let exposed = &patch.exposed;
+            panel.widgets.retain(|w| exposed.iter().any(|e| e.name == w.bind));
+        }
         patch.canonicalise();
         patch
     }

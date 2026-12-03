@@ -221,63 +221,15 @@ pub fn part_tile(hierarchy: &Hierarchy, tile: u32) -> u32 {
     hierarchy.part_of_slot(ModuleId(tile)).map_or(tile, |part| part.0)
 }
 
-/// The widget a surface control takes: the one the inner tile shows for
-/// that parameter, when a control there binds it alone (panels.md, The
-/// same widget on both sides). A parameter with no such control, because it
-/// is shown only in the inspector or bound through a widget with two
-/// values, takes the widget its kind of value gets (panels.md, Default
-/// panels, Which widget). An exposure of a nested sub-patch's surface item
-/// takes that surface's widget. A member that cannot be found gets a knob;
-/// its control then moves nothing.
+/// The widget an item has on the surface of `instance` while the surface
+/// lays itself out ([`Hierarchy::item_facts`]): the one the inner tile shows
+/// for it (panels.md, The same widget on both sides). A member that cannot
+/// be found gets a knob; its control then moves nothing.
 pub fn surface_kind(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId, item: ItemIndex) -> WidgetKind {
     let Some(exposed) = hierarchy.exposed_item(instance, item) else {
         return WidgetKind::Knob;
     };
-    let member = hierarchy.path_of(instance).child(exposed.module);
-    let Some(member_id) = hierarchy.ids().get(&member) else {
-        return WidgetKind::Knob;
-    };
-    if hierarchy.definition_of(member_id).is_some() {
-        return match hierarchy.exposed_index(member_id, &exposed.item.name) {
-            Some(inner) => surface_kind(graph, hierarchy, member_id, inner),
-            None => WidgetKind::Knob,
-        };
-    }
-    let (Some(node), Some(param)) = (graph.node(member_id), exposed.param()) else {
-        return WidgetKind::Knob;
-    };
-    let d = node.descriptor;
-    if let Some(w) = d
-        .panel
-        .widgets
-        .iter()
-        .find(|w| w.is_control() && w.binds(param) && w.params().count() == 1)
-    {
-        return w.kind;
-    }
-    node.parameter_index(param)
-        .and_then(|index| d.params.get(index))
-        .map_or(WidgetKind::Knob, derived_kind)
-}
-
-/// The widget a kind of value gets when nothing else says (panels.md,
-/// Default panels, Which widget): a toggle for a whole number from 0 to 1
-/// with no choice names, a segmented control for 2 to 4 names, radio
-/// buttons for 5, a select list for more, and a knob for anything else.
-fn derived_kind(spec: &ParamSpec) -> WidgetKind {
-    if !spec.options.integer {
-        return WidgetKind::Knob;
-    }
-    let choices = spec.options.choices.len();
-    match choices {
-        0 if spec.min == 0.0 && spec.max == 1.0 => WidgetKind::Toggle,
-        0 => WidgetKind::Knob,
-        2..=4 => WidgetKind::Segmented {
-            width: (choices * 3) as u8,
-        },
-        5 => WidgetKind::Radio,
-        _ => WidgetKind::Select,
-    }
+    hierarchy.item_facts(graph, &hierarchy.path_of(instance), exposed).own
 }
 
 impl App {

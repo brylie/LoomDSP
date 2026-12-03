@@ -4,7 +4,7 @@
 use crate::{App, Message, browser};
 use loom_canvas::{BrowserPlacement, GRID, PortRef, TILE_WIDTH};
 use loom_core::{ModuleId, OutputRef};
-use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, ModulePath, OUTPUT_KIND, Tile};
+use loom_patch::{Direction, End, Hierarchy, INPUT_KIND, ItemRef, LoadWarning, ModulePath, OUTPUT_KIND, Tile};
 use loom_ui_core::{Point, Rect, Size};
 use std::collections::BTreeSet;
 
@@ -701,14 +701,23 @@ impl App {
     /// `shown` is the name a refusal uses.
     fn insert_patch(
         &mut self,
-        file: loom_patch::Patch,
+        mut file: loom_patch::Patch,
         library: Option<String>,
         shown: &str,
-        mut notes: Vec<loom_patch::LoadWarning>,
+        mut notes: Vec<LoadWarning>,
         placement: BrowserPlacement,
     ) {
         let level = self.session.level.clone();
         let name = file.metadata.name.clone();
+        // The file's own panel becomes the sub-patch's, so the note names it.
+        let settled = file.settle_panels(self.session.controller.registry());
+        notes.extend(settled.into_iter().map(|note| match note {
+            LoadWarning::PanelRepaired { name: None, repairs } => LoadWarning::PanelRepaired {
+                name: Some(name.clone()),
+                repairs,
+            },
+            note => note,
+        }));
         // The open patch may be a library file itself: a link to it, or a
         // file whose links reach it, would make it contain itself
         // (sub-patches.md, Patch file).

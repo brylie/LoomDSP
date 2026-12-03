@@ -14,7 +14,7 @@ pub use face::{
 };
 pub use format::number_text;
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
-pub use panel::{ButtonMode, Panel, Widget, WidgetKind};
+pub use panel::{ButtonMode, MAX_SELECT_VALUES, Panel, Widget, WidgetKind};
 pub use param::{CountChoices, NotANumber, ParamMapping, ParamOptions, ParamRange, ParamSpec, ShownWhen};
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 

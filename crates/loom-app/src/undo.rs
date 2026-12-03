@@ -1025,6 +1025,12 @@ impl History {
         self.saved = Some(self.position);
     }
 
+    /// Notes that the patch as it is now is not what is on disk, whatever is
+    /// undone.
+    pub fn mark_changed(&mut self) {
+        self.saved = None;
+    }
+
     /// True when the patch is the one last saved: nothing was done since, or
     /// everything done since was undone.
     pub fn is_saved(&self) -> bool {

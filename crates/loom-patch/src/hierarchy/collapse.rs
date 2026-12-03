@@ -60,6 +60,7 @@ impl Hierarchy {
                     ..Metadata::default()
                 },
                 exposed: Vec::new(),
+                panel: None,
                 defaults: BTreeMap::new(),
                 library: None,
                 roles: Vec::new(),

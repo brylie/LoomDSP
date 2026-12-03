@@ -36,6 +36,7 @@ impl Hierarchy {
     fn read_patch(patch: &Patch, graph: &Graph, ids: FlatIds, registry: &Registry) -> Result<Self, PatchError> {
         let mut hierarchy = Self::with_ids(ids);
         hierarchy.top_exposed = patch.exposed.clone();
+        hierarchy.top_panel = patch.panel.clone();
         hierarchy.read_level(
             &patch.modules,
             &patch.cables,
@@ -93,6 +94,7 @@ impl Hierarchy {
                     Definition {
                         metadata: definition.metadata.clone(),
                         exposed: definition.exposed.clone(),
+                        panel: definition.panel.clone(),
                         defaults: defaults_of(definition, registry),
                         library: definition.library.clone(),
                         roles: definition.roles.clone(),
@@ -157,6 +159,7 @@ impl Hierarchy {
                         Definition {
                             metadata: definition.metadata.clone(),
                             exposed: definition.exposed.clone(),
+                            panel: definition.panel.clone(),
                             defaults: BTreeMap::new(),
                             library: definition.library.clone(),
                             roles: definition.roles.clone(),

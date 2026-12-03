@@ -204,6 +204,7 @@ impl App {
             first_midi,
             recording_stopped,
             fresh,
+            repaired,
         } = session::PatchSession::start(
             loaded,
             session::SessionOutput::Boot(output),
@@ -274,7 +275,7 @@ impl App {
             waiting: None,
             recovery_offer: None,
         };
-        app.settle_session(first_midi, connect_midi, recording_stopped, fresh);
+        app.settle_session(first_midi, connect_midi, recording_stopped, fresh, repaired);
         (app, buffer_note)
     }
 
@@ -287,6 +288,7 @@ impl App {
         connect_midi: bool,
         recording_stopped: Option<String>,
         fresh: bool,
+        repaired: bool,
     ) {
         if let Some(stopped) = recording_stopped {
             self.alerts.error(alerts::Cause::Other, stopped);
@@ -307,8 +309,13 @@ impl App {
             self.session.document.start_new(&author, licence.as_deref());
         }
         self.session.patch_info = crate::patch_info::State::new(self.session.document.info());
-        // A patch just loaded is the one on disk.
+        // A patch just loaded is the one on disk, unless a saved panel was
+        // put right: the file gets that only when the player saves
+        // (panels.md, Saved format).
         self.session.edits.history.mark_saved();
+        if repaired {
+            self.session.edits.history.mark_changed();
+        }
         let patch = self.current_patch();
         self.session.document.mark_loaded(patch);
         if self.alerts.status().is_empty() {

@@ -15,7 +15,7 @@
 
 use crate::level::LevelRef;
 use crate::modes::Mode;
-use crate::{Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, canonicalise_lists};
+use crate::{DesignedPanel, Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, canonicalise_lists};
 use loom_core::Registry;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -86,6 +86,11 @@ pub struct SubPatch {
     /// when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposed: Vec<Exposed>,
+    /// The panel the player designed for its surface (`docs/design/panels.md`, The
+    /// panel editor). Omitted for a surface that
+    /// lays itself out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<DesignedPanel>,
     /// For a linked instance (`docs/design/sub-patches.md`, Linked library
     /// items): the library file this definition follows, as a path
     /// relative to the library folder with `/` between its parts. The
@@ -124,6 +129,7 @@ impl SubPatch {
             modulation: Vec::new(),
             midi: Vec::new(),
             exposed: Vec::new(),
+            panel: None,
             library: None,
             roles: Vec::new(),
         }

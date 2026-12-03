@@ -27,9 +27,9 @@ use crate::flatten::{FlatIds, ModulePath, port_name};
 use crate::library::{LeftOut, reachable_keys, rekey};
 use crate::modes::{MEMBER_PARAM, Mode, ModeSettings};
 use crate::{
-    Exposed, INPUT_KIND, ItemKind, ItemRef, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable, PatchError,
-    PatchMidiMapping, PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND, SUBPATCH_KIND, Slot,
-    SubPatch, unique_name,
+    DesignedPanel, Exposed, INPUT_KIND, ItemKind, ItemRef, Layout, Metadata, OUTPUT_KIND, Patch, PatchCable,
+    PatchError, PatchMidiMapping, PatchModulation, PatchModule, PatchPolarity, ResolvedModule, SLOT_KIND,
+    SUBPATCH_KIND, Slot, SubPatch, unique_name,
 };
 use behind::{InputStep, Step};
 use loom_core::{AssignmentId, Controller, Graph, InputRef, ModuleId, ModuleNames, OutputRef, Registry};
@@ -43,6 +43,8 @@ mod exposed;
 pub use exposed::{ItemIndex, shown_item};
 mod library;
 mod links;
+mod panels;
+pub use panels::PANEL_FULL;
 mod query;
 mod read;
 mod slots;
@@ -136,6 +138,9 @@ pub struct Definition {
     pub metadata: Metadata,
     /// The parameters it exposes, in exposure order.
     pub exposed: Vec<Exposed>,
+    /// The panel the player designed for it, or `None` for a surface that
+    /// lays itself out.
+    pub panel: Option<DesignedPanel>,
     /// The definition-side value and range of each exposed parameter, by
     /// the member's level id and the parameter (or exposed) name.
     pub defaults: BTreeMap<(u32, String), Stored>,
@@ -303,6 +308,8 @@ pub struct Hierarchy {
     /// file opened on its own keeps its surface for the next insert. Nothing
     /// shows it; entries whose module is gone are dropped when it is written.
     top_exposed: Vec<Exposed>,
+    /// The front panel: the panel of the top level.
+    top_panel: Option<DesignedPanel>,
 }
 
 impl Default for Hierarchy {
@@ -342,6 +349,7 @@ impl Hierarchy {
             added: BTreeMap::new(),
             synced_revision: SyncMark(None),
             top_exposed: Vec::new(),
+            top_panel: None,
         }
     }
 

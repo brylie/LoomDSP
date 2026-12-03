@@ -1,0 +1,303 @@
+//! Which widget an exposed item is, and which others can stand in for it
+//! (`docs/design/panels.md`, Exposed controls in a sub-patch, The same
+//! widget on both sides; `docs/design/panel-widgets.md`, The baseline set).
+//!
+//! The rule is one function, [`facts`], asked of two things that hold a
+//! sub-patch in different forms: a file, and the live patch. Each says only
+//! what lies behind an item ([`ItemKinds`]), so the two cannot come to
+//! different answers.
+
+use super::PanelKind;
+use crate::hierarchy::MEMBER_LID;
+use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
+use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
+use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, Registry, WidgetKind};
+use std::collections::BTreeMap;
+
+/// How deep a chain of exposures is followed. A patch that plays is never
+/// deeper, and a file that contains itself ends here.
+const DEEPEST: usize = 64;
+
+/// What is known about an exposed item, whatever surface it is on.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ItemFacts {
+    /// The widget it has with nothing else said: the one it has inside.
+    pub own: WidgetKind,
+    /// What kind of thing it is.
+    pub item: ItemKind,
+    /// How many choice names it has.
+    pub choices: usize,
+    /// How many values a whole number has, or 0 for any other value.
+    pub values: usize,
+    /// True for a whole number from 0 to 1.
+    pub switch: bool,
+    /// True for a display value that holds one-sample triggers.
+    pub trigger: bool,
+}
+
+impl ItemFacts {
+    /// An item with nothing readable behind it: in an empty slot, through a
+    /// slot, or of a module this build does not have.
+    fn plain(item: ItemKind) -> Self {
+        Self {
+            own: match item {
+                ItemKind::Param => WidgetKind::Knob,
+                ItemKind::Display => WidgetKind::Light,
+                ItemKind::Output => WidgetKind::Meter,
+            },
+            item,
+            choices: 0,
+            values: 0,
+            switch: false,
+            trigger: false,
+        }
+    }
+
+    /// The item `item` of a module described by `descriptor`.
+    fn of(descriptor: &ModuleDescriptor, item: &ItemRef) -> Self {
+        let mut facts = Self::plain(item.kind);
+        match item.kind {
+            ItemKind::Param => {
+                let Some(spec) = descriptor.param_index(&item.name).map(|i| &descriptor.params[i]) else {
+                    return facts;
+                };
+                facts.own = descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .find(|w| w.is_control() && w.binds(&item.name) && w.params().count() == 1)
+                    .map_or_else(|| WidgetKind::derived(spec), |w| w.kind);
+                facts.choices = spec.options.choices.len();
+                if spec.options.integer {
+                    facts.values = spec.value_count();
+                    facts.switch = spec.min == 0.0 && spec.max == 1.0;
+                }
+            }
+            ItemKind::Display | ItemKind::Output => {
+                if let Some(widget) = descriptor
+                    .panel
+                    .widgets
+                    .iter()
+                    .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
+                {
+                    facts.own = widget.kind;
+                }
+                facts.trigger = item.kind == ItemKind::Display
+                    && descriptor
+                        .displays
+                        .iter()
+                        .any(|d| d.name == item.name && d.kind == DisplayKind::Trigger);
+            }
+        }
+        facts
+    }
+
+    /// The widget a saved `kind` stands for on this item, or `None` when it
+    /// is from another group (panels.md, Arranging, Show as).
+    pub fn shown_as(&self, kind: PanelKind) -> Option<WidgetKind> {
+        let shown = match kind {
+            PanelKind::Knob => WidgetKind::Knob,
+            PanelKind::Fader => WidgetKind::Fader { vertical: true },
+            PanelKind::HorizontalFader => WidgetKind::Fader { vertical: false },
+            PanelKind::Number => WidgetKind::Number,
+            PanelKind::Toggle => WidgetKind::Toggle,
+            PanelKind::Radio => WidgetKind::Radio,
+            PanelKind::Select => WidgetKind::Select,
+            PanelKind::Segmented => match self.own {
+                WidgetKind::Segmented { .. } => self.own,
+                _ => WidgetKind::segmented(self.choices),
+            },
+            PanelKind::Button => match self.own {
+                WidgetKind::Button { .. } => self.own,
+                _ => return None,
+            },
+            PanelKind::Light => WidgetKind::Light,
+            PanelKind::Readout => match self.own {
+                WidgetKind::Readout { .. } => self.own,
+                _ => WidgetKind::Readout { width: 3 },
+            },
+            PanelKind::Meter => WidgetKind::Meter,
+            PanelKind::Scope => WidgetKind::Scope,
+            PanelKind::Unknown => return None,
+        };
+        let own = kind_of(&self.own) == kind;
+        (own || self.can_show(kind)).then_some(shown)
+    }
+
+    /// True when the item can be shown as `kind`, its own kind included.
+    fn can_show(&self, kind: PanelKind) -> bool {
+        match (self.item, &self.own) {
+            (ItemKind::Param, WidgetKind::Knob | WidgetKind::Fader { .. } | WidgetKind::Number) => matches!(
+                kind,
+                PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
+            ),
+            (
+                ItemKind::Param,
+                WidgetKind::Toggle | WidgetKind::Radio | WidgetKind::Select | WidgetKind::Segmented { .. },
+            ) => match kind {
+                PanelKind::Toggle => self.switch,
+                PanelKind::Segmented => (2..=5).contains(&self.choices),
+                PanelKind::Radio => self.choices > 0,
+                PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
+                _ => false,
+            },
+            (ItemKind::Display, _) if self.trigger => kind == PanelKind::Light,
+            (ItemKind::Display, _) => matches!(kind, PanelKind::Light | PanelKind::Readout | PanelKind::Meter),
+            (ItemKind::Output, _) => matches!(kind, PanelKind::Meter | PanelKind::Scope),
+            _ => false,
+        }
+    }
+
+    /// How large the widget is, for the kind it is shown as.
+    pub fn size(&self, shown: &WidgetKind) -> (u8, u8) {
+        shown.size(self.choices)
+    }
+}
+
+/// The saved name of a widget's kind. A kind no surface can show has none.
+pub fn kind_of(kind: &WidgetKind) -> PanelKind {
+    match kind {
+        WidgetKind::Knob => PanelKind::Knob,
+        WidgetKind::Fader { vertical: true } => PanelKind::Fader,
+        WidgetKind::Fader { vertical: false } => PanelKind::HorizontalFader,
+        WidgetKind::Number => PanelKind::Number,
+        WidgetKind::Toggle => PanelKind::Toggle,
+        WidgetKind::Radio => PanelKind::Radio,
+        WidgetKind::Select => PanelKind::Select,
+        WidgetKind::Segmented { .. } => PanelKind::Segmented,
+        WidgetKind::Button { .. } => PanelKind::Button,
+        WidgetKind::Light => PanelKind::Light,
+        WidgetKind::Readout { .. } => PanelKind::Readout,
+        WidgetKind::Meter => PanelKind::Meter,
+        WidgetKind::Scope => PanelKind::Scope,
+        _ => PanelKind::Unknown,
+    }
+}
+
+/// True for a widget that can be made larger than its own size (panels.md,
+/// Arranging).
+pub fn grows(kind: &WidgetKind) -> bool {
+    matches!(kind, WidgetKind::Meter | WidgetKind::Scope)
+}
+
+/// What lies one step behind an exposed item.
+pub(crate) enum Behind<L> {
+    /// A module.
+    Module(&'static ModuleDescriptor),
+    /// Another surface: the level it is the surface of, its own entry for
+    /// the item, and the kind its panel shows it as.
+    Surface(L, Exposed, Option<PanelKind>),
+    /// Nothing that says which widget it has.
+    Nothing,
+}
+
+/// Something that holds sub-patches and can say what lies behind an exposed
+/// item.
+pub(crate) trait ItemKinds {
+    /// How it names the inside of a sub-patch.
+    type Level;
+
+    /// What lies behind `exposed`, an item on the surface of `level`.
+    fn behind(&self, level: &Self::Level, exposed: &Exposed) -> Behind<Self::Level>;
+}
+
+/// The facts of `exposed`, an item on the surface of `level`. An item of a
+/// nested surface takes the widget it has there.
+pub(crate) fn facts<K: ItemKinds>(kinds: &K, level: &K::Level, exposed: &Exposed) -> ItemFacts {
+    facts_within(kinds, level, exposed, DEEPEST)
+}
+
+/// [`facts`] through at most `steps` more surfaces.
+fn facts_within<K: ItemKinds>(kinds: &K, level: &K::Level, exposed: &Exposed, steps: usize) -> ItemFacts {
+    match kinds.behind(level, exposed) {
+        Behind::Module(descriptor) => ItemFacts::of(descriptor, &exposed.item),
+        Behind::Surface(inner, entry, shown) if steps > 0 => {
+            let facts = facts_within(kinds, &inner, &entry, steps - 1);
+            let own = shown.and_then(|kind| facts.shown_as(kind)).unwrap_or(facts.own);
+            ItemFacts { own, ..facts }
+        }
+        Behind::Surface(..) | Behind::Nothing => ItemFacts::plain(exposed.item.kind),
+    }
+}
+
+/// The entry of the Member control, which a select definition has on its
+/// surface and no file holds (sub-patches.md, The editor for modes).
+pub(crate) fn member_entry(members: usize) -> Exposed {
+    let count = members.max(1) as f32;
+    Exposed {
+        name: MEMBER_PARAM.to_string(),
+        module: MEMBER_LID,
+        item: ItemRef::param(MEMBER_PARAM),
+        range: (count > 1.0).then_some((1.0, count)),
+    }
+}
+
+/// The items on a definition's surface, in order, as the live patch lists
+/// them: what the file exposes, after the Member control of a select.
+pub(crate) fn surface_items(definition: &SubPatch) -> Vec<Exposed> {
+    let member = (definition.mode == Mode::Select).then(|| member_entry(definition.members.len()));
+    member.into_iter().chain(definition.exposed.iter().cloned()).collect()
+}
+
+/// A patch file, as [`ItemKinds`].
+pub(crate) struct FileKinds<'a> {
+    /// The modules it can hold.
+    pub registry: &'a Registry,
+    /// Its definitions.
+    pub table: &'a BTreeMap<String, SubPatch>,
+}
+
+impl<'a> ItemKinds for FileKinds<'a> {
+    type Level = &'a [PatchModule];
+
+    /// Looks the module up in the file.
+    fn behind(&self, level: &Self::Level, exposed: &Exposed) -> Behind<Self::Level> {
+        if exposed.module == MEMBER_LID {
+            return self
+                .registry
+                .resolve(MEMBER_KIND)
+                .map_or(Behind::Nothing, Behind::Module);
+        }
+        let Some(module) = level.iter().find(|m| m.id == exposed.module) else {
+            return Behind::Nothing;
+        };
+        if let Some(definition) = module.subpatch.as_ref().and_then(|key| self.table.get(key)) {
+            let entry = surface_items(definition)
+                .into_iter()
+                .find(|e| e.outward() == exposed.item);
+            return match entry {
+                Some(entry) => {
+                    let shown = definition.panel.as_ref().and_then(|p| p.widget(&entry.name));
+                    Behind::Surface(&definition.modules, entry, shown.map(|w| w.kind))
+                }
+                None => Behind::Nothing,
+            };
+        }
+        self.registry
+            .resolve(&module.kind)
+            .map_or(Behind::Nothing, Behind::Module)
+    }
+}
+
+impl Patch {
+    /// The facts of every item on the surface of the definition called
+    /// `key`, by name and in order.
+    pub fn item_facts(&self, registry: &Registry, key: &str) -> Vec<(String, ItemFacts)> {
+        let Some(definition) = self.subpatches.get(key) else {
+            return Vec::new();
+        };
+        let kinds = FileKinds {
+            registry,
+            table: &self.subpatches,
+        };
+        named_facts(&kinds, &&definition.modules[..], &surface_items(definition))
+    }
+}
+
+/// The facts of `items`, the surface of `level`, with their names.
+pub(crate) fn named_facts<K: ItemKinds>(kinds: &K, level: &K::Level, items: &[Exposed]) -> Vec<(String, ItemFacts)> {
+    items.iter().map(|e| (e.name.clone(), facts(kinds, level, e))).collect()
+}
+
+#[cfg(test)]
+mod tests;

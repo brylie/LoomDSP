@@ -25,6 +25,19 @@ impl Patch {
     ///
     /// Returns the stored patch's validation or capacity error if it cannot play.
     pub fn prepare(
+        mut self,
+        registry: Arc<Registry>,
+        config: EngineConfig,
+        library: Option<&dyn Library>,
+    ) -> Result<PreparedPatch, PatchError> {
+        let repaired = self.settle_panels(&registry);
+        let mut prepared = self.refresh_and_install(registry, config, library)?;
+        prepared.notes.splice(0..0, repaired);
+        Ok(prepared)
+    }
+
+    /// [`Patch::prepare`] once the saved panels are settled.
+    fn refresh_and_install(
         self,
         registry: Arc<Registry>,
         config: EngineConfig,
@@ -35,6 +48,8 @@ impl Patch {
         };
         let mut refreshed = self.clone();
         let mut notes = refreshed.refresh_linked(library, &registry);
+        // A refreshed surface can change what the panels around it show.
+        notes.extend(refreshed.settle_panels(&registry));
         let mut prepared = if notes
             .iter()
             .any(|note| matches!(note, LoadWarning::LibraryRefreshed { .. }))

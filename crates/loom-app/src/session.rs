@@ -209,6 +209,8 @@ pub(crate) struct Started {
     pub(crate) recording_stopped: Option<String>,
     /// A new, empty patch, which takes the user's defaults.
     pub(crate) fresh: bool,
+    /// A saved panel was put right, so the patch is not what the file holds.
+    pub(crate) repaired: bool,
 }
 
 /// The next session's number.
@@ -241,6 +243,9 @@ impl PatchSession {
             stamp,
             notes,
         } = loaded;
+        let repaired = notes
+            .iter()
+            .any(|note| matches!(note, loom_patch::LoadWarning::PanelRepaired { .. }));
         let mut recording_stopped = None;
         let mut start_error = None;
 
@@ -349,6 +354,7 @@ impl PatchSession {
             first_midi,
             recording_stopped,
             fresh,
+            repaired,
         }
     }
 }

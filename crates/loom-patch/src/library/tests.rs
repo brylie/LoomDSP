@@ -885,3 +885,115 @@ fn refresh_drops_the_spread_of_an_enclosing_exposure_that_went() {
     assert!(nested.subpatches["stack"].spread.is_empty());
     loads(&nested);
 }
+
+/// A library file whose own panel and nested panel need repair is settled
+/// before it is compared, so the patch is updated from it once and opens
+/// with no note the second time.
+#[test]
+fn an_unsettled_library_panel_gives_no_second_note() {
+    let file = r#"Patch(
+        version: 1,
+        metadata: Metadata(name: "Outer"),
+        subpatches: {"in": SubPatch(
+            metadata: Metadata(name: "Inner"),
+            modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+            exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
+            panel: Some(Panel(widgets: [Widget(kind: Theremin, at: (-4, 900), bind: "Cutoff")])),
+        )},
+        modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+        exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
+        panel: Some(Panel(widgets: [Widget(kind: Light, bind: "Lost")])),
+    )"#;
+    let linked = patch(
+        r#"Patch(
+            version: 1,
+            subpatches: {"outer": SubPatch(metadata: Metadata(name: "Outer"), library: Some("Outer.ron"))},
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("outer")),
+                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+            ],
+        )"#,
+    );
+    let library = library(&[("Outer.ron", file)]);
+    let config = EngineConfig::default();
+    let first = linked.prepare(registry(), config, Some(&library)).unwrap();
+    let notes: Vec<String> = first.notes.iter().map(ToString::to_string).collect();
+    assert_eq!(notes, ["Updated from the library: Outer."]);
+    let panel = first.patch.subpatches["outer"].panel.as_ref().unwrap();
+    assert_eq!(panel.widgets[0].bind, "Tone");
+    let saved = patch(&first.patch.to_ron().unwrap());
+    let second = saved.prepare(registry(), config, Some(&library)).unwrap();
+    assert_eq!(second.notes, []);
+    assert_eq!(second.patch, first.patch);
+}
+
+/// A refreshed surface that lost an item settles the panel around it, and
+/// the note says so beside what was updated.
+#[test]
+fn a_refresh_settles_the_panels_around_it() {
+    let file = r#"Patch(version: 1, metadata: Metadata(name: "Inner"))"#;
+    let linked = patch(
+        r#"Patch(
+            version: 1,
+            subpatches: {
+                "in": SubPatch(
+                    metadata: Metadata(name: "Inner"),
+                    modules: [PatchModule(id: 1, kind: "loom.filter.svf@1")],
+                    exposed: [Exposed(name: "Cutoff", module: 1, param: "cutoff")],
+                    library: Some("Inner.ron"),
+                ),
+                "out": SubPatch(
+                    metadata: Metadata(name: "Outer"),
+                    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("in"))],
+                    exposed: [Exposed(name: "Tone", module: 1, param: "Cutoff")],
+                    panel: Some(Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "Tone")])),
+                ),
+            },
+            modules: [
+                PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("out")),
+                PatchModule(id: 2, kind: "loom.clock.transport@1"),
+            ],
+        )"#,
+    );
+    let library = library(&[("Inner.ron", file)]);
+    let prepared = linked
+        .prepare(registry(), EngineConfig::default(), Some(&library))
+        .unwrap();
+    assert!(
+        prepared
+            .notes
+            .iter()
+            .any(|n| matches!(n, LoadWarning::PanelRepaired { name: Some(name), .. } if name == "Outer")),
+        "{:?}",
+        prepared.notes
+    );
+    assert!(
+        prepared.patch.subpatches["out"]
+            .panel
+            .as_ref()
+            .unwrap()
+            .widgets
+            .is_empty()
+    );
+}
+
+/// A library file keeps its panel as the sub-patch's, and the other way.
+#[test]
+fn a_panel_travels_between_a_file_and_a_definition() {
+    let mut file = patch(VOICE);
+    file.panel = Some(ron::from_str(r#"Panel(size: (3, 3), widgets: [Widget(kind: Knob, bind: "gain")])"#).unwrap());
+    let (definition, _) = SubPatch::from_patch(&file, &registry(), None);
+    assert_eq!(definition.panel, file.panel);
+    assert_eq!(Patch::from_definition(&definition, &BTreeMap::new()).panel, file.panel);
+    assert_ne!(
+        fingerprint(&definition, &BTreeMap::new()),
+        fingerprint(
+            &SubPatch {
+                panel: None,
+                ..definition.clone()
+            },
+            &BTreeMap::new()
+        ),
+        "a changed panel is a changed file"
+    );
+}

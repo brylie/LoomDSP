@@ -107,16 +107,8 @@ impl Hierarchy {
         for definition in self.definitions.values_mut() {
             definition.exposed.retain(|e| e.module != MEMBER_LID);
             if definition.modes.mode == Mode::Select {
-                let count = definition.modes.members.len().max(1) as f32;
-                definition.exposed.insert(
-                    0,
-                    Exposed {
-                        name: MEMBER_PARAM.to_string(),
-                        module: MEMBER_LID,
-                        item: ItemRef::param(MEMBER_PARAM),
-                        range: (count > 1.0).then_some((1.0, count)),
-                    },
-                );
+                let entry = crate::panel::kinds::member_entry(definition.modes.members.len());
+                definition.exposed.insert(0, entry);
             }
         }
     }
@@ -322,27 +314,7 @@ impl Hierarchy {
         }
         let taken: BTreeSet<String> = definition.exposed.iter().map(|e| e.name.clone()).collect();
         let name = unique_name(MEMBER_PARAM, |n| taken.contains(n));
-        for exposed in &mut self.definitions.get_mut(&key).expect("checked above").exposed {
-            if exposed.name == MEMBER_PARAM && !Self::is_member_entry(exposed) {
-                exposed.name = name.clone();
-            }
-        }
-        let Some(parent) = path.parent() else { return };
-        let Some(parent_key) = self.instances.get(&parent).map(|i| i.key.clone()) else {
-            return;
-        };
-        let outer = self
-            .definitions
-            .get_mut(&parent_key)
-            .expect("an instance has a definition");
-        for exposed in &mut outer.exposed {
-            if exposed.module == path.last() && exposed.item.name == MEMBER_PARAM {
-                exposed.item.name = name.clone();
-            }
-        }
-        if let Some(stored) = outer.defaults.remove(&(path.last(), MEMBER_PARAM.to_string())) {
-            outer.defaults.insert((path.last(), name), stored);
-        }
+        self.rename_item(path, MEMBER_PARAM, &name);
     }
 
     /// Moves the inside of the instance at `path` into a new member
@@ -395,6 +367,9 @@ impl Hierarchy {
             Definition {
                 metadata: outer.metadata.clone(),
                 exposed: outer.exposed.clone(),
+                // The inside keeps the look the player gave it, and so does
+                // the outside.
+                panel: outer.panel.clone(),
                 defaults: outer.defaults.clone(),
                 library: None,
                 roles: Vec::new(),

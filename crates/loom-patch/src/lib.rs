@@ -45,6 +45,8 @@ pub mod resolve;
 pub use resolve::{Layout, ResolveError, ResolveOptions, ResolvedModule};
 pub mod subpatch;
 pub use subpatch::{Exposed, INPUT_KIND, ItemKind, ItemRef, OUTPUT_KIND, SUBPATCH_KIND, SubPatch};
+pub mod panel;
+pub use panel::{DesignedPanel, ItemFacts, PanelFrame, PanelItem, PanelKind, PanelLabel, PanelRepair, PanelWidget};
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
 pub mod slot;
@@ -53,8 +55,8 @@ pub mod flatten;
 pub use flatten::{Flat, FlatIds, FlatModule, ModulePath};
 pub mod hierarchy;
 pub use hierarchy::{
-    Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, ItemIndex, LevelCable, Link, Port,
-    Removed, Stored, Tile, shown_item,
+    Collapsed, Definition, Direction, Dissolved, End, Hierarchy, Inserted, Instance, ItemIndex, LevelCable, Link,
+    PANEL_FULL, Port, Removed, Stored, Tile, shown_item,
 };
 pub mod library;
 pub use library::{LeftOut, Library, LibraryError, NoLibrary, SCALE_MODULE, reachable_keys};
@@ -99,6 +101,11 @@ pub struct Patch {
     /// empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposed: Vec<Exposed>,
+    /// The panel the player designed for the patch itself, its front panel (`docs/design/panels.md`, The
+    /// panel editor). In a library item it is the
+    /// panel of the sub-patch it becomes. Omitted when there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<DesignedPanel>,
     /// The roles this patch fills when it is inserted as a sub-patch
     /// (FR-ENCAP-09), as `SubPatch::roles`. A library item carries them
     /// here. Omitted when empty.
@@ -547,6 +554,7 @@ impl Patch {
             modulation: Vec::new(),
             midi: Vec::new(),
             exposed: Vec::new(),
+            panel: None,
             roles: Vec::new(),
         }
     }

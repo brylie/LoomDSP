@@ -432,6 +432,7 @@ impl App {
             first_midi,
             recording_stopped,
             fresh,
+            repaired,
         } = PatchSession::start(
             loaded,
             crate::session::SessionOutput::Replace(output),
@@ -486,7 +487,7 @@ impl App {
         // Commands waiting to be drawn still get their answer, except a
         // `sample`, which would measure a module of the new patch.
         self.control_pending = control::end_samples(std::mem::take(&mut self.control_pending));
-        self.settle_session(first_midi, true, recording_stopped, fresh);
+        self.settle_session(first_midi, true, recording_stopped, fresh, repaired);
         self.run_files.copy_if_example(&mut self.session.document);
         // The file that could not be read or written no longer matters.
         self.alerts.clear(alerts::Cause::File);

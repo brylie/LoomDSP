@@ -120,7 +120,7 @@ A panel reads from top to bottom as **what it does, how it behaves, what you pla
 - **Expose from the inspector:** the **Expose** button on an inspector row places the widget at the first free place, in reading order.
 - At the top level, exposing adds the item to the patch's front panel. The top patch exposes items as a sub-patch does. *Why:* performance mode and later plugin export show the front panel, and it should be built the same way.
 - **Palette** (Edit mode only): **Label** (static text) and **Frame** (a group). Nothing else. *Why:* an unbound knob does nothing, and a panel must never hold broken widgets.
-- **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. If the same item has a second widget on the panel, only this widget goes. Delete removes the selected labels and frames, and unexposes the selected widgets.
+- **Unexpose** on a widget's menu removes it from the panel and removes the exposed item. Delete removes the selected labels and frames, and unexposes the selected widgets.
 
 ### Arranging
 
@@ -162,24 +162,51 @@ In Edit mode:
 
 ### Saved format
 
+**Status:** Implemented. Code: `crates/loom-patch/src/panel.rs`.
+
 A designed panel is saved with its definition (or, for the front panel, with the patch):
 
 ```ron
 panel: Some(Panel(
-    size: (8, 6),
+    size: (18, 10),
     widgets: [
         Widget(kind: Knob, at: (0, 1), bind: "cutoff"),
-        Widget(kind: Knob, at: (2, 1), bind: "resonance", caption: Some("Res"), slot: Some(3)),
-        Widget(kind: Curve, at: (0, 3), bind: "shape", size: Some((8, 3))),
+        Widget(kind: Fader, at: (3, 1), bind: "resonance", caption: Some("Res"), slot: Some(3)),
+        Widget(kind: Scope, at: (6, 1), bind: "out", size: Some((12, 6))),
     ],
-    labels: [Label(at: (4, 1), text: "Voice")],
-    frames: [Frame(at: (0, 0), size: (4, 3), title: Some("Filter"))],
+    labels: [Label(at: (0, 8), text: "Voice")],
+    frames: [Frame(at: (0, 0), size: (6, 8), title: Some("Filter"))],
 )),
 ```
 
-- `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)).
+- `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Radio, Select, Segmented, Button, Light, Readout, Meter, and Scope. What else a widget needs, such as a segmented control's width or a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel. `slot` is the controller slot, on the front panel only. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
+- A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
 - Built-in module panels in code use the same structure, with captions, labels, and frames available to them (FR-PANEL-09). Today's `Panel` and `Widget` in `loom-core` gain those fields.
-- A widget whose exposed item is gone when the patch loads is dropped, and the status bar says so. *Why:* a patch must always open.
+
+**Every exposed item has exactly one widget on a designed panel.** *Why:* Expose always shows its result, and one item has one place, one caption, and one clip light.
+
+**A panel that does not match is put right.** A patch must always open, and a panel must never hold a broken widget. The same rules run when a patch or a library file is read, and after every edit, at every level. A panel that matches is not touched.
+
+| What is wrong | What happens |
+|---|---|
+| A widget's item is not exposed | The widget is dropped |
+| A second widget of one item | It is dropped |
+| An item has no widget | It gets its own widget at the first free place |
+| A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know | The item's own kind. A trigger display keeps its light |
+| A size on a widget that cannot grow, or smaller than its own | The widget's own size |
+| A widget off the panel or on one before it in the file | It moves to the nearest free place |
+| A label or frame off the panel | It moves onto it. A frame too large is cut |
+| A frame with no size, or inside another frame | It is dropped, and its widgets stay |
+| A controller slot that is not 1 to 16, or that another widget has | It is cleared |
+| A panel larger than 64 by 64, or smaller than what is on it | The nearest size that holds everything |
+
+- **First free place:** by rows and then columns, in the panel's width (at least 12 units), outside every frame and clear of every label. *Why outside frames:* a new widget belongs to no group until the player puts it in one.
+- **64 by 64** is the largest panel an edit makes. Expose on a panel with no free place is refused with "The panel is full". *Why:* the limit keeps a tile readable. When a patch loads and an item has no free place, the panel grows taller instead, so no item is lost.
+- An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
+- **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." The patch counts as changed, and the file is written only when the player saves.
+- A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update.
 
 ### Acceptance criteria: panel editor
 
