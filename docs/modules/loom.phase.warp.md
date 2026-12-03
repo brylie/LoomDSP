@@ -54,7 +54,7 @@ On an oscillator's phase, it changes the tone, because the wave is read unevenly
 
 At 0 it changes nothing. The knob's ends make the fastest part 8 times as fast.
 
-**At 0.25** and **At 0.75** say in numbers where the curve is. At 0 they show 0.25 and 0.75.
+**At 0.25** and **At 0.75** say in numbers where the curve is. With **Amount** at 0 they show 0.25 and 0.75.
 
 A [Phase Trigger](loom.phase.trigger.md) after it fires at the same moment as before it. This holds while **Amount** stands still. Moving it quickly moves the phase, and that can look like a wrap.
 
