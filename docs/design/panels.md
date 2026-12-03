@@ -199,7 +199,7 @@ panel: Some(Panel(
 | An item has no widget | It gets its own widget at the first free place |
 | A kind from another group ([panel widgets](panel-widgets.md#the-baseline-set)), or a name this build does not know | The item's own kind. A trigger display keeps its light |
 | A size on a widget that cannot grow, or smaller than its own | The widget's own size |
-| A widget off the panel or on one before it in the file | It moves to the nearest free place |
+| A widget off the panel, below row 64, or on one before it in the file | It moves to the nearest free place. With none, one below row 64 stays there |
 | A label or frame off the panel | It moves onto it. A frame too large is cut |
 | A frame with no size, or inside another frame | It is dropped, and its widgets stay |
 | A controller slot that is not 1 to 16, or that another widget has | It is cleared |
@@ -210,7 +210,7 @@ panel: Some(Panel(
 - **64 by 64.** Expose never grows a panel past 64 by 64: on one with no free place it is refused with "The panel is full". *Why:* the limit keeps a tile readable. When something else leaves an item with no free place (a file that is read, or an edit that puts an item on the surface, such as a sub-patch that becomes a select and gets **Member**), the panel grows taller instead, up to 255 rows, and the load note or the status line says so. The status line says the first three such lines and counts the rest, each once, and not for an item or a panel that is only renamed or moved. *Why:* that edit is not about the panel, so a full panel must not stop it. An item past row 255 has no widget, and the note says that there was no room for it. It stays exposed and has its inspector row.
 - An item behind a slot, or of a module this build does not have, is a knob, a light, or a meter, by what kind of thing it is.
 - **The load note** lists the first three repairs of a panel and counts the rest: "Voice: its panel was put right: "Drive" was added." Insert, Swap, and Paste say it in the status bar after what they did. The patch counts as changed, and the file is written only when the player saves.
-- A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update.
+- A library file is put right before it is compared with the stored copy. *Why:* the copy already is, and a difference nobody made must not look like an update. When the file is taken as an update, the load note says what was put right in it.
 
 ### Acceptance criteria: panel editor
 
