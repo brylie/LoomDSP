@@ -1,0 +1,24 @@
+// The gallery's patch for shape previews (docs/design/panel-widgets.md,
+// Read-only shape preview): an Envelope, an LFO, and a Dynamics, each with
+// a parameter that a Constant moves, so each draws its live shape, dashed.
+// The Constant holds still, so the picture is the same on every run. Not a
+// patch to play.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Gallery live shapes",
+        license: "CC0-1.0",
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "loom.env.envelope@1", params: {"attack": 0.1, "decay": 0.3, "sustain": 0.4, "release": 0.4}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "loom.mod.lfo@1", position: Some((330.0, 0.0))),
+        PatchModule(id: 3, kind: "loom.dyn.dynamics@1", params: {"threshold": -24.0}, position: Some((660.0, 0.0))),
+        PatchModule(id: 4, kind: "loom.math.constant@1", params: {"value": 1.0}, position: Some((0.0, 1200.0))),
+        PatchModule(id: 5, kind: "loom.clock.transport@1", position: Some((0.0, 1500.0))),
+    ],
+    modulation: [
+        PatchModulation(source: (4, "out"), target: (1, "sustain"), depth: 0.4),
+        PatchModulation(source: (4, "out"), target: (2, "shape"), depth: 0.5),
+        PatchModulation(source: (4, "out"), target: (3, "threshold"), depth: 0.25),
+    ],
+)

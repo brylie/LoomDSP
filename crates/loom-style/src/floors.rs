@@ -241,10 +241,10 @@ const VALUE_CUE: &str = "The value is a knob's arc and pointer, or a face's hand
 const FOCUS_MEET: &str = "A focused port row beside its jack; a focused tile among cables";
 /// The focus ring is a box with a gap.
 const FOCUS_CUE: &str = "The focus ring is a box with corners and a gap round what it marks, and stops 2 px short of the jack's activity ring";
-/// An assignment beside a modulation jack or cable.
-const ASSIGN_MEET: &str = "A modulation badge beside an output's jack; an assignment's line over cables";
+/// An assignment beside a modulation jack, cable, or preview line.
+const ASSIGN_MEET: &str = "A modulation badge beside an output's jack; an assignment's line over cables; a preview's live shape over its line";
 /// An assignment is a pill, an arc, a band, or a dashed line.
-const ASSIGN_CUE: &str = "An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip";
+const ASSIGN_CUE: &str = "An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip, a preview's own line solid and thicker";
 /// A warning beside jacks and cables.
 const WARNING_MEET: &str = "A warning on a tile beside its jacks and cables";
 /// A warning has its icon and word.

@@ -84,6 +84,19 @@ let c = cutoff.at_or(i, self.cutoff);      // the modulated value, or the field
 
 `Param::at_or(frame, base)` gives the modulated value at that frame, or `base` when there is no assignment. The module never handles a slice or an `Option`, so it cannot make this mistake. `Param::map_or` does the same for a value the module keeps in another form, such as a whole number or a pitch.
 
+## Two lines in one picture
+
+A knob stays where the player put it while an assignment moves the value. So the knob shows the **base value**, and a dot beside it shows the value that plays.
+
+A shape preview, such as Envelope's, has the same problem, for a whole line. It could follow the knobs, or the values that play. Each choice alone hides something:
+
+- If it follows the knobs, the picture is not what the player hears.
+- If it follows the played values, the picture moves under the player's hand, and nobody can see what the knobs set.
+
+So it draws both. The solid line is the knobs. The thin dashed line is what plays now. The first is the shape the player made, and the second is where the modulation took it.
+
+The dashed line has to undo one step first. A live value arrives as a **position**, from 0 to 1 along the knob's travel, because that is what the dot needs. A shape needs seconds, hertz, or a choice. So each position goes back through its own parameter's scale. A logarithmic knob at half its travel is not at half its range, and a choice at 0.8 is the second choice, not eight tenths of it.
+
 ## Breaking a loop: delay the assignment first
 
 An assignment is an edge in the graph, and a source can be fed by the thing it modulates. An LFO on a filter's cutoff is fine, but a filter's output on its own cutoff is a loop, and every loop needs a one-sample delay ([feedback loops](feedback-loops.md)).

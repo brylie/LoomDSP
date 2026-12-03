@@ -30,7 +30,7 @@ Each view of the app picked its own text sizes and button styles. The app set ei
 
 **Review a panel while it is silent and while it plays.** Ask a player to predict the effect of an edit, identify the part they can operate, and describe the result during playback. For an envelope, try two overlapping notes and release one early. Repeat using keyboard navigation and the accessible description. [Illustrated examples and interactive envelope study](../research/2026-11-19-release-polish.md#what-is-the-patch-doing-now)
 
-**Implementation scope.** Envelope, LFO and Ladder already have calculated, read-only previews. Direct parameter handles remain an open widget design. The current polyphony rules give displays voice 1. A future per-voice activity view needs an agreed change to those rules, including how it reports stage and level, handles coincident voices, and reads bounded telemetry without waking an idle or hidden panel. The studies illustrate those choices for review. [Shape previews](panel-widgets.md#read-only-shape-preview) · [Polyphony, rule 9](polyphony.md) · [Telemetry](telemetry.md)
+**Implementation scope.** Envelope, LFO and Dynamics have calculated, read-only previews. Direct parameter handles remain an open widget design. The current polyphony rules give displays voice 1. A future per-voice activity view needs an agreed change to those rules, including how it reports stage and level, handles coincident voices, and reads bounded telemetry without waking an idle or hidden panel. The studies illustrate those choices for review. [Shape previews](panel-widgets.md#read-only-shape-preview) · [Polyphony, rule 9](polyphony.md) · [Telemetry](telemetry.md)
 
 ### The style definition
 
@@ -371,7 +371,7 @@ Rules:
 | Phase and light off (1.07) | A Phase jack beside an unlit lamp | The lamp is a plain round ring; the Phase jack has its hand |
 | Pitch and editable value (1.29), Modulation and editable value (1.30), Audio and editable value (1.33), Gate and editable value (1.499) | A jack or a cable beside a knob; the response curve, in the Audio colour, with its orange handle | The value is a knob's arc and pointer, or a face's handle, a round mark on the curve; a signal is a jack of its own shape, a cable's strip, or a curve's line |
 | Pitch and focus (1.17), Modulation and focus (1.18), Audio and focus (1.46) | A focused port row beside its jack; a focused tile among cables | The focus ring is a box with corners and a gap round what it marks, and stops 2 px short of the jack's activity ring; a jack is its own shape, a cable a strip |
-| Modulation and assignment (1.09), Pitch and assignment (1.10) | A modulation badge beside an output's jack; an assignment's line over cables | An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip |
+| Modulation and assignment (1.09), Pitch and assignment (1.10) | A modulation badge beside an output's jack; an assignment's line over cables; a preview's live shape over its line | An assignment is the badge's pill with its count, a knob's outer arc, a face's band, or a thin dashed line; a jack is its own shape, a cable a solid strip, a preview's own line solid and thicker |
 | Phase and warning (1.14), Modulation and warning (1.47), Pitch and warning (1.49) | A warning on a tile beside its jacks and cables | The warning's icon and word |
 | Gate and selection (1.25), Audio and selection (1.41) | A selected cable inside its white edge; a selected tile's edge beside its jacks | The selection is an outline on both sides of the cable or round the tile; the cable is the strip inside it, and a jack is a shape of its own on the edge |
 | Editable value and focus (1.10) | The picked part of a range beside its other handle; a focused knob | The picked part's 1.5 px ring ([Marks on controls](#marks-on-controls)); the focus ring is a ring with a gap, the value a fill or an arc |
@@ -835,6 +835,7 @@ The contrast and colour-difference tests read the tokens the export reads, throu
 
 - every widget, and every button role in each of its states;
 - one tile for each face kind that is built, and each face's reduced-motion form;
+- the shape previews, each with its live shape;
 - one tile at each level-of-detail step;
 - the jack states: each signal type hollow and filled, with and without the activity ring, on a hovered row and on a focused row;
 - selection and focus, alone and together, on a tile, and a selected cable (a cable takes no keyboard focus in M2.5, [Selection and focus](#selection-and-focus));
