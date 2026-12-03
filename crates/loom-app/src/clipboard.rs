@@ -15,7 +15,9 @@
 //! definition's and a module's are its descriptor's.
 
 use loom_canvas::GRID;
-use loom_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor};
+use loom_core::{
+    AssignmentId, Buffer, Controller, Graph, ModuleId, ModuleNames, Polarity, Registry, RoleDescriptor, SlotData,
+};
 use loom_patch::{
     End, Hierarchy, INPUT_KIND, Layout, LoadWarning, ModulePath, OUTPUT_KIND, Patch, PatchCable, PatchError,
     PatchModulation, PatchModule, PatchPolarity, ResolveError, ResolveOptions, ResolvedModule, SUBPATCH_KIND, SubPatch,
@@ -23,6 +25,10 @@ use loom_patch::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+mod audio;
+pub use audio::{Copied, CopiedAudio};
 
 /// How far a duplicate lands from its original, right and down, in world
 /// units: 2 grid units.
@@ -171,9 +177,12 @@ pub struct Group {
     /// The patch-wide modules the text held, which a paste leaves out
     /// (sub-patches.md, rule 8), as the player knows them.
     left_out: Vec<String>,
-    /// True when a tile had audio, which the group never holds
+    /// True when a tile had audio that the group does not hold
     /// (clipboard.md, Audio).
     without_audio: bool,
+    /// What the text held that did not fit its data slot, as the player reads
+    /// it.
+    cut: Vec<String>,
 }
 
 /// What a command did, for the status bar.
@@ -371,27 +380,85 @@ impl Group {
                 })
             })
             .collect();
-        let mut without_audio = false;
-        for member in &mut members {
-            without_audio |= match member {
-                Member::Module(module) => module.drop_audio(),
-                Member::Slot(slot) => {
-                    loom_patch::drop_audio(std::slice::from_mut(&mut slot.tile))
-                        | loom_patch::drop_audio(slot.part.as_mut_slice())
-                }
-                Member::Instance(_) => false,
-            };
-        }
-        for definition in definitions.values_mut() {
-            without_audio |= loom_patch::drop_audio(&mut definition.modules);
-        }
-        Self {
+        let mut group = Self {
             members,
             definitions,
             cables,
             modulation,
             left_out: Vec::new(),
-            without_audio,
+            without_audio: false,
+            cut: Vec::new(),
+        };
+        group.without_audio = group.keep_audio(ResolvedModule::keep_loaded_audio, loom_patch::keep_loaded_audio);
+        group
+    }
+
+    /// Takes audio out of the group: out of each module with `module`, and out
+    /// of each list of modules of a patch with `list`. Returns true when there
+    /// was any to take.
+    fn keep_audio(&mut self, module: fn(&mut ResolvedModule) -> bool, list: fn(&mut [PatchModule]) -> bool) -> bool {
+        let mut dropped = false;
+        for member in &mut self.members {
+            dropped |= match member {
+                Member::Module(resolved) => module(resolved),
+                Member::Slot(slot) => list(std::slice::from_mut(&mut slot.tile)) | list(slot.part.as_mut_slice()),
+                Member::Instance(_) => false,
+            };
+        }
+        for definition in self.definitions.values_mut() {
+            dropped |= list(&mut definition.modules);
+        }
+        dropped
+    }
+
+    /// The group's audio, for a paste in this app. Audio past `most` bytes of
+    /// memory is left out, all of it, and the group says so.
+    pub fn take_audio(&mut self, most: usize) -> Option<CopiedAudio> {
+        let copied = CopiedAudio::of(&mut self.to_patch())?;
+        if copied.bytes() <= most {
+            return Some(copied);
+        }
+        self.without_audio |= self.keep_audio(ResolvedModule::drop_audio, loom_patch::drop_audio);
+        None
+    }
+
+    /// The audio that the group adds to a patch, with an entry for each place.
+    pub fn audio(&self) -> Vec<Arc<Buffer>> {
+        let mut audio = Vec::new();
+        for member in &self.members {
+            if let Member::Module(module) = member {
+                audio.extend(module.data.iter().filter_map(SlotData::buffer).cloned());
+            }
+        }
+        self.each_list(&mut |modules| audio.extend(loom_patch::audio_of(modules).cloned()));
+        audio
+    }
+
+    /// Calls `visit` with each list of modules that the group adds to a patch,
+    /// beside its own modules: each tile gets definitions of its own.
+    fn each_list(&self, visit: &mut dyn FnMut(&[PatchModule])) {
+        for member in &self.members {
+            match member {
+                Member::Module(_) => {}
+                Member::Slot(slot) => {
+                    visit(std::slice::from_ref(&slot.tile));
+                    visit(slot.part.as_slice());
+                    for definition in slot.definitions(&self.definitions).values() {
+                        visit(&definition.modules);
+                    }
+                }
+                Member::Instance(instance) => {
+                    let Some(definition) = self.definitions.get(&instance.key) else {
+                        continue;
+                    };
+                    visit(&definition.modules);
+                    for key in loom_patch::reachable_keys(definition, &self.definitions) {
+                        if let Some(nested) = self.definitions.get(&key) {
+                            visit(&nested.modules);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -399,8 +466,9 @@ impl Group {
     /// so are its patch-wide modules, which a paste leaves out with their
     /// cables (sub-patches.md, rule 8). Fails, with the text for the status
     /// bar, if the text is not a patch or refers to something that does
-    /// not exist.
-    pub fn from_text(text: &str, registry: &Registry) -> Result<Self, String> {
+    /// not exist. `copied` is the audio of the last copy: the group gets it when
+    /// this is the text of that copy.
+    pub fn from_text(text: &str, registry: &Registry, copied: Option<&CopiedAudio>) -> Result<Self, String> {
         let mut patch = match Patch::from_ron(text) {
             Ok(patch) => patch,
             Err(error @ PatchError::TooNew { .. }) => return Err(format!("Cannot paste: {error}")),
@@ -418,9 +486,14 @@ impl Group {
             .unwrap_or_default();
         // The names in the text are of files next to another patch, or of ones
         // that another module owns.
-        let had_audio = patch.drop_audio() | text.lines().any(|line| line == NO_AUDIO_COMMENT);
+        let mut without_audio = patch.drop_audio() | text.lines().any(|line| line == NO_AUDIO_COMMENT);
+        if let Some(token) = text.lines().find_map(|line| line.strip_prefix(audio::COMMENT)) {
+            without_audio |= !copied.is_some_and(|copied| copied.put_into(&mut patch, token));
+        }
+        let cut = patch.fit_data(registry);
         let mut group = Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
-        group.without_audio = had_audio;
+        group.without_audio = without_audio;
+        group.cut = cut.iter().filter_map(LoadWarning::cut_text).collect();
         Ok(group)
     }
 
@@ -536,6 +609,7 @@ impl Group {
             modulation: Vec::new(),
             left_out,
             without_audio: false,
+            cut: Vec::new(),
         };
         let touches_dropped = |a: u32, b: u32| dropped_ids.contains(&a) || dropped_ids.contains(&b);
         let output = |(id, name): &(u32, String)| -> Result<Source, String> {
@@ -586,11 +660,10 @@ impl Group {
         })
     }
 
-    /// Writes the group as patch text: a whole patch with a version and an
-    /// empty name, holding the tiles, their definitions, the inside cables,
-    /// and the inside assignments. Outside cables and assignments are left
-    /// out.
-    pub fn to_text(&self) -> String {
+    /// The group as a patch: with a version and an empty name, holding the
+    /// tiles, their definitions, the inside cables, and the inside assignments.
+    /// Outside cables and assignments are left out.
+    fn to_patch(&self) -> Patch {
         let mut patch = Patch::new("");
         patch.subpatches = self.definitions.clone();
         for member in &self.members {
@@ -640,7 +713,13 @@ impl Group {
             }
         }
         patch.canonicalise();
-        let mut text = patch.to_ron().expect("a group always serialises");
+        patch
+    }
+
+    /// Writes the group as patch text, with the token of the `audio` that goes
+    /// with it.
+    pub fn to_text(&self, audio: Option<&CopiedAudio>) -> String {
+        let mut text = self.to_patch().to_ron().expect("a group always serialises");
         let ports: BTreeMap<_, _> = self
             .members
             .iter()
@@ -666,6 +745,9 @@ impl Group {
         if self.without_audio {
             text.push_str(NO_AUDIO_COMMENT);
             text.push('\n');
+        }
+        if let Some(audio) = audio {
+            text.push_str(&audio.line());
         }
         text
     }
@@ -779,10 +861,19 @@ impl Group {
         }
     }
 
+    /// What the status bar says beside what was done: what was left out, and
+    /// what was cut to fit.
+    pub fn notes(&self) -> Vec<String> {
+        self.left_out_note()
+            .into_iter()
+            .chain(self.cut.iter().cloned())
+            .collect()
+    }
+
     /// The patch-wide modules a paste of this group leaves out, for the
     /// status bar: `The Transport was left out: it lives at the top level.`
     /// Empty when the text had none.
-    pub fn left_out_note(&self) -> Option<String> {
+    fn left_out_note(&self) -> Option<String> {
         if self.left_out.is_empty() {
             return None;
         }
@@ -855,14 +946,11 @@ impl Group {
     pub fn data_len(&self) -> usize {
         let members = self.members.iter().map(|member| match member {
             Member::Module(module) => module.raw_data_len(),
-            Member::Slot(slot) => {
-                loom_patch::data_len(std::slice::from_ref(&slot.tile)) + loom_patch::data_len(slot.part.as_slice())
-            }
-            Member::Instance(_) => 0,
+            Member::Slot(_) | Member::Instance(_) => 0,
         });
-        let definitions = self.definitions.values();
-        let definitions = definitions.map(|definition| loom_patch::data_len(&definition.modules));
-        members.chain(definitions).sum()
+        let mut len = members.sum();
+        self.each_list(&mut |modules| len += loom_patch::data_len(modules));
+        len
     }
 
     /// Adds the group at `level` with new ids, its top-left corner at

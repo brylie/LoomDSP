@@ -88,6 +88,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         session,
         // `document/tests.rs` and `autosave_tests.rs` cover what it does.
         run_files: _,
+        // The clipboard's, so a copy pastes into the next patch.
+        copied: _,
         right_tab,
         // The window may still focus a field the new patch's views keep, so
         // it stays until the window says otherwise; the app asks it again.

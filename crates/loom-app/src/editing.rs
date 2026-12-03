@@ -939,10 +939,11 @@ impl App {
     /// says what it copied once the clipboard took the text
     /// (`clipboard_write.rs`).
     pub(crate) fn copy(&mut self) -> Option<String> {
-        let group = self.selected_group("copy", false)?;
-        let said = group.done("Copied");
-        self.begin_write(crate::clipboard_write::Then::Say(said));
-        Some(group.to_text())
+        let mut group = self.selected_group("copy", false)?;
+        let audio = group.take_audio(self.copied.most);
+        let text = group.to_text(audio.as_ref());
+        self.begin_write(crate::clipboard_write::Then::Say(group.done("Copied")), audio);
+        Some(text)
     }
 
     /// Cut: returns the patch text for the clipboard. Its tiles go, as one
@@ -954,17 +955,20 @@ impl App {
         if self.session.edits.gesture_open() {
             return None;
         }
-        let group = self.selected_group("cut", false)?;
+        let mut group = self.selected_group("cut", false)?;
+        let audio = group.take_audio(self.copied.most);
+        let text = group.to_text(audio.as_ref());
         // Only what the clipboard holds goes: a patch-wide module or a port
         // tile in the selection stays, since it was not copied.
-        self.begin_write(crate::clipboard_write::Then::Cut {
+        let then = crate::clipboard_write::Then::Cut {
             ids: group.ids().collect(),
             revision: self.session.controller.revision(),
             level: self.session.level.clone(),
             step: format!("cut {}", group.describe()),
             said: group.done("Cut"),
-        });
-        Some(group.to_text())
+        };
+        self.begin_write(then, audio);
+        Some(text)
     }
 
     /// Pastes clipboard text with its top-left corner at a world point.
@@ -989,7 +993,8 @@ impl App {
             }
             loom_ui::ClipboardText::Refused => return,
         };
-        match clipboard::Group::from_text(&text, self.session.controller.registry()) {
+        let registry = self.session.controller.registry();
+        match clipboard::Group::from_text(&text, registry, self.copied.audio.as_ref()) {
             Ok(group) => {
                 let at = browser::snap(world);
                 self.add_group(&group, (at.x, at.y), "paste", "Pasted");
@@ -1035,6 +1040,10 @@ impl App {
             self.alerts.warn(format!("Cannot {verb}: {why}"));
             return;
         }
+        if let Some(why) = self.audio_overfills(&group.audio()) {
+            self.alerts.warn(format!("Cannot {verb}: {why}"));
+            return;
+        }
         // A layer or select level holds only its members.
         if group.has_modules()
             && let Some(why) = self.session.hierarchy.level_refusal(&self.session.level)
@@ -1063,9 +1072,8 @@ impl App {
                     if app.commit() {
                         let mut status = group.done(done);
                         let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
-                        let notes: Vec<String> = group.left_out_note().into_iter().chain(panels).collect();
-                        if !notes.is_empty() {
-                            status.text = format!("{}. {}", status.text, notes.join(" "));
+                        for note in group.notes().into_iter().chain(panels) {
+                            status.text = format!("{}. {note}", status.text.trim_end_matches('.'));
                             status.warning = true;
                         }
                         status.say(&mut app.alerts);

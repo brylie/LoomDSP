@@ -236,6 +236,7 @@ impl App {
         let mut app = Self {
             session,
             run_files: document::RunFiles::default(),
+            copied: crate::clipboard::Copied::default(),
             right_tab: matrix::Tab::default(),
             focus: None,
             updates: 0,

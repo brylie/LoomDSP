@@ -117,11 +117,15 @@ Duplicate does not use the system clipboard. It takes the group straight from th
 
 ### Audio
 
-The clipboard holds no audio, and duplicate copies none. A module with [audio](module-data.md) that is copied, cut, duplicated, or pasted has silent slots in the copy, and the status bar says so each time, as a warning, so a screen reader hears it: **Copied Wavetable without its audio**, **Cut Wavetable without its audio**, **Pasted Wavetable without its audio**, **Duplicated Wavetable without its audio**. For several modules it says **without their audio**. The same holds for the modules inside a sub-patch tile, and for the parts a slot holds. Undo of a cut brings the audio back. A paste in the same app is meant to copy audio from memory ([module data](module-data.md#copies)). That is not built.
+The clipboard's text holds no audio. The app keeps the [audio](module-data.md#copies) of the last copy or cut in its own memory, and a paste in the same app gets it back, also into another patch. Duplicate takes it straight from the graph. Copies share the audio, so they use no more memory. The same holds for the modules inside a sub-patch tile, and for the parts a slot holds.
 
-- The copied text ends in a RON comment that says audio was left out, so a paste can say it too.
+- **The copied text ends in a RON comment with a token**, which no other copy has. The audio goes back only when the text has the token of the last copy that the clipboard took, and only into a module with the same ID and type. *Why:* the clipboard can hold another copy, one from another app, or text that was edited.
+- **A copy keeps at most 256 MB of audio in memory.** A copy with more keeps none. Duplicate has no such limit. *Why:* that memory stays taken until the next copy.
+- **Audio that is left out is said**, each time, as a warning, so a screen reader hears it: **Copied Wavetable without its audio**, and the same after **Cut**, **Pasted**, and **Duplicated**. For several modules it says **without their audio**. The module gets empty slots. This happens for a paste in another app, or after a later copy, for a copy past 256 MB, and for audio that is not in memory, such as a file that is missing. The copied text ends in a RON comment that says so, so a paste can say it too.
+- **A paste or a duplicate that would take the patch past [30 minutes or 1 GB](module-data.md#limits) of audio is refused**, with a message, and changes nothing: **Cannot paste: the patch would hold more than 30 minutes of audio**. Minutes count once for each place, and memory once for each audio, as for a load.
 - **A paste never takes the name of an audio file.** Text that holds one, such as a whole patch file, loses it. *Why:* the file is beside another patch, or belongs to another module.
-- Other data goes with the module. A paste or a duplicate that would take the patch past the limit of [4 MB](module-data.md#in-the-patch-file) for such data is refused, with a message, and changes nothing.
+- Other data goes with the module, in the text. What a data slot has no room for is cut, and the status bar says what: **Pasted Step sequencer. "pattern": 3 steps were left out**.
+- A paste or a duplicate that would take the patch past the limit of [4 MB](module-data.md#in-the-patch-file) for data that this version does not know is refused, with a message, and changes nothing.
 
 ### When a paste cannot be done
 
@@ -179,7 +183,7 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [x] Cut copies, then deletes, as one undo step.
 - [x] A cut the clipboard refused keeps the modules and the selection, adds no undo step, and says why; a cut it took deletes exactly the group it copied, as one step; copy says it copied only after the clipboard took the text (`crates/loom-app/src/clipboard_write/tests.rs`).
 - [x] An answer that comes after the selection changed deletes the group that was cut, not the new selection; one that comes after the patch changed, or after New, deletes nothing; a copy still pastes into another patch (`clipboard_write/tests.rs`).
-- [x] A module with audio is copied, cut, pasted, and duplicated without it, and each says so; a paste takes no audio file's name (`crates/loom-app/src/audio_data/tests/clipboard.rs`).
+- [x] A module with audio is copied, cut, pasted, and duplicated with it in the same app, and shares it, also inside a sub-patch and in a slot's parts. A paste in another app has none, and says so. A paste past the limits is refused. A paste takes no audio file's name (`crates/loom-app/src/audio_data/tests/clipboard.rs`).
 - [x] Paste of a whole patch file adds its modules and cables and ignores its MIDI mappings.
 - [x] Paste of hand-edited text with a changed parameter value uses the new value.
 - [x] Paste of text that is not a patch, of an unknown parameter on a known module, or of too many modules adds nothing, adds no undo step, and says why in the status bar.

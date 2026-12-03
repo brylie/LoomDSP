@@ -187,6 +187,17 @@ pub enum LoadWarning {
 }
 
 impl LoadWarning {
+    /// What was cut, without the number the module has in the file, for a
+    /// module that gets another: `"pattern": 3 steps were left out`. `None` for
+    /// another warning.
+    pub fn cut_text(&self) -> Option<String> {
+        match self {
+            Self::DataCut { slot, cut, .. } => Some(format!("\"{}\": {cut}", crate::data::name::shown(slot))),
+            Self::InSubPatch { warning, .. } => warning.cut_text(),
+            _ => None,
+        }
+    }
+
     /// How serious it is.
     pub fn level(&self) -> LoadLevel {
         match self {

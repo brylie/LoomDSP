@@ -460,6 +460,17 @@ pub struct DataPlace {
     pub slot: String,
 }
 
+/// Audio that is in memory, and where a patch has it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedAudio {
+    /// The place.
+    pub place: DataPlace,
+    /// The kind of the module there.
+    pub kind: String,
+    /// The audio.
+    pub audio: Arc<Buffer>,
+}
+
 /// Calls `visit` with each entry of one level's modules.
 pub(crate) fn each_in(
     definition: Option<&str>,
@@ -492,27 +503,60 @@ pub(crate) fn each_in(
 /// The bytes of data that this build does not know in `modules`, and in the
 /// parts their slots hold: what counts towards [`MAX_ALL_RAW_DATA`].
 pub fn data_len(modules: &[PatchModule]) -> usize {
-    let entries = modules.iter().flat_map(|module| {
-        let held = module.slot.iter().flat_map(|slot| slot.held.values());
-        module.data.values().chain(held.flat_map(|held| held.data.values()))
-    });
-    entries.map(PatchData::unknown_len).sum()
+    entries_of(modules).map(PatchData::unknown_len).sum()
 }
 
-/// Takes the audio out of `modules` and of the parts their slots hold: the
-/// clipboard has no place for it (clipboard.md, Audio). Other data stays.
-/// Returns true when there was any.
+/// The audio in memory of `modules`, and of the parts their slots hold.
+pub fn audio_of(modules: &[PatchModule]) -> impl Iterator<Item = &Arc<Buffer>> {
+    entries_of(modules).filter_map(|entry| match entry {
+        PatchData::Buffer(buffer) => buffer.audio.as_ref(),
+        _ => None,
+    })
+}
+
+/// The data of `modules`, and of the parts their slots hold.
+fn entries_of(modules: &[PatchModule]) -> impl Iterator<Item = &PatchData> {
+    modules.iter().flat_map(|module| {
+        let held = module.slot.iter().flat_map(|slot| slot.held.values());
+        module.data.values().chain(held.flat_map(|held| held.data.values()))
+    })
+}
+
+/// Takes audio that is not in memory out of `modules` and of the parts their
+/// slots hold, and the names of the files of the rest: a copy has no place for
+/// them (clipboard.md, Audio). Other data stays. Returns true when some audio was
+/// taken out.
+pub fn keep_loaded_audio(modules: &mut [PatchModule]) -> bool {
+    keep_data(modules, &|entry| match entry {
+        PatchData::Buffer(buffer) if buffer.audio.is_some() => {
+            buffer.file.clear();
+            buffer.base = None;
+            buffer.text = None;
+            true
+        }
+        entry => !entry.is_audio(),
+    })
+}
+
+/// Takes all audio out of `modules` and of the parts their slots hold. Returns
+/// true when there was any.
 pub fn drop_audio(modules: &mut [PatchModule]) -> bool {
+    keep_data(modules, &|entry| !entry.is_audio())
+}
+
+/// Keeps the entries of `modules`, and of the parts their slots hold, that
+/// `keep` says. Returns true when one was taken out.
+fn keep_data(modules: &mut [PatchModule], keep: &dyn Fn(&mut PatchData) -> bool) -> bool {
     let mut dropped = false;
-    let mut drop_from = |data: &mut BTreeMap<String, PatchData>| {
+    let mut keep_in = |data: &mut BTreeMap<String, PatchData>| {
         let before = data.len();
-        data.retain(|_, entry| !entry.is_audio());
+        data.retain(|_, entry| keep(entry));
         dropped |= data.len() < before;
     };
     for module in modules {
-        drop_from(&mut module.data);
+        keep_in(&mut module.data);
         for held in module.slot.iter_mut().flat_map(|slot| slot.held.values_mut()) {
-            drop_from(&mut held.data);
+            keep_in(&mut held.data);
         }
     }
     dropped
@@ -526,6 +570,55 @@ impl Patch {
         definitions.fold(drop_audio(&mut self.modules), |dropped, definition| {
             drop_audio(&mut definition.modules) | dropped
         })
+    }
+
+    /// The audio the patch has in memory, and where it is.
+    pub fn loaded_audio(&mut self) -> Vec<LoadedAudio> {
+        let mut loaded = Vec::new();
+        self.each_data(|place, module, entry| {
+            if let PatchData::Buffer(PatchBuffer { audio: Some(audio), .. }) = entry {
+                loaded.push(LoadedAudio {
+                    place: place.clone(),
+                    kind: module.kind.clone(),
+                    audio: Arc::clone(audio),
+                });
+            }
+        });
+        loaded
+    }
+
+    /// Puts audio that is in memory back where [`Patch::loaded_audio`] found it.
+    /// What is not in the patch any more, or is a module of another kind, gets
+    /// none. Returns whether all of it went back.
+    pub fn put_loaded_audio(&mut self, audio: &[LoadedAudio]) -> bool {
+        let mut all = true;
+        for LoadedAudio { place, kind, audio } in audio {
+            let modules = match &place.definition {
+                Some(key) => self.subpatches.get_mut(key).map(|definition| &mut definition.modules),
+                None => Some(&mut self.modules),
+            };
+            let is_it = |module: &&mut PatchModule| module.id == place.module && module.kind == *kind;
+            let module = modules.and_then(|modules| modules.iter_mut().find(is_it));
+            let data = module.and_then(|module| match &place.held {
+                Some(kind) => {
+                    let held = &mut module.slot.as_mut()?.held;
+                    Some(&mut held.get_mut(&PartKey::Module(kind.clone()))?.data)
+                }
+                None => Some(&mut module.data),
+            });
+            let Some(data) = data else {
+                all = false;
+                continue;
+            };
+            let buffer = PatchBuffer {
+                slices: audio.source_slices().to_vec(),
+                audio: Some(Arc::clone(audio)),
+                saved: true,
+                ..PatchBuffer::default()
+            };
+            data.insert(place.slot.clone(), PatchData::Buffer(buffer));
+        }
+        all
     }
 
     /// This patch without its audio, to compare with later: it equals every

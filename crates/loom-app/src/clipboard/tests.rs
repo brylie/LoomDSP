@@ -62,7 +62,7 @@ fn copy_writes_a_versioned_patch_with_inside_cables_and_assignments_only() {
         &selection,
         false,
     )
-    .to_text();
+    .to_text(None);
     let patch = Patch::from_ron(&text).unwrap();
 
     assert_eq!(patch.version, loom_patch::CURRENT_VERSION);
@@ -96,10 +96,10 @@ fn paste_adds_new_ids_with_values_cables_and_assignments_in_order() {
         &ids(&voice),
         false,
     )
-    .to_text();
+    .to_text(None);
 
     let before: BTreeSet<u32> = c.graph().nodes().map(|(id, _)| id.0).collect();
-    let group = Group::from_text(&text, c.registry()).unwrap();
+    let group = Group::from_text(&text, c.registry(), None).unwrap();
     group.check(&c).unwrap();
     let new = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     c.commit().unwrap();
@@ -277,7 +277,7 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
     )"#;
     let mut c = parts().controller;
     let mut positions = BTreeMap::new();
-    let group = Group::from_text(text, c.registry()).unwrap();
+    let group = Group::from_text(text, c.registry(), None).unwrap();
     assert_eq!(group.describe(), "2 modules");
     let new = add_flat(&group, &mut c, &mut positions, (48.0, 48.0)).unwrap();
     c.commit().unwrap();
@@ -294,13 +294,13 @@ fn paste_reads_hand_edited_text_and_ignores_midi_mappings() {
 fn paste_refuses_text_it_cannot_add_whole() {
     let c = parts().controller;
     let registry = c.registry();
-    let refuse = |text: &str| Group::from_text(text, registry).unwrap_err();
+    let refuse = |text: &str| Group::from_text(text, registry, None).unwrap_err();
     assert_eq!(refuse("hello"), NOTHING_TO_PASTE);
     assert_eq!(refuse("Patch(version: 1)"), NOTHING_TO_PASTE);
     // A sub-patch tile pastes with its definition; one without a
     // definition cannot.
     let nested = r#"Patch(version: 1, subpatches: {"v": SubPatch(metadata: Metadata(name: "Voice"))}, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#;
-    assert_eq!(Group::from_text(nested, registry).unwrap().describe(), "Voice");
+    assert_eq!(Group::from_text(nested, registry, None).unwrap().describe(), "Voice");
     let orphan =
         r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("v"))])"#;
     assert_eq!(refuse(orphan), "Cannot paste: there is no sub-patch `v`");
@@ -355,9 +355,9 @@ fn copy_and_paste_unknown_module_keeps_unconnected_ports() {
         &ids(&[id]),
         false,
     )
-    .to_text();
+    .to_text(None);
     assert!(Patch::from_ron(&text).is_ok(), "clipboard remains patch text");
-    let group = Group::from_text(&text, c.registry()).unwrap();
+    let group = Group::from_text(&text, c.registry(), None).unwrap();
     let new = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     assert_eq!(
         c.graph().node(ModuleId(new[0])).unwrap().unknown.as_ref(),
@@ -401,8 +401,8 @@ fn copy_unknown_module_remaps_named_links() {
         &ids(&[unknown, phase]),
         false,
     )
-    .to_text();
-    let group = Group::from_text(&text, c.registry()).unwrap();
+    .to_text(None);
+    let group = Group::from_text(&text, c.registry(), None).unwrap();
     let added = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     let new_unknown = ModuleId(added[0]);
     let new_phase = ModuleId(added[1]);
@@ -504,9 +504,9 @@ fn copy_and_paste_keep_control_ranges() {
         &ids(&[mul]),
         false,
     )
-    .to_text();
+    .to_text(None);
     assert!(text.contains(r#"ranges: {"gain": (-5.0, 5.0)}"#), "{text}");
-    let group = Group::from_text(&text, c.registry()).unwrap();
+    let group = Group::from_text(&text, c.registry(), None).unwrap();
     let new = add_flat(&group, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     let node = c.graph().node(ModuleId(new[0])).unwrap();
     assert_eq!((node.params[0], node.range(0)), (4.0, Some(ParamRange::new(-5.0, 5.0))));
@@ -533,9 +533,9 @@ fn copy_paste_and_duplicate_keep_a_known_module_label() {
         &ids(&[sine, plain]),
         false,
     )
-    .to_text();
+    .to_text(None);
     assert!(text.contains(r#"label: Some(" Lead ")"#), "{text}");
-    let pasted = Group::from_text(&text, c.registry()).unwrap();
+    let pasted = Group::from_text(&text, c.registry(), None).unwrap();
     let pasted = add_flat(&pasted, &mut c, &mut positions, (1200.0, 600.0)).unwrap();
     assert_eq!(label(&c, pasted[0]).as_deref(), Some(" Lead "));
     assert_eq!(label(&c, pasted[1]), None);
@@ -650,7 +650,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
         false,
     );
     assert_eq!(group.describe(), "3 modules");
-    let text = group.to_text();
+    let text = group.to_text(None);
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.subpatches.len(), 1);
     assert_eq!(
@@ -677,7 +677,7 @@ fn a_sub_patch_tile_copies_with_its_definition_and_pastes_back_whole() {
     let mut other = parts().controller;
     let mut positions = BTreeMap::new();
     let mut other_hierarchy = flat(other.graph());
-    let group = Group::from_text(&text, other.registry()).unwrap();
+    let group = Group::from_text(&text, other.registry(), None).unwrap();
     let added = group
         .add(
             &mut other,
@@ -763,7 +763,7 @@ fn a_refused_slot_paste_keeps_existing_midi_mappings() {
     let mut hierarchy = flat(controller.graph());
     let mut positions = BTreeMap::new();
     let mut sizes = BTreeMap::new();
-    let group = Group::from_text(patch, controller.registry()).unwrap();
+    let group = Group::from_text(patch, controller.registry(), None).unwrap();
     let failure = group.add(
         controller,
         &mut hierarchy.clone(),
@@ -784,7 +784,7 @@ fn a_refused_slot_paste_keeps_existing_midi_mappings() {
 
     let mut patch = Patch::from_ron(patch).unwrap();
     patch.modules.truncate(2);
-    let valid = Group::from_text(&patch.to_ron().unwrap(), controller.registry()).unwrap();
+    let valid = Group::from_text(&patch.to_ron().unwrap(), controller.registry(), None).unwrap();
     valid
         .add(
             controller,
@@ -816,7 +816,7 @@ fn pasting_a_slot_skips_an_optional_parameter_its_part_lacks() {
         ],
     )"#;
     let mut hierarchy = flat(controller.graph());
-    let group = Group::from_text(patch, controller.registry()).unwrap();
+    let group = Group::from_text(patch, controller.registry(), None).unwrap();
     group
         .add(
             controller,

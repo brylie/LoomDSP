@@ -991,6 +991,8 @@ struct App {
     session: session::PatchSession,
     /// The recovery folder and the examples folder, for the whole run.
     run_files: document::RunFiles,
+    /// The last copy's audio, which a paste gets back, also in another patch.
+    copied: clipboard::Copied,
     /// Which tab the right panel shows. It stays when the patch changes.
     right_tab: RightTab,
     /// The part with keyboard focus, as `FocusMoved` last said. While a text

@@ -484,6 +484,24 @@ impl App {
         (bytes > most.bytes && bytes > before).then_some(LoadError::MemoryFull)
     }
 
+    /// Why the patch has no room for `more` audio, with an entry for each place
+    /// it goes in, if it has none.
+    pub(crate) fn audio_overfills(&self, more: &[Arc<Buffer>]) -> Option<LoadError> {
+        if more.is_empty() {
+            return None;
+        }
+        let mut then = Usage::of(self.current_patch());
+        let before = then.bytes();
+        for audio in more {
+            then.add(audio);
+        }
+        let most = self.session.audio.most;
+        if !most.fits_seconds(then.seconds) {
+            return Some(LoadError::PatchFull);
+        }
+        (then.bytes() > most.bytes && then.bytes() > before).then_some(LoadError::MemoryFull)
+    }
+
     /// Keeps the audio that only the undo history holds within `limit` bytes,
     /// and says what Undo can no longer bring back.
     pub(crate) fn limit_undo_audio(&mut self, limit: usize) {
